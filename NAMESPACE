@@ -112,9 +112,11 @@ import(methods)
 import(stats)
 importClassesFrom(tibble,tbl_df)
 importFrom(TMB,MakeADFun)
-importFrom(generics,augment)
-importFrom(generics,glance)
-importFrom(generics,tidy)
+importFrom(generics,
+  augment,
+  glance,
+  tidy
+)
 importFrom(graphics,plot)
 importFrom(rlang,
   ":=",
