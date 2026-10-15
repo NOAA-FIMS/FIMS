@@ -37,6 +37,9 @@ struct DensityComponentBase : public fims_model_object::FIMSObject<Type> {
    */
   std::string input_type;
 
+  /** @brief Optional descriptive label for the reported NLL contribution. */
+  std::string report_label;
+
   /** @brief Observed data. */
   std::shared_ptr<fims_data_object::DataObject<Type>> data_observed_values;
 

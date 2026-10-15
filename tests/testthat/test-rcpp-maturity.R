@@ -64,9 +64,12 @@ test_that("rcpp maturity parameters can have a prior", {
   obj <- TMB::MakeADFun(
     data = list(), parameters, DLL = "FIMS", silent = TRUE
   )
+  nll_components <- obj[["report"]]()[["nll_components"]]
+  #' @description Test that the reported prior component has a descriptive name.
+  expect_named(nll_components, "prior.density_1")
   #' @description Test that a normal prior on maturity inflection_point and slope returns their summed negative log density.
   expect_equal(
-    obj[["report"]]()[["nll_components"]],
+    unname(nll_components),
     -sum(dnorm(c(3.0, 1.0), mean = c(3.5, 1.2), sd = 0.5, log = TRUE))
   )
 

@@ -236,6 +236,8 @@ initialize_data_distribution <- function(
     new_module$offset_observed[] <- offsets[["offset_observed"]]
   }
 
+  new_module$set_report_label(paste(module$GetName(), data_type, sep = "."))
+
   # setup link to observed data
   data_id_name <- glue::glue("GetObserved{snake_to_pascal(data_type)}DataID")
   getter_function <- tryCatch(
@@ -343,6 +345,8 @@ initialize_process_distribution <- function(
   estimation_type <- sd[["estimation_type"]]
   estimation_type[is.na(estimation_type)] <- "not_estimated"
   new_module$log_sd$set_estimation_types(estimation_type)
+
+  new_module$set_report_label(paste("recruitment", par, sep = "."))
 
   n_dim <- length(module$field(par))
 

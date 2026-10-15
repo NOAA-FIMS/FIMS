@@ -11,6 +11,10 @@
 
 #include <future>
 #include <memory>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "information.hpp"
 
@@ -44,7 +48,7 @@ class Model {  // may need singleton
    */
 #ifdef TMB_MODEL
   // nullptr outside of a TMB call because TMB owns the objective function.
-  ::objective_function<Type> *of = nullptr;
+  ::objective_function<Type>* of = nullptr;
 #endif
 
   /**
@@ -91,6 +95,30 @@ class Model {  // may need singleton
     // Loop over densities and evaluate joint negative log densities for priors
     typename fims_info::Information<Type>::density_components_iterator d_it;
     int nll_vec_idx = 0;
+    std::vector<std::string> nll_names;
+    std::set<std::string> used_nll_names;
+    nll_names.reserve(this->fims_information->density_components.size());
+    for (const auto& entry : this->fims_information->density_components) {
+      const auto& input_type = entry.second->input_type;
+      if (input_type != "prior" && input_type != "random_effects" &&
+          input_type != "data") {
+        throw std::invalid_argument("Unsupported density input_type: " +
+                                    input_type);
+      }
+    }
+    // Append a name at the same point as its contribution, preserving order.
+    auto append_nll_name = [&](const auto& density) {
+      std::string label = density->report_label.empty()
+                              ? "density_" + std::to_string(density->id)
+                              : density->report_label;
+      std::string base = density->input_type + "." + label;
+      std::string name = base;
+      size_t suffix = 2;
+      while (!used_nll_names.insert(name).second) {
+        name = base + "." + std::to_string(suffix++);
+      }
+      nll_names.push_back(name);
+    };
     size_t n_priors = 0;
     for (d_it = this->fims_information->density_components.begin();
          d_it != this->fims_information->density_components.end(); ++d_it) {
@@ -101,6 +129,7 @@ class Model {  // may need singleton
 #endif
       if (d->input_type == "prior") {
         nll_vec[nll_vec_idx] = -d->evaluate();
+        append_nll_name(d);
         jnll += nll_vec[nll_vec_idx];
         n_priors += 1;
         nll_vec_idx += 1;
@@ -124,6 +153,7 @@ class Model {  // may need singleton
 #endif
       if (d->input_type == "random_effects") {
         nll_vec[nll_vec_idx] = -d->evaluate();
+        append_nll_name(d);
         jnll += nll_vec[nll_vec_idx];
         n_random_effects += 1;
         nll_vec_idx += 1;
@@ -148,6 +178,7 @@ class Model {  // may need singleton
 #endif
       if (d->input_type == "data") {
         nll_vec[nll_vec_idx] = -d->evaluate();
+        append_nll_name(d);
         jnll += nll_vec[nll_vec_idx];
         n_data += 1;
         nll_vec_idx += 1;
@@ -165,7 +196,7 @@ class Model {  // may need singleton
 #ifdef TMB_MODEL
 
     vector<Type> nll_components = nll_vec.to_tmb();
-    FIMS_REPORT_F(nll_components, this->of);
+    FIMS_REPORT_NAMED_F(nll_components, nll_names, this->of);
     FIMS_REPORT_F(jnll, this->of);
 
 #endif

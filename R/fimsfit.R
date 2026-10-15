@@ -162,6 +162,15 @@ methods::setMethod("get_input", "FIMSFit", function(x) x@input)
 #' @return
 #' [get_report()] returns the TMB report, where anything that is flagged as
 #' reportable in the C++ code is returned.
+#' The report includes a named numeric vector, `nll_components`, with one
+#' entry per density, ordered by priors, random effects, then data.
+#' Names use `<input_type>.<report_label>`, for example `data.fleet_1.catch`.
+#' Data labels identify the fleet and data type; recruitment process labels
+#' identify the recruitment parameter. Other densities default to
+#' `<input_type>.density_<id>`. Set a custom label on a distribution with
+#' `distribution$set_report_label("label")` before model registration.
+#' Repeated names receive numeric suffixes (`.2`, `.3`, etc.). Densities
+#' not included in the model have no entry. Values and ordering are unchanged.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims

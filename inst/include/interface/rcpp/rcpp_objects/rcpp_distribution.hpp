@@ -40,6 +40,8 @@ class DistributionsInterfaceBase : public FIMSRcppInterfaceBase {
    * @brief The type of density input. The options are prior, re, or data.
    */
   SharedString input_type_m;
+  /** @brief Optional label shared with the registered density object. */
+  SharedString report_label_m = fims::to_string("");
   /**
    * @brief Control flag indicating whether to use the expected mean in the
    * distribution calculations.
@@ -100,6 +102,7 @@ class DistributionsInterfaceBase : public FIMSRcppInterfaceBase {
       : id_m(other.id_m),
         key_m(other.key_m),
         input_type_m(other.input_type_m),
+        report_label_m(other.report_label_m),
         use_mean_m(other.use_mean_m),
         interface_observed_data_id_m(other.interface_observed_data_id_m) {}
 
@@ -292,6 +295,9 @@ class DnormDistributionsInterface : public DistributionsInterfaceBase {
    * @brief The destructor.
    */
   virtual ~DnormDistributionsInterface() {}
+
+  /** @brief Set the descriptive label used in nll_components. */
+  void set_report_label(std::string label) { this->report_label_m.set(label); }
 
   /**
    * @brief Gets the ID of the interface base object.
@@ -531,6 +537,7 @@ class DnormDistributionsInterface : public DistributionsInterfaceBase {
     distribution->observed_data_id_m = interface_observed_data_id_m;
     std::stringstream ss;
     distribution->input_type = this->input_type_m;
+    distribution->report_label = this->report_label_m;
     distribution->key.resize(this->key_m->size());
     for (size_t i = 0; i < this->key_m->size(); i++) {
       distribution->key[i] = this->key_m->at(i);
@@ -654,6 +661,9 @@ class DlnormDistributionsInterface : public DistributionsInterfaceBase {
    * @brief The destructor.
    */
   virtual ~DlnormDistributionsInterface() {}
+
+  /** @brief Set the descriptive label used in nll_components. */
+  void set_report_label(std::string label) { this->report_label_m.set(label); }
 
   /**
    * @brief Gets the ID of the interface base object.
@@ -873,6 +883,7 @@ class DlnormDistributionsInterface : public DistributionsInterfaceBase {
     std::stringstream ss;
     distribution->observed_data_id_m = interface_observed_data_id_m;
     distribution->input_type = this->input_type_m;
+    distribution->report_label = this->report_label_m;
     distribution->key.resize(this->key_m->size());
     for (size_t i = 0; i < this->key_m->size(); i++) {
       distribution->key[i] = this->key_m->at(i);
@@ -999,6 +1010,9 @@ class DmultinomDistributionsInterface : public DistributionsInterfaceBase {
    * @brief The destructor.
    */
   virtual ~DmultinomDistributionsInterface() {}
+  /** @brief Set the descriptive label used in nll_components. */
+  void set_report_label(std::string label) { this->report_label_m.set(label); }
+
   /**
    * @brief Gets the ID of the interface base object.
    * @return The ID.
@@ -1214,6 +1228,7 @@ class DmultinomDistributionsInterface : public DistributionsInterfaceBase {
     distribution->id = this->id_m;
     distribution->observed_data_id_m = interface_observed_data_id_m;
     distribution->input_type = this->input_type_m;
+    distribution->report_label = this->report_label_m;
     distribution->key.resize(this->key_m->size());
     for (size_t i = 0; i < this->key_m->size(); i++) {
       distribution->key[i] = this->key_m->at(i);

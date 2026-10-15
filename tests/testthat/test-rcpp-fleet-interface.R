@@ -66,9 +66,12 @@ test_that("rcpp fleet log_q can have a prior", {
   obj <- TMB::MakeADFun(
     data = list(), parameters, DLL = "FIMS", silent = TRUE
   )
+  nll_components <- obj[["report"]]()[["nll_components"]]
+  #' @description Test that the reported prior component has a descriptive name.
+  expect_named(nll_components, "prior.density_1")
   #' @description Test that a normal prior on fleet log_q returns the negative log density of log_q.
   expect_equal(
-    obj[["report"]]()[["nll_components"]],
+    unname(nll_components),
     -dnorm(log(0.5), mean = log(0.8), sd = 0.2, log = TRUE)
   )
 
