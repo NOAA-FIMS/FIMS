@@ -177,8 +177,14 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
   )
 
   # Compare log_r and log_devs outputs
+  nll_log_r <- fit_log_r@report[["nll_components"]]
+  nll_log_devs <- fit_log_devs@report[["nll_components"]]
+  #' @description Test that the recruitment component names identify the parameterization and the remaining component names match.
+  expect_equal(names(nll_log_r)[1], "random_effects.recruitment.log_r")
+  expect_equal(names(nll_log_devs)[1], "random_effects.recruitment.log_devs")
+  expect_equal(names(nll_log_r)[-1], names(nll_log_devs)[-1])
   #' @description Test that the `nll_components` from both `fit_log_r` and `fit_log_devs` runs are approximately equal within a tolerance of 0.001.
-  expect_equal(fit_log_r@report[["nll_components"]], fit_log_devs@report[["nll_components"]], tolerance = .001)
+  expect_equal(unname(nll_log_r), unname(nll_log_devs), tolerance = .001)
   #' @description Test that the `expected_recruitment` from both `fit_log_r` and `fit_log_devs` runs are approximately equal within a tolerance of 0.001.
   expect_equal(fit_log_r@report[["expected_recruitment"]], fit_log_devs@report[["expected_recruitment"]], tolerance = .001)
 

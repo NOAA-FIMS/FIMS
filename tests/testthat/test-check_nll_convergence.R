@@ -68,7 +68,11 @@ test_that("check_nll_convergence() works with correct inputs", {
     )
   )
   # The model output rounds lpdf values to 6 significant digits
-  expect_equal(nll_components, unname(density_nll[labels]), tolerance = 1e-5)
+  expect_equal(
+    unname(nll_components),
+    unname(density_nll[labels]),
+    tolerance = 1e-5
+  )
 })
 
 ## Edge handling ----

@@ -91,6 +91,15 @@ is the returned object from \code{\link[=setup_default_parameters]{setup_default
 
 \code{\link[=get_report]{get_report()}} returns the TMB report, where anything that is flagged as
 reportable in the C++ code is returned.
+The report includes a named numeric vector, \code{nll_components}, with one
+entry per density, ordered by priors, random effects, then data.
+Names use \verb{<input_type>.<report_label>}, for example \code{data.fleet_1.catch}.
+Data labels identify the fleet and data type; recruitment process labels
+identify the recruitment parameter. Other densities default to
+\verb{<input_type>.density_<id>}. Set a custom label on a distribution with
+\code{distribution$set_report_label("label")} before model registration.
+Repeated names receive numeric suffixes (\code{.2}, \code{.3}, etc.). Densities
+not included in the model have no entry. Values and ordering are unchanged.
 
 \code{\link[=get_obj]{get_obj()}} returns the output from \code{\link[TMB:MakeADFun]{TMB::MakeADFun()}}. Its methods can use
 the FIMS model that is in memory instead of the model that made the fit.

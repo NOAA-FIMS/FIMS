@@ -24,6 +24,8 @@ void register_distributions(Rcpp::Module& m) {
       "classDnormDistributionsInterface.html.")
       .constructor()
       .method("get_id", &DnormDistributionsInterface::get_id)
+      .method("set_report_label",
+              &DnormDistributionsInterface::set_report_label)
       .method("evaluate", &DnormDistributionsInterface::evaluate)
       .method("set_observed_data",
               &DnormDistributionsInterface::set_observed_data)
@@ -43,6 +45,8 @@ void register_distributions(Rcpp::Module& m) {
       "classDlnormDistributionsInterface.html.")
       .constructor()
       .method("get_id", &DlnormDistributionsInterface::get_id)
+      .method("set_report_label",
+              &DlnormDistributionsInterface::set_report_label)
       .method("evaluate", &DlnormDistributionsInterface::evaluate)
       .method("set_observed_data",
               &DlnormDistributionsInterface::set_observed_data)
@@ -59,6 +63,8 @@ void register_distributions(Rcpp::Module& m) {
       "classDmultinomDistributionsInterface.html.")
       .constructor()
       .method("get_id", &DmultinomDistributionsInterface::get_id)
+      .method("set_report_label",
+              &DmultinomDistributionsInterface::set_report_label)
       .method("evaluate", &DmultinomDistributionsInterface::evaluate)
       .method("set_observed_data",
               &DmultinomDistributionsInterface::set_observed_data)
