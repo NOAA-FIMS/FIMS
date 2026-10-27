@@ -65,6 +65,8 @@ class GrowthDerivedSizeProvider : public SizeDistributionProviderBase<Type> {
   }
 
   void PrepareSizeProducts() override {
+    size_products_prepared_ = false;
+
     if (!population_size_grid_) {
       throw std::runtime_error(
           "GrowthDerivedSizeProvider requires a population biological size "

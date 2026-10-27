@@ -1190,11 +1190,9 @@ class CatchAtAge : public FisheryModelBase<Type> {
    * @brief Compute fleet-specific expected weight-at-age from the
    * growth-derived age-to-length conversion path.
    *
-   * This helper uses the fleet-specific growth-derived path only. It first
-   * prefers the per-evaluation fleet WAA cache and then falls back to the
-   * shared age-to-length conversion-row calculation helper. If neither
-   * growth-derived path is available, the function fails rather than silently
-   * switching to a different weight-at-age meaning.
+   * Calculates expected weight using the fleet's mapped length probabilities
+   * and weights at its bin centers. Requires an active growth-derived
+   * conversion with prepared population products.
    *
    * @param fleet Shared pointer to the fleet object.
    * @param year Year index.
