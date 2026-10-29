@@ -345,30 +345,30 @@ test_that("estimated reference lengths load on the correct working scales", {
   )
 
   for (field in names(expected_working)) {
-    for (estimation_type in c("fixed_effects", "random_effects")) {
+    for (estimation_status in c("fixed_effects", "random_effects")) {
       FIMS::clear()
 
       vb <- new_vonb(ctx)
-      vb$mean_length_young[1]$estimation_type$set("constant")
-      vb$mean_length_old[1]$estimation_type$set("constant")
-      vb[[field]][1]$estimation_type$set(estimation_type)
+      vb$mean_length_young[1]$estimation_status$set("not_estimated")
+      vb$mean_length_old[1]$estimation_status$set("not_estimated")
+      vb[[field]][1]$estimation_status$set(estimation_status)
 
       FIMS::CreateTMBModel()
 
-      if (estimation_type == "fixed_effects") {
+      if (estimation_status == "fixed_effects") {
         working <- FIMS::get_fixed()
         other <- FIMS::get_random()
       } else {
         working <- FIMS::get_random()
         other <- FIMS::get_fixed()
       }
-      case <- paste(field, estimation_type)
+      case <- paste(field, estimation_status)
 
       #' @description Each estimated reference length uses the requested parameter category.
       expect_equal(length(working), 1L, info = case)
       expect_equal(length(other), 0L, info = case)
 
-      #' @description Younger length uses a bounded logit and older length uses a log difference when the other length is constant.
+      #' @description Younger length uses a bounded logit and older length uses a log difference when the other length is not estimated.
       expect_equal(
         as.numeric(working),
         unname(expected_working[[field]]),
@@ -470,7 +470,7 @@ test_that("rcpp von bertalanffy growth rejects unordered starting lengths", {
     FIMS::clear()
     vb <- new_vonb(ctx)
     vb$mean_length_old[1]$value <- old_length
-    vb$mean_length_old[1]$estimation_type$set("fixed_effects")
+    vb$mean_length_old[1]$estimation_status$set("fixed_effects")
 
     #' @description Equal or reversed starting lengths are rejected before backend loading.
     expect_error(

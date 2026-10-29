@@ -163,13 +163,13 @@ parameters_projection <- setup_default_parameters(data = data_4_projections) |>
     ),
     by = c("fleet", "label", "timing")
   ) |>
-  # Fix the projection period log_Fmort to constant
+  # Fix the projection period log_Fmort to not_estimated
   dplyr::rows_update(
     tibble::tibble(
       label = "log_Fmort",
       timing = (get_end_year(data_4_projections) - years_of_projection + 1):
       get_end_year(data_4_projections),
-      estimation_type = rep("constant", years_of_projection)
+      estimation_status = rep("not_estimated", years_of_projection)
     ),
     by = c("label", "timing")
   ) |>
@@ -198,7 +198,7 @@ parameters_projection <- setup_default_parameters(data = data_4_projections) |>
         # projection recruitment deviations start at zero
         rep(0, years_of_projection)
       ),
-      estimation_type = "random_effects"
+      estimation_status = "random_effects"
     ),
     by = c("label", "timing")
   ) |>
@@ -208,7 +208,7 @@ parameters_projection <- setup_default_parameters(data = data_4_projections) |>
       module_name = "Recruitment",
       label = "log_sd",
       value = 0.4,
-      estimation_type = "fixed_effects"
+      estimation_status = "fixed_effects"
     ),
     by = c("module_name", "label")
   ) |>

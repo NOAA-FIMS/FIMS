@@ -86,7 +86,7 @@ augment.FIMSFit <- function(x, include_weights = TRUE, ...) {
   meta_cols <- intersect(
     c(
       "label", "module_id", "module_type", "fleet", "distribution",
-      "estimation_type", "year", "age", "length"
+      "estimation_status", "year", "age", "length"
     ),
     names(fit_rows)
   )
