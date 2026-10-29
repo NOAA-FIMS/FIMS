@@ -192,7 +192,7 @@ TEST_F(
 // CatchAtAge_CalculateUnfishedNumbersAA
 // Edge handling
 TEST_F(CAAEvaluateTestFixture,
-       HandlesConstantM_CatchAtAge_UnfishedNumbersAtEquilibrium) {
+       HandlesFixedM_CatchAtAge_UnfishedNumbersAtEquilibrium) {
   size_t pop_id = population->GetId();
   auto& dq = catch_at_age_model->GetPopulationDerivedQuantities(pop_id);
   double r0 = fims_math::exp(population->recruitment->log_rzero[0]);
@@ -217,7 +217,7 @@ TEST_F(CAAEvaluateTestFixture,
     }
   }
 
-  // With constant natural mortality, unfished numbers at age are
+  // With natural mortality not estimated, unfished numbers at age are
   // R0 * exp(-M * a) for a < A and R0 * exp(-M * A) / (1 - exp(-M)) for the
   // plus group A, and they do not change from year to year.
   int plus_group = population->n_ages - 1;
