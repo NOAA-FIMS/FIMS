@@ -174,8 +174,8 @@ TEST(VonBertalanffySchnuteGrowthModelAdapter, RejectsBothVariabilityPaths) {
 
 TEST(VonBertalanffySchnuteGrowthModelAdapter,
      PreservesLengthOrderingAndHandlesTinyGaps) {
-  for (bool young_is_constant : {false, true}) {
-    SCOPED_TRACE(young_is_constant);
+  for (bool young_is_not_estimated : {false, true}) {
+    SCOPED_TRACE(young_is_not_estimated);
     fims_popdy::VonBertalanffySchnuteGrowthModelAdapter<double> adapter;
     ConfigureAdapter(adapter, 275.0, 725.0, 0.18, 1.0, 12.0,
                      2.5e-11, 3.0, 28.0, 73.0);
@@ -183,10 +183,10 @@ TEST(VonBertalanffySchnuteGrowthModelAdapter,
     adapter.Initialize(1, 12, 1.0);
 
     // Change working values after initialization, as optimization would.
-    if (!young_is_constant) {
+    if (!young_is_not_estimated) {
       adapter.mean_length_young_vector[0] = fims_math::log(800.0);
     }
-    const double expected_young = young_is_constant ? 275.0 : 800.0;
+    const double expected_young = young_is_not_estimated ? 275.0 : 800.0;
 
     for (double gap : {1e-20, 0.001, 10.0, 450.0}) {
       SCOPED_TRACE(gap);
