@@ -20,11 +20,11 @@ for full column descriptions.
 This function sets up default parameters for a fleet module, including natural log of
 catchability coefficients (log_q) and fishing mortality (log_Fmort) for fleets.
 Fleets with index data have log_q set to "fixed_effects"; otherwise, log_q is
-set to "constant". The default value of log_q is 0. Fleets with catch data
+set to "not_estimated". The default value of log_q is 0. Fleets with catch data
 have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
 Fleets without catch data, including composition-only fleets, have log_Fmort
-set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
-to "constant" at -200, so fishing mortality is effectively 0 that year.
+set to "not_estimated" at -200. For a year with a catch of 0, log_Fmort is also set
+to "not_estimated" at -200, so fishing mortality is effectively 0 that year.
 }
 \details{
 The function builds module-specific defaults by calling helper
