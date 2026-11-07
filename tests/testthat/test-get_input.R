@@ -18,11 +18,14 @@ test_that("`get_input()` works with correct inputs", {
     input <- get_input(fit)
     #' @description Test that `get_input()` returns the FIMSFit input slot.
     expect_equal(input, fit@input)
-    #' @description Test that `get_input()` returns parameter and model entries.
-    # The packaged fits are re-saved only when the FIMS version, estimates, or
-    # input types change, so a fit saved before fit_fims() stored tmb_mapping
-    # does not have that entry.
-    expect_true(all(c("parameters", "model") %in% names(input)))
+    #' @description Test that `get_input()` returns the entries from `initialize_fims()`.
+    expect_named(
+      input,
+      c(
+        "parameters", "map", "random", "model_data", "parameter_table",
+        "tibble", "frame", "model"
+      )
+    )
   }
 })
 
