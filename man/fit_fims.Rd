@@ -76,26 +76,14 @@ Fit a FIMS model (BETA)
 \details{
 This function is a beta version still and subject to change
 without warning.
-Mapped parameters are expanded to their full FIMS vectors for reporting.
-Shared parameters receive the same estimate and standard error in
-\code{\link[=get_estimates]{get_estimates()}}. Mapped-off parameters retain their starting values and
-have \code{NA} standard errors. Gradients describe reduced fixed-effect
-optimization variables and are reported only on the first full parameter
-in each shared level. Parameter counts describe the reduced vectors.
-With no active fixed effects, RTMB evaluates the random-effects model without
-running an outer optimizer. If no parameters remain active, use
-\code{optimize = FALSE}.
 
-A fit with random effects can need several GB of memory for a long time
-series. If FIMS was installed with TMB 1.9.18 or later, running
-\code{TMB::config(tmbad.sparse_hessian_compress = 1, DLL = "FIMS")} after
-loading FIMS and before \code{fit_fims()} uses less memory but takes longer.
-With 60 years of data built from \code{data_big}, peak memory fell from 2.2 GB
-to 0.6 GB and the fit took twice as long. At the same parameter values the
-objective, gradient and standard errors are the same to about 1e-12, but
-the optimizer can stop at a slightly different point, so the convergence
-checks can change. The setting lasts for the R session and does not reach
-parallel workers.
+\code{\link[=get_estimates]{get_estimates()}} keeps every parameter row and gives shared values the
+same estimate and standard error. Constant values keep their starting
+values and have \code{NA} standard errors. Gradients are reported only on the
+first row of each shared value. Parameter counts refer to the values that
+are estimated. If all fixed effects are held constant, the random-effects
+model is evaluated without an outer optimizer. If every value is held
+constant, use \code{optimize = FALSE}.
 }
 \seealso{
 \itemize{
