@@ -560,8 +560,8 @@ verify_fims_nll <- function(report,
     om_output[["survey_length_comp"]][["survey1"]]
   )
 
-  # FIMS_dmultinom() matches multinomial_lpmf(). Both differ from R by NOT
-  # rounding obs to the nearest integer.
+  # FIMS_dmultinom() matches multinomial_lpmf(). Both differ from
+  # stats::dmultinom() by not rounding the counts.
   age_comp_nll_fleet <- age_comp_nll_survey <- 0
   lengthcomp_nll_fleet <- lengthcomp_nll_survey <- 0
   for (y in 1:om_input[["nyr"]]) {
