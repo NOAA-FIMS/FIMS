@@ -1,7 +1,7 @@
-# Combined formatting workflow for C++ and R code
-# 
-# This workflow runs clang-format on C++ code and devtools::document() + styler::style_pkg()
-# on R code when a PR is opened or updated.
+# Formatting workflow for R code
+#
+# This workflow runs devtools::document() + styler::style_pkg() on R code when a
+# PR is opened or updated.
 #
 # Fork Handling:
 # - If the PR is from a fork, the workflow skips formatting because it cannot
@@ -15,14 +15,6 @@
 # - The formatting is applied to the source (head) branch of the PR, NOT to main.
 # - The push uses the repository PAT so that the updated PR triggers CI.
 # - A push is rejected if the source branch has advanced since checkout.
-#
-# Clang-Format Version:
-# - Using clang-format version 18.0.0 for consistency.
-# - Clang-format 17 had known bugs, so we explicitly set the version.
-#
-# More details:
-# - Clang-Format: https://clang.llvm.org/docs/ClangFormat.html
-# - Formatting in VS Code: https://code.visualstudio.com/docs/editor/codebasics#_formatting
 
 name: pr-format
 
@@ -43,7 +35,7 @@ concurrency:
 
 jobs:
   format-code:
-    name: Format C++ and R code
+    name: Format R code
     if: github.event_name == 'pull_request' || (github.ref_type == 'branch' && github.ref_name != 'main')
     runs-on: ubuntu-latest
     steps:
@@ -127,18 +119,6 @@ jobs:
         run: |
           cd .github
           rm -f *.rds *.Rds R-version
-
-      # Run clang-format on C++ code (only for non-forks)
-      # Format hpp and cpp files under inst/include, src/, and tests/gtest
-      # We use Google style to format code.
-      - name: Run clang-format
-        if: steps.check_fork.outputs.is_fork == 'false'
-        uses: DoozyX/clang-format-lint-action@v0.20
-        with:
-          source: './inst/include ./src ./tests/gtest'
-          extensions: 'hpp, cpp'
-          style: "{BasedOnStyle: Google, SortIncludes: false}"
-          inplace: True
 
       # Check if there are any changes after formatting (only for non-forks)
       - name: Check for changes
