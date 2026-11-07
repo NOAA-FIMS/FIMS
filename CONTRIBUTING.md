@@ -20,46 +20,32 @@ Additionally, if you would like to make contributions to the [NOAA-FIMS website]
 
 ### Adding a new module
 
-If you are adding a new C++ module to FIMS (e.g., a new selectivity function, recruitment model, or other population dynamics component), start with the guide titled [Adding a New C++ Module](https://noaa-fims.github.io/FIMS/articles/adding-new-module.html).
+If you are adding a new module to FIMS (e.g., a new selectivity function, recruitment model, or other population dynamics component), start with the guide titled [Adding a New Module](https://noaa-fims.github.io/FIMS/articles/adding-new-module.html).
 
 That guide explains the current architecture in detail. The quick checklist below is intended to help you keep track of the files and workflows you will usually need to touch.
 
 #### Quick checklist for new module work
 
-**C++ implementation**
+**R implementation**
 
-Note that the examples below are for adding a new module to the population dynamics. If you are adding a module to a different section of `inst/include/`, the structure within each folder is the same so you will just need to replace `population_dynamics` with the appropriate folder name.
+- [ ] Write the module function in the file for its family, e.g., `R/selectivity.R`, with a roxygen comment giving the equation, the scale of each parameter, and `@noRd`.
+- [ ] Add 1 line to the family's lookup table at the bottom of the same file, keyed by the `module_type`.
+- [ ] Do not branch on a parameter's value, and follow the vignette's rules for values that depend on parameters (`RTMB::ADoverload()`, `RTMB::matrix()`, `RTMB::rowSums()`).
 
-- [ ] Add or update the base class in `inst/include/population_dynamics/[category]/functors/[category]_base.hpp` if you are creating a new module family.
-- [ ] Add or update the concrete implementation in `inst/include/population_dynamics/[category]/functors/[name].hpp`.
-- [ ] Add the implementation to the module umbrella header in `inst/include/population_dynamics/[category]/[category].hpp`.
-- [ ] Add Doxygen comments while you build the module, not afterward.
+**Defaults and initialization**
 
-**Rcpp interface and TMB integration**
-
-- [ ] Add or update the interface class in `inst/include/interface/rcpp/rcpp_objects/rcpp_[category].hpp`.
-- [ ] Use `ParameterVector` in the Rcpp interface and `fims::Vector<Type>` in the C++ functor.
-- [ ] Register the object in both the module-specific `live_objects` map and `FIMSRcppInterfaceBase::fims_interface_objects`.
-- [ ] In `add_to_fims_tmb_internal()`, copy parameter values, register fixed/random effects, and add the `info->variable_map[...]` entry.
-- [ ] Implement or update `finalize()` so optimized values are copied back to the R-facing object.
-
-**R exposure and initialization**
-
-- [ ] Register the class in `register_[category]()` in `src/rcpp_[category].cpp`.
-- [ ] Export the class in `R/FIMS-package.R` and run `devtools::document()`.
 - [ ] Update `R/setup_default_parameters.R` so default values and estimation types are generated correctly.
-- [ ] Update `R/initialize_modules.R` and `initialize_fims()` if the module needs explicit initialization or linking behavior.
+- [ ] Update `initialize_fims()` (`R/model_data.R`) if the module needs inputs that are not parameters, as growth does.
 
 **Testing**
 
-- [ ] Add or update C++ gtests to validate the underlying math and logic.
-- [ ] Add or update testthat tests to validate the Rcpp interface, object wiring, and user-facing behavior.
-- [ ] Include checks for parameter setup/resizing, at least one known-value result, edge cases where relevant, and basic object lifecycle behavior such as IDs and repeated instantiation.
+- [ ] Add testthat tests with known values for the module function, using `FIMS:::use_testthat_template()`.
+- [ ] Add testthat tests for user-facing behavior through `initialize_fims()` and `fit_fims()`, with edge cases where relevant.
 
 **Validation and follow-up**
 
 - [ ] Complete the tasks found in the [Standard contributor checks](#standard-contributor-checks) section
-- [ ] Update the [Adding a New C++ Module vignette](https://noaa-fims.github.io/FIMS/articles/adding-new-module.html) itself if your changes alter the recommended workflow.
+- [ ] Update the [Adding a New Module vignette](https://noaa-fims.github.io/FIMS/articles/adding-new-module.html) itself if your changes alter the recommended workflow.
 - [ ] Provide feedback to the developers on how helpful the vignette was to your development process.
 
 ### Feature branches
@@ -70,11 +56,7 @@ Along the development process it is important to add tests and ensure that the c
 
 #### Standard contributor checks
 
-* Build the doxygen-generated C++ documentation using `cmake --build build`, where the resulting html files will be in build/html. This can also be done using `setup_and_run_gtest()` in R.
-* Implement the suite of Google tests using `cmake --build build` and `ctest --test-dir build`. This can also be done using `setup_and_run_gtest()` in R. If there are failing tests, run `ctest --test-dir --rerun-failed --output-on-failure` to re-run the failed tests verbosely.
-* Format C++ code using clang-format version 18.0.0 with Google style: `clang-format -i --style="{BasedOnStyle: Google, SortIncludes: false}" $(find ./inst/include ./src ./tests/gtest -name "*.hpp" -o -name "*.cpp")`. If you are contributing from a fork, you will need to perform this step manually because our actions do not run on forks.
-* Run clang tidy to check C++ for common mistakes using TODO: document how to run clang-tidy.
-* Spell check the package using [cspell](https://cspell.org/). Install with `npm install -g cspell` and run `cspell "**/*.{cpp,hpp,h,R,Rmd,md}"` from the package root. Add any terms needed to [`NOAA-FIMS/.github/cspell.json`](https://github.com/NOAA-FIMS/.github/blob/main/cspell.json).
+* Spell check the package using [cspell](https://cspell.org/). Install with `npm install -g cspell` and run `cspell "**/*.{R,Rmd,md}"` from the package root. Add any terms needed to [`NOAA-FIMS/.github/cspell.json`](https://github.com/NOAA-FIMS/.github/blob/main/cspell.json).
 * Build the roxygen documentation using `devtools::document()`. See the [r-lib](https://roxygen2.r-lib.org/) for all available tags and best practices.
 * Implement the suite of testthat tests using `devtools::test()`.
 * Run `styler::style_pkg()` to style R code.
@@ -91,11 +73,11 @@ Once the work is complete, a Pull Request should be created to bring the changes
 - [ ] The code is designed well for both users and developers
 - [ ] Code coverage remains high' +
 - [ ] Comments are clear, useful, and explain why instead of what
-- [ ] Code is appropriately documented (doxygen and roxygen)
+- [ ] Code is appropriately documented (roxygen)
 
 Review of the Pull Request will be both automated and manual, where all Pull Requests must pass automated tests and syntax checks before being merged in addition to being reviewed by at least one developer. [Code review](https://github.com/features/code-review) ensures health and continuous improvement of the FIMS codebase, while simultaneously helping FIMS developers become familiar with the codebase. [Google's code review guide](https://google.github.io/eng-practices/review/) provides a useful set of guidelines for both reviewers and code authors. 
 
-An automated workflow ([pr-format.yml](https://github.com/NOAA-FIMS/FIMS/blob/main/.github/workflows/pr-format.yml)) runs when you open or update a Pull Request. This workflow checks both C++ and R code formatting. If you are contributing from the main repository, the workflow will automatically commit any formatting changes to your feature branch. Fetch these changes and rebase your branch before pushing further commits. If you are contributing from a fork, you will need to format your code yourself (see [Standard contributor checks](#standard-contributor-checks)) because the automated workflow cannot push changes to forks.
+An automated workflow ([pr-format.yml](https://github.com/NOAA-FIMS/FIMS/blob/main/.github/workflows/pr-format.yml)) runs when you open or update a Pull Request. This workflow checks R code formatting. If you are contributing from the main repository, the workflow will automatically commit any formatting changes to your feature branch. Fetch these changes and rebase your branch before pushing further commits. If you are contributing from a fork, you will need to format your code yourself (see [Standard contributor checks](#standard-contributor-checks)) because the automated workflow cannot push changes to forks.
 
 ### Reviewing Pull Requests
 
@@ -108,7 +90,7 @@ Additional guidance can be found at [Conventional Comments](https://conventional
 
 ## Style guide
 
-Style guides are used to ensure the code is consistent, easy to use (e.g., read, share, and verify) and ultimately easier to write. We use the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) for C++ code and the [tidyverse style guide](https://style.tidyverse.org/) for R code.
+Style guides are used to ensure the code is consistent, easy to use (e.g., read, share, and verify) and ultimately easier to write. We use the [tidyverse style guide](https://style.tidyverse.org/) for R code.
 
 A self-imposed style within FIMS is the use of `typename` instead of `class` when defining templates for consistency with the `TMB` package. While types may be defined in many ways, we use `Type` instead of `T` to define Types.
 
