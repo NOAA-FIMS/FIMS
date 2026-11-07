@@ -65,7 +65,7 @@ test_that("`is.FIMSFit()` works with a fit without optimization", {
   expect_equal(fit_big_unoptimized@run_time[["time_total"]], 0)
 })
 
-test_that("`fit_fims()` passes `getReportCovariance` to `TMB::sdreport()`", {
+test_that("`fit_fims()` passes `getReportCovariance` to `RTMB::sdreport()`", {
   fit_with_covariance <- setup_default_parameters(data_5_years) |>
     initialize_fims(data = data_5_years) |>
     fit_fims(number_of_loops = 1, getReportCovariance = TRUE)
