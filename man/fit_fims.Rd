@@ -21,8 +21,10 @@ fit_fims(
 \item{input}{Input list as returned by \code{\link[=initialize_fims]{initialize_fims()}}. Which values
 are estimated, held constant or shared comes from the \code{estimation_type}
 and \code{map_group} columns of the parameter tibble, which \code{\link[=initialize_fims]{initialize_fims()}}
-turns into \code{input[["map"]]}, 1 factor per model parameter. Shared values
-must have identical starting values.}
+turns into \code{input[["map"]]}, 1 factor per model parameter. Rows of 1
+parameter with the same \code{map_group} share 1 estimate, so they must have
+identical starting values. The same \code{map_group} in 2 parameters does not
+share a value between them.}
 
 \item{get_sd}{A boolean specifying if the \code{\link[RTMB:sdreport]{RTMB::sdreport()}} should be
 calculated? It is skipped when \code{optimize = FALSE} or \code{\link[stats:nlminb]{stats::nlminb()}}
