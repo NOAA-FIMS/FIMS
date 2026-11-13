@@ -34,9 +34,14 @@ class GrowthModel : public GrowthModelBase<Type> {
    * @brief Construct a growth model with fixed dimensions.
    * @param n_years Number of years.
    * @param n_ages Number of ages.
+   * @param min_age Minimum modeled age on the natural scale.
    */
-  GrowthModel(std::size_t n_years, std::size_t n_ages)
-      : n_years_(n_years), n_ages_(n_ages), products_(n_years, n_ages) {}
+  GrowthModel(std::size_t n_years, std::size_t n_ages,
+              Type min_age = Type(0.0))
+      : n_years_(n_years),
+        n_ages_(n_ages),
+        products_(n_years, n_ages),
+        age_offset_(min_age) {}
 
   /// Set VonBertalanffySchnute parameters with explicit reference ages.
   void SetVonBertalanffySchnuteParameters(Type mean_length_young,
@@ -225,12 +230,6 @@ class GrowthModel : public GrowthModelBase<Type> {
   Type growth_coefficient_variance_ = static_cast<Type>(0.0);
   Type age_offset_ = static_cast<Type>(0.0);
 
- public:
-  /// Set an age offset if population ages do not start at zero.
-  void SetAgeOffset(Type offset) {
-    age_offset_ = offset;
-    needs_update_ = true;
-  }
 };
 
 }  // namespace fims_popdy
