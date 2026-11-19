@@ -245,8 +245,8 @@ methods::setMethod("get_convergence", "FIMSFit", function(x) {
 
 #' @return
 #' [get_estimates()] returns a tibble of parameter values and their
-#' uncertainties from a fitted model. The `year_i` column is a position that
-#' starts at 1, and the `age` and `length` columns are the ages and length bins
+#' uncertainties from a fitted model. The `year` column contains calendar
+#' years; the `age` and `length` columns are the ages and length bins
 #' from the data. `age` is `NA` if populations have different ages.
 #' @export
 #' @rdname get_FIMSFit
@@ -1091,7 +1091,7 @@ estimates_from_json <- function(json) {
       version. Refit the model."
     ))
   }
-  integer_columns <- c("module_id", "type_id", "parameter_id", "year_i")
+  integer_columns <- c("module_id", "type_id", "parameter_id", "year")
   character_columns <- c(
     "module_name", "module_type", "label", "type", "fleet",
     "estimation_type", "distribution", "input_type"
