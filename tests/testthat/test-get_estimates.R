@@ -453,7 +453,7 @@ test_that("`get_estimates()` works with time-varying log_q", {
   clear()
 })
 
-test_that("`get_estimates()` reports calendar years in JSON and estimates", {
+test_that("`get_estimates()` reports calendar years", {
   shifted_data <- data_big |>
     dplyr::mutate(
       timing = dplyr::if_else(
@@ -468,18 +468,16 @@ test_that("`get_estimates()` reports calendar years in JSON and estimates", {
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
 
-  # The model output is the get_estimates() table as JSON.
-  model_output <- jsonlite::fromJSON(get_model_output(fit))
-  spawning_biomass_years <- model_output[["year"]][
-    model_output[["label"]] == "spawning_biomass"
+  estimates <- get_estimates(fit)
+  spawning_biomass_years <- estimates[["year"]][
+    estimates[["label"]] == "spawning_biomass"
   ]
-  #' @description Test that the model JSON contains calendar years including the extra population year.
+  #' @description Test that `get_estimates()` gives spawning biomass in calendar years, including the extra population year.
   expect_equal(
-    object = as.integer(spawning_biomass_years),
+    object = spawning_biomass_years,
     expected = c(years, max(years) + 1L)
   )
 
-  estimates <- get_estimates(fit)
   log_Fmort <- estimates |>
     dplyr::filter(.data$label == "log_Fmort", .data$fleet == "fleet1")
   #' @description Test that estimates expose calendar years and no positional year index.
@@ -612,6 +610,8 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
       log = TRUE
     )
   )
+  #' @description Test that `get_estimates()` returns conditional age-at-length years as integers, although the model computes them from the data's timing.
+  expect_type(object = caal_estimates[["year"]], type = "integer")
 
   # Age 5 in year 2 and length 300 given twice, and age 6 left out, so the
   # number of rows still matches the number of cells.
@@ -633,15 +633,25 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
   )
 })
 
-test_that("`get_estimates()` keeps non-finite values and column types", {
-  estimates <- FIMS::estimates_big_optimized
-  estimates[["likelihood"]][1:3] <- c(-Inf, Inf, NaN)
-  estimates[["fleet"]][1] <- NA
-  stored <- FIMS:::estimates_to_json(estimates)
-  #' @description Test that the estimates stored in a fit read back unchanged, with -Inf, Inf, NaN, a missing string and an integer `year`.
+test_that("`get_estimates()` returns ids and years as integers", {
+  integer_columns <- c("module_id", "type_id", "parameter_id", "year")
+  for (fit in list(fit_big_optimized, fit_big_unoptimized)) {
+    estimates <- get_estimates(fit)
+    for (column in integer_columns) {
+      #' @description Test that `get_estimates()` returns the id and year columns as integers.
+      expect_type(object = estimates[[column]], type = "integer")
+    }
+  }
+})
+
+test_that("`get_estimates()` reports derived quantities at full precision", {
+  estimates <- get_estimates(fit_big_unoptimized)
+  #' @description Test that `get_estimates()` gives spawning biomass identical to the model report, with no rounding.
   expect_identical(
-    object = FIMS:::estimates_from_json(stored),
-    expected = estimates
+    object = estimates[["estimated"]][
+      estimates[["label"]] == "spawning_biomass"
+    ],
+    expected = get_report(fit_big_unoptimized)[["spawning_biomass"]][[1]]
   )
 })
 
@@ -720,4 +730,19 @@ test_that("`get_estimates()` returns correct outputs for edge cases", {
 })
 
 ## Error handling ----
-# No built-in errors to test.
+test_that("`get_estimates()` returns correct error messages", {
+  # Removing the estimates slot stands in for a fit saved before FIMS kept
+  # the table in the fit.
+  earlier_fit <- fit_big_unoptimized
+  attr(earlier_fit, "estimates") <- NULL
+  #' @description Test that `get_estimates()` errors for a fit with no estimates slot.
+  expect_error(
+    object = get_estimates(earlier_fit),
+    regexp = "no\\s+estimates\\s+slot"
+  )
+  #' @description Test that `get_estimates()` says to refit a fit with no estimates slot.
+  expect_error(
+    object = get_estimates(earlier_fit),
+    regexp = "Refit\\s+the\\s+model"
+  )
+})

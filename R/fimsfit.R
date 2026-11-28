@@ -33,7 +33,7 @@ methods::setClass(
     number_of_parameters = "integer",
     run_time = "difftime",
     version = "package_version",
-    model_output = "character",
+    estimates = "data.frame",
     convergence = "data.frame"
   )
 )
@@ -47,7 +47,7 @@ methods::setMethod(
     cli::cli_inform(c(
       "i" = "The object is of the class FIMSFit v.{get_version(object)}",
       "i" = "The slots can be accessed using {.fn get_*} functions, e.g.,",
-      "*" = "{.fn get_model_output}",
+      "*" = "{.fn get_estimates}",
       "*" = "{.fn get_obj}",
       "*" = "{.fn get_version}",
       "i" = "The following slots are available: {methods::slotNames(object)}.",
@@ -268,9 +268,17 @@ methods::setMethod(
   "get_estimates",
   "FIMSFit",
   function(x) {
-    # fit_fims() builds the table once, at the end of the fit, and stores it
-    # as JSON in the model_output slot.
-    estimates_from_json(get_model_output(x))
+    # A FIMSFit saved before the table was kept in the fit, including one from
+    # the C++ version of FIMS, has no estimates slot.
+    if (!methods::.hasSlot(x, "estimates")) {
+      cli::cli_abort(c(
+        "x" = "{.arg x} has no {.field estimates} slot.",
+        "i" = "Fits saved before FIMS kept the estimates in the fit cannot be
+        read, including fits from the C++ version.",
+        "i" = "Refit the model with {.fn fit_fims}."
+      ))
+    }
+    x@estimates
   }
 )
 
@@ -314,16 +322,6 @@ methods::setGeneric("get_version", function(x) standardGeneric("get_version"))
 #' @rdname get_FIMSFit
 #' @keywords fit_fims
 methods::setMethod("get_version", "FIMSFit", function(x) x@version)
-
-#' @return
-#' [get_model_output()] returns the [get_estimates()] table as a JSON string.
-#' @export
-#' @rdname get_FIMSFit
-#' @keywords fit_fims
-methods::setGeneric("get_model_output", function(x) standardGeneric("get_model_output"))
-#' @rdname get_FIMSFit
-#' @keywords fit_fims
-methods::setMethod("get_model_output", "FIMSFit", function(x) x@model_output)
 
 # methods::setValidity ----
 
@@ -421,8 +419,9 @@ is.FIMSFit <- function(x) {
 #'       version used to create this output, which will not always be the same
 #'       if you are running this function yourself.
 #'     }
-#'     \item{\code{model_output}:}{
-#'       The FIMS model output as a JSON string.
+#'     \item{\code{estimates}:}{
+#'       A tibble of estimates, derived quantities and fits to data. See
+#'       [get_estimates()].
 #'     }
 #'     \item{\code{convergence}:}{
 #'       A tibble with the result of each convergence check. See
@@ -451,10 +450,8 @@ FIMSFit <- function(
   rm(n_total, n_fixed_effects, n_random_effects)
 
   # Compute the full per-parameter gradient vector once at construction time.
-  # max_gradient is derived from it so obj$gr() is only ever called here.
-  # Storing it in the FIMSFit slot means get_estimates() and the broom
-  # methods (tidy, augment, glance) read x@gradient instead of evaluating the
-  # model again.
+  # max_gradient and the estimates table below use it, so obj$gr() is only
+  # ever called here.
   # as.numeric() is required because obj$gr() returns a matrix (1xn) in some
   # call patterns, which would fail the "numeric" slot type check.
   gradient_vector <- if (length(opt) > 0) {
@@ -473,10 +470,9 @@ FIMSFit <- function(
   # Get the report
   report <- obj[["report"]](obj[["env"]][["last.par.best"]])
 
-  # The get_estimates() table, built once and stored as JSON
-  model_output <- estimates_to_json(
-    estimates_table(input, obj, report, gradient_vector, sdreport)
-  )
+  # Build the get_estimates() table once, so get_estimates() only reads the
+  # slot.
+  estimates <- estimates_table(input, obj, report, gradient_vector, sdreport)
 
   # Name the sdreport's parameters by their parameter ids
   sdreport <- name_by_parameter_id(sdreport, input[["parameter_table"]])
@@ -493,7 +489,7 @@ FIMSFit <- function(
     number_of_parameters = number_of_parameters,
     run_time = run_time,
     version = version,
-    model_output = model_output,
+    estimates = estimates,
     convergence = convergence
   )
   fit
@@ -1087,50 +1083,4 @@ parameter_labels <- function(rtmb_names, parameter_table) {
     paste(parameter_table[["rtmb_name"]], parameter_table[["rtmb_level"]])
   )
   paste(rtmb_names, parameter_table[["parameter_id"]][row], sep = ".")
-}
-
-#' The get_estimates() table as JSON, for the `model_output` slot
-#'
-#' @param estimates The table from estimates_table().
-#' @noRd
-estimates_to_json <- function(estimates) {
-  # na = "string" writes Inf, -Inf and NaN as strings, so they survive the
-  # round trip. A failed likelihood (-Inf) would otherwise read back as NA.
-  as.character(jsonlite::toJSON(
-    estimates,
-    dataframe = "columns", digits = NA, na = "string"
-  ))
-}
-
-#' The get_estimates() table from the `model_output` slot, with each column's
-#' type
-#'
-#' @param json The `model_output` slot.
-#' @noRd
-estimates_from_json <- function(json) {
-  columns <- jsonlite::fromJSON(json, simplifyVector = TRUE)
-  # A fit saved by an earlier version of FIMS holds JSON of another form.
-  if (!all(c("label", "estimated") %in% names(columns))) {
-    cli::cli_abort(c(
-      "x" = "The fit's model output is not a table of estimates.",
-      "i" = "Fits made with an earlier version of FIMS cannot be read by this
-      version. Refit the model."
-    ))
-  }
-  integer_columns <- c("module_id", "type_id", "parameter_id", "year")
-  character_columns <- c(
-    "module_name", "module_type", "label", "type", "fleet",
-    "estimation_type", "distribution", "input_type"
-  )
-  for (name in names(columns)) {
-    columns[[name]] <- if (name %in% integer_columns) {
-      as.integer(columns[[name]])
-    } else if (name %in% character_columns) {
-      # na = "string" writes a missing string as "NA".
-      dplyr::na_if(as.character(columns[[name]]), "NA")
-    } else {
-      as.numeric(columns[[name]])
-    }
-  }
-  tibble::as_tibble(columns)
 }

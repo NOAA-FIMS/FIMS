@@ -84,7 +84,6 @@ Imports:
     ggplot2,
     glue,
     graphics,
-    jsonlite,
     methods,
     purrr,
     rlang (>= 1.2.0),

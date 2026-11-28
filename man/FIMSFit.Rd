@@ -74,8 +74,9 @@ The package version of FIMS used to fit the model or at least the
 version used to create this output, which will not always be the same
 if you are running this function yourself.
 }
-\item{\code{model_output}:}{
-The FIMS model output as a JSON string.
+\item{\code{estimates}:}{
+A tibble of estimates, derived quantities and fits to data. See
+\code{\link[=get_estimates]{get_estimates()}}.
 }
 \item{\code{convergence}:}{
 A tibble with the result of each convergence check. See

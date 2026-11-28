@@ -52,7 +52,11 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
         is.na(.data[["fleet"]]) ~ 1L,
         .default = match(.data[["fleet"]], fleets)
       ),
-      type_id = NA_integer_
+      type_id = NA_integer_,
+      # Years are whole numbers, because FIMSFrame() takes only whole years.
+      # Some rows get them as doubles, from arithmetic on the data's timing or
+      # from a parameter tibble built by hand.
+      year = as.integer(.data[["year"]])
     ) |>
     dplyr::select(dplyr::all_of(estimate_columns))
 }

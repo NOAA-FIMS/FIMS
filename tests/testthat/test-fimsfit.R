@@ -44,12 +44,19 @@ test_that("`is.FIMSFit()` works with correct inputs", {
 
   expected_names <- c(
     "input", "obj", "opt", "max_gradient", "gradient", "report", "sdreport",
-    "number_of_parameters", "run_time", "version", "model_output",
+    "number_of_parameters", "run_time", "version", "estimates",
     "convergence"
   )
   #' @description Test a FIMSFit object has the correct slot names.
   expect_equal(
     object = slotNames(fit_big_optimized),
+    expected = expected_names
+  )
+  # slotNames() reads the class, while a loaded object keeps the slots it was
+  # saved with as attributes.
+  #' @description Test that the packaged fit was saved with the current slots, so it is not stale.
+  expect_setequal(
+    object = setdiff(names(attributes(fit_big_optimized)), "class"),
     expected = expected_names
   )
 })
