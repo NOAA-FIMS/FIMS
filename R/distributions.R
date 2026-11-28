@@ -14,6 +14,9 @@
 # scores parameters, which are never NA (check_finite_values()), so it scores
 # every value. A process structure (AR1, random walk) has no `formula` and
 # returns 1 total, because its values are not independent.
+# The normal and lognormal also take `osa_observed`, the non-missing
+# observations (their logs for the lognormal) that model_likelihood() marks
+# for OSA residuals.
 #
 # RTMB::dnorm() and the other RTMB:: densities are written out in full: they
 # work on both AD values and ordinary numbers, while stats::dnorm() fails on
@@ -64,17 +67,23 @@ check_density_lengths <- function(n_observations, ...) {
 #' @param observed Observed values.
 #' @param expected Expected values, same length as `observed`.
 #' @param log_sd Log standard deviation, same length as `observed` or length 1.
+#' @param osa_observed The non-missing observations, in the order of
+#'   `observed[!is.na(observed)]`. model_likelihood() passes them marked with
+#'   RTMB::OBS(), for OSA residuals (osa_residuals()).
 #' @noRd
-normal_lpdf <- function(observed, expected, log_sd) {
+normal_lpdf <- function(observed, expected, log_sd,
+                        osa_observed = observed[!is.na(observed)]) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector.
   "[<-" <- RTMB::ADoverload("[<-")
   n_observations <- length(observed)
   check_density_lengths(n_observations, expected = expected, log_sd = log_sd)
   standard_deviation <- rep_len(exp(log_sd), n_observations)
+  # `osa_observed` has only the non-missing observations, so the missing ones
+  # are found from `observed`.
   is_observed <- !is.na(observed)
   log_density <- numeric(n_observations)
   log_density[is_observed] <- RTMB::dnorm(
-    observed[is_observed], expected[is_observed],
+    osa_observed, expected[is_observed],
     standard_deviation[is_observed],
     log = TRUE
   )
@@ -97,8 +106,12 @@ normal_lpdf <- function(observed, expected, log_sd) {
 #' @param observed Observed values on the natural scale.
 #' @param log_expected Expected values on the log scale.
 #' @param log_sd Log of the standard deviation of log(observed).
+#' @param osa_observed log() of the non-missing observations, in the order of
+#'   `observed[!is.na(observed)]`. model_likelihood() passes them marked with
+#'   RTMB::OBS(), for OSA residuals (osa_residuals()).
 #' @noRd
-lognormal_lpdf <- function(observed, log_expected, log_sd) {
+lognormal_lpdf <- function(observed, log_expected, log_sd,
+                           osa_observed = log(observed[!is.na(observed)])) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector.
   "[<-" <- RTMB::ADoverload("[<-")
   n_observations <- length(observed)
@@ -107,13 +120,19 @@ lognormal_lpdf <- function(observed, log_expected, log_sd) {
     log_expected = log_expected, log_sd = log_sd
   )
   standard_deviation <- rep_len(exp(log_sd), n_observations)
+  # `osa_observed` has only the non-missing observations, so the missing ones
+  # are found from `observed`.
   is_observed <- !is.na(observed)
   log_density <- numeric(n_observations)
-  log_density[is_observed] <- RTMB::dlnorm(
-    observed[is_observed], log_expected[is_observed],
+  # dnorm(log(x)) - log(x), as RTMB::dlnorm() computes it. The log
+  # observations are marked because they are normal, which the fullGaussian
+  # OSA method needs. The -log(x) Jacobian uses the data, not the marked
+  # values, so the marked log values keep a normal density.
+  log_density[is_observed] <- RTMB::dnorm(
+    osa_observed, log_expected[is_observed],
     standard_deviation[is_observed],
     log = TRUE
-  )
+  ) - log(observed[is_observed])
   # Compositions keep their years-by-ages (or bins) shape, so each cell's log
   # density stays with its year in the report.
   if (is.matrix(observed)) {

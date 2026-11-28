@@ -106,10 +106,9 @@ test_that("`lognormal_lpdf()` returns correct outputs for edge cases", {
     object = FIMS:::lognormal_lpdf(c(2, NA), rep(log(2.5), 2), log(0.5)),
     expected = c(stats::dlnorm(2, log(2.5), 0.5, log = TRUE), 0)
   )
-  #' @description Test that `lognormal_lpdf()` returns -Inf for an observation of 0, which has no density on the log scale.
-  expect_equal(
-    object = FIMS:::lognormal_lpdf(0, 0, log(1)),
-    expected = -Inf
+  #' @description Test that `lognormal_lpdf()` returns NaN for an observation of 0, as RTMB::dlnorm() does on AD values.
+  expect_true(
+    object = is.nan(FIMS:::lognormal_lpdf(0, 0, log(1)))
   )
 })
 

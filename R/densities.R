@@ -605,7 +605,10 @@ check_density_arguments <- function(spec) {
     ))
   }
   # The first 2 arguments are the values and their expected values.
+  # `osa_observed` is not a parameter of the density: model_likelihood()
+  # passes the observations marked for OSA residuals.
   arguments <- as.list(formals(lpdf))[-(1:2)]
+  arguments <- arguments[names(arguments) != "osa_observed"]
   given <- names(spec[["hyperparameters"]])
   not_taken <- setdiff(given, names(arguments))
   has_no_default <- vapply(

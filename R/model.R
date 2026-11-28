@@ -288,10 +288,15 @@ evaluate_density <- function(density, inputs) {
   if (density[["distribution_type"]] != "data" && length(expected) == 1) {
     expected <- rep_len(expected, length(inputs[["observed"]]))
   }
-  do.call(
-    density_functions[[density[["family"]]]][["lpdf"]],
-    c(list(inputs[["observed"]], expected), inputs[["hyperparameters"]])
+  arguments <- c(
+    list(inputs[["observed"]], expected), inputs[["hyperparameters"]]
   )
+  # The index and catch observations marked for OSA residuals
+  # (model_likelihood()).
+  if (!is.null(inputs[["osa_observed"]])) {
+    arguments[["osa_observed"]] <- inputs[["osa_observed"]]
+  }
+  do.call(density_functions[[density[["family"]]]][["lpdf"]], arguments)
 }
 
 #' Negative log-likelihood: priors, then processes (random effects), then
@@ -312,12 +317,28 @@ model_likelihood <- function(parameters, model_data, model) {
   "c" <- RTMB::ADoverload("c")
   nll_components <- numeric(0)
   observation_lpdf <- numeric(0)
+  # RTMB::oneStepPredict() computes OSA residuals (osa_residuals()) for the
+  # observations marked with RTMB::OBS(). OBS() keys the marked data by the
+  # name of the variable it is given, and a second call with the same name
+  # replaces the first. So the marked observations of all data sets go into
+  # 1 plain variable.
+  osa <- osa_observations(model_data[["likelihoods"]])
+  osa_observed <- osa[["values"]]
+  osa_observed <- RTMB::OBS(osa_observed)
   # Priors, processes, then data sets (initialize_fims() keeps this order).
   # Each data set is compared with the quantity named in the data's
   # `uncertainty` column. For example "~ dlnorm(meanlog = log_catch_expected,
   # sdlog = 0.01)" compares catch with log_catch_expected.
   for (density in model_data[["densities"]]) {
     inputs <- density_inputs(density, parameters, model, model_data)
+    if (density[["distribution_type"]] == "data") {
+      # A data density reads 1 data set, by name.
+      data_set <- density[["observed"]][[1]][["name"]]
+      positions <- osa[["positions"]][[data_set]]
+      if (!is.null(positions)) {
+        inputs[["osa_observed"]] <- osa_observed[positions]
+      }
+    }
     log_density <- evaluate_density(density, inputs)
     nll_components <- c(nll_components, -sum(log_density))
     if (density[["distribution_type"]] == "data") {
@@ -342,4 +363,41 @@ model_likelihood <- function(parameters, model_data, model) {
     nll_components = nll_components,
     observation_lpdf = observation_lpdf
   )
+}
+
+#' Observations marked for OSA residuals
+#'
+#' Index and catch data with a normal or lognormal family are marked. Their
+#' non-missing observations are joined data set by data set, then by year.
+#' Each is on the scale where its density is normal (log for lognormal),
+#' which the fullGaussian method of RTMB::oneStepPredict() needs.
+#' Compositions are not marked, whatever their family.
+#'
+#' @param likelihoods The `likelihoods` element of the model data.
+#' @return A list with `values`, the marked values, and `positions`, the
+#'   positions in `values` of each data set's observations, by data set name
+#'   (NULL for a data set that is not marked).
+#' @noRd
+osa_observations <- function(likelihoods) {
+  values <- numeric(0)
+  positions <- stats::setNames(
+    vector("list", length(likelihoods)), names(likelihoods)
+  )
+  for (i in seq_along(likelihoods)) {
+    component <- likelihoods[[i]]
+    observed <- component[["observed"]]
+    is_marked <- component[["data_type"]] %in% c("index", "catch") &&
+      component[["family"]] %in% c("dlnorm", "dnorm") &&
+      any(!is.na(observed))
+    if (!is_marked) {
+      next
+    }
+    observed <- observed[!is.na(observed)]
+    if (component[["family"]] == "dlnorm") {
+      observed <- log(observed)
+    }
+    positions[[i]] <- length(values) + seq_along(observed)
+    values <- c(values, observed)
+  }
+  list(values = values, positions = positions)
 }

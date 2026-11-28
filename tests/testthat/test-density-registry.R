@@ -550,11 +550,12 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
 })
 
 test_that("a data density that does not return 1 value per observation stops", {
-  # A lognormal that returns the total of the data set, not each value.
+  # A lognormal that returns the total of the data set, not each value. It
+  # takes the observations marked for OSA residuals, as lognormal_lpdf() does.
   summed_lognormal <- FIMS:::density_functions
   summed_lognormal[["dlnorm"]][["lpdf"]] <- function(observed, log_expected,
-                                                     log_sd) {
-    sum(FIMS:::lognormal_lpdf(observed, log_expected, log_sd))
+                                                     log_sd, osa_observed) {
+    sum(FIMS:::lognormal_lpdf(observed, log_expected, log_sd, osa_observed))
   }
   local_mocked_bindings(density_functions = summed_lognormal)
   input <- initialize_fims(default_parameters, data = data_4_model)
