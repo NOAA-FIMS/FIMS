@@ -999,3 +999,74 @@ test_that("`fit_fims()` stops when the model turns an estimated value into an or
     regexp = "ordinary number"
   )
 })
+
+test_that("`fit_fims()` stops when a hidden coercion warning leaves a wrong objective on the tape", {
+  # suppressWarnings() hides R's coercion warning, so only the comparison
+  # with the plain-R report finds the wrong value. Maturity is estimated so
+  # that both calls of logistic() get estimated values.
+  local_mocked_bindings(
+    logistic = function(inflection_point, slope, x) {
+      whole_age <- suppressWarnings(as.integer(inflection_point))
+      1 / (1 + exp(-slope * (x - whole_age)))
+    }
+  )
+  parameters <- default_parameters |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        module_name == "Maturity", "fixed_effects", estimation_type
+      )
+    )
+  #' @description Test that `fit_fims()` errors when the objective on the tape differs from the plain-R report because R's coercion warning was hidden.
+  expect_error(
+    object = parameters |>
+      initialize_fims(data = data_10_years) |>
+      fit_fims(optimize = FALSE),
+    regexp = "jnll"
+  )
+})
+
+test_that("`fit_fims()` stops when the model turns a constant parameter into an ordinary number", {
+  # A constant is an AD value too, and as.integer() of it gives NA on the tape
+  # with no warning.
+  local_mocked_bindings(
+    logistic = function(inflection_point, slope, x) {
+      1 / (1 + exp(-slope * (x - as.integer(inflection_point))))
+    }
+  )
+  constant_selectivity <- default_parameters |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        module_name == "Selectivity", "constant", estimation_type
+      )
+    )
+  #' @description Test that `fit_fims()` errors when the model turns a constant parameter into an ordinary number, which gives no warning.
+  expect_error(
+    object = constant_selectivity |>
+      initialize_fims(data = data_10_years) |>
+      fit_fims(optimize = FALSE),
+    regexp = "jnll"
+  )
+})
+
+test_that("`fit_fims()` stops when an sdreport value differs from the plain-R report", {
+  # This changes a quantity that has a standard error but is not in the
+  # objective. On the tape, which.min() picks by the order values were added
+  # to the tape, not the smallest value.
+  original_population_quantities <- FIMS:::population_quantities
+  local_mocked_bindings(
+    population_quantities = function(...) {
+      quantities <- original_population_quantities(...)
+      ratio <- quantities[["spawning_biomass_ratio"]]
+      quantities[["spawning_biomass_ratio"]] <-
+        ratio / ratio[suppressWarnings(which.min(ratio))]
+      quantities
+    }
+  )
+  #' @description Test that `fit_fims()` errors when a quantity with a standard error differs between the sdreport and the plain-R report.
+  expect_error(
+    object = default_parameters |>
+      initialize_fims(data = data_10_years) |>
+      fit_fims(),
+    regexp = "spawning_biomass_ratio"
+  )
+})

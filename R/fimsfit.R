@@ -206,8 +206,8 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   # RTMB's tapes are C++ objects that saveRDS() does not keep. Without them, a
   # model with random effects that was saved before its first evaluation
   # crashes R. fit_fims() records the model again with its own settings and
-  # checks. obj$retape() would leave out the atomic matrix products and the
-  # stop on R's coercion warning.
+  # checks. obj$retape() would leave out the atomic matrix products, the stop
+  # on R's coercion warning and the comparison with the report.
   rebuilt <- get_obj(do.call(
     fit_fims,
     c(list(x@input, optimize = FALSE), obj[["env"]][["fit_fims_arguments"]])
@@ -538,6 +538,7 @@ FIMSFit <- function(
 
   # Get the report
   report <- obj[["report"]](obj[["env"]][["last.par.best"]])
+  check_tape_matches_report(obj, report, sdreport)
 
   # Build the get_estimates() table once, so get_estimates() only reads the
   # slot.
@@ -562,6 +563,73 @@ FIMSFit <- function(
     convergence = convergence
   )
   fit
+}
+
+#' Stop when the tape and the plain-R report disagree
+#'
+#' RTMB computes the report by running the model in R with ordinary numbers,
+#' while the objective, its derivatives and the standard errors come from the
+#' tape. A function that turns a parameter value into an ordinary number
+#' while RTMB records the model, with no warning or with the warning hidden,
+#' gives a wrong value on the tape only. A constant parameter is an AD value
+#' too. This compares, at `obj$env$last.par.best`, the taped joint negative
+#' log-likelihood with the report's `jnll`, and each sdreport value with the
+#' same quantity in the report.
+#'
+#' @param obj The output of RTMB::MakeADFun().
+#' @param report The output of `obj$report()` at `obj$env$last.par.best`.
+#' @param sdreport The output of RTMB::sdreport(), or an empty list.
+#' @return `TRUE`, invisibly, when they agree.
+#' @noRd
+check_tape_matches_report <- function(obj, report, sdreport) {
+  best_point <- obj[["env"]][["last.par.best"]]
+  taped <- list(jnll = obj[["env"]][["f"]](best_point, order = 0))
+  plain <- list(jnll = report[["jnll"]])
+  if (length(sdreport) > 0) {
+    # sdreport() estimates the random effects again at its fixed effects, so
+    # the report is run at the same point as the sdreport values. Every
+    # quantity with a standard error is also in the report, so one missing
+    # from the report counts as a difference.
+    sdreport_point <- best_point
+    sdreport_point[obj[["env"]][["lfixed"]]()] <- sdreport[["par.fixed"]]
+    sdreport_point[obj[["env"]][["random"]]] <- sdreport[["par.random"]]
+    sdreport_report <- obj[["report"]](sdreport_point)
+    values <- sdreport[["value"]]
+    for (name in unique(names(values))) {
+      taped[[name]] <- values[names(values) == name]
+      plain[[name]] <- unlist(sdreport_report[[name]], use.names = FALSE)
+    }
+  }
+  # The tape repeats the plain-R arithmetic, so the 2 agree to rounding error.
+  # A value fixed on the tape usually differs by far more.
+  tolerance <- sqrt(.Machine[["double.eps"]])
+  differs <- vapply(names(taped), function(name) {
+    taped_value <- as.numeric(taped[[name]])
+    plain_value <- as.numeric(plain[[name]])
+    if (length(taped_value) != length(plain_value) ||
+      !identical(is.na(taped_value), is.na(plain_value))) {
+      return(TRUE)
+    }
+    finite <- is.finite(taped_value) & is.finite(plain_value)
+    infinite_differs <- !finite & !is.na(plain_value) &
+      taped_value != plain_value
+    any(infinite_differs) ||
+      any(abs(taped_value[finite] - plain_value[finite]) >
+        tolerance * pmax(abs(plain_value[finite]), 1))
+  }, logical(1))
+  if (any(differs)) {
+    cli::cli_abort(c(
+      "x" = "The recorded model and the report, which RTMB computes in plain
+      R, give different values of {.val {names(taped)[differs]}}.",
+      "i" = "This usually means a function turned a parameter value into an
+      ordinary number while RTMB recorded the model. R gave no warning, or
+      the warning was hidden, such as by {.fn suppressWarnings}. See Step 1
+      in {.file vignettes/adding-new-module.Rmd}.",
+      "i" = "Run {.code devtools::test(filter = \"call_module\")} to check
+      each module function against plain R."
+    ))
+  }
+  invisible(TRUE)
 }
 
 #' Fit a FIMS model (BETA)
