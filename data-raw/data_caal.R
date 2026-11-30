@@ -641,9 +641,13 @@ parameters_caal <- FIMS::setup_default_parameters(data = data_frame) |>
     by = c("label", "age")
   )
 
-fit_caal_unoptimized <- parameters_caal |>
-  FIMS::initialize_fims(data = data_frame) |>
+fit_caal_init <- parameters_caal |>
+  FIMS::initialize_fims(data = data_frame) 
+  
+  
+fit_caal_unoptimized <- fit_caal_init |>
   FIMS::fit_fims(optimize = FALSE)
+  
 estimates_caal_unoptimized <- FIMS::get_estimates(
   fit_caal_unoptimized
 )
@@ -664,16 +668,16 @@ FIMS::clear()
 
 # Save the unoptimized objects
 if (data_changed(
-  list(data_big = data_big),
-  file.path("data", "data_big.rda")
+  list(data_caal = data_caal),
+  file.path("data", "data_caal.rda")
 )) {
-  usethis::use_data(data_big, overwrite = TRUE, compress = "xz")
+  usethis::use_data(data_caal, overwrite = TRUE, compress = "xz")
 }
 if (data_changed(
-  list(parameters_big = parameters_big),
-  file.path("data", "parameters_big.rda")
+  list(parameters_caal = parameters_caal),
+  file.path("data", "parameters_caal.rda")
 )) {
-  usethis::use_data(parameters_big, overwrite = TRUE, compress = "xz")
+  usethis::use_data(parameters_caal, overwrite = TRUE, compress = "xz")
 }
 
 # Save optimized objects
