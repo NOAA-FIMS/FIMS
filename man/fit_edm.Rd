@@ -17,6 +17,7 @@ fit_edm(
   gp_sigma2_init = 1,
   gp_ve_init = 0.1,
   forecast_horizon = 1L,
+  gp_scaling = c("global", "none"),
   ...
 )
 }
@@ -61,6 +62,14 @@ GP-EDM. Default is \code{0.1}. Only used when \code{method = "gp"}.}
 
 \item{forecast_horizon}{Positive integer. Number of steps ahead to forecast.
 Default is \code{1}.}
+
+\item{gp_scaling}{Scaling for GP-EDM: \code{"global"} (default) centers and
+scales the response and each lag separately using the training series,
+as in GPEDM, before incomplete embedding rows are excluded. Fitting
+requires nonzero finite standard deviations and no missing target values
+in the retained embedding. \code{"none"} retains the unscaled behavior.
+Predictions are returned on the original response scale. Only used when
+\code{method = "gp"}.}
 
 \item{...}{Additional arguments passed to the underlying EDM C++ interface.}
 }

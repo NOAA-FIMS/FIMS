@@ -36,7 +36,8 @@ methods::setOldClass("package_version")
 #'     \item{simplex}{\code{n_neighbors} — number of nearest neighbours used.}
 #'     \item{smap}{\code{theta} — nonlinearity weighting parameter.}
 #'     \item{gp}{\code{phi}, \code{sigma2}, \code{ve} — ARD length-scales,
-#'       signal variance, and process noise variance.}
+#'       signal variance, and process noise variance, plus `scaling` containing
+#'       the training scaling used for predictions.}
 #'   }
 #' @slot version A \code{package_version}. The version of FIMS used.
 #'
@@ -822,6 +823,55 @@ select_n_neighbors <- function(data,
   )
 }
 
+# GP scaling -------------------------------------------------------------
+
+edm_gp_scaling <- function(series, E, tau, forecast_horizon, drop_missing) {
+  if (drop_missing) {
+    series[series == -999] <- NA_real_
+  }
+  lags <- forecast_horizon + (seq_len(E) - 1L) * tau
+  predictors <- lapply(lags, function(lag) {
+    series[seq_len(length(series) - lag)]
+  })
+  scaling <- list(
+    method = "global",
+    xmeans = vapply(predictors, mean, numeric(1), na.rm = TRUE),
+    xsds = vapply(predictors, stats::sd, numeric(1), na.rm = TRUE),
+    ymean = mean(series, na.rm = TRUE),
+    ysd = stats::sd(series, na.rm = TRUE)
+  )
+  if (any(!is.finite(c(
+    scaling[["xmeans"]], scaling[["xsds"]],
+    scaling[["ymean"]], scaling[["ysd"]]
+  ))) || any(c(scaling[["xsds"]], scaling[["ysd"]]) <= 0)) {
+    cli::cli_abort(
+      "GP scaling requires finite, nonzero standard deviations for the response and each predictor."
+    )
+  }
+  scaling
+}
+
+scale_edm_gp_embedding <- function(embedding, scaling, scale_target = TRUE) {
+  values <- matrix(
+    embedding[["embedded_values"]]$get_values(),
+    ncol = length(scaling[["xmeans"]]),
+    byrow = TRUE
+  )
+  if (any(!is.finite(values)) || (scale_target &&
+    any(!is.finite(embedding[["target_values"]]$get_values())))) {
+    cli::cli_abort("GP embeddings must contain finite predictors and targets.")
+  }
+  values <- sweep(values, 2L, scaling[["xmeans"]], "-") |>
+    sweep(2L, scaling[["xsds"]], "/")
+  embedding[["embedded_values"]]$set_values(as.numeric(t(values)))
+  if (scale_target) {
+    targets <- embedding[["target_values"]]$get_values()
+    embedding[["target_values"]]$set_values(
+      (targets - scaling[["ymean"]]) / scaling[["ysd"]]
+    )
+  }
+}
+
 # fit_edm ----------------------------------------------------------------
 
 #' Fit an EDM model to a time series
@@ -863,6 +913,13 @@ select_n_neighbors <- function(data,
 #'   GP-EDM. Default is `0.1`. Only used when `method = "gp"`.
 #' @param forecast_horizon Positive integer. Number of steps ahead to forecast.
 #'   Default is `1`.
+#' @param gp_scaling Scaling for GP-EDM: `"global"` (default) centers and
+#'   scales the response and each lag separately using the training series,
+#'   as in GPEDM, before incomplete embedding rows are excluded. Fitting
+#'   requires nonzero finite standard deviations and no missing target values
+#'   in the retained embedding. `"none"` retains the unscaled behavior.
+#'   Predictions are returned on the original response scale. Only used when
+#'   `method = "gp"`.
 #' @param ... Additional arguments passed to the underlying EDM C++ interface.
 #'
 #' @return An object of class [EDMFit-class].
@@ -895,8 +952,10 @@ fit_edm <- function(data,
                     gp_sigma2_init = 1.0,
                     gp_ve_init = 0.1,
                     forecast_horizon = 1L,
+                    gp_scaling = c("global", "none"),
                     ...) {
   method <- match.arg(method)
+  gp_scaling <- match.arg(gp_scaling)
 
   # --- Input validation ---------------------------------------------------
   if (!methods::is(data, "FIMSFrame")) {
@@ -1024,6 +1083,20 @@ fit_edm <- function(data,
     },
 
     gp = {
+      scaling <- list(method = gp_scaling)
+      if (gp_scaling == "global") {
+        scaling <- edm_gp_scaling(
+          series_data, E_used, tau_used, forecast_horizon_used,
+          isTRUE(emb[["drop_missing"]])
+        )
+        if (isTRUE(emb[["drop_missing"]]) &&
+          any(lib_de[["target_values"]]$get_values() == -999, na.rm = TRUE)) {
+          cli::cli_abort(
+            "GP scaling cannot fit an embedding with missing target values."
+          )
+        }
+        scale_edm_gp_embedding(lib_de, scaling)
+      }
       # Use user-supplied initial hyperparameters or fall back to defaults
       phi_init <- if (!is.null(gp_phi_init)) {
         as.numeric(gp_phi_init)
@@ -1043,13 +1116,17 @@ fit_edm <- function(data,
       gp$ve                  <- as.numeric(gp_ve_init)
       fitted <- gp$fit(lib_id)   # optimises phi, sigma2, ve in-place via MAP
       preds  <- gp$predict(lib_id, lib_id)
+      if (gp_scaling == "global") {
+        preds <- preds * scaling[["ysd"]] + scaling[["ymean"]]
+      }
       params <- list(
         phi          = fitted$phi,
         sigma2       = fitted$sigma2,
         ve           = fitted$ve,
         phi_init     = phi_init,
         sigma2_init  = as.numeric(gp_sigma2_init),
-        ve_init      = as.numeric(gp_ve_init)
+        ve_init      = as.numeric(gp_ve_init),
+        scaling      = scaling
       )
       list(predictions = preds, parameters = params)
     }
@@ -1077,6 +1154,8 @@ fit_edm <- function(data,
 #' object returned by [fit_edm()]. For multi-step forecasting (`n_ahead > 1`),
 #' each predicted value is iteratively appended to the series and used as the
 #' query state for the next step.
+#' GP fits with global scaling reuse the training scaling for the library and
+#' query points, and forecasts are returned on the original response scale.
 #'
 #' @param fit An [EDMFit-class] object returned by [fit_edm()].
 #' @param data The [FIMSFrame()] object that was passed to [fit_edm()].
@@ -1176,6 +1255,11 @@ edm_forecast <- function(fit,
     )
   }
   lib_id <- lib_de$get_id()
+  scaling <- params[["scaling"]]
+  if (method == "gp" && !is.null(scaling) &&
+    identical(scaling[["method"]], "global")) {
+    scale_edm_gp_embedding(lib_de, scaling)
+  }
 
   # Helper: predict one step ahead using the last row of test_de
   .predict_last <- function(test_series) {
@@ -1209,12 +1293,19 @@ edm_forecast <- function(fit,
         sm$predict(lib_id, test_id)
       },
       gp = {
+        if (!is.null(scaling) && identical(scaling[["method"]], "global")) {
+          scale_edm_gp_embedding(test_de, scaling, scale_target = FALSE)
+        }
         gp <- methods::new(GPEdmProjection)
         gp$embedding_dimension <- as.integer(E_used)
         gp$phi                 <- as.numeric(params[["phi"]])
         gp$sigma2              <- as.numeric(params[["sigma2"]])
         gp$ve                  <- as.numeric(params[["ve"]])
-        gp$predict(lib_id, test_id)
+        predictions <- gp$predict(lib_id, test_id)
+        if (!is.null(scaling) && identical(scaling[["method"]], "global")) {
+          predictions <- predictions * scaling[["ysd"]] + scaling[["ymean"]]
+        }
+        predictions
       }
     )
     # Return the LAST prediction (the most recent query state)

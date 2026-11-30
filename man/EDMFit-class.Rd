@@ -35,7 +35,8 @@ in the source \code{FIMSFrame}.}
 \item{simplex}{\code{n_neighbors} — number of nearest neighbours used.}
 \item{smap}{\code{theta} — nonlinearity weighting parameter.}
 \item{gp}{\code{phi}, \code{sigma2}, \code{ve} — ARD length-scales,
-signal variance, and process noise variance.}
+signal variance, and process noise variance, plus \code{scaling} containing
+the training scaling used for predictions.}
 }}
 
 \item{\code{version}}{A \code{package_version}. The version of FIMS used.}

@@ -32,6 +32,8 @@ Generates out-of-sample empirical forecasts from a fitted \linkS4class{EDMFit}
 object returned by \code{\link[=fit_edm]{fit_edm()}}. For multi-step forecasting (\code{n_ahead > 1}),
 each predicted value is iteratively appended to the series and used as the
 query state for the next step.
+GP fits with global scaling reuse the training scaling for the library and
+query points, and forecasts are returned on the original response scale.
 }
 \examples{
 \dontrun{

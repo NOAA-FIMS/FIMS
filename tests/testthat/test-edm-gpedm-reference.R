@@ -9,6 +9,142 @@
 
 # edm_gpedm_reference ----
 ## IO correctness ----
+test_that("high-level GP fitting and forecasting use GPEDM training scaling", {
+  #' @description GP fits use GPEDM scaling and return fitted and iterative forecast values on the original scale.
+  clear()
+  withr::defer(clear())
+  reference <- readRDS(test_path("fixtures", "edm-gpedm-reference.rds"))
+  series <- reference[["training_series"]]
+  scaling <- reference[["scaling"]]
+  data("data_big", package = "FIMS")
+  all_data <- get_data(FIMSFrame(data_big))
+  extra_data <- all_data |>
+    dplyr::filter(.data[["timing"]] >= 21, .data[["timing"]] <= 30) |>
+    dplyr::mutate(timing = .data[["timing"]] + 10)
+  all_data <- dplyr::bind_rows(all_data, extra_data)
+  selected <- all_data[["type"]] == "catch" & all_data[["fleet"]] == "fleet1"
+  all_data[["observed"]][selected] <- series[all_data[["timing"]][selected]]
+  frame <- FIMSFrame(all_data) |>
+    create_edm_embedding("catch", "fleet1", E = 2L, tau = 1L)
+  fit <- fit_edm(frame, method = "gp")
+  parameters <- get_parameters(fit)
+  expect_equal(parameters[["scaling"]][["xmeans"]], unname(scaling[["xmeans"]]))
+  expect_equal(parameters[["scaling"]][["xsds"]], unname(scaling[["xsds"]]))
+  expect_equal(parameters[["scaling"]][["ymean"]], scaling[["ymeans"]])
+  expect_equal(parameters[["scaling"]][["ysd"]], scaling[["ysds"]])
+
+  training_rows <- which(stats::complete.cases(reference[["training_predictors"]]))
+  x <- reference[["training_predictors"]][training_rows, ] |>
+    sweep(2L, scaling[["xmeans"]], "-") |>
+    sweep(2L, scaling[["xsds"]], "/")
+  y <- (series[training_rows] - scaling[["ymeans"]]) / scaling[["ysds"]]
+  kernel <- function(left, right) {
+    distance <- matrix(0, nrow(left), nrow(right))
+    for (dimension in seq_len(ncol(left))) {
+      distance <- distance + parameters[["phi"]][[dimension]] *
+        outer(left[, dimension], right[, dimension], "-")^2
+    }
+    parameters[["sigma2"]] * exp(-distance)
+  }
+  covariance <- kernel(x, x) + diag(parameters[["ve"]], nrow(x))
+  weights <- solve(covariance, y)
+  predict_raw <- function(query) {
+    query <- sweep(query, 2L, scaling[["xmeans"]], "-") |>
+      sweep(2L, scaling[["xsds"]], "/")
+    drop(kernel(query, x) %*% weights) * scaling[["ysds"]] +
+      scaling[["ymeans"]]
+  }
+  expect_equal(
+    get_predictions(fit),
+    predict_raw(reference[["training_predictors"]][training_rows, ]),
+    tolerance = 1e-8
+  )
+
+  expected_forecasts <- numeric(3L)
+  extended <- series
+  for (step in seq_along(expected_forecasts)) {
+    query <- matrix(extended[length(extended) - c(1L, 2L)], nrow = 1L)
+    expected_forecasts[[step]] <- predict_raw(query)
+    extended <- c(extended, expected_forecasts[[step]])
+  }
+  expect_equal(
+    edm_forecast(fit, frame, n_ahead = 3L)[["forecast"]],
+    expected_forecasts,
+    tolerance = 1e-8
+  )
+
+  unscaled_fit <- fit_edm(frame, method = "gp", gp_scaling = "none")
+  expect_identical(get_parameters(unscaled_fit)[["scaling"]][["method"]], "none")
+  unscaled_embedding <- methods::new(DelayEmbedding)
+  unscaled_embedding$construct(series, 2L, 1L, 1L)
+  unscaled_projection <- methods::new(GPEdmProjection)
+  unscaled_projection[["embedding_dimension"]] <- 2L
+  unscaled_parameters <- get_parameters(unscaled_fit)
+  unscaled_projection[["phi"]] <- unscaled_parameters[["phi"]]
+  unscaled_projection[["ve"]] <- unscaled_parameters[["ve"]]
+  unscaled_projection[["sigma2"]] <- unscaled_parameters[["sigma2"]]
+  expect_equal(
+    get_predictions(unscaled_fit),
+    unscaled_projection$predict(
+      unscaled_embedding$get_id(), unscaled_embedding$get_id()
+    ),
+    tolerance = 1e-8
+  )
+  expect_equal(
+    edm_forecast(unscaled_fit, frame)[["forecast"]],
+    utils::tail(get_predictions(unscaled_fit), 1L),
+    tolerance = 1e-8
+  )
+  legacy_fit <- unscaled_fit
+  legacy_fit@parameters[["scaling"]] <- NULL
+  expect_equal(
+    edm_forecast(legacy_fit, frame)[["forecast"]],
+    edm_forecast(unscaled_fit, frame)[["forecast"]],
+    tolerance = 1e-8
+  )
+})
+
+test_that("GP scaling rejects constant series", {
+  #' @description GP scaling reports an error for a zero-variance predictor or response.
+  data("data_big", package = "FIMS")
+  frame_data <- get_data(FIMSFrame(data_big))
+  selected <- frame_data[["type"]] == "catch" & frame_data[["fleet"]] == "fleet1"
+  frame_data[["observed"]][selected] <- 3
+  frame <- FIMSFrame(frame_data) |>
+    create_edm_embedding("catch", "fleet1", E = 2L, tau = 1L)
+  expect_error(fit_edm(frame, method = "gp"), "nonzero standard deviations")
+  expect_error(
+    edm_gp_scaling(c(1, 1, 1, 1, 2), 2L, 1L, 1L, FALSE),
+    "nonzero standard deviations"
+  )
+})
+
+test_that("GP scaling excludes missing values before calculating each lag", {
+  #' @description GP scaling uses available observations for each lag independently when dropping missing values.
+  series <- c(-999, 2, 4, 3, 7, 5)
+  scaling <- edm_gp_scaling(series, 2L, 1L, 1L, TRUE)
+  observed <- replace(series, series == -999, NA_real_)
+  expected <- cbind(dplyr::lag(observed), dplyr::lag(observed, 2L))
+  expect_equal(scaling[["xmeans"]], unname(colMeans(expected, na.rm = TRUE)))
+  expect_equal(
+    scaling[["xsds"]],
+    unname(apply(expected, 2L, stats::sd, na.rm = TRUE))
+  )
+  expect_equal(scaling[["ymean"]], mean(observed, na.rm = TRUE))
+})
+
+test_that("GP scaling reports missing targets left by the embedding", {
+  #' @description GP scaling rejects missing targets instead of fitting the missing-data sentinel.
+  data("data_big", package = "FIMS")
+  frame_data <- get_data(FIMSFrame(data_big))
+  selected <- frame_data[["type"]] == "catch" &
+    frame_data[["fleet"]] == "fleet1" & frame_data[["timing"]] == 10
+  frame_data[["observed"]][selected] <- -999
+  frame <- FIMSFrame(frame_data) |>
+    create_edm_embedding("catch", "fleet1", E = 2L, tau = 1L)
+  expect_error(fit_edm(frame, method = "gp"), "missing target")
+})
+
 test_that("GP-EDM matches the GPEDM README training/test example", {
   #' @description FIMS embeddings and direct and TMB GP predictions match the independent GPEDM population-A example.
   clear()
@@ -61,16 +197,12 @@ test_that("GP-EDM matches the GPEDM README training/test example", {
   # Match GPEDM's default global scaling, separately for each lag and target.
   scaling <- reference[["scaling"]]
   expect_identical(scaling[["scaling"]], "global")
-  library_matrix <- sweep(library_matrix, 2, scaling[["xmeans"]], "-") |>
-    sweep(2, scaling[["xsds"]], "/")
-  test_matrix <- sweep(test_matrix, 2, scaling[["xmeans"]], "-") |>
-    sweep(2, scaling[["xsds"]], "/")
-  library_embedding[["embedded_values"]]$set_values(as.numeric(t(library_matrix)))
-  test_embedding[["embedded_values"]]$set_values(as.numeric(t(test_matrix)))
-  library_embedding[["target_values"]]$set_values(
-    (reference[["training_series"]][training_rows] - scaling[["ymeans"]]) /
-      scaling[["ysds"]]
+  training_scaling <- edm_gp_scaling(
+    reference[["training_series"]], reference[["embedding_dimension"]],
+    reference[["time_lag"]], reference[["forecast_horizon"]], FALSE
   )
+  scale_edm_gp_embedding(library_embedding, training_scaling)
+  scale_edm_gp_embedding(test_embedding, training_scaling, scale_target = FALSE)
 
   # Reuse GPEDM's fitted parameters to test prediction, not optimizer agreement.
   parameters <- reference[["parameters"]]
@@ -152,6 +284,14 @@ for (case_name in c(
     reference <- readRDS(test_path("fixtures", "edm-gpedm-cases.rds"))[[case_name]]
     parameters <- reference[["parameters"]]
     scaling <- reference[["scaling"]]
+    training_scaling <- edm_gp_scaling(
+      reference[["training_series"]], reference[["embedding_dimension"]],
+      reference[["time_lag"]], reference[["forecast_horizon"]], FALSE
+    )
+    expect_equal(training_scaling[["xmeans"]], unname(scaling[["xmeans"]]))
+    expect_equal(training_scaling[["xsds"]], unname(scaling[["xsds"]]))
+    expect_equal(training_scaling[["ymean"]], scaling[["ymeans"]])
+    expect_equal(training_scaling[["ysd"]], scaling[["ysds"]])
     expect_true(all(parameters[c("phi1", "phi2")] > 0.1))
     for (dimension in seq_len(reference[["embedding_dimension"]])) {
       expect_gt(
@@ -214,12 +354,7 @@ for (case_name in c(
         expect_length(embedding[["embedded_uncertainty"]]$get_values(), 0L)
         expect_length(embedding[["target_uncertainty"]]$get_values(), 0L)
       }
-      matrix <- sweep(matrix, 2, scaling[["xmeans"]], "-") |>
-        sweep(2, scaling[["xsds"]], "/")
-      embedding[["embedded_values"]]$set_values(as.numeric(t(matrix)))
-      embedding[["target_values"]]$set_values(
-        (targets - scaling[["ymeans"]]) / scaling[["ysds"]]
-      )
+      scale_edm_gp_embedding(embedding, training_scaling)
       embedding
     })
     library_embedding <- embeddings[[1L]]

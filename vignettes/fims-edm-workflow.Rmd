@@ -161,6 +161,10 @@ GP-EDM fits a Gaussian process to the delay-embedding manifold, using MAP
 optimisation to learn ARD inverse length-scales `phi`, signal variance
 `sigma2`, and process noise `ve`. User-supplied initial values allow control
 over the optimisation starting point.
+By default, the response and each lag are centered and scaled using the
+training series, as in GPEDM. Predictions and forecasts are returned on the
+original scale. Use `gp_scaling = "none"` to retain the unscaled behavior;
+the fitted scaling is available through `get_parameters(fit_g)[["scaling"]]`.
 
 ```{r fit-gp}
 fit_g <- fit_edm(
