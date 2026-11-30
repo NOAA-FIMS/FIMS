@@ -548,6 +548,96 @@ component_for_cpp_entity <- function(entity) {
   ""
 }
 
+extract_component_brief <- function(block) {
+  brief_start <- grep("^@brief\\b", block)
+
+  if (length(brief_start) != 1L) {
+    return("")
+  }
+
+  brief_lines <- block[seq.int(brief_start, length(block))]
+  brief_lines[[1]] <- sub("^@brief\\s*", "", brief_lines[[1]])
+
+  # Stop before another paragraph, documentation tag, or equation.
+  boundaries <- which(
+    !nzchar(brief_lines) |
+      grepl("^[@\\\\]", brief_lines)
+  )
+
+  if (length(boundaries) > 0L) {
+    brief_lines <- head(brief_lines, boundaries[[1]] - 1L)
+  }
+
+  trimws(gsub("\\s+", " ", paste(brief_lines, collapse = " ")))
+}
+
+parse_component_briefs_from_file <- function(path) {
+  source_lines <- readLines(path, warn = FALSE)
+  starts <- grep("^\\s*/\\*\\*", source_lines)
+  rows <- list()
+
+  for (start in starts) {
+    ends <- grep("\\*/", source_lines)
+    ends <- ends[ends >= start]
+
+    if (length(ends) == 0L) {
+      next
+    }
+
+    end <- ends[[1]]
+    block <- clean_doxygen_lines(source_lines[start:end])
+    brief <- extract_component_brief(block)
+
+    if (!nzchar(brief) || end >= length(source_lines) ||
+        any(grepl("^@file\\b", block))) {
+      next
+    }
+
+    # Associate the brief only with the declaration immediately following it.
+    declaration <- end + 1L
+    while (declaration <= length(source_lines) &&
+           grepl("^\\s*$|^\\s*template\\s*<.*>\\s*$",
+                 source_lines[[declaration]])) {
+      declaration <- declaration + 1L
+    }
+
+    if (declaration > length(source_lines)) {
+      next
+    }
+
+    entity_match <- regexec(
+      "^\\s*(?:struct|class)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b",
+      source_lines[[declaration]],
+      perl = TRUE
+    )
+    entity <- regmatches(source_lines[[declaration]], entity_match)[[1]]
+
+    if (length(entity) != 2L) {
+      next
+    }
+
+    rows[[length(rows) + 1L]] <- data.frame(
+      cpp_entity = entity[[2]],
+      brief = brief,
+      source_file = path,
+      source_line = start,
+      stringsAsFactors = FALSE
+    )
+  }
+
+  if (length(rows) == 0L) {
+    return(data.frame(
+      cpp_entity = character(),
+      brief = character(),
+      source_file = character(),
+      source_line = integer(),
+      stringsAsFactors = FALSE
+    ))
+  }
+
+  do.call(rbind, rows)
+}
+
 parse_assumption_tags_from_file <- function(path) {
   source_lines <- readLines(path, warn = FALSE)
   starts <- grep("/\\*\\*", source_lines)
@@ -618,6 +708,11 @@ source_files_for_assumptions <- c(
 assumption_catalog <- do.call(
   rbind,
   lapply(source_files_for_assumptions, parse_assumption_tags_from_file)
+)
+
+component_brief_catalog <- do.call(
+  rbind,
+  lapply(source_files_for_assumptions, parse_component_briefs_from_file)
 )
 
 get_assumption_rows_for_component <- function(component_name) {
@@ -2466,6 +2561,40 @@ module_row_list_value <- function(module_row, column_name, default) {
   value
 }
 
+get_component_brief <- function(component_name) {
+  rows <- component_brief_catalog[
+    component_brief_catalog[["cpp_entity"]] %in% component_name,
+    ,
+    drop = FALSE
+  ]
+
+  # Resolve differing R and C++ names using existing equation metadata.
+  if (nrow(rows) == 0L) {
+    equation_rows <- get_equation_rows_for_component(component_name)
+    entities <- unique(c(
+      equation_rows[["entity"]],
+      equation_rows[["enclosing_class"]]
+    ))
+    entities <- entities[!is.na(entities) & nzchar(entities)]
+
+    rows <- component_brief_catalog[
+      component_brief_catalog[["cpp_entity"]] %in% entities,
+      ,
+      drop = FALSE
+    ]
+  }
+
+  if (nrow(rows) == 0L) {
+    return("No component description documented.")
+  }
+
+  if (nrow(rows) > 1L) {
+    return("Multiple component descriptions found; the matching source needs clarification.")
+  }
+
+  rows[["brief"]][[1]]
+}
+
 make_module_node <- function(module_row) {
   model_role <- module_row$model_role
   component_name <- module_row$component
@@ -2578,13 +2707,12 @@ make_module_node <- function(module_row) {
     } else {
       component_name
     },
-    description = paste0(
-    "The selected ",
-      tolower(model_role),
-      " component for this example model. It is exposed to R as ",
-      component_name,
-      " and registered through the Rcpp interface."
-    ),
+    description = if (identical(model_role, "Selectivity") &&
+                      length(fleet_groups) > 1L) {
+      "Different selectivity functions are configured across fleets. See the selected options by fleet."
+    } else {
+      get_component_brief(component_name)
+    },
     badges = badges,
     fields = coalesce_empty(fields, character()),
     field_definition_labels = names(field_definitions),
