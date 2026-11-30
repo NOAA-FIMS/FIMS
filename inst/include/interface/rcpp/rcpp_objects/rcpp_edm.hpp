@@ -224,20 +224,19 @@ class DelayEmbeddingInterface : public EDMInterfaceBase {
    * @details Same as construct() but also populates embedded_uncertainty and
    * target_uncertainty following the same pointer-based layout as the value
    * fields. @p uncertainty must have the same length as @p series.
-   * Uses the forecast horizon stored by a previous construction call;
-   * constructing a fresh object with this method raises an error.
    *
    * @param series An Rcpp::NumericVector representing the univariate time
    * series.
    * @param E The embedding dimension (must be > 0).
    * @param tau The time lag (must be > 0).
+   * @param forecast_horizon Positive number of time steps ahead to predict.
    * @param uncertainty An Rcpp::NumericVector of uncertainty values (e.g.,
    * standard deviations) with the same length as @p series.
    */
   void construct_with_uncertainty(Rcpp::NumericVector series, uint32_t E,
-                                  uint32_t tau,
+                                  uint32_t tau, uint32_t forecast_horizon,
                                   Rcpp::NumericVector uncertainty) {
-    ConstructInternal(series, E, tau, this->forecast_horizon.get(),
+    ConstructInternal(series, E, tau, forecast_horizon,
                       uncertainty, false, 0.0);
   }
 

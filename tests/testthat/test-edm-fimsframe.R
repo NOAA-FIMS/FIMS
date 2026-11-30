@@ -194,6 +194,24 @@ test_that("create_edm_embedding() stores uncertainty fields when uncertainty_nam
   expect_equal(emb[["target_uncertainty"]], 0.1 * emb[["target_values"]],
                tolerance = 1e-10)
 
+  #' @description Test uncertainty alignment without dropping missing values at a two-step horizon.
+  ff <- create_edm_embedding(
+    data_4_model2,
+    series_type = "index",
+    series_name = "survey1",
+    E = 3L,
+    tau = 1L,
+    forecast_horizon = 2L,
+    drop_missing = FALSE,
+    uncertainty_name = "survey1_sd"
+  )
+  emb <- get_edm_embeddings(ff)[[1]]
+  series <- base_data[[val_col]]
+  state_rows <- seq.int(3L, length(series) - 2L)
+  expect_equal(emb[["target_values"]], series[state_rows + 2L])
+  expect_equal(emb[["target_uncertainty"]], 0.1 * series[state_rows + 2L])
+  expect_equal(emb[["embedded_uncertainty"]], 0.1 * emb[["embedded_values"]])
+
   clear()
 })
 

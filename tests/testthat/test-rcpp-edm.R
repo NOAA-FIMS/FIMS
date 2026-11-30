@@ -26,12 +26,11 @@ test_that("rcpp edm works with correct inputs", {
   tau <- 1L
 
   # Construct embedding matrix
-  de$construct(series, E, tau)
+  de$construct(series, E, tau, 1L)
 
   # Expected:
-  # Row 0 (target index 2): [30.0, 20.0, 10.0]  (x_t, x_{t-1}, x_{t-2})
-  # Row 1 (target index 3): [40.0, 30.0, 20.0]
-  # Row 2 (target index 4): [50.0, 40.0, 30.0]
+  # Row 0 (target index 3): [30.0, 20.0, 10.0]
+  # Row 1 (target index 4): [40.0, 30.0, 20.0]
 
   #' @description Test that embedding_dimension is set correctly after construction.
   expect_equal(de$embedding_dimension, E)
@@ -66,26 +65,18 @@ test_that("rcpp edm construct_drop_missing works correctly", {
   tau <- 1L
   missing_val <- -999.0
 
-  de$construct_drop_missing(series, E, tau, missing_val)
+  de$construct_drop_missing(series, E, tau, 1L, missing_val)
 
-  # Possible sub-windows of length 3:
-  # 1) [10, 20, -999] -> has missing, drop (target 2)
-  # 2) [20, -999, 40] -> has missing, drop (target 3)
-  # 3) [-999, 40, 50] -> has missing, drop (target 4)
+  # Possible predictor windows: [10, 20, -999], [20, -999, 40].
   # Total rows should be 0.
   #' @description Test that construct_drop_missing correctly drops all windows containing a missing value.
   expect_equal(de$n_rows, 0)
 
   # Another series where only some are dropped
   series2 <- c(10.0, 20.0, 30.0, -999.0, 50.0, 60.0, 70.0)
-  # Possible windows:
-  # 1) [10, 20, 30] -> target 2 (valid) - [30, 20, 10]
-  # 2) [20, 30, -999] -> target 3 (invalid)
-  # 3) [30, -999, 50] -> target 4 (invalid)
-  # 4) [-999, 50, 60] -> target 5 (invalid)
-  # 5) [50, 60, 70] -> target 6 (valid) - [70, 60, 50]
+  # Only [10, 20, 30] is complete and has a subsequent target.
   de2 <- methods::new(DelayEmbedding)
-  de2$construct_drop_missing(series2, E, tau, missing_val)
+  de2$construct_drop_missing(series2, E, tau, 1L, missing_val)
 
   #' @description Test that construct_drop_missing keeps valid windows and maps correct target values.
   expect_equal(de2$n_rows, 1)
@@ -99,7 +90,7 @@ test_that("rcpp edm construct_drop_missing works correctly", {
 test_that("rcpp edm handles error cases correctly", {
   de <- methods::new(DelayEmbedding)
   series <- c(10.0, 20.0, 30.0, 40.0, 50.0)
-  de$construct(series, 3L, 1L)
+  de$construct(series, 3L, 1L, 1L)
 
   #' @description Test that out of bounds row access throws an error.
   expect_error(de$at(3, 0), regexp = "index out of bounds")
@@ -118,7 +109,7 @@ test_that("rcpp edm propagates uncertainty vectors when provided", {
   E   <- 3L
   tau <- 1L
 
-  de$construct_with_uncertainty(series, E, tau, uncertainty)
+  de$construct_with_uncertainty(series, E, tau, 1L, uncertainty)
 
   # Shape is identical to the value embedding
   #' @description Test that n_rows matches the value embedding when uncertainty is provided.
@@ -149,7 +140,7 @@ test_that("rcpp edm uncertainty fields are empty when not provided", {
   de <- methods::new(DelayEmbedding)
 
   series <- c(10.0, 20.0, 30.0, 40.0, 50.0)
-  de$construct(series, 3L, 1L)
+  de$construct(series, 3L, 1L, 1L)
 
   #' @description Test that embedded_uncertainty is empty when no uncertainty series is passed.
   expect_equal(length(de$embedded_uncertainty$get_values()), 0)
@@ -162,14 +153,14 @@ test_that("rcpp edm uncertainty fields are empty when not provided", {
 test_that("rcpp edm construct_drop_missing propagates uncertainty correctly", {
   de <- methods::new(DelayEmbedding)
 
-  # Valid rows after drop: index 2 (x=30) and index 6 (x=70)
+  # Only the window ending at index 2 has a target and no missing predictors.
   series2     <- c(10.0, 20.0, 30.0, -999.0, 50.0, 60.0, 70.0)
   uncertainty <- c(0.1,  0.2,  0.3,   0.4,   0.5,  0.6,  0.7)
   E           <- 3L
   tau         <- 1L
   missing_val <- -999.0
 
-  de$construct_drop_missing_with_uncertainty(series2, E, tau, missing_val, uncertainty)
+  de$construct_drop_missing_with_uncertainty(series2, E, tau, 1L, missing_val, uncertainty)
 
   #' @description Test that construct_drop_missing retains only valid-row uncertainties.
   expect_equal(de$n_rows, 1)
@@ -186,7 +177,7 @@ test_that("rcpp edm construct_drop_missing propagates uncertainty correctly", {
 # Shared helper: build a DelayEmbeddingInterface from a numeric vector.
 .make_de <- function(series, E = 3L, tau = 1L) {
   de <- methods::new(DelayEmbedding)
-  de$construct(series, E, tau)
+  de$construct(series, E, tau, 1L)
   de
 }
 

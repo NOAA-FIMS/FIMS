@@ -10,6 +10,7 @@ create_edm_embedding(
   series_name,
   E,
   tau,
+  forecast_horizon = tau,
   drop_missing = TRUE,
   uncertainty_name = NULL,
   embedding_name = paste0(series_type, "_", series_name, "_E", E, "_tau", tau)
@@ -28,6 +29,9 @@ to filter on, e.g. \code{"survey1"}.}
 coordinates per row).}
 
 \item{tau}{A positive integer — the time lag between successive coordinates.}
+
+\item{forecast_horizon}{A positive integer giving the number of time steps
+between each embedded point and its target. Defaults to \code{tau}.}
 
 \item{drop_missing}{Logical (default \code{TRUE}). When \code{TRUE}, rows containing
 the FIMS missing-value sentinel \code{-999} are dropped from the embedding

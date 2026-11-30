@@ -699,6 +699,8 @@ methods::setMethod(
 #' @param E A positive integer — the embedding dimension (number of lagged
 #'   coordinates per row).
 #' @param tau A positive integer — the time lag between successive coordinates.
+#' @param forecast_horizon A positive integer giving the number of time steps
+#'   between each embedded point and its target. Defaults to `tau`.
 #' @param drop_missing Logical (default `TRUE`). When `TRUE`, rows containing
 #'   the FIMS missing-value sentinel `-999` are dropped from the embedding
 #'   matrix.

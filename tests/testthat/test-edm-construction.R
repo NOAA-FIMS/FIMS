@@ -30,7 +30,7 @@ test_that("all EDM constructors preserve layout when rebuilding the same object"
       if (method == "construct") {
         embedding$construct(series, dimension, lag, horizon)
       } else if (method == "construct_with_uncertainty") {
-        embedding$construct_with_uncertainty(series, dimension, lag, uncertainty)
+        embedding$construct_with_uncertainty(series, dimension, lag, horizon, uncertainty)
       } else if (method == "construct_drop_missing") {
         embedding$construct_drop_missing(series, dimension, lag, horizon, -999)
       } else {
@@ -118,13 +118,13 @@ test_that("EDM missing-value constructors preserve target and uncertainty alignm
 
 ## Error handling ----
 test_that("EDM construction validates before replacing existing output", {
-  #' @description Construction errors preserve prior output and the uncertainty-only method retains its existing stored-horizon requirement.
+  #' @description Construction errors preserve prior output and all methods validate the supplied horizon.
   clear()
   withr::defer(clear())
   embedding <- methods::new(DelayEmbedding)
   series <- as.numeric(seq_len(8L))
   expect_error(
-    embedding$construct_with_uncertainty(series, 2L, 1L, rep(0.1, 8)),
+    embedding$construct_with_uncertainty(series, 2L, 1L, 0L, rep(0.1, 8)),
     "forecast_horizon must be greater than 0"
   )
   embedding$construct(series, 2L, 1L, 2L)
@@ -134,7 +134,7 @@ test_that("EDM construction validates before replacing existing output", {
   expect_error(embedding$construct(series, 2L, 1L, 0L), "forecast_horizon")
   expect_error(embedding$construct(series, 8L, 1L, 2L), "too short")
   expect_error(
-    embedding$construct_with_uncertainty(series, 2L, 1L, 0.1),
+    embedding$construct_with_uncertainty(series, 2L, 1L, 2L, 0.1),
     "uncertainty must be the same length"
   )
   expect_error(
@@ -145,6 +145,6 @@ test_that("EDM construction validates before replacing existing output", {
   )
   expect_equal(embedding[["embedded_values"]]$get_values(), original)
   expect_equal(embedding[["n_rows"]], 5L)
-  embedding$construct_with_uncertainty(series, 2L, 1L, rep(0.1, 8))
-  expect_equal(embedding[["target_values"]]$get_values(), series[4:8])
+  embedding$construct_with_uncertainty(series, 2L, 1L, 1L, rep(0.1, 8))
+  expect_equal(embedding[["target_values"]]$get_values(), series[3:8])
 })
