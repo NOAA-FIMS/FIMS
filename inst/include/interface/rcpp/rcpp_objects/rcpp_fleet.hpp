@@ -376,7 +376,6 @@ class FleetInterface : public FleetInterfaceBase {
    * @brief Get the unique ID for a data object.
    * @param data_type Type of data ("age_comp", "length_comp", "caal_comp",
    *                  "catch", "index").
-   * @param observed_comp_data_id Unique ID for the observed data object.
    */
   int GetObservedDataID(std::string data_type) {
     if (data_type == "age_comp") {
