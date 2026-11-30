@@ -493,7 +493,7 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
     // phi: half-Normal prior
     // lam_phi = (2^(modeprior-1))^2 * pi/2
     // Default modeprior=0: lam = (2^(-1))^2 * pi/2 = 0.25 * pi/2 = pi/8
-    const double kLamPhi = 0.25 * std::acos(-1.0) / 2.0;  // = pi/8
+    const double kLamPhi = std::acos(-1.0) / 2.0;  // = pi/8
     double lp_phi = 0.0;
     std::vector<double> dlp_phi(E, 0.0);
     for (size_t d = 0; d < E; ++d) {
@@ -525,7 +525,7 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
           dl_d += vQ_ij * (-D[d][i * N + j] * K0[i * N + j]);
         }
       }
-      grad_unconstrained[d] = dl_d + dlp_phi[d];
+      grad_unconstrained[d] = 0.5*dl_d + dlp_phi[d];
     }
 
     // ve gradient: dSigma/dve = I
