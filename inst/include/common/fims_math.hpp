@@ -248,7 +248,9 @@ inline const Type pnorm(const Type &x, const Type &mean, const Type &sd) {
  * the slope parameter, but it is not normalized to force values to reach those
  * ranges.
  *
- * \f$ \frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))} \f$
+ * \f[
+ * \frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))}
+ * \f]
  *
  * @param inflection_point the inflection point of the logistic function
  * @param slope the slope of the logistic function. A positive slope results in
@@ -268,7 +270,9 @@ inline const Type logistic(const Type &inflection_point, const Type &slope,
 /**
  * @brief A logit function for bounding of parameters
  *
- * \f$ -\mathrm{log}(b-x) + \mathrm{log}(x-a) \f$
+ * \f[
+ * -\mathrm{log}(b-x) + \mathrm{log}(x-a)
+ * \f]
  * @param a lower bound
  * @param b upper bound
  * @param x the parameter in bounded space
@@ -283,7 +287,9 @@ inline const Type logit(const Type &a, const Type &b, const Type &x) {
 /**
  * @brief An inverse logit function for bounding of parameters
  *
- * \f$ a+\frac{b-a}{1+\mathrm{exp}(-\mathrm{logit}(x))}\f$
+ * \f[
+ * a+\frac{b-a}{1+\mathrm{exp}(-\mathrm{logit}(x))}
+ * \f]
  * @param a lower bound
  * @param b upper bound
  * @param logit_x the parameter in real space
@@ -298,8 +304,10 @@ inline const Type inv_logit(const Type &a, const Type &b, const Type &logit_x) {
 /**
  * @brief The general double logistic function
  *
- * \f$ \frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection_point_{asc}))}
- * \frac{1.0}{ 1.0 + exp(slope_{desc} (x - inflection_point_{desc}))}\f$
+ * \f[
+ * \frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection_point_{asc}))}
+ * \frac{1.0}{ 1.0 + exp(slope_{desc} (x - inflection_point_{desc}))}
+ * \f]
  *
  * The descending limb is written as \f$1 / (1 + exp(z))\f$, with
  * \f$ z = slope_desc (x - inflection_point_desc) \f$, so it stays above 0 in
@@ -419,7 +427,9 @@ inline const Type ad_max(const Type &a, const Type &b, Type C = 1e-5) {
  * Ageing error spreads fish of one true age across several observed ages, so
  * the expected composition of observed ages is
  *
- * \f$ p^{obs}_{a'} = \sum_{a} p_{a} E_{a,a'} \f$
+ * \f[
+ * p^{obs}_{a'} = \sum_{a} p_{a} E_{a,a'}
+ * \f]
  *
  * where \f$ E_{a,a'} \f$ is the probability that a fish of true age \f$ a \f$
  * is read as age \f$ a' \f$. Each row of \f$ E \f$ sums to 1, so the total

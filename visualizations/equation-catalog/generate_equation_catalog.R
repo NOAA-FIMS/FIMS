@@ -38,32 +38,6 @@ extract_regex_matches <- function(text, pattern) {
   regmatches(text, matches)[[1]]
 }
 
-is_equation_like <- function(x) {
-  x <- strip_math_delimiters(x)
-  nchar(x) >= 12 &
-    grepl(
-      paste(
-        c(
-          "=",
-          "\\\\frac",
-          "\\\\sum",
-          "\\\\exp",
-          "\\\\log",
-          "\\\\mathrm\\{log\\}",
-          "\\\\sqrt",
-          "\\\\left",
-          "\\\\begin",
-          "\\\\mathrel",
-          "\\\\times",
-          "/"
-        ),
-        collapse = "|"
-      ),
-      x,
-      perl = TRUE
-    )
-}
-
 strip_math_delimiters <- function(x) {
   x <- gsub("^\\\\f\\[\\s*", "", x, perl = TRUE)
   x <- gsub("\\s*\\\\f\\]$", "", x, perl = TRUE)
@@ -72,49 +46,6 @@ strip_math_delimiters <- function(x) {
   x <- gsub("^\\$\\$\\s*", "", x, perl = TRUE)
   x <- gsub("\\s*\\$\\$$", "", x, perl = TRUE)
   trimws(x)
-}
-
-extract_plain_equations <- function(comment_text) {
-  lines <- unlist(strsplit(comment_text, "\n", fixed = TRUE))
-  starts <- which(
-    grepl("=", lines, fixed = TRUE) &
-      grepl("[A-Za-z][A-Za-z0-9_]*\\s*\\(|exp\\(|log\\(|\\^|\\*|/", lines)
-  )
-
-  starts <- starts[
-    !grepl("^\\s*@", lines[starts]) &
-      !grepl("^\\s*#include", lines[starts]) &
-      !grepl("^\\s*-", lines[starts]) &
-      !grepl("^\\s*(and|this|for|where|users)\\b", lines[starts], ignore.case = TRUE) &
-      !grepl("target=|href=|<a\\s", lines[starts]) &
-      !grepl("with Type =", lines[starts], fixed = TRUE) &
-      !grepl("`", lines[starts], fixed = TRUE)
-  ]
-
-  if (length(starts) == 0) {
-    return(character())
-  }
-
-  equations <- lapply(starts, function(start) {
-    collected <- character()
-
-    for (i in start:length(lines)) {
-      line <- trimws(lines[[i]])
-
-      if (nchar(line) == 0 ||
-          grepl("^@", line) ||
-          grepl("target=|href=|<a\\s", line) ||
-          grepl("`", line, fixed = TRUE)) {
-        break
-      }
-
-      collected <- c(collected, line)
-    }
-
-    paste(collected, collapse = "\n")
-  })
-
-  unique(unlist(equations))
 }
 
 infer_module <- function(path) {
@@ -299,62 +230,23 @@ extract_equations_from_file <- function(path) {
   for (block in comment_blocks) {
     comment_text <- clean_comment_text(block$lines)
 
+    # Standalone equations use display math; inline math provides context.
     math_matches <- c(
       extract_regex_matches(comment_text, "(?s)\\\\f\\[.*?\\\\f\\]"),
-      extract_regex_matches(comment_text, "(?s)\\\\f\\$.*?\\\\f\\$"),
       extract_regex_matches(comment_text, "(?s)\\$\\$.*?\\$\\$")
     )
 
-    math_matches <- math_matches[is_equation_like(math_matches)]
+    math_matches <- math_matches[
+      nzchar(strip_math_delimiters(math_matches))
+    ]
 
     equation_format <- "latex"
-    if (length(math_matches) == 0) {
-      math_matches <- extract_plain_equations(comment_text)
-      equation_format <- "plain"
-    }
 
     if (length(math_matches) == 0) {
       next
     }
 
     entity_info <- infer_entity(lines, block$end_line)
-
-    # TODO: Revisit these exclusions once standalone equations use display-math
-    # blocks and extraction excludes inline explanations and storage examples.
-    # Remove only exclusions made redundant by that change.
-
-    # Omit the GrowthProducts card describing array-storage indexing.
-    if (basename(path) == "growth_products.hpp" &&
-        identical(entity_info$entity, "GrowthProducts")) {
-      next
-    }
-
-    # Omit the four cards describing numerical approximation errors
-    # for ad_min and ad_max.
-    if (path == "inst/include/common/fims_math.hpp" &&
-        entity_info$entity %in% c("ad_min", "ad_max")) {
-      next
-    }
-
-    # Omit the two standalone cards for the double-logistic descending limb:
-    # its expression in terms of z and the definition of z.
-    if (path == "inst/include/common/fims_math.hpp" &&
-        identical(entity_info[["entity"]], "double_logistic")) {
-      supporting_expressions <- c(
-        "1 / (1 + exp(z))",
-        "z = slope_desc (x - inflection_point_desc)"
-      )
-      math_matches <- math_matches[
-        !strip_math_delimiters(math_matches) %in% supporting_expressions
-      ]
-    }
-
-    # Omit the Calculate Maturity AA card: it calls the configured maturity
-    # function rather than defining a maturity equation.
-    if (path == "inst/include/models/functors/catch_at_age.hpp" &&
-        identical(entity_info[["entity"]], "CalculateMaturityAA")) {
-      next
-    }
 
     enclosing_class <- infer_enclosing_class(lines, block$start_line)
     r_visible_name <- guess_r_visible_name(entity_info$entity, path)

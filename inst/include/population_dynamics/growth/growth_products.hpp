@@ -20,7 +20,9 @@ namespace fims_popdy {
  * @brief Growth "products" in a consistent (year, age, sex) space.
  *
  * Storage is contiguous in row-major order:
+ * @code
  * idx = ((y * n_ages + a) * n_sexes + s)
+ * @endcode
  */
 template <typename Type>
 struct GrowthProducts {
