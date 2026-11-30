@@ -75,6 +75,10 @@ report_model <- function(model_data, model, likelihood) {
   # RTMB: lets c() keep AD values when the first fleet's value is empty, as
   # for a fleet without length data. Base c() would drop the AD class.
   "c" <- RTMB::ADoverload("c")
+  # A plain list gives NULL for a misspelled name, which would leave a
+  # quantity out of the report with no error. Strict lists stop instead.
+  model <- strict_list(model)
+  likelihood <- strict_list(likelihood)
   n_years <- model_data[["n_years"]]
   biology <- model[["biology"]]
   fleets <- model[["fleets"]]
@@ -85,7 +89,7 @@ report_model <- function(model_data, model, likelihood) {
   # quantities.
   growth <- biology[["growth"]]
   by_year <- function(name) {
-    if (is.null(growth[["mean_length_at_age"]])) numeric(0) else rep(growth[[name]], n_years)
+    if (!utils::hasName(growth, "mean_length_at_age")) numeric(0) else rep(growth[[name]], n_years)
   }
   growth_quantities <- list(
     growth_mean_LAA = by_year("mean_length_at_age"),
@@ -98,7 +102,7 @@ report_model <- function(model_data, model, likelihood) {
     stats::setNames(fleet_quantity_names, fleet_quantity_names),
     function(name) {
       lapply(unname(fleets), function(quantities) {
-        if (is.null(quantities[[name]])) numeric(0) else flatten_by_year(quantities[[name]])
+        if (!utils::hasName(quantities, name)) numeric(0) else flatten_by_year(quantities[[name]])
       })
     }
   )

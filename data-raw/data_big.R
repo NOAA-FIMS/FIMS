@@ -34,12 +34,11 @@ check_ASSAMC <- function() {
   return(TRUE)
 }
 
-# A saved fit changes on every run because it stores its run time and the
-# Rcpp model object, and the optimized estimates differ in about the 5th
-# significant digit between GitHub runners. Saving the fit only when its
-# version, slots, or estimates change keeps pull requests from carrying .rda
-# files that are not their own. Delete data/fit_big_optimized.rda to force a
-# save.
+# A saved fit changes on every run because it stores its run time, and the
+# optimized estimates differ in about the 5th significant digit between
+# GitHub runners. Saving the fit only when its version, slots, or estimates
+# change keeps pull requests from carrying .rda files that are not their own.
+# Delete data/fit_big_optimized.rda to force a save.
 optimized_fit_changed <- function(fit, estimates, tolerance = 1e-3) {
   fit_file <- file.path("data", "fit_big_optimized.rda")
   estimates_file <- file.path("data", "estimates_big_optimized.rda")

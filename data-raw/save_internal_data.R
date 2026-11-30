@@ -25,8 +25,7 @@ on.exit(
   add = TRUE
 )
 
-# The saved fit changes on every run because it stores the Rcpp model object,
-# but the unoptimized estimates can differ by floating-point noise. Saving
+# The unoptimized estimates can differ by floating-point noise. Saving
 # R/sysdata.rda only when the version, slots, estimates, or input types change
 # keeps pull requests from carrying an .rda file that is not their own. The
 # slots are compared with the names of the saved fit's attributes, because

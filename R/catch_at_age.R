@@ -42,6 +42,10 @@
 #' @noRd
 catch_at_age <- function(module_parameters, model_data) {
   population_data <- model_data[["populations"]][[1]]
+  # TODO: make biology, population and the fleet predictions strict lists
+  # (strict_list() in R/utils.R), as the parameters, model data and report
+  # inputs are. A misspelled name read from them gives NULL, and RTMB then
+  # stops with an error that does not name it.
   biology <- population_biology(module_parameters, model_data, population_data)
   population <- population_dynamics(
     module_parameters, model_data, population_data, biology
