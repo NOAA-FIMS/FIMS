@@ -659,12 +659,40 @@ fit_fims <- function(input,
   model_data[["adreport"]] <- get_sd
   model_data[["report_age_to_length_conversion_derived_tensor"]] <-
     isTRUE(report_age_to_length_conversion_derived)
-  obj <- RTMB::MakeADFun(
-    function(parameters) fims_model(parameters, model_data),
-    input[["parameters"]],
-    map = input[["map"]],
-    random = if (length(input[["random"]]) > 0) input[["random"]],
-    silent = TRUE
+  # RTMB records the model once, with parameters as AD values. Some base R
+  # functions, such as as.integer(), turn an estimated value into an ordinary
+  # number with only the warning below, and the tape keeps that number at
+  # every parameter value. gettext() gives the warning in the language R
+  # uses, so the match works when R is not in English.
+  dropped_value_warning <- gettext(
+    "imaginary parts discarded in coercion",
+    domain = "R"
+  )
+  fit_fims_env <- environment()
+  obj <- withCallingHandlers(
+    RTMB::MakeADFun(
+      function(parameters) fims_model(parameters, model_data),
+      input[["parameters"]],
+      map = input[["map"]],
+      random = if (length(input[["random"]]) > 0) input[["random"]],
+      silent = TRUE
+    ),
+    warning = function(condition) {
+      if (grepl(dropped_value_warning, conditionMessage(condition),
+        fixed = TRUE
+      )) {
+        cli::cli_abort(c(
+          "x" = "A function turned an estimated value into an ordinary
+          number while RTMB recorded the model.",
+          "i" = "Use {.fn approx}, {.fn var}, {.fn as.integer},
+          {.fn which.max} and {.fn which.min} only on data, not on
+          parameters or values computed from them. See Step 1 in
+          {.file vignettes/adding-new-module.Rmd}.",
+          "i" = "Run {.code rlang::last_trace()} to see which function did
+          this."
+        ), call = fit_fims_env)
+      }
+    }
   )
   # The map can be edited by name after initialize_fims(), so each row's map
   # level is read from the map used here. This comes after RTMB has checked

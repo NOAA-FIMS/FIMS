@@ -926,3 +926,26 @@ test_that("`fit_fims()` returns correct error messages", {
     regexp = "must be 1 number >= 0"
   )
 })
+
+test_that("`fit_fims()` stops when the model turns an estimated value into an ordinary number", {
+  # as.integer() of an estimated selectivity value gives a wrong number on the
+  # tape, with only R's coercion warning.
+  local_mocked_bindings(
+    logistic = function(inflection_point, slope, x) {
+      whole_age <- as.integer(inflection_point)
+      1 / (1 + exp(-slope * (x - whole_age)))
+    }
+  )
+  input <- initialize_fims(default_parameters, data = data_10_years)
+  #' @description Test that `fit_fims()` errors when the model turns an estimated value into an ordinary number while RTMB records the model.
+  expect_error(
+    object = fit_fims(input, optimize = FALSE),
+    regexp = "ordinary number"
+  )
+  withr::local_options(warn = -1)
+  #' @description Test that `fit_fims()` still errors when the user hides warnings with `options(warn = -1)`.
+  expect_error(
+    object = fit_fims(input, optimize = FALSE),
+    regexp = "ordinary number"
+  )
+})
