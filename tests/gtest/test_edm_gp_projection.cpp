@@ -253,6 +253,87 @@ TEST(GPEdmProjection, BatchPreservesValidationAndEmptyOutputBehavior) {
 // ARD kernel property tests
 // ---------------------------------------------------------------------------
 
+TEST(GPEdmProjection, KernelsFollowNoncontiguousEmbeddingPointers) {
+  auto series = make_vec({1.0, 0.3, 0.7, 1.2, 0.4, 0.9, 0.2, 1.1, 0.6});
+  auto embedding = fims_edm::MakeDelayEmbedding(series, 3, 2, 2);
+  const std::vector<double> phi = {0.35, 1.2, 0.6};
+  const double sigma2 = 1.4;
+  const double ve = 0.08;
+  const double query[] = {0.8, 0.1, 1.0};
+
+  auto check_kernels = [&]() {
+    std::vector<double> covariance, cross_covariance;
+    fims_edm::BuildCovarianceMatrix(
+        embedding.embedded_values, embedding.n_rows, embedding.n_cols,
+        phi, sigma2, ve, covariance);
+    fims_edm::BuildKStarVector(query, embedding.embedded_values,
+                               embedding.n_rows, embedding.n_cols,
+                               phi, sigma2, cross_covariance);
+    for (size_t i = 0; i < embedding.n_rows; ++i) {
+      double query_distance = 0.0;
+      for (size_t d = 0; d < embedding.n_cols; ++d) {
+        double diff = query[d] - embedding.at(i, d);
+        query_distance += phi[d] * diff * diff;
+      }
+      EXPECT_NEAR(cross_covariance[i], sigma2 * std::exp(-query_distance), 1e-12);
+      for (size_t j = 0; j < embedding.n_rows; ++j) {
+        double distance = 0.0;
+        for (size_t d = 0; d < embedding.n_cols; ++d) {
+          double diff = embedding.at(i, d) - embedding.at(j, d);
+          distance += phi[d] * diff * diff;
+        }
+        EXPECT_NEAR(covariance[i * embedding.n_rows + j],
+                    sigma2 * std::exp(-distance) + (i == j ? ve : 0.0),
+                    1e-12);
+      }
+    }
+  };
+  check_kernels();
+  series[0] = 0.15;
+  check_kernels();
+  series[1] = -999.0;
+  embedding = fims_edm::MakeDelayEmbeddingDropMissing(series, 3, 2, 2, -999.0);
+  check_kernels();
+}
+
+TEST(GPEdmProjection, PredictionsMatchContiguousCopyOfLiveEmbedding) {
+  auto library_series = logistic_map(18);
+  auto test_series = logistic_map(10, 3.7, 0.6);
+  auto library = fims_edm::MakeDelayEmbedding(library_series, 3, 2, 1);
+  auto test = fims_edm::MakeDelayEmbedding(test_series, 3, 2, 1);
+  auto contiguous_library = library;
+  std::vector<double> values(library.embedded_values.size());
+  for (size_t i = 0; i < values.size(); ++i) {
+    contiguous_library.embedded_values[i] = &values[i];
+  }
+  fims_edm::GPEdmProjection<double> gp, contiguous_gp;
+  gp.library = &library;
+  gp.embedding_dimension = 3;
+  gp.phi = {0.35, 1.2, 0.6};
+  gp.sigma2 = 1.4;
+  gp.ve = 0.08;
+  contiguous_gp = gp;
+  contiguous_gp.library = &contiguous_library;
+
+  auto check_predictions = [&]() {
+    for (size_t i = 0; i < values.size(); ++i) {
+      values[i] = *library.embedded_values[i];
+    }
+    gp.predict(test);
+    contiguous_gp.predict(test);
+    ASSERT_EQ(gp.predictions.size(), test.n_rows);
+    for (size_t row = 0; row < test.n_rows; ++row) {
+      fims::Vector<double> query(3);
+      for (size_t d = 0; d < 3; ++d) query[d] = test.at(row, d);
+      EXPECT_NEAR(gp.predict_one(query), contiguous_gp.predict_one(query), 1e-12);
+      EXPECT_NEAR(gp.predictions[row], contiguous_gp.predictions[row], 1e-12);
+    }
+  };
+  check_predictions();
+  library_series[0] += 0.25;
+  check_predictions();
+}
+
 TEST(GPEdmProjection, ZeroPhiGivesConstantKernel) {
   // When all phi[d] = 0, exp(-0) = 1, so K[i,j] = sigma2 for all i != j.
   // All library points contribute equally regardless of distance.

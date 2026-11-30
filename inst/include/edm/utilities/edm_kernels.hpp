@@ -51,6 +51,31 @@
 
 namespace fims_edm {
 
+namespace detail {
+
+template <typename Type>
+const Type& ARDCoordinate(const Type* row, size_t dimension) {
+  return row[dimension];
+}
+
+template <typename Type>
+const Type& ARDCoordinate(const Type* const* row, size_t dimension) {
+  return *row[dimension];
+}
+
+template <typename Type, typename RowI, typename RowJ>
+Type ARDKernelElementImpl(RowI row_i, RowJ row_j, size_t E,
+                          const std::vector<double>& phi, double sigma2) {
+  Type sq_dist = Type(0);
+  for (size_t d = 0; d < E; ++d) {
+    Type diff = ARDCoordinate(row_i, d) - ARDCoordinate(row_j, d);
+    sq_dist += Type(phi[d]) * diff * diff;
+  }
+  return Type(sigma2) * fims_math::exp(-sq_dist);
+}
+
+}  // namespace detail
+
 /**
  * @brief Compute a single ARD squared-exponential kernel element.
  *
@@ -75,12 +100,21 @@ namespace fims_edm {
 template <typename Type>
 Type ARDKernelElement(const Type* row_i, const Type* row_j, size_t E,
                       const std::vector<double>& phi, double sigma2) {
-  Type sq_dist = Type(0);
-  for (size_t d = 0; d < E; ++d) {
-    Type diff = row_i[d] - row_j[d];
-    sq_dist += Type(phi[d]) * diff * diff;
-  }
-  return Type(sigma2) * fims_math::exp(-sq_dist);
+  return detail::ARDKernelElementImpl<Type>(row_i, row_j, E, phi, sigma2);
+}
+
+/** @brief Compute a kernel element for two rows of coordinate pointers. */
+template <typename Type>
+Type ARDKernelElement(const Type* const* row_i, const Type* const* row_j,
+                      size_t E, const std::vector<double>& phi, double sigma2) {
+  return detail::ARDKernelElementImpl<Type>(row_i, row_j, E, phi, sigma2);
+}
+
+/** @brief Compute a kernel element for a contiguous query and a pointer row. */
+template <typename Type>
+Type ARDKernelElement(const Type* query, const Type* const* row,
+                      size_t E, const std::vector<double>& phi, double sigma2) {
+  return detail::ARDKernelElementImpl<Type>(query, row, E, phi, sigma2);
 }
 
 /**
@@ -102,6 +136,7 @@ Type ARDKernelElement(const Type* row_i, const Type* row_j, size_t E,
  * @param embedded_values  Flat row-major pointer array for the library
  *                         (length N * E); element [row * E + col] points to
  *                         the value at (row, col) of the embedding matrix.
+ *                         Coordinates within a row need not be contiguous.
  * @param N        Number of library rows.
  * @param E        Embedding dimension.
  * @param phi      Per-dimension inverse length-scales (length E).
@@ -118,9 +153,9 @@ void BuildCovarianceMatrix(
   K.resize(N * N);
 
   for (size_t i = 0; i < N; ++i) {
-    const Type* row_i = embedded_values[i * E];
+    const Type* const* row_i = embedded_values.data() + i * E;
     for (size_t j = i; j < N; ++j) {
-      const Type* row_j = embedded_values[j * E];
+      const Type* const* row_j = embedded_values.data() + j * E;
       Type k_ij = ARDKernelElement<Type>(row_i, row_j, E, phi, sigma2);
       K[i * N + j] = k_ij;
       K[j * N + i] = k_ij;  // exploit symmetry
@@ -144,7 +179,8 @@ void BuildCovarianceMatrix(
  *
  * @tparam Type Numeric scalar type (double or TMB AD scalar).
  * @param query            Pointer to the E-element query row.
- * @param embedded_values  Flat row-major library pointer array (N * E).
+ * @param embedded_values  Flat row-major library pointer array (N * E);
+ *                         coordinates within a row need not be contiguous.
  * @param N                Number of library rows.
  * @param E                Embedding dimension.
  * @param phi              Per-dimension inverse length-scales (length E).
@@ -158,7 +194,7 @@ void BuildKStarVector(const Type* query,
                       double sigma2, std::vector<Type>& k_star) {
   k_star.resize(N);
   for (size_t i = 0; i < N; ++i) {
-    const Type* row_i = embedded_values[i * E];
+    const Type* const* row_i = embedded_values.data() + i * E;
     k_star[i] = ARDKernelElement<Type>(query, row_i, E, phi, sigma2);
   }
 }
