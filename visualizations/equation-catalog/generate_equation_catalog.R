@@ -319,10 +319,40 @@ extract_equations_from_file <- function(path) {
 
     entity_info <- infer_entity(lines, block$end_line)
 
-    # Keep array-storage indexing in source documentation, not the
-    # scientific equation catalogue.
+    # TODO: Revisit these exclusions once standalone equations use display-math
+    # blocks and extraction excludes inline explanations and storage examples.
+    # Remove only exclusions made redundant by that change.
+
+    # Omit the GrowthProducts card describing array-storage indexing.
     if (basename(path) == "growth_products.hpp" &&
         identical(entity_info$entity, "GrowthProducts")) {
+      next
+    }
+
+    # Omit the four cards describing numerical approximation errors
+    # for ad_min and ad_max.
+    if (path == "inst/include/common/fims_math.hpp" &&
+        entity_info$entity %in% c("ad_min", "ad_max")) {
+      next
+    }
+
+    # Omit the two standalone cards for the double-logistic descending limb:
+    # its expression in terms of z and the definition of z.
+    if (path == "inst/include/common/fims_math.hpp" &&
+        identical(entity_info[["entity"]], "double_logistic")) {
+      supporting_expressions <- c(
+        "1 / (1 + exp(z))",
+        "z = slope_desc (x - inflection_point_desc)"
+      )
+      math_matches <- math_matches[
+        !strip_math_delimiters(math_matches) %in% supporting_expressions
+      ]
+    }
+
+    # Omit the Calculate Maturity AA card: it calls the configured maturity
+    # function rather than defining a maturity equation.
+    if (path == "inst/include/models/functors/catch_at_age.hpp" &&
+        identical(entity_info[["entity"]], "CalculateMaturityAA")) {
       next
     }
 
