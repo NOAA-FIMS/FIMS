@@ -56,12 +56,7 @@ FIMSFit(
 - run_time:
 
   A vector of at least length one, where all entries are of the
-  `timediff` class and at least one is named "time_total". This
-  information is available in
-  [`fit_fims()`](https://NOAA-FIMS.github.io/FIMS/reference/fit_fims.md)
-  and added to this argument internally but if you are a power user you
-  can calculate the time it took to run your model by subtracting two
-  [`Sys.time()`](https://rdrr.io/r/base/Sys.time.html) objects.
+  `timediff` class and at least one is named "time_total".
 
 - version:
 

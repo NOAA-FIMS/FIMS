@@ -125,7 +125,7 @@ More information can be found on the [NOAA-FIMS
 website](https://noaa-fims.github.io), particularly on [our
 blog](https://noaa-fims.github.io/blog/).
 
-## NOAA Disclaimer
+## NOAA Disclaimer & SI Use Disclosure
 
 This repository is a scientific product and is not official
 communication of the National Oceanic and Atmospheric Administration, or
@@ -149,6 +149,10 @@ Software authored in its entirety by the Department of Commerce. To this
 end, the Department of Commerce hereby grants to Recipient a
 royalty-free, nonexclusive license to use, copy, and create derivative
 works of the Software outside of the United States.
+
+The code and writing in this repository was augmented using generative
+Super Intelligence (GenSI) such as GitHub Copilot, Claude Code, Gemini,
+etc. Qualified NOAA staff verified it for accuracy.
 
 ------------------------------------------------------------------------
 

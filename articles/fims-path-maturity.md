@@ -50,10 +50,6 @@ fims_frame <- FIMSFrame(data_big)
 default_parameters <- FIMS::setup_default_Maturity(data = fims_frame)
 
 show(default_parameters)
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> Also defined by 'tibble'
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> Also defined by 'tibble'
 #> # A tibble: 2 × 11
 #>   module_name fleet module_type label    age length timing value estimation_type
 #>   <chr>       <chr> <chr>       <chr>  <dbl>  <dbl>  <int> <dbl> <chr>          

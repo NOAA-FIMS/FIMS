@@ -213,10 +213,6 @@ tibble can be accessed using <code><a href="../reference/get_FIMSFrame.html">get
 <span><span class="fu">methods</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/methods/show.html" class="external-link">show</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## tbl_df of class 'FIMSFrame'</span></span></code></pre>
 <pre><code><span><span class="co">## with the following 'types': age_comp, catch, length_comp, index, age_to_length_conversion, weight_at_age</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
 <pre><code><span><span class="co">## # A tibble: 6 × 8</span></span>
 <span><span class="co">##   type     fleet    age length timing observed unit       uncertainty           </span></span>
 <span><span class="co">##   &lt;chr&gt;    &lt;chr&gt;  &lt;int&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt;      &lt;chr&gt;                 </span></span>
@@ -243,12 +239,12 @@ tibble can be accessed using <code><a href="../reference/get_FIMSFrame.html">get
 <span><span class="co">## [1] 1</span></span>
 <span><span class="co">## end_year:</span></span>
 <span><span class="co">## [1] 30</span></span></code></pre>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Or, look at the structure using str()</span></span>
 <span><span class="co"># Increase max.level to see more of the structure</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">data_4_model</span>, max.level <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Formal class 'FIMSFrame' [package "FIMS"] with 9 slots</span></span></code></pre>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Use dplyr to subset the data for just the catch</span></span>
 <span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"catch"</span><span class="op">)</span></span></code></pre></div>
@@ -275,7 +271,7 @@ data, plus population weight at age</li>
 <p>You can use the base R function <code>plot(data_4_model)</code> to
 see the data types (e.g., catch, length composition, age composition,
 etc.) in the <code>data_4_model</code> object by fleet.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="fims-demo_files/figure-html/FIMSFrame-plot-1.png" class="r-plt" alt="Catch are increasing over time and the index is decreasing over time.
@@ -313,27 +309,27 @@ growth, and maturity modules can be created. For example,</p>
 <li>“EWAA” for the Growth module, and</li>
 <li>“Logistic” for Maturity module.</li>
 </ul>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Set up default parameters based on data</span></span>
 <span><span class="va">default_parameters</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setup_default_parameters.html">setup_default_parameters</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">data_4_model</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Empirical weight-at-age rows found. Growth defaults to "EWAA".</span></span></code></pre>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">default_parameters</span></span></code></pre></div>
-<div class="sourceCode" id="cb21"><pre class="sourceCode numberSource numberLines"><code class="sourceCode"><span id="cb21-1"><a href="#cb21-1"></a>## # A tibble: 474 × 11</span>
-<span id="cb21-2"><a href="#cb21-2"></a>##    module_name fleet module_type label   age length timing value estimation_type</span>
-<span id="cb21-3"><a href="#cb21-3"></a>##    &lt;chr&gt;       &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;int&gt; &lt;dbl&gt; &lt;chr&gt;          </span>
-<span id="cb21-4"><a href="#cb21-4"></a>##  1 Selectivity flee… Logistic    infl…    NA     NA     NA     2 fixed_effects  </span>
-<span id="cb21-5"><a href="#cb21-5"></a>##  2 Selectivity flee… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
-<span id="cb21-6"><a href="#cb21-6"></a>##  3 Selectivity surv… Logistic    infl…    NA     NA     NA     2 fixed_effects  </span>
-<span id="cb21-7"><a href="#cb21-7"></a>##  4 Selectivity surv… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
-<span id="cb21-8"><a href="#cb21-8"></a>##  5 Fleet       flee… &lt;NA&gt;        log_q    NA     NA     NA     0 constant       </span>
-<span id="cb21-9"><a href="#cb21-9"></a>##  6 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      1    -3 fixed_effects  </span>
-<span id="cb21-10"><a href="#cb21-10"></a>##  7 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      2    -3 fixed_effects  </span>
-<span id="cb21-11"><a href="#cb21-11"></a>##  8 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      3    -3 fixed_effects  </span>
-<span id="cb21-12"><a href="#cb21-12"></a>##  9 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      4    -3 fixed_effects  </span>
-<span id="cb21-13"><a href="#cb21-13"></a>## 10 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      5    -3 fixed_effects  </span>
-<span id="cb21-14"><a href="#cb21-14"></a>## # ℹ 464 more rows</span>
-<span id="cb21-15"><a href="#cb21-15"></a>## # ℹ 2 more variables: distribution_type &lt;chr&gt;, distribution &lt;chr&gt;</span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode numberSource numberLines"><code class="sourceCode"><span id="cb17-1"><a href="#cb17-1"></a>## # A tibble: 474 × 11</span>
+<span id="cb17-2"><a href="#cb17-2"></a>##    module_name fleet module_type label   age length timing value estimation_type</span>
+<span id="cb17-3"><a href="#cb17-3"></a>##    &lt;chr&gt;       &lt;chr&gt; &lt;chr&gt;       &lt;chr&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;int&gt; &lt;dbl&gt; &lt;chr&gt;          </span>
+<span id="cb17-4"><a href="#cb17-4"></a>##  1 Selectivity flee… Logistic    infl…    NA     NA     NA     2 fixed_effects  </span>
+<span id="cb17-5"><a href="#cb17-5"></a>##  2 Selectivity flee… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
+<span id="cb17-6"><a href="#cb17-6"></a>##  3 Selectivity surv… Logistic    infl…    NA     NA     NA     2 fixed_effects  </span>
+<span id="cb17-7"><a href="#cb17-7"></a>##  4 Selectivity surv… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
+<span id="cb17-8"><a href="#cb17-8"></a>##  5 Fleet       flee… &lt;NA&gt;        log_q    NA     NA     NA     0 constant       </span>
+<span id="cb17-9"><a href="#cb17-9"></a>##  6 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      1    -3 fixed_effects  </span>
+<span id="cb17-10"><a href="#cb17-10"></a>##  7 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      2    -3 fixed_effects  </span>
+<span id="cb17-11"><a href="#cb17-11"></a>##  8 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      3    -3 fixed_effects  </span>
+<span id="cb17-12"><a href="#cb17-12"></a>##  9 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      4    -3 fixed_effects  </span>
+<span id="cb17-13"><a href="#cb17-13"></a>## 10 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      5    -3 fixed_effects  </span>
+<span id="cb17-14"><a href="#cb17-14"></a>## # ℹ 464 more rows</span>
+<span id="cb17-15"><a href="#cb17-15"></a>## # ℹ 2 more variables: distribution_type &lt;chr&gt;, distribution &lt;chr&gt;</span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="update-parameters">Update parameters<a class="anchor" aria-label="anchor" href="#update-parameters"></a>
@@ -346,7 +342,7 @@ specifications for empirical relationships that actually are not
 parameters at all, such as empirical weight at age. These empirical
 relationships will have an “estimation_type” of <code>NA</code>. Below
 is a summary of how many fall into each category.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">default_parameters</span>, <span class="va">estimation_type</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 4 × 2</span></span>
 <span><span class="co">##   estimation_type     n</span></span>
@@ -362,7 +358,7 @@ empirical weight-at-age data in <code>data_big</code>, the default is to
 model growth empirically rather than with parameters, and thus, the
 label for the growth module is <code>NA</code>. See the <a href="fims-growth-vonb-schnute.html">vignette on growth</a> for an
 example of how to estimate growth internally.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">default_parameters</span>, <span class="va">module_name</span>, <span class="va">label</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 14 × 3</span></span>
 <span><span class="co">##    module_name label                 n</span></span>
@@ -393,13 +389,13 @@ project</a>.</p>
 identify which parameters to focus on first. Knowing how many years and
 ages are in your data will help you make sense of the parameter
 counts.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="op">(</span><span class="va">n_years</span> <span class="op">&lt;-</span> <span class="fu">FIMS</span><span class="fu">::</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_n_years</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 30</span></span></code></pre>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="op">(</span><span class="va">n_ages</span> <span class="op">&lt;-</span> <span class="fu">FIMS</span><span class="fu">::</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_n_ages</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 12</span></span></code></pre>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">default_parameters</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">estimation_type</span> <span class="op">==</span> <span class="st">"constant"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">module_name</span>, <span class="va">fleet</span>, <span class="va">label</span>, <span class="va">value</span><span class="op">)</span></span></code></pre></div>
@@ -446,7 +442,7 @@ estimated. Functions (e.g., <code>rows_*()</code>) from
 <p>In the code below, <code>rows_update()</code> is used to adjust the
 fishing mortality, selectivity, maturity, and population parameters from
 their default values.</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters_4_model</span> <span class="op">&lt;-</span> <span class="va">default_parameters</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Update log_Fmort initial values for Fleet1</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/rows.html" class="external-link">rows_update</a></span><span class="op">(</span></span>
@@ -527,7 +523,7 @@ their default values.</p>
 <p>If you are unsure of starting values to use for the initial
 numbers-at-age parameters you can use our internal helper function to
 calculate them based on natural mortality and unfished recruitment.</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">FIMS</span><span class="fu">:::</span><span class="fu">setup_default_log_init_naa</span><span class="op">(</span></span>
 <span>  n_ages <span class="op">=</span> <span class="va">n_ages</span>,</span>
 <span>  log_rzero <span class="op">=</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">default_parameters</span>, <span class="va">label</span> <span class="op">==</span> <span class="st">"log_rzero"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -554,7 +550,7 @@ parameter gets a standard error. In the output from
 <code><a href="../reference/get_FIMSFit.html">get_estimates()</a></code>, each <code>log_q</code> value is labeled
 with its year. A TMB parameter map can share 1 estimated value across a
 block of years, as described below.</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 1 log_q per year for survey1, estimated only in years with index data</span></span>
 <span><span class="va">years</span> <span class="op">&lt;-</span> <span class="fu">FIMS</span><span class="fu">::</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_start_year</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span><span class="op">:</span><span class="fu">FIMS</span><span class="fu">::</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_end_year</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span>
 <span><span class="va">index_years</span> <span class="op">&lt;-</span> <span class="fu">FIMS</span><span class="fu">::</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -628,7 +624,7 @@ entries must have identical starting values. Levels are independent
 between the fixed and random vectors.</p>
 <p>For example, share the first two estimated fishing-mortality
 parameters:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mapped_input</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/initialize_fims.html">initialize_fims</a></span><span class="op">(</span><span class="va">parameters_4_model</span>, data <span class="op">=</span> <span class="va">data_4_model</span><span class="op">)</span></span>
 <span><span class="va">fixed_names</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="../reference/Cpp_functions.html">get_parameter_names</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list</a></span><span class="op">(</span><span class="va">mapped_input</span><span class="op">[[</span><span class="st">"parameters"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"p"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
@@ -658,7 +654,7 @@ an outer optimizer. If every fixed and random effect is mapped off, use
 <div class="section level3">
 <h3 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h3>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run the model without optimization to help ensure a viable model</span></span>
 <span><span class="va">test_fit</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/initialize_fims.html">initialize_fims</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -697,7 +693,7 @@ standard error above 1000.</li>
 is at or below 1e5. Larger values mean some parameters are weakly
 identified.</li>
 </ul>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sanity</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sanity_fims.html">sanity_fims</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ── FIMS sanity check ───────────────────────────────────────────────────────────</span></span></code></pre>
 <pre><code><span><span class="co">## ✔ optimizer: relative convergence (4)</span></span></code></pre>
@@ -711,7 +707,7 @@ identified.</li>
 <span><span class="co">##   threshold.</span></span></code></pre>
 <pre><code><span><span class="co">## ────────────────────────────────────────────────────────────────────────────────</span></span></code></pre>
 <pre><code><span><span class="co">## ✔ All 7 checks are OK.</span></span></code></pre>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sanity</span><span class="op">[[</span><span class="st">"all_ok"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] TRUE</span></span></code></pre>
 <p>The same checks are stored on the fit and returned as a tibble by
@@ -722,7 +718,7 @@ the <code>value</code> that was checked, the <code>threshold</code> it
 was compared with, the <code>parameter</code> it points to, and a
 <code>message</code>. Because the tibble is stored on the fit, it can be
 collected across many fits, e.g., in a simulation.</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/get_FIMSFit.html">get_convergence</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 7 × 6</span></span>
 <span><span class="co">##   check                 severity       value  threshold parameter        message</span></span>
@@ -764,7 +760,7 @@ know immediately upon the first error that there are problems, you can
 run <code>set_log_throw_on_error(TRUE)</code> prior to running your
 model. See the <a href="https://noaa-fims.github.io/FIMS/doxygen/classfims_1_1FIMSLog.html" class="external-link">doxygen
 documentation</a> for more information.</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">log_json_string</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Cpp_functions.html">get_log</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">log_data_frame</span> <span class="op">&lt;-</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="va">log_json_string</span><span class="op">)</span></span>
 <span><span class="va">log_data_frame</span><span class="op">[</span><span class="fl">1</span>, <span class="op">]</span></span>
@@ -784,7 +780,7 @@ the model below is fit again but <code><a href="https://rdrr.io/r/stats/nlminb.h
 5 iterations. <code><a href="../reference/fit_fims.html">fit_fims()</a></code> warns that the optimization
 failed, and because the maximum gradient is above 0.01, the standard
 errors are not calculated.</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">unconverged_fit</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/initialize_fims.html">initialize_fims</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span></span>
@@ -805,20 +801,10 @@ errors are not calculated.</p>
 <span><span class="co">## ℹ Skipping sdreport. Consider adjusting control parameters (eval.max, iter.max)</span></span>
 <span><span class="co">##   or model structure.</span></span>
 <span><span class="co">## ℹ Model fit returned for diagnostic purposes only. Results are not reliable.</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use</span></span>
+<pre><code><span><span class="co">## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use</span></span>
 <span><span class="co">##   `sanity_fims(fit)` to see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 1.12113 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 2.92445 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 27.41724</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -830,7 +816,7 @@ gradient checks failed and that the Hessian was not checked. The
 <code>parameter</code> column of <code>max_gradient</code> names the 3
 parameters with the largest gradients, which are a good place to start
 looking.</p>
-<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/get_FIMSFit.html">get_convergence</a></span><span class="op">(</span><span class="va">unconverged_fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 4 × 6</span></span>
 <span><span class="co">##   check        severity  value threshold parameter                       message</span></span>
@@ -839,7 +825,7 @@ looking.</p>
 <span><span class="co">## 2 max_gradient FAIL       27.4     0.001 dnorm.7.log_sd.763, Population… Maximu…</span></span>
 <span><span class="co">## 3 nll          OK       3263.     NA     &lt;NA&gt;                            Negati…</span></span>
 <span><span class="co">## 4 sdreport     NOTE       NA      NA     &lt;NA&gt;                            Hessia…</span></span></code></pre>
-<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sanity</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sanity_fims.html">sanity_fims</a></span><span class="op">(</span><span class="va">unconverged_fit</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ── FIMS sanity check ───────────────────────────────────────────────────────────</span></span></code></pre>
 <pre><code><span><span class="co">## ✖ optimizer: function evaluation limit reached without convergence (9)</span></span></code></pre>
@@ -851,10 +837,10 @@ looking.</p>
 <pre><code><span><span class="co">## ✖ 2 of 4 checks need attention:</span></span>
 <span><span class="co">## "optimizer" and "max_gradient".</span></span></code></pre>
 <pre><code><span><span class="co">## ℹ 1 check did not run: "sdreport".</span></span></code></pre>
-<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb66"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sanity</span><span class="op">[[</span><span class="st">"all_ok"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] FALSE</span></span></code></pre>
-<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb68"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -863,7 +849,7 @@ looking.</p>
 </h3>
 <p>The results can be plotted with either base R, {ggplot2}, or
 {stockplotr}. Where, we recommend using {stockplotr} where possible.</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Temporary manipulation to the returned estimates to get them</span></span>
 <span><span class="co"># to work with stockplotr</span></span>
 <span><span class="va">output</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get_FIMSFit.html">get_estimates</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -872,13 +858,19 @@ looking.</p>
 <span>    estimate <span class="op">=</span> <span class="va">estimated</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/convert_output.html" class="external-link">convert_output</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Warning: The `model` argument of `convert_output()` is deprecated as of stockplotr</span></span>
+<span><span class="co">## 0.16.0.</span></span>
+<span><span class="co">## ℹ Please use `models` instead of `model`</span></span>
+<span><span class="co">## This warning is displayed once per session.</span></span>
+<span><span class="co">## Call `lifecycle::last_lifecycle_warnings()` to see where this warning was</span></span>
+<span><span class="co">## generated.</span></span></code></pre>
 <pre><code><span><span class="co">## → `files` is a single model. Converting to list object.</span></span></code></pre>
 <pre><code><span><span class="co">## ℹ FIMS reports years as indices (1 = first model year); use `start_year` to convert them to years.</span></span></code></pre>
 <pre><code><span><span class="co">## ✔ Conversion finished!</span></span></code></pre>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_spawning_biomass.html" class="external-link">plot_spawning_biomass</a></span><span class="op">(</span><span class="va">output</span><span class="op">)</span></span></code></pre></div>
 <p><img src="fims-demo_files/figure-html/fit-plot-spawning-biomass-1.png" class="r-plt" alt="Plot of spawning biomass." width="700"></p>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_timeseries.html" class="external-link">plot_timeseries</a></span><span class="op">(</span></span>
 <span>  <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/filter_data.html" class="external-link">filter_data</a></span><span class="op">(</span></span>
 <span>    <span class="va">output</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">fleet</span> <span class="op">==</span> <span class="st">"fleet1"</span><span class="op">)</span>,</span>
@@ -899,7 +891,7 @@ looking.</p>
 <pre><code><span><span class="co">## Warning: Removed 30 rows containing missing values or values outside the scale range</span></span>
 <span><span class="co">## (`geom_line()`).</span></span></code></pre>
 <p><img src="fims-demo_files/figure-html/fit-plot-log-fishing-mortality-1.png" class="r-plt" alt="Plot of log fishing mortality." width="700"></p>
-<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_timeseries.html" class="external-link">plot_timeseries</a></span><span class="op">(</span></span>
 <span>  <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/filter_data.html" class="external-link">filter_data</a></span><span class="op">(</span></span>
 <span>    <span class="va">output</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">fleet</span> <span class="op">==</span> <span class="st">"survey1"</span><span class="op">)</span>,</span>
@@ -925,7 +917,7 @@ looking.</p>
 <pre><code><span><span class="co">## Warning: Removed 30 rows containing missing values or values outside the scale range</span></span>
 <span><span class="co">## (`geom_line()`).</span></span></code></pre>
 <p><img src="fims-demo_files/figure-html/fit-plot-index-of-abundance-1.png" class="r-plt" alt="Plot of estimated index of abundance versus observed values." width="700"></p>
-<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_landings.html" class="external-link">plot_landings</a></span><span class="op">(</span><span class="va">output</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ℹ No predicted landings found for the years with observed landings; plotting the observed landings only.</span></span></code></pre>
 <pre><code><span><span class="co">## Warning in min(x): no non-missing arguments to min; returning Inf</span></span></code></pre>
@@ -948,7 +940,7 @@ that is used to fit the model.</p>
 <p>For example, one could change the initial value used for the slope of
 the logistic curve for the survey to see if the terminal estimate
 changes due to changes to the initial value.</p>
-<div class="sourceCode" id="cb97"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb94"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters_high_slope</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Update the slope value of the logistic selectivity for the survey</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
@@ -977,31 +969,19 @@ changes due to changes to the initial value.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00309 to 0.00043 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00206 to 0.00041 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 20.80127 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 57.05137 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00043</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00041</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
 <span><span class="co">## • Marginal NLL= 3231.25994</span></span>
 <span><span class="co">## • Total NLL= 3164.83637</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.58429</span></span></code></pre>
-<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
+<span><span class="co">## ℹ Terminal SB= 1791.57926</span></span></code></pre>
+<div class="sourceCode" id="cb96"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">low_slope_fit</span> <span class="op">&lt;-</span> <span class="va">parameters_low_slope</span> <span class="op">|&gt;</span></span>
@@ -1009,31 +989,19 @@ changes due to changes to the initial value.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00766 to 0.00034 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00224 to 0.00065 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 19.92154 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 55.1002 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00034</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00065</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
 <span><span class="co">## • Marginal NLL= 3231.25994</span></span>
-<span><span class="co">## • Total NLL= 3164.83637</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.58697</span></span></code></pre>
-<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
+<span><span class="co">## • Total NLL= 3164.83638</span></span>
+<span><span class="co">## ℹ Terminal SB= 1791.58707</span></span></code></pre>
+<div class="sourceCode" id="cb98"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
@@ -1042,7 +1010,7 @@ changes due to changes to the initial value.</p>
 <p>One could also change the default selectivity configuration for the
 survey, update default parameterization, and evaluate the ability to
 estimate a small number of age-specific parameter values.</p>
-<div class="sourceCode" id="cb102"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Update "survey1" selectivity from "Logistic" to "AgeSpecificSelectivity"</span></span>
 <span><span class="co"># This function is also used by setup_default_parameters()</span></span>
 <span><span class="va">age_specific_selectivity_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setup_default_Selectivity.html">setup_default_Selectivity</a></span><span class="op">(</span></span>
@@ -1067,7 +1035,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">## 11 Selectivity surv… AgeSpecific logi…    11     NA     NA  9.00 fixed_effects  </span></span>
 <span><span class="co">## 12 Selectivity surv… AgeSpecific logi…    12     NA     NA 10.0  constant       </span></span>
 <span><span class="co">## # ℹ 2 more variables: distribution_type &lt;chr&gt;, distribution &lt;chr&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb104"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters_age_specific_selectivity</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="op">(</span><span class="va">fleet</span> <span class="op">==</span> <span class="st">"survey1"</span> <span class="op">&amp;</span> <span class="va">module_name</span> <span class="op">==</span> <span class="st">"Selectivity"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="va">age_specific_selectivity_default</span><span class="op">)</span></span>
@@ -1091,7 +1059,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">## 10 AgeSpecific survey1 logit_sel_at_age    10  8.00 fixed_effects  </span></span>
 <span><span class="co">## 11 AgeSpecific survey1 logit_sel_at_age    11  9.00 fixed_effects  </span></span>
 <span><span class="co">## 12 AgeSpecific survey1 logit_sel_at_age    12 10.0  constant</span></span></code></pre>
-<div class="sourceCode" id="cb106"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb103"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Update the age-specific selectivity parameterization to facilitate estimation</span></span>
 <span><span class="co"># Values for first two ages are set to generic initial values and estimated</span></span>
 <span><span class="co"># using "fixed_effects"</span></span>
@@ -1119,31 +1087,19 @@ estimate a small number of age-specific parameter values.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00712 to 0.00028 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00393 to 0.00051 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 20.49943 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 58.00457 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00028</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00051</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
 <span><span class="co">## • Marginal NLL= 3231.29832</span></span>
 <span><span class="co">## • Total NLL= 3164.88132</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.01628</span></span></code></pre>
-<div class="sourceCode" id="cb108"><pre class="downlit sourceCode r">
+<span><span class="co">## ℹ Terminal SB= 1791.0139</span></span></code></pre>
+<div class="sourceCode" id="cb105"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/get_FIMSFit.html">get_estimates</a></span><span class="op">(</span><span class="va">age_specific_selectivity_fit</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">module_name</span> <span class="op">==</span> <span class="st">"Selectivity"</span>, <span class="va">module_type</span> <span class="op">==</span> <span class="st">"AgeSpecific"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 12 × 24</span></span>
@@ -1165,7 +1121,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">## #   estimated &lt;dbl&gt;, expected &lt;dbl&gt;, observed &lt;dbl&gt;, estimation_type &lt;chr&gt;,</span></span>
 <span><span class="co">## #   uncertainty &lt;dbl&gt;, distribution &lt;chr&gt;, input_type &lt;chr&gt;, lpdf &lt;dbl&gt;,</span></span>
 <span><span class="co">## #   likelihood &lt;dbl&gt;, log_sd &lt;dbl&gt;, log_like_cv &lt;dbl&gt;, gradient &lt;dbl&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb110"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb107"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
@@ -1173,59 +1129,27 @@ estimate a small number of age-specific parameter values.</p>
 </h4>
 <p>The same model can be fit to just the age data, removing the
 length-composition configurations.</p>
-<div class="sourceCode" id="cb111"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb108"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># and fit the model</span></span>
 <span><span class="va">age_only_fit</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/initialize_fims.html">initialize_fims</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="va">type</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"length_comp"</span>, <span class="st">"age_to_length_conversion"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00287 to 0.00036 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00225 to 0.00034 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## </span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## </span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 4.37053 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 10.76909 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00036</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00034</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
 <span><span class="co">## • Marginal NLL= 1627.76704</span></span>
 <span><span class="co">## • Total NLL= 1564.08529</span></span>
-<span><span class="co">## ℹ Terminal SB= 1740.95158</span></span></code></pre>
-<div class="sourceCode" id="cb133"><pre class="downlit sourceCode r">
+<span><span class="co">## ℹ Terminal SB= 1740.95011</span></span></code></pre>
+<div class="sourceCode" id="cb110"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
@@ -1233,18 +1157,14 @@ length-composition configurations.</p>
 </h4>
 <p>The same model can be fit to just the length data, removing the
 age-composition configurations.</p>
-<div class="sourceCode" id="cb134"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb111"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">length_only_fit</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/initialize_fims.html">initialize_fims</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="va">type</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"age_comp"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span></code></pre>
-<pre><code><span><span class="co">## Also defined by 'tibble'</span></span></code></pre>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00473 to 0.00025 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.02402 to 0.00027 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span></code></pre>
 <pre><code><span><span class="co">## Warning: ! 1 fixed or random effect has a standard error above 1000:</span></span>
@@ -1252,25 +1172,19 @@ age-composition configurations.</p>
 <span><span class="co">## ℹ The data may not inform these parameters. Consider fixing them, adding a</span></span>
 <span><span class="co">##   prior, or simplifying the model.</span></span>
 <span><span class="co">## ℹ Run `sanity_fims(fit)` to see every convergence check.</span></span></code></pre>
-<pre><code><span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'</span></span>
-<span><span class="co">## Also defined by 'tibble'</span></span>
-<span><span class="co">## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to</span></span>
+<pre><code><span><span class="co">## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to</span></span>
 <span><span class="co">##   see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 25.59986 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 1.27061 minutes</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00025</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00027</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 1568.32685</span></span>
+<span><span class="co">## • Marginal NLL= 1568.32686</span></span>
 <span><span class="co">## • Total NLL= 1518.62645</span></span>
-<span><span class="co">## ℹ Terminal SB= 1722.36309</span></span></code></pre>
-<div class="sourceCode" id="cb142"><pre class="downlit sourceCode r">
+<span><span class="co">## ℹ Terminal SB= 1722.35773</span></span></code></pre>
+<div class="sourceCode" id="cb115"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb143"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb116"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_biomass.html" class="external-link">plot_biomass</a></span><span class="op">(</span></span>
 <span>  <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/convert_output.html" class="external-link">convert_output</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>

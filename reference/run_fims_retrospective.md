@@ -61,6 +61,8 @@ A list with two named elements:
 
   - `retrospective_peel` - Number of years removed for this peel
 
+  - `model` - Model label (`"reference"` or `"retro-N"`) for plotting
+
 ## Details
 
 Run Retrospective Analysis for a FIMS Model

@@ -115,14 +115,6 @@ data_4_model
 
     ## with the following 'types': age_comp, catch, length_comp, index, age_to_length_conversion, weight_at_age
 
-    ## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-
-    ## Also defined by 'tibble'
-
-    ## Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-
-    ## Also defined by 'tibble'
-
     ## # A tibble: 6 × 8
     ##   type     fleet    age length timing observed unit       uncertainty           
     ##   <chr>    <chr>  <int>  <dbl>  <dbl>    <dbl> <chr>      <chr>                 

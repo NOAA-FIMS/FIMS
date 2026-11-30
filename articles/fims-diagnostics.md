@@ -36,38 +36,18 @@ base_model <- parameters |>
   fit_fims(optimize = TRUE)
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00904 to 0.00048 after 3 steps.
+#> ℹ Maximum gradient went from 0.0044 to 6e-04 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 21.7256 seconds
+#> ℹ Total run time was 1.07314 minutes
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00048
+#> ℹ Maximum gradient= 6e-04
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 3231.28735
 #> • Total NLL= 3164.86339
-#> ℹ Terminal SB= 1728.67939
+#> ℹ Terminal SB= 1728.67424
 
 # Clear memory post-run
 clear()
@@ -205,86 +185,50 @@ retro_fit <- run_fims_retrospective(
 #> ℹ running model with 0 years of data removed
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00904 to 0.00048 after 3 steps.
+#> ℹ Maximum gradient went from 0.0044 to 6e-04 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 23.09015 seconds
+#> ℹ Total run time was 1.08403 minutes
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00048
+#> ℹ Maximum gradient= 6e-04
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 3231.28735
 #> • Total NLL= 3164.86339
-#> ℹ Terminal SB= 1728.67939
+#> ℹ Terminal SB= 1728.67424
 #> ℹ running model with 1 years of data removed
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00833 to 0.00025 after 3 steps.
+#> ℹ Maximum gradient went from 0.00453 to 0.00037 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 21.91395 seconds
+#> ℹ Total run time was 1.07694 minutes
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00025
+#> ℹ Maximum gradient= 0.00037
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 3132.00827
-#> • Total NLL= 3066.98892
-#> ℹ Terminal SB= 1654.1506
+#> • Total NLL= 3066.98893
+#> ℹ Terminal SB= 1654.17341
 #> ℹ running model with 2 years of data removed
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00221 to 0.00028 after 3 steps.
+#> ℹ Maximum gradient went from 0.00206 to 0.00034 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
-#> Found more than one class "tbl_df" in cache; using the first, from namespace 'FIMS'
-#> 
-#> Also defined by 'tibble'
-#> 
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 22.80507 seconds
+#> ℹ Total run time was 1.036 minutes
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00028
+#> ℹ Maximum gradient= 0.00034
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 3036.85438
-#> • Total NLL= 2973.27388
-#> ℹ Terminal SB= 1500.15865
+#> • Total NLL= 2973.27389
+#> ℹ Terminal SB= 1500.18512
 ```
 
 ### Mohn’s Rho
@@ -300,24 +244,24 @@ rho_sb <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
 ### Visualize the results
 
 To visualize the results of the retrospective analysis, we can use
-[`plot_retrospective()`](https://rdrr.io/pkg/stockplotr/man/plot_retrospective.html)
-to display the quantity of interest. Below, we want to assess the impact
-on spawning biomass. The function returns a `ggplot` object, which you
-can customize by adding add layers as you normally would to a `ggplot`.
-For example, below, we specify the x and y axes labels and the legend
-title.
+{stockplotr} to display the quantity of interest. The function returns a
+`ggplot` object, which you can customize by adding layers as you
+normally would to a `ggplot`.
 
 ``` r
 
 fig_retrospective_sb <- stockplotr::plot_spawning_biomass(
-  retro_fit$estimates |>
+  retro_fit[["estimates"]] |>
     dplyr::rename(estimate = estimated) |>
     dplyr::mutate(
       uncertainty_label = "se"
     ),
-  group = "retrospective_peel",
+  group = "model",
   # The estimates have no unit column, so give the unit of weight_at_age
-  unit_label = "mt"
+  unit_label = "mt",
+  ref_line = NULL,
+  interactive = FALSE,
+  model = unique(retro_fit[["estimates"]][["model"]])
 )
 print(fig_retrospective_sb)
 ```
@@ -332,27 +276,22 @@ and each peel for the last six years.
 
 retro_fit[["estimates"]] |>
   dplyr::filter(label == "spawning_biomass") |>
-  dplyr::select(label, year, estimated, retrospective_peel) |>
+  dplyr::select(label, year, estimated, model) |>
+  dplyr::rename(estimate = estimated) |>
   tidyr::pivot_wider(
-    names_from = retrospective_peel,
-    values_from = estimated
-  ) |>
-  dplyr::rename(
-    "Year" = year,
-    "Reference model" = `0`,
-    "Peel 1" = `1`,
-    "Peel 2" = `2`
+    names_from = model,
+    values_from = estimate
   ) |>
   tail()
 #> # A tibble: 6 × 5
-#>   label             Year `Reference model` `Peel 1` `Peel 2`
-#>   <chr>            <int>             <dbl>    <dbl>    <dbl>
-#> 1 spawning_biomass    26             1979.    1916.    1947.
-#> 2 spawning_biomass    27             1895.    1817.    1856.
-#> 3 spawning_biomass    28             1849.    1754.    1801.
-#> 4 spawning_biomass    29             1724.    1618.    1640.
-#> 5 spawning_biomass    30             1827.    1727.    1678.
-#> 6 spawning_biomass    31             1729.    1654.    1500.
+#>   label             year reference `retro-1` `retro-2`
+#>   <chr>            <int>     <dbl>     <dbl>     <dbl>
+#> 1 spawning_biomass    26     1979.     1916.     1947.
+#> 2 spawning_biomass    27     1895.     1817.     1856.
+#> 3 spawning_biomass    28     1849.     1754.     1801.
+#> 4 spawning_biomass    29     1724.     1618.     1640.
+#> 5 spawning_biomass    30     1827.     1727.     1678.
+#> 6 spawning_biomass    31     1729.     1654.     1500.
 ```
 
 ### Clean up

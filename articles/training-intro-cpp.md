@@ -738,8 +738,8 @@ pointer()
 ```
 
     ## x is equal to the address of y
-    ## x is: 0x7ffd10d94d74
-    ## The address of y is: 0x7ffd10d94d74
+    ## x is: 0x7fffba573c64
+    ## The address of y is: 0x7fffba573c64
     ## *x returns the value of y: 3.1459
 
     ## [1] 0
@@ -780,8 +780,8 @@ reference()
 
     ## x is: 3
     ## y is: 3
-    ## The memory address of x is: 0x7ffd10d94d74
-    ## The memory address of y is: 0x7ffd10d94d74
+    ## The memory address of x is: 0x7fffba573c64
+    ## The memory address of y is: 0x7fffba573c64
 
     ## [1] 0
 
@@ -854,9 +854,9 @@ reassign_pointer()
 ```
 
     ## c now equals the address of b
-    ## &a = 0x7ffd10d94d70
-    ## &b = 0x7ffd10d94d74
-    ## c = 0x7ffd10d94d74
+    ## &a = 0x7fffba573c60
+    ## &b = 0x7fffba573c64
+    ## c = 0x7fffba573c64
     ## a = 100
     ## b = 10
     ## *c = 10
@@ -989,8 +989,8 @@ shared_pointer()
 
     ## ptr1: 42
     ## ptr2: 24
-    ## ptr1 = 0x61e662dd0b60
-    ## ptr2 = 0x61e662656860
-    ## ptr3 = 0x61e662dd0b60
+    ## ptr1 = 0x555d27763fb0
+    ## ptr2 = 0x555d25a0c6b0
+    ## ptr3 = 0x555d27763fb0
 
     ## [1] 0
