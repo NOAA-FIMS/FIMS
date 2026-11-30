@@ -642,12 +642,12 @@ parameters_caal <- FIMS::setup_default_parameters(data = data_frame) |>
   )
 
 fit_caal_init <- parameters_caal |>
-  FIMS::initialize_fims(data = data_frame) 
-  
-  
+  FIMS::initialize_fims(data = data_frame)
+
+
 fit_caal_unoptimized <- fit_caal_init |>
   FIMS::fit_fims(optimize = FALSE)
-  
+
 estimates_caal_unoptimized <- FIMS::get_estimates(
   fit_caal_unoptimized
 )
