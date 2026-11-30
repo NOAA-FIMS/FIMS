@@ -173,17 +173,76 @@ methods::setMethod("get_report", "FIMSFit", function(x) x@report)
 #' @return
 #' [get_obj()] returns the output from [RTMB::MakeADFun()]. The object holds
 #' its own data, so its methods use the model that made the fit, also after
-#' another model is set up or after the fit is read with [readRDS()]. After
-#' [readRDS()], RTMB records the model again the first time a method is called.
-#' [get_report()], [get_gradient()], and [get_estimates()] return values stored
-#' during fitting, so they do not evaluate the model again.
+#' another model is set up. A fit read with [readRDS()], or sent to a
+#' parallel worker, keeps the object without RTMB's tapes. For such a fit made
+#' by [fit_fims()], [get_obj()] records the model again each time it is
+#' called and sets it to the fit's estimates. It stops if the fit's input now
+#' gives a model with other parameters, and warns if the model gives a
+#' different `jnll` than the fit's report. An object that [fit_fims()] did not
+#' make is returned as it is. After [readRDS()], call its `retape()` method
+#' before using it. [get_report()], [get_gradient()], and [get_estimates()]
+#' return values stored during fitting, so they do not evaluate the model
+#' again.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims
 methods::setGeneric("get_obj", function(x) standardGeneric("get_obj"))
+
+# fit_fims() stores this environment in each obj it makes. Each R session
+# that loads FIMS has its own copy, and the copy in a fit read from a file or
+# sent to a parallel worker is a different environment. So get_obj() can tell
+# when an obj's tapes are gone. FIMSFit() stores FALSE in an obj that
+# fit_fims() did not make.
+fims_session <- new.env(parent = emptyenv())
+
 #' @rdname get_FIMSFit
 #' @keywords fit_fims
-methods::setMethod("get_obj", "FIMSFit", function(x) x@obj)
+methods::setMethod("get_obj", "FIMSFit", function(x) {
+  obj <- x@obj
+  session <- obj[["env"]][["fims_session"]]
+  if (isFALSE(session) || identical(session, fims_session)) {
+    return(obj)
+  }
+  # RTMB's tapes are C++ objects that saveRDS() does not keep. Without them, a
+  # model with random effects that was saved before its first evaluation
+  # crashes R. fit_fims() records the model again with its own settings and
+  # checks. obj$retape() would leave out the atomic matrix products and the
+  # stop on R's coercion warning.
+  rebuilt <- get_obj(do.call(
+    fit_fims,
+    c(list(x@input, optimize = FALSE), obj[["env"]][["fit_fims_arguments"]])
+  ))
+  # The fit's input can be edited after the fit, so the new model must have
+  # the parameters of the saved one before it takes the saved values.
+  if (!identical(names(rebuilt[["env"]][["par"]]), names(obj[["env"]][["par"]])) ||
+    !identical(rebuilt[["env"]][["random"]], obj[["env"]][["random"]])) {
+    cli::cli_abort(c(
+      "x" = "The fit's input gives a model with other parameters than the
+      model that made the fit.",
+      "i" = "The input may have been edited after the fit was made. Refit
+      the model."
+    ))
+  }
+  for (name in c("last.par", "last.par.best", "value.best")) {
+    rebuilt[["env"]][[name]] <- obj[["env"]][[name]]
+  }
+  # FIMSFit() computed the fit's report at this point. Evaluating the model
+  # later can move last.par.best.
+  report_point <- obj[["env"]][["fims_report_point"]]
+  if (is.null(report_point)) {
+    report_point <- obj[["env"]][["last.par.best"]]
+  }
+  rebuilt_report <- rebuilt[["report"]](report_point)
+  if (!isTRUE(all.equal(rebuilt_report[["jnll"]], x@report[["jnll"]]))) {
+    cli::cli_warn(c(
+      "!" = "The model recorded again for this fit gives a different
+      {.val jnll} at the fit's estimates.",
+      "i" = "FIMS or the fit's input may have changed since the fit was
+      made. Refit the model."
+    ))
+  }
+  rebuilt
+})
 
 #' @return
 #' [get_opt()] returns the output from [nlminb()], which is the minimizer used
@@ -449,6 +508,16 @@ FIMSFit <- function(
   )
   rm(n_total, n_fixed_effects, n_random_effects)
 
+  # get_obj() never records again an obj that fit_fims() did not make, such
+  # as one a user builds with RTMB::MakeADFun(). It compares a model it
+  # records again with the report below at the point the report used.
+  if (is.environment(obj[["env"]])) {
+    if (is.null(obj[["env"]][["fims_session"]])) {
+      obj[["env"]][["fims_session"]] <- FALSE
+    }
+    obj[["env"]][["fims_report_point"]] <- obj[["env"]][["last.par.best"]]
+  }
+
   # Compute the full per-parameter gradient vector once at construction time.
   # max_gradient and the estimates table below use it, so obj$gr() is only
   # ever called here.
@@ -693,6 +762,14 @@ fit_fims <- function(input,
         ), call = fit_fims_env)
       }
     }
+  )
+  # get_obj() uses these to record the model again for a fit read from a
+  # file (see `fims_session`).
+  obj[["env"]][["fims_session"]] <- fims_session
+  obj[["env"]][["fit_fims_arguments"]] <- list(
+    get_sd = get_sd,
+    report_age_to_length_conversion_derived =
+      report_age_to_length_conversion_derived
   )
   # The map can be edited by name after initialize_fims(), so each row's map
   # level is read from the map used here. This comes after RTMB has checked

@@ -805,7 +805,13 @@ test_that("`get_obj()` uses the model that made the fit after another model and 
   fit <- default_parameters |>
     initialize_fims(data = data_10_years) |>
     fit_fims(optimize = FALSE)
+  # Saved before its first evaluation. Without its tapes, this model, which
+  # has random effects, crashes R.
+  saved_fit <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(fit, saved_fit)
   obj <- get_obj(fit)
+  #' @description Test that `get_obj()` returns the fit's obj for a fit made in this R session.
+  expect_identical(object = obj, expected = fit@obj)
   objective <- obj[["fn"]](obj[["par"]])
   # Another model, with 30 years of data, set up after the first
   data_30_years <- FIMSFrame(FIMS::data_big)
@@ -814,11 +820,55 @@ test_that("`get_obj()` uses the model that made the fit after another model and 
     fit_fims(optimize = FALSE)
   #' @description Test that `get_obj()` gives the objective of the model that made the fit after another model is set up.
   expect_equal(object = obj[["fn"]](obj[["par"]]), expected = objective)
-  saved_fit <- withr::local_tempfile(fileext = ".rds")
-  saveRDS(fit, saved_fit)
   read_obj <- get_obj(readRDS(saved_fit))
   #' @description Test that `get_obj()` gives the objective of the model that made the fit after the fit is read with `readRDS()`.
   expect_equal(object = read_obj[["fn"]](read_obj[["par"]]), expected = objective)
+  # fn() above estimated the random effects and moved last.par.best.
+  saveRDS(fit, saved_fit)
+  #' @description Test that `get_obj()` does not warn for a fit read with `readRDS()` after its model was evaluated, which moves `last.par.best` from where the report was made.
+  expect_no_warning(get_obj(readRDS(saved_fit)))
+  saveRDS(blocked_fit, saved_fit)
+  read_blocked_obj <- get_obj(readRDS(saved_fit))
+  estimates <- read_blocked_obj[["env"]][["last.par.best"]][
+    read_blocked_obj[["env"]][["lfixed"]]()
+  ]
+  #' @description Test that `get_obj()` gives an optimized fit's objective at its estimates after the fit is read with `readRDS()`.
+  expect_equal(
+    object = read_blocked_obj[["fn"]](estimates),
+    expected = get_opt(blocked_fit)[["objective"]]
+  )
+})
+
+test_that("`get_obj()` returns an obj that `fit_fims()` did not make as it is", {
+  input <- get_input(blocked_fit)
+  model_data <- input[["model_data"]]
+  model_data[["adreport"]] <- FALSE
+  model_data[["report_age_to_length_conversion_derived_tensor"]] <- FALSE
+  # Every value is a fixed effect here, unlike in the model fit_fims() makes.
+  user_obj <- RTMB::MakeADFun(
+    function(parameters) FIMS:::fims_model(parameters, model_data),
+    input[["parameters"]],
+    map = input[["map"]],
+    silent = TRUE
+  )
+  saved_fit <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(FIMSFit(input = input, obj = user_obj), saved_fit)
+  read_fit <- readRDS(saved_fit)
+  #' @description Test that `get_obj()` returns an obj that `fit_fims()` did not make, after `readRDS()`, rather than a model recorded from the fit's input.
+  expect_identical(object = get_obj(read_fit), expected = read_fit@obj)
+})
+
+test_that("`get_obj()` stops when a fit's input gives a model with other parameters", {
+  saved_fit <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(blocked_fit, saved_fit)
+  read_fit <- readRDS(saved_fit)
+  # The recruitment deviations become fixed effects.
+  read_fit@input[["random"]] <- character(0)
+  #' @description Test that `get_obj()` errors for a fit read with `readRDS()` whose input was edited to give a model with other random effects.
+  expect_error(
+    object = get_obj(read_fit),
+    regexp = "other parameters"
+  )
 })
 
 ## Edge handling ----

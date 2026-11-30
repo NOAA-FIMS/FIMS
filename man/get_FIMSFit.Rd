@@ -88,10 +88,16 @@ passes to \code{REPORT()}.
 
 \code{\link[=get_obj]{get_obj()}} returns the output from \code{\link[RTMB:MakeADFun]{RTMB::MakeADFun()}}. The object holds
 its own data, so its methods use the model that made the fit, also after
-another model is set up or after the fit is read with \code{\link[=readRDS]{readRDS()}}. After
-\code{\link[=readRDS]{readRDS()}}, RTMB records the model again the first time a method is called.
-\code{\link[=get_report]{get_report()}}, \code{\link[=get_gradient]{get_gradient()}}, and \code{\link[=get_estimates]{get_estimates()}} return values stored
-during fitting, so they do not evaluate the model again.
+another model is set up. A fit read with \code{\link[=readRDS]{readRDS()}}, or sent to a
+parallel worker, keeps the object without RTMB's tapes. For such a fit made
+by \code{\link[=fit_fims]{fit_fims()}}, \code{\link[=get_obj]{get_obj()}} records the model again each time it is
+called and sets it to the fit's estimates. It stops if the fit's input now
+gives a model with other parameters, and warns if the model gives a
+different \code{jnll} than the fit's report. An object that \code{\link[=fit_fims]{fit_fims()}} did not
+make is returned as it is. After \code{\link[=readRDS]{readRDS()}}, call its \code{retape()} method
+before using it. \code{\link[=get_report]{get_report()}}, \code{\link[=get_gradient]{get_gradient()}}, and \code{\link[=get_estimates]{get_estimates()}}
+return values stored during fitting, so they do not evaluate the model
+again.
 
 \code{\link[=get_opt]{get_opt()}} returns the output from \code{\link[=nlminb]{nlminb()}}, which is the minimizer used
 in \code{\link[=fit_fims]{fit_fims()}}.

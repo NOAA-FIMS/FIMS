@@ -13,12 +13,16 @@ fit_big_optimized <- FIMS::fit_big_optimized
 fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 ## IO correctness ----
 test_that("`get_obj()` works with correct inputs", {
+  # The packaged fits are read from files, so get_obj() records each model
+  # again. The saved obj of the unoptimized fit, which has random effects and
+  # was saved before its first evaluation, crashes R.
   for (fit in list(fit_big_optimized, fit_big_unoptimized)) {
-    obj <- get_obj(fit)
-    #' @description Test that `get_obj()` returns the FIMSFit object slot.
-    expect_equal(obj, fit@obj)
+    #' @description Test that `get_obj()` records a packaged fit's model again with no warning, so the packaged fit matches the current model code.
+    expect_no_warning(obj <- get_obj(fit))
     #' @description Test that `get_obj()` preserves the current TMB object structure.
     expect_named(obj, names(fit@obj))
+    #' @description Test that the model `get_obj()` records again for a packaged fit gives a finite objective.
+    expect_true(is.finite(obj[["fn"]](obj[["par"]])))
   }
 })
 
