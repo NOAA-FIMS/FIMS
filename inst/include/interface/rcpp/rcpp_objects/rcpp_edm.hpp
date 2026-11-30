@@ -970,7 +970,7 @@ class GPEdmProjectionInterface : public EDMInterfaceBase {
   /**
    * @brief The constructor.
    */
-  GPEdmProjectionInterface() : EDMInterfaceBase(), embedding_dimension(0), sigma2(1.0), ve(0.1) {
+  GPEdmProjectionInterface() : EDMInterfaceBase(), embedding_dimension(0), sigma2(0.999), ve(0.001) {
     EDMInterfaceBase::live_objects[this->id] =
         std::make_shared<GPEdmProjectionInterface>(*this);
     FIMSRcppInterfaceBase::fims_interface_objects.push_back(

@@ -34,6 +34,23 @@ test_that("high-level GP fitting and forecasting use GPEDM training scaling", {
   expect_equal(parameters[["scaling"]][["ysd"]], scaling[["ysds"]])
 
   training_rows <- which(stats::complete.cases(reference[["training_predictors"]]))
+  expect_equal(
+    parameters[["phi"]][[1L]], unname(reference[["parameters"]][["phi1"]]),
+    tolerance = 1e-6
+  )
+  expect_lt(parameters[["phi"]][[2L]], 1e-100)
+  expect_equal(
+    parameters[["ve"]], unname(reference[["parameters"]][["ve"]]),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    parameters[["sigma2"]], unname(reference[["parameters"]][["sigma2"]]),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    get_predictions(fit), reference[["in_sample"]][["predmean"]][training_rows],
+    tolerance = 1e-6
+  )
   x <- reference[["training_predictors"]][training_rows, ] |>
     sweep(2L, scaling[["xmeans"]], "-") |>
     sweep(2L, scaling[["xsds"]], "/")
@@ -236,14 +253,26 @@ test_that("GP-EDM matches the GPEDM README training/test example", {
     tolerance = 1e-8
   )
 
-  # Fitting also replaces phi, so check that path reaches the TMB model too.
+  # Fit independently, then compare predictions and parameters with GPEDM.
   fitted_projection <- methods::new(GPEdmProjection)
   fitted_projection[["embedding_dimension"]] <- reference[["embedding_dimension"]]
   fitted_projection[["lib_de_id"]] <- library_embedding$get_id()
   fitted_projection[["test_de_id"]] <- test_embedding$get_id()
-  fitted_projection$fit(library_embedding$get_id())
+  fitted_parameters <- fitted_projection$fit(library_embedding$get_id())
   fitted_predictions <- fitted_projection$predict(
     library_embedding$get_id(), test_embedding$get_id()
+  )
+  expect_equal(fitted_parameters[["phi"]][[1L]], unname(parameters[["phi1"]]),
+               tolerance = 1e-6)
+  expect_lt(fitted_parameters[["phi"]][[2L]], 1e-100)
+  expect_equal(fitted_parameters[["ve"]], unname(parameters[["ve"]]),
+               tolerance = 1e-6)
+  expect_equal(fitted_parameters[["sigma2"]], unname(parameters[["sigma2"]]),
+               tolerance = 1e-6)
+  expect_equal(
+    fitted_predictions * scaling[["ysds"]] + scaling[["ymeans"]],
+    expected_out_of_sample,
+    tolerance = 1e-6
   )
 
   expect_no_error(CreateTMBModel())

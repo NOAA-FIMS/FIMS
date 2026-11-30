@@ -128,12 +128,12 @@ struct EDMModel : public fims_model_object::FIMSObject<Type> {
   /**
    * @brief GP signal variance. Stored as double (Rprop pre-pass).
    */
-  double sigma2 = 1.0;
+  double sigma2 = 0.999;
 
   /**
    * @brief GP observation noise variance (nugget). Stored as double.
    */
-  double ve = 0.1;
+  double ve = 0.001;
 
   /**
    * @brief Default constructor. Assigns a unique ID.

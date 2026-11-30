@@ -157,10 +157,12 @@ print(fit_m)
 
 ### GP-EDM
 
-GP-EDM fits a Gaussian process to the delay-embedding manifold, using MAP
-optimisation to learn ARD inverse length-scales `phi`, signal variance
+GP-EDM fits a Gaussian process to the delay-embedding manifold, using GPEDM's
+Rprop update to learn ARD inverse length-scales `phi`, signal variance
 `sigma2`, and process noise `ve`. User-supplied initial values allow control
-over the optimisation starting point.
+over the optimisation starting point. For compatibility with GPEDM, the
+update halves the phi likelihood gradient relative to the exact
+log-posterior gradient.
 By default, the response and each lag are centered and scaled using the
 training series, as in GPEDM. Predictions and forecasts are returned on the
 original scale. Use `gp_scaling = "none"` to retain the unscaled behavior;

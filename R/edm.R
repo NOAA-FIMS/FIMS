@@ -905,12 +905,12 @@ scale_edm_gp_embedding <- function(embedding, scaling, scale_target = TRUE) {
 #'   [select_n_neighbors()] internally to choose the `n_neighbors` value that
 #'   maximises in-library Pearson correlation (\eqn{\rho}). Default is `FALSE`.
 #' @param gp_phi_init Numeric vector of length `E`. Initial ARD inverse
-#'   length-scale values for GP-EDM. Defaults to `rep(0.5, E)`. Only used
+#'   length-scale values for GP-EDM. Defaults to `rep(0.1, E)`. Only used
 #'   when `method = "gp"`.
 #' @param gp_sigma2_init Positive numeric. Initial signal variance for GP-EDM.
-#'   Default is `1.0`. Only used when `method = "gp"`.
+#'   Default is `0.999`. Only used when `method = "gp"`.
 #' @param gp_ve_init Positive numeric. Initial process noise variance for
-#'   GP-EDM. Default is `0.1`. Only used when `method = "gp"`.
+#'   GP-EDM. Default is `0.001`. Only used when `method = "gp"`.
 #' @param forecast_horizon Positive integer. Number of steps ahead to forecast.
 #'   Default is `1`.
 #' @param gp_scaling Scaling for GP-EDM: `"global"` (default) centers and
@@ -920,6 +920,8 @@ scale_edm_gp_embedding <- function(embedding, scaling, scale_target = TRUE) {
 #'   in the retained embedding. `"none"` retains the unscaled behavior.
 #'   Predictions are returned on the original response scale. Only used when
 #'   `method = "gp"`.
+#' @details GP fitting follows GPEDM's Rprop update, which halves the phi
+#'   likelihood gradient relative to the exact log-posterior gradient.
 #' @param ... Additional arguments passed to the underlying EDM C++ interface.
 #'
 #' @return An object of class [EDMFit-class].
@@ -949,8 +951,8 @@ fit_edm <- function(data,
                     time_exclusion_radius = 0L,
                     auto_select = FALSE,
                     gp_phi_init = NULL,
-                    gp_sigma2_init = 1.0,
-                    gp_ve_init = 0.1,
+                    gp_sigma2_init = 0.999,
+                    gp_ve_init = 0.001,
                     forecast_horizon = 1L,
                     gp_scaling = c("global", "none"),
                     ...) {
@@ -1101,7 +1103,7 @@ fit_edm <- function(data,
       phi_init <- if (!is.null(gp_phi_init)) {
         as.numeric(gp_phi_init)
       } else {
-        rep(0.5, E_used)
+        rep(0.1, E_used)
       }
       if (length(phi_init) != E_used) {
         cli::cli_abort(c(
@@ -1114,7 +1116,7 @@ fit_edm <- function(data,
       gp$phi                 <- phi_init
       gp$sigma2              <- as.numeric(gp_sigma2_init)
       gp$ve                  <- as.numeric(gp_ve_init)
-      fitted <- gp$fit(lib_id)   # optimises phi, sigma2, ve in-place via MAP
+      fitted <- gp$fit(lib_id)
       preds  <- gp$predict(lib_id, lib_id)
       if (gp_scaling == "global") {
         preds <- preds * scaling[["ysd"]] + scaling[["ymean"]]

@@ -6,7 +6,7 @@
  * next value of a time series using a Gaussian Process regression fitted to
  * the delay embedding library.  The kernel uses per-dimension inverse
  * length-scale parameters (Automatic Relevance Determination, ARD) that are
- * estimated by maximising the log posterior via the Rprop gradient optimizer.
+ * estimated using the GPEDM Rprop update.
  *
  * ### Mathematical formulation
  *
@@ -102,14 +102,14 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
    * @brief Signal variance \f$\sigma^2 > 0\f$.
    * Controls the overall amplitude of the covariance function.
    */
-  double sigma2 = 1.0;
+  double sigma2 = 0.999;
 
   /**
    * @brief Process noise variance \f$v_e > 0\f$ (nugget).
    * Added to the diagonal of the covariance matrix for numerical stability
    * and to represent observation / process uncertainty.
    */
-  double ve = 0.1;
+  double ve = 0.001;
 
   /**
    * @brief Maximum Rprop iterations for hyperparameter optimization.
@@ -122,23 +122,24 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
   // -----------------------------------------------------------------------
 
   /**
-   * @brief Estimate hyperparameters from the library via Rprop MAP optimization.
+   * @brief Estimate hyperparameters using the GPEDM Rprop update.
    *
-   * @details Maximises the log posterior:
+   * @details Uses the log posterior:
    * \f[
    *   \ln p(\boldsymbol{\phi}, \sigma^2, v_e \mid y) =
    *   -\tfrac{1}{2} y^\top \Sigma^{-1} y - \tfrac{1}{2} \ln|\Sigma|
    *   + \ln \pi(\boldsymbol{\phi}) + \ln \pi(\sigma^2) + \ln \pi(v_e)
    * \f]
-   * using the Rprop (Resilient Backpropagation) optimizer with adaptive
-   * per-parameter step sizes, matching the GPEDM R package (Rogers 2023).
+   * with the Rprop (Resilient Backpropagation) update from the GPEDM R
+   * package. GPEDM halves the phi likelihood gradient again, so this update
+   * is not the exact gradient of the log posterior above.
    *
    * Parameters are optimised in transformed (unconstrained) space:
    *  - \f$\phi_d\f$: \f$\ln \phi_d\f$ (log transform)
    *  - \f$\sigma^2\f$: logit on (0.0001, 5)
    *  - \f$v_e\f$: logit on (0.0001, 5)
    *
-   * After calling fit(), `phi`, `sigma2`, and `ve` contain the MAP estimates.
+   * After calling fit(), `phi`, `sigma2`, and `ve` contain the fitted values.
    *
    * @throws std::runtime_error if library is null or N < 2.
    * @throws std::invalid_argument if embedding_dimension mismatches library.
@@ -221,7 +222,7 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
       for (size_t k = 0; k < np; ++k) gnorm += res.grad[k] * res.grad[k];
       gnorm = std::sqrt(gnorm);
       double df = std::abs(res.nllpost / (nllpost_prev + 1e-15) - 1.0);
-      if (gnorm < 1e-4 && df < 1e-7) break;
+      if (gnorm <= 1e-4 || df <= 1e-7) break;
       nllpost_prev = res.nllpost;
 
       // --- Rprop step ---
@@ -378,7 +379,7 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
   /** @brief Result of one log-posterior evaluation. */
   struct LogPosteriorResult {
     double nllpost;           ///< Negative log posterior value.
-    std::vector<double> grad; ///< Gradient of nllpost w.r.t. parst.
+    std::vector<double> grad; ///< GPEDM update in transformed parameter space.
   };
 
   /** @brief Logit transform: maps x in (lo, hi) to the real line. */
@@ -395,19 +396,21 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
 
 
   /**
-   * @brief Evaluate the negative log posterior and its gradient.
+   * @brief Evaluate the negative log posterior and GPEDM's Rprop update.
    *
    * @details This runs entirely in double arithmetic (not on the AD tape).
-   * Uses the analytic gradient derived from the GP marginal likelihood:
+   * The analytic gradient derived from the GP marginal likelihood is:
    * \f{align*}{
    *   \ln p &= -\tfrac{1}{2} y^\top \Sigma^{-1} y
    *            -\tfrac{1}{2} \ln|\Sigma| + \ln\pi(\boldsymbol{\phi},
    *            \sigma^2, v_e) \\
-   *   \nabla_{\phi_d} \ln p &= \tfrac{1}{2} \operatorname{tr}
+   *   \nabla_{\phi_d} \ln L &= \tfrac{1}{2} \operatorname{tr}
    *     \bigl((\alpha\alpha^\top - \Sigma^{-1}) \partial_{\phi_d}\Sigma\bigr)\\
    *   \partial_{\phi_d}\Sigma_{ij} &= -D_{d,ij}\, K_{ij}
    * \f}
    * where \f$\alpha = \Sigma^{-1} y\f$ and \f$D_{d,ij} = (x_{id}-x_{jd})^2\f$.
+   * For compatibility, GPEDM applies an additional factor of 0.5 to the
+   * phi likelihood gradient, but not to its prior gradient.
    *
    * @param parst   Transformed parameters (log phi; logit ve; logit sigma2).
    * @param y       Target vector (length N, plain double).
@@ -492,8 +495,8 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
     // --- Priors (matching GPEDM R package: Rogers 2023, getpriors()) ---
     // phi: half-Normal prior
     // lam_phi = (2^(modeprior-1))^2 * pi/2
-    // Default modeprior=0: lam = (2^(-1))^2 * pi/2 = 0.25 * pi/2 = pi/8
-    const double kLamPhi = std::acos(-1.0) / 2.0;  // = pi/8
+    // Default modeprior=1: lam = pi/2.
+    const double kLamPhi = std::acos(-1.0) / 2.0;
     double lp_phi = 0.0;
     std::vector<double> dlp_phi(E, 0.0);
     for (size_t d = 0; d < E; ++d) {
@@ -508,10 +511,12 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
     double dlp_ve = 1.0 / ve_cur - 1.0 / (ve_max - ve_cur);
     double dlp_s2 = 1.0 / sigma2_cur - 1.0 / (s2_max - sigma2_cur);
 
-    double lp = lp_phi + lp_ve + lp_s2;
+    // GPEDM includes the constant rho prior at rho=0.5 for one population;
+    // it affects the relative-objective stopping criterion.
+    double lp = lp_phi + lp_ve + lp_s2 + 2.0 * std::log(0.5);
     double nllpost = -(like + lp);
 
-    // --- Gradient of log posterior ---
+    // --- GPEDM's log-posterior update ---
     // vQ[i,j] = 0.5 * (alpha[i]*alpha[j] - iKVs[i,j])
     // dl[d]    = 0.5 * sum_{i,j} vQ[i,j] * dSigma[i,j]/dphi[d]
     //          = 0.5 * sum_{i,j} vQ[i,j] * (-D[d][i,j] * K0[i,j])
@@ -525,7 +530,7 @@ struct GPEdmProjection : public EDMPredictorBase<Type> {
           dl_d += vQ_ij * (-D[d][i * N + j] * K0[i * N + j]);
         }
       }
-      grad_unconstrained[d] = 0.5*dl_d + dlp_phi[d];
+      grad_unconstrained[d] = 0.5 * dl_d + dlp_phi[d];
     }
 
     // ve gradient: dSigma/dve = I

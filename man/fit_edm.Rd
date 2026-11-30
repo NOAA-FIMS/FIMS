@@ -14,8 +14,8 @@ fit_edm(
   n_neighbors = 0L,
   auto_select = FALSE,
   gp_phi_init = NULL,
-  gp_sigma2_init = 1,
-  gp_ve_init = 0.1,
+  gp_sigma2_init = 0.999,
+  gp_ve_init = 0.001,
   forecast_horizon = 1L,
   gp_scaling = c("global", "none"),
   ...
@@ -51,14 +51,14 @@ Default is \code{0}.}
 maximises in-library Pearson correlation (\eqn{\rho}). Default is \code{FALSE}.}
 
 \item{gp_phi_init}{Numeric vector of length \code{E}. Initial ARD inverse
-length-scale values for GP-EDM. Defaults to \code{rep(0.5, E)}. Only used
+length-scale values for GP-EDM. Defaults to \code{rep(0.1, E)}. Only used
 when \code{method = "gp"}.}
 
 \item{gp_sigma2_init}{Positive numeric. Initial signal variance for GP-EDM.
-Default is \code{1.0}. Only used when \code{method = "gp"}.}
+Default is \code{0.999}. Only used when \code{method = "gp"}.}
 
 \item{gp_ve_init}{Positive numeric. Initial process noise variance for
-GP-EDM. Default is \code{0.1}. Only used when \code{method = "gp"}.}
+GP-EDM. Default is \code{0.001}. Only used when \code{method = "gp"}.}
 
 \item{forecast_horizon}{Positive integer. Number of steps ahead to forecast.
 Default is \code{1}.}
@@ -81,6 +81,10 @@ High-level interface for fitting an Empirical Dynamic Modeling (EDM)
 prediction model to a univariate or multivariate time series stored in a
 \code{\link[=FIMSFrame]{FIMSFrame()}} object. Supports Simplex Projection, S-Map, and GP-EDM
 methods.
+}
+\details{
+GP fitting follows GPEDM's Rprop update, which halves the phi likelihood
+gradient relative to the exact log-posterior gradient.
 }
 \examples{
 \dontrun{
