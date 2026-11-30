@@ -380,9 +380,16 @@ class CatchAtAge : public FisheryModelBase<Type> {
    * at age are set to the equilibrium age structure implied by unfished
    * recruitment and year-0 natural mortality. This is the same age structure
    * used for \f$\phi_0\f$ in CalculateSBPR0(), so that
-   * \f$SB^U_0 = R_0 \phi_0\f$.
+   * \f[
+   * SB^U_0 = R_0 \phi_0
+   * \f]
    *
-   * Standard update, with \f$N^U_{0,0} = R_0\f$ set by the caller:
+   * The caller sets initial recruitment:
+   * \f[
+   * N^U_{0,0} = R_0
+   * \f]
+   *
+   * Standard update:
    * \f[
    * N^U_{a,0} = N^U_{a-1,0} \exp(-M_{a-1,0})
    * \f]
@@ -713,9 +720,9 @@ class CatchAtAge : public FisheryModelBase<Type> {
    *
    * This function evaluates the maturity ogive at the specified age and year
    * to estimate the proportion of individuals that are mature:
-   * \f[
+   * \f$
    * p_{mature,a,y} = \text{maturity}(a, \min(y, n_{years} - 1))
-   * \f]
+   * \f$
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year
