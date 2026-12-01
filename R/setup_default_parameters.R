@@ -726,12 +726,12 @@ setup_default_Selectivity <- function(
 #' @description
 #' This function sets up default parameters for a fleet module, including natural log of
 #' catchability coefficients (log_q) and fishing mortality (log_Fmort) for fleets.
-#' For fishing fleets, log_q is set to an estimation type of "constant" with a
-#' default value of 0, while log_Fmort is set to "fixed_effects". For survey
-#' fleets, log_q is set to "fixed_effects" and log_Fmort is set to "constant"
-#' with a default value of -200. For a year with a catch of 0, log_Fmort is
-#' also set to "constant" at -200, so fishing mortality is effectively 0 that
-#' year.
+#' Fleets with index data have log_q set to "fixed_effects"; otherwise, log_q is
+#' set to "constant". The default value of log_q is 0. Fleets with catch data
+#' have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
+#' Fleets without catch data, including composition-only fleets, have log_Fmort
+#' set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
+#' to "constant" at -200, so fishing mortality is effectively 0 that year.
 #'
 #' @param fleet A character. Name of the fleet.
 #' @inherit setup_default_parameters
@@ -773,7 +773,7 @@ setup_default_Fleet <- function(
       fleet = .env$fleet,
       label = "log_q",
       value = 0,
-      estimation_type = if (has_catch) "constant" else "fixed_effects"
+      estimation_type = if (has_index) "fixed_effects" else "constant"
     )
 
   # Set up default parameters for fishing mortality
@@ -785,8 +785,8 @@ setup_default_Fleet <- function(
       fleet = .env$fleet,
       label = "log_Fmort",
       timing = get_start_year(data):get_end_year(data),
-      value = if (has_index) -200 else -3,
-      estimation_type = if (has_index) "constant" else "fixed_effects"
+      value = if (has_catch) -3 else -200,
+      estimation_type = if (has_catch) "fixed_effects" else "constant"
     )
 
   # A catch of 0 means the fleet did not fish that year. Nothing in the data
