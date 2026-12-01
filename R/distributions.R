@@ -138,6 +138,7 @@ lognormal_lpdf <- function(observed, log_expected, log_sd) {
 multinomial_lpmf <- function(observed, prob) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
+  check_density_lengths(length(observed), prob = prob)
   log_probability <- matrix(0, nrow(observed), ncol(observed))
   for (row_index in seq_len(nrow(observed))) {
     counts <- observed[row_index, ]
