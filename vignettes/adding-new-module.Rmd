@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 
 The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 line to a lookup table.
 
-This guide is for anyone adding a selectivity, maturity, recruitment or growth type, a likelihood family, or a process structure.
+This guide is for anyone adding a selectivity, maturity, recruitment or growth type, a density (for data, priors or processes), or a model type.
 
 # Where things are
 
@@ -108,20 +108,17 @@ Create a test file with `FIMS:::use_testthat_template("logistic_selectivity")`, 
 
 `tests/testthat/test-call_module.R` and `tests/testthat/test-integration-retape.R` loop over the lookup tables, so a new entry is checked without editing either one. The first checks that the function's arguments match its default labels, and that its values and gradient from the RTMB tape match plain R and numerical derivatives. The second builds a model with each selectivity, maturity and recruitment type through `initialize_fims()` and `fit_fims()`. It moves every value by 0.1 and checks that, at that point, the tape made at the starting values gives the same objective and gradient as a new tape made there.
 
-# Adding a likelihood family
+# Adding a density
 
-1. Write `<family>_lpdf(observed, expected, ...)` (or `_lpmf`) in `R/distributions.R`. The first 2 arguments are the observations and the expected values named in the data's `uncertainty` formula, on the scale the family uses (e.g. `log_expected` for the lognormal). The family's own parameters follow by name (e.g. `log_sd`). Return 1 log density per observation, and 0 where the observation is missing. Write a matching `<family>_draw()` for `simulate_fims()`.
-2. Add 1 entry to `likelihood_families` at the bottom of `R/distributions.R`, keyed by the family in the uncertainty formula. The entry holds its `lpdf`, `draw`, `distribution` (its name in `get_estimates()`) and `parameters` (its parameters from the parsed uncertainty column). Give `distribution` a name no other family uses. `tests/testthat/test-call_module.R` fails if 2 families share one.
-3. Test known values of `<family>_lpdf()` in a file from `FIMS:::use_testthat_template()`, and fit a model whose `uncertainty` formula uses the family through `initialize_fims()` and `fit_fims()`.
-4. Add a case to `tests/testthat/test-integration-retape.R`, which fails when a family has no case. `tests/testthat/test-call_module.R` checks the new `lpdf` on the tape. Add a test value there for any parameter other than `log_sd`.
+A density scores data, a prior or a process. Each density is 1 entry of `density_functions` at the bottom of `R/distributions.R`. A density whose entry has a `formula` (dnorm, dlnorm, dmultinom) can score data and priors: a data set names it in its `uncertainty` formula, and a prior in the `distribution` column of its rows (matched without case, so `"Dnorm"` is `dnorm`). A process structure, such as an AR1 process or a random walk, has no `formula` and is named in `re_structure`. An iid process is normal. `initialize_fims()` looks up, by name, where each input of a density comes from: a parameter, a population quantity, a fleet prediction or a data set. So the `lpdf` gets values and looks nothing up.
 
-# Adding a process structure
+1. Write `<density>_lpdf(observed, expected, ...)` (or `_lpmf`) in `R/distributions.R`. The first 2 arguments are the values it scores and their expected values: the observations and the prediction named in the data's `uncertainty` formula, on the scale the density uses (e.g. `log_expected` for the lognormal), or a parameter's values and their mean. The density's own parameters follow by name (e.g. `log_sd`). A density with a `formula` returns 1 log density per observation, and 0 where the observation is missing. A process structure returns 1 total, because its values are not independent. Write a matching `<density>_draw()` with the same arguments for `simulate_fims()`.
+2. Add 1 entry to `density_functions`, keyed by its name. The entry holds its `lpdf`, `draw`, `distribution` (its name in `get_estimates()`) and `formula`. `formula` is `NULL` for a process structure. Otherwise it gives the uncertainty formula's argument names: `expected` for the expected values (e.g. `"meanlog"`) and `parameters` for the density's own parameters (e.g. `"sdlog"`). `values` turns the parsed uncertainty column into those parameters by the names the `lpdf` uses (e.g. `log_sd`). Give `distribution` a name no other density with a `formula` has. `tests/testthat/test-call_module.R` fails if 2 share one.
+3. For a process structure, add the term to `is_random_term()` and `parse_random_term()` in `R/processes.R`, so `add_process()` can write it. `process_densities()` passes a process only `log_sd` and `logit_rho`.
+4. Test known values of `<density>_lpdf()` in a file from `FIMS:::use_testthat_template()`, and fit a model that uses it through `initialize_fims()` and `fit_fims()`.
+5. Add a case to `tests/testthat/test-integration-retape.R`, which fails when a density has no case. `tests/testthat/test-call_module.R` checks the new `lpdf` on the tape. For a density with a `formula`, add a test value there for each parameter other than `log_sd`.
 
-1. Write `<structure>_process_lpdf(values, expected_mean, ...)` in `R/distributions.R`, returning 1 total, and a matching `<structure>_process_draw()` with the same arguments.
-2. Add 1 entry to `process_structures` at the bottom of `R/distributions.R`, keyed by its `re_structure` name.
-3. Add the term to `is_random_term()` and `parse_random_term()` in `R/processes.R`, so `add_process()` can write it.
-4. Test known values of `<structure>_process_lpdf()` in a file from `FIMS:::use_testthat_template()`, and fit a model with the structure added by `add_process()` through `initialize_fims()` and `fit_fims()`.
-5. Add a case to `tests/testthat/test-integration-retape.R`, which fails when a structure has no case. `tests/testthat/test-call_module.R` checks the new `lpdf` on the tape. It fails if the `lpdf` takes a hyperparameter other than `log_sd` and `logit_rho`, because `process_densities()` passes only those 2.
+A test can add a density without editing the package, with `testthat::local_mocked_bindings(density_functions = ...)`, as `tests/testthat/test-density-registry.R` does.
 
 # Adding a growth type
 
@@ -136,4 +133,4 @@ Add the type to the `module_type` choices in `setup_default_Growth()`, with its 
 
 # Adding a model type
 
-Write the model's predictions function (such as a surplus production model) and add it to `model_functions` in `R/model.R`. `fims_model()` adds the likelihood and the report for any model type.
+Write the model's predictions function (such as a surplus production model) and add it to `model_functions` in `R/model.R`. Add its population quantities and fleet predictions, by name, to `model_quantities` in the same file, so densities can name them. `fims_model()` adds the likelihood and the report for any model type.
