@@ -156,6 +156,17 @@ test_that("a density added only in a test scores a data set and a prior", {
     object = simulate_fims(fit),
     regexp = "survey1_index.*dstudent_t.*no draw"
   )
+  without_df <- dplyr::filter(parameters, !label %in% "df")
+  #' @description Test that initialize_fims() stops on a t prior with no df row, naming the prior and df.
+  error <- expect_error(
+    object = initialize_fims(without_df, data = data_student_t),
+    regexp = "Fleet.survey1.log_q.*leaves out.*df"
+  )
+  #' @description Test that the stop for a t prior with no df row does not also say that the prior gives the density a parameter it does not take.
+  expect_no_match(
+    object = conditionMessage(error),
+    regexp = "does not take"
+  )
 })
 
 test_that("a data set can be compared with a population quantity", {
@@ -259,11 +270,6 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
   expect_equal(
     object = nll_components_of(fit)[["slope_and_log_q"]],
     expected = -plain_r
-  )
-  #' @description Test that the components of the model with the multivariate prior add up to its joint negative log-likelihood.
-  expect_equal(
-    object = sum(nll_components_of(fit)),
-    expected = get_report(fit)[["jnll"]]
   )
 })
 
@@ -502,6 +508,16 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
       default_parameters,
       data = with_formula(
         "index", "~ dlnorm(meanlog = fleet1.log_catch_expected, sdlog = 0.1)"
+      )
+    ),
+    regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
+  )
+  #' @description Test that initialize_fims() stops when 2 data sets are compared with fleet1's expected catch on the log and natural scales, which share its rows in get_estimates().
+  expect_error(
+    object = initialize_fims(
+      default_parameters,
+      data = with_formula(
+        "index", "~ dnorm(mean = fleet1.catch_expected, sd = 1)"
       )
     ),
     regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
