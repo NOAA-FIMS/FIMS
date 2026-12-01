@@ -180,7 +180,10 @@ test_that("each add_process() structure's tape matches plain R", {
   #' @description Test that the process cases that run use every process structure.
   expect_contains(
     object = structures,
-    expected = names(FIMS:::process_structures)
+    expected = c(
+      "iid",
+      setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
+    )
   )
 })
 
@@ -382,7 +385,7 @@ test_that("each likelihood family's tape matches plain R", {
   #' @description Test that the likelihood family cases that run use every likelihood family.
   expect_contains(
     object = families,
-    expected = names(FIMS:::likelihood_families)
+    expected = names(FIMS:::data_families())
   )
 })
 

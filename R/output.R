@@ -40,8 +40,8 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
     ),
     weight_at_age_rows(input)
   ) |>
-    fill_data_columns(input, report, values) |>
-    fill_process_columns(input, values, model[["population"]]) |>
+    fill_data_columns(input, report, values, model) |>
+    fill_process_columns(input, values, model) |>
     dplyr::mutate(
       # Fleet rows, and the rows of each fleet's selectivity and data
       # modules, are numbered by fleet order. The model has 1 population, so
@@ -176,15 +176,19 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     !parameter_table[["name"]] %in%
       input[["model_data"]][["used_parameter_names"]]
   parameter_table <- dplyr::filter(parameter_table, !is_unused_hyperparameter)
-  # The log_sd of each process is the sd of its normal density.
-  process_log_sd_names <- unlist(lapply(
-    input[["model_data"]][["densities"]],
-    function(density) {
-      if (density[["distribution_type"]] == "process") {
-        density[["hyperparameters"]][["log_sd"]]
-      }
+  # The log_sd of each process is the sd of its density, and is labeled
+  # with its density's `distribution` value, "normal" for each process
+  # structure.
+  log_sd_distribution <- character(0)
+  for (density in input[["model_data"]][["densities"]]) {
+    if (density[["distribution_type"]] != "process") {
+      next
     }
-  ))
+    for (source in density[["hyperparameters"]][["log_sd"]]) {
+      log_sd_distribution[[source[["name"]]]] <-
+        density_functions[[density[["family"]]]][["distribution"]]
+    }
+  }
   # Reference ages are data in the model. They are listed as constants, with
   # the other growth inputs.
   reference_ages <- input[["tibble"]] |>
@@ -198,9 +202,7 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
       type = "vector",
       year = .data[["timing"]],
       input = .data[["value"]],
-      distribution = dplyr::if_else(
-        .data[["name"]] %in% process_log_sd_names, "normal", NA_character_
-      )
+      distribution = unname(log_sd_distribution[.data[["name"]]])
     )
 }
 
@@ -208,29 +210,33 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
 #'
 #' `likelihood` is each value's log density and `lpdf` the process total.
 #' Only random effects get them. A fixed-effect (penalized) process is in the
-#' objective, but its rows are left NA. Other process structures have no
-#' density for 1 value on its own, so their rows are left NA too.
+#' objective, but its rows are left NA. An AR1 process or random walk has no
+#' density for 1 value on its own (its log density is 1 total), so its rows
+#' are left NA too.
 #' @noRd
-fill_process_columns <- function(estimates, input, values, population) {
-  for (density_entry in input[["model_data"]][["densities"]]) {
-    target <- which(estimates[["name"]] %in% density_entry[["target"]])
-    if (density_entry[["distribution_type"]] != "process" ||
-      density_entry[["structure"]] != "iid" ||
+fill_process_columns <- function(estimates, input, values, model) {
+  for (density in input[["model_data"]][["densities"]]) {
+    target <- which(estimates[["name"]] %in% density_targets(density))
+    if (density[["distribution_type"]] != "process" ||
       !all(estimates[["estimation_type"]][target] == "random_effects")) {
       next
     }
-    inputs <- density_inputs(density_entry, values, population)
-    process_values <- as.vector(inputs[["x"]])
-    process_mean <- rep_len(as.vector(inputs[["mean"]]), length(process_values))
+    inputs <- density_inputs(density, values, model, input[["model_data"]])
+    # Each value's log density, from the same function the model uses.
+    log_density <- evaluate_density(density, inputs)
+    process_values <- as.vector(inputs[["observed"]])
+    if (length(log_density) != length(process_values)) {
+      next
+    }
+    log_density <- as.vector(log_density)
+    process_mean <- rep_len(
+      as.vector(inputs[["expected"]]), length(process_values)
+    )
     log_sd <- rep_len(
       inputs[["hyperparameters"]][["log_sd"]], length(process_values)
     )
-    # Each value's log density, from the same function the model uses.
-    log_density <- purrr::map_dbl(seq_along(process_values), function(i) {
-      iid_process_lpdf(process_values[i], process_mean[i], log_sd[i])
-    })
     # Each row's position in the parameter's own order (by column).
-    position <- value_position(estimates[target, ], inputs[["x"]])
+    position <- value_position(estimates[target, ], inputs[["observed"]])
     estimates[["expected"]][target] <- process_mean[position]
     estimates[["log_sd"]][target] <- log_sd[position]
     estimates[["likelihood"]][target] <- log_density[position]
@@ -398,15 +404,29 @@ estimate_row_for_link <- c(
   lengthcomp_proportion = "lengthcomp_expected"
 )
 
+#' The label of the get_estimates() rows that hold a data set's values
+#'
+#' @param link The name of the quantity the data set is compared with.
+#' @noRd
+estimate_row_label <- function(link) {
+  if (link %in% names(estimate_row_for_link)) {
+    estimate_row_for_link[[link]]
+  } else {
+    link
+  }
+}
+
 #' Add observations and likelihood values to the derived-quantity rows
 #'
 #' `expected` holds the value the likelihood uses (log scale for lognormal
 #' data, proportions for compositions). `likelihood` is the log-likelihood of
 #' each observation and `lpdf` the total for the data set. Missing
 #' observations are NA in `observed`, and so are the expected composition
-#' counts in `estimated` where there is no observation.
+#' counts in `estimated` where there is no observation. A data set compared
+#' with a population quantity is on that quantity's rows for the model
+#' years. A data set compared with a parameter or a constant is not listed.
 #' @noRd
-fill_data_columns <- function(estimates, input, report, values) {
+fill_data_columns <- function(estimates, input, report, values, model) {
   estimates <- dplyr::mutate(
     estimates,
     expected = NA_real_, observed = NA_real_, lpdf = NA_real_,
@@ -415,7 +435,13 @@ fill_data_columns <- function(estimates, input, report, values) {
   )
   observation_lpdf <- report[["observation_lpdf"]]
   n_earlier_observations <- 0
-  for (component in input[["model_data"]][["likelihoods"]]) {
+  for (density in input[["model_data"]][["densities"]]) {
+    if (density[["distribution_type"]] != "data") {
+      next
+    }
+    component <- input[["model_data"]][["likelihoods"]][[
+      density[["observed"]][[1]][["name"]]
+    ]]
     observed <- flatten_by_year(component[["observed"]])
     # The multinomial skips a row (a year, or a year and length bin) with any
     # missing bin (multinomial_lpmf()), so no bin of that row is data.
@@ -428,20 +454,34 @@ fill_data_columns <- function(estimates, input, report, values) {
       n_earlier_observations + seq_len(n_observations)
     ]
     n_earlier_observations <- n_earlier_observations + n_observations
-    link <- component[["link"]]
-    row_label <- if (link %in% names(estimate_row_for_link)) {
-      estimate_row_for_link[[link]]
-    } else {
-      link
+    expected_source <- density[["expected"]][[1]]
+    if (!expected_source[["kind"]] %in% c("fleet", "population")) {
+      next
     }
-    is_fleet <- estimates[["fleet"]] %in% component[["fleet"]]
-    target <- which(estimates[["label"]] == row_label & is_fleet)
-    link_rows <- which(estimates[["label"]] == link & is_fleet)
+    link <- expected_source[["name"]]
+    row_label <- estimate_row_label(link)
+    is_owner <- if (expected_source[["kind"]] == "fleet") {
+      estimates[["fleet"]] %in% expected_source[["fleet"]]
+    } else {
+      estimates[["module_name"]] %in% "Population"
+    }
+    target <- which(estimates[["label"]] == row_label & is_owner)
+    link_rows <- which(estimates[["label"]] == link & is_owner)
+    # A population quantity by year can have 1 more year than the data,
+    # which are compared with its model years (density_inputs()).
+    if (expected_source[["kind"]] == "population") {
+      target <- utils::head(target, n_observations)
+      link_rows <- utils::head(link_rows, n_observations)
+    }
     if (length(target) != n_observations || length(link_rows) != n_observations) {
+      owner <- if (expected_source[["kind"]] == "fleet") {
+        expected_source[["fleet"]]
+      } else {
+        "the population"
+      }
       cli::cli_abort(c(
         "x" = "There are {.val {length(target)}} {.val {row_label}} rows for
-        {.val {component[['fleet']]}}, but {.val {n_observations}}
-        observations.",
+        {.val {owner}}, but {.val {n_observations}} observations.",
         "i" = "Each observation needs 1 expected value in the report.",
         "i" = "Compare the fleet's data, from
         {.code dplyr::count(get_data(data), fleet, type)}, with its
@@ -453,14 +493,16 @@ fill_data_columns <- function(estimates, input, report, values) {
     estimates[["likelihood"]][target] <- log_density
     estimates[["lpdf"]][target] <- sum(log_density)
     # Only some families, such as the lognormal, have a log_sd.
-    family_values <- family_parameters(component, values)
-    if (utils::hasName(family_values, "log_sd")) {
+    hyperparameters <- density_inputs(
+      density, values, model, input[["model_data"]]
+    )[["hyperparameters"]]
+    if (utils::hasName(hyperparameters, "log_sd")) {
       estimates[["log_sd"]][target] <- rep_len(
-        family_values[["log_sd"]], n_observations
+        hyperparameters[["log_sd"]], n_observations
       )
     }
     estimates[["distribution"]][target] <-
-      likelihood_families[[component[["family"]]]][["distribution"]]
+      density_functions[[density[["family"]]]][["distribution"]]
     estimates[["input_type"]][target] <- "data"
   }
   # Expected composition counts are the expected proportions scaled to the

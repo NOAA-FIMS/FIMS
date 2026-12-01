@@ -9,17 +9,27 @@
 
 # density_inputs ----
 ## Setup ----
+# 1 source of a density, as resolve_densities() writes it.
+source_of <- function(kind, name, positions = NULL, value = NULL) {
+  list(
+    kind = kind, name = name, fleet = NA_character_, value = value,
+    positions = positions
+  )
+}
 # A prior on a parameter with 3 values, where values 1 and 2 share 1 estimate,
 # so the prior scores positions 1 and 3.
 prior_entry <- list(
-  target = "Fleet.fleet1.log_Fmort",
-  mean = list(
-    kind = "parameter",
-    name = "Fleet.fleet1.log_Fmort_prior_expected_mean"
+  distribution_type = "prior",
+  nll_label = "Fleet.fleet1.log_Fmort",
+  family = "dnorm",
+  observed = list(
+    source_of("parameter", "Fleet.fleet1.log_Fmort", positions = c(1L, 3L))
   ),
-  positions = c(1L, 3L),
+  expected = list(
+    source_of("parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean")
+  ),
   hyperparameters = list(
-    log_sd = "Fleet.fleet1.log_Fmort_prior_log_sd"
+    log_sd = list(source_of("parameter", "Fleet.fleet1.log_Fmort_prior_log_sd"))
   )
 )
 
@@ -30,15 +40,18 @@ test_that("`density_inputs()` works with correct inputs", {
     Fleet.fleet1.log_Fmort_prior_expected_mean = -1.5,
     Fleet.fleet1.log_Fmort_prior_log_sd = log(0.5)
   )
-  inputs <- FIMS:::density_inputs(prior_entry, parameters, population = NULL)
+  inputs <- FIMS:::density_inputs(
+    prior_entry, parameters,
+    model = NULL, model_data = NULL
+  )
   #' @description Test that `density_inputs()` gives a prior the values at its positions only.
   expect_equal(
-    object = inputs[["x"]],
+    object = inputs[["observed"]],
     expected = c(-1, -2)
   )
   #' @description Test that `density_inputs()` keeps a single prior mean as it is.
   expect_equal(
-    object = inputs[["mean"]],
+    object = inputs[["expected"]],
     expected = -1.5
   )
   #' @description Test that `density_inputs()` looks up the prior's hyperparameters by name.
@@ -50,37 +63,48 @@ test_that("`density_inputs()` works with correct inputs", {
 
 test_that("`density_inputs()` takes a process mean from the population or 0", {
   # The log_r recruitment process varies around the log of the stock-recruit
-  # curve, a population quantity, so its mean is "derived".
+  # curve, a population quantity.
   log_r_entry <- list(
     distribution_type = "process",
-    target = "Recruitment.log_r",
-    structure = "iid",
-    mean = list(kind = "derived", name = "log_expected_recruitment"),
-    hyperparameters = list(log_sd = "Recruitment.log_sd")
+    nll_label = "Recruitment.log_r",
+    family = "dnorm",
+    observed = list(source_of("parameter", "Recruitment.log_r")),
+    expected = list(source_of("population", "log_expected_recruitment")),
+    hyperparameters = list(
+      log_sd = list(source_of("parameter", "Recruitment.log_sd"))
+    )
   )
   parameters <- list(
     Recruitment.log_r = c(13.9, 13.6, 14.1),
     Recruitment.log_sd = log(0.6)
   )
-  population <- list(log_expected_recruitment = c(13.8, 13.7, 13.9))
-  inputs <- FIMS:::density_inputs(log_r_entry, parameters, population)
+  model <- list(
+    population = list(log_expected_recruitment = c(13.8, 13.7, 13.9))
+  )
+  inputs <- FIMS:::density_inputs(
+    log_r_entry, parameters, model,
+    model_data = NULL
+  )
   #' @description Test that `density_inputs()` gives a process all of its target values when it has no positions.
   expect_equal(
-    object = inputs[["x"]],
+    object = inputs[["observed"]],
     expected = c(13.9, 13.6, 14.1)
   )
-  #' @description Test that `density_inputs()` takes a derived mean from the population, here the log of the stock-recruit curve.
+  #' @description Test that `density_inputs()` takes a mean from the population, here the log of the stock-recruit curve.
   expect_equal(
-    object = inputs[["mean"]],
+    object = inputs[["expected"]],
     expected = c(13.8, 13.7, 13.9)
   )
-  #' @description Test that `density_inputs()` gives a process with a mean of kind zero the mean 0, as for recruitment deviations.
+  zero_mean_entry <- log_r_entry
+  zero_mean_entry[["expected"]] <- list(
+    source_of("constant", NA_character_, value = 0)
+  )
+  #' @description Test that `density_inputs()` reads a constant mean of 0, as for recruitment deviations.
   expect_equal(
     object = FIMS:::density_inputs(
-      utils::modifyList(log_r_entry, list(mean = list(kind = "zero"))),
-      parameters,
-      population
-    )[["mean"]],
+      zero_mean_entry, parameters, model,
+      model_data = NULL
+    )[["expected"]],
     expected = 0
   )
 })
@@ -92,10 +116,13 @@ test_that("`density_inputs()` returns correct outputs for edge cases", {
     Fleet.fleet1.log_Fmort_prior_expected_mean = c(-1.1, -1.2, -2.3),
     Fleet.fleet1.log_Fmort_prior_log_sd = log(0.5)
   )
-  inputs <- FIMS:::density_inputs(prior_entry, parameters, population = NULL)
+  inputs <- FIMS:::density_inputs(
+    prior_entry, parameters,
+    model = NULL, model_data = NULL
+  )
   #' @description Test that `density_inputs()` subsets a prior mean with 1 value per target value at the same positions, so each mean stays with its value.
   expect_equal(
-    object = inputs[["mean"]],
+    object = inputs[["expected"]],
     expected = c(-1.1, -2.3)
   )
   parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(c(0.5, 0.6, 0.7))
@@ -103,11 +130,40 @@ test_that("`density_inputs()` returns correct outputs for edge cases", {
   expect_equal(
     object = FIMS:::density_inputs(
       prior_entry, parameters,
-      population = NULL
+      model = NULL, model_data = NULL
     )[["hyperparameters"]][["log_sd"]],
     expected = log(c(0.5, 0.7))
   )
 })
 
 ## Error handling ----
-# No built-in errors to test.
+test_that("`density_inputs()` returns correct error messages", {
+  parameters <- list(
+    Fleet.fleet1.log_Fmort = c(-1, -1, -2),
+    Fleet.fleet1.log_Fmort_prior_expected_mean = c(-1.1, -1.2),
+    Fleet.fleet1.log_Fmort_prior_log_sd = log(0.5)
+  )
+  # The prior scores all 3 values.
+  every_value_entry <- prior_entry
+  every_value_entry[["observed"]] <- list(
+    source_of("parameter", "Fleet.fleet1.log_Fmort")
+  )
+  #' @description Test that `density_inputs()` errors for 2 means for a prior on 3 values, naming the density, rather than recycling them.
+  expect_error(
+    object = FIMS:::density_inputs(
+      every_value_entry, parameters,
+      model = NULL, model_data = NULL
+    ),
+    regexp = "Fleet.fleet1.log_Fmort.*2.*expected.*for.*3"
+  )
+  parameters[["Fleet.fleet1.log_Fmort_prior_expected_mean"]] <- -1.5
+  parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(c(0.5, 0.6))
+  #' @description Test that `density_inputs()` errors for 2 sds for a prior on 3 values, naming the density and the sd, rather than recycling them.
+  expect_error(
+    object = FIMS:::density_inputs(
+      every_value_entry, parameters,
+      model = NULL, model_data = NULL
+    ),
+    regexp = "Fleet.fleet1.log_Fmort.*log_sd.*for.*3"
+  )
+})

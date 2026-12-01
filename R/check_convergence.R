@@ -635,21 +635,9 @@ check_sdreport_convergence <- function(
 #'   component.
 #' @noRd
 label_nll_components <- function(model_data) {
-  data_type_labels <- c(
-    catch = "catch", index = "index", age_comp = "agecomp",
-    length_comp = "lengthcomp",
-    conditional_age_at_length = "conditional_age_at_length"
-  )
-  c(
-    purrr::map_chr(model_data[["densities"]], "target"),
-    purrr::map_chr(model_data[["likelihoods"]], function(likelihood) {
-      paste(
-        likelihood[["fleet"]],
-        data_type_labels[[likelihood[["data_type"]]]],
-        sep = "_"
-      )
-    })
-  )
+  # Each density's label is set with the density (prior_densities(),
+  # process_densities() and data_density_specs()).
+  unname(purrr::map_chr(model_data[["densities"]], "nll_label"))
 }
 
 #' Check the negative log-likelihood

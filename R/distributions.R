@@ -1,24 +1,25 @@
-# Distributions: log densities for data, processes and priors
+# Densities: log densities for data, priors and processes
 #
-# These return log densities, and model_likelihood() negates their sum.
+# Every density is 1 entry of density_functions at the bottom of this file.
+# Its log density takes (observed, expected, ...): the values it scores, their
+# expected values, then its own parameters (e.g., log_sd) by name.
+# R/densities.R finds where each comes from, and model_likelihood() negates
+# the sum.
 #
-# Data log densities take (observed, predicted, ...): the observations, the
-# model's prediction named in the data's uncertainty formula, then the
-# family's own parameters (e.g., log_sd) by name. They return 1 value per
-# observation, so each can be reported, and the total is sum() of the result.
-# Missing observations are NA and contribute 0. Which observations are missing
-# is data, so skipping them does not branch on an estimated value.
-#
-# Process and prior log densities take (values, expected_mean, ...): the
-# parameter values, their mean, then the density's parameters (log_sd,
-# logit_rho) by name, and return 1 total.
+# A density with a `formula` can score data and priors. It returns 1 value
+# per observation, so each can be reported, and 0 for a missing (NA)
+# observation. Which observations are missing is data, so skipping them does
+# not branch on an estimated value. A prior or process scores parameters,
+# which are never NA (check_finite_values()), so it scores every value. A
+# process structure (AR1, random walk) has no `formula` and returns 1 total,
+# because its values are not independent.
 #
 # RTMB::dnorm() and the other RTMB:: densities are written out in full: they
 # work on both AD values and ordinary numbers, while stats::dnorm() fails on
 # AD values.
 #
-# To add a family or structure, write its functions here and add 1 entry to
-# likelihood_families or process_structures at the bottom of this file.
+# To add a density, write its log density and draw functions here and add 1
+# entry to density_functions.
 
 #' Stop unless there is 1 expected value per observation, and each family
 #' parameter has 1 value or 1 per observation
@@ -88,8 +89,9 @@ normal_lpdf <- function(observed, expected, log_sd) {
 #'
 #' log(observed) ~ Normal(log_expected, sd), as the density of the observation
 #' itself: dlnorm(x) = dnorm(log(x)) - log(x). So it includes the -log(x)
-#' Jacobian term. The term does not depend on the parameters, so it changes
-#' the objective but not the estimates.
+#' Jacobian term. For data the term does not depend on the parameters, so it
+#' changes the objective but not the estimates. For a prior, x is the
+#' parameter's value, so the term changes the estimates too.
 #'
 #' @param observed Observed values on the natural scale.
 #' @param log_expected Expected values on the log scale.
@@ -196,11 +198,12 @@ multinomial_draw <- function(observed, prob) {
   draws
 }
 
-# Process and prior log densities --------------------------------------------
+# Process log densities --------------------------------------------------------
 #
-# `values` is a parameter that varies by year (a vector, or a years-by-ages
-# matrix for iid), and `expected_mean` is its mean with the same shape (or
-# 0). The SD is the year-to-year (innovation) SD in every case. Correlation
+# An iid process is scored with normal_lpdf(), each value on its own. The
+# AR1 process and the random walk below take `values`, a
+# parameter that varies by year, and `expected_mean`, its mean with the same
+# shape (or 1 value). The SD is the year-to-year (innovation) SD. Correlation
 # rho is estimated as logit_rho, with rho = 2 / (1 + exp(-logit_rho)) - 1. So
 # rho is between -1 and 1, and logit_rho = log(3) gives rho = 0.5.
 
@@ -226,32 +229,15 @@ check_process_lengths <- function(n_values, ...) {
   invisible(n_values)
 }
 
-#' Independent normal deviations around the mean (iid)
-#'
-#' x_t ~ Normal(m_t, sd), independently for every value (each year, or each
-#' age and year).
-#'
-#' @param values The process values.
-#' @param expected_mean Their mean, the same shape or 1 value.
-#' @param log_sd Log of the SD, the same shape or 1 value.
-#' @noRd
-iid_process_lpdf <- function(values, expected_mean, log_sd) {
-  check_process_lengths(
-    length(values),
-    expected_mean = expected_mean, log_sd = log_sd
-  )
-  expected_mean <- rep_len(as.vector(expected_mean), length(values))
-  standard_deviation <- rep_len(exp(log_sd), length(values))
-  sum(RTMB::dnorm(values, expected_mean, standard_deviation, log = TRUE))
-}
-
 #' First-order autoregressive process around the mean (AR1)
 #'
 #' x_t - m_t = rho (x_(t-1) - m_(t-1)) + e_t, e_t ~ Normal(0, sd). The first
 #' year comes from the stationary distribution, x_1 ~ Normal(m_1,
-#' sd / sqrt(1 - rho^2)). With rho = 0 this is the iid process.
+#' sd / sqrt(1 - rho^2)). With rho = 0 this is the iid normal process.
 #'
-#' @inheritParams iid_process_lpdf
+#' @param values The process values.
+#' @param expected_mean Their mean, the same shape or 1 value.
+#' @param log_sd Log of the SD, 1 value.
 #' @param logit_rho The correlation on the logit scale.
 #'   rho = inv_logit(-1, 1, logit_rho) is between -1 and 1.
 #' @noRd
@@ -298,11 +284,11 @@ ar1_process_lpdf <- function(values, expected_mean, log_sd, logit_rho) {
 #' Random walk
 #'
 #' x_t = x_(t-1) + e_t, e_t ~ Normal(0, sd). A random walk has no mean, so
-#' `expected_mean` is ignored. It is an argument only so every process
-#' density is called the same way. The first year has no density term
-#' because it is a fixed effect (add_process() makes it one).
+#' `expected_mean` is ignored. It is an argument only so every density is
+#' called the same way. The first year has no density term because it is a
+#' fixed effect (add_process() makes it one).
 #'
-#' @inheritParams iid_process_lpdf
+#' @inheritParams ar1_process_lpdf
 #' @noRd
 random_walk_process_lpdf <- function(values, expected_mean, log_sd) {
   if (is.matrix(values) && ncol(values) > 1) {
@@ -334,14 +320,6 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd) {
 # Draws from the process densities, for simulation. Each takes the arguments
 # of its log density and returns new values the same shape as `values`.
 
-iid_process_draw <- function(values, expected_mean, log_sd) {
-  values[] <- stats::rnorm(
-    length(values), rep_len(as.vector(expected_mean), length(values)),
-    exp(log_sd)
-  )
-  values
-}
-
 ar1_process_draw <- function(values, expected_mean, log_sd, logit_rho) {
   n_years <- length(values)
   standard_deviation <- exp(log_sd)
@@ -365,43 +343,82 @@ random_walk_process_draw <- function(values, expected_mean, log_sd) {
   values
 }
 
-# Families and structures -----------------------------------------------------
+# Densities --------------------------------------------------------------------
 #
-# Data families, by the family in the data's uncertainty formula, e.g.,
-# "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.01)". Each has:
-# - lpdf: the log density.
-# - draw: the matching draw for simulate_fims().
+# Keyed by name. A data set names its density in its uncertainty formula, e.g.,
+# "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.01)", and a prior in its
+# `distribution` column (prior_family()). An iid process is normal, and an
+# AR1 process or random walk is named by its `re_structure`. Each entry has:
+# - lpdf: the log density, called with (observed, expected), then its own
+#   parameters by name.
+# - draw: the matching draw for simulate_fims(), with the same arguments, or
+#   NULL for a density that cannot be simulated.
 # - distribution: its name in the get_estimates() table.
-# - parameters: its own parameters from the parsed uncertainty column
-#   (parse_data_distribution()), by the names lpdf uses.
-likelihood_families <- list(
-  dlnorm = list(
-    lpdf = lognormal_lpdf,
-    draw = lognormal_draw,
-    distribution = "log_normal",
-    parameters = function(uncertainty) {
-      list(log_sd = log(unlist(uncertainty[["sdlog"]])))
-    }
-  ),
+# - formula: for a density that data and priors use, the argument names an
+#   uncertainty formula uses for it. NULL for a process structure.
+#   - expected: the formula's name for the expected values, e.g., "meanlog".
+#   - parameters: the formula's names for its own parameters, e.g., "sdlog".
+#   - values: turns the parsed uncertainty column (parse_data_distribution())
+#     into those parameters by the names lpdf uses, e.g., log_sd.
+# This order sets the column order of parse_data_distribution(). dnorm,
+# dlnorm and dmultinom come first, in the order of FIMS::fims_distributions,
+# so its output is unchanged.
+density_functions <- list(
   dnorm = list(
     lpdf = normal_lpdf,
     draw = normal_draw,
     distribution = "normal",
-    parameters = function(uncertainty) {
-      list(log_sd = log(unlist(uncertainty[["sd"]])))
-    }
+    formula = list(
+      expected = "mean",
+      parameters = "sd",
+      values = function(uncertainty) {
+        list(log_sd = log(unlist(uncertainty[["sd"]])))
+      }
+    )
+  ),
+  dlnorm = list(
+    lpdf = lognormal_lpdf,
+    draw = lognormal_draw,
+    distribution = "log_normal",
+    formula = list(
+      expected = "meanlog",
+      parameters = "sdlog",
+      values = function(uncertainty) {
+        list(log_sd = log(unlist(uncertainty[["sdlog"]])))
+      }
+    )
   ),
   dmultinom = list(
     lpdf = multinomial_lpmf,
     draw = multinomial_draw,
     distribution = "multinomial",
-    parameters = function(uncertainty) list()
+    formula = list(
+      expected = "prob",
+      parameters = "size",
+      values = function(uncertainty) list()
+    )
+  ),
+  # The innovations of an AR1 process and the steps of a random walk are
+  # normal, so their sd rows are labeled "normal" in get_estimates().
+  ar1 = list(
+    lpdf = ar1_process_lpdf,
+    draw = ar1_process_draw,
+    distribution = "normal",
+    formula = NULL
+  ),
+  rw = list(
+    lpdf = random_walk_process_lpdf,
+    draw = random_walk_process_draw,
+    distribution = "normal",
+    formula = NULL
   )
 )
 
-# Process and prior structures, by `re_structure` in the parameter tibble.
-process_structures <- list(
-  iid = list(lpdf = iid_process_lpdf, draw = iid_process_draw),
-  ar1 = list(lpdf = ar1_process_lpdf, draw = ar1_process_draw),
-  rw = list(lpdf = random_walk_process_lpdf, draw = random_walk_process_draw)
-)
+#' The densities with a `formula`, which data and priors can name
+#'
+#' Read from density_functions each time, so a density added to it (for
+#' example in a test) is found.
+#' @noRd
+data_families <- function() {
+  Filter(function(entry) !is.null(entry[["formula"]]), density_functions)
+}

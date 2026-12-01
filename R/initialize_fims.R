@@ -7,8 +7,8 @@
 #' and returns everything fit_fims() needs. The input checks run first. Then
 #' the tibble becomes the RTMB parameters, map and random effects
 #' (initialize_parameters()), the data are read by population and fleet
-#' (initialize_model_data()), and priors and processes become densities
-#' (initialize_densities()).
+#' (initialize_model_data()), and priors, processes and data sets become
+#' densities, each name looked up at setup (resolve_densities()).
 #'
 #' @param parameters A tibble of parameters, as from setup_default_parameters(),
 #'   add_process() and add_priors(). The rows of a parameter with more than 1
@@ -60,28 +60,29 @@ initialize_fims <- function(parameters, data) {
   parameter_table <- model_parameters[["parameter_table"]]
   model_data <- initialize_model_data(parameters, data)
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
-  model_data[["densities"]] <- initialize_densities(parameter_table)
-  check_random_effect_densities(
-    model_parameters[["random"]], model_data[["densities"]]
+  parameter_names <- unique(parameter_table[["name"]])
+  density_specs <- c(
+    initialize_densities(parameter_table),
+    data_density_specs(model_data[["likelihoods"]], parameter_names)
   )
-  model_data[["likelihoods"]] <- lapply(
-    model_data[["likelihoods"]], link_estimated_family_parameters,
-    parameter_names = unique(parameter_table[["name"]])
-  )
-  # Density and likelihood parameters are read by flat name, not by module.
-  # as.character() gives character(0) for a model with no density
-  # parameters. Assigning NULL would drop the name from the model data.
-  model_data[["density_parameter_names"]] <- as.character(unique(c(
-    unlist(lapply(model_data[["densities"]], function(density) {
-      c(density[["hyperparameters"]], density[["mean"]][["name"]])
+  # A density's mean and own parameters (sd, rho, an estimated data sd) are
+  # read by flat name, not by module. as.character() gives character(0) for
+  # a model with no density parameters. Assigning NULL would drop the name
+  # from the model data.
+  model_data[["density_parameter_names"]] <- as.character(intersect(
+    unlist(lapply(density_specs, function(spec) {
+      Filter(
+        is.character, c(list(spec[["expected"]]), spec[["hyperparameters"]])
+      )
     })),
-    unlist(lapply(model_data[["likelihoods"]], `[[`, "estimated_parameters"))
-  )))
+    parameter_names
+  ))
+  check_density_parameters(density_specs, parameter_table)
   # A parameter is used if a density reads it, or if a prior scores it.
   model_data[["used_parameter_names"]] <- as.character(unique(c(
     model_data[["density_parameter_names"]],
-    unlist(lapply(model_data[["densities"]], function(density) {
-      if (density[["distribution_type"]] == "prior") density[["target"]]
+    unlist(lapply(density_specs, function(spec) {
+      if (spec[["distribution_type"]] == "prior") spec[["target"]]
     }))
   )))
   # Rows with a target_label belong to a prior or process, not a module. This
@@ -97,6 +98,18 @@ initialize_fims <- function(parameters, data) {
   )
   model_parameters[["map"]] <- held[["map"]]
   parameter_table <- held[["parameter_table"]]
+  # Each name a density reads is looked up here, at setup, so the model only
+  # reads values by name.
+  model_data[["densities"]] <- resolve_densities(
+    density_specs,
+    density_name_table(
+      parameter_names, model_data[["model_type"]],
+      names(model_data[["fleets"]]), names(model_data[["likelihoods"]])
+    )
+  )
+  check_random_effect_densities(
+    model_parameters[["random"]], model_data[["densities"]]
+  )
   list(
     parameters = model_parameters[["parameters"]],
     map = model_parameters[["map"]],
@@ -292,10 +305,10 @@ check_parameter_years <- function(parameters, years) {
 #' integral adds a term that depends on the data's curvature alone.
 #'
 #' @param random The names of the random effects from initialize_parameters().
-#' @param densities The densities from initialize_densities().
+#' @param densities The densities from resolve_densities().
 #' @noRd
 check_random_effect_densities <- function(random, densities) {
-  targets <- vapply(densities, `[[`, character(1), "target")
+  targets <- unlist(lapply(densities, density_targets))
   # A parameter with random and other values is split, and its random part
   # is named "<name>|random".
   no_density <- random[!sub("|random", "", random, fixed = TRUE) %in% targets]

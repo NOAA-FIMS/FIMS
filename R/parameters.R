@@ -376,7 +376,7 @@ levels_from_map <- function(input) {
   prior_targets <- unlist(lapply(
     input[["model_data"]][["densities"]],
     function(density) {
-      if (density[["distribution_type"]] == "prior") density[["target"]]
+      if (density[["distribution_type"]] == "prior") density_targets(density)
     }
   ))
   remapped_targets <- purrr::keep(unique(prior_targets), function(target) {

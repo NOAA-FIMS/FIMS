@@ -1,12 +1,13 @@
 # Simulation from a fitted model, and a simulation self-test
 #
 # simulate_fims() draws new data from the model's predictions at the fitted
-# values, in plain R. Each likelihood family has a matching draw function
-# (likelihood_families in R/distributions.R), and the predictions come from
-# model_predictions(), the same code the likelihood uses. Random effects are
-# either kept at their fitted values (simulation conditional on them) or
-# redrawn from their process densities first. The simulated data come back in
-# the FIMSFrame input format, ready for FIMSFrame() and initialize_fims().
+# values, in plain R. Each density has a matching draw function, or NULL if
+# it cannot be simulated (density_functions in R/distributions.R), and the
+# predictions come from model_predictions(), the same code the likelihood
+# uses. Random effects are either kept at their fitted values (simulation
+# conditional on them) or redrawn from their process densities first. The
+# simulated data come back in the FIMSFrame input format, ready for
+# FIMSFrame() and initialize_fims().
 #
 # Why not RTMB's obj$simulate(): it records a simulated observation only when
 # every element is drawn and a variable with the observation's name is on the
@@ -73,14 +74,18 @@ simulate_fims <- function(fit, number_of_simulations = 1,
 redraw_random_effects <- function(parameters, input) {
   splits <- input[["model_data"]][["split_parameters"]]
   whole <- assemble_split_parameters(parameters, splits)
-  for (density_entry in input[["model_data"]][["densities"]]) {
-    target <- density_entry[["target"]]
-    is_random <- target %in% input[["random"]] ||
-      paste0(target, "|random") %in% input[["random"]]
-    if (density_entry[["distribution_type"]] != "process" || !is_random) {
+  for (density in input[["model_data"]][["densities"]]) {
+    if (density[["distribution_type"]] != "process") {
       next
     }
-    if (density_entry[["mean"]][["kind"]] == "derived") {
+    # A process scores 1 parameter.
+    target <- density_targets(density)
+    is_random <- target %in% input[["random"]] ||
+      paste0(target, "|random") %in% input[["random"]]
+    if (!is_random) {
+      next
+    }
+    if (density[["expected"]][[1]][["kind"]] == "population") {
       cli::cli_abort(c(
         "x" = "Cannot redraw {.val {target}}.",
         "i" = "Its mean depends on the population it drives, so it cannot be
@@ -88,10 +93,13 @@ redraw_random_effects <- function(parameters, input) {
         "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
       ))
     }
-    inputs <- density_inputs(density_entry, whole, population = NULL)
+    inputs <- density_inputs(density, whole, model = NULL, model_data = NULL)
     drawn <- do.call(
-      process_structures[[density_entry[["structure"]]]][["draw"]],
-      c(list(inputs[["x"]], inputs[["mean"]]), inputs[["hyperparameters"]])
+      density_draw(density),
+      c(
+        list(inputs[["observed"]], inputs[["expected"]]),
+        inputs[["hyperparameters"]]
+      )
     )
     if (utils::hasName(splits, target)) {
       parameters[[paste0(target, "|random")]] <-
@@ -110,17 +118,39 @@ redraw_random_effects <- function(parameters, input) {
 #' @noRd
 draw_observations <- function(model, model_data) {
   draws <- list()
-  for (component in model_data[["likelihoods"]]) {
-    predicted <- model[["fleets"]][[component[["fleet"]]]][[component[["link"]]]]
-    draws[[component[["name"]]]] <- do.call(
-      likelihood_families[[component[["family"]]]][["draw"]],
+  for (density in model_data[["densities"]]) {
+    if (density[["distribution_type"]] != "data") {
+      next
+    }
+    inputs <- density_inputs(density, model[["parameters"]], model, model_data)
+    # The data set's name, which write_simulated_data() reads.
+    draws[[density[["observed"]][[1]][["name"]]]] <- do.call(
+      density_draw(density),
       c(
-        list(component[["observed"]], predicted),
-        family_parameters(component, model[["parameters"]])
+        list(inputs[["observed"]], inputs[["expected"]]),
+        inputs[["hyperparameters"]]
       )
     )
   }
   draws
+}
+
+#' A density's draw function, stopping when it has none
+#' @noRd
+density_draw <- function(density) {
+  draw <- density_functions[[density[["family"]]]][["draw"]]
+  if (is.null(draw)) {
+    cli::cli_abort(c(
+      "x" = "The {density[['distribution_type']]} density
+      {.val {density[['nll_label']]}} uses {.val {density[['family']]}},
+      which has no draw function, so it cannot be simulated.",
+      "i" = "A density is simulated with the {.var draw} function of its
+      entry in {.var density_functions} (R/distributions.R).",
+      "i" = "Check it with {.code
+      FIMS:::density_functions[[\"{density[['family']]}\"]][[\"draw\"]]}."
+    ))
+  }
+  draw
 }
 
 #' Put simulated observations into a copy of the model's data tibble

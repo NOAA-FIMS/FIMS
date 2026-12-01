@@ -59,7 +59,7 @@ strict_list <- function(x) {
 #' @noRd
 `[[.strict_list` <- function(x, i, ...) {
   if (is.character(i) && !i[[1]] %in% names(x)) {
-    # Some lists in the model data, such as the likelihoods, have no names.
+    # Some lists in the model data, such as the densities, have no names.
     names_in_list <- if (is.null(names(x))) {
       "This list has no names, so it is read by position."
     } else {

@@ -8,8 +8,8 @@
 # - `fleets`: per fleet, its selectivity type, data units, observed
 #   compositions, length bins, age-to-length key or rebin weights, and ageing
 #   error.
-# - `likelihoods`: 1 entry per data set, in the order of the data components
-#   of nll_components.
+# - `likelihoods`: 1 entry per data set, by name, in the order of the data
+#   components of nll_components.
 
 #' Read the data and module types the model needs
 #'
@@ -95,6 +95,8 @@ initialize_model_data <- function(parameters, data) {
   likelihoods <- do.call(c, lapply(fleet_names, function(fleet) {
     initialize_likelihoods(data, fleet, fleets[[fleet]])
   }))
+  # A data set's density reads its observations by its name.
+  names(likelihoods) <- vapply(likelihoods, `[[`, character(1), "name")
 
   list(
     model_type = "CatchAtAge",
@@ -308,31 +310,32 @@ initialize_likelihoods <- function(data, fleet, fleet_data) {
     }
     uncertainty <- parse_data_distribution(data_type_rows[["uncertainty"]])
     likelihood_family <- unique(stats::na.omit(uncertainty[["family"]]))
-    if (is.null(likelihood_families[[likelihood_family]])) {
+    families <- data_families()
+    if (is.null(families[[likelihood_family]])) {
       cli::cli_abort(c(
         "x" = "There is no likelihood for family {.val {likelihood_family}}
         ({.val {fleet}} {data_type}).",
-        "i" = "The families are {.val {names(likelihood_families)}}.",
+        "i" = "The families are {.val {names(families)}}.",
         "i" = "Check the {.var uncertainty} column with
         {.code dplyr::distinct(get_data(data), fleet, type, uncertainty)}."
       ))
     }
     list(
-      # The data set's name, used to match simulated values to their rows.
+      # Its density reads the observations by this name, and simulate_fims()
+      # matches simulated values to rows by it.
       name = make.names(paste(fleet, data_type, sep = "_")),
       fleet = fleet,
       data_type = data_type,
       family = likelihood_family,
       link = unique(stats::na.omit(uncertainty[["link"]])),
       observed = observed,
-      # The family's own parameters, by the names its log density uses.
+      # The family's own parameters, by the names its log density uses. A
+      # Data row in the parameter tibble can replace them
+      # (data_density_specs()).
       parameters = shape_like_observed(
-        likelihood_families[[likelihood_family]][["parameters"]](uncertainty),
+        families[[likelihood_family]][["formula"]][["values"]](uncertainty),
         observed
-      ),
-      # The flat names of the parameters that replace these family
-      # parameters, filled by link_estimated_family_parameters().
-      estimated_parameters = list()
+      )
     )
   })
 }

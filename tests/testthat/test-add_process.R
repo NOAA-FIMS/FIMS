@@ -199,16 +199,20 @@ test_that("a hand-written process log_sd for each year is matched by year", {
       dplyr::bind_rows(log_sd_rows)
   }
   initialized <- FIMS:::initialize_parameters(with_log_sd_rows(log_sd_rows))
-  process <- FIMS:::process_densities(initialized[["parameter_table"]])[[1]]
+  process <- FIMS:::resolve_densities(
+    FIMS:::process_densities(initialized[["parameter_table"]]),
+    FIMS:::density_name_table(
+      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      fleets = character(0), data_sets = character(0)
+    )
+  )[[1]]
   inputs <- FIMS:::density_inputs(
     process, initialized[["parameters"]],
-    population = NULL
+    model = NULL, model_data = NULL
   )
   #' @description Test that a process with 1 log_sd per year scores each value with the sd of its own year.
   expect_equal(
-    object = FIMS:::iid_process_lpdf(
-      inputs[["x"]], inputs[["mean"]], inputs[["hyperparameters"]][["log_sd"]]
-    ),
+    object = sum(FIMS:::evaluate_density(process, inputs)),
     expected = sum(stats::dnorm(
       log_Fmort_values, mean(log_Fmort_values), sd_by_year,
       log = TRUE

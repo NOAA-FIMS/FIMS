@@ -49,43 +49,223 @@ model_functions <- list(
   CatchAtAge = catch_at_age
 )
 
+# The quantities each model type makes, by name, so initialize_fims() can
+# find a density's names before the model runs (resolve_densities()), as C++
+# FIMS links a density to the fields a module declares. Every fleet is
+# declared with the same names, but makes only the ones its data need, such
+# as length compositions only with length bins. test-density-registry.R
+# checks these names against what the model makes.
+model_quantities <- list(
+  CatchAtAge = list(
+    # population_dynamics()
+    population = c(
+      "numbers_at_age", "unfished_numbers_at_age", "expected_recruitment",
+      "log_expected_recruitment", "spawning_biomass", "biomass",
+      "unfished_biomass", "unfished_spawning_biomass",
+      "spawning_biomass_ratio"
+    ),
+    # fleet_predictions()
+    fleet = c(
+      "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
+      "index_weight_at_age", "catch_numbers", "catch_weight",
+      "index_numbers", "index_weight", "catch_expected", "index_expected",
+      "log_catch_expected", "log_index_expected", "agecomp_expected",
+      "agecomp_proportion", "age_to_length_conversion_derived",
+      "growth_derived_mean_WAA", "lengthcomp_expected",
+      "lengthcomp_proportion", "catch_numbers_at_length",
+      "index_numbers_at_length", "conditional_age_at_length_proportion"
+    )
+  )
+)
+
 # Likelihood -----------------------------------------------------------------
 
-#' The parts of a prior or process density: its target values, mean and
-#' hyperparameters (log_sd, logit_rho), looked up by flat name
+#' The values a density scores, its expected values and its own parameters
 #'
-#' The mean is 0, a parameter (expected_mean), or a population quantity
-#' (log_expected_recruitment, the log of the stock-recruit curve, for log_r).
+#' Each source is read by the kind and name initialize_fims() found for it
+#' (resolve_densities()). What is read depends on names and lengths, never on
+#' parameter values, so the tape does not branch on an estimate.
 #'
-#' @param density_entry 1 entry of `model_data$densities`.
+#' @param density 1 entry of `model_data$densities`.
 #' @param parameters The flat parameter list.
-#' @param population The population predictions, or NULL.
+#' @param model Output of model_predictions(), or NULL when the density reads
+#'   no model quantity.
+#' @param model_data The `model_data` element of initialize_fims(), or NULL
+#'   for a prior or process that reads no data set.
+#' @return A list with `observed`, `expected` and `hyperparameters` (by
+#'   name).
 #' @noRd
-density_inputs <- function(density_entry, parameters, population) {
-  x <- parameters[[density_entry[["target"]]]]
-  density_mean <- switch(density_entry[["mean"]][["kind"]],
-    zero = 0,
-    parameter = parameters[[density_entry[["mean"]][["name"]]]],
-    derived = population[[density_entry[["mean"]][["name"]]]]
-  )
-  hyperparameters <- lapply(density_entry[["hyperparameters"]], function(name) {
-    parameters[[name]]
+density_inputs <- function(density, parameters, model, model_data) {
+  # RTMB: lets c(x, value) keep AD values that depend on parameters.
+  "c" <- RTMB::ADoverload("c")
+  value_of <- function(source) {
+    density_source_value(source, density, parameters, model, model_data)
+  }
+  # Values from several sources, such as a prior on 2 parameters, are
+  # joined. 1 source keeps its shape (a matrix of compositions, or of a
+  # process by age and year).
+  join <- function(values) {
+    if (length(values) == 1) values[[1]] else do.call(c, unname(values))
+  }
+  target_values <- lapply(density[["observed"]], value_of)
+  positions <- lapply(density[["observed"]], function(source) {
+    source[["positions"]]
+  })
+  expected <- join(lapply(density[["expected"]], value_of))
+  hyperparameters <- lapply(density[["hyperparameters"]], function(sources) {
+    join(lapply(sources, value_of))
   })
   # A prior scores the values in `positions` (prior_densities()): values
   # that share 1 estimate once, and each constant value. A mean or sd with 1
   # value per target value is subset the same way, so each stays with its
   # value. A process has no positions and scores every value.
-  if (utils::hasName(density_entry, "positions")) {
-    positions <- density_entry[["positions"]]
-    if (length(density_mean) == length(x)) {
-      density_mean <- density_mean[positions]
+  if (length(target_values) == 1 && !is.null(positions[[1]])) {
+    n_values <- length(target_values[[1]])
+    if (length(expected) == n_values) {
+      expected <- expected[positions[[1]]]
     }
     hyperparameters <- lapply(hyperparameters, function(value) {
-      if (length(value) == length(x)) value[positions] else value
+      if (length(value) == n_values) value[positions[[1]]] else value
     })
-    x <- x[positions]
   }
-  list(x = x, mean = density_mean, hyperparameters = hyperparameters)
+  observed <- join(Map(function(value, position) {
+    if (is.null(position)) value else value[position]
+  }, target_values, positions))
+  # spawning_biomass and the other population quantities by year have 1 more
+  # value than the model years, for the start of the year after the last. A
+  # data set by year is compared with the first n_years values, as in C++
+  # FIMS.
+  is_population_by_year <- density[["distribution_type"]] == "data" &&
+    density[["expected"]][[1]][["kind"]] == "population" &&
+    !is.matrix(expected) && !is.matrix(observed) &&
+    length(observed) == model_data[["n_years"]]
+  if (is_population_by_year &&
+    length(expected) == model_data[["n_years"]] + 1) {
+    expected <- expected[seq_len(model_data[["n_years"]])]
+  }
+  check_density_sizes(density, observed, expected, hyperparameters)
+  list(
+    observed = observed,
+    expected = expected,
+    hyperparameters = hyperparameters
+  )
+}
+
+#' The value of 1 source of a density
+#'
+#' @inheritParams density_inputs
+#' @param source 1 source of the density (resolve_densities()).
+#' @noRd
+density_source_value <- function(source, density, parameters, model,
+                                 model_data) {
+  switch(source[["kind"]],
+    parameter = parameters[[source[["name"]]]],
+    population = model_quantity(
+      model[["population"]], source[["name"]], density, "the population"
+    ),
+    fleet = model_quantity(
+      model[["fleets"]][[source[["fleet"]]]], source[["name"]], density,
+      source[["fleet"]]
+    ),
+    data = model_data[["likelihoods"]][[source[["name"]]]][["observed"]],
+    constant = source[["value"]]
+  )
+}
+
+#' A model quantity, stopping when the model did not make it
+#'
+#' The names are declared for the model type (model_quantities), but each
+#' fleet makes only the ones its data need.
+#'
+#' @param owner "the population", or the fleet, for the error message.
+#' @noRd
+model_quantity <- function(quantities, name, density, owner) {
+  if (!utils::hasName(quantities, name)) {
+    cli::cli_abort(c(
+      "x" = "The {density[['distribution_type']]} density
+      {.val {density[['nll_label']]}} reads {.val {name}}, which
+      {.val {owner}} does not make.",
+      "i" = "A fleet makes its length quantities only with length bins, and
+      its conditional age-at-length proportions only with those data.",
+      "i" = "Check the data types of each fleet with
+      {.code dplyr::count(get_data(data), fleet, type)}."
+    ))
+  }
+  quantities[[name]]
+}
+
+#' Stop unless a density has 1 expected value per value it scores
+#'
+#' Data need 1 expected value per observation. A prior's or process's mean
+#' can also be 1 value, shared by every value (evaluate_density()). The own
+#' parameters of a prior or iid process, such as its sd, have 1 value or 1
+#' per value. A density with no `formula`, such as an AR1 process or a
+#' random walk, checks the sizes of its own parameters in its lpdf.
+#'
+#' @inheritParams density_inputs
+#' @param observed,expected,hyperparameters The values, their expected
+#'   values and the density's own parameters, from density_inputs().
+#' @noRd
+check_density_sizes <- function(density, observed, expected,
+                                hyperparameters) {
+  n_values <- length(observed)
+  if (density[["distribution_type"]] == "data") {
+    if (length(expected) != n_values) {
+      cli::cli_abort(c(
+        "x" = "The data density {.val {density[['nll_label']]}} has
+        {.val {length(expected)}} expected value{?s} for {.val {n_values}}
+        observation{?s}.",
+        "i" = "Data need 1 expected value per observation. A population
+        quantity by year, with 1 more value for the start of the year after
+        the last model year, is read for the model years.",
+        "i" = "Check the uncertainty column with {.code
+        dplyr::distinct(get_data(data), fleet, type, uncertainty)}."
+      ))
+    }
+    return(invisible(TRUE))
+  }
+  # A density with a formula scores each value on its own, so each of its
+  # parameters is 1 value or 1 per value.
+  is_by_value <- !is.null(density_functions[[density[["family"]]]][["formula"]])
+  sizes <- c(
+    list(expected = length(expected)),
+    if (is_by_value) lapply(hyperparameters, length)
+  )
+  is_wrong <- !unlist(sizes) %in% c(1L, n_values)
+  if (any(is_wrong)) {
+    cli::cli_abort(c(
+      "x" = "The {density[['distribution_type']]} density
+      {.val {density[['nll_label']]}} has {.val {unlist(sizes)[is_wrong]}}
+      value{?s} of {.val {names(sizes)[is_wrong]}} for {.val {n_values}}
+      value{?s}.",
+      "i" = "A prior's or process's mean and its sd need 1 value, or 1 per
+      value it scores.",
+      "i" = "Count the rows of each process and prior with
+      {.code dplyr::count(parameters, module_name, fleet, label,
+      target_label)}."
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' The log density of the values a density scores
+#'
+#' As evaluate() of a C++ FIMS density. A prior's or process's mean can be 1
+#' value, shared by every value it scores. The log densities take 1 expected
+#' value per value, as data need, so the shared mean is repeated here.
+#'
+#' @inheritParams density_inputs
+#' @param inputs The output of density_inputs().
+#' @noRd
+evaluate_density <- function(density, inputs) {
+  expected <- inputs[["expected"]]
+  if (density[["distribution_type"]] != "data" && length(expected) == 1) {
+    expected <- rep_len(expected, length(inputs[["observed"]]))
+  }
+  do.call(
+    density_functions[[density[["family"]]]][["lpdf"]],
+    c(list(inputs[["observed"]], expected), inputs[["hyperparameters"]])
+  )
 }
 
 #' Negative log-likelihood: priors, then processes (random effects), then
@@ -98,62 +278,42 @@ density_inputs <- function(density_entry, parameters, population) {
 #'   by flat name ("Fleet.survey1.log_q").
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param model Output of model_predictions().
-#' @return A list with `jnll`, `nll_components` (1 per density, then 1 per
-#'   data set) and `observation_lpdf` (the log density of each observation).
+#' @return A list with `jnll`, `nll_components` (1 per density) and
+#'   `observation_lpdf` (the log density of each observation).
 #' @noRd
 model_likelihood <- function(parameters, model_data, model) {
   # RTMB: lets c(x, value) keep AD values that depend on parameters.
   "c" <- RTMB::ADoverload("c")
-  # Priors and processes. initialize_densities() puts priors first.
   nll_components <- numeric(0)
-  for (density_entry in model_data[["densities"]]) {
-    inputs <- density_inputs(density_entry, parameters, model[["population"]])
-    log_density <- do.call(
-      process_structures[[density_entry[["structure"]]]][["lpdf"]],
-      c(list(inputs[["x"]], inputs[["mean"]]), inputs[["hyperparameters"]])
-    )
-    nll_components <- c(nll_components, -log_density)
-  }
-
-  # Each data set is compared with the predicted quantity named in the data's
-  # `uncertainty` column. For example "~ dlnorm(meanlog = log_catch_expected,
-  # sdlog = 0.01)" compares catch with log_catch_expected (the `link`).
   observation_lpdf <- numeric(0)
-  for (component in model_data[["likelihoods"]]) {
-    # Log scale for dlnorm, proportions for dmultinom.
-    predicted <- model[["fleets"]][[component[["fleet"]]]][[component[["link"]]]]
-    log_density <- do.call(
-      likelihood_families[[component[["family"]]]][["lpdf"]],
-      c(
-        list(component[["observed"]], predicted),
-        family_parameters(component, parameters)
-      )
-    )
+  # Priors, processes, then data sets (initialize_fims() keeps this order).
+  # Each data set is compared with the quantity named in the data's
+  # `uncertainty` column. For example "~ dlnorm(meanlog = log_catch_expected,
+  # sdlog = 0.01)" compares catch with log_catch_expected.
+  for (density in model_data[["densities"]]) {
+    inputs <- density_inputs(density, parameters, model, model_data)
+    log_density <- evaluate_density(density, inputs)
     nll_components <- c(nll_components, -sum(log_density))
-    observation_lpdf <- c(
-      observation_lpdf,
-      if (is.matrix(log_density)) flatten_by_year(log_density) else log_density
-    )
+    if (density[["distribution_type"]] == "data") {
+      # Each observation's log density is reported, and get_estimates()
+      # reads them in order, so a data density returns 1 per observation.
+      if (length(log_density) != length(inputs[["observed"]])) {
+        cli::cli_abort(c(
+          "x" = "The data density {.val {density[['nll_label']]}} gives
+          {.val {length(log_density)}} log densit{?y/ies} for
+          {.val {length(inputs[['observed']])}} observation{?s}.",
+          "i" = "A density that data use returns 1 log density per
+          observation, and 0 for a missing one.",
+          "i" = "Check its {.var lpdf} with
+          {.code FIMS:::density_functions[[\"{density[['family']]}\"]]}."
+        ))
+      }
+      observation_lpdf <- c(observation_lpdf, flatten_by_year(log_density))
+    }
   }
   list(
     jnll = sum(nll_components),
     nll_components = nll_components,
     observation_lpdf = observation_lpdf
   )
-}
-
-#' A data set's family parameters
-#'
-#' They come from the data's uncertainty column (e.g., log_sd), unless the
-#' parameter tibble has a row for them, which lets them be estimated.
-#'
-#' @param component 1 entry of `model_data$likelihoods`.
-#' @param parameters The flat parameter list.
-#' @noRd
-family_parameters <- function(component, parameters) {
-  values <- component[["parameters"]]
-  for (name in names(component[["estimated_parameters"]])) {
-    values[[name]] <- parameters[[component[["estimated_parameters"]][[name]]]]
-  }
-  values
 }

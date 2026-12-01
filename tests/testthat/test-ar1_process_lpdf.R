@@ -7,45 +7,6 @@
 #' one lines, that will be used in the bookdown report of the results from
 #' {testthat}. This line can be more than 80 characters.
 
-# iid_process_lpdf ----
-## Setup ----
-# No setup required.
-
-## IO correctness ----
-test_that("`iid_process_lpdf()` works with correct inputs", {
-  process_values <- c(0.1, -0.3, 0.2)
-  #' @description Test that `iid_process_lpdf()` equals the sum of independent normal log densities.
-  expect_equal(
-    object = FIMS:::iid_process_lpdf(process_values, 0.05, log(0.4)),
-    expected = sum(stats::dnorm(process_values, 0.05, 0.4, log = TRUE))
-  )
-})
-
-## Edge handling ----
-# No edge cases to test.
-
-## Error handling ----
-test_that("`iid_process_lpdf()` returns correct error messages", {
-  process_values <- c(0.1, -0.3, 0.2)
-  #' @description Test that `iid_process_lpdf()` errors for 2 sds for 3 values, rather than recycling them.
-  expect_error(
-    object = FIMS:::iid_process_lpdf(process_values, 0, log(c(0.4, 0.5))),
-    regexp = "1 per process value"
-  )
-  #' @description Test that `iid_process_lpdf()` errors for 2 means for 3 values, rather than recycling them.
-  expect_error(
-    object = FIMS:::iid_process_lpdf(process_values, c(0, 0.1), log(0.4)),
-    regexp = "1 per process value"
-  )
-  #' @description Test that `iid_process_lpdf()` names both inputs when there are 2 means and 2 sds for 3 values.
-  expect_error(
-    object = FIMS:::iid_process_lpdf(
-      process_values, c(0, 0.1), log(c(0.4, 0.5))
-    ),
-    regexp = "have lengths.*2.*2.*for.*3.*process values"
-  )
-})
-
 # ar1_process_lpdf ----
 ## Setup ----
 # No setup required.
@@ -71,14 +32,15 @@ test_that("`ar1_process_lpdf()` works with correct inputs", {
     ),
     expected = mvn_lpdf
   )
-  #' @description Test that `ar1_process_lpdf()` with rho = 0 equals `iid_process_lpdf()`.
+  #' @description Test that `ar1_process_lpdf()` with rho = 0 equals the sum of independent normal log densities.
   expect_equal(
     object = FIMS:::ar1_process_lpdf(
       process_values, process_mean, log(process_sd), 0
     ),
-    expected = FIMS:::iid_process_lpdf(
-      process_values, process_mean, log(process_sd)
-    )
+    expected = sum(stats::dnorm(
+      process_values, process_mean, process_sd,
+      log = TRUE
+    ))
   )
 })
 
