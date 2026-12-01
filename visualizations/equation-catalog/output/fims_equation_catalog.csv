@@ -1,6 +1,6 @@
 "source_file","line_start","line_end","source_kind","module","entity","entity_type","enclosing_class","r_visible_name","equation","equation_format","description","symbol_definitions","display_name"
 "inst/include/population_dynamics/selectivity/functors/age_specific.hpp",18,47,"C++ source comment","Selectivity","AgeSpecificSelectivity","struct",NA,"AgeSpecificSelectivity","s_a = \frac{1}{1 + \exp(-logit\_sel\_at\_age)}","latex","Age-specific selectivity calculated using one parameter per age bin.","","AgeSpecificSelectivity"
-"inst/include/common/fims_math.hpp",404,426,"C++ source comment","Common","apply_ageing_error","function",NA,"apply_ageing_error","p^{obs}_{a'} = \sum_{a} p_{a} E_{a,a'}","latex","Converts values at true age, proportions or expected numbers, to values at observed age using an ageing error matrix.","","apply_ageing_error"
+"inst/include/common/fims_math.hpp",422,444,"C++ source comment","Common","apply_ageing_error","function",NA,"apply_ageing_error","p^{obs}_{a'} = \sum_{a} p_{a} E_{a,a'}","latex","Converts values at true age, proportions or expected numbers, to values at observed age using an ageing error matrix.","","apply_ageing_error"
 "inst/include/population_dynamics/recruitment/functors/sr_beverton_holt.hpp",42,50,"C++ source comment","Recruitment","evaluate_mean","function","SRBevertonHolt","BevertonHoltRecruitment","\frac{0.8 R_{0} h S_{t-1}}{0.2 R_{0} \phi_{0} (1 - h) + S_{t-1} (h -
 0.2)}","latex","","","BevertonHoltRecruitment"
 "inst/include/models/functors/catch_at_age.hpp",270,281,"C++ source comment","Models","CalculateInitialNumbersAA","function","CatchAtAge",NA,"N_{a,0} = \exp(\log N_{a,0})","latex","Calculates initial numbers at age for index and age.","","CatchAtAge"
@@ -51,7 +51,7 @@ y_{k}!}p^{y_{1}}_{1}...p^{y_{k}}_{k},","latex","Evaluates the multinomial log pr
 "inst/include/distributions/functors/normal_lpdf.hpp",49,58,"C++ source comment","Distributions","evaluate","function","NormalLPDF","DnormDistribution","f(x) =
 \frac{1}{\sigma\sqrt{2\pi}}\mathrm{exp}\Bigg(-\frac{(x-\mu)^2}{2\sigma^2}
 \Bigg),","latex","Evaluates the normal log probability density function.","","DnormDistribution"
-"inst/include/common/fims_math.hpp",286,309,"C++ source comment","Common","double_logistic","function",NA,"double_logistic","\frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection_point_{asc}))}
+"inst/include/common/fims_math.hpp",304,327,"C++ source comment","Common","double_logistic","function",NA,"double_logistic","\frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection_point_{asc}))}
 \frac{1.0}{ 1.0 + exp(slope_{desc} (x - inflection_point_{desc}))}","latex","The general double logistic function","","double_logistic"
 "inst/include/population_dynamics/selectivity/functors/double_logistic.hpp",57,67,"C++ source comment","Selectivity","evaluate","function","DoubleLogisticSelectivity","DoubleLogisticSelectivity","\frac{1.0}{ 1.0 + exp(-1.0 * slope\_asc (x - inflection_point\_asc))}
 \left(1.0-\frac{1.0}{ 1.0 + exp(-1.0 * slope\_desc (x -
@@ -60,13 +60,13 @@ inflection_point\_desc))} \right)","latex","Method of the double logistic select
 inflection_point\_asc_t))} \left(1.0-\frac{1.0}{ 1.0 + exp(-1.0 *
 slope\_desc_t (x - inflection_point\_desc_t))} \right)","latex","Method of the double logistic selectivity class that implements the double logistic function from FIMS math.","","DoubleLogisticSelectivity"
 "inst/include/population_dynamics/size/growth_derived_size_provider.hpp",211,228,"C++ source comment","Size","MeanWeightAtAge","function","GrowthDerivedSizeProvider",NA,"\bar{W}_{y,a} = \sum_l P(l \mid y, a) \, W(c_l)","latex","Mean weight-at-age averaged over the population length-at-age distribution.","","GrowthDerivedSizeProvider"
-"inst/include/common/fims_math.hpp",269,280,"C++ source comment","Common","inv_logit","function",NA,"inv_logit","a+\frac{b-a}{1+\mathrm{exp}(-\mathrm{logit}(x))}","latex","An inverse logit function for bounding of parameters","","inv_logit"
-"inst/include/common/fims_math.hpp",225,243,"C++ source comment","Common","logistic","function",NA,"logistic","\frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))}","latex","The general logistic function","","logistic"
+"inst/include/common/fims_math.hpp",287,298,"C++ source comment","Common","inv_logit","function",NA,"inv_logit","a+\frac{b-a}{1+\mathrm{exp}(-\mathrm{logit}(x))}","latex","An inverse logit function for bounding of parameters","","inv_logit"
+"inst/include/common/fims_math.hpp",243,261,"C++ source comment","Common","logistic","function",NA,"logistic","\frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))}","latex","The general logistic function","","logistic"
 "inst/include/population_dynamics/maturity/functors/logistic.hpp",39,47,"C++ source comment","Maturity","evaluate","function","LogisticMaturity","LogisticMaturity","\frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))}","latex","Method of the logistic maturity class that implements the logistic function from FIMS math.","","LogisticMaturity"
 "inst/include/population_dynamics/maturity/functors/logistic.hpp",53,62,"C++ source comment","Maturity","evaluate","function","LogisticMaturity","LogisticMaturity","\frac{1.0}{ 1.0 + exp(-1.0 * slope_t (x - {inflection\_point}_t))}","latex","Method of the logistic maturity class that implements the logistic function from FIMS math.","","LogisticMaturity"
 "inst/include/population_dynamics/selectivity/functors/logistic.hpp",48,61,"C++ source comment","Selectivity","evaluate","function","LogisticSelectivity","LogisticSelectivity","\frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection\_point))}","latex","Method of the logistic selectivity class that implements the logistic function from FIMS math.","","LogisticSelectivity"
-"inst/include/common/fims_math.hpp",252,263,"C++ source comment","Common","logit","function",NA,"logit","-\mathrm{log}(b-x) + \mathrm{log}(x-a)","latex","A logit function for bounding of parameters","","logit"
-"inst/include/population_dynamics/growth/functors/vonb_schnute.hpp",17,57,"C++ source comment","Growth","VonBertalanffySchnuteGrowth","struct",NA,"VonBertalanffySchnuteGrowth","L(a) = L_y + (L_o - L_y)
+"inst/include/common/fims_math.hpp",270,281,"C++ source comment","Common","logit","function",NA,"logit","-\mathrm{log}(b-x) + \mathrm{log}(x-a)","latex","A logit function for bounding of parameters","","logit"
+"inst/include/population_dynamics/growth/functors/vonb_schnute.hpp",17,55,"C++ source comment","Growth","VonBertalanffySchnuteGrowth","struct",NA,"VonBertalanffySchnuteGrowth","L(a) = L_y + (L_o - L_y)
 \frac{1 - \exp[-K(a-a_y)]}{1 - \exp[-K(a_o-a_y)]}","latex","Calculates mean length at age from lengths at two reference ages using the von Bertalanffy-Schnute growth curve.","- \f$a\f$ is age and \f$L(a)\f$ is mean length at that age.
 - \f$L_y, L_o\f$ are mean lengths at the younger and older
   reference ages (`mean_length_young`, `mean_length_old`).

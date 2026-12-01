@@ -18,7 +18,7 @@ fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 # Define the expected column names for the estimates tibble
 expected_colnames <- c(
   "module_name", "module_id", "module_type", "label", "type", "type_id",
-  "parameter_id", "fleet", "year_i", "age", "length",
+  "parameter_id", "fleet", "year", "age", "length",
   "input", "estimated", "expected", "observed",
   "estimation_type", "uncertainty",
   "distribution", "input_type",
@@ -166,9 +166,92 @@ test_that("`get_estimates()` handles non-finite derived quantities", {
       .data$label == "log_catch_expected",
       .data$fleet == "fleet1"
     )
-  #' @description Test that `get_estimates()` reports an infinite derived quantity as -999, like other missing values.
+  #' @description Test that `get_estimates()` reports an infinite derived quantity as -999, unlike a missing observation, which is NA.
   expect_equal(object = log_catch_expected[["estimated"]][1], expected = -999)
   clear()
+})
+
+test_that("`get_estimates()` reports missing observations and undefined composition counts as NA", {
+  # fleet1 has no age composition in year 3, -999 for age 3 in year 4 (the
+  # other ages rescaled to sum to 1) and no length composition, and survey1
+  # has no index in year 5
+  missing_data <- data_big |>
+    dplyr::mutate(
+      year_4 = .data$type == "age_comp" & .data$fleet == "fleet1" &
+        .data$timing == 4,
+      observed = dplyr::case_when(
+        year_4 & .data$age %in% 3 ~ -999,
+        year_4 ~ .data$observed / sum(.data$observed[year_4 & .data$age != 3]),
+        .default = .data$observed
+      )
+    ) |>
+    dplyr::select(-"year_4") |>
+    dplyr::filter(
+      !(.data$type == "age_comp" & .data$fleet == "fleet1" & .data$timing == 3),
+      !(.data$type == "length_comp" & .data$fleet == "fleet1"),
+      !(.data$type == "index" & .data$fleet == "survey1" & .data$timing == 5)
+    )
+  data_4_model <- FIMSFrame(missing_data)
+  fit <- setup_default_parameters(data = data_4_model) |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE)
+  estimates <- get_estimates(fit)
+  clear()
+  fleet1_age_comp <- dplyr::filter(
+    estimates,
+    .data$label == "agecomp_expected",
+    .data$fleet == "fleet1"
+  )
+  age_comp_year_3 <- dplyr::filter(fleet1_age_comp, .data$year == 3)
+  age_comp_year_4 <- dplyr::filter(fleet1_age_comp, .data$year == 4)
+  index_year_5 <- dplyr::filter(
+    estimates,
+    .data$label == "index_expected",
+    .data$fleet == "survey1",
+    .data$year == 5
+  )
+  length_comp <- dplyr::filter(estimates, .data$label == "lengthcomp_expected")
+
+  #' @description Test that `get_estimates()` has no -999 in `observed`.
+  expect_false(any(estimates[["observed"]] %in% -999))
+  #' @description Test that `get_estimates()` reports a missing age composition year as NA in `observed` and `estimated`.
+  expect_true(all(is.na(c(
+    age_comp_year_3[["observed"]], age_comp_year_3[["estimated"]]
+  ))))
+  #' @description Test that `get_estimates()` keeps the expected age composition proportions, which sum to 1, in a year without data.
+  expect_equal(
+    object = sum(age_comp_year_3[["expected"]]),
+    expected = 1,
+    # get_estimates() values are rounded
+    tolerance = 1e-5
+  )
+  #' @description Test that `get_estimates()` reports every bin of an age composition year with 1 missing bin as NA, because the likelihood skips that year.
+  expect_true(all(is.na(c(
+    age_comp_year_4[["observed"]], age_comp_year_4[["estimated"]]
+  ))))
+  #' @description Test that the likelihood skips an age composition year with 1 missing bin.
+  expect_equal(
+    object = age_comp_year_4[["likelihood"]],
+    expected = rep(0, get_n_ages(data_4_model))
+  )
+  #' @description Test that `get_estimates()` keeps the expected age composition counts in the other years.
+  expect_equal(
+    object = sum(is.na(fleet1_age_comp[["estimated"]])),
+    expected = 2 * get_n_ages(data_4_model)
+  )
+  #' @description Test that `get_estimates()` reports a missing index year as NA in `observed` and keeps its prediction.
+  expect_true(is.na(index_year_5[["observed"]]))
+  expect_gt(object = index_year_5[["estimated"]], expected = 0)
+  #' @description Test that `get_estimates()` keeps the length composition rows of a fleet without length data.
+  expect_gt(object = sum(length_comp[["fleet"]] == "fleet1"), expected = 0)
+  #' @description Test that `get_estimates()` reports the expected length composition counts of a fleet without length data as NA.
+  expect_true(all(is.na(
+    length_comp[["estimated"]][length_comp[["fleet"]] == "fleet1"]
+  )))
+  #' @description Test that `get_estimates()` keeps the expected length composition counts of a fleet with length data.
+  expect_false(anyNA(
+    length_comp[["estimated"]][length_comp[["fleet"]] == "survey1"]
+  ))
 })
 
 test_that("`get_estimates()` works for a model without random effects", {
@@ -224,6 +307,10 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
     rep(seq_len(nrow(age_specific)), times = n_years),
   ] |>
     dplyr::mutate(
+      timing = rep(
+        get_start_year(data_4_model):get_end_year(data_4_model),
+        each = n_ages
+      ),
       value = rep(seq_len(n_years), each = n_ages) / 10 +
         rep(seq_len(n_ages), times = n_years) / 100,
       estimation_type = "constant"
@@ -242,7 +329,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
     dplyr::filter(.data$label == "logit_sel_at_age")
   #' @description Test that each time-varying age-specific selectivity value is labelled with its year and age.
   expect_equal(
-    object = selectivity[["year_i"]],
+    object = selectivity[["year"]],
     expected = rep(seq_len(n_years), each = n_ages)
   )
   expect_equal(
@@ -252,7 +339,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
   #' @description Test that each time-varying age-specific selectivity value is reported with the year and age it was given for.
   expect_equal(
     object = selectivity[["input"]],
-    expected = selectivity[["year_i"]] / 10 +
+    expected = selectivity[["year"]] / 10 +
       match(selectivity[["age"]], get_ages(data_4_model)) / 100
   )
   clear()
@@ -287,7 +374,7 @@ test_that("`get_estimates()` works with time-varying log_q", {
   log_q <- get_estimates(fit) |>
     dplyr::filter(.data$label == "log_q", .data$fleet == "survey1")
   #' @description Test that time-varying log_q values are labeled with their year.
-  expect_equal(object = log_q[["year_i"]], expected = seq_along(years))
+  expect_equal(object = log_q[["year"]], expected = years)
   #' @description Test that each time-varying log_q value is reported for the year it was given for.
   expect_equal(object = log_q[["input"]], expected = -10 + years / 100)
   #' @description Test that the expected index in each year uses that year's log_q.
@@ -304,6 +391,39 @@ test_that("`get_estimates()` works with time-varying log_q", {
       fit_fims(optimize = FALSE),
     regexp = "log_q size mismatch"
   )
+  clear()
+})
+
+test_that("`get_estimates()` reports calendar years in JSON and estimates", {
+  shifted_data <- data_big |>
+    dplyr::mutate(
+      timing = dplyr::if_else(
+        is.na(.data$timing),
+        .data$timing,
+        .data$timing + 1980L
+      )
+    )
+  data_4_model <- FIMSFrame(shifted_data)
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  fit <- setup_default_parameters(data = data_4_model) |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE)
+
+  model_output <- jsonlite::fromJSON(
+    get_model_output(fit),
+    simplifyVector = FALSE
+  )
+  #' @description Test that the model JSON contains calendar years including the extra population year.
+  expect_equal(
+    object = as.integer(unlist(model_output[["year"]])),
+    expected = c(years, max(years) + 1L)
+  )
+
+  estimates <- get_estimates(fit)
+  log_Fmort <- estimates |>
+    dplyr::filter(.data$label == "log_Fmort", .data$fleet == "fleet1")
+  #' @description Test that estimates expose calendar years and no positional year index.
+  expect_equal(object = log_Fmort[["year"]], expected = years)
   clear()
 })
 

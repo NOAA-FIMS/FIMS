@@ -251,10 +251,15 @@ methods::setMethod("get_convergence", "FIMSFit", function(x) {
 
 #' @return
 #' [get_estimates()] returns a tibble of parameter values and their
-#' uncertainties from a fitted model. The `year_i` column is a position that
-#' starts at 1, and the `age` and `length` columns are the ages and length bins
+#' uncertainties from a fitted model. The `year` column contains calendar
+#' years; the `age` and `length` columns are the ages and length bins
 #' from the data. `age` is `NA` if populations have different ages, and both
-#' are `NA` for fits saved before they were added to the output.
+#' are `NA` for fits saved before they were added to the output. `observed` is
+#' `NA` for missing observations. The likelihood skips a composition year with
+#' any missing bin, so `observed` and `estimated` are `NA` for every bin of
+#' that year, and for every year of a fleet without composition data. The
+#' proportions are reported as `agecomp_proportion` and
+#' `lengthcomp_proportion`.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims
@@ -509,10 +514,7 @@ tmb_parameter_mapping <- function(input) {
 #' @param sdreport An object of the `sdreport` class as returned from
 #'   [TMB::sdreport()].
 #' @param run_time A vector of at least length one, where all entries are of the
-#'   `timediff` class and at least one is named "time_total". This information
-#'   is available in [fit_fims()] and added to this argument internally but if
-#'   you are a power user you can calculate the time it took to run your model
-#'   by subtracting two [Sys.time()] objects.
+#'   `timediff` class and at least one is named "time_total".
 #' @param version The version of FIMS that was used to optimize the model. If
 #'   [fit_fims()] was not used to optimize the model, then the default is to
 #'   use the current version of the package that is loaded.

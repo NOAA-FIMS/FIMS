@@ -5,6 +5,8 @@ vignette: >
   %\VignetteIndexEntry{Introducing the Fisheries Integrated Modeling System (FIMS)}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
+level: "new-user"
+summary: "How to run a simple FIMS model."
 ---
 
 ```{r setup, include=FALSE}
@@ -255,7 +257,7 @@ FIMS:::setup_default_log_init_naa(
 
 ### Time-varying parameters
 
-Catchability (`log_q`) can vary by year, with 1 value specified for each year instead of using a single value for all years. Give 1 row per year, in year order, because FIMS uses the rows in the order they appear rather than sorting by `timing`. Years without index data for that fleet do not inform `log_q`, so set those rows to `estimation_type = "constant"`. The value does not change the fit, because `log_q` in a year without index data is not included in the likelihood. It only affects the expected index for that year. Estimating them would make the Hessian singular, and then no parameter gets a standard error. In the output from `get_estimates()`, each `log_q` value is labeled with its year. A TMB parameter map can share 1 estimated value across a block of years, as described below.
+Catchability (`log_q`) can vary by year, with 1 value specified for each year instead of using a single value for all years. Give 1 row per year, with the year in `timing`. FIMS sorts the rows by `timing`, so their order in the tibble does not matter. Years without index data for that fleet do not inform `log_q`, so set those rows to `estimation_type = "constant"`. The value does not change the fit, because `log_q` in a year without index data is not included in the likelihood. It only affects the expected index for that year. Estimating them would make the Hessian singular, and then no parameter gets a standard error. In the output from `get_estimates()`, each `log_q` value is labeled with its year. A TMB parameter map can share 1 estimated value across a block of years, as described below.
 
 ```{r time-varying-log-q}
 # 1 log_q per year for survey1, estimated only in years with index data
@@ -369,7 +371,7 @@ To dig further, `get_report(fit)[["nll_components"]]` shows each negative log-li
 
 #### Logging system
 
-Another thing is that you can look at the log file in R or write it to the disk but you must run `get_log()` before you run clear to obtain information about the model because clear removes everything from memory, including the log. `get_log()` returns the log information as a string. This string can be manipulated into a data frame using `jsonlite::fromJSON()`. There are three logging levels, "info", "warning", and "error". The log below will not have any error messages but if you were to have error messages and you want to know immediately upon the first error that there are problems, you can run `set_log_throw_on_error(TRUE)` prior to running your model. See the vignette on [FIMS logging](fims-logging.html) or the [doxygen documentation](https://noaa-fims.github.io/FIMS/doxygen/classfims_1_1FIMSLog.html) for more information.
+Another thing is that you can look at the log file in R or write it to the disk but you must run `get_log()` before you run clear to obtain information about the model because clear removes everything from memory, including the log. `get_log()` returns the log information as a string. This string can be manipulated into a data frame using `jsonlite::fromJSON()`. There are three logging levels, "info", "warning", and "error". The log below will not have any error messages but if you were to have error messages and you want to know immediately upon the first error that there are problems, you can run `set_log_throw_on_error(TRUE)` prior to running your model. See the [doxygen documentation](https://noaa-fims.github.io/FIMS/doxygen/classfims_1_1FIMSLog.html) for more information.
 
 ```{r example-log, eval = FALSE}
 log_json_string <- get_log()
@@ -416,19 +418,14 @@ The results can be plotted with either base R, {ggplot2}, or {stockplotr}. Where
 output <- get_estimates(fit) |>
   dplyr::mutate(
     uncertainty_label = "se",
-    year = year_i,
     estimate = estimated
-  )
+  ) |>
+  stockplotr::convert_output()
 ```
 
 ```{r load-precomputed-estimates, echo=FALSE}
 data("estimates_big_optimized", package = "FIMS")
-output <- estimates_big_optimized |>
-  dplyr::mutate(
-    uncertainty_label = "se",
-    year = year_i,
-    estimate = estimated
-  )
+output <- stockplotr::convert_output(estimates_big_optimized, model = "fims")
 ```
 
 ```{r fit-plot-spawning-biomass}
@@ -436,12 +433,7 @@ output <- estimates_big_optimized |>
 #| message: false
 #| fig.alt: >
 #|   Plot of spawning biomass.
-stockplotr::plot_spawning_biomass(
-  dplyr::filter(output, label == "spawning_biomass"),
-  # get_estimates() has no unit column, so give the unit of weight_at_age
-  unit_label = "mt"
-) +
-  stockplotr::theme_noaa()
+stockplotr::plot_spawning_biomass(output)
 ```
 
 ```{r fit-plot-log-fishing-mortality}
@@ -449,15 +441,14 @@ stockplotr::plot_spawning_biomass(
 #|   Plot of log fishing mortality.
 stockplotr::plot_timeseries(
   stockplotr::filter_data(
-    output |> dplyr::filter(module_id == 1),
-    label_name = "log_Fmort$",
+    output |> dplyr::filter(fleet == "fleet1"),
+    label_name = "log_fishing_mortality$",
     geom = "line"
   ),
   x = "year",
   y = "estimate",
   ylab = "natural log of Fishing Mortality"
-) +
-  stockplotr::theme_noaa()
+)
 ```
 
 ```{r fit-plot-index-of-abundance}
@@ -465,8 +456,8 @@ stockplotr::plot_timeseries(
 #|   Plot of estimated index of abundance versus observed values.
 stockplotr::plot_timeseries(
   stockplotr::filter_data(
-    output |> dplyr::filter(module_id == 2),
-    label_name = "^index_expected$",
+    output |> dplyr::filter(fleet == "survey1"),
+    label_name = "^index_[ep]",
     geom = "line"
   ),
   x = "year",
@@ -480,24 +471,13 @@ stockplotr::plot_timeseries(
       year = get_start_year(data_4_model):get_end_year(data_4_model)
     ),
     ggplot2::aes(x = year, y = observed)
-  ) +
-  stockplotr::theme_noaa()
+  )
 ```
 
 ```{r fit-plot-catch}
 #| fig.alt: >
 #|   Plot of estimated catch.
-stockplotr::plot_timeseries(
-  stockplotr::filter_data(
-    output |> dplyr::filter(module_id == 1),
-    label_name = "^catch_expected$",
-    geom = "line"
-  ),
-  x = "year",
-  y = "estimate",
-  ylab = "Expected Catch (mt)"
-) +
-  stockplotr::theme_noaa()
+stockplotr::plot_landings(output)
 ```
 
 ### Sensitivities
@@ -631,21 +611,12 @@ clear()
 #| fig.alt: >
 #|   Plot of spawning biomass for each sensitivity model.
 stockplotr::plot_biomass(
-  list(
-    "age" = get_estimates(age_only_fit) |>
-      dplyr::mutate(
-        uncertainty_label = "se",
-        year = year_i,
-        estimate = estimated
-      ),
-    "length" = get_estimates(length_only_fit) |>
-      dplyr::mutate(
-        uncertainty_label = "se",
-        year = year_i,
-        estimate = estimated
-      )
-  ),
-  # get_estimates() has no unit column, so give the unit of weight_at_age
-  unit_label = "mt"
+  stockplotr::convert_output(
+    list(
+      "age" = get_estimates(age_only_fit),
+      "length" = get_estimates(length_only_fit)
+    ),
+    models = rep("fims", 2)
+  )
 )
 ```

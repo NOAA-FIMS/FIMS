@@ -110,13 +110,15 @@ exportMethods(Summary)
 exportMethods(plot)
 import(methods)
 import(stats)
+importClassesFrom(tibble,tbl_df)
 importFrom(TMB,MakeADFun)
 importFrom(generics,augment)
 importFrom(generics,glance)
 importFrom(generics,tidy)
 importFrom(graphics,plot)
-importFrom(rlang,":=")
-importFrom(rlang,.data)
-importFrom(rlang,.env)
-importFrom(stockplotr,theme_noaa)
+importFrom(rlang,
+  ":=",
+  .data,
+  .env
+)
 useDynLib(FIMS, .registration = TRUE)
