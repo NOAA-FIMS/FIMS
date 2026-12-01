@@ -285,7 +285,7 @@ initialize_process_distribution <- function(
   new_module$log_sd[] <- log(sd[["value"]])
   estimation_type <- sd[["estimation_type"]]
   estimation_type[is.na(estimation_type)] <- "constant"
-  log_sd$set_estimation_types(estimation_type)
+  new_module$log_sd$set_estimation_types(estimation_type)
 
   n_dim <- length(module$field(par))
 
