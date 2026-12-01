@@ -58,9 +58,9 @@ struct DoubleLogisticSelectivity : public SelectivityBase<Type> {
    * @brief Method of the double logistic selectivity class that implements the
    * double logistic function from FIMS math.
    *
-   * \f$ \frac{1.0}{ 1.0 + exp(-1.0 * slope\_asc (x - inflection_point\_asc))}
+   * \f[ \frac{1.0}{ 1.0 + exp(-1.0 * slope\_asc (x - inflection_point\_asc))}
    * \left(1.0-\frac{1.0}{ 1.0 + exp(-1.0 * slope\_desc (x -
-   * inflection_point\_desc))} \right)\f$
+   * inflection_point\_desc))} \right)\f]
    *
    * @param x  The independent variable in the double logistic function (e.g.,
    * age or size in selectivity).
@@ -75,9 +75,9 @@ struct DoubleLogisticSelectivity : public SelectivityBase<Type> {
    * @brief Method of the double logistic selectivity class that implements the
    * double logistic function from FIMS math.
    *
-   * \f$ \frac{1.0}{ 1.0 + exp(-1.0 * slope\_asc_t (x -
+   * \f[ \frac{1.0}{ 1.0 + exp(-1.0 * slope\_asc_t (x -
    * inflection_point\_asc_t))} \left(1.0-\frac{1.0}{ 1.0 + exp(-1.0 *
-   * slope\_desc_t (x - inflection_point\_desc_t))} \right)\f$
+   * slope\_desc_t (x - inflection_point\_desc_t))} \right)\f]
    *
    * @param x  The independent variable in the double logistic function (e.g.,
    * age or size in selectivity).

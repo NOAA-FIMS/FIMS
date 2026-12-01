@@ -38,32 +38,6 @@ extract_regex_matches <- function(text, pattern) {
   regmatches(text, matches)[[1]]
 }
 
-is_equation_like <- function(x) {
-  x <- strip_math_delimiters(x)
-  nchar(x) >= 12 &
-    grepl(
-      paste(
-        c(
-          "=",
-          "\\\\frac",
-          "\\\\sum",
-          "\\\\exp",
-          "\\\\log",
-          "\\\\mathrm\\{log\\}",
-          "\\\\sqrt",
-          "\\\\left",
-          "\\\\begin",
-          "\\\\mathrel",
-          "\\\\times",
-          "/"
-        ),
-        collapse = "|"
-      ),
-      x,
-      perl = TRUE
-    )
-}
-
 strip_math_delimiters <- function(x) {
   x <- gsub("^\\\\f\\[\\s*", "", x, perl = TRUE)
   x <- gsub("\\s*\\\\f\\]$", "", x, perl = TRUE)
@@ -74,84 +48,23 @@ strip_math_delimiters <- function(x) {
   trimws(x)
 }
 
-extract_plain_equations <- function(comment_text) {
-  lines <- unlist(strsplit(comment_text, "\n", fixed = TRUE))
-  starts <- which(
-    grepl("=", lines, fixed = TRUE) &
-      grepl("[A-Za-z][A-Za-z0-9_]*\\s*\\(|exp\\(|log\\(|\\^|\\*|/", lines)
-  )
-
-  starts <- starts[
-    !grepl("^\\s*@", lines[starts]) &
-      !grepl("^\\s*#include", lines[starts]) &
-      !grepl("^\\s*-", lines[starts]) &
-      !grepl("^\\s*(and|this|for|where|users)\\b", lines[starts], ignore.case = TRUE) &
-      !grepl("target=|href=|<a\\s", lines[starts]) &
-      !grepl("with Type =", lines[starts], fixed = TRUE) &
-      !grepl("`", lines[starts], fixed = TRUE)
-  ]
-
-  if (length(starts) == 0) {
-    return(character())
-  }
-
-  equations <- lapply(starts, function(start) {
-    collected <- character()
-
-    for (i in start:length(lines)) {
-      line <- trimws(lines[[i]])
-
-      if (nchar(line) == 0 ||
-          grepl("^@", line) ||
-          grepl("target=|href=|<a\\s", line) ||
-          grepl("`", line, fixed = TRUE)) {
-        break
-      }
-
-      collected <- c(collected, line)
-    }
-
-    paste(collected, collapse = "\n")
-  })
-
-  unique(unlist(equations))
-}
-
 infer_module <- function(path) {
   path <- gsub("\\\\", "/", path)
+  folders <- strsplit(dirname(path), "/", fixed = TRUE)[[1]]
 
-  if (grepl("/growth/", path)) {
-    return("Growth")
-  }
-  if (grepl("/size/", path)) {
-    return("Size")
-  }
-  if (grepl("/maturity/", path)) {
-    return("Maturity")
-  }
-  if (grepl("/selectivity/", path)) {
-    return("Selectivity")
-  }
-  if (grepl("/recruitment/", path)) {
-    return("Recruitment")
-  }
-  if (grepl("/distributions/", path)) {
-    return("Distribution")
-  }
-  if (grepl("/common/", path)) {
-    return("Common math")
-  }
-  if (grepl("/models/", path)) {
-    return("Model")
-  }
-  if (grepl("^vignettes/", path)) {
-    return("Vignette")
-  }
-  if (grepl("^R/", path)) {
-    return("R")
+  if (length(folders) >= 4L &&
+      identical(folders[1:3], c("inst", "include", "population_dynamics"))) {
+    category <- folders[[4]]
+  } else if (length(folders) >= 3L &&
+             identical(folders[1:2], c("inst", "include"))) {
+    category <- folders[[3]]
+  } else if (folders[[1]] %in% c("R", "src", "vignettes")) {
+    category <- folders[[1]]
+  } else {
+    return("Other")
   }
 
-  "Other"
+  tools::toTitleCase(gsub("_", " ", category, fixed = TRUE))
 }
 
 infer_source_kind <- function(path) {
@@ -317,32 +230,23 @@ extract_equations_from_file <- function(path) {
   for (block in comment_blocks) {
     comment_text <- clean_comment_text(block$lines)
 
+    # Standalone equations use display math; inline math provides context.
     math_matches <- c(
       extract_regex_matches(comment_text, "(?s)\\\\f\\[.*?\\\\f\\]"),
-      extract_regex_matches(comment_text, "(?s)\\\\f\\$.*?\\\\f\\$"),
       extract_regex_matches(comment_text, "(?s)\\$\\$.*?\\$\\$")
     )
 
-    math_matches <- math_matches[is_equation_like(math_matches)]
+    math_matches <- math_matches[
+      nzchar(strip_math_delimiters(math_matches))
+    ]
 
     equation_format <- "latex"
-    if (length(math_matches) == 0) {
-      math_matches <- extract_plain_equations(comment_text)
-      equation_format <- "plain"
-    }
 
     if (length(math_matches) == 0) {
       next
     }
 
     entity_info <- infer_entity(lines, block$end_line)
-
-    # Keep array-storage indexing in source documentation, not the
-    # scientific equation catalogue.
-    if (basename(path) == "growth_products.hpp" &&
-        identical(entity_info$entity, "GrowthProducts")) {
-      next
-    }
 
     enclosing_class <- infer_enclosing_class(lines, block$start_line)
     r_visible_name <- guess_r_visible_name(entity_info$entity, path)
@@ -558,9 +462,9 @@ render_equation_catalog <- function(equation_catalog, path) {
     ".module-badge:focus-visible{outline:3px solid #213F4B;outline-offset:3px;}",
     ".equation-card[data-module='Selectivity']{--module-badge-color:#0072B2;}",
     ".equation-card[data-module='Recruitment']{--module-badge-color:#875D00;}",
-    ".equation-card[data-module='Model']{--module-badge-color:#007653;}",
-    ".equation-card[data-module='Distribution']{--module-badge-color:#B34D00;}",
-    ".equation-card[data-module='Common math']{--module-badge-color:#236C91;}",
+    ".equation-card[data-module='Models']{--module-badge-color:#007653;}",
+    ".equation-card[data-module='Distributions']{--module-badge-color:#B34D00;}",
+    ".equation-card[data-module='Common']{--module-badge-color:#236C91;}",
     ".equation-card[data-module='Growth']{--module-badge-color:#9B4678;}",
     ".equation-card[data-module='Maturity']{--module-badge-color:#716800;}",
     ".meaning{color:#213f4b;font-size:.95rem;line-height:1.45;margin:.35rem 0 .65rem;}",
