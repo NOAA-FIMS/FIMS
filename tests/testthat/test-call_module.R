@@ -345,8 +345,8 @@ test_that("every density has a tape that matches plain R", {
     # model_likelihood() passes the values and expected values by position,
     # then the density's own parameters by name. process_densities() passes
     # only log_sd and logit_rho to a process. `osa_observed` is not a
-    # parameter of the density: it defaults to the observations, and
-    # model_likelihood() passes them marked for OSA residuals.
+    # parameter of the density: it defaults to the non-missing observations,
+    # and model_likelihood() passes them marked for OSA residuals.
     hyperparameter_names <- setdiff(
       names(formals(lpdf))[-(1:2)], "osa_observed"
     )

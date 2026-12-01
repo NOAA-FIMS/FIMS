@@ -49,6 +49,18 @@ osa_residuals <- function(fit, method = "fullGaussian") {
       "i" = "Refit the model with {.fn fit_fims}."
     ))
   }
+  # The table's fleet, year and observed columns come from the fit's input,
+  # and the residuals from the model's marked observations. An input edited
+  # after the fit would pair them with other observations.
+  marked_values <- as.numeric(obj[["env"]][["obs"]][["osa_observed"]])
+  if (!isTRUE(all.equal(marked_values, osa[["values"]]))) {
+    cli::cli_abort(c(
+      "x" = "The fit's input has other index or catch observations than the
+      model that made the fit.",
+      "i" = "The input may have been edited after the fit was made. Refit
+      the model."
+    ))
+  }
   # Index and catch observations have 1 value per model year.
   observation_rows <- lapply(seq_along(likelihoods), function(i) {
     if (is.null(osa[["positions"]][[i]])) {
@@ -68,8 +80,8 @@ osa_residuals <- function(fit, method = "fullGaussian") {
   user_tape_config <- RTMB::TapeConfig()
   on.exit(RTMB::TapeConfig(user_tape_config), add = TRUE)
   RTMB::TapeConfig(atomic = "enable")
-  # The marked data are continuous. Saying so keeps RTMB from stopping to ask
-  # whether repeated values, such as 2 equal catches, are discrete.
+  # The marked data are continuous. Saying so keeps oneStepPredict() from
+  # stopping with an error when values repeat, such as 2 equal catches.
   prediction <- RTMB::oneStepPredict(
     obj,
     method = method, discrete = FALSE, trace = FALSE

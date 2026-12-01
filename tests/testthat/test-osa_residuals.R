@@ -106,6 +106,22 @@ test_that("`osa_residuals()` returns correct error messages", {
     object = FIMS:::osa_residuals(fit_without_index_or_catch),
     regexp = "no index or catch data"
   )
+  # The first survey index value doubled in the fit's input after the fit.
+  input <- get_input(fit_without_random_effects)
+  index_position <- which(purrr::map_lgl(
+    input[["model_data"]][["likelihoods"]],
+    \(component) component[["data_type"]] == "index"
+  ))[1]
+  index_component <- input[["model_data"]][["likelihoods"]][[index_position]]
+  index_component[["observed"]][1] <- 2 * index_component[["observed"]][1]
+  input[["model_data"]][["likelihoods"]][[index_position]] <- index_component
+  fit_with_edited_input <- fit_without_random_effects
+  methods::slot(fit_with_edited_input, "input") <- input
+  #' @description Test that `osa_residuals()` errors when the fit's input was edited after the fit to give other index or catch observations.
+  expect_error(
+    object = FIMS:::osa_residuals(fit_with_edited_input),
+    regexp = "other index or catch observations"
+  )
   # A model made without fit_fims() that marks no observations.
   unmarked_obj <- RTMB::MakeADFun(
     function(parameters) sum((c(1.2, 0.8) - parameters[["mu"]])^2) / 2,
