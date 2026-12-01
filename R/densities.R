@@ -121,7 +121,7 @@ prior_family <- function(rows, target) {
     cli::cli_abort(c(
       "x" = "The prior on {.val {target}} has the distribution
       {.val {unique(stats::na.omit(rows[['distribution']]))}}, which is not
-      1 FIMS density.",
+      a FIMS density.",
       "i" = "Use 1 of {.val {families}}. Case is ignored, so {.val Dnorm} is
       {.val dnorm}.",
       "i" = "Check the prior rows with {.code dplyr::filter(parameters,
@@ -541,12 +541,12 @@ check_density_arguments <- function(spec) {
   density_name <- cli::format_inline(
     "The {spec[['distribution_type']]} density {.val {spec[['nll_label']]}}"
   )
-  family <- spec[["family"]]
-  lpdf <- density_functions[[family]][["lpdf"]]
+  family_name <- spec[["family"]]
+  lpdf <- density_functions[[family_name]][["lpdf"]]
   if (is.null(lpdf)) {
     cli::cli_abort(c(
-      "x" = "{density_name} uses {.val {family}}, which is not the name of 1
-      FIMS density.",
+      "x" = "{density_name} uses {.val {family_name}}, which is not a FIMS
+      density.",
       "i" = "The densities are {.val {names(density_functions)}}. A process
       structure is named in {.var re_structure}, such as {.val ar1}.",
       "i" = density_hint(spec)
@@ -570,20 +570,20 @@ check_density_arguments <- function(spec) {
     problems <- c(
       if (length(not_taken) > 0) {
         cli::format_inline(
-          "{density_name} gives {.val {family}} {.val {not_taken}}, which it
-          does not take."
+          "{density_name} gives {.val {family_name}} {.val {not_taken}}, which
+          it does not take."
         )
       },
       if (length(not_given) > 0) {
         cli::format_inline(
-          "{density_name} leaves out {.val {not_given}}, which {.val {family}}
-          needs."
+          "{density_name} leaves out {.val {not_given}}, which
+          {.val {family_name}} needs."
         )
       }
     )
     cli::cli_abort(c(
       stats::setNames(problems, rep("x", length(problems))),
-      "i" = "{.val {family}} takes {takes}. A prior's own parameters are the
+      "i" = "{.val {family_name}} takes {takes}. A prior's own parameters are the
       labels of its rows, and a data set's are the names its density's
       {.var formula} gives.",
       "i" = density_hint(spec)
@@ -621,8 +621,8 @@ check_shared_expected_rows <- function(densities) {
   if (length(repeated) > 0) {
     data_sets <- names(expected_rows)[expected_rows %in% repeated]
     cli::cli_abort(c(
-      "x" = "The data sets {.val {data_sets}} are all compared with
-      {.val {repeated}}.",
+      "x" = "The data sets {.val {data_sets}} are compared with the same
+      expected values, {.val {repeated}}.",
       "i" = "{.fn get_estimates} lists a data set's observations on the rows
       of its expected values, so each set of expected values can be compared
       with only 1 data set.",
@@ -663,9 +663,10 @@ check_density_parameters <- function(specs, parameter_table) {
         {.val {spec[['nll_label']]}} reads {.val {module_parameters}} as its
         expected value or own parameter, but {?it is a parameter/they are
         parameters} of a module.",
-        "i" = "A density's own parameters are not passed to the modules, so
-        the module would not get it. Compare data with a fleet prediction or
-        a population quantity.",
+        "i" = "A name a density reads as its expected value or own parameter
+        is not passed to the modules, so the module would lose that
+        parameter. Compare data with a fleet prediction or a population
+        quantity.",
         "i" = density_hint(spec)
       ))
     }
@@ -679,7 +680,11 @@ check_density_parameters <- function(specs, parameter_table) {
 #' @noRd
 density_targets <- function(density) {
   observed <- Filter(
-    function(source) source[["kind"]] == "parameter", density[["observed"]]
+    function(density_source) density_source[["kind"]] == "parameter",
+    density[["observed"]]
   )
-  vapply(observed, function(source) source[["name"]], character(1))
+  vapply(
+    observed, function(density_source) density_source[["name"]],
+    character(1)
+  )
 }

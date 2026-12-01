@@ -98,8 +98,10 @@ model_quantities <- list(
 density_inputs <- function(density, parameters, model, model_data) {
   # RTMB: lets c(x, value) keep AD values that depend on parameters.
   "c" <- RTMB::ADoverload("c")
-  value_of <- function(source) {
-    density_source_value(source, density, parameters, model, model_data)
+  value_of <- function(density_source) {
+    density_source_value(
+      density_source, density, parameters, model, model_data
+    )
   }
   # Values from several sources, such as a prior on 2 parameters, are
   # joined. 1 source keeps its shape (a matrix of compositions, or of a
@@ -108,8 +110,8 @@ density_inputs <- function(density, parameters, model, model_data) {
     if (length(values) == 1) values[[1]] else do.call(c, unname(values))
   }
   target_values <- lapply(density[["observed"]], value_of)
-  positions <- lapply(density[["observed"]], function(source) {
-    source[["positions"]]
+  positions <- lapply(density[["observed"]], function(density_source) {
+    density_source[["positions"]]
   })
   expected <- join(lapply(density[["expected"]], value_of))
   hyperparameters <- lapply(density[["hyperparameters"]], function(sources) {
@@ -154,21 +156,22 @@ density_inputs <- function(density, parameters, model, model_data) {
 #' The value of 1 source of a density
 #'
 #' @inheritParams density_inputs
-#' @param source 1 source of the density (resolve_densities()).
+#' @param density_source 1 source of the density (resolve_densities()).
 #' @noRd
-density_source_value <- function(source, density, parameters, model,
+density_source_value <- function(density_source, density, parameters, model,
                                  model_data) {
-  switch(source[["kind"]],
-    parameter = parameters[[source[["name"]]]],
+  name <- density_source[["name"]]
+  switch(density_source[["kind"]],
+    parameter = parameters[[name]],
     population = model_quantity(
-      model[["population"]], source[["name"]], density, "the population"
+      model[["population"]], name, density, NA_character_
     ),
     fleet = model_quantity(
-      model[["fleets"]][[source[["fleet"]]]], source[["name"]], density,
-      source[["fleet"]]
+      model[["fleets"]][[density_source[["fleet"]]]], name, density,
+      density_source[["fleet"]]
     ),
-    data = model_data[["likelihoods"]][[source[["name"]]]][["observed"]],
-    constant = source[["value"]]
+    data = model_data[["likelihoods"]][[name]][["observed"]],
+    constant = density_source[["value"]]
   )
 }
 
@@ -177,16 +180,22 @@ density_source_value <- function(source, density, parameters, model,
 #' The names are declared for the model type (model_quantities), but each
 #' fleet makes only the ones its data need.
 #'
-#' @param owner "the population", or the fleet, for the error message.
+#' @param fleet The fleet that makes the quantity, or NA for the population.
 #' @noRd
-model_quantity <- function(quantities, name, density, owner) {
+model_quantity <- function(quantities, name, density, fleet) {
   if (!utils::hasName(quantities, name)) {
+    owner <- if (is.na(fleet)) {
+      "the population"
+    } else {
+      cli::format_inline("fleet {.val {fleet}}")
+    }
     cli::cli_abort(c(
       "x" = "The {density[['distribution_type']]} density
-      {.val {density[['nll_label']]}} reads {.val {name}}, which
-      {.val {owner}} does not make.",
+      {.val {density[['nll_label']]}} reads {.val {name}}, which {owner} does
+      not make.",
       "i" = "A fleet makes its length quantities only with length bins, and
-      its conditional age-at-length proportions only with those data.",
+      its conditional age-at-length proportions only with conditional
+      age-at-length data.",
       "i" = "Check the data types of each fleet with
       {.code dplyr::count(get_data(data), fleet, type)}."
     ))

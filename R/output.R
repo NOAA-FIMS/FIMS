@@ -176,16 +176,15 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     !parameter_table[["name"]] %in%
       input[["model_data"]][["used_parameter_names"]]
   parameter_table <- dplyr::filter(parameter_table, !is_unused_hyperparameter)
-  # The log_sd of each process is the sd of its density, and is labeled
-  # with its density's `distribution` value, "normal" for each process
-  # structure.
+  # Each process's log_sd row takes its density's `distribution`, "normal"
+  # for every process structure.
   log_sd_distribution <- character(0)
   for (density in input[["model_data"]][["densities"]]) {
     if (density[["distribution_type"]] != "process") {
       next
     }
-    for (source in density[["hyperparameters"]][["log_sd"]]) {
-      log_sd_distribution[[source[["name"]]]] <-
+    for (log_sd_source in density[["hyperparameters"]][["log_sd"]]) {
+      log_sd_distribution[[log_sd_source[["name"]]]] <-
         density_functions[[density[["family"]]]][["distribution"]]
     }
   }
@@ -475,13 +474,14 @@ fill_data_columns <- function(estimates, input, report, values, model) {
     }
     if (length(target) != n_observations || length(link_rows) != n_observations) {
       owner <- if (expected_source[["kind"]] == "fleet") {
-        expected_source[["fleet"]]
+        cli::format_inline("fleet {.val {expected_source[['fleet']]}}")
       } else {
         "the population"
       }
       cli::cli_abort(c(
-        "x" = "There are {.val {length(target)}} {.val {row_label}} rows for
-        {.val {owner}}, but {.val {n_observations}} observations.",
+        "x" = "The data density {.val {density[['nll_label']]}} has
+        {.val {n_observations}} observations, but there are
+        {.val {length(target)}} {.val {row_label}} rows for {owner}.",
         "i" = "Each observation needs 1 expected value in the report.",
         "i" = "Compare the fleet's data, from
         {.code dplyr::count(get_data(data), fleet, type)}, with its

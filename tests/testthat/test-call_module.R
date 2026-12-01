@@ -340,8 +340,8 @@ test_that("every density has a tape that matches plain R", {
   )
   for (density_name in names(FIMS:::density_functions)) {
     lpdf <- FIMS:::density_functions[[density_name]][["lpdf"]]
-    use <- if (density_name %in% data_families) "data" else "process"
-    inputs <- test_inputs[[use]]
+    input_type <- if (density_name %in% data_families) "data" else "process"
+    inputs <- test_inputs[[input_type]]
     # model_likelihood() passes the values and expected values by position,
     # then the density's own parameters by name. process_densities() passes
     # only log_sd and logit_rho to a process.
@@ -364,7 +364,7 @@ test_that("every density has a tape that matches plain R", {
       c(inputs[c("observed", "expected")], hyperparameters),
       density_name
     )
-    if (use == "process") {
+    if (input_type == "process") {
       next
     }
     # Data are fixed, so only the expected values and the density's own

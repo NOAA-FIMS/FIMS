@@ -558,7 +558,7 @@ test_that("a data density that does not return 1 value per observation stops", {
   }
   local_mocked_bindings(density_functions = summed_lognormal)
   input <- initialize_fims(default_parameters, data = data_4_model)
-  #' @description Test that fit_fims() stops when a data density returns 1 total, so the log density of each observation would be reported out of order.
+  #' @description Test that fit_fims() stops when a data density returns 1 total, which could not be matched to the observations.
   expect_error(
     object = fit_fims(input, optimize = FALSE),
     regexp = "fleet1_catch.*1 log density for.*30"
