@@ -170,6 +170,21 @@ process_densities <- function(parameter_table) {
     if (length(process_structure) == 0) {
       process_structure <- "iid"
     }
+    # A density with a formula, such as dlnorm, scores data and priors, not
+    # processes. An iid process is normal.
+    process_structures <- c("iid", names(Filter(
+      function(entry) is.null(entry[["formula"]]), density_functions
+    )))
+    if (length(process_structure) > 1 ||
+      !process_structure %in% process_structures) {
+      cli::cli_abort(c(
+        "x" = "The process on {.val {target}} has the {.var re_structure}
+        {.val {process_structure}}, which is not a FIMS process structure.",
+        "i" = "Use 1 of {.val {process_structures}}.",
+        "i" = "Check the {.var re_structure} column with
+        {.code dplyr::filter(parameters, distribution_type == \"process\")}."
+      ))
+    }
     # A process's own rows name their target in target_label. The 1
     # exception is the default recruitment process from
     # setup_default_parameters(), whose log_sd row has no target_label and

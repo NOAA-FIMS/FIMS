@@ -374,7 +374,7 @@ test_that("a misspelled name in any density stops, naming it", {
       initialize_fims(data = data_4_model),
     regexp = "Fleet.survey1.log_q.*Dnrom"
   )
-  #' @description Test that initialize_fims() stops on a process structure that is not a density, such as "AR1" for "ar1", naming the process and the name.
+  #' @description Test that initialize_fims() stops on a misspelled process structure, such as "AR1" for "ar1", naming the process and "AR1".
   expect_error(
     object = default_parameters |>
       add_process(
@@ -385,7 +385,20 @@ test_that("a misspelled name in any density stops, naming it", {
         re_structure %in% "ar1", "AR1", re_structure
       )) |>
       initialize_fims(data = data_4_model),
-    regexp = "Fleet.survey1.log_q.*AR1.*not the name"
+    regexp = "Fleet.survey1.log_q.*AR1.*not a FIMS process structure"
+  )
+  #' @description Test that initialize_fims() stops on a data density, such as "dlnorm", as a process structure, so an iid process stays normal.
+  expect_error(
+    object = default_parameters |>
+      add_process(
+        log_q ~ 1 + (1 | year),
+        module_name = "Fleet", fleet = "survey1"
+      ) |>
+      dplyr::mutate(re_structure = dplyr::if_else(
+        re_structure %in% "iid", "dlnorm", re_structure
+      )) |>
+      initialize_fims(data = data_4_model),
+    regexp = "Fleet.survey1.log_q.*dlnorm.*not a FIMS process structure"
   )
   #' @description Test that initialize_fims() stops on a misspelled parameter label of a prior, naming the prior and the label.
   expect_error(
