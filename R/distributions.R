@@ -6,13 +6,14 @@
 # R/densities.R finds where each comes from, and model_likelihood() negates
 # the sum.
 #
-# A density with a `formula` can score data and priors. It returns 1 value
-# per observation, so each can be reported, and 0 for a missing (NA)
-# observation. Which observations are missing is data, so skipping them does
-# not branch on an estimated value. A prior or process scores parameters,
-# which are never NA (check_finite_values()), so it scores every value. A
-# process structure (AR1, random walk) has no `formula` and returns 1 total,
-# because its values are not independent.
+# A density with a `formula` can score data. It can also score a prior whose
+# rows give its own parameters, as dnorm and dlnorm do with log_sd. It
+# returns 1 value per observation, so each can be reported, and 0 for a
+# missing (NA) observation. Which observations are missing is data, so
+# skipping them does not branch on an estimated value. A prior or process
+# scores parameters, which are never NA (check_finite_values()), so it scores
+# every value. A process structure (AR1, random walk) has no `formula` and
+# returns 1 total, because its values are not independent.
 #
 # RTMB::dnorm() and the other RTMB:: densities are written out in full: they
 # work on both AD values and ordinary numbers, while stats::dnorm() fails on
@@ -362,7 +363,7 @@ random_walk_process_draw <- function(values, expected_mean, log_sd) {
 #     into those parameters by the names lpdf uses, e.g., log_sd.
 # This order sets the column order of parse_data_distribution(). dnorm,
 # dlnorm and dmultinom come first, in the order of FIMS::fims_distributions,
-# so its output is unchanged.
+# so the columns match that table.
 density_functions <- list(
   dnorm = list(
     lpdf = normal_lpdf,
