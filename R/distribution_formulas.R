@@ -269,8 +269,7 @@ initialize_process_distribution <- function(
   )
 
   # Set up distribution based on "family" argument
-  new_module <- switch(
-    family[["family"]],
+  new_module <- switch(family[["family"]],
     lognormal = methods::new(DlnormDistribution),
     gaussian = methods::new(DnormDistribution)
   )
