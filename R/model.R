@@ -319,9 +319,9 @@ model_likelihood <- function(parameters, model_data, model) {
   observation_lpdf <- numeric(0)
   # RTMB::oneStepPredict() computes OSA residuals (osa_residuals()) for the
   # observations marked with RTMB::OBS(). OBS() keys the marked data by the
-  # name of the variable it is given, and a second call with the same name
-  # replaces the first. So the marked observations of all data sets go into
-  # 1 plain variable.
+  # name of the variable it is given. On the tape, a second call with the same
+  # name gets the first call's values back. So the marked observations of all
+  # data sets go into 1 variable.
   osa <- osa_observations(model_data[["likelihoods"]])
   osa_observed <- osa[["values"]]
   osa_observed <- RTMB::OBS(osa_observed)

@@ -1,6 +1,6 @@
 #' One-step-ahead (OSA) residuals of index and catch data
 #'
-#' Not exported. Its public name and output are to be agreed on
+#' Not exported. Its public name and output are to be decided in
 #' NOAA-FIMS/FIMS issue #546.
 #'
 #' The model marks the index and catch observations with RTMB::OBS()
@@ -9,17 +9,17 @@
 #' by data set, then by year. Lognormal data are marked on the log scale. In
 #' a model with no random effects, the residual of a lognormal observation is
 #' (log(observed) - log_expected) / sd. With random effects, use an optimized
-#' fit: far from the optimum, fullGaussian and oneStepGaussian residuals of
-#' the demo model differ by up to 8.
+#' fit: far from the optimum, the fullGaussian and oneStepGaussian methods can
+#' give very different residuals.
 #'
 #' The function takes no `subset` or `conditional`, because the table has 1
 #' row per marked observation. Call RTMB::oneStepPredict() on get_obj(fit)
 #' for those.
 #'
 #' @param fit A FIMSFit from fit_fims().
-#' @param method Passed to RTMB::oneStepPredict(). "fullGaussian" needs data
-#'   that are normal on the marked scale. It is exact when the model has no
-#'   random effects, and a Laplace approximation when it has some.
+#' @param method Passed to RTMB::oneStepPredict(). "fullGaussian" assumes the
+#'   data and random effects are jointly normal. With no random effects, that
+#'   holds exactly for data that are normal on the marked scale.
 #' @return A tibble with 1 row per marked observation: fleet, type, year,
 #'   observed (on the natural scale) and residual.
 #' @noRd
@@ -27,6 +27,16 @@ osa_residuals <- function(fit, method = "fullGaussian") {
   model_data <- get_input(fit)[["model_data"]]
   likelihoods <- model_data[["likelihoods"]]
   osa <- osa_observations(likelihoods)
+  if (length(osa[["values"]]) == 0) {
+    cli::cli_abort(c(
+      "x" = "{.arg fit} has no index or catch data with a {.code dnorm} or
+      {.code dlnorm} uncertainty, so there are no OSA residuals.",
+      "i" = "OSA residuals cover index and catch data with a normal or
+      lognormal likelihood.",
+      "i" = "Check the families in the data given to {.fn FIMSFrame} with
+      {.code dplyr::distinct(data, fleet, type, uncertainty)}."
+    ))
+  }
   obj <- get_obj(fit)
   # get_obj() records a fit read from a file again with the current model,
   # which marks the observations. An obj that fit_fims() did not make may
@@ -37,16 +47,6 @@ osa_residuals <- function(fit, method = "fullGaussian") {
       "i" = "{.fn fit_fims} marks the index and catch observations. A model
       made another way may not.",
       "i" = "Refit the model with {.fn fit_fims}."
-    ))
-  }
-  if (length(osa[["values"]]) == 0) {
-    cli::cli_abort(c(
-      "x" = "{.arg fit} has no index or catch data with a {.code dnorm} or
-      {.code dlnorm} uncertainty, so there are no OSA residuals.",
-      "i" = "OSA residuals cover index and catch data with a normal or
-      lognormal likelihood.",
-      "i" = "Check the families in the data given to {.fn FIMSFrame} with
-      {.code dplyr::distinct(data, fleet, type, uncertainty)}."
     ))
   }
   # Index and catch observations have 1 value per model year.
@@ -68,7 +68,12 @@ osa_residuals <- function(fit, method = "fullGaussian") {
   user_tape_config <- RTMB::TapeConfig()
   on.exit(RTMB::TapeConfig(user_tape_config), add = TRUE)
   RTMB::TapeConfig(atomic = "enable")
-  prediction <- RTMB::oneStepPredict(obj, method = method, trace = FALSE)
+  # The marked data are continuous. Saying so keeps RTMB from stopping to ask
+  # whether repeated values, such as 2 equal catches, are discrete.
+  prediction <- RTMB::oneStepPredict(
+    obj,
+    method = method, discrete = FALSE, trace = FALSE
+  )
   dplyr::bind_rows(observation_rows) |>
     dplyr::mutate(residual = prediction[["residual"]])
 }

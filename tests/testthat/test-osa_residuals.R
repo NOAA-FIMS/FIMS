@@ -60,19 +60,19 @@ test_that("`osa_residuals()` works with correct inputs", {
     expected = dplyr::arrange(expected_values, fleet, type, year) |>
       dplyr::select(fleet, type, year)
   )
-  # The packaged fit was made before the observations were marked, and
-  # get_obj() records its model again with the current code.
+  # The packaged fit is read from a file, so get_obj() records its model again.
   packaged_table <- FIMS:::osa_residuals(FIMS::fit_big_optimized)
   packaged_observations <- get_estimates(FIMS::fit_big_optimized) |>
     dplyr::filter(
       label %in% c("index_expected", "catch_expected"),
       !is.na(observed)
     )
-  #' @description Test that `osa_residuals()` gives a finite residual for each index and catch observation of the packaged fit, which was read from a file.
+  #' @description Test that `osa_residuals()` gives 1 row per index and catch observation of the packaged fit, which is read from a file.
   expect_equal(
     object = nrow(packaged_table),
     expected = nrow(packaged_observations)
   )
+  #' @description Test that `osa_residuals()` gives a finite residual for each index and catch observation of the packaged fit.
   expect_true(
     object = all(is.finite(packaged_table[["residual"]]))
   )
@@ -80,12 +80,13 @@ test_that("`osa_residuals()` works with correct inputs", {
 
 ## Edge handling ----
 test_that("`osa_residuals()` returns correct outputs for edge cases", {
-  #' @description Test that `osa_residuals()` leaves out the missing survey index of 1985, so 29 of the 30 index years have a residual.
   index_years <- osa_table[["year"]][osa_table[["type"]] == "index"]
+  #' @description Test that `osa_residuals()` gives a residual for 29 of the 30 index years when the survey index of 1985 is missing.
   expect_equal(
     object = length(index_years),
     expected = 29
   )
+  #' @description Test that `osa_residuals()` gives no residual for the missing survey index of 1985.
   expect_false(
     object = 1985 %in% index_years
   )
