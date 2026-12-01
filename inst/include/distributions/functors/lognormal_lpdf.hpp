@@ -48,16 +48,31 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
    */
   virtual ~LogNormalLPDF() {}
 
+  
   /**
-   * @brief Evaluates the lognormal log probability density function.
-   * @details The following equation is the lognormal probability density
-   * function, and thus, the log of it is evaluated:
+   * @brief Calculates the log of the lognormal probability density function.
+   *
    * \f[
-   * f(x) = \frac{1.0}{ x\sigma\sqrt{2\pi}
-   * }\mathrm{exp}\Bigg(-\frac{(\mathrm{ln}(x) - \mu)^{2}}{2\sigma^{2}}\Bigg),
-   * \f]
-   * where \f$\mu\f$ is the mean of the distribution of \f$\mathrm{ln(x)}\f$
-   * and \f$\sigma^2\f$ is the variance of \f$\mathrm{ln}(x)\f$.
+   * f(x) = - log(x) - log(\sigma) - 0.5log(2\pi) - \frac{(log(x)-\mu)^2}{2\sigma^2},
+   * \f],
+   *
+   * and the lognormal probability density function is:
+   *
+   * \f[
+   * f(x) = \frac{1}{x\sigma\sqrt{2\pi}}\mathrm{exp}\Bigg(-\frac{(x-\mu)^2}{2\sigma^2}
+   * \Bigg), \f] 
+   *
+   * where: 
+   * \f$x\f$ is the input,
+   * \f$\mu\f$ is the mean of the distribution of \f$\mathrm{ln(x)}\f$
+   * \f$\sigma\f$ is the standard deviation of \f$\mathrm{ln}(x)\f$.
+   *
+   * @par Assumptions
+   * The log of \f$x\f$ is a normal distribution such that the lognormal distribution is right-skewed. 
+   * \f$x\f$ > 0 as \f$log(x)\f$ is evaluated inside the distribution. Values equal to `na_value` are skipped and contribute zero
+   * to the total log likelihood. 
+   * \f$\sigma > 0\f$. FIMS inputs this parameter in logspace and takes the exponential of this inside the function.
+   * The dimensions of \f$\mu\f$ and \f$\sigma\f$ must either be scalar or match the dimensions of \f$x\f$
    */
   virtual const Type evaluate() {
     // set vector size based on input type (prior, process, or data)

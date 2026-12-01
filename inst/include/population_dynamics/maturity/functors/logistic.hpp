@@ -17,8 +17,16 @@
 namespace fims_popdy {
 
 /**
- *  @brief LogisticMaturity class that returns the logistic function value
- * from fims_math.
+ *  @brief Calculates logistic age-based maturity.
+ *
+ * \f[
+ * \frac{1.0}{ 1.0 + exp(-1.0 * slope_t (x - {inflection\_point}_t))}
+ * \f]
+ *
+ * where:
+ * - \f$x\f$ is the age being evaluated.
+ * - \f$t\f$ is the index or position, if relevant, e.g., time.
+ *
  */
 template <typename Type>
 struct LogisticMaturity : public MaturityBase<Type> {
@@ -40,10 +48,7 @@ struct LogisticMaturity : public MaturityBase<Type> {
    * @brief Method of the logistic maturity class that implements the
    * logistic function from FIMS math.
    *
-   * \f[ \frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))} \f]
-   *
-   * @param x  The independent variable in the logistic function (e.g., age or
-   * size at maturity).
+   * @copydetails MaturityBase::evaluate(const Type&)
    */
 
   virtual const Type evaluate(const Type& x) {
@@ -51,14 +56,8 @@ struct LogisticMaturity : public MaturityBase<Type> {
   }
 
   /**
-   * @brief Method of the logistic maturity class that implements the
-   * logistic function from FIMS math.
-   *
-   * \f[ \frac{1.0}{ 1.0 + exp(-1.0 * slope_t (x - {inflection\_point}_t))} \f]
-   *
-   * @param x  The independent variable in the logistic function (e.g., age or
-   * size in selectivity).
-   * @param pos Position index, e.g., which year.
+   * @brief @copybrief evaluate(const Type&)
+   * @copydetails MaturityBase::evaluate(const Type&, size_t)
    */
   virtual const Type evaluate(const Type& x, size_t pos) {
     return fims_math::logistic<Type>(inflection_point.get_force_scalar(pos),
