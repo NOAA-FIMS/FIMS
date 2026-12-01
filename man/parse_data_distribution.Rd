@@ -15,7 +15,7 @@ by \code{quote()}, or an R formula object.}
 }
 \value{
 A column-oriented list. Every component has the same length as
-\code{expr}, and every parameter supported by \link{fims_distributions} is
+\code{expr}, and every parameter of the families FIMS can fit to data is
 present. This includes:
 \itemize{
 \item \code{family}: a character vector containing the distribution family names.

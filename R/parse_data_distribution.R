@@ -38,7 +38,7 @@
 #' in a context where those objects exist.
 #'
 #' @return A column-oriented list. Every component has the same length as
-#'   `expr`, and every parameter supported by [FIMS::fims_distributions] is
+#'   `expr`, and every parameter of the families FIMS can fit to data is
 #'   present. This includes:
 #'
 #' * `family`: a character vector containing the distribution family names.
@@ -83,12 +83,15 @@ parse_data_distribution <- function(expr) {
     )
   }
 
-  all_parameter_names <- unique(c(
-    FIMS::fims_distributions$central_parameter,
-    unlist(FIMS::fims_distributions$other_parameters)
-  ))
+  # The families and their parameters come from the density registry, so a
+  # density added to it can be named in the uncertainty column.
+  formulas <- lapply(unname(data_families()), `[[`, "formula")
   ancillary_parameter_names <- unique(unlist(
-    FIMS::fims_distributions$other_parameters
+    lapply(formulas, `[[`, "parameters")
+  ))
+  all_parameter_names <- unique(c(
+    unlist(lapply(formulas, `[[`, "expected")),
+    ancillary_parameter_names
   ))
   output <- c(
     list(family = rep(NA_character_, length(expr))),
@@ -146,23 +149,26 @@ parse_one_data_distribution <- function(expr) {
 
   # Extract the distribution family name
   dist_name <- as.character(right_hand[[1]])
-  dist_formals <- names(formals(dist_name))
   args_list <- as.list(right_hand[-1])
-  link_name <- dplyr::filter(
-    FIMS::fims_distributions,
-    family == dist_name
-  ) |>
-    dplyr::pull(.data$central_parameter)
+  families <- data_families()
 
   # Checks
-  if (!dist_name %in% FIMS::fims_distributions[["family"]]) {
+  if (!dist_name %in% names(families)) {
     cli::cli_abort(c(
       x = "The distribution you specified, {.code {dist_name}} is not available
       in FIMS",
       i = "Available distributions include
-      {.code {FIMS::fims_distributions$family}}."
+      {.code {names(families)}}."
     ))
   }
+  family_formula <- families[[dist_name]][["formula"]]
+  link_name <- family_formula[["expected"]]
+  # A family with an R function of the same name, such as stats::dnorm(),
+  # also takes that function's arguments.
+  dist_formals <- unique(c(
+    if (exists(dist_name, mode = "function")) names(formals(dist_name)),
+    link_name, family_formula[["parameters"]]
+  ))
   if (length(args_list[[link_name]]) != 1) {
     cli::cli_abort(c(
       "The central parameter does not exist for {dist_name} in your formula",
