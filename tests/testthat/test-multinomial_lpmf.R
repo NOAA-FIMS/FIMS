@@ -63,12 +63,17 @@ test_that("`multinomial_lpmf()` returns correct outputs for edge cases", {
 
 ## Error handling ----
 test_that("`multinomial_lpmf()` returns correct error messages", {
-  #' @description Test that `multinomial_lpmf()` errors when the expected proportions have 6 bins for 3 observed bins, rather than recycling them.
+  #' @description Test that `multinomial_lpmf()` errors when the expected proportions have 6 bins for 3 observed bins.
   expect_error(
     object = FIMS:::multinomial_lpmf(
       observed,
       cbind(expected_proportion, expected_proportion) / 2
     ),
     regexp = "prob.*has length.*12.*for.*6.*observations"
+  )
+  #' @description Test that `multinomial_lpmf()` errors when the expected proportions have 1 bin for 3 observed bins.
+  expect_error(
+    object = FIMS:::multinomial_lpmf(observed, matrix(1, nrow = 2, ncol = 1)),
+    regexp = "prob.*has length.*2.*for.*6.*observations"
   )
 })
