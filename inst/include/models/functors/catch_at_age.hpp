@@ -480,11 +480,14 @@ class CatchAtAge : public FisheryModelBase<Type> {
   /**
    * @brief Calculates biomass for a population.
    *
-   * Adds the biomass at age to the total biomass for a given year \f$y\f$ by
-   * multiplying numbers at age \f$a\f$ by weight at age \f$w_a\f$:
+   * Total biomass in year \f$y\f$ is:
    * \f[
-   * B_y \mathrel{+}= N_{a,y} \times w_a
+   * B_y = \sum_a N_{a,y} w_{a,y}
    * \f]
+   *
+   * Here, \f$N_{a,y}\f$ is population numbers at age and \f$w_{a,y}\f$
+   * is population mean weight at age. The sum covers all modeled ages.
+   * Each call adds one age's contribution to the annual total.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year
@@ -502,13 +505,16 @@ class CatchAtAge : public FisheryModelBase<Type> {
   }
 
   /**
-   * @brief Calculates the unfished biomass for a population.
+   * @brief Calculates unfished biomass for a population.
    *
-   * Updates unfished biomass \f$B^U_y\f$ by adding the biomass of age \f$a\f$
-   * in year \f$y\f$:
+   * Total unfished biomass in year \f$y\f$ is:
    * \f[
-   * B^U_y \mathrel{+}= N^U_{a,y} \times w_a
+   * B^U_y = \sum_a N^U_{a,y} w_{a,y}
    * \f]
+   *
+   * Here, \f$N^U_{a,y}\f$ is unfished numbers at age and \f$w_{a,y}\f$
+   * is population mean weight at age. The sum covers all modeled ages.
+   * Each call adds one age's contribution to the annual total.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year
@@ -529,13 +535,18 @@ class CatchAtAge : public FisheryModelBase<Type> {
   /**
    * @brief Calculates spawning biomass for a population.
    *
-   * This function computes yearly \f$y\f$ spawning biomass \f$SB_y\f$ by
-   * summing the contributions from each age \f$a\f$, accounting for proportion
-   * female, proportion mature, and weight at age \f$w_a\f$:
+   * Total spawning biomass in year \f$y\f$ is:
    * \f[
-   * SB_y \mathrel{+}= N_{a,y} \times w_a \times p_{female,a} \times
-   * p_{mature,a}
+   * SB_y = \sum_a N_{a,y} w_{a,y}
+   * p_{\mathrm{female},a} p_{\mathrm{mature},a,y}
    * \f]
+   *
+   * Here, \f$N_{a,y}\f$ is population numbers at age, \f$w_{a,y}\f$
+   * is population mean weight at age, and
+   * \f$p_{\mathrm{female},a}\f$ and \f$p_{\mathrm{mature},a,y}\f$
+   * are the proportions female and mature.
+   * The sum covers all modeled ages.
+   * Each call adds one age's contribution to the annual total.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year
@@ -556,14 +567,21 @@ class CatchAtAge : public FisheryModelBase<Type> {
   }
 
   /**
-   * @brief Calculated unfished spawning biomass for a population
+   * @brief Calculates unfished spawning biomass for a population.
    *
-   * Updates unfished spawning biomass \f$SB^U_y\f$ by adding the biomass of age
-   * \f$a\f$ in year \f$y\f$:
+   * Total unfished spawning biomass in year \f$y\f$ is:
    * \f[
-   * SB^U_y \mathrel{+}= N^U_{a,y} \times w_a \times p_{female,a} \times
-   * p_{mature,a}
+   * SB^U_y = \sum_a N^U_{a,y} w_{a,y}
+   * p_{\mathrm{female},a} p_{\mathrm{mature},a,y}
    * \f]
+   *
+   * Here, \f$N^U_{a,y}\f$ is unfished numbers at age.
+   * Mean weight at age \f$w_{a,y}\f$, proportion female
+   * \f$p_{\mathrm{female},a}\f$, and proportion mature
+   * \f$p_{\mathrm{mature},a,y}\f$ are the same as those used for
+   * the population's fished spawning biomass.
+   * The sum covers all modeled ages.
+   * Each call adds one age's contribution to the annual total.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year
@@ -743,15 +761,20 @@ class CatchAtAge : public FisheryModelBase<Type> {
   }
 
   /**
-   * @brief Calculates total catch (catch) by fleet and population for a
-   * given year by aggregating age-specific catch over ages.
+   * @brief Aggregates expected catch over ages for each fleet and population.
    *
-   * This function updates fleet-specific and total expected catch for a
-   * given year and age by accumulating age-specific catch from each fleet:
+   * Annual catch totals for fleet \f$f\f$ are:
    * \f[
-   * CW_{f,y} \mathrel{+}= CW_{f,a,y}, \quad
-   * C_{f,y} \mathrel{+}= C_{f,a,y}
+   * CW_{f,y} = \sum_a CW_{f,a,y}, \qquad
+   * C_{f,y} = \sum_a C_{f,a,y}
    * \f]
+   *
+   * Here, \f$CW\f$ is catch in weight and \f$C\f$ is catch in numbers;
+   * \f$a\f$ denotes age and \f$y\f$ denotes year.
+   * The sums cover all modeled ages for the supplied population.
+   * Each call adds one age's contribution for every fleet associated with
+   * that population. Population catch totals also accumulate these
+   * contributions across fleets.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_year
@@ -866,16 +889,19 @@ class CatchAtAge : public FisheryModelBase<Type> {
   }
 
   /**
-   * @brief Calculates the index for a fleet from a population.
+   * @brief Aggregates expected indices over ages for each fleet.
    *
-   * This function updates the population indices for each fleet by adding the
-   * age- and year-specific index weights and numbers to the corresponding
-   * annual totals. The updated index weight and index numbers for a given
-   * fleet and year are calculated as:
+   * Annual index totals for fleet \f$f\f$ are:
    * \f[
-   * IW_{f,y} \mathrel{+}= IWAA_{a,y}, \quad
-   * IN_{f,y} \mathrel{+}= INAA_{a,y}
+   * IW_{f,y} = \sum_a IW_{f,a,y}, \qquad
+   * IN_{f,y} = \sum_a IN_{f,a,y}
    * \f]
+   *
+   * Here, \f$IW\f$ is the index in weight and \f$IN\f$ is the index
+   * in numbers; \f$a\f$ denotes age and \f$y\f$ denotes year.
+   * The sums cover all modeled ages for the supplied population.
+   * Each call adds one age's contribution to the annual totals for every
+   * fleet associated with that population.
    *
    * @snippet{doc} this param_population
    * @snippet{doc} this param_i_age_year

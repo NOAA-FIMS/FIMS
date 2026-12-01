@@ -47,14 +47,28 @@ struct NormalLPDF : public DensityComponentBase<Type> {
   virtual ~NormalLPDF() {}
 
   /**
-   * @brief Evaluates the normal log probability density function.
-   * @details The following equation is normal probability density function,
-   * and thus, the log of it evaluated:
+   * @brief Calculates the log of the normal probability density function.
+   *
    * \f[
-   * f(x) =
+   * f(x) = -log(\sigma) - 0.5log(2\pi) - \frac{(x-\mu)^2}{2\sigma^2},
+   * \f],
+   *
+   * and the normal probability density function is:
+   *
+   * \f[
    * \frac{1}{\sigma\sqrt{2\pi}}\mathrm{exp}\Bigg(-\frac{(x-\mu)^2}{2\sigma^2}
-   * \Bigg), \f] where \f$\mu\f$ is the mean of the distribution and
-   * \f$\sigma^2\f$ is the variance.
+   * \Bigg), \f] 
+   *
+   * where: 
+   * \f$x\f$ is the input vector
+   * \f$\mu\f$ is the mean of the distribution,
+   * \f$\sigma\f$ is the standard deviation.
+   *
+   * @par Assumptions
+   * \f$x\f$ is continuous, unimodal and symmetric around the mean. Values equal to `na_value` are skipped and contribute zero
+   * to the total log likelihood.
+   * \f$\sigma > 0\f$. FIMS inputs this parameter in logspace and takes the exponential of this inside the function.
+   * The dimensions of \f$\mu\f$ and \f$\sigma\f$ must either be scalar or match the dimensions of \f$x\f$.
    */
   virtual const Type evaluate() {
     // set vector size based on input type (prior, process, or data)
