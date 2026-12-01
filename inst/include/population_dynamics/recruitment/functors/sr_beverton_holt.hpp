@@ -43,8 +43,10 @@ struct SRBevertonHolt : public RecruitmentBase<Type> {
    * @copydoc RecruitmentBase::evaluate_mean
    *
    * The Beverton--Holt stock--recruitment relationship is:
-   * \f$ \frac{0.8 R_{0} h S_{t-1}}{0.2 R_{0} \phi_{0} (1 - h) + S_{t-1} (h -
-   * 0.2)} \f$
+   * \f[
+   * \frac{0.8 R_{0} h S_{t-1}}{0.2 R_{0} \phi_{0} (1 - h) + S_{t-1} (h -
+   * 0.2)}
+   * \f]
    */
   virtual const Type evaluate_mean(const Type& spawners, const Type& phi_0) {
     Type recruits;
