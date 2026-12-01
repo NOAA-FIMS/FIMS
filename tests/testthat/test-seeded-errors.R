@@ -433,12 +433,10 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
 
 test_that("a value fixed on the tape with no warning fails the tape check", {
   # RTMB:::getValues() turns an AD value into an ordinary number with no
-  # warning. Here Z keeps the fishing mortality from where the model was
-  # recorded, and the catch equation gets the estimated F. At that point the
-  # tape and the report agree, so fit_fims() records the model with no error.
-  # The error is in population_biology(), outside a module, so the module
-  # tests in test-call_module.R do not run it. The retape test also fails on
-  # it, because a new tape keeps the F of its own point. The inherits() check
+  # warning. Here Z adds F at its recorded value, and the catch equation gets
+  # the estimated F. At the recorded values the tape and the report agree, so
+  # fit_fims() records the model with no error. The error is outside a
+  # module, where test-call_module.R does not reach it. The inherits() check
   # is needed because the report runs the model with ordinary numbers, and
   # getValues() takes only AD values.
   local_mocked_bindings(
@@ -451,9 +449,9 @@ test_that("a value fixed on the tape with no warning fails the tape check", {
       biology
     })
   )
-  #' @description Test that fit_fims() records the model when model code outside a module keeps only the value of fishing mortality in Z, because the tape and the report agree at the starting values.
+  #' @description Test that fit_fims() records the model when model code outside a module adds only the value of fishing mortality to Z, because the tape and the report agree at the starting values.
   expect_no_error(record_model(default_input))
-  #' @description Test that the tape check fails at every point when model code outside a module keeps only the value of fishing mortality in Z.
+  #' @description Test that the tape check fails at every point when model code outside a module adds only the value of fishing mortality to Z.
   expect_length(
     object = tape_check()[["value_failures"]],
     n = 3
@@ -463,12 +461,9 @@ test_that("a value fixed on the tape with no warning fails the tape check", {
 test_that("a value recorded without its derivative fails the tape check", {
   # RTMB::DataEval() runs a function on the values each time the tape runs,
   # so the value is right at every point but has no derivative. Here Z gets
-  # fishing mortality without its derivative, and the catch equation keeps
-  # it, so no gradient is 0. fit_fims() compares the tape with the report and
-  # finds no difference. A new tape at another point is the same, so the
-  # retape test does not fail on it either. The error is in
-  # population_biology(), outside a module, so the module tests in
-  # test-call_module.R do not run it.
+  # F without its derivative. The catch equation still gets F with its
+  # derivative, so no gradient is 0. fit_fims() compares the tape with the
+  # report and finds no difference.
   local_mocked_bindings(
     population_biology = with_biology_change(function(biology, model_data) {
       biology[["mortality_Z"]] <- biology[["mortality_M"]] +
@@ -476,22 +471,22 @@ test_that("a value recorded without its derivative fails the tape check", {
       biology
     })
   )
-  #' @description Test that fit_fims() records the model when model code outside a module gives RTMB fishing mortality in Z without its derivative, because the tape and the report agree.
+  #' @description Test that fit_fims() records the model when model code outside a module adds fishing mortality to Z without its derivative, because the tape and the report agree.
   expect_no_error(record_model(default_input))
   comparison <- tape_check()
-  #' @description Test that the tape check finds the objective right at every point when model code outside a module gives RTMB fishing mortality in Z without its derivative.
+  #' @description Test that the tape check finds the objective right at every point when model code outside a module adds fishing mortality to Z without its derivative.
   expect_equal(
     object = comparison[["value_failures"]],
     expected = character(0)
   )
   # Each failure line names the value after the point, for example
-  # "point 1 of 3 (seed 1): Fleet.fleet1.log_Fmort[1] = 1, ...". The
+  # "point 1 of 3 (seed 1): Fleet.fleet1.log_Fmort[1] = -2.9, ...". The
   # parameter is the value's name without its index.
   failing_parameters <- unique(sub(
     "^[^:]*: (\\S+)\\[\\d+\\] = .*$", "\\1", comparison[["gradient_failures"]]
   ))
-  # The survey's F is about 0, so its selectivity adds about 0 to Z.
-  #' @description Test that the tape check fails on the gradient of the fishery's fishing mortality and selectivity, the parameters of F, and only there, when Z gets F without its derivative.
+  # The survey's F is about 0, so its selectivity parameters pass.
+  #' @description Test that the tape check fails only on the gradient of fleet1's log_Fmort and selectivity parameters when model code outside a module adds fishing mortality to Z without its derivative.
   expect_setequal(
     object = failing_parameters,
     expected = c(
