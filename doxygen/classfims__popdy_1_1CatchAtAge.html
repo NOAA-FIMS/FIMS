@@ -1118,10 +1118,8 @@ template&lt;typename Type&gt; </div>
 </div><div class="memdoc">
 
 <p>Calculates maturity at age, in proportion, for a population. </p>
-<p>This function evaluates the maturity ogive at the specified age and year to estimate the proportion of individuals that are mature:   </p><p class="formulaDsp">
-\[p_{mature,a,y} = \text{maturity}(a, \min(y, n_{years} - 1))
-\]
-</p>
+<p>This function evaluates the maturity ogive at the specified age and year to estimate the proportion of individuals that are mature:   \(p_{mature,a,y} = \text{maturity}(a, \min(y, n_{years} - 1))
+\)</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">population</td><td>Shared pointer to the population object.  </td></tr>
@@ -1564,8 +1562,15 @@ template&lt;typename Type&gt; </div>
 </div><div class="memdoc">
 
 <p>Calculates unfished numbers at age in the first year. </p>
-<p>The first year has no previous year to project from, so unfished numbers at age are set to the equilibrium age structure implied by unfished recruitment and year-0 natural mortality. This is the same age structure used for \(\phi_0\) in <a class="el" href="#a15b4b7b778b0812fa9ea81e81571a877" title="Calculates equilibrium spawning biomass per recruit.">CalculateSBPR0()</a>, so that \(SB^U_0 = R_0 \phi_0\).</p>
-<p>Standard update, with \(N^U_{0,0} = R_0\) set by the caller:   </p><p class="formulaDsp">
+<p>The first year has no previous year to project from, so unfished numbers at age are set to the equilibrium age structure implied by unfished recruitment and year-0 natural mortality. This is the same age structure used for \(\phi_0\) in <a class="el" href="#a15b4b7b778b0812fa9ea81e81571a877" title="Calculates equilibrium spawning biomass per recruit.">CalculateSBPR0()</a>, so that   </p><p class="formulaDsp">
+\[SB^U_0 = R_0 \phi_0
+\]
+</p>
+<p>The caller sets initial recruitment:   </p><p class="formulaDsp">
+\[N^U_{0,0} = R_0
+\]
+</p>
+<p>Standard update:   </p><p class="formulaDsp">
 \[N^U_{a,0} = N^U_{a-1,0} \exp(-M_{a-1,0})
 \]
 </p>

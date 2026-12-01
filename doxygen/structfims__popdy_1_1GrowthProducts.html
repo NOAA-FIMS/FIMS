@@ -257,8 +257,10 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Type&gt;<br />
 struct fims_popdy::GrowthProducts&lt; Type &gt;</div><p>Growth "products" in a consistent (year, age, sex) space. </p>
-<p>Storage is contiguous in row-major order: idx = ((y * n_ages + a) * n_sexes + s) </p>
-</div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
+<p>Storage is contiguous in row-major order: </p><div class="fragment"><div class="line">idx = ((y * <a class="code hl_variable" href="#abc97e2f24ae1b3990204671f8ef5b714">n_ages</a> + a) * <a class="code hl_variable" href="#abbb2071e2ada0b2d65a14eb0598dabf2">n_sexes</a> + s)</div>
+<div class="ttc" id="astructfims__popdy_1_1GrowthProducts_html_abbb2071e2ada0b2d65a14eb0598dabf2"><div class="ttname"><a href="#abbb2071e2ada0b2d65a14eb0598dabf2">fims_popdy::GrowthProducts::n_sexes</a></div><div class="ttdeci">std::size_t n_sexes</div><div class="ttdef"><b>Definition</b> growth_products.hpp:31</div></div>
+<div class="ttc" id="astructfims__popdy_1_1GrowthProducts_html_abc97e2f24ae1b3990204671f8ef5b714"><div class="ttname"><a href="#abc97e2f24ae1b3990204671f8ef5b714">fims_popdy::GrowthProducts::n_ages</a></div><div class="ttdeci">std::size_t n_ages</div><div class="ttdef"><b>Definition</b> growth_products.hpp:30</div></div>
+</div><!-- fragment --> </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a1b0bd2f094a8dbf6e17964b86ae5a549" name="a1b0bd2f094a8dbf6e17964b86ae5a549"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1b0bd2f094a8dbf6e17964b86ae5a549">&#9670;&#160;</a></span>GrowthProducts()</h2>
 
