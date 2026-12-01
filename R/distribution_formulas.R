@@ -268,19 +268,24 @@ initialize_process_distribution <- function(
     "log_r_Rcpp_BevertonHoltRecruitment" = "log_expected_recruitment"
   )
 
-  # Populate existing Variables in bulk instead of creating per-element wrappers.
-  if (family[["family"]] == "lognormal") {
-    new_module <- methods::new(DlnormDistribution)
+  # Set up distribution based on "family" argument
+  new_module <- switch(
+    family[["family"]],
+    lognormal = methods::new(DlnormDistribution),
+    gaussian = methods::new(DnormDistribution)
+  )
+  if (is.null(new_module)) {
+    cli::cli_abort(
+      "You specified a {family[['family']]} process, which is not an allowed
+      distribution for the process at hand, did you mean to specify gaussian or
+      lognormal?"
+    )
   }
-  if (family[["family"]] == "gaussian") {
-    new_module <- methods::new(DnormDistribution)
-  }
-  log_sd <- new_module$log_sd
-  log_sd$resize(length(sd[["value"]]))
-  log_sd$set_values(log(sd[["value"]]))
-  et <- sd[["estimation_type"]]
-  et[is.na(et)] <- "constant"
-  log_sd$set_estimation_types(et)
+
+  new_module$log_sd[] <- log(sd[["value"]])
+  estimation_type <- sd[["estimation_type"]]
+  estimation_type[is.na(estimation_type)] <- "constant"
+  log_sd$set_estimation_types(estimation_type)
 
   n_dim <- length(module$field(par))
 

@@ -1438,20 +1438,17 @@ set_param_vector <- function(field, module, module_input, module_class_name) {
       module {.var {module_class_name}}."
     ))
   }
-  # Transfer whole vectors through the existing Rcpp interface. These setters
-  # update the existing Variables without replacing their identities.
-  target <- module[[field]]
-  target$resize(length(field_value))
-  target$set_values(field_value)
+  # Transfer whole vectors through the existing Rcpp interface
+  module[[field]][] <- field_value
   if (!all(field_estimation_type %in%
     c("constant", "fixed_effects", "random_effects"))) {
     # Preserve scalar-setter handling for missing or unrecognized types.
     # The existing warning/validation paths still handle these inputs.
     for (i in seq_along(field_estimation_type)) {
-      target$get(i - 1L)$estimation_type$set(field_estimation_type[i])
+      module[[field]]$get(i - 1L)$estimation_type$set(field_estimation_type[i])
     }
   } else {
-    target$set_estimation_types(field_estimation_type)
+    module[[field]]$set_estimation_types(field_estimation_type)
   }
-  invisible(NULL)
+  invisible(module)
 }
