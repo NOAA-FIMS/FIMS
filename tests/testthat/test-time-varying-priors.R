@@ -4,15 +4,27 @@ test_that("annual independent priors evaluate and simulate every target", {
   skip_if_not_installed("TMB")
   work <- tempfile("annual-priors-")
   dir.create(work)
-  on.exit(unlink(work, recursive = TRUE), add = TRUE)
+  original_dir <- getwd()
+  objects <- list()
+  dll <- NULL
+  dll_loaded <- FALSE
+  on.exit(
+    {
+      lapply(objects, TMB::FreeADFun)
+      if (dll_loaded) dyn.unload(dll)
+      setwd(original_dir)
+      unlink(work, recursive = TRUE)
+    },
+    add = TRUE
+  )
   source <- test_path("fixtures", "time-varying-priors", "prior.cpp")
   file.copy(source, work)
   include <- test_path("..", "..", "inst", "include")
   if (!dir.exists(include)) {
     include <- system.file("include", package = "FIMS", mustWork = TRUE)
   }
-  include <- normalizePath(include)
-  withr::local_dir(work)
+  include <- normalizePath(include, winslash = "/", mustWork = TRUE)
+  setwd(work)
   # Homebrew clang may not locate macOS system headers without SDKROOT.
   # Discover the active SDK for this fixture only, preserving explicit settings.
   if (identical(Sys.info()[["sysname"]], "Darwin") &&
@@ -22,17 +34,16 @@ test_that("annual independent priors evaluate and simulate every target", {
       withr::local_envvar(c(SDKROOT = sdk))
     }
   }
-  TMB::compile("prior.cpp", framework = "TMBad", flags = paste0('-O0 -g0 -std=c++17 -I"', include, '"'))
-  dll <- normalizePath(TMB::dynlib("prior"))
+  flags <- paste0('-O0 -g0 -std=c++17 -I"', include, '"')
+  if (.Platform$OS.type == "windows") {
+    # Match src/Makevars.win: TMBad templates can exceed PE/COFF section limits
+    # when compiled without optimization.
+    flags <- paste(flags, "-Wa,-mbig-obj")
+  }
+  TMB::compile("prior.cpp", framework = "TMBad", flags = flags)
+  dll <- normalizePath(TMB::dynlib("prior"), winslash = "/", mustWork = TRUE)
   dyn.load(dll)
-  objects <- list()
-  on.exit(
-    {
-      lapply(objects, TMB::FreeADFun)
-      dyn.unload(dll)
-    },
-    add = TRUE
-  )
+  dll_loaded <- TRUE
   make <- function(x, mean, sd, lognormal = 0L, split = 0L) {
     obj <- TMB::MakeADFun(
       list(mean = mean, log_sd = log(sd), lognormal = lognormal, split = split),

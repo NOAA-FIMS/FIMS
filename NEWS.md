@@ -2,6 +2,9 @@
 
 ## Bug Fixes
 
+* *(tests)* Use portable include paths and Windows large-object assembly for the
+  annual-prior fixture, and unload its DLL before removing temporary files.
+
 * *(tests)* Discover the active macOS SDK when compiling the annual-prior fixture.
 * *(dependencies)* Require the stockplotr development version that exports
   `plot_data_availability()`.
