@@ -75,27 +75,46 @@ struct MultinomialLPMF : public DensityComponentBase<Type> {
    * @brief Evaluates the log of the multinomial probability mass function.
    *
    * \f[
-   * f(\underline{y}) = log(n!) - \sum^{k}_{i=1}log(y_{i}!) + \sum^{k}_{i=1}y_{i}log(p_{i}),\f] 
+   * \log f(\underline{y}) = \log(n!)
+   * - \sum^{k}_{i=1}\log(y_{i}!)
+   * + \sum^{k}_{i=1}y_{i}\log(p_{i})
+   * \f]
    *
-   * and the multinomial probability density function is:
+   * and the multinomial probability mass function is:
    * \f[
    * f(\underline{y}) = \frac{n!}{y_{1}!...
-   * y_{k}!}p^{y_{1}}_{1}...p^{y_{k}}_{k}, \f] 
-   * 
+   * y_{k}!}p^{y_{1}}_{1}...p^{y_{k}}_{k}
+   * \f]
+   *
    * where:
    *
-   * \f$k\f$ is the number of categories, 
-   * \f$n\f$ is the sample size, 
-   * \f$y\f$ is a vector of length \f$k\f$, if there is an `na_value` in the vector, the entire row is skipped and contributes zero
-   * to the total log likelihood.
-   * \f$p\f$ is a non-negative vector of length \f$k\f$, specifying the probability for the k categories; is internally normalized to sum to 1. 
+   * \f$k\f$ is the number of categories,
+   * \f$n\f$ is the sample size,
+   * \f$y\f$ is a vector of counts of length \f$k\f$.
+   * For data inputs, if there is an `na_value` in the vector, the entire
+   * row is skipped and contributes zero to the total log-likelihood.
+   * \f$p\f$ is a non-negative vector of length \f$k\f$, specifying the
+   * probabilities for the categories, which must sum to 1.
+   * Expected age and length compositions are normalized by the model
+   * before being passed to this distribution.
    *
    * @par Assumptions
-   * The total sample size, \f$n\f$, is calculated internally by summing over inputs, n = \f$\sum^{k}_{i=1}y_{i}\f$. 
+   * For a true multinomial probability mass function, \f$y\f$ contains
+   * non-negative integer counts from independent trials with the same
+   * category probabilities. Each trial belongs to exactly one category.
+   * The total sample size, \f$n\f$, is calculated internally by summing
+   * over inputs, \f$n = \sum^{k}_{i=1}y_{i}\f$.
    * \f$\mu_{i}\f$ is the mean of \f$y_{i}\f$ and is equal to \f$np_{i}\f$.
-   * \f$\sigma^{2}_{i}\f$ is the variance of \f$y_{i}\f$ and is equal to \f$np_{i}(1-p_{i})\f$.
-   * TMB allows \f$y\f$ to be continuous data, however, this distribution then evaluates to a continuous pseudo-likelihood rather than a true discrete probability mass function.
-   * 
+   * \f$\sigma^{2}_{i}\f$ is the variance of \f$y_{i}\f$ and is equal to
+   * \f$np_{i}(1-p_{i})\f$.
+   *
+   * @details TMB allows non-integer values in \f$y\f$ by using gamma
+   * functions in place of factorials. The resulting expression is a
+   * pseudo-likelihood rather than a true discrete probability mass function.
+   * Zero category probabilities can produce undefined numerical results
+   * in the current implementation, even when the corresponding count is zero.
+   * Each equation describes one row; `evaluate()` returns the sum of
+   * row log-probability contributions.
    */
   virtual const Type evaluate() {
     // set dims using data_observed_values if no user input
