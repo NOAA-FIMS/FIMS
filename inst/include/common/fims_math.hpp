@@ -310,8 +310,8 @@ inline const Type inv_logit(const Type &a, const Type &b, const Type &logit_x) {
  * \f]
  *
  * The descending limb is written as \f$1 / (1 + \exp(z))\f$, with
- * \f$ z = slope_{desc} (x - inflection\_point_{desc}) \f$, so it stays above 0 in
- * double precision until \f$ \exp(z) \f$ overflows.
+ * \f$ z = slope_{desc} (x - inflection\_point_{desc}) \f$, so it stays above 0
+ * in double precision until \f$ \exp(z) \f$ overflows.
  *
  * @param inflection_point_asc the inflection point of the ascending limb of the
  * double logistic function

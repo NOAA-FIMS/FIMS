@@ -17,30 +17,29 @@ namespace fims_popdy {
 
 /**
  * @brief Calculates relative selectivity as a double logistic function of age
-*
+ *
  * \f[
- * S(x) = \frac{1.0}{1.0 + \exp(-1.0 * slope_{asc} (x - inflection\_point_{asc}))}
- * \left(1.0-\frac{1.0}{1.0 + \exp(-1.0 * slope_{desc} (x -
- * inflection\_point_{desc}))} \right)
- * \f]
-*
-* where:
-* - \f$S(x)\f$ is dimensionless relative selectivity.
-* - \f$x\f$ is the age being evaluated.
-* - \f$inflection\_point_{asc}\f$ is the age on the ascending limb where 
-*  selectivity equals 0.5.
-* - \f$inflection\_point_{desc}\f$ is the age on the descending limb where 
-*  selectivity equals 0.5.
-* - \f$slope_{asc}\f$ is the slope coefficient for the ascending limb,
-*   in inverse age units.
-* - \f$slope_{desc}\f$ is the slope coefficient for the descending limb,
-*   in inverse age units.
-*
-* @par Assumptions
-* The ascending and descending limb interpretations assume positive
-* slope coefficients.
-* The input and inflection points must use consistent units.
-*/
+ * S(x) = \frac{1.0}{1.0 + \exp(-1.0 * slope_{asc} (x -
+ * inflection\_point_{asc}))} \left(1.0-\frac{1.0}{1.0 + \exp(-1.0 *
+ * slope_{desc} (x - inflection\_point_{desc}))} \right) \f]
+ *
+ * where:
+ * - \f$S(x)\f$ is dimensionless relative selectivity.
+ * - \f$x\f$ is the age being evaluated.
+ * - \f$inflection\_point_{asc}\f$ is the age on the ascending limb where
+ *  selectivity equals 0.5.
+ * - \f$inflection\_point_{desc}\f$ is the age on the descending limb where
+ *  selectivity equals 0.5.
+ * - \f$slope_{asc}\f$ is the slope coefficient for the ascending limb,
+ *   in inverse age units.
+ * - \f$slope_{desc}\f$ is the slope coefficient for the descending limb,
+ *   in inverse age units.
+ *
+ * @par Assumptions
+ * The ascending and descending limb interpretations assume positive
+ * slope coefficients.
+ * The input and inflection points must use consistent units.
+ */
 template <typename Type>
 struct DoubleLogisticSelectivity : public SelectivityBase<Type> {
   /**
@@ -75,7 +74,7 @@ struct DoubleLogisticSelectivity : public SelectivityBase<Type> {
   virtual ~DoubleLogisticSelectivity() {}
 
   /**
-   * @brief Calculates relative selectivity at the supplied age using a double 
+   * @brief Calculates relative selectivity at the supplied age using a double
    * logistic function.
    * @param x  The independent variable in the double logistic function (e.g.,
    * age or size in selectivity).

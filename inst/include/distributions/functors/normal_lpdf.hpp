@@ -61,7 +61,7 @@ struct NormalLPDF : public DensityComponentBase<Type> {
    * \exp\Bigg(-\frac{(x-\mu)^2}{2\sigma^2}\Bigg)
    * \f]
    *
-   * where: 
+   * where:
    * \f$x\f$ is the input vector
    * \f$\mu\f$ is the mean of the distribution,
    * \f$\sigma\f$ is the standard deviation.
