@@ -20,19 +20,24 @@ namespace fims_popdy {
  *  @brief Calculates logistic age-based maturity.
  *
  * \f[
- * \frac{1.0}{ 1.0 + exp(-1.0 * slope_t (x - {inflection\_point}_t))}
+ * \frac{1.0}{ 1.0 + \exp(-1.0 * slope_t (x - {inflection\_point}_t))}
  * \f]
  *
  * where:
  * - \f$x\f$ is the age being evaluated.
  * - \f$t\f$ is the index or position, if relevant, e.g., time.
+ * - \f${inflection\_point}_t\f$ is the age at which 50% of fish
+ *   are mature (`inflection_point`).
+ * - \f$slope_t\f$ is the slope coefficient (`slope`), in inverse age units.
  *
+ * @par Assumptions
+ * The increasing maturity interpretation assumes a positive slope.
+ * The input age and inflection point must use consistent units.
  */
 template <typename Type>
 struct LogisticMaturity : public MaturityBase<Type> {
   /**
-   * @brief The age at which 50% of fish are mature for models that start at
-   * age zero and each age bin represents one year.
+   * @brief The age at which 50% of fish are mature.
    */
   fims::Vector<Type> inflection_point;
   /**

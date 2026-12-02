@@ -249,7 +249,7 @@ inline const Type pnorm(const Type &x, const Type &mean, const Type &sd) {
  * ranges.
  *
  * \f[
- * \frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection\_point))}
+ * \frac{1.0}{ 1.0 + \exp(-1.0 * slope (x - inflection\_point))}
  * \f]
  *
  * @param inflection_point the inflection point of the logistic function
@@ -305,13 +305,13 @@ inline const Type inv_logit(const Type &a, const Type &b, const Type &logit_x) {
  * @brief The general double logistic function
  *
  * \f[
- * \frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection\_point_{asc}))}
- * \frac{1.0}{ 1.0 + exp(slope_{desc} (x - inflection\_point_{desc}))}
+ * \frac{1.0}{ 1.0 + \exp(-1.0 * slope_{asc} (x - inflection\_point_{asc}))}
+ * \frac{1.0}{ 1.0 + \exp(slope_{desc} (x - inflection\_point_{desc}))}
  * \f]
  *
- * The descending limb is written as \f$1 / (1 + exp(z))\f$, with
+ * The descending limb is written as \f$1 / (1 + \exp(z))\f$, with
  * \f$ z = slope_{desc} (x - inflection\_point_{desc}) \f$, so it stays above 0 in
- * double precision until \f$ exp(z) \f$ overflows.
+ * double precision until \f$ \exp(z) \f$ overflows.
  *
  * @param inflection_point_asc the inflection point of the ascending limb of the
  * double logistic function

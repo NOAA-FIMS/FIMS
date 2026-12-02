@@ -43,8 +43,7 @@ template <typename Type>
 struct LogisticSelectivity : public SelectivityBase<Type> {
   fims::Vector<Type>
       /**
-       * @brief The age at which 50% of fish are selected for models that start
-       * at age zero and each age bin represents one year.
+       * @brief The age at which relative selectivity is 0.5.
        * @details The 50% quantile of the value of the quantity of interest (x).
        */
       inflection_point;

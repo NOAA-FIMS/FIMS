@@ -336,6 +336,7 @@ render_equation_catalog <- function(equation_catalog, path) {
 
     if (!is.na(entity) &&
         entity != "" &&
+        !entity %in% c("evaluate", "evaluate_mean") &&
         !is.na(card_title) &&
         card_title != "" &&
         entity != card_title) {
