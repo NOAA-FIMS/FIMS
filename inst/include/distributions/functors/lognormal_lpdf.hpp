@@ -48,11 +48,10 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
    */
   virtual ~LogNormalLPDF() {}
 
-
-   /**
+  /**
    * @brief Calculates the log of the lognormal probability density function.
    *
-  * \f[
+   * \f[
    * \log f(x) = -\log(x) - \log(\sigma) - \frac{1}{2}\log(2\pi)
    * - \frac{(\log(x)-\mu)^2}{2\sigma^2}
    * \f]
@@ -67,7 +66,7 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
    * For random effects, the implementation omits the
    * \f$-\log(x)\f$ term from the log-density above.
    *
-   * where: 
+   * where:
    * \f$x\f$ is the input,
    * \f$\mu\f$ is the mean of the distribution of \f$\mathrm{ln(x)}\f$
    * \f$\sigma\f$ is the standard deviation of \f$\mathrm{ln}(x)\f$.
