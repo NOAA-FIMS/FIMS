@@ -49,3 +49,45 @@ test_that("annual priors reach the FIMS objective through Rcpp", {
   }
   clear()
 })
+
+# Output finalization expands scalar means for reporting. Initial values must
+# remain equivalent so rebuilding the model preserves the configured prior.
+test_that("output finalization preserves scalar prior means", {
+  on.exit(clear())
+  for (family in list(stats::gaussian(), lognormal())) {
+    clear()
+    data <- FIMSFrame(data_big)
+    parameters <- suppressMessages(setup_default_parameters(data))
+    input <- initialize_fims(parameters, data)
+    selectivity <- methods::new(LogisticSelectivity)
+    selectivity$slope[] <- c(1, 2, 4)
+    prior <- initialize_prior_distribution(
+      selectivity, "slope",
+      family = family, mean = 2, sd = 0.5
+    )
+    CreateTMBModel()
+    output <- input$model$get_output()
+    expect_type(output, "character")
+    expect_equal(
+      vapply(0:2, function(i) prior$expected_values$get(i)$value, numeric(1)),
+      rep(2, 3)
+    )
+    expect_equal(
+      vapply(0:2, function(i) prior$log_sd$get(i)$value, numeric(1)),
+      rep(log(0.5), 3)
+    )
+    CreateTMBModel()
+    obj <- TMB::MakeADFun(
+      data = list(), parameters = list(p = get_fixed(), re = get_random()),
+      DLL = "FIMS", silent = TRUE
+    )
+    expected <- if (family$family == "gaussian") {
+      -sum(dnorm(c(1, 2, 4), 2, 0.5, log = TRUE))
+    } else {
+      -sum(dlnorm(c(1, 2, 4), 2, 0.5, log = TRUE))
+    }
+    # Priors are reported before process and data components.
+    expect_equal(unname(obj$report()$nll_components[1]), expected)
+    TMB::FreeADFun(obj)
+  }
+})

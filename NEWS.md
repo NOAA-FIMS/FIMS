@@ -2,6 +2,8 @@
 
 ## Bug Fixes
 
+* *(priors)* Preserve scalar prior means when finalizing output and rebuilding models.
+
 * *(CatchAtAge)* Build expected length comps from age comp proportions (#1751)
 * *(devcontainer)* Add missing comma
 * *(fims_likelihood)* Use module_name when selecting the profiled parameter (#1774)

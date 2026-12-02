@@ -428,7 +428,13 @@ class DnormDistributionsInterface : public DistributionsInterfaceBase {
 
       this->lpdf_vec = RealVector(n_x);
       if (this->expected_values.size() == 1) {
+        // Preserve scalar initial values when expanding output. A later model
+        // rebuild must retain the same prior mean at every time step.
+        auto mean = this->expected_values[0];
         this->expected_values.resize(n_x);
+        for (size_t i = 0; i < n_x; ++i) {
+          this->expected_values[i] = mean;
+        }
       }
       if (this->observed_values.size() == 1) {
         this->observed_values.resize(n_x);
@@ -771,7 +777,13 @@ class DlnormDistributionsInterface : public DistributionsInterfaceBase {
 
       this->lpdf_vec = RealVector(n_x);
       if (this->expected_values.size() == 1) {
+        // Preserve scalar initial values when expanding output. A later model
+        // rebuild must retain the same prior mean at every time step.
+        auto mean = this->expected_values[0];
         this->expected_values.resize(n_x);
+        for (size_t i = 0; i < n_x; ++i) {
+          this->expected_values[i] = mean;
+        }
       }
       if (this->observed_values.size() == 1) {
         this->observed_values.resize(n_x);
