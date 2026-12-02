@@ -91,3 +91,38 @@ test_that("output finalization preserves scalar prior means", {
     TMB::FreeADFun(obj)
   }
 })
+
+# A likelihood-free fit has a known optimum and curvature. This checks that
+# each annual hyperparameter controls the corresponding estimated target.
+test_that("annual prior fits recover analytical modes and curvature", {
+  on.exit(clear())
+  mean <- c(0.8, 1.2, 2.4)
+  sd <- c(0.3, 0.4, 0.5)
+  for (family in list(stats::gaussian(), lognormal())) {
+    clear()
+    selectivity <- methods::new(LogisticSelectivity)
+    selectivity$slope[] <- c(1, 2, 4)
+    selectivity$slope$set_estimation_types("fixed_effects")
+    prior <- initialize_prior_distribution(
+      selectivity, "slope",
+      family = family, mean = mean, sd = sd
+    )
+    CreateTMBModel()
+    obj <- TMB::MakeADFun(
+      data = list(), parameters = list(p = get_fixed(), re = get_random()),
+      DLL = "FIMS", silent = TRUE
+    )
+    fit <- stats::nlminb(obj$par, obj$fn, obj$gr, lower = 0.01)
+    mode <- if (family$family == "gaussian") mean else exp(mean - sd^2)
+    curvature <- if (family$family == "gaussian") 1 / sd^2 else 1 / (sd * mode)^2
+    expect_equal(fit$convergence, 0L)
+    expect_equal(unname(fit$par), mode, tolerance = 1e-6)
+    expect_lt(max(abs(obj$gr(fit$par))), 1e-5)
+    expect_equal(
+      unname(stats::optimHess(fit$par, obj$fn, obj$gr)),
+      diag(curvature),
+      tolerance = 1e-5
+    )
+    TMB::FreeADFun(obj)
+  }
+})

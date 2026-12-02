@@ -22,6 +22,8 @@
 
 ## Documentation
 
+* *(priors)* Add an executable walkthrough of independent annual priors and prior-only fitting.
+
 * *(mohns_rho)* Fix sign of Mohn's rho in documentation (#1772)
 * *(No Category)* Adds more exploration/explanation to demo
 

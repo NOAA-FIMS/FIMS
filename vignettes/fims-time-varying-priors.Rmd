@@ -1,0 +1,101 @@
+---
+title: "Independent time-varying priors"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Independent time-varying priors}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "intermediate-user"
+summary: "Configure scalar or annual normal and lognormal priors and verify a prior-only fit."
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(FIMS)
+clear()
+```
+
+## Specify the annual distributions
+
+`initialize_prior_distribution()` attaches an independent normal or lognormal
+prior to a module's parameter vector. Each entry receives one prior contribution.
+For an annual parameter vector, supply means and standard deviations in the same
+year order as the parameter values. A scalar broadcasts to every entry; a vector
+must have exactly the same length as the target. Calendar years are labels in this
+example; the helper matches values by position.
+
+Here the prior for annual fishing mortality changes between two periods. Because
+`log_Fmort` stores the logarithm of fishing mortality, a normal prior on that
+parameter specifies a lognormal prior on fishing mortality itself.
+
+```{r annual-prior}
+years <- 2020:2025
+fleet <- methods::new(Fleet)
+fleet$n_years$set(length(years))
+fleet$log_Fmort[] <- rep(log(0.2), length(years))
+fleet$log_Fmort$set_estimation_types("fixed_effects")
+prior_mean <- log(ifelse(years <= 2022, 0.2, 0.3))
+prior_sd <- 0.5
+fishing_prior <- initialize_prior_distribution(
+  fleet, "log_Fmort", mean = prior_mean, sd = prior_sd
+)
+data.frame(year = years, mean_log_F = prior_mean, sd_log_F = prior_sd)
+```
+
+The means vary by year and the standard deviation is shared. To vary uncertainty
+as well, pass an annual `sd` vector. Expand blocks explicitly, for example with
+`ifelse()` as above or `rep(c(0.2, 0.3), each = 3)`. Configure priors after sizing
+the target vector and before calling `CreateTMBModel()` or `fit_fims()`. The helper
+links the distribution to the existing parameter vector; it does not change which
+parameters are estimated. Keep the returned distribution available with the other
+model objects.
+
+## Check a prior-only fit
+
+A model with no data likelihood provides a useful check: each parameter should
+optimize to its prior mode. This compact example registers only the fleet and its
+prior, so its objective consists entirely of the six prior contributions. A full
+population model adds these contributions to its process and data likelihoods.
+
+```{r fit}
+CreateTMBModel()
+obj <- TMB::MakeADFun(
+  data = list(),
+  parameters = list(p = get_fixed(), re = get_random()),
+  DLL = "FIMS", silent = TRUE
+)
+expected_nll <- -sum(dnorm(
+  rep(log(0.2), length(years)), prior_mean, prior_sd, log = TRUE
+))
+stopifnot(isTRUE(all.equal(obj$fn(), expected_nll)))
+fit <- nlminb(obj$par, obj$fn, obj$gr)
+stopifnot(max(abs(unname(fit$par) - prior_mean)) < 1e-5)
+data.frame(year = years, prior_mode_F = exp(prior_mean), fitted_F = exp(fit$par))
+```
+
+This estimates the mode on the stored `log_Fmort` scale. With data present, the
+fitted values also reflect the likelihood and any other model components.
+
+## Choose the prior scale
+
+The default `family = stats::gaussian()` applies a normal density to the stored
+parameter values. Use `family = lognormal()` when the stored target itself is
+positive and should have a lognormal density. For that family, `mean` means
+`meanlog` and `sd` means `sdlog`; the density includes the lognormal Jacobian.
+Its mode on the target scale is `exp(mean - sd^2)`. Applying this family directly
+to a parameter such as `log_Fmort` would put a lognormal prior on the logarithm,
+so choose the family based on the scale the module actually stores.
+
+The public `sd` argument is a standard deviation. The helper converts it to the
+internal `log_sd = log(sd)` representation. Means must be finite, standard
+deviations must be positive and finite, and neither may use arbitrary recycling.
+
+Priors are independent across entries. Annual changes in their means or
+uncertainties do not create temporal correlation. Random walks and AR(1)
+processes require a process distribution. This interface applies a prior to every
+entry of the target vector; it does not yet select a subset of years.
+
+```{r cleanup, include=FALSE}
+TMB::FreeADFun(obj)
+clear()
+```
