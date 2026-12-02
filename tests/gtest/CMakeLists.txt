@@ -498,3 +498,9 @@ target_link_libraries(population_CatchAtAge_EvaluateAgeingError
 )
 
 gtest_discover_tests(population_CatchAtAge_EvaluateAgeingError)
+
+# Scalar-or-annual vector indexing.
+add_executable(fimsVector_at_time test_fimsVector_at_time.cpp)
+add_as_invoker_manifest(fimsVector_at_time)
+target_link_libraries(fimsVector_at_time gtest_main fims_test)
+gtest_discover_tests(fimsVector_at_time)

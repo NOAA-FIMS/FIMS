@@ -314,6 +314,9 @@ class Information {
           (*it).second;
       if (d->input_type == "prior") {
         FIMS_INFO_LOG("Setup prior for distribution " + fims::to_string(d->id));
+        if (d->key.empty()) {
+          throw std::invalid_argument("Prior distribution requires target IDs.");
+        }
         variable_map_iterator vmit;
         FIMS_INFO_LOG("Link prior from distribution " + fims::to_string(d->id) +
                       " to parameter " + fims::to_string(d->key[0]));
@@ -323,6 +326,10 @@ class Information {
                         fims::to_string(d->id) + " to parameter " +
                         fims::to_string(d->key[0]));
           vmit = this->variable_map.find(d->key[i]);
+          if (vmit == this->variable_map.end() || vmit->second == nullptr) {
+            throw std::invalid_argument("Unknown prior target ID: " +
+                                        fims::to_string(d->key[i]));
+          }
           d->priors[i] = (*vmit).second;
         }
         FIMS_INFO_LOG("Prior size for distribution " + fims::to_string(d->id) +

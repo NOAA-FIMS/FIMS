@@ -1,0 +1,51 @@
+test_that("prior initialization accepts scalar and annual hyperparameters", {
+  on.exit(clear())
+  fleet <- methods::new(Fleet)
+  fleet$log_Fmort[] <- rep(log(0.2), 4)
+  for (family in list(stats::gaussian(), lognormal())) {
+    prior <- initialize_prior_distribution(
+      fleet, "log_Fmort", family,
+      mean = c(1, 1, 2, 2), sd = 0.5
+    )
+    expect_equal(vapply(0:3, function(i) prior$expected_values$get(i)$value, numeric(1)), c(1, 1, 2, 2))
+    expect_equal(prior$log_sd$get(0)$value, log(0.5))
+    expect_length(prior$expected_values, 4)
+    prior <- initialize_prior_distribution(fleet, "log_Fmort", family)
+    expect_length(prior$expected_values, 1)
+  }
+  expect_error(initialize_prior_distribution(fleet, "log_Fmort", mean = 1:2), "length 1 or 4")
+  expect_error(initialize_prior_distribution(fleet, "log_Fmort", sd = 0), "positive")
+  expect_error(initialize_prior_distribution(fleet, "log_Fmort", mean = NA_real_), "finite")
+  expect_error(initialize_prior_distribution(fleet, "log_Fmort", sd = Inf), "finite")
+  expect_error(initialize_prior_distribution(fleet, "missing"), "VariableVector")
+  expect_error(initialize_prior_distribution(fleet, "log_Fmort", family = poisson()), "family")
+})
+
+# A distribution-only objective verifies Rcpp registration and model wiring.
+test_that("annual priors reach the FIMS objective through Rcpp", {
+  on.exit(clear())
+  for (family in list(stats::gaussian(), lognormal())) {
+    clear()
+    selectivity <- methods::new(LogisticSelectivity)
+    selectivity$slope[] <- c(1, 2, 4)
+    selectivity$slope$set_estimation_types("fixed_effects")
+    prior <- initialize_prior_distribution(
+      selectivity, "slope",
+      family = family, mean = c(0, 1, 3), sd = 2
+    )
+    CreateTMBModel()
+    obj <- TMB::MakeADFun(
+      data = list(), parameters = list(p = get_fixed(), re = get_random()),
+      DLL = "FIMS", silent = TRUE
+    )
+    expected <- if (family$family == "gaussian") {
+      -sum(dnorm(c(1, 2, 4), c(0, 1, 3), 2, log = TRUE))
+    } else {
+      -sum(dlnorm(c(1, 2, 4), c(0, 1, 3), 2, log = TRUE))
+    }
+    expect_equal(obj$fn(), expected)
+    expect_equal(sum(obj$report()$nll_components), expected)
+    TMB::FreeADFun(obj)
+  }
+  clear()
+})

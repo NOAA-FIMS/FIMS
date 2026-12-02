@@ -25,6 +25,9 @@
 
 ## Features
 
+* *(priors)* Add independent annual normal and lognormal priors with scalar
+  broadcasting, consistent simulation indexing, and `initialize_prior_distribution()`.
+
 * *(growth)* Size and growth infrastructure (#1697)
 * *(selectivity)* Selectivity at age
 

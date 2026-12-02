@@ -17,19 +17,19 @@ namespace {
 // Test random effects using variable map and double values
 TEST(Information_SetupPriors, HandlesCorrectInput) {
   // Create pointer to information
-  std::shared_ptr<fims_info::Information<double> > info =
+  std::shared_ptr<fims_info::Information<double>> info =
       fims_info::Information<double>::GetInstance();
 
   // Create new selectivity modules and set parameter values
-  std::shared_ptr<fims_popdy::LogisticSelectivity<double> > selectivity1 =
-      std::make_shared<fims_popdy::LogisticSelectivity<double> >();
+  std::shared_ptr<fims_popdy::LogisticSelectivity<double>> selectivity1 =
+      std::make_shared<fims_popdy::LogisticSelectivity<double>>();
   selectivity1->inflection_point.resize(1);
   selectivity1->slope.resize(1);
   selectivity1->inflection_point[0] = 19.7;
   selectivity1->slope[0] = 0.21;
 
-  std::shared_ptr<fims_popdy::LogisticSelectivity<double> > selectivity2 =
-      std::make_shared<fims_popdy::LogisticSelectivity<double> >();
+  std::shared_ptr<fims_popdy::LogisticSelectivity<double>> selectivity2 =
+      std::make_shared<fims_popdy::LogisticSelectivity<double>>();
   selectivity2->inflection_point.resize(1);
   selectivity2->slope.resize(1);
   selectivity2->inflection_point[0] = 22.3;
@@ -42,11 +42,11 @@ TEST(Information_SetupPriors, HandlesCorrectInput) {
   info->variable_map[4] = &(selectivity2)->slope;
 
   // Create new normal distributions
-  std::shared_ptr<fims_distributions::NormalLPDF<double> >
+  std::shared_ptr<fims_distributions::NormalLPDF<double>>
       normal_inflection_point =
-          std::make_shared<fims_distributions::NormalLPDF<double> >();
-  std::shared_ptr<fims_distributions::LogNormalLPDF<double> > lognormal_slope =
-      std::make_shared<fims_distributions::LogNormalLPDF<double> >();
+          std::make_shared<fims_distributions::NormalLPDF<double>>();
+  std::shared_ptr<fims_distributions::LogNormalLPDF<double>> lognormal_slope =
+      std::make_shared<fims_distributions::LogNormalLPDF<double>>();
   // Set up pointers in information to point to each density module
   info->density_components[1] = normal_inflection_point;
   info->density_components[2] = lognormal_slope;
@@ -85,5 +85,45 @@ TEST(Information_SetupPriors, HandlesCorrectInput) {
   (*lognormal_slope->priors[0])[0] = 0.13;
   EXPECT_EQ(selectivity1->inflection_point[0], 20.5);
   EXPECT_EQ(selectivity1->slope[0], 0.13);
+}
+// Missing IDs must raise errors before any map iterator is dereferenced.
+TEST(Information_SetupPriors, RejectsMissingTargets) {
+  fims_info::Information<double> info;
+  auto prior = std::make_shared<fims_distributions::NormalLPDF<double>>();
+  prior->input_type = "prior";
+  info.density_components[1] = prior;
+  EXPECT_THROW(info.SetupPriors(), std::invalid_argument);
+  prior->key = {999};
+  EXPECT_THROW(info.SetupPriors(), std::invalid_argument);
+  info.variable_map[999] = nullptr;
+  EXPECT_THROW(info.SetupPriors(), std::invalid_argument);
+}
+
+// Annual vectors are concatenated in link order and remain writable.
+TEST(Information_SetupPriors, ResolvesEveryAnnualTarget) {
+  fims_info::Information<double> info;
+  fims::Vector<double> first{1, 2}, second{3, 4, 5};
+  info.variable_map[1] = &first;
+  info.variable_map[2] = &second;
+  auto prior = std::make_shared<fims_distributions::NormalLPDF<double>>();
+  prior->input_type = "prior";
+  prior->key = {1, 2};
+  info.density_components[1] = prior;
+  info.SetupPriors();
+  EXPECT_EQ(prior->get_n_x(), 5);
+  EXPECT_EQ(prior->get_observed(4), 5);
+  prior->get_observed(2) = 9;
+  EXPECT_EQ(second[0], 9);
+  EXPECT_THROW(prior->get_observed(5), std::out_of_range);
+  prior->expected_values = {0};
+  prior->log_sd = {0};
+  EXPECT_NO_THROW(prior->validate_prior(prior->log_sd));
+  prior->use_mean = "yes";
+  prior->expected_mean = {1, 2, 3, 4, 5};
+  EXPECT_NO_THROW(prior->validate_prior(prior->log_sd));
+  EXPECT_EQ(prior->get_expected(4), 5);
+  prior->use_mean = "no";
+  prior->expected_values = {0, 1};
+  EXPECT_THROW(prior->validate_prior(prior->log_sd), std::invalid_argument);
 }
 }  // namespace

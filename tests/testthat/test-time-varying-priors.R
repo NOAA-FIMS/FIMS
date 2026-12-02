@@ -1,0 +1,61 @@
+# Exercise the actual prior functors, including automatic differentiation and
+# simulation, without requiring a full population model or MCMC.
+test_that("annual independent priors evaluate and simulate every target", {
+  skip_if_not_installed("TMB")
+  work <- tempfile("annual-priors-")
+  dir.create(work)
+  on.exit(unlink(work, recursive = TRUE), add = TRUE)
+  source <- test_path("fixtures", "time-varying-priors", "prior.cpp")
+  file.copy(source, work)
+  include <- test_path("..", "..", "inst", "include")
+  if (!dir.exists(include)) {
+    include <- system.file("include", package = "FIMS", mustWork = TRUE)
+  }
+  include <- normalizePath(include)
+  withr::local_dir(work)
+  TMB::compile("prior.cpp", framework = "TMBad", flags = paste0('-O0 -g0 -std=c++17 -I"', include, '"'))
+  dll <- normalizePath(TMB::dynlib("prior"))
+  dyn.load(dll)
+  objects <- list()
+  on.exit(
+    {
+      lapply(objects, TMB::FreeADFun)
+      dyn.unload(dll)
+    },
+    add = TRUE
+  )
+  make <- function(x, mean, sd, lognormal = 0L, split = 0L) {
+    obj <- TMB::MakeADFun(
+      list(mean = mean, log_sd = log(sd), lognormal = lognormal, split = split),
+      list(x = x),
+      DLL = "prior", silent = TRUE
+    )
+    objects[[length(objects) + 1L]] <<- obj
+    obj
+  }
+  x <- c(1, 2, 4)
+  for (split in c(0L, 1L)) {
+    for (mean in list(0, c(0, 1, 3))) {
+      for (sd in list(2, c(1, 2, 3))) {
+        obj <- make(x, mean, sd, split = split)
+        expect_equal(obj$fn(), -sum(dnorm(x, mean, sd, log = TRUE)))
+        expect_equal(as.numeric(obj$gr()), (x - mean) / sd^2)
+        set.seed(42)
+        draws <- replicate(1000, obj$simulate()$simulated)
+        expect_equal(rowMeans(draws), rep(mean, length.out = 3), tolerance = 0.2)
+        expect_equal(apply(draws, 1, stats::sd), rep(sd, length.out = 3), tolerance = 0.2)
+        obj <- make(x, mean, sd, lognormal = 1L, split = split)
+        expect_equal(obj$fn(), -sum(dlnorm(x, mean, sd, log = TRUE)))
+        expect_equal(as.numeric(obj$gr()), ((log(x) - mean) / sd^2 + 1) / x)
+        set.seed(42)
+        log_draws <- replicate(1000, log(obj$simulate()$simulated))
+        expect_equal(rowMeans(log_draws), rep(mean, length.out = 3), tolerance = 0.2)
+        expect_equal(apply(log_draws, 1, stats::sd), rep(sd, length.out = 3), tolerance = 0.2)
+      }
+    }
+  }
+  expect_error(make(x, c(0, 1), 1), "length 1 or n_time")
+  expect_error(make(x, 0, c(1, 2)), "length 1 or n_time")
+  expect_error(make(x, numeric(), 1), "length 1 or n_time")
+  expect_error(make(numeric(), 0, 1), "nonempty")
+})

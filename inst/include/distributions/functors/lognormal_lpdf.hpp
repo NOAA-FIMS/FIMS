@@ -62,6 +62,7 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
   virtual const Type evaluate() {
     // set vector size based on input type (prior, process, or data)
     size_t n_x = this->get_n_x();
+    this->validate_prior(this->log_sd);
     // get expected value vector size
     size_t n_expected = this->get_n_expected();
     // setup vector for recording the log probability density function values
@@ -72,7 +73,7 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
 
     // Dimension checks
     // TODO: fix dimension check as expected values no longer used for data
-    if (n_x != n_expected) {
+    if (this->input_type != "prior" && n_x != n_expected) {
       if (n_expected == 1) {
         n_expected = n_x;
       } else if (n_x > n_expected) {
@@ -132,7 +133,7 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
                       fims_math::exp(log_sd.get_force_scalar(i))));
           }
           if (this->input_type == "prior") {
-            (*(this->priors[i]))[0] = fims_math::exp(
+            this->get_observed(i) = fims_math::exp(
                 rnorm(this->get_expected(i),
                       fims_math::exp(log_sd.get_force_scalar(i))));
           }

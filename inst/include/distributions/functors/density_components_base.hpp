@@ -88,13 +88,18 @@ struct DensityComponentBase : public fims_model_object::FIMSObject<Type> {
       return (*re)[i];
     }
     if (this->input_type == "prior") {
-      if (priors.size() == 0) {
-        throw std::runtime_error("No priors defined for this distribution.");
-      } else if (priors.size() == 1) {
-        return (*(priors[0]))[i];
-      } else if (priors.size() > 1) {
-        return (*(priors[i]))[0];
+      // Concatenate linked vectors in link order. Return a reference so
+      // evaluation and prior simulation address exactly the same target.
+      for (auto* prior : priors) {
+        if (prior == nullptr || prior->size() == 0) {
+          throw std::invalid_argument("Prior targets must be nonempty and linked.");
+        }
+        if (i < prior->size()) {
+          return prior->at(i);
+        }
+        i -= prior->size();
       }
+      throw std::out_of_range("Prior target index out of bounds.");
     }
     return observed_values[i];
   }
@@ -122,6 +127,10 @@ struct DensityComponentBase : public fims_model_object::FIMSObject<Type> {
   inline Type& get_expected(size_t i) {
     if (this->input_type == "data") {
       return (*data_expected_values)[i];
+    } else if (this->input_type == "prior") {
+      return this->use_mean == "yes"
+                 ? this->expected_mean.at_time(i, this->get_n_x())
+                 : this->expected_values.at_time(i, this->get_n_x());
     } else if (this->use_mean == "yes") {
       return this->expected_mean.get_force_scalar(i);
     } else if (this->input_type == "random_effects") {
@@ -143,9 +152,30 @@ struct DensityComponentBase : public fims_model_object::FIMSObject<Type> {
       return (*re).size();
     }
     if (this->input_type == "prior") {
-      return this->expected_values.size();
+      size_t n = 0;
+      for (auto* prior : priors) {
+        if (prior == nullptr || prior->size() == 0) {
+          throw std::invalid_argument("Prior targets must be nonempty and linked.");
+        }
+        n += prior->size();
+      }
+      if (n == 0) {
+        throw std::invalid_argument("No prior targets defined.");
+      }
+      return n;
     }
     return observed_values.size();
+  }
+
+  /** @brief Validate independent prior hyperparameter dimensions. */
+  void validate_prior(const fims::Vector<Type>& log_sd) {
+    if (this->input_type == "prior") {
+      size_t n = this->get_n_x();
+      const auto& mean = this->use_mean == "yes" ? this->expected_mean
+                                                : this->expected_values;
+      mean.at_time(0, n);
+      log_sd.at_time(0, n);
+    }
   }
 
   /**

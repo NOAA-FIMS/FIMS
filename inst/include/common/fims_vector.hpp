@@ -11,6 +11,8 @@
 #include "../interface/interface.hpp"
 #include <ostream>
 #include <iomanip>
+#include <vector>
+#include <stdexcept>
 
 namespace fims {
 
@@ -169,6 +171,22 @@ class Vector {
    * pos. Bounds checking is performed.
    */
   inline const Type &at(size_t n) const { return this->vec_m.at(n); }
+
+  /**
+   * @brief Access a scalar or annual value for a series of n_time steps.
+   * @details A scalar is broadcast; otherwise exactly n_time values are
+   * required. Time indices are zero based and never wrap.
+   */
+  inline Type &at_time(size_t time, size_t n_time) {
+    validate_time(time, n_time);
+    return this->vec_m[this->size() == 1 ? 0 : time];
+  }
+
+  /** @brief Const scalar-or-annual access; see at_time(). */
+  inline const Type &at_time(size_t time, size_t n_time) const {
+    validate_time(time, n_time);
+    return this->vec_m[this->size() == 1 ? 0 : time];
+  }
 
   /**
    *  @brief  If this vector is size 1 and pos is greater than zero,
@@ -507,6 +525,16 @@ class Vector {
   void set_tag(const std::string &tag) { this->tag_m = tag; }
 
  private:
+  void validate_time(size_t time, size_t n_time) const {
+    if (n_time == 0 || (this->size() != 1 && this->size() != n_time)) {
+      throw std::invalid_argument(
+          "fims::Vector time series must have length 1 or n_time.");
+    }
+    if (time >= n_time) {
+      throw std::out_of_range("fims::Vector time index out of bounds.");
+    }
+  }
+
   std::string tag_m; /*!< The tag for the vector. */
 };  // end fims::Vector class
 
