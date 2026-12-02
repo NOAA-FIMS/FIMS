@@ -13,6 +13,15 @@ test_that("annual independent priors evaluate and simulate every target", {
   }
   include <- normalizePath(include)
   withr::local_dir(work)
+  # Homebrew clang may not locate macOS system headers without SDKROOT.
+  # Discover the active SDK for this fixture only, preserving explicit settings.
+  if (identical(Sys.info()[["sysname"]], "Darwin") &&
+    !nzchar(Sys.getenv("SDKROOT")) && nzchar(Sys.which("xcrun"))) {
+    sdk <- system2("xcrun", "--show-sdk-path", stdout = TRUE)
+    if (length(sdk) == 1L && is.null(attr(sdk, "status")) && dir.exists(sdk)) {
+      withr::local_envvar(c(SDKROOT = sdk))
+    }
+  }
   TMB::compile("prior.cpp", framework = "TMBad", flags = paste0('-O0 -g0 -std=c++17 -I"', include, '"'))
   dll <- normalizePath(TMB::dynlib("prior"))
   dyn.load(dll)

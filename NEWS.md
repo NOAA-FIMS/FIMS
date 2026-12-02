@@ -2,6 +2,10 @@
 
 ## Bug Fixes
 
+* *(tests)* Discover the active macOS SDK when compiling the annual-prior fixture.
+* *(dependencies)* Require the stockplotr development version that exports
+  `plot_data_availability()`.
+
 * *(priors)* Preserve scalar prior means when finalizing output and rebuilding models.
 
 * *(CatchAtAge)* Build expected length comps from age comp proportions (#1751)
