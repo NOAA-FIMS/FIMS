@@ -21,21 +21,21 @@ namespace fims_popdy {
  * \f[
  *  S(x) = \frac{1}{1 + \exp[-k(x-x_{50})]}
  * \f]
- *  
+ *
  * where:
  * - \f$S(x)\f$ is dimensionless relative selectivity.
  * - \f$x\f$ is the age being evaluated.
  * - \f$x_{50}\f$ is the age where selectivity equals 0.5
  *  (`inflection_point`).
  * - \f$k\f$ is the slope coefficient (`slope`), in inverse age units.
- * 
+ *
  * The selectivity curve can be either ascending or descending depending on
  * the sign of the slope parameter:
  * - Positive slope: ascending curve (selectivity increases from 0 to 1)
  * - Negative slope: descending curve (selectivity decreases from 1 to 0)
  *  A zero slope gives constant selectivity of 0.5.
- * 
- * @par Assumptions 
+ *
+ * @par Assumptions
  * The increasing selectivity interpretation assumes a positive slope.
  * The input and midpoint must use consistent units.
  */
