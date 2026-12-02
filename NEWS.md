@@ -2,6 +2,9 @@
 
 ## Bug Fixes
 
+* *(tests)* Compile the annual-prior fixture in GNU C++17 mode so MinGW exposes
+  the math constants required by TMB on Windows.
+
 * *(tests)* Include compiler diagnostics in annual-prior fixture failure messages
   and retain the full log after compilation failures.
 

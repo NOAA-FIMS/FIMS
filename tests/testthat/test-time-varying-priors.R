@@ -35,7 +35,9 @@ test_that("annual independent priors evaluate and simulate every target", {
       withr::local_envvar(c(SDKROOT = sdk))
     }
   }
-  flags <- paste0('-O0 -g0 -std=c++17 -I"', include, '"')
+  # MinGW exposes the math constants used by TMB in GNU mode. Strict ISO mode
+  # hides constants such as M_LN2, M_1_PI, M_PI_2 and M_E on Windows.
+  flags <- paste0('-O0 -g0 -std=gnu++17 -I"', include, '"')
   if (.Platform$OS.type == "windows") {
     # Match src/Makevars.win: TMBad templates can exceed PE/COFF section limits
     # when compiled without optimization.
