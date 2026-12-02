@@ -8,12 +8,13 @@ test_that("annual independent priors evaluate and simulate every target", {
   objects <- list()
   dll <- NULL
   dll_loaded <- FALSE
+  keep_compile_log <- FALSE
   on.exit(
     {
       lapply(objects, TMB::FreeADFun)
       if (dll_loaded) dyn.unload(dll)
       setwd(original_dir)
-      unlink(work, recursive = TRUE)
+      if (!keep_compile_log) unlink(work, recursive = TRUE)
     },
     add = TRUE
   )
@@ -40,7 +41,31 @@ test_that("annual independent priors evaluate and simulate every target", {
     # when compiled without optimization.
     flags <- paste(flags, "-Wa,-mbig-obj")
   }
-  TMB::compile("prior.cpp", framework = "TMBad", flags = flags)
+  # A child R process lets us capture native compiler/assembler stderr as well
+  # as R output. R sinks alone do not reliably capture child-process messages.
+  saveRDS(list(flags = flags, libraries = .libPaths()), "compile-config.rds")
+  writeLines(c(
+    'config <- readRDS("compile-config.rds")',
+    ".libPaths(config$libraries)",
+    'TMB::compile("prior.cpp", framework = "TMBad", flags = config$flags)'
+  ), "compile-fixture.R")
+  rscript <- file.path(
+    R.home("bin"),
+    if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
+  )
+  status <- system2(rscript, c("--vanilla", "compile-fixture.R"),
+    stdout = "compile.log", stderr = "compile.log"
+  )
+  if (status != 0L) {
+    keep_compile_log <- TRUE
+    output <- readLines("compile.log", warn = FALSE)
+    stop(paste0(
+      "Annual prior fixture compilation failed (exit status ", status, ").\n",
+      "Compiler output (last 100 lines):\n",
+      paste(tail(output, 100L), collapse = "\n"),
+      "\nFull compiler log: ", file.path(work, "compile.log")
+    ), call. = FALSE)
+  }
   dll <- normalizePath(TMB::dynlib("prior"), winslash = "/", mustWork = TRUE)
   dyn.load(dll)
   dll_loaded <- TRUE

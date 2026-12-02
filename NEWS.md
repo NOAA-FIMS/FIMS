@@ -2,6 +2,9 @@
 
 ## Bug Fixes
 
+* *(tests)* Include compiler diagnostics in annual-prior fixture failure messages
+  and retain the full log after compilation failures.
+
 * *(tests)* Use portable include paths and Windows large-object assembly for the
   annual-prior fixture, and unload its DLL before removing temporary files.
 
