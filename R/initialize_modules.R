@@ -1438,12 +1438,11 @@ set_param_vector <- function(field, module, module_input, module_class_name) {
       module {.var {module_class_name}}."
     ))
   }
-  # Resize the field in the module
+  # Transfer whole vectors through the existing Rcpp interface
   module[[field]]$resize(length(field_value))
-
-  # Assign each value to the corresponding position in the parameter vector
+  module[[field]][] <- field_value
   for (i in seq_along(field_value)) {
-    module[[field]][i][["value"]] <- field_value[i]
     module[[field]][i][["estimation_type"]]$set(field_estimation_type[i])
   }
+  invisible(module)
 }

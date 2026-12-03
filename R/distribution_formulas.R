@@ -268,48 +268,23 @@ initialize_process_distribution <- function(
     "log_r_Rcpp_BevertonHoltRecruitment" = "log_expected_recruitment"
   )
 
-  # Set up distribution based on `family` argument`
-  if (family[["family"]] == "lognormal") {
-    # create new Rcpp module
-    new_module <- methods::new(DlnormDistribution)
-
-    # populate logged standard deviation parameter with log of input
-    new_module$log_sd[] <- log(sd[["value"]])
-
-    # setup whether or not sd parameter is estimated
-    et <- sd[["estimation_type"]]
-    et[is.na(et)] <- "constant"
-    new_module$log_sd$set_estimation_types(et)
+  # Set up distribution based on "family" argument
+  new_module <- switch(family[["family"]],
+    lognormal = methods::new(DlnormDistribution),
+    gaussian = methods::new(DnormDistribution)
+  )
+  if (is.null(new_module)) {
+    cli::cli_abort(
+      "You specified a {family[['family']]} process, which is not an allowed
+      distribution for the process at hand, did you mean to specify gaussian or
+      lognormal?"
+    )
   }
 
-  if (family[["family"]] == "gaussian") {
-    # create new Rcpp module
-    new_module <- methods::new(DnormDistribution)
-
-    # populate logged standard deviation parameter with log of input
-    new_module$log_sd$resize(length(sd[["value"]]))
-    for (i in seq_along(sd[["value"]])) {
-      new_module$log_sd[i]$value <- log(sd[["value"]][i])
-    }
-
-    # setup whether or not sd parameter is estimated
-    et <- sd[["estimation_type"]]
-    et[is.na(et)] <- "constant"
-    new_module$log_sd$set_estimation_types(et)
-
-    #   if (length(sd[["value"]]) > 1 && length(sd[["estimation_type"]]) == 1) {
-    #     if (sd[["estimation_type"]] == "constant") {
-    #       new_module$log_sd$set_estimation_types(c("constant"))
-    #     } else {
-    #       new_module$log_sd$set_estimation_types(c("fixed_effects"))
-    #     }
-    #   } else {
-    #     for (i in seq_along(sd[["estimation_type"]])) {
-    #       new_module$log_sd[i]$estimation_type$set(sd[["estimation_type"]][i])
-    #     }
-    #   }
-    # }
-  }
+  new_module$log_sd[] <- log(sd[["value"]])
+  estimation_type <- sd[["estimation_type"]]
+  estimation_type[is.na(estimation_type)] <- "constant"
+  new_module$log_sd$set_estimation_types(estimation_type)
 
   n_dim <- length(module$field(par))
 
@@ -319,10 +294,8 @@ initialize_process_distribution <- function(
 
   # initialize values with 0
   # these are overwritten in the code later by user input
-  for (i in 1:n_dim) {
-    new_module$observed_values[i]$value <- 0
-    new_module$expected_values[i]$value <- 0
-  }
+  new_module$observed_values$set_values(numeric(n_dim))
+  new_module$expected_values$set_values(numeric(n_dim))
 
   # setup links to parameter
   if (is.null(expected)) {

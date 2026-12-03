@@ -1142,6 +1142,51 @@ test_that("`initialize_comp()` returns correct error messages", {
 
 # test_set_param_vector ----
 ## IO correctness ----
+test_that("parameter initialization preserves mixed types, order and identities", {
+  on.exit(FIMS::clear(), add = TRUE)
+  module <- methods::new(FIMS::Population)
+  rows <- tibble::tibble(
+    label = c("log_M", "log_init_naa", "log_M", "log_M"),
+    timing = c(1, NA, 2, 3),
+    age = NA_real_,
+    length = NA_real_,
+    value = c(-2, 100, -1, -3),
+    estimation_type = c("constant", "constant", "fixed_effects", "random_effects")
+  )
+  FIMS:::set_param_vector("log_M", module, rows, "Population")
+  target <- module$log_M
+  values <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$value, numeric(1))
+  types <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$estimation_type$get(), character(1))
+  ids <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$id, numeric(1))
+  #' @description Test that bulk initialization preserves the order of values for the selected parameter.
+  expect_equal(values(), c(-2, -1, -3))
+  #' @description Test that bulk initialization preserves mixed estimation types in parameter order.
+  expect_equal(types(), c("constant", "fixed_effects", "random_effects"))
+  original_ids <- ids()
+  vector_id <- target$get_id()
+  rows[["value"]] <- rows[["value"]] + 0.25
+  rows[["estimation_type"]][c(1, 3, 4)] <- c("random_effects", "constant", "fixed_effects")
+  FIMS:::set_param_vector("log_M", module, rows, "Population")
+  #' @description Test that updating values preserves the parameter vector identity.
+  expect_identical(target$get_id(), vector_id)
+  #' @description Test that updating values preserves every variable identity.
+  expect_identical(ids(), original_ids)
+  #' @description Test that bulk initialization updates every selected parameter value.
+  expect_equal(values(), c(-1.75, -0.75, -2.75))
+  #' @description Test that bulk initialization updates mixed estimation types in parameter order.
+  expect_equal(types(), c("random_effects", "constant", "fixed_effects"))
+  # Resizing must preserve surviving identities and reset values/types in order.
+  FIMS:::set_param_vector("log_M", module, rows[c(1, 3), ], "Population")
+  #' @description Test that initializing fewer rows resizes the parameter vector.
+  expect_equal(target$size(), 2)
+  #' @description Test that shrinking a parameter vector preserves surviving variable identities.
+  expect_identical(ids(), original_ids[1:2])
+  #' @description Test that shrinking a parameter vector preserves values in row order.
+  expect_equal(values(), c(-1.75, -0.75))
+  #' @description Test that shrinking a parameter vector preserves estimation types in row order.
+  expect_equal(types(), c("random_effects", "constant"))
+})
+
 test_that("`set_param_vector()` works with rows in any order", {
   default_report <- default_parameters |>
     initialize_fims(data = data) |>
@@ -1214,8 +1259,57 @@ test_that("`set_param_vector()` works with rows in any order", {
 })
 
 ## Edge handling ----
+test_that("parameter initialization preserves missing and legacy types", {
+  on.exit(FIMS::clear(), add = TRUE)
+  module <- methods::new(FIMS::Population)
+  rows_with_na <- tibble::tibble(
+    label = rep("log_M", 2),
+    timing = 1:2,
+    age = NA_real_,
+    length = NA_real_,
+    value = c(-1.75, -0.75),
+    estimation_type = c("random_effects", "constant")
+  )
+  FIMS:::set_param_vector("log_M", module, rows_with_na, "Population")
+  target <- module$log_M
+  values <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$value, numeric(1))
+  types <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$estimation_type$get(), character(1))
+  ids <- function() vapply(seq_len(target$size()), function(i) target$get(i - 1)$id, numeric(1))
+  original_ids <- ids()
+  rows_with_na[["estimation_type"]][1] <- NA_character_
+  FIMS:::set_param_vector("log_M", module, rows_with_na, "Population")
+  #' @description Test that a missing estimation type preserves variable identities.
+  expect_identical(ids(), original_ids)
+  #' @description Test that a missing estimation type retains the legacy NA string representation.
+  expect_equal(types(), c("NA", "constant"))
+  #' @description Test that a missing estimation type does not change parameter values.
+  expect_equal(values(), rows_with_na[["value"]])
+  rows_with_na[["estimation_type"]][1] <- "legacy_type"
+  FIMS:::set_param_vector("log_M", module, rows_with_na, "Population")
+  #' @description Test that initialization preserves unrecognized legacy estimation types.
+  expect_equal(types(), c("legacy_type", "constant"))
+})
+
 
 ## Error handling ----
+test_that("parameter initialization rejects rows for another parameter", {
+  on.exit(FIMS::clear(), add = TRUE)
+  module <- methods::new(FIMS::Population)
+  rows <- tibble::tibble(
+    label = "log_init_naa",
+    timing = NA_real_,
+    age = NA_real_,
+    length = NA_real_,
+    value = 100,
+    estimation_type = "constant"
+  )
+  #' @description Test that initialization rejects rows without values or estimation types for the requested parameter.
+  expect_error(
+    FIMS:::set_param_vector("log_M", module, rows, "Population"),
+    "Missing value or estimation_type"
+  )
+})
+
 test_that("`set_param_vector()` errors on repeated rows", {
   # Age-specific selectivity copied into every year without setting timing
   age_specific <- setup_default_Selectivity(

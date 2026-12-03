@@ -81,6 +81,58 @@ fishing_fleet_index_distribution1 <- initialize_data_distribution(
 
 
 ## IO correctness ----
+test_that("process distributions transfer scales and initialize zeros in bulk", {
+  on.exit(FIMS::clear(), add = TRUE)
+  values <- function(x) {
+    vapply(seq_len(x$size()), function(i) x$get(i - 1L)$value, numeric(1))
+  }
+  types <- function(x) {
+    vapply(seq_len(x$size()), function(i) {
+      x$get(i - 1L)$estimation_type$get()
+    }, character(1))
+  }
+  module <- methods::new(FIMS::BevertonHoltRecruitment)
+  for (par in c("log_devs", "log_r")) {
+    module$field(par)$resize(3L)
+    for (family in list(stats::gaussian(), FIMS::lognormal())) {
+      distribution <- FIMS::initialize_process_distribution(
+        module, par, family,
+        sd = list(
+          value = c(0.2, 0.5, 1),
+          estimation_type = c("fixed_effects", NA, "random_effects")
+        )
+      )
+      #' @description Test that both process families transfer annual standard deviations on the log scale for both recruitment parameterizations.
+      expect_equal(values(distribution$log_sd), log(c(0.2, 0.5, 1)))
+      #' @description Test that process initialization preserves mixed estimation types and treats missing types as constant.
+      expect_equal(
+        types(distribution$log_sd),
+        c("fixed_effects", "constant", "random_effects")
+      )
+      #' @description Test that process initialization sets every observed value to zero.
+      expect_equal(values(distribution$observed_values), numeric(3))
+      #' @description Test that process initialization sets every expected value to zero.
+      expect_equal(values(distribution$expected_values), numeric(3))
+      broadcast <- FIMS::initialize_process_distribution(
+        module, par, family,
+        sd = list(value = c(0.2, 0.5, 1), estimation_type = "constant")
+      )
+      #' @description Test that a scalar estimation type broadcasts across annual standard deviations.
+      expect_equal(types(broadcast$log_sd), rep("constant", 3))
+      scalar <- FIMS::initialize_process_distribution(
+        module, par, family,
+        sd = list(value = 0.4, estimation_type = "constant")
+      )
+      #' @description Test that process initialization preserves a scalar standard deviation on the log scale.
+      expect_equal(values(scalar$log_sd), log(0.4))
+      #' @description Test that a scalar standard deviation retains the full observed vector initialized to zero.
+      expect_equal(values(scalar$observed_values), numeric(3))
+      #' @description Test that a scalar standard deviation retains the full expected vector initialized to zero.
+      expect_equal(values(scalar$expected_values), numeric(3))
+    }
+  }
+})
+
 test_that("`initialize_process_distribution()` works with correct inputs", {
   #' @description Test that `initialize_process_distribution()` returns the correct log sd values when scalar.
   expect_equal(log(om_input$logR_sd), recruitment_distribution$log_sd[1]$value)
