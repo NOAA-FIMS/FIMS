@@ -31,6 +31,56 @@ test_that("`setup_default_Fleet()` works with correct inputs", {
 })
 
 ## Edge handling ----
+test_that("`setup_default_Fleet()` bases defaults on catch and index independently", {
+  index_data <- data_big |>
+    dplyr::filter(.data[["type"]] == "index") |>
+    dplyr::mutate(fleet = "fleet1")
+  fleet_data <- data_big |>
+    dplyr::bind_rows(index_data) |>
+    dplyr::mutate(
+      observed = dplyr::if_else(
+        .data[["type"]] == "catch" & .data[["timing"]] == 3,
+        0, .data[["observed"]]
+      )
+    )
+
+  for (data_types in list(
+    "catch", "index", c("catch", "index"), character()
+  )) {
+    frame <- fleet_data |>
+      dplyr::filter(
+        .data[["fleet"]] != "fleet1" |
+          !.data[["type"]] %in% c("catch", "index") |
+          .data[["type"]] %in% data_types
+      ) |>
+      FIMSFrame()
+    result <- setup_default_Fleet(data = frame, fleet = "fleet1")
+    catchability <- dplyr::filter(result, .data[["label"]] == "log_q")
+    mortality <- dplyr::filter(result, .data[["label"]] == "log_Fmort")
+
+    #' @description Test that q is estimated only when the fleet has an index, regardless of catch.
+    expect_equal(catchability[["value"]], 0)
+    expect_equal(
+      catchability[["estimation_type"]],
+      if ("index" %in% data_types) "fixed_effects" else "constant"
+    )
+
+    fishing_years <- "catch" %in% data_types & mortality[["timing"]] != 3
+
+    #' @description Test that F is estimated only for fleets with catch, excluding zero-catch years, regardless of index.
+    expect_equal(
+      mortality[["value"]],
+      dplyr::if_else(fishing_years, -3, -200)
+    )
+    expect_equal(
+      mortality[["estimation_type"]],
+      dplyr::if_else(fishing_years, "fixed_effects", "constant")
+    )
+  }
+
+  clear()
+})
+
 test_that("`setup_default_Fleet()` works with edge cases", {
   result <- setup_default_Fleet(data = data, fleet = fleet)
 
