@@ -666,7 +666,7 @@ class AgeSpecificSelectivityInterface : public SelectivityInterfaceBase {
   virtual uint32_t get_id() { return this->id; }
 
   /**
-   * @brief Evaluate selectivity using fims_math::inv_logit.
+   * @brief Evaluate selectivity using fims_math::inv_logit().
    * @param x The independent variable in the logistic function (e.g., age or
    * size in selectivity).
    */
