@@ -102,7 +102,8 @@ methods::setMethod(
 
 #' @return
 #' [get_fleets()] returns a vector of strings containing the fleet names in the
-#' order in which they first appear in the input data.
+#' order in which they are sorted in the `data` slot (alphabetical order, with
+#' capital letters before lowercase letters).
 #' @export
 #' @rdname get_FIMSFrame
 #' @keywords FIMSFrame
@@ -2143,7 +2144,7 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' information will be provided for that next age. Once the year is complete
 #' for a given fleet then the next year will begin.
 #'
-#' Sorting does not change the order of the `fleets` slot (see [get_fleets()]).
+#' The `fleets` slot is ordered to match the sorted `data` slot (see [get_fleets()]).
 #'
 #' @rdname FIMSFrame
 #'
@@ -2202,10 +2203,6 @@ FIMSFrame <- function(data) {
   validate_catch_and_index_units(data)
   validate_uncertainty(data)
   validate_lognormal_observations(data)
-
-  # Get the fleets represented in the data
-  fleets <- unique(na.omit(data[["fleet"]]))
-  n_fleets <- length(fleets)
 
   if ("age" %in% colnames(data)) {
     if (all(is.na(data[["age"]]))) {
@@ -2414,6 +2411,9 @@ FIMSFrame <- function(data) {
     by = colnames(missing_data)
   ) |>
     dplyr::arrange(!!!rlang::parse_exprs(sort_order))
+
+  # Get the fleets represented in the sorted data
+  fleets <- unique(na.omit(complete_data[["fleet"]]))
 
   # Fill the empty data frames with data extracted from the data file
   methods::new("FIMSFrame",

@@ -101,7 +101,7 @@ together for a given age. After that age, another entire set of length
 information will be provided for that next age. Once the year is complete
 for a given fleet then the next year will begin.
 
-Sorting does not change the order of the \code{fleets} slot (see \code{\link[=get_fleets]{get_fleets()}}).
+The \code{fleets} slot is ordered to match the sorted \code{data} slot (see \code{\link[=get_fleets]{get_fleets()}}).
 }
 
 }

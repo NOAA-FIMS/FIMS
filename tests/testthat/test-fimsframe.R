@@ -420,6 +420,40 @@ test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   ))
 })
 
+test_that("`FIMSFrame()` orders the fleets slot to match the sorted data", {
+  unsorted_data <- data_big |>
+    dplyr::mutate(
+      fleet = dplyr::case_when(
+        fleet == "fleet1" ~ "survey1",
+        fleet == "survey1" ~ "fleet1",
+        TRUE ~ fleet
+      )
+    ) |>
+    dplyr::bind_rows(
+      data_big |>
+        dplyr::filter(fleet == "fleet1") |>
+        dplyr::mutate(fleet = "Fleet2")
+    )
+  # Ensure input order is not already sorted (survey1 before fleet1 before Fleet2)
+  unsorted_data <- dplyr::bind_rows(
+    dplyr::filter(unsorted_data, fleet == "survey1"),
+    dplyr::filter(unsorted_data, fleet == "fleet1"),
+    dplyr::filter(unsorted_data, fleet == "Fleet2"),
+    dplyr::filter(unsorted_data, is.na(fleet))
+  )
+
+  reordered_frame <- FIMSFrame(unsorted_data)
+  #' @description Test that `get_fleets()` matches the sorted order of `data` with capital letters first.
+  expect_equal(
+    get_fleets(reordered_frame),
+    c("Fleet2", "fleet1", "survey1")
+  )
+  expect_equal(
+    get_fleets(reordered_frame),
+    unique(stats::na.omit(get_data(reordered_frame)[["fleet"]]))
+  )
+})
+
 ## Error handling ----
 test_that("`FIMSFrame()` warns about weight-at-age rows for a fleet", {
   legacy_data <- dplyr::mutate(
