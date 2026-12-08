@@ -132,6 +132,8 @@ one or more years of data from the end of the time series. This helps assess
 whether the model estimates are stable and whether there is a consistent
 pattern of revision as new data are added. The function runs models in
 parallel for computational efficiency.</p>
+<p>Each peel removes all data after its last year, including catch, and ends
+in that year. See <code><a href="run_modified_data_fims.html">run_modified_data_fims()</a></code> for what is kept.</p>
 <p>The first element of <code>years_to_remove</code> should typically be 0 to represent
 the reference model with no data removed. This allows for direct comparison
 of retrospective peels to the base model.</p>

@@ -41,7 +41,7 @@ base_model <- parameters |>
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 23.55101 seconds
+#> ℹ Total run time was 21.91361 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
 #> ℹ Maximum gradient= 0.00048
 #> ℹ Negative log likelihood (NLL):
@@ -157,7 +157,9 @@ statistic is calculated as:
 where $`n`$ is the number of retrospective peels, $`x_{p, y}`$ is the
 estimated value (e.g., spawning biomass, fishing mortality, etc.) from
 peel $`p`$ at its terminal year $`y`$, and $`x_{base,y}`$ is the value
-from the reference model, $`base`$, at that same year $`y`$.
+from the reference model, $`base`$, at that same year $`y`$. The
+terminal year of a peel is its last model year, which is the last year
+of catch, index, and composition data it keeps.
 
 Some things to note about
 [`run_fims_retrospective()`](https://NOAA-FIMS.github.io/FIMS/reference/run_fims_retrospective.md)
@@ -190,7 +192,7 @@ retro_fit <- run_fims_retrospective(
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 23.64477 seconds
+#> ℹ Total run time was 22.103 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
 #> ℹ Maximum gradient= 0.00048
 #> ℹ Negative log likelihood (NLL):
@@ -201,34 +203,34 @@ retro_fit <- run_fims_retrospective(
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00833 to 0.00025 after 3 steps.
+#> ℹ Maximum gradient went from 0.00302 to 0.00022 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 22.42787 seconds
-#> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00025
+#> ℹ Total run time was 20.97032 seconds
+#> ℹ Number of parameters: fixed_effects=48, random_effects=28, and total=76
+#> ℹ Maximum gradient= 0.00022
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3132.00827
-#> • Total NLL= 3066.98892
-#> ℹ Terminal SB= 1654.1506
+#> • Marginal NLL= 3127.77159
+#> • Total NLL= 3063.70017
+#> ℹ Terminal SB= 1715.34682
 #> ℹ running model with 2 years of data removed
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00221 to 0.00028 after 3 steps.
+#> ℹ Maximum gradient went from 0.00339 to 0.00023 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 23.70602 seconds
-#> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00028
+#> ℹ Total run time was 19.35648 seconds
+#> ℹ Number of parameters: fixed_effects=47, random_effects=27, and total=74
+#> ℹ Maximum gradient= 0.00023
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3036.85438
-#> • Total NLL= 2973.27388
-#> ℹ Terminal SB= 1500.15865
+#> • Marginal NLL= 3028.54776
+#> • Total NLL= 2967.14309
+#> ℹ Terminal SB= 1601.44475
 ```
 
 ### Mohn’s Rho
@@ -270,7 +272,9 @@ print(fig_retrospective_sb)
 years.](fims-diagnostics_files/figure-html/plot-spawning-biomass-1.png)
 
 We can compare the spawning biomass estimates from the reference model
-and each peel for the last six years.
+and each peel for the last six years. Each peel removes all of the data
+after its last year, including catch, so it has fewer years than the
+reference model. Its column is `NA` in the last rows of the table.
 
 ``` r
 
@@ -286,12 +290,12 @@ retro_fit[["estimates"]] |>
 #> # A tibble: 6 × 5
 #>   label             year reference `retro-1` `retro-2`
 #>   <chr>            <int>     <dbl>     <dbl>     <dbl>
-#> 1 spawning_biomass    26     1979.     1916.     1947.
-#> 2 spawning_biomass    27     1895.     1817.     1856.
-#> 3 spawning_biomass    28     1849.     1754.     1801.
-#> 4 spawning_biomass    29     1724.     1618.     1640.
-#> 5 spawning_biomass    30     1827.     1727.     1678.
-#> 6 spawning_biomass    31     1729.     1654.     1500.
+#> 1 spawning_biomass    26     1979.     1912.     1926.
+#> 2 spawning_biomass    27     1895.     1811.     1830.
+#> 3 spawning_biomass    28     1849.     1747.     1769.
+#> 4 spawning_biomass    29     1724.     1608.     1601.
+#> 5 spawning_biomass    30     1827.     1715.       NA 
+#> 6 spawning_biomass    31     1729.       NA        NA
 ```
 
 ### Clean up

@@ -9,7 +9,12 @@ The formula for Mohn's rho is:
 $$\rho = \frac{1}{n} \sum_{i=1}^{n} \frac{x_{peel,i} - x_{base,i}}{x_{base,i}}$$
 where n is the number of retrospective peels, \(x_{peel,i}\) is the
 estimated value from peel i at its terminal year, and \(x_{base,i}\) is
-the value from the base model at that same year."><meta property="og:description" content="Calculates Mohn's rho, a diagnostic statistic that summarizes the bias in
+the value from the base model at that same year.
+The terminal year of a peel is its last model year, which is the last year
+of log_Fmort. Some quantities, such as spawning_biomass and
+expected_recruitment, also have a value for the start of the year after,
+which is not used. For recruitment, that value is the mean of the
+stock-recruitment relationship, with no recruitment deviation."><meta property="og:description" content="Calculates Mohn's rho, a diagnostic statistic that summarizes the bias in
 retrospective analysis. The statistic measures the average relative difference
 between estimates from retrospective peels and the reference model at the
 corresponding terminal year of each peel. A value close to zero suggests
@@ -19,7 +24,12 @@ The formula for Mohn's rho is:
 $$\rho = \frac{1}{n} \sum_{i=1}^{n} \frac{x_{peel,i} - x_{base,i}}{x_{base,i}}$$
 where n is the number of retrospective peels, \(x_{peel,i}\) is the
 estimated value from peel i at its terminal year, and \(x_{base,i}\) is
-the value from the base model at that same year."><meta property="og:image" content="https://NOAA-FIMS.github.io/FIMS/logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&amp;display=swap" rel="stylesheet"></head><body>
+the value from the base model at that same year.
+The terminal year of a peel is its last model year, which is the last year
+of log_Fmort. Some quantities, such as spawning_biomass and
+expected_recruitment, also have a value for the start of the year after,
+which is not used. For recruitment, that value is the mean of the
+stock-recruitment relationship, with no recruitment deviation."><meta property="og:image" content="https://NOAA-FIMS.github.io/FIMS/logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&amp;display=swap" rel="stylesheet"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -95,6 +105,11 @@ $$\rho = \frac{1}{n} \sum_{i=1}^{n} \frac{x_{peel,i} - x_{base,i}}{x_{base,i}}$$
 where n is the number of retrospective peels, \(x_{peel,i}\) is the
 estimated value from peel i at its terminal year, and \(x_{base,i}\) is
 the value from the base model at that same year.</p>
+<p>The terminal year of a peel is its last model year, which is the last year
+of <code>log_Fmort</code>. Some quantities, such as <code>spawning_biomass</code> and
+<code>expected_recruitment</code>, also have a value for the start of the year after,
+which is not used. For recruitment, that value is the mean of the
+stock-recruitment relationship, with no recruitment deviation.</p>
     </div>
 
     <div class="section level2">
@@ -109,7 +124,7 @@ the value from the base model at that same year.</p>
 <dl><dt id="arg-retro-fit">retro_fit<a class="anchor" aria-label="anchor" href="#arg-retro-fit"></a></dt>
 <dd><p>List returned by the <code><a href="run_fims_retrospective.html">run_fims_retrospective()</a></code> function
 containing <code>years_to_remove</code> (vector of years peeled) and <code>estimates</code>
-(data frame with retrospective results)</p></dd>
+(data frame with retrospective results, including the <code>log_Fmort</code> rows)</p></dd>
 
 
 <dt id="arg-quantity">quantity<a class="anchor" aria-label="anchor" href="#arg-quantity"></a></dt>

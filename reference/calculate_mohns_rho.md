@@ -13,6 +13,12 @@ of retrospective peels, \\x\_{peel,i}\\ is the estimated value from peel
 i at its terminal year, and \\x\_{base,i}\\ is the value from the base
 model at that same year.
 
+The terminal year of a peel is its last model year, which is the last
+year of `log_Fmort`. Some quantities, such as `spawning_biomass` and
+`expected_recruitment`, also have a value for the start of the year
+after, which is not used. For recruitment, that value is the mean of the
+stock-recruitment relationship, with no recruitment deviation.
+
 ## Usage
 
 ``` r
@@ -26,7 +32,8 @@ calculate_mohns_rho(retro_fit, quantity)
   List returned by the
   [`run_fims_retrospective()`](https://NOAA-FIMS.github.io/FIMS/reference/run_fims_retrospective.md)
   function containing `years_to_remove` (vector of years peeled) and
-  `estimates` (data frame with retrospective results)
+  `estimates` (data frame with retrospective results, including the
+  `log_Fmort` rows)
 
 - quantity:
 

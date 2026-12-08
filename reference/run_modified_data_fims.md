@@ -3,6 +3,13 @@
 Function to remove a given number of years of data and run FIMS model.
 This function is called by run_fims_retrospective()
 
+The new end year is the end year of `data`, from
+[`get_end_year()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFrame.md),
+minus `years_to_remove`. All data after the new end year, including
+catch, are removed. Weight at age for the year after the new end year is
+kept, because biomass is also calculated at the start of that year. A
+data stream that started after the new end year is removed.
+
 ## Usage
 
 ``` r
@@ -21,7 +28,9 @@ run_modified_data_fims(years_to_remove = 0, data, parameters)
 
 - parameters:
 
-  input parameters used in base FIMS model
+  input parameters used in base FIMS model. Rows with a `timing` after
+  the new end year, such as `log_Fmort`, `log_devs`, and `log_M`, are
+  removed.
 
 ## Value
 
