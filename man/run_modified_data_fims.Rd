@@ -11,7 +11,9 @@ run_modified_data_fims(years_to_remove = 0, data, parameters)
 
 \item{data}{full dataset used in base model run}
 
-\item{parameters}{input parameters used in base FIMS model}
+\item{parameters}{input parameters used in base FIMS model. Rows with a
+\code{timing} after the new end year, such as \code{log_Fmort}, \code{log_devs}, and
+\code{log_M}, are removed.}
 }
 \value{
 FIMS model fitted with years of data removed
@@ -19,6 +21,12 @@ FIMS model fitted with years of data removed
 \description{
 Function to remove a given number of years of data and run FIMS model.
 This function is called by run_fims_retrospective()
+
+The new end year is the end year of \code{data}, from \code{\link[=get_end_year]{get_end_year()}}, minus
+\code{years_to_remove}. All data after the new end year, including catch, are
+removed. Weight at age for the year after the new end year is kept, because
+biomass is also calculated at the start of that year. A data stream that
+started after the new end year is removed.
 }
 \examples{
 \dontrun{
