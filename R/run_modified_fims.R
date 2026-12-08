@@ -106,16 +106,15 @@ run_modified_pars_fims <- function(
 #' Function to remove a given number of years of data and run FIMS model.
 #' This function is called by run_fims_retrospective()
 #'
-#' Data after the last year kept, including catch, are removed, so the model
-#' ends in that year. Weight at age for the next year is kept, because biomass
-#' is also calculated at the start of that year. A data type of a fleet with
-#' no observations left, e.g., age compositions that started after the last
-#' year, is removed.
+#' The new end year is [get_end_year()] of `data` minus `years_to_remove`. All
+#' data after it, including catch, are removed. Weight at age for the year after
+#' it is kept, because biomass is also calculated at the start of that year. A
+#' data stream that started after the new end year is removed.
 #'
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
 #' @param parameters input parameters used in base FIMS model. Rows with a
-#'   `timing` after the last year kept, e.g., `log_Fmort`, `log_devs`, and
+#'   `timing` after the new end year, such as `log_Fmort`, `log_devs`, and
 #'   `log_M`, are removed.
 #' @return FIMS model fitted with years of data removed
 #' @export
