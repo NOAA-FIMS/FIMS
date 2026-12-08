@@ -3,8 +3,9 @@
 Status: experimental reusable modules and validated compatibility adapters,
 2026-12-08. This directory can be sourced
 without loading the FIMS DLL. It does not change the current FIMS API or backend.
-The prototype requires RTMB; derivative checks were run with RTMB 1.7. Package
-integration and minimum supported RTMB version remain to be decided.
+The prototype requires RTMB; all nine standalone suites, including derivative
+checks, passed with RTMB 1.7, 1.8, 1.9 and 2.0 in the configurations below.
+Package integration and minimum supported RTMB version remain to be decided.
 
 ## Shared module interface
 
@@ -44,8 +45,18 @@ minimum supported versions. CI installs only standalone dependencies and uses
 the checked-in fixtures without loading FIMS, running SS, or refreshing references.
 The baseline passed all nine suites on Ubuntu in
 [the initial hosted run](https://github.com/NOAA-FIMS/FIMS/actions/runs/48094037257),
-in addition to local macOS validation. The workflow also tests RTMB 1.8 and 1.9
-with TMB 1.9.20, and RTMB 2.0 with TMB 1.9.25. RTMB 2.0 did not compile against
+in addition to local macOS validation. All four configurations passed all nine
+suites in [the compatibility run](https://github.com/NOAA-FIMS/FIMS/actions/runs/48094735450)
+at commit `ac2dca5a` on 2026-12-08, without changing code, fixtures or tolerances:
+
+| R | Platform | RTMB | TMB | Result |
+| --- | --- | --- | --- | --- |
+| 4.4.3 | Ubuntu | 1.7 | 1.9.20 | All nine suites passed |
+| 4.4.3 | Ubuntu | 1.8 | 1.9.20 | All nine suites passed |
+| 4.4.3 | Ubuntu | 1.9 | 1.9.20 | All nine suites passed |
+| 4.4.3 | Ubuntu | 2.0 | 1.9.25 | All nine suites passed |
+
+RTMB 2.0 did not compile against
 TMB 1.9.20 locally because the older headers lack the `combinom_calc_logZ` and
 `combinom_calc_logitp` functions. These are explicit tested pairs, not a claim
 that every intervening TMB version works. The prototype remains outside the
