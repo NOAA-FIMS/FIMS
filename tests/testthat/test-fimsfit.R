@@ -11,16 +11,19 @@
 ## Setup ----
 fit_big_optimized <- FIMS::fit_big_optimized
 fit_big_unoptimized <- FIMS:::fit_big_unoptimized
-if (!file.exists(testthat::test_path("fixtures", "fit_age_length_comp.RDS"))) {
+fixture_files <- testthat::test_path(
+  "fixtures",
+  c("fit_age_length_comp.RDS", "fit_age_length_comp_newton.RDS")
+)
+if (!all(file.exists(fixture_files))) {
   suppressWarnings(
     suppressMessages(
       prepare_test_data()
     )
   )
 }
-fit_age_length_comp <- readRDS(
-  testthat::test_path("fixtures", "fit_age_length_comp.RDS")
-)
+fit_age_length_comp <- readRDS(fixture_files[1])
+fit_age_length_comp_newton <- readRDS(fixture_files[2])
 # The first 5 years of data_big keep the covariance matrix small; weight at
 # age needs 1 more year than the other data
 yearly_types <- c("catch", "index", "age_comp", "length_comp")
@@ -127,6 +130,13 @@ test_that("`fit_fims()` keeps only Newton steps that reduce the gradient", {
   )
   clear()
 
+  # Steps after the first are kept only if they lower the gradient again, so 3
+  # steps can end no higher than 1.
+  fit_3_steps <- fit_5_years(number_of_newton_steps = 3)
+  #' @description Test that 3 Newton steps give a maximum gradient no larger than 1 Newton step.
+  expect_lte(get_max_gradient(fit_3_steps), newton_max_gradient)
+  clear()
+
   # A negated Hessian points the step away from the minimum. The maximum
   # gradient doubles, so the step is not kept. Mocking is the only way to force
   # a rejected step on every platform.
@@ -161,6 +171,34 @@ test_that("`fit_fims()` keeps only Newton steps that reduce the gradient", {
     expected = no_newton_best_parameters
   )
   clear()
+})
+
+test_that("`fit_fims()` with 1 Newton step keeps the estimates of the fixture fit", {
+  #' @description Test that 1 Newton step lowers the maximum gradient of the age and length composition fit.
+  expect_lt(
+    object = get_max_gradient(fit_age_length_comp_newton),
+    expected = get_max_gradient(fit_age_length_comp)
+  )
+  # nlminb() stops near the minimum, so a Newton step should move the estimates
+  # and their standard errors very little.
+  estimates <- get_estimates(fit_age_length_comp)
+  newton_estimates <- get_estimates(fit_age_length_comp_newton)
+  #' @description Test that 1 Newton step changes the estimates by less than 1e-4 relative.
+  expect_equal(
+    object = newton_estimates[["estimated"]],
+    expected = estimates[["estimated"]],
+    tolerance = 1e-4
+  )
+  #' @description Test that 1 Newton step changes the standard errors by less than 1e-4 relative.
+  expect_equal(
+    object = newton_estimates[["uncertainty"]],
+    expected = estimates[["uncertainty"]],
+    tolerance = 1e-4
+  )
+  #' @description Test that every convergence check is OK after 1 Newton step.
+  expect_true(
+    all(get_convergence(fit_age_length_comp_newton)[["severity"]] == "OK")
+  )
 })
 
 test_that("`get_convergence()` works with correct inputs", {
