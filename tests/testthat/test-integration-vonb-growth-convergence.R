@@ -848,6 +848,29 @@ test_that("von bertalanffy includes requested derived age-to-length conversion i
       FIMS::get_n_ages(ctx$data) *
       fleet$n_lengths$get()
   )
+  expected_tensor <- array(
+    report[["age_to_length_conversion_derived"]][[1]],
+    dim = c(
+      fleet$n_lengths$get(),
+      FIMS::get_n_ages(ctx$data),
+      FIMS::get_n_years(ctx$data)
+    )
+  )
+
+  tensor_coordinates <- estimates |>
+    dplyr::select(
+      .data[["length_i"]],
+      .data[["age_i"]],
+      .data[["year_i"]]
+    ) |>
+    as.matrix()
+
+  #' @description Test that tidy coordinates identify the correct tensor probabilities.
+  expect_equal(
+    estimates[["estimated"]],
+    expected_tensor[tensor_coordinates],
+    tolerance = 1e-8
+  )
 })
 
 test_that("von bertalanffy uses fleet length-comp bins when fixed fleet age-to-length conversion rows are absent", {
