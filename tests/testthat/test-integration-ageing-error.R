@@ -57,18 +57,19 @@ proportion_at_true_age <- function(report, fleet) {
 }
 
 # Each run is a full model build, so the runs are shared by the tests below.
-# Ageing error is data, so it does not change the default parameters.
-default_parameters <- setup_default_parameters(data = data_4_model)
-base_report <- run_deterministic(default_parameters, data_4_model)
+# Ageing error is data, so every run uses the same parameters. The base run is
+# not read from fit_big_unoptimized, because the tests compare to it exactly
+# and a saved fit can differ from a new run in the last digits.
+base_report <- run_deterministic(FIMS::parameters_big, data_4_model)
 blurred_report <- run_deterministic(
-  default_parameters,
+  FIMS::parameters_big,
   FIMSFrame(dplyr::bind_rows(data_big, ageing_error_rows()))
 )
 # fleet1 has its own identity matrix, which takes precedence over the
 # fleet = NA rows for every year. survey1 uses the default except in 1 year.
 changed_year <- 10
 mixed_report <- run_deterministic(
-  default_parameters,
+  FIMS::parameters_big,
   FIMSFrame(dplyr::bind_rows(
     data_big,
     ageing_error_rows(),
