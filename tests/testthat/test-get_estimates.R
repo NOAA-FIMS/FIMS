@@ -120,6 +120,84 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   clear()
 })
 
+test_that("`get_estimates()` output dimensions follow the `log_M` input size", {
+  data_4_model <- FIMSFrame(data_big)
+  n_years <- get_n_years(data_4_model)
+  n_ages <- get_n_ages(data_4_model)
+  default_parameters <- setup_default_parameters(data = data_4_model)
+
+  full_estimates <- default_parameters |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates()
+  clear()
+
+  # Replace the year- and age-specific default log_M rows with a single row,
+  # which uses one natural mortality for every year and age
+  scalar_log_M <- default_parameters |>
+    dplyr::filter(.data$module_name == "Population", .data$label == "log_M") |>
+    dplyr::slice(1) |>
+    dplyr::mutate(timing = NA_real_, age = NA_real_)
+  scalar_estimates <- default_parameters |>
+    dplyr::filter(
+      !(.data$module_name == "Population" & .data$label == "log_M") |
+        is.na(.data$label)
+    ) |>
+    dplyr::bind_rows(scalar_log_M) |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates()
+  clear()
+
+  #' @description Test that `get_estimates()` returns n_years * n_ages log_M rows for a full-dimension log_M input.
+  expect_equal(
+    object = sum(full_estimates[["label"]] == "log_M", na.rm = TRUE),
+    expected = n_years * n_ages
+  )
+  #' @description Test that `get_estimates()` returns n_years * n_ages mortality_M rows for a full-dimension log_M input.
+  expect_equal(
+    object = sum(full_estimates[["label"]] == "mortality_M", na.rm = TRUE),
+    expected = n_years * n_ages
+  )
+  #' @description Test that `get_estimates()` returns one log_M row for a scalar log_M input.
+  expect_equal(
+    object = sum(scalar_estimates[["label"]] == "log_M", na.rm = TRUE),
+    expected = 1
+  )
+  #' @description Test that `get_estimates()` returns one mortality_M row for a scalar log_M input.
+  expect_equal(
+    object = sum(scalar_estimates[["label"]] == "mortality_M", na.rm = TRUE),
+    expected = 1
+  )
+  #' @description Test that the scalar mortality_M is the natural mortality given by the scalar log_M input.
+  expect_equal(
+    object = scalar_estimates |>
+      dplyr::filter(.data$label == "mortality_M") |>
+      dplyr::pull(.data$estimated),
+    expected = exp(scalar_log_M[["value"]])
+  )
+  pull_estimated <- function(estimates, pull_label) {
+    estimates |>
+      dplyr::filter(.data$label == pull_label) |>
+      dplyr::pull(.data$estimated)
+  }
+  #' @description Test that a scalar log_M gives the same biomass as the equivalent full-dimension log_M.
+  expect_equal(
+    object = pull_estimated(scalar_estimates, "biomass"),
+    expected = pull_estimated(full_estimates, "biomass")
+  )
+  #' @description Test that a scalar log_M gives the same numbers at age as the equivalent full-dimension log_M.
+  expect_equal(
+    object = pull_estimated(scalar_estimates, "numbers_at_age"),
+    expected = pull_estimated(full_estimates, "numbers_at_age")
+  )
+  #' @description Test that a scalar log_M gives the same unfished spawning biomass as the equivalent full-dimension log_M.
+  expect_equal(
+    object = pull_estimated(scalar_estimates, "unfished_spawning_biomass"),
+    expected = pull_estimated(full_estimates, "unfished_spawning_biomass")
+  )
+})
+
 ## Edge handling ----
 test_that("`get_estimates()` keeps fleet names with spaces and quotes", {
   fleet_names <- c(fleet1 = "fleet one", survey1 = 'survey "A"')
