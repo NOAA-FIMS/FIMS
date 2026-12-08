@@ -116,6 +116,56 @@ cli::test_that_cli("run_fims_likelihood() shows warning when min and max don't s
   )
 })
 
+test_that("run_fims_likelihood() sets 1 future plan for n_cores", {
+  # Record the future::plan() calls from FIMS without setting them, so the
+  # profile runs in this R session, where the run_modified_pars_fims() mock
+  # stops it. Calls from future itself are passed on.
+  plan_calls <- character()
+  set_plan <- future::plan
+  local_mocked_bindings(
+    plan = function(strategy = NULL, ...) {
+      if (identical(topenv(parent.frame()), asNamespace("FIMS"))) {
+        plan_calls <<- c(plan_calls, class(strategy)[1])
+        return(invisible(NULL))
+      }
+      set_plan(strategy, ..., substitute = FALSE)
+    },
+    .package = "future"
+  )
+  local_mocked_bindings(
+    run_modified_pars_fims = function(...) cli::cli_abort("Stop the profile.")
+  )
+  run_with_cores <- function(n_cores) {
+    plan_calls <<- character()
+    expect_error(
+      run_fims_likelihood(
+        model = base_model,
+        parameters = parameters,
+        data = data_big,
+        n_cores = n_cores
+      ),
+      regexp = "Stop the profile"
+    )
+    plan_calls
+  }
+  #' @description Test that run_fims_likelihood() sets only future::sequential when n_cores = 1 and resets it on exit.
+  expect_equal(
+    object = run_with_cores(1),
+    expected = c("sequential", "sequential")
+  )
+  # future::multicore runs sequentially on Windows.
+  parallel_plan <- if (Sys.info()[["sysname"]] == "Windows") {
+    "multisession"
+  } else {
+    "multicore"
+  }
+  #' @description Test that run_fims_likelihood() sets only the parallel plan for the operating system when n_cores = 2 and resets it on exit.
+  expect_equal(
+    object = run_with_cores(2),
+    expected = c(parallel_plan, "sequential")
+  )
+})
+
 
 ## Error handling ----
 test_that("run_fims_likelihood() returns correct error messages", {

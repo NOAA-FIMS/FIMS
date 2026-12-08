@@ -236,11 +236,15 @@ run_fims_likelihood <- function(
     }
     n_cores_to_use <- as.integer(n_cores)
   }
-  dplyr::case_when(
-    n_cores_to_use == 1 ~ future::plan(future::sequential),
-    n_cores_to_use > 1 & Sys.info()["sysname"] == "Windows" ~ future::plan(future::multisession, workers = n_cores_to_use),
-    n_cores_to_use > 1 & Sys.info()["sysname"] != "Windows" ~ future::plan(future::multicore, workers = n_cores_to_use)
-  )
+  # Not dplyr::case_when(), which evaluates every right-hand side and so
+  # would call all 3 future::plan() lines.
+  if (n_cores_to_use == 1) {
+    future::plan(future::sequential)
+  } else if (Sys.info()[["sysname"]] == "Windows") {
+    future::plan(future::multisession, workers = n_cores_to_use)
+  } else {
+    future::plan(future::multicore, workers = n_cores_to_use)
+  }
 
   if (n_cores_to_use == 1) {
     cli::cli_alert_info("...Running sequentially on a single core")
