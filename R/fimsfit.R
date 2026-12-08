@@ -750,20 +750,7 @@ fit_fims <- function(input,
                      ),
                      filename = NULL,
                      getReportCovariance = FALSE) {
-  if (
-    !is.numeric(number_of_newton_steps) ||
-      length(number_of_newton_steps) != 1 ||
-      !is.finite(number_of_newton_steps) ||
-      number_of_newton_steps < 0 ||
-      number_of_newton_steps %% 1 != 0
-  ) {
-    cli::cli_abort(c(
-      "x" = "{.arg number_of_newton_steps} is {.val {number_of_newton_steps}}.",
-      "i" = "{.arg number_of_newton_steps} must be a single non-negative
-      integer, e.g.,
-      {.code number_of_newton_steps = 0}."
-    ))
-  }
+  rlang::check_number_whole(number_of_newton_steps, min = 0)
   if (number_of_loops < 0) {
     cli::cli_abort("number_of_loops ({.par {number_of_loops}}) must be >= 0.")
   }

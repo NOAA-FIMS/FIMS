@@ -215,27 +215,27 @@ test_that("`fit_fims()` errors when `number_of_newton_steps` is invalid", {
   #' @description Test that `fit_fims()` rejects a negative `number_of_newton_steps`.
   expect_error(
     fit_fims(input = NULL, number_of_newton_steps = -1),
-    regexp = "number_of_newton_steps.*single non-negative integer"
+    regexp = "number_of_newton_steps.*larger than or equal to 0"
   )
   #' @description Test that `fit_fims()` rejects a non-integer `number_of_newton_steps`.
   expect_error(
     fit_fims(input = NULL, number_of_newton_steps = 1.5),
-    regexp = "number_of_newton_steps.*single non-negative integer"
+    regexp = "number_of_newton_steps.*must be a whole number"
   )
   #' @description Test that `fit_fims()` rejects a non-finite `number_of_newton_steps`.
   expect_error(
     fit_fims(input = NULL, number_of_newton_steps = Inf),
-    regexp = "number_of_newton_steps.*single non-negative integer"
+    regexp = "number_of_newton_steps.*must be a whole number"
   )
   #' @description Test that `fit_fims()` rejects more than 1 value of `number_of_newton_steps`.
   expect_error(
     fit_fims(input = NULL, number_of_newton_steps = c(1, 2)),
-    regexp = "number_of_newton_steps.*single non-negative integer"
+    regexp = "number_of_newton_steps.*must be a whole number"
   )
   #' @description Test that `fit_fims()` rejects a character `number_of_newton_steps`.
   expect_error(
     fit_fims(input = NULL, number_of_newton_steps = "1"),
-    regexp = "number_of_newton_steps.*single non-negative integer"
+    regexp = "number_of_newton_steps.*must be a whole number"
   )
 })
 
