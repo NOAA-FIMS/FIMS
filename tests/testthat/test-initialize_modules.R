@@ -1328,6 +1328,26 @@ test_that("`set_param_vector()` errors on repeated rows", {
   clear()
 })
 
+test_that("`initialize_fims()` errors when `log_M` has an invalid size", {
+  on.exit(FIMS::clear(), add = TRUE)
+  # Two log_M rows are neither a single scalar nor a full n_years * n_ages
+  # vector
+  two_row_log_M <- default_parameters |>
+    dplyr::filter(.data$module_name == "Population", .data$label == "log_M") |>
+    dplyr::slice(1:2)
+  parameters <- default_parameters |>
+    dplyr::filter(
+      !(.data$module_name == "Population" & .data$label == "log_M") |
+        is.na(.data$label)
+    ) |>
+    dplyr::bind_rows(two_row_log_M)
+  #' @description Test that `initialize_fims()` errors when log_M is neither a scalar nor of length n_years * n_ages.
+  expect_error(
+    initialize_fims(parameters = parameters, data = data),
+    regexp = "Population log_M size mismatch"
+  )
+})
+
 test_that("`set_param_vector()` returns correct error messages", {
   #' @description Test that `set_param_vector()` requires the field argument.
   expect_error(
