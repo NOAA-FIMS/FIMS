@@ -239,12 +239,12 @@ An automated workflow
 ([pr-format.yml](https://github.com/NOAA-FIMS/FIMS/blob/main/.github/workflows/pr-format.yml))
 runs when you open or update a Pull Request. This workflow checks both
 C++ and R code formatting. If you are contributing from the main
-repository, the workflow will automatically create a Pull Request with
-formatting changes that need to be merged into your feature branch. If
-you are contributing from a fork, you will need to run the workflow
-yourself (see [Standard contributor
-checks](#standard-contributor-checks)) because the automated workflow
-cannot push changes to forks.
+repository, the workflow will automatically commit any formatting
+changes to your feature branch. Fetch these changes and rebase your
+branch before pushing further commits. If you are contributing from a
+fork, you will need to format your code yourself (see [Standard
+contributor checks](#standard-contributor-checks)) because the automated
+workflow cannot push changes to forks.
 
 ### Reviewing Pull Requests
 

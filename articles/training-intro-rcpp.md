@@ -64,7 +64,7 @@ add
 ```
 
     ## function (x, y, z) 
-    ## .Call(<pointer: 0x716ea5d5e4b0>, x, y, z)
+    ## .Call(<pointer: 0x73dd58b504b0>, x, y, z)
 
 ``` r
 
@@ -193,9 +193,9 @@ microbenchmark(
 ```
 
     ## Unit: microseconds
-    ##      expr     min       lq     mean  median       uq      max neval
-    ##   mean(x) 265.916 266.3570 269.1523 266.848 272.7715  316.902   100
-    ##  meanC(x)  44.426  44.6415 113.1866  44.767  44.8570 6858.979   100
+    ##      expr     min      lq     mean   median      uq       max neval
+    ##   mean(x) 421.567 431.867 437.2753 435.8685 441.425   517.416   100
+    ##  meanC(x)  93.996  94.166 201.0396  94.4320  94.667 10640.263   100
 
 ### C++ in FIMS
 
