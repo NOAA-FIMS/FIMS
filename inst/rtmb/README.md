@@ -3,7 +3,7 @@
 Status: experimental reusable modules and validated compatibility adapters,
 2026-12-08. This directory can be sourced
 without loading the FIMS DLL. It does not change the current FIMS API or backend.
-The prototype requires RTMB; all nine standalone suites, including derivative
+The prototype requires RTMB; the original nine standalone suites, including derivative
 checks, passed with RTMB 1.7, 1.8, 1.9 and 2.0 in the configurations below.
 An experimental package loader now requires optional RTMB >= 1.7. This is the
 lowest validated release; earlier releases have not been tested.
@@ -48,6 +48,7 @@ Rscript inst/rtmb/example-population.R
 Rscript inst/rtmb/check-population.R
 Rscript inst/rtmb/example-assessment.R
 Rscript inst/rtmb/check-assessment.R
+Rscript inst/rtmb/check-age-composition.R
 Rscript inst/rtmb/check-fims-parity.R
 Rscript inst/rtmb/check-ss-parity.R
 Rscript inst/rtmb/check-ss-trajectory.R
@@ -55,7 +56,7 @@ Rscript inst/rtmb/check-catch-solver.R
 Rscript inst/rtmb/check-ss-hybrid.R
 ```
 
-The dedicated `.github/workflows/check-rtmb.yml` workflow runs all nine checks
+The dedicated `.github/workflows/check-rtmb.yml` workflow runs all ten checks
 on Ubuntu for RTMB changes in pull requests, pushes to main or the investigation
 branch, and manual dispatch. Its regression baseline is R 4.4.3, RTMB 1.7 and
 TMB 1.9.20, matching the locally validated versions. These pins do not establish
@@ -196,8 +197,9 @@ The fixed-parameter FIMS overlap now has stored intermediate-output fixtures
 The prescribed-F SS trajectory now also passes with explicit same-year recruitment
 and bias conventions. Catch-driven trajectories now also reproduce the restricted
 SS hybrid solver. These timing, selectivity and catch-solving pieces now share
-one reusable module engine. Next: age/length composition likelihoods and broader
-biology options, followed by package integration after the API is reviewed.
+one reusable module engine. The optional package loader and installed-package
+assessment vignette are available. Catch-at-age multinomial observations are now
+implemented; length compositions and broader biology options remain next steps.
 
 ## Annual equilibrium and recruitment conventions
 
@@ -286,6 +288,34 @@ parameters from observations set exactly at lognormal medians, checks a positive
 definite Hessian, compares the likelihood with stats::dlnorm, verifies missing
 observations, tests annual abundance accounting and zero-fishing equilibrium,
 and compares all fitted-parameter gradients with finite differences.
+
+### Optional catch-at-age observations
+
+Pass `catch_age_counts` to `assessment_data()` to add a multinomial observation
+model. Supply a numeric matrix with one row per model year and columns in exactly
+`config$context$ages` order. Labels are metadata; they do not reorder values.
+Observed rows must contain finite nonnegative integer counts with positive totals.
+Use an entire row of `NA_real_` for an unsampled year; partial missing rows and
+zero-total samples are rejected. Sampled years require positive effort and fleet
+vulnerability. The final age is the same plus group used by the population model.
+
+`assessment_predict()` returns `catch_numbers_at_age` with year/age axes. For
+sampled year y, predicted proportions are these catch numbers divided by their
+annual sum, not catch weight proportions. The objective includes the full
+multinomial coefficient, with sample size equal to the observed row total. Fixed
+positive-count masks avoid `0 * log(0)` without probability floors: an observed
+positive count in a structurally impossible age bin gives infinite NLL. Only
+sampled years are normalized, so zero-catch unsampled years need no invented
+composition. Callers must maintain positive predicted catch in sampled years.
+
+Catch, index, and composition samples are modeled as conditionally independent.
+This is an idealized count-sampling model, without ageing error, overdispersion,
+effective-sample-size weighting, sex-specific samples, or length composition.
+Composition-only data are accepted, but do not by themselves identify all three
+parameters (q never enters this composition likelihood). Check identifiability
+before fitting. `check-age-composition.R` checks independent `stats::dmultinom`
+values, malformed inputs, missing years, structural zeros, singleton dimensions,
+same-tape gradients at different parameter values, and synthetic joint fitting.
 
 ## Fixed-parameter FIMS regression fixtures
 

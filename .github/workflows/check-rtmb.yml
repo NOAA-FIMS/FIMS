@@ -71,7 +71,7 @@ jobs:
         run: Rscript -e 'sessionInfo()'
 
       # Uses checked-in reference outputs; never refresh fixtures in CI.
-      - name: Run all nine standalone suites
+      - name: Run all standalone suites
         run: Rscript inst/rtmb/check-all.R
 
       - name: Check experimental package entry point

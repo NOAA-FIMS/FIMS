@@ -185,6 +185,53 @@ observations <- rtmb$assessment_data(
 )
 ```
 
+## Add catch-at-age samples
+
+The optional `catch_age_counts` argument adds a multinomial likelihood. Each row
+is a model year and each column follows `config$context$ages`, including the final
+plus group. Supply integer counts, rather than proportions or biomass. A whole
+row of `NA_real_` means no sample was collected; partially missing rows and
+zero-total samples are rejected. Sampled years must have positive effort.
+
+Here we draw 300 fish in five years, with probabilities proportional to predicted
+catch **numbers** at age. These samples are noisy, so the combined fit need not
+recover the truth exactly even though the catch/index data remain at their medians.
+
+```{r age-samples}
+set.seed(20261208)
+catch_age_counts <- matrix(NA_real_, nrow = length(effort),
+  ncol = length(config$context$ages))
+sampled_years <- c(1, 5, 10, 15, 20)
+for (year in sampled_years) {
+  catch_age_counts[year, ] <- as.vector(stats::rmultinom(1, size = 300,
+    prob = prediction$catch_numbers_at_age[year, ]))
+}
+joint_data <- rtmb$assessment_data(config,
+  catch = prediction$catch * exp(-log_sd^2 / 2),
+  index = prediction$index * exp(-log_sd^2 / 2),
+  catch_log_sd = log_sd, index_log_sd = log_sd,
+  catch_age_counts = catch_age_counts
+)
+joint_objective <- rtmb$assessment_objective(config, joint_data)
+joint_obj <- RTMB::MakeADFun(joint_objective, initial, silent = TRUE)
+joint_fit <- stats::nlminb(joint_obj$par, joint_obj$fn, joint_obj$gr,
+  control = list(rel.tol = 1e-10))
+stopifnot(joint_fit$convergence == 0L,
+  max(abs(joint_obj$gr(joint_fit$par))) < 1e-3)
+knitr::kable(data.frame(parameter = names(truth), truth = unname(truth),
+  joint_estimate = unname(exp(joint_fit$par))), digits = 6)
+```
+
+The likelihood includes the multinomial coefficient and uses each observed row
+total as its sample size. Zero observed counts contribute zero; probabilities are
+not floored. A positive observed count in an age bin with zero predicted catch
+has infinite negative log likelihood. Unsampled years are not normalized.
+
+Catch, index, and age samples are treated as conditionally independent. This
+prototype has no ageing-error model, overdispersion, or effective-sample-size
+weights. Composition-only data are accepted, but catchability `q` is absent from
+their likelihood and cannot be estimated from those data alone.
+
 The installed `rtmb/README.md` and `rtmb/MODULES.md` describe the module contracts,
 timing, output dimensions, and validated FIMS/Stock Synthesis overlaps. Find them
 with `system.file("rtmb", package = "FIMS")`. Multiple fishing fleets, seasonal

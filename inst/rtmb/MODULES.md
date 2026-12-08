@@ -170,8 +170,11 @@ Rscript inst/rtmb/check-ss-hybrid.R
 The module checks add independent named-group equilibrium, mortality accounting,
 recruitment timing, attainable catch reconstruction, mixed empirical/VB gradients,
 invalid configuration/runtime shapes, singleton dimensions, and loader isolation.
-Run all nine standalone scripts with `Rscript inst/rtmb/check-all.R`; this
+Run all ten standalone scripts with `Rscript inst/rtmb/check-all.R`; this
 uses fresh R processes and stops on failure. The individual checks remain listed
 in README.md. Multiple fishing fleets,
 retention/discard modules, more life-history options, general temporal parameter
-expansion, new observation types, and direct module exports remain follow-up work.
+expansion, length-composition observations, and direct module exports remain
+follow-up work. The assessment adapter now accepts optional multinomial catch-age
+counts; see README.md for data ordering, missingness, sampling, and zero-probability
+conventions. Predictions expose catch numbers at age as a year-by-age matrix.
