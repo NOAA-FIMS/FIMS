@@ -646,9 +646,8 @@ class CatchAtAge : public FisheryModelBase<Type> {
              PopulationMeanWeightAA(population, 0, 0);
     for (size_t a = 1; a < (population->n_ages - 1); a++) {
       // pull out M from the first year
-      numbers_spr[a] =
-          numbers_spr[a - 1] *
-          fims_math::exp(-population->M.get_force_scalar(a - 1));
+      numbers_spr[a] = numbers_spr[a - 1] *
+                       fims_math::exp(-population->M.get_force_scalar(a - 1));
       phi_0 += numbers_spr[a] *
                population->proportion_female.get_force_scalar(a) *
                dq_["proportion_mature_at_age"][a] *
