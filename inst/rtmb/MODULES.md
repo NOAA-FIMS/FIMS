@@ -1,7 +1,12 @@
 # Shared RTMB biology and population modules
 
-The sourceable module API is experimental. It uses the validated kernels without
-loading the FIMS DLL or changing the current package interface. Run from the
+The module API is experimental. With the updated FIMS package installed, call
+`rtmb <- FIMS::fims_rtmb()` and access functions as `rtmb$rtmb_population()` or
+evaluate model construction with `with(rtmb, ...)`. The loader requires optional
+RTMB >= 1.7 and returns a fresh environment on each call. Loading FIMS still
+loads its compiled library; existing fitting functions keep their current backend.
+
+To use the same kernels directly without loading the FIMS DLL, run from the
 repository root with RTMB installed:
 
 ```r
@@ -169,4 +174,4 @@ Run all nine standalone scripts with `Rscript inst/rtmb/check-all.R`; this
 uses fresh R processes and stops on failure. The individual checks remain listed
 in README.md. Multiple fishing fleets,
 retention/discard modules, more life-history options, general temporal parameter
-expansion, new observation types, and package exports remain follow-up work.
+expansion, new observation types, and direct module exports remain follow-up work.

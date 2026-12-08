@@ -18,7 +18,7 @@ biology_context <- function(ages, length_edges, spawning_fraction = 0.5) {
   }
   list(
     ages = ages,
-    length_centers = (head(length_edges, -1) + tail(length_edges, -1)) / 2,
+    length_centers = (utils::head(length_edges, -1) + utils::tail(length_edges, -1)) / 2,
     # Terminal bins absorb tails; outer edges only define representative centers.
     length_cuts = length_edges[2:(length(length_edges) - 1)],
     spawning_fraction = spawning_fraction

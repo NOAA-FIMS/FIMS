@@ -9,7 +9,7 @@ population_validate <- function(context, mortality, r0, steepness) {
   if (!is.numeric(mortality) ||
     !(length(mortality) %in% c(1L, length(ages))) ||
     any(!is.finite(mortality)) || any(mortality < 0) ||
-    tail(mortality, 1) <= 0) {
+    utils::tail(mortality, 1) <= 0) {
     stop("mortality must be a nonnegative scalar or age vector with positive terminal M")
   }
   if (!is.numeric(r0) || length(r0) != 1L || !is.finite(r0) || r0 <= 0) {
@@ -62,8 +62,10 @@ population_advance <- function(numbers, mortality, recruits) {
   }
   # Recruits enter the first age at the start of the next year. Terminal fish
   # retain terminal-age mortality and biology for every subsequent year.
-  c(recruits, head(survivors, -1)) +
-    c(rep(0, n_age - 1L), survivors[n_age])
+  # Put AD values first when concatenating. A numeric prefix can strip the
+  # advector class when these functions run outside the global environment.
+  c(recruits + 0 * survivors[1], utils::head(survivors, -1)) +
+    survivors[n_age] * c(rep(0, n_age - 1L), 1)
 }
 
 population_unfished <- function(context, products, mortality, r0) {

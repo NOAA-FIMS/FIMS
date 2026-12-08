@@ -105,6 +105,7 @@ Suggests:
     pkgdown,
     remotes,
     rmarkdown,
+    RTMB (>= 1.7),
     snowfall,
     SparseNUTS,
     styler,

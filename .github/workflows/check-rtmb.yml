@@ -5,6 +5,10 @@ on:
   pull_request:
     paths: &rtmb_paths
       - 'inst/rtmb/**'
+      - 'R/fims_rtmb.R'
+      - 'tests/testthat/test-fims_rtmb.R'
+      - 'DESCRIPTION'
+      - 'NAMESPACE'
       - '.github/workflows/check-rtmb.yml'
   push:
     branches:
@@ -69,3 +73,6 @@ jobs:
       # Uses checked-in reference outputs; never refresh fixtures in CI.
       - name: Run all nine standalone suites
         run: Rscript inst/rtmb/check-all.R
+
+      - name: Check experimental package entry point
+        run: Rscript inst/rtmb/check-package-api.R

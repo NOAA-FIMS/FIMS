@@ -163,7 +163,7 @@ rtmb_population <- function(model, parameters = model$parameters) {
     dimnames(array) <- list(year = as.character(model$years), age = as.character(context$ages), group = groups)
     array
   }
-  result <- setNames(lapply(names(records[[1]]$groups[[1]]), bind_ages), names(records[[1]]$groups[[1]]))
+  result <- stats::setNames(lapply(names(records[[1]]$groups[[1]]), bind_ages), names(records[[1]]$groups[[1]]))
   for (name in setdiff(names(records[[1]]), "groups")) result[[name]] <- do.call(c, lapply(records, `[[`, name))
   result$next_numbers <- do.call(cbind, numbers)
   dimnames(result$next_numbers) <- list(age = as.character(context$ages), group = groups)

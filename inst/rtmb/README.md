@@ -5,7 +5,8 @@ Status: experimental reusable modules and validated compatibility adapters,
 without loading the FIMS DLL. It does not change the current FIMS API or backend.
 The prototype requires RTMB; all nine standalone suites, including derivative
 checks, passed with RTMB 1.7, 1.8, 1.9 and 2.0 in the configurations below.
-Package integration and minimum supported RTMB version remain to be decided.
+An experimental package loader now requires optional RTMB >= 1.7. This is the
+lowest validated release; earlier releases have not been tested.
 
 ## Shared module interface
 
@@ -13,7 +14,19 @@ Start with [MODULES.md](MODULES.md) and example-modules.R. modules.R defines
 validated configurations; engine.R evaluates all annual population dynamics.
 The assessment, FIMS, and SS trajectory entry points now translate to this shared
 engine. Existing pinned references remain unchanged, including all tolerances.
-The sourceable API is experimental and has not been exported from the FIMS package.
+The module API is experimental. `FIMS::fims_rtmb()` returns its functions in a
+fresh environment; individual module functions are not namespace exports.
+
+With the updated FIMS package installed and RTMB installed separately:
+
+```r
+rtmb <- FIMS::fims_rtmb()
+rtmb$biology_example_parameters()
+```
+
+See `?FIMS::fims_rtmb` for a complete population example. Each call creates
+independent bindings with no caller-environment lookup. Loading FIMS still loads
+its usual DLL; sourcing load.R directly remains the route that does not load FIMS.
 
 ## Run
 
@@ -60,7 +73,10 @@ RTMB 2.0 did not compile against
 TMB 1.9.20 locally because the older headers lack the `combinom_calc_logZ` and
 `combinom_calc_logitp` functions. These are explicit tested pairs, not a claim
 that every intervening TMB version works. The prototype remains outside the
-package testthat suite.
+package testthat suite, except for the new package-entry-point tests. CI also
+runs those tests via `Rscript inst/rtmb/check-package-api.R`, replacing only the
+installed source-directory lookup with the checkout path. An installed-package
+test uses the real `system.file()` lookup.
 
 ## Design contract
 
@@ -600,9 +616,10 @@ assessment API remain future work.
 
 ## Deliberate limits
 
-This is a sourceable experimental assessment prototype, not an exported package
-API, SS importer, or replacement for current fitting methods. Standalone checks are
-outside the package testthat suite until the RTMB dependency and API are agreed.
-There is no new package dependency and no random-effects model.
+This is an experimental assessment prototype with an opt-in package loader,
+not an SS importer or replacement for current fitting methods. Its numerical
+checks remain standalone; the package testthat suite covers the loader,
+isolated prediction, and derivatives. RTMB >= 1.7 is an optional Suggests
+dependency, used only when the loader is called. There is no random-effects model.
 RTMB compatibility here means this chain tapes and differentiates on the tested
 version; it does not certify other versions or the full FIMS port.
