@@ -27,6 +27,11 @@ rtmb$biology_example_parameters()
 See `?FIMS::fims_rtmb` for a complete population example. Each call creates
 independent bindings with no caller-environment lookup. Loading FIMS still loads
 its usual DLL; sourcing load.R directly remains the route that does not load FIMS.
+The `fims-rtmb-assessment` vignette walks through installed-package configuration,
+deterministic parameter recovery, independent gradient checks, uncertainty, and
+fitted catch/index predictions. It also shows how to generate noisy observations.
+Use `vignette("fims-rtmb-assessment", package = "FIMS")` in an installation built
+with vignettes, or see `vignettes/fims-rtmb-assessment.Rmd` in the source checkout.
 
 ## Run
 

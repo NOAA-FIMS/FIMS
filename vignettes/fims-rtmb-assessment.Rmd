@@ -1,0 +1,191 @@
+---
+title: "An experimental assessment with RTMB"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{An experimental assessment with RTMB}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "intermediate-user"
+summary: "Builds and fits a small catch-index assessment through the experimental RTMB package interface"
+---
+
+```{r setup, include=FALSE}
+has_rtmb <- requireNamespace("RTMB", quietly = TRUE) &&
+  utils::packageVersion("RTMB") >= "1.7"
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_rtmb)
+```
+
+This example uses the experimental `FIMS::fims_rtmb()` interface to fit an annual,
+single-stock, single-fleet model to catch and biomass-index observations. It
+estimates unfished recruitment (`r0`), fishing mortality per unit effort
+(`f_scale`), and index catchability (`q`). Growth, maturity, natural mortality,
+selectivity, recruitment steepness, and observation standard deviations are fixed.
+The example checks parameter recovery and automatic derivatives before inspecting
+uncertainty.
+
+Install this version of FIMS and install RTMB separately before running the code.
+RTMB is an optional dependency; version 1.7 is the lowest validated release.
+Validated pairs are RTMB 1.7, 1.8, or 1.9 with TMB 1.9.20, and RTMB 2.0 with
+TMB 1.9.25. Other combinations have not been established by these checks.
+This interface may change. It does not change the backend used by `fit_fims()`.
+
+```{r dependency-notice, echo=FALSE, eval=TRUE, results='asis'}
+if (!has_rtmb) {
+  cat("**RTMB >= 1.7 is unavailable. The code below is shown without execution.**\n")
+}
+```
+
+## Configure the population
+
+The loader reads the tools shipped with the installed FIMS package and returns a
+fresh environment. No checkout paths or manually sourced files are needed.
+Loading FIMS still loads its usual compiled library.
+
+```{r configure}
+rtmb <- FIMS::fims_rtmb()
+context <- rtmb$biology_context(ages = 0:20, length_edges = seq(0, 120, 2))
+effort <- rep(c(0.5, 1, 1.5, 0.8), 5)
+config <- rtmb$assessment_config(
+  context = context,
+  biology = rtmb$biology_example_parameters(),
+  natural_mortality = 0.2,
+  steepness = 0.75,
+  effort = effort,
+  a50 = 3,
+  selectivity_slope = 1
+)
+truth <- c(r0 = 1000, f_scale = 0.25, q = 0.01)
+prediction <- rtmb$assessment_predict(config, truth[1], truth[2], truth[3])
+```
+
+Ages denote the start of each year, and age 20 is a plus group. Fishing mortality
+is `f_scale * effort` times age selectivity. Spawning in one year determines
+recruitment entering the next. The default spawning and index-survey fractions
+are 0.5. Biological weights are integrated over the length distribution, with
+lengths in cm and weights in kg. The default reproductive output is eggs.
+
+## Make a deterministic recovery example
+
+The prediction returns arithmetic means for catch and index. Their lognormal
+likelihood uses `log(mean) - log_sd^2 / 2` as its location parameter. Setting
+observations to the corresponding medians makes the known parameters an exact
+likelihood optimum when the standard deviations are fixed.
+
+These observations are a deterministic calibration check, not a noisy simulated
+replicate. Exact recovery here checks the fitting workflow; it does not establish
+performance or identifiability for a real assessment.
+
+```{r observations}
+log_sd <- 0.1
+observations <- rtmb$assessment_data(
+  config,
+  catch = prediction$catch * exp(-log_sd^2 / 2),
+  index = prediction$index * exp(-log_sd^2 / 2),
+  catch_log_sd = log_sd,
+  index_log_sd = log_sd
+)
+objective <- rtmb$assessment_objective(config, observations)
+initial <- list(log_r0 = log(800), log_f_scale = log(0.15), log_q = log(0.02))
+obj <- RTMB::MakeADFun(objective, initial, silent = TRUE)
+```
+
+The optimizer works on logarithms, so estimated recruitment, fishing scale, and
+catchability remain positive. Missing observations may be supplied as `NA`.
+Observed catches must be positive; a zero-effort year needs a missing catch
+observation for this lognormal likelihood.
+
+## Check the derivatives and fit
+
+Compare RTMB's gradient at the starting values with central differences of the
+ordinary R objective. This checks the derivative calculation independently of
+the optimizer's convergence code.
+
+```{r gradients}
+delta <- 1e-5
+numerical <- vapply(seq_along(obj$par), function(i) {
+  upper <- lower <- obj$par
+  upper[i] <- upper[i] + delta
+  lower[i] <- lower[i] - delta
+  (objective(as.list(upper)) - objective(as.list(lower))) / (2 * delta)
+}, numeric(1))
+automatic <- as.numeric(obj$gr(obj$par))
+gradient_check <- data.frame(
+  parameter = names(obj$par), automatic = automatic,
+  finite_difference = numerical, absolute_error = abs(automatic - numerical)
+)
+knitr::kable(gradient_check, digits = 6)
+stopifnot(max(gradient_check$absolute_error) < 1e-4)
+```
+
+```{r fit}
+fit <- stats::nlminb(obj$par, obj$fn, obj$gr,
+  control = list(rel.tol = 1e-10)
+)
+stopifnot(fit$convergence == 0L)
+recovery <- data.frame(
+  parameter = names(truth), truth = unname(truth),
+  estimate = unname(exp(fit$par))
+)
+knitr::kable(recovery, digits = 6)
+max_gradient <- max(abs(obj$gr(fit$par)))
+max_gradient
+stopifnot(
+  max(abs(recovery$estimate / recovery$truth - 1)) < 1e-5,
+  max_gradient < 1e-3
+)
+```
+
+Inspect convergence, the gradient, and uncertainty together. A zero convergence
+code alone does not establish a well-estimated model.
+
+```{r uncertainty}
+uncertainty <- RTMB::sdreport(obj, par.fixed = fit$par)
+stopifnot(uncertainty$pdHess, all(is.finite(uncertainty$cov.fixed)))
+knitr::kable(summary(uncertainty, "fixed"), digits = 6)
+```
+
+The estimates and standard errors in this last table are on the log scale. They
+are conditional on the fixed biology, observation errors, and other assumptions
+in this example; no random effects are fitted.
+
+## Compare observations with the fitted distributions
+
+Plot observations against fitted **medians**, since that is how these calibration
+data were constructed. Fitted arithmetic means are larger by
+`exp(log_sd^2 / 2)`.
+
+```{r fitted, fig.width=7, fig.height=3.5, fig.cap='Calibration observations and fitted lognormal medians.'}
+estimated <- exp(fit$par)
+fitted <- rtmb$assessment_predict(config, estimated[1], estimated[2], estimated[3])
+local({
+  old <- graphics::par(mfrow = c(1, 2), mar = c(4, 4, 1, 1))
+  on.exit(graphics::par(old))
+  for (quantity in c("catch", "index")) {
+    graphics::plot(seq_along(effort), observations[[quantity]],
+      xlab = "Model year", ylab = quantity, pch = 16
+    )
+    graphics::lines(seq_along(effort),
+      fitted[[quantity]] * exp(-log_sd^2 / 2), col = "steelblue", lwd = 2
+    )
+  }
+})
+```
+
+For a noisy replicate, replace the observations with draws from the fitted
+distribution, then rebuild the objective and repeat the fit. Exact parameter
+recovery is no longer expected:
+
+```{r noisy-replicate, eval=FALSE}
+set.seed(20261208)
+observations <- rtmb$assessment_data(
+  config,
+  catch = stats::rlnorm(length(effort), log(prediction$catch) - log_sd^2 / 2, log_sd),
+  index = stats::rlnorm(length(effort), log(prediction$index) - log_sd^2 / 2, log_sd),
+  catch_log_sd = log_sd, index_log_sd = log_sd
+)
+```
+
+The installed `rtmb/README.md` and `rtmb/MODULES.md` describe the module contracts,
+timing, output dimensions, and validated FIMS/Stock Synthesis overlaps. Find them
+with `system.file("rtmb", package = "FIMS")`. Multiple fishing fleets, seasonal
+dynamics, movement, and general time-varying biology remain outside this prototype.
