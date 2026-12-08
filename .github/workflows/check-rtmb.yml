@@ -1,0 +1,56 @@
+name: check-rtmb
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &rtmb_paths
+      - 'inst/rtmb/**'
+      - '.github/workflows/check-rtmb.yml'
+  push:
+    branches:
+      - main
+      - dev-rtmb-feature-investigation
+    paths: *rtmb_paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  standalone-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAKEFLAGS: '-j2'
+      TESTTHAT_PROGRESS: plain
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.4.3'
+          use-public-rspm: true
+
+      # Install only the standalone checks' dependencies, not FIMS or r4ss.
+      # Match the locally validated RTMB/TMB pair; this is a regression baseline,
+      # not a declaration of the minimum supported package versions.
+      - name: Install standalone dependencies
+        shell: Rscript {0}
+        run: |
+          install.packages(c("remotes", "testthat", "RcppEigen"))
+          remotes::install_version("TMB", version = "1.9.20", upgrade = "never")
+          remotes::install_version("RTMB", version = "1.7", upgrade = "never")
+          stopifnot(
+            packageVersion("TMB") == package_version("1.9.20"),
+            packageVersion("RTMB") == package_version("1.7")
+          )
+
+      - name: Record runtime versions
+        run: Rscript -e 'sessionInfo()'
+
+      # Uses checked-in reference outputs; never refresh fixtures in CI.
+      - name: Run all nine standalone suites
+        run: Rscript inst/rtmb/check-all.R

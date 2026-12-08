@@ -36,6 +36,15 @@ Rscript inst/rtmb/check-catch-solver.R
 Rscript inst/rtmb/check-ss-hybrid.R
 ```
 
+The dedicated `.github/workflows/check-rtmb.yml` workflow runs all nine checks
+on Ubuntu for RTMB changes in pull requests, pushes to main or the investigation
+branch, and manual dispatch. Its regression baseline is R 4.4.3, RTMB 1.7 and
+TMB 1.9.20, matching the locally validated versions. These pins do not establish
+minimum supported versions. CI installs only standalone dependencies and uses
+the checked-in fixtures without loading FIMS, running SS, or refreshing references.
+The first hosted run is needed to establish Linux validation; the existing local
+validation was on macOS. The prototype remains outside the package testthat suite.
+
 ## Design contract
 
 Keep three layers: validated numeric configuration; differentiable biology and
