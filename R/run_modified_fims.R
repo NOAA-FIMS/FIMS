@@ -139,12 +139,7 @@ run_modified_pars_fims <- function(
 run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
   # FIMSFrame() adds -999 rows for years without data, so the last year of
   # the peel has rows even if nothing was observed in it
-  if ("FIMSFrame" %in% methods::is(data)) {
-    fims_frame <- data
-  } else {
-    fims_frame <- FIMS::FIMSFrame(data)
-  }
-  data_to_use <- fims_frame@data
+  data_to_use <- FIMS::get_data(data)
 
   # Remove all data after the last year of the peel, including catch, so the
   # peel is not fit to data from the years it removes. FIMSFrame() sets the
@@ -153,7 +148,7 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     data_mod <- data_to_use
     parameters_mod <- parameters
   } else {
-    last_year <- FIMS::get_end_year(fims_frame) - years_to_remove
+    last_year <- FIMS::get_end_year(data) - years_to_remove
     # Rows without a timing, e.g., length_bin rows, apply to every year.
     # Biomass is also calculated at the start of the year after the last year,
     # which needs the weight at age in that year.
