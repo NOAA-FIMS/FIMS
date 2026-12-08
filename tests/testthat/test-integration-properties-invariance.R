@@ -16,7 +16,6 @@
 # in that year only.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-default_parameters <- setup_default_parameters(data = data_4_model)
 n_years <- get_n_years(data_4_model)
 n_ages <- get_n_ages(data_4_model)
 
@@ -34,30 +33,26 @@ main_outputs <- function(report, parameters) {
     survey1_index = pull_output(report, "index_expected", survey1)
   )
 }
-default_report <- run_deterministic(default_parameters, data_4_model)
-default_outputs <- main_outputs(default_report, default_parameters)
+base_report <- run_deterministic(FIMS::parameters_big, data_4_model)
+base_outputs <- main_outputs(base_report, FIMS::parameters_big)
 
 ## IO correctness ----
 test_that("the order of data rows and fleets does not change the model", {
-  # FIMSFrame() sorts the rows by fleet, type, timing, age, and length, but its
-  # list of fleets keeps the order in which fleets first appear in the input
-  # data. Putting the survey1 rows first makes survey1 the first fleet in the
-  # parameters and the report.
-  reordered_data <- withr::with_seed(
+  # FIMSFrame() sorts the data rows. The model takes its fleet order from the
+  # parameter rows, so putting the survey1 rows first makes survey1 the first
+  # fleet in the report. Rows with no fleet sort last.
+  shuffled_frame <- withr::with_seed(
     1918,
     dplyr::slice_sample(data_big, prop = 1)
   ) |>
-    dplyr::arrange(fleet != "survey1")
-  reordered_frame <- FIMSFrame(reordered_data)
-  parameters <- setup_default_parameters(data = reordered_frame)
-  report <- run_deterministic(parameters, reordered_frame)
+    FIMSFrame()
+  parameters <- dplyr::arrange(FIMS::parameters_big, fleet != "survey1")
+  report <- run_deterministic(parameters, shuffled_frame)
 
-  #' @description Test that the setup puts survey1 first in the parameters.
-  expect_equal(fleet_position(parameters, "survey1"), 1)
-  #' @description Test that shuffled data rows with survey1 first give the same joint negative log-likelihood, numbers at age, spawning biomass, and expected values.
+  #' @description Test that shuffled data rows and survey1 first in the parameters give the same joint negative log-likelihood, numbers at age, spawning biomass, and expected values.
   expect_equal(
     object = main_outputs(report, parameters),
-    expected = default_outputs
+    expected = base_outputs
   )
 })
 
@@ -80,10 +75,10 @@ test_that("inputs repeated in every year match the inputs given once", {
   # name.
   input_columns <- c("module_name", "label", "fleet")
   input_rows <- dplyr::semi_join(
-    default_parameters, repeated_inputs,
+    FIMS::parameters_big, repeated_inputs,
     by = input_columns
   )
-  parameters <- default_parameters |>
+  parameters <- FIMS::parameters_big |>
     dplyr::anti_join(repeated_inputs, by = input_columns) |>
     dplyr::bind_rows(
       input_rows |>
@@ -103,7 +98,7 @@ test_that("inputs repeated in every year match the inputs given once", {
   #' @description Test that maturity, fleet1 selectivity, and survey1 log_q repeated in every year give the same joint negative log-likelihood and outputs as the inputs given once.
   expect_equal(
     object = main_outputs(report, parameters),
-    expected = default_outputs
+    expected = base_outputs
   )
 
   # The fraction of numbers at age caught depends only on F, selectivity, and
@@ -127,15 +122,15 @@ test_that("inputs repeated in every year match the inputs given once", {
       pull_output(report, "numbers_at_age")[seq_len(n_years * n_ages)]
   }
   changed_fraction <- caught_fraction(changed_report, changed_parameters)
-  default_fraction <- caught_fraction(default_report, default_parameters)
+  base_fraction <- caught_fraction(base_report, FIMS::parameters_big)
   changed_rows <- (changed_year - 1) * n_ages + seq_len(n_ages)
   fraction_ratio <- changed_fraction[changed_rows] /
-    default_fraction[changed_rows]
+    base_fraction[changed_rows]
 
   #' @description Test that fleet1 selectivity changed in 1 year leaves the fraction caught at age in the other years unchanged.
   expect_equal(
     object = changed_fraction[-changed_rows],
-    expected = default_fraction[-changed_rows]
+    expected = base_fraction[-changed_rows]
   )
   #' @description Test that fleet1 selectivity changed in 1 year changes the fraction caught at age in that year.
   expect_gt(max(abs(fraction_ratio - 1)), 1e-3)
