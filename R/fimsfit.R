@@ -845,6 +845,7 @@ fit_fims <- function(input,
     ))
     maxgrad_before_newton <- maxgrad
     number_of_kept_steps <- 0
+    rejected_because <- NULL
     best_par <- obj[["env"]][["last.par.best"]]
     best_value <- obj[["env"]][["value.best"]]
     for (ii in seq_len(number_of_newton_steps)) {
@@ -859,6 +860,7 @@ fit_fims <- function(input,
       )
       new_par <- opt[["par"]] - newton_step
       if (!all(is.finite(new_par))) {
+        rejected_because <- "no step could be computed from the Hessian"
         break
       }
       new_objective <- tryCatch(
@@ -872,6 +874,7 @@ fit_fims <- function(input,
             new_objective <= opt[["objective"]] + 1e-8
         )
       ) {
+        rejected_because <- "it raised the objective or made it non-finite"
         break
       }
       new_gradient <- tryCatch(
@@ -880,6 +883,7 @@ fit_fims <- function(input,
       )
       new_maxgrad <- max(abs(new_gradient))
       if (!isTRUE(new_maxgrad < maxgrad)) {
+        rejected_because <- "it did not lower the maximum gradient"
         break
       }
       opt[["par"]] <- new_par
@@ -904,7 +908,11 @@ fit_fims <- function(input,
       "i" = "Maximum gradient went from
             {.val {signif(maxgrad_before_newton, 3)}} to
             {.val {signif(maxgrad, 3)}} after {number_of_kept_steps} of
-            {number_of_newton_steps} Newton step{?s}."
+            {number_of_newton_steps} Newton step{?s}.",
+      "i" = if (!is.null(rejected_because)) {
+        "Newton step {number_of_kept_steps + 1} was not kept because
+        {rejected_because}."
+      }
     ))
   }
   time_optimization <- Sys.time() - t0

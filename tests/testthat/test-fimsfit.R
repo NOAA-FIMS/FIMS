@@ -135,7 +135,16 @@ test_that("`fit_fims()` keeps only Newton steps that reduce the gradient", {
     optimHess = function(par, fn, gr = NULL, ...) -optim_hess(par, fn, gr, ...),
     .package = "stats"
   )
-  fit_rejected <- fit_5_years(number_of_newton_steps = 1)
+  withr::local_options(rlib_message_verbosity = "default")
+  newton_messages <- capture_messages(
+    fit_rejected <- fit_5_years(number_of_newton_steps = 1)
+  )
+  # cli wraps long messages, so compare with the whitespace collapsed
+  newton_messages <- gsub("\\s+", " ", paste(newton_messages, collapse = " "))
+  #' @description Test that `fit_fims()` reports that no Newton step was kept.
+  expect_match(newton_messages, "after 0 of 1 Newton step")
+  #' @description Test that `fit_fims()` says why a Newton step was not kept.
+  expect_match(newton_messages, "Newton step 1 was not kept because")
   #' @description Test that a rejected Newton step leaves `get_opt()[["par"]]` at the `nlminb()` estimates.
   expect_equal(
     object = get_opt(fit_rejected)[["par"]],
