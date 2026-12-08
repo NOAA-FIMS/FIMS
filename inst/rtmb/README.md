@@ -42,8 +42,14 @@ branch, and manual dispatch. Its regression baseline is R 4.4.3, RTMB 1.7 and
 TMB 1.9.20, matching the locally validated versions. These pins do not establish
 minimum supported versions. CI installs only standalone dependencies and uses
 the checked-in fixtures without loading FIMS, running SS, or refreshing references.
-The first hosted run is needed to establish Linux validation; the existing local
-validation was on macOS. The prototype remains outside the package testthat suite.
+The baseline passed all nine suites on Ubuntu in
+[the initial hosted run](https://github.com/NOAA-FIMS/FIMS/actions/runs/48094037257),
+in addition to local macOS validation. The workflow also tests RTMB 1.8 and 1.9
+with TMB 1.9.20, and RTMB 2.0 with TMB 1.9.25. RTMB 2.0 did not compile against
+TMB 1.9.20 locally because the older headers lack the `combinom_calc_logZ` and
+`combinom_calc_logitp` functions. These are explicit tested pairs, not a claim
+that every intervening TMB version works. The prototype remains outside the
+package testthat suite.
 
 ## Design contract
 

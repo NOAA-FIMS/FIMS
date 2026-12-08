@@ -21,11 +21,26 @@ concurrency:
 
 jobs:
   standalone-checks:
+    name: RTMB ${{ matrix.rtmb }} / TMB ${{ matrix.tmb }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rtmb: '1.7'
+            tmb: '1.9.20'
+          - rtmb: '1.8'
+            tmb: '1.9.20'
+          - rtmb: '1.9'
+            tmb: '1.9.20'
+          - rtmb: '2.0'
+            tmb: '1.9.25'
     env:
       MAKEFLAGS: '-j2'
       TESTTHAT_PROGRESS: plain
+      RTMB_VERSION: ${{ matrix.rtmb }}
+      TMB_VERSION: ${{ matrix.tmb }}
     steps:
       - uses: actions/checkout@v7
 
@@ -35,17 +50,17 @@ jobs:
           use-public-rspm: true
 
       # Install only the standalone checks' dependencies, not FIMS or r4ss.
-      # Match the locally validated RTMB/TMB pair; this is a regression baseline,
-      # not a declaration of the minimum supported package versions.
+      # Keep the validated baseline and test newer RTMB releases independently.
+      # RTMB 2.0 needs newer TMB headers than the 1.9.20 baseline provides.
       - name: Install standalone dependencies
         shell: Rscript {0}
         run: |
           install.packages(c("remotes", "testthat", "RcppEigen"))
-          remotes::install_version("TMB", version = "1.9.20", upgrade = "never")
-          remotes::install_version("RTMB", version = "1.7", upgrade = "never")
+          remotes::install_version("TMB", version = Sys.getenv("TMB_VERSION"), upgrade = "never")
+          remotes::install_version("RTMB", version = Sys.getenv("RTMB_VERSION"), upgrade = "never")
           stopifnot(
-            packageVersion("TMB") == package_version("1.9.20"),
-            packageVersion("RTMB") == package_version("1.7")
+            packageVersion("TMB") == package_version(Sys.getenv("TMB_VERSION")),
+            packageVersion("RTMB") == package_version(Sys.getenv("RTMB_VERSION"))
           )
 
       - name: Record runtime versions
