@@ -76,8 +76,8 @@ test_that("isolated tools concatenate fixed and estimated biological groups", {
   expect_equal(obj$fn(obj$par), objective(initial), tolerance = 1e-10)
 })
 
-#' @description Catch-at-age likelihoods tape through the package entry point.
-test_that("isolated assessment tools support catch age compositions", {
+#' @description Catch age and length likelihoods tape through the package entry point.
+test_that("isolated assessment tools support catch age and length compositions", {
   skip_if_not_installed("RTMB", minimum_version = "1.7")
   tools <- fims_rtmb()
   config <- tools$assessment_config(tools$biology_context(0:5, seq(0, 120, 2)),
@@ -85,8 +85,9 @@ test_that("isolated assessment tools support catch age compositions", {
   pred <- tools$assessment_predict(config, 1000, .25, .01)
   probability <- pred$catch_numbers_at_age / rowSums(pred$catch_numbers_at_age)
   counts <- round(300 * probability)
+  length_probability <- pred$catch_numbers_at_length / rowSums(pred$catch_numbers_at_length)
   observed <- tools$assessment_data(config, pred$catch, pred$index, .1, .1,
-    catch_age_counts = counts)
+    catch_age_counts = counts, catch_length_counts = round(300 * length_probability))
   fn <- tools$assessment_objective(config, observed)
   initial <- list(log_r0 = log(800), log_f_scale = log(.15), log_q = log(.02))
   obj <- RTMB::MakeADFun(fn, initial, silent = TRUE)

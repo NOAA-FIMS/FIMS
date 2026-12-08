@@ -232,6 +232,52 @@ prototype has no ageing-error model, overdispersion, or effective-sample-size
 weights. Composition-only data are accepted, but catchability `q` is absent from
 their likelihood and cannot be estimated from those data alone.
 
+## Add independent catch-length samples
+
+For this age-selective fleet, `catch_numbers_at_length` distributes catch numbers
+at age using the fleet-time length-at-age probabilities. Its annual totals equal
+catch numbers summed over age; neither biomass weights nor population abundance
+proportions are substituted for caught fish.
+
+Length columns follow `config$context$length_centers`. The first and last bins
+include the entire lower and upper tails beyond the internal cut points
+(`config$context$length_cuts`). Finite outside edges of the biological grid do not
+truncate these tails. The observation bins must use this grid; the adapter does
+not rebin samples or support length-dependent selectivity.
+
+The following draws represent different fish from the age samples above, so
+their multinomial likelihoods can be added independently. Age and length measured
+on the same fish would require a joint observation model.
+
+```{r length-samples}
+set.seed(20261209)
+catch_length_counts <- matrix(NA_real_, nrow = length(effort),
+  ncol = length(config$context$length_centers))
+for (year in c(2, 6, 11, 16, 20)) {
+  catch_length_counts[year, ] <- as.vector(stats::rmultinom(1, size = 300,
+    prob = prediction$catch_numbers_at_length[year, ]))
+}
+all_data <- rtmb$assessment_data(config,
+  catch = prediction$catch * exp(-log_sd^2 / 2),
+  index = prediction$index * exp(-log_sd^2 / 2),
+  catch_log_sd = log_sd, index_log_sd = log_sd,
+  catch_age_counts = catch_age_counts, catch_length_counts = catch_length_counts
+)
+all_obj <- RTMB::MakeADFun(rtmb$assessment_objective(config, all_data),
+  initial, silent = TRUE)
+all_fit <- stats::nlminb(all_obj$par, all_obj$fn, all_obj$gr,
+  control = list(rel.tol = 1e-10))
+stopifnot(all_fit$convergence == 0L, max(abs(all_obj$gr(all_fit$par))) < 1e-3)
+knitr::kable(data.frame(parameter = names(truth), truth = unname(truth),
+  combined_estimate = unname(exp(all_fit$par))), digits = 6)
+```
+
+Both composition matrices use whole `NA_real_` rows for unsampled years. Their
+sample sizes are the observed row totals. Zero-count bins contribute zero without
+probability floors; a positive count in an impossible bin has infinite NLL.
+The same limitations on overdispersion, measurement error, and identifiability
+apply to these length observations.
+
 The installed `rtmb/README.md` and `rtmb/MODULES.md` describe the module contracts,
 timing, output dimensions, and validated FIMS/Stock Synthesis overlaps. Find them
 with `system.file("rtmb", package = "FIMS")`. Multiple fishing fleets, seasonal

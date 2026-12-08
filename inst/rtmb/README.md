@@ -49,6 +49,7 @@ Rscript inst/rtmb/check-population.R
 Rscript inst/rtmb/example-assessment.R
 Rscript inst/rtmb/check-assessment.R
 Rscript inst/rtmb/check-age-composition.R
+Rscript inst/rtmb/check-length-composition.R
 Rscript inst/rtmb/check-fims-parity.R
 Rscript inst/rtmb/check-ss-parity.R
 Rscript inst/rtmb/check-ss-trajectory.R
@@ -56,7 +57,7 @@ Rscript inst/rtmb/check-catch-solver.R
 Rscript inst/rtmb/check-ss-hybrid.R
 ```
 
-The dedicated `.github/workflows/check-rtmb.yml` workflow runs all ten checks
+The dedicated `.github/workflows/check-rtmb.yml` workflow runs all eleven checks
 on Ubuntu for RTMB changes in pull requests, pushes to main or the investigation
 branch, and manual dispatch. Its regression baseline is R 4.4.3, RTMB 1.7 and
 TMB 1.9.20, matching the locally validated versions. These pins do not establish
@@ -199,7 +200,8 @@ and bias conventions. Catch-driven trajectories now also reproduce the restricte
 SS hybrid solver. These timing, selectivity and catch-solving pieces now share
 one reusable module engine. The optional package loader and installed-package
 assessment vignette are available. Catch-at-age multinomial observations are now
-implemented; length compositions and broader biology options remain next steps.
+implemented, along with catch-length multinomials for the age-selective assessment
+adapter. Broader biology options and fleet structure remain next steps.
 
 ## Annual equilibrium and recruitment conventions
 
@@ -310,12 +312,40 @@ composition. Callers must maintain positive predicted catch in sampled years.
 
 Catch, index, and composition samples are modeled as conditionally independent.
 This is an idealized count-sampling model, without ageing error, overdispersion,
-effective-sample-size weighting, sex-specific samples, or length composition.
+effective-sample-size weighting, or sex-specific samples.
 Composition-only data are accepted, but do not by themselves identify all three
 parameters (q never enters this composition likelihood). Check identifiability
 before fitting. `check-age-composition.R` checks independent `stats::dmultinom`
 values, malformed inputs, missing years, structural zeros, singleton dimensions,
 same-tape gradients at different parameter values, and synthetic joint fitting.
+
+### Optional catch-length observations
+
+`assessment_predict()` also returns a year-by-length `catch_numbers_at_length`
+matrix, plus `length_centers` and `length_cuts`. For the assessment adapter's
+age-based selectivity, this is catch numbers at age multiplied by the fleet-time
+length-at-age probabilities. The length distribution within an age is therefore
+the existing biological distribution, without additional length selection. Annual
+totals equal catch numbers summed over ages. This calculation does not claim to
+handle length-selective fleets, within-year growth integration, or retention.
+
+Supply `catch_length_counts` to `assessment_data()` as a numeric year-by-length
+count matrix, with columns in `config$context$length_centers` order. Labels are
+metadata and do not reorder values. The count, missingness, positive-effort,
+sample-size, and zero-probability rules match catch-age observations. The first
+and final bins absorb the lower and upper tails: the cut points define the
+observation bins, while the finite outside grid edges define representative
+centers, not truncation points. Arbitrary observation grids and automatic
+rebinning are unsupported.
+
+Age and length samples contribute separate multinomial terms when both are
+provided. This assumes conditionally independent samples; measurements of age
+and length on the same fish need a joint observation model instead. There is no
+measurement-error, overdispersion, or sample-size adjustment. Composition-only
+data still do not identify q. `check-length-composition.R` compares predictions
+with independent normal-CDF and Baranov calculations, checks conservation and tail
+bins, compares full likelihoods with `stats::dmultinom`, tests structural zeros
+and missingness, and verifies fishing/growth derivatives and joint fitting.
 
 ## Fixed-parameter FIMS regression fixtures
 

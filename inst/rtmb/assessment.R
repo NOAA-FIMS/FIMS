@@ -65,17 +65,59 @@ assessment_predict <- function(config, r0, f_scale, q) {
   dimnames(catch_numbers) <- list(
     year = as.character(model$years), age = as.character(config$context$ages)
   )
+  # Selection is age-based in this adapter, so the fleet's length distribution
+  # within each age is unchanged by selection. Use fleet-time, not spawning-time,
+  # biology, and distribute numbers rather than biomass across the length bins.
+  catch_lengths <- catch_numbers %*% prediction$products$stock$fleet$probability_length
+  dimnames(catch_lengths) <- list(
+    year = as.character(model$years), length = as.character(config$context$length_centers)
+  )
   list(
     catch = prediction$catch_weight, index = prediction$index,
     spawning = prediction$spawning, recruits = prediction$recruitment,
     numbers = numbers, catch_numbers_at_age = catch_numbers,
+    catch_numbers_at_length = catch_lengths,
+    length_centers = config$context$length_centers, length_cuts = config$context$length_cuts,
     final_numbers = unname(prediction$next_numbers[, 1]),
     equilibrium = prediction$equilibrium$groups$stock
   )
 }
 
+assessment_composition_data <- function(config, counts, n_bins, axis) {
+  years <- integer(0)
+  positive <- list()
+  log_coefficient <- numeric(0)
+  label <- paste0("catch_", axis, "_counts")
+  if (!is.null(counts)) {
+    if (!is.matrix(counts) || !is.numeric(counts) ||
+      !identical(dim(counts), c(length(config$effort), n_bins))) {
+      stop(label, " must be a year-by-", axis, " numeric matrix")
+    }
+    missing <- rowSums(is.na(counts))
+    if (any(missing != 0 & missing != ncol(counts))) {
+      stop(label, " rows must be entirely observed or entirely NA")
+    }
+    years <- which(missing == 0)
+    observed <- counts[years, , drop = FALSE]
+    if (any(!is.finite(observed)) || any(observed < 0) ||
+      any(observed != floor(observed)) || any(!is.finite(rowSums(observed))) ||
+      any(rowSums(observed) <= 0)) {
+      stop(label, " must contain nonnegative integer counts with positive row totals")
+    }
+    if (any(config$effort[years] == 0)) {
+      stop("zero-effort years must have missing catch ", axis, " compositions")
+    }
+    if (length(years) && sum(config$selectivity) <= 0) {
+      stop("catch ", axis, " compositions require positive fleet vulnerability")
+    }
+    positive <- lapply(years, function(y) which(counts[y, ] > 0))
+    log_coefficient <- unname(lgamma(rowSums(observed) + 1) - rowSums(lgamma(observed + 1)))
+  }
+  list(years = years, positive = positive, log_coefficient = log_coefficient)
+}
+
 assessment_data <- function(config, catch, index, catch_log_sd, index_log_sd,
-                            catch_age_counts = NULL) {
+                            catch_age_counts = NULL, catch_length_counts = NULL) {
   n_year <- length(config$effort)
   validate <- function(values, sd, name) {
     if (!is.numeric(values) || length(values) != n_year ||
@@ -91,44 +133,34 @@ assessment_data <- function(config, catch, index, catch_log_sd, index_log_sd,
   if (any(config$effort == 0 & !is.na(catch))) {
     stop("zero-effort years must have missing catch observations")
   }
-  age_years <- integer(0)
-  age_positive <- list()
-  age_log_coefficient <- numeric(0)
-  if (!is.null(catch_age_counts)) {
-    if (!is.matrix(catch_age_counts) || !is.numeric(catch_age_counts) ||
-      !identical(dim(catch_age_counts), c(n_year, length(config$context$ages)))) {
-      stop("catch_age_counts must be a year-by-age numeric matrix")
-    }
-    missing <- is.na(catch_age_counts)
-    if (any(rowSums(missing) != 0 & rowSums(missing) != ncol(catch_age_counts))) {
-      stop("catch_age_counts rows must be entirely observed or entirely NA")
-    }
-    age_years <- which(rowSums(missing) == 0)
-    observed <- catch_age_counts[age_years, , drop = FALSE]
-    if (any(!is.finite(observed)) || any(observed < 0) ||
-      any(observed != floor(observed)) || any(!is.finite(rowSums(observed))) ||
-      any(rowSums(observed) <= 0)) {
-      stop("catch_age_counts must contain nonnegative integer counts with positive row totals")
-    }
-    if (any(config$effort[age_years] == 0)) {
-      stop("zero-effort years must have missing catch age compositions")
-    }
-    if (length(age_years) && sum(config$selectivity) <= 0) {
-      stop("catch age compositions require positive fleet vulnerability")
-    }
-    age_positive <- lapply(age_years, function(y) which(catch_age_counts[y, ] > 0))
-    age_log_coefficient <- unname(lgamma(rowSums(observed) + 1) - rowSums(lgamma(observed + 1)))
-  }
-  if (all(is.na(catch)) && all(is.na(index)) && !length(age_years)) {
+  age <- assessment_composition_data(config, catch_age_counts, length(config$context$ages), "age")
+  length_data <- assessment_composition_data(config, catch_length_counts,
+    length(config$context$length_centers), "length")
+  if (all(is.na(catch)) && all(is.na(index)) && !length(age$years) && !length(length_data$years)) {
     stop("at least one observation is required")
   }
   list(
     catch = catch, index = index, catch_log_sd = catch_log_sd,
     index_log_sd = index_log_sd,
     catch_years = which(!is.na(catch)), index_years = which(!is.na(index)),
-    catch_age_counts = catch_age_counts, catch_age_years = age_years,
-    catch_age_positive = age_positive, catch_age_log_coefficient = age_log_coefficient
+    catch_age_counts = catch_age_counts, catch_age_years = age$years,
+    catch_age_positive = age$positive, catch_age_log_coefficient = age$log_coefficient,
+    catch_length_counts = catch_length_counts, catch_length_years = length_data$years,
+    catch_length_positive = length_data$positive, catch_length_log_coefficient = length_data$log_coefficient
   )
+}
+
+assessment_composition_nll <- function(predicted, counts, years, positive, log_coefficient) {
+  nll <- 0
+  for (i in seq_along(years)) {
+    year <- years[i]
+    bins <- positive[[i]]
+    caught <- predicted[year, ]
+    # Fixed positive-count masks avoid 0 * log(0) without probability floors.
+    nll <- nll - log_coefficient[i] -
+      sum(counts[year, bins] * (log(caught[bins]) - log(sum(caught))))
+  }
+  nll
 }
 
 assessment_objective <- function(config, data) {
@@ -151,15 +183,11 @@ assessment_objective <- function(config, data) {
         data$index_log_sd,
         log = TRUE
       ))
-    for (i in seq_along(data$catch_age_years)) {
-      year <- data$catch_age_years[i]
-      ages <- data$catch_age_positive[[i]]
-      caught <- prediction$catch_numbers_at_age[year, ]
-      # Fixed positive-count masks avoid 0 * log(0) without flooring probabilities.
-      # Sampled fish are weighted by catch numbers, never by biomass.
-      nll <- nll - data$catch_age_log_coefficient[i] -
-        sum(data$catch_age_counts[year, ages] * (log(caught[ages]) - log(sum(caught))))
-    }
-    nll
+    nll + assessment_composition_nll(prediction$catch_numbers_at_age,
+      data$catch_age_counts, data$catch_age_years,
+      data$catch_age_positive, data$catch_age_log_coefficient) +
+      assessment_composition_nll(prediction$catch_numbers_at_length,
+        data$catch_length_counts, data$catch_length_years,
+        data$catch_length_positive, data$catch_length_log_coefficient)
   }
 }
