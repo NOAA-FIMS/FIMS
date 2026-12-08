@@ -54,5 +54,8 @@ fims_rtmb <- function() {
   tools <- new.env(parent = baseenv())
   sys.source(loader, envir = tools)
   tools$rtmb_load(path, envir = tools)
+  # RTMB attaches this overload to the search path while taping. Our isolated
+  # environment bypasses that path, so dispatch explicitly at evaluation time.
+  tools$c <- function(...) RTMB::ADoverload("c")(...)
   tools
 }
