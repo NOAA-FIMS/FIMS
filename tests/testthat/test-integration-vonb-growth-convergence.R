@@ -858,12 +858,24 @@ test_that("von bertalanffy includes requested derived age-to-length conversion i
   )
 
   tensor_coordinates <- estimates |>
-    dplyr::select(
-      .data[["length_i"]],
-      .data[["age_i"]],
-      .data[["year_i"]]
+    dplyr::transmute(
+      length_index = match(
+        .data[["length"]],
+        .env$fleet$lengths$get_values()
+      ),
+      age_index = match(
+        .data[["age"]],
+        FIMS::get_ages(ctx[["data"]])
+      ),
+      year_index = match(
+        .data[["year"]],
+        as.integer(unlist(model_output[["year"]]))
+      )
     ) |>
     as.matrix()
+
+  #' @description Test that all reported coordinates match the model dimensions.
+  expect_false(anyNA(tensor_coordinates))
 
   #' @description Test that tidy coordinates identify the correct tensor probabilities.
   expect_equal(

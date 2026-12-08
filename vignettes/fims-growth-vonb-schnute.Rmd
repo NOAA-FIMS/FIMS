@@ -709,8 +709,7 @@ The requested Growth-derived age-to-length conversion is available through `get_
 # The path flags remain available through the TMB report.
 report <- FIMS::get_report(fit)
 
-# The current JSON parser returns dimension positions rather than the
-# original year, age, or length-bin values.
+# Standard output includes the modeled years, ages, and fleet length-bin values.
 age_to_length_output <- model_estimates |>
   dplyr::filter(
     .data[["label"]] == "age_to_length_conversion_derived"
@@ -723,8 +722,8 @@ Each age-specific distribution should sum to one for every modeled year:
 age_to_length_output |>
   dplyr::group_by(
     .data[["fleet"]],
-    .data[["year_i"]],
-    .data[["age_i"]]
+    .data[["year"]],
+    .data[["age"]]
   ) |>
   dplyr::summarize(
     probability_sum = sum(.data[["estimated"]]),
