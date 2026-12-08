@@ -161,10 +161,14 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     # A data type of a fleet with only -999 rows left, e.g., age compositions
     # that started after the last year, is removed as if it were never
     # collected. The likelihood is set up from the observed rows, so it cannot
-    # be set up from -999 rows alone.
+    # be set up from -999 rows alone. Only observations have a likelihood, so
+    # other rows, such as length_bin rows, are kept whatever their observed
+    # value.
+    observation_types <- c("age_comp", "catch", "index", "length_comp")
     data_mod <- data_mod |>
       dplyr::filter(
-        !all(.data[["observed"]] %in% -999),
+        !(.data[["type"]] %in% observation_types &
+          all(.data[["observed"]] %in% -999)),
         .by = c("fleet", "type")
       )
     # Parameters with a timing, e.g., log_Fmort, log_devs, and log_M, keep

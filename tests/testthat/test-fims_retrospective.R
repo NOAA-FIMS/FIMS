@@ -130,7 +130,8 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
   # length bins that mean weight at age is averaged over, so the jnll changes if
   # they are dropped. Von Bertalanffy growth gives length at age, so the
   # age_to_length_conversion rows are not needed. The 3 bins cover a narrow
-  # range to keep the fits fast.
+  # range to keep the fits fast. Their observed value is -999, the code for
+  # missing, which the peel must not read as a data type with no data left.
   bins_data <- dplyr::bind_rows(
     dplyr::filter(
       data_big,
@@ -142,7 +143,7 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
       age = NA_real_,
       length = c(500, 550, 600),
       timing = NA_real_,
-      observed = NA_real_,
+      observed = -999,
       unit = NA_character_,
       uncertainty = NA_character_
     )
