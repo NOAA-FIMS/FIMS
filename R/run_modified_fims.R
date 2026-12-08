@@ -106,10 +106,11 @@ run_modified_pars_fims <- function(
 #' Function to remove a given number of years of data and run FIMS model.
 #' This function is called by run_fims_retrospective()
 #'
-#' The new end year is [get_end_year()] of `data` minus `years_to_remove`. All
-#' data after it, including catch, are removed. Weight at age for the year after
-#' it is kept, because biomass is also calculated at the start of that year. A
-#' data stream that started after the new end year is removed.
+#' The new end year is the end year of `data`, from [get_end_year()], minus
+#' `years_to_remove`. All data after the new end year, including catch, are
+#' removed. Weight at age for the year after the new end year is kept, because
+#' biomass is also calculated at the start of that year. A data stream that
+#' started after the new end year is removed.
 #'
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
@@ -136,8 +137,8 @@ run_modified_pars_fims <- function(
 #' )
 #' }
 run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
-  # FIMSFrame() adds -999 rows for years without data, so the last year of
-  # the peel has rows even if nothing was observed in it
+  # The data of a FIMSFrame have -999 rows for years without data, so the last
+  # year of the peel has rows even if nothing was observed in it.
   data_to_use <- FIMS::get_data(data)
 
   # Remove all data after the last year of the peel, including catch, so the

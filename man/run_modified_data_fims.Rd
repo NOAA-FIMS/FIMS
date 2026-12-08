@@ -22,10 +22,11 @@ FIMS model fitted with years of data removed
 Function to remove a given number of years of data and run FIMS model.
 This function is called by run_fims_retrospective()
 
-The new end year is \code{\link[=get_end_year]{get_end_year()}} of \code{data} minus \code{years_to_remove}. All
-data after it, including catch, are removed. Weight at age for the year after
-it is kept, because biomass is also calculated at the start of that year. A
-data stream that started after the new end year is removed.
+The new end year is the end year of \code{data}, from \code{\link[=get_end_year]{get_end_year()}}, minus
+\code{years_to_remove}. All data after the new end year, including catch, are
+removed. Weight at age for the year after the new end year is kept, because
+biomass is also calculated at the start of that year. A data stream that
+started after the new end year is removed.
 }
 \examples{
 \dontrun{
