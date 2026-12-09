@@ -7,6 +7,7 @@ var structfims__popdy_1_1VonBertalanffySchnuteGrowth =
     [ "log_length_at_age_gradient", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#acb10a41e4c7069bb26aed89776ac6b16", null ],
     [ "log_length_at_age_logscale_gradient", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#a6687b16235aadefd241ead1e4db9b986", null ],
     [ "weight_at_age", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#a666d790516d94d0777abbf1fbd9ae55c", null ],
+    [ "weight_at_length", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#a756f985c0c649235884e94cc870e79ee", null ],
     [ "growth_coefficient", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#a46e23b29db1291aa7825b1870e5359dc", null ],
     [ "length_weight_a", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#ae7b1a4f0f8d614dc1caa18d1a6003340", null ],
     [ "length_weight_b", "structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#ac5dd5872485a7a63acbf36bce57f65de", null ],

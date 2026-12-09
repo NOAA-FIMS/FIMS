@@ -242,6 +242,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:acb10a41e4c7069bb26aed89776ac6b16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Evaluate the gradient of log mean length at age with respect to the current natural-scale FIMS VonBertalanffySchnute parameterization.  <br /></td></tr>
 <tr class="memitem:a6687b16235aadefd241ead1e4db9b986" id="r_a6687b16235aadefd241ead1e4db9b986"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6687b16235aadefd241ead1e4db9b986">log_length_at_age_logscale_gradient</a> (const Type &amp;age, Type &amp;d_log_laa_d_log_length_young, Type &amp;d_log_laa_d_log_length_old, Type &amp;d_log_laa_d_log_k) const</td></tr>
 <tr class="memdesc:a6687b16235aadefd241ead1e4db9b986"><td class="mdescLeft">&#160;</td><td class="mdescRight">Evaluate the gradient of log mean length at age with respect to [log(mean_length_young), log(mean_length_old), log(growth_coefficient)].  <br /></td></tr>
+<tr class="memitem:a756f985c0c649235884e94cc870e79ee" id="r_a756f985c0c649235884e94cc870e79ee"><td class="memItemLeft" align="right" valign="top">Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a756f985c0c649235884e94cc870e79ee">weight_at_length</a> (const Type &amp;length) const</td></tr>
+<tr class="memdesc:a756f985c0c649235884e94cc870e79ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Evaluate weight from a supplied length.  <br /></td></tr>
 <tr class="memitem:a666d790516d94d0777abbf1fbd9ae55c" id="r_a666d790516d94d0777abbf1fbd9ae55c"><td class="memItemLeft" align="right" valign="top">Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a666d790516d94d0777abbf1fbd9ae55c">weight_at_age</a> (const Type &amp;age) const</td></tr>
 <tr class="memdesc:a666d790516d94d0777abbf1fbd9ae55c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Evaluate mean weight at age via the length-weight relationship.  <br /></td></tr>
 <tr class="memitem:aef661f9ec7359b39fbccdf25b9427108" id="r_aef661f9ec7359b39fbccdf25b9427108"><td class="memItemLeft" align="right" valign="top">virtual const Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aef661f9ec7359b39fbccdf25b9427108">evaluate</a> (int year, const double &amp;a) override</td></tr>
@@ -608,6 +610,42 @@ template&lt;typename Type&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Mean weight at the requested age. </dd></dl>
+
+</div>
+</div>
+<a id="a756f985c0c649235884e94cc870e79ee" name="a756f985c0c649235884e94cc870e79ee"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a756f985c0c649235884e94cc870e79ee">&#9670;&#160;</a></span>weight_at_length()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Type&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Type <a class="el" href="structfims__popdy_1_1VonBertalanffySchnuteGrowth.html">fims_popdy::VonBertalanffySchnuteGrowth</a>&lt; Type &gt;::weight_at_length </td>
+          <td>(</td>
+          <td class="paramtype">const Type &amp;</td>          <td class="paramname"><span class="paramname"><em>length</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Evaluate weight from a supplied length. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">length</td><td>Length on the natural scale. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Weight at the supplied length. </dd></dl>
 
 </div>
 </div>

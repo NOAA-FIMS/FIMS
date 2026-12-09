@@ -78,7 +78,7 @@ var NAVTREEINDEX =
 "classfims__popdy_1_1SizeDistributionProviderBase.html",
 "growth__model_8hpp_source.html",
 "structfims__distributions_1_1LogNormalLPDF.html#aea80107bf9db2b49b192f1698b4552c9",
-"structfims__popdy_1_1LogisticSelectivity.html"
+"structfims__popdy_1_1LogisticSelectivity.html#a47d008ca4b862abca4f361d68b07d4f0"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

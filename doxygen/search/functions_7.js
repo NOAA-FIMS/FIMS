@@ -66,6 +66,6 @@ var searchData=
   ['growthderivedobservationinterfacebase_63',['GrowthDerivedObservationInterfaceBase',['../classGrowthDerivedObservationInterfaceBase.html#adbb6472d0e087dfbf59e2371329ae1f6',1,'GrowthDerivedObservationInterfaceBase']]],
   ['growthderivedsizeprovider_64',['GrowthDerivedSizeProvider',['../classfims__popdy_1_1GrowthDerivedSizeProvider.html#a774da3bef1281ce400bf083c1aaf7480',1,'fims_popdy::GrowthDerivedSizeProvider']]],
   ['growthinterfacebase_65',['GrowthInterfaceBase',['../classGrowthInterfaceBase.html#ad85e41235e30d0c04aad6817ef81be12',1,'GrowthInterfaceBase::GrowthInterfaceBase()'],['../classGrowthInterfaceBase.html#a6b3aead008a2230892a64a51c804b4bf',1,'GrowthInterfaceBase::GrowthInterfaceBase(const GrowthInterfaceBase &amp;other)']]],
-  ['growthmodel_66',['GrowthModel',['../classfims__popdy_1_1GrowthModel.html#a3d36e88bf61f25eaf8ac9d38bee3fed6',1,'fims_popdy::GrowthModel']]],
-  ['growthproducts_67',['GrowthProducts',['../structfims__popdy_1_1GrowthProducts.html#a04c2e7b0fa10f4e0b8184712e3276b8d',1,'fims_popdy::GrowthProducts::GrowthProducts()=default'],['../structfims__popdy_1_1GrowthProducts.html#a1b0bd2f094a8dbf6e17964b86ae5a549',1,'fims_popdy::GrowthProducts::GrowthProducts(std::size_t years, std::size_t ages, std::size_t sexes)']]]
+  ['growthmodel_66',['GrowthModel',['../classfims__popdy_1_1GrowthModel.html#afcd36c5231b91cef4003035d9873b640',1,'fims_popdy::GrowthModel']]],
+  ['growthproducts_67',['GrowthProducts',['../structfims__popdy_1_1GrowthProducts.html#a04c2e7b0fa10f4e0b8184712e3276b8d',1,'fims_popdy::GrowthProducts::GrowthProducts()=default'],['../structfims__popdy_1_1GrowthProducts.html#a9b099a700cbea5138cdd08d74b83d913',1,'fims_popdy::GrowthProducts::GrowthProducts(std::size_t years, std::size_t ages)']]]
 ];

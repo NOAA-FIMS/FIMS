@@ -235,8 +235,8 @@ Inheritance diagram for fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;:<
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a717f891183366f17514b2e85420ca7c1" id="r_a717f891183366f17514b2e85420ca7c1"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a717f891183366f17514b2e85420ca7c1">SetAgeOffset</a> (double min_age)=0</td></tr>
 <tr class="memdesc:a717f891183366f17514b2e85420ca7c1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the minimum modeled age used to translate cached age indices.  <br /></td></tr>
-<tr class="memitem:a57d5a3d51b537c12136fa86a20d94338" id="r_a57d5a3d51b537c12136fa86a20d94338"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a57d5a3d51b537c12136fa86a20d94338">Initialize</a> (std::size_t n_years, std::size_t n_ages, std::size_t n_sexes=1)=0</td></tr>
-<tr class="memdesc:a57d5a3d51b537c12136fa86a20d94338"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize any cached growth products.  <br /></td></tr>
+<tr class="memitem:aa289b74e92f2ee56ef8ec10bfcc9e2f0" id="r_aa289b74e92f2ee56ef8ec10bfcc9e2f0"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa289b74e92f2ee56ef8ec10bfcc9e2f0">Initialize</a> (std::size_t n_years, std::size_t n_ages)=0</td></tr>
+<tr class="memdesc:aa289b74e92f2ee56ef8ec10bfcc9e2f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize any cached growth products.  <br /></td></tr>
 <tr class="memitem:a1b946046bf695547f1f6c889ad2bf575" id="r_a1b946046bf695547f1f6c889ad2bf575"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b946046bf695547f1f6c889ad2bf575">SupportsAgeToLengthConversionDerived</a> () const =0</td></tr>
 <tr class="memdesc:a1b946046bf695547f1f6c889ad2bf575"><td class="mdescLeft">&#160;</td><td class="mdescRight">Report whether this growth object can support the dynamic age-to-length conversion path.  <br /></td></tr>
 <tr class="memitem:a82b5f1e16b7a4703dfaa9ab9cd670e9e" id="r_a82b5f1e16b7a4703dfaa9ab9cd670e9e"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a82b5f1e16b7a4703dfaa9ab9cd670e9e">PrepareGrowthProducts</a> ()=0</td></tr>
@@ -315,8 +315,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a57d5a3d51b537c12136fa86a20d94338" name="a57d5a3d51b537c12136fa86a20d94338"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a57d5a3d51b537c12136fa86a20d94338">&#9670;&#160;</a></span>Initialize()</h2>
+<a id="aa289b74e92f2ee56ef8ec10bfcc9e2f0" name="aa289b74e92f2ee56ef8ec10bfcc9e2f0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa289b74e92f2ee56ef8ec10bfcc9e2f0">&#9670;&#160;</a></span>Initialize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -334,12 +334,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_sexes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">1</span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -354,12 +349,11 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of modeled years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of modeled ages. </td></tr>
-    <tr><td class="paramname">n_sexes</td><td>Number of modeled sexes. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#a52b6221e6f3b56fe2dcf89c3d6195497">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
+<p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#ac1c9f989e2d2da6f81a2311a808db0b3">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
 
 </div>
 </div>

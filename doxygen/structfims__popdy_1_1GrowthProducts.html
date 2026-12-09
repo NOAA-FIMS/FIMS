@@ -214,7 +214,7 @@ $(function(){initNavTree('structfims__popdy_1_1GrowthProducts.html','','structfi
 </div><!--header-->
 <div class="contents">
 
-<p>Growth "products" in a consistent (year, age, sex) space.  
+<p>Growth "products" in a consistent (year, age) space.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="growth__products_8hpp_source.html">growth_products.hpp</a>&gt;</code></p>
@@ -224,24 +224,24 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a04c2e7b0fa10f4e0b8184712e3276b8d" id="r_a04c2e7b0fa10f4e0b8184712e3276b8d"><td class="memItemLeft" align="right" valign="top"><a id="a04c2e7b0fa10f4e0b8184712e3276b8d" name="a04c2e7b0fa10f4e0b8184712e3276b8d"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>GrowthProducts</b> ()=default</td></tr>
 <tr class="memdesc:a04c2e7b0fa10f4e0b8184712e3276b8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct an empty growth-product container. <br /></td></tr>
-<tr class="memitem:a1b0bd2f094a8dbf6e17964b86ae5a549" id="r_a1b0bd2f094a8dbf6e17964b86ae5a549"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b0bd2f094a8dbf6e17964b86ae5a549">GrowthProducts</a> (std::size_t years, std::size_t ages, std::size_t sexes)</td></tr>
-<tr class="memdesc:a1b0bd2f094a8dbf6e17964b86ae5a549"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct and size the growth-product container.  <br /></td></tr>
-<tr class="memitem:a5dec92da1f5fe65bbed7a30c172511f0" id="r_a5dec92da1f5fe65bbed7a30c172511f0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5dec92da1f5fe65bbed7a30c172511f0">Resize</a> (std::size_t years, std::size_t ages, std::size_t sexes)</td></tr>
-<tr class="memdesc:a5dec92da1f5fe65bbed7a30c172511f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resize all cached product arrays.  <br /></td></tr>
-<tr class="memitem:a18a84685acbaf76dfe297a8e570ac1ed" id="r_a18a84685acbaf76dfe297a8e570ac1ed"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a18a84685acbaf76dfe297a8e570ac1ed">Index</a> (std::size_t y, std::size_t a, std::size_t s) const</td></tr>
-<tr class="memdesc:a18a84685acbaf76dfe297a8e570ac1ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Convert a (year, age, sex) triple into the contiguous storage index.  <br /></td></tr>
-<tr class="memitem:a2ca023d76bacb20ee7db0d259f691cb4" id="r_a2ca023d76bacb20ee7db0d259f691cb4"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2ca023d76bacb20ee7db0d259f691cb4">MeanLAA</a> (std::size_t y, std::size_t a, std::size_t s)</td></tr>
-<tr class="memdesc:a2ca023d76bacb20ee7db0d259f691cb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean length-at-age by reference.  <br /></td></tr>
-<tr class="memitem:ab5efa7bfe923e74c03a0d4c1cd255035" id="r_ab5efa7bfe923e74c03a0d4c1cd255035"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab5efa7bfe923e74c03a0d4c1cd255035">SdLAA</a> (std::size_t y, std::size_t a, std::size_t s)</td></tr>
-<tr class="memdesc:ab5efa7bfe923e74c03a0d4c1cd255035"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access standard deviation of length-at-age by reference.  <br /></td></tr>
-<tr class="memitem:a9ad1183738fef9604f35edb56ccdb174" id="r_a9ad1183738fef9604f35edb56ccdb174"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9ad1183738fef9604f35edb56ccdb174">MeanWAA</a> (std::size_t y, std::size_t a, std::size_t s)</td></tr>
-<tr class="memdesc:a9ad1183738fef9604f35edb56ccdb174"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean weight-at-age by reference.  <br /></td></tr>
-<tr class="memitem:aa4d02a6701bf65bf5ec96bf35b442dd9" id="r_aa4d02a6701bf65bf5ec96bf35b442dd9"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa4d02a6701bf65bf5ec96bf35b442dd9">MeanLAA</a> (std::size_t y, std::size_t a, std::size_t s) const</td></tr>
-<tr class="memdesc:aa4d02a6701bf65bf5ec96bf35b442dd9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean length-at-age as a const reference.  <br /></td></tr>
-<tr class="memitem:a8e7fe5557ab52974c7b30ffd0f59c97e" id="r_a8e7fe5557ab52974c7b30ffd0f59c97e"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e7fe5557ab52974c7b30ffd0f59c97e">SdLAA</a> (std::size_t y, std::size_t a, std::size_t s) const</td></tr>
-<tr class="memdesc:a8e7fe5557ab52974c7b30ffd0f59c97e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access standard deviation of length-at-age as a const reference.  <br /></td></tr>
-<tr class="memitem:a2d8d4c9d4831f979954e7ae4741390c0" id="r_a2d8d4c9d4831f979954e7ae4741390c0"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2d8d4c9d4831f979954e7ae4741390c0">MeanWAA</a> (std::size_t y, std::size_t a, std::size_t s) const</td></tr>
-<tr class="memdesc:a2d8d4c9d4831f979954e7ae4741390c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean weight-at-age as a const reference.  <br /></td></tr>
+<tr class="memitem:a9b099a700cbea5138cdd08d74b83d913" id="r_a9b099a700cbea5138cdd08d74b83d913"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9b099a700cbea5138cdd08d74b83d913">GrowthProducts</a> (std::size_t years, std::size_t ages)</td></tr>
+<tr class="memdesc:a9b099a700cbea5138cdd08d74b83d913"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct and size the growth-product container.  <br /></td></tr>
+<tr class="memitem:a7ad600f34731290907fbfe6620df8a0a" id="r_a7ad600f34731290907fbfe6620df8a0a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7ad600f34731290907fbfe6620df8a0a">Resize</a> (std::size_t years, std::size_t ages)</td></tr>
+<tr class="memdesc:a7ad600f34731290907fbfe6620df8a0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resize all cached product arrays.  <br /></td></tr>
+<tr class="memitem:a1353db4d45f5215fb142c0948b594a5f" id="r_a1353db4d45f5215fb142c0948b594a5f"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1353db4d45f5215fb142c0948b594a5f">Index</a> (std::size_t y, std::size_t a) const</td></tr>
+<tr class="memdesc:a1353db4d45f5215fb142c0948b594a5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Convert a (year, age) pair into the contiguous storage index.  <br /></td></tr>
+<tr class="memitem:ad297f60946019fefaffc95927fc976e7" id="r_ad297f60946019fefaffc95927fc976e7"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad297f60946019fefaffc95927fc976e7">MeanLAA</a> (std::size_t y, std::size_t a)</td></tr>
+<tr class="memdesc:ad297f60946019fefaffc95927fc976e7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean length-at-age by reference.  <br /></td></tr>
+<tr class="memitem:a03b462b65de5ad3e256b39b2e11c6bdc" id="r_a03b462b65de5ad3e256b39b2e11c6bdc"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03b462b65de5ad3e256b39b2e11c6bdc">SdLAA</a> (std::size_t y, std::size_t a)</td></tr>
+<tr class="memdesc:a03b462b65de5ad3e256b39b2e11c6bdc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access standard deviation of length-at-age by reference.  <br /></td></tr>
+<tr class="memitem:a241a69018dfb40ed09eb7f23137f1b30" id="r_a241a69018dfb40ed09eb7f23137f1b30"><td class="memItemLeft" align="right" valign="top">Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a241a69018dfb40ed09eb7f23137f1b30">MeanWAA</a> (std::size_t y, std::size_t a)</td></tr>
+<tr class="memdesc:a241a69018dfb40ed09eb7f23137f1b30"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean weight-at-age by reference.  <br /></td></tr>
+<tr class="memitem:a67745d2745bb07d769722e2c71124374" id="r_a67745d2745bb07d769722e2c71124374"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a67745d2745bb07d769722e2c71124374">MeanLAA</a> (std::size_t y, std::size_t a) const</td></tr>
+<tr class="memdesc:a67745d2745bb07d769722e2c71124374"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean length-at-age as a const reference.  <br /></td></tr>
+<tr class="memitem:ad239b1c57d81055900c08e87c2991ebb" id="r_ad239b1c57d81055900c08e87c2991ebb"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad239b1c57d81055900c08e87c2991ebb">SdLAA</a> (std::size_t y, std::size_t a) const</td></tr>
+<tr class="memdesc:ad239b1c57d81055900c08e87c2991ebb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access standard deviation of length-at-age as a const reference.  <br /></td></tr>
+<tr class="memitem:a69b19bb4c29ed5d612dc4ac3362e7c03" id="r_a69b19bb4c29ed5d612dc4ac3362e7c03"><td class="memItemLeft" align="right" valign="top">const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a69b19bb4c29ed5d612dc4ac3362e7c03">MeanWAA</a> (std::size_t y, std::size_t a) const</td></tr>
+<tr class="memdesc:a69b19bb4c29ed5d612dc4ac3362e7c03"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access mean weight-at-age as a const reference.  <br /></td></tr>
 <tr class="memitem:a33bb1590442217308e9e0ffed1c1cdfc" id="r_a33bb1590442217308e9e0ffed1c1cdfc"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a33bb1590442217308e9e0ffed1c1cdfc">Size</a> () const</td></tr>
 <tr class="memdesc:a33bb1590442217308e9e0ffed1c1cdfc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Return the total number of cached cells.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -249,20 +249,18 @@ Public Member Functions</h2></td></tr>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a92f7ab4aac573abb05da933defff9973" id="r_a92f7ab4aac573abb05da933defff9973"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92f7ab4aac573abb05da933defff9973">n_years</a> = 0</td></tr>
 <tr class="memitem:abc97e2f24ae1b3990204671f8ef5b714" id="r_abc97e2f24ae1b3990204671f8ef5b714"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc97e2f24ae1b3990204671f8ef5b714">n_ages</a> = 0</td></tr>
-<tr class="memitem:abbb2071e2ada0b2d65a14eb0598dabf2" id="r_abbb2071e2ada0b2d65a14eb0598dabf2"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abbb2071e2ada0b2d65a14eb0598dabf2">n_sexes</a> = 0</td></tr>
 <tr class="memitem:a8c00ca40796b8afba1c803f86b09cfea" id="r_a8c00ca40796b8afba1c803f86b09cfea"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8c00ca40796b8afba1c803f86b09cfea">mean_LAA</a></td></tr>
 <tr class="memitem:acda8b7fad9afdfc953df7db76bb108c9" id="r_acda8b7fad9afdfc953df7db76bb108c9"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acda8b7fad9afdfc953df7db76bb108c9">sd_LAA</a></td></tr>
 <tr class="memitem:acdacd4e45347d210a1ab240974b71274" id="r_acdacd4e45347d210a1ab240974b71274"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acdacd4e45347d210a1ab240974b71274">mean_WAA</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Type&gt;<br />
-struct fims_popdy::GrowthProducts&lt; Type &gt;</div><p>Growth "products" in a consistent (year, age, sex) space. </p>
-<p>Storage is contiguous in row-major order: </p><div class="fragment"><div class="line">idx = ((y * <a class="code hl_variable" href="#abc97e2f24ae1b3990204671f8ef5b714">n_ages</a> + a) * <a class="code hl_variable" href="#abbb2071e2ada0b2d65a14eb0598dabf2">n_sexes</a> + s)</div>
-<div class="ttc" id="astructfims__popdy_1_1GrowthProducts_html_abbb2071e2ada0b2d65a14eb0598dabf2"><div class="ttname"><a href="#abbb2071e2ada0b2d65a14eb0598dabf2">fims_popdy::GrowthProducts::n_sexes</a></div><div class="ttdeci">std::size_t n_sexes</div><div class="ttdef"><b>Definition</b> growth_products.hpp:31</div></div>
+struct fims_popdy::GrowthProducts&lt; Type &gt;</div><p>Growth "products" in a consistent (year, age) space. </p>
+<p>Storage is contiguous in row-major order: </p><div class="fragment"><div class="line">idx = y * <a class="code hl_variable" href="#abc97e2f24ae1b3990204671f8ef5b714">n_ages</a> + a</div>
 <div class="ttc" id="astructfims__popdy_1_1GrowthProducts_html_abc97e2f24ae1b3990204671f8ef5b714"><div class="ttname"><a href="#abc97e2f24ae1b3990204671f8ef5b714">fims_popdy::GrowthProducts::n_ages</a></div><div class="ttdeci">std::size_t n_ages</div><div class="ttdef"><b>Definition</b> growth_products.hpp:30</div></div>
 </div><!-- fragment --> </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a1b0bd2f094a8dbf6e17964b86ae5a549" name="a1b0bd2f094a8dbf6e17964b86ae5a549"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a1b0bd2f094a8dbf6e17964b86ae5a549">&#9670;&#160;</a></span>GrowthProducts()</h2>
+<a id="a9b099a700cbea5138cdd08d74b83d913" name="a9b099a700cbea5138cdd08d74b83d913"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9b099a700cbea5138cdd08d74b83d913">&#9670;&#160;</a></span>GrowthProducts()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -280,12 +278,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>ages</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>sexes</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>ages</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -300,7 +293,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">years</td><td>Number of years. </td></tr>
     <tr><td class="paramname">ages</td><td>Number of ages. </td></tr>
-    <tr><td class="paramname">sexes</td><td>Number of sexes. </td></tr>
   </table>
   </dd>
 </dl>
@@ -308,8 +300,8 @@ template&lt;typename Type&gt; </div>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="a18a84685acbaf76dfe297a8e570ac1ed" name="a18a84685acbaf76dfe297a8e570ac1ed"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a18a84685acbaf76dfe297a8e570ac1ed">&#9670;&#160;</a></span>Index()</h2>
+<a id="a1353db4d45f5215fb142c0948b594a5f" name="a1353db4d45f5215fb142c0948b594a5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1353db4d45f5215fb142c0948b594a5f">&#9670;&#160;</a></span>Index()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -327,12 +319,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;) const</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -342,12 +329,11 @@ template&lt;typename Type&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Convert a (year, age, sex) triple into the contiguous storage index. </p>
+<p>Convert a (year, age) pair into the contiguous storage index. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -355,8 +341,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a2ca023d76bacb20ee7db0d259f691cb4" name="a2ca023d76bacb20ee7db0d259f691cb4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2ca023d76bacb20ee7db0d259f691cb4">&#9670;&#160;</a></span>MeanLAA() <span class="overload">[1/2]</span></h2>
+<a id="ad297f60946019fefaffc95927fc976e7" name="ad297f60946019fefaffc95927fc976e7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad297f60946019fefaffc95927fc976e7">&#9670;&#160;</a></span>MeanLAA() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -374,12 +360,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -394,7 +375,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -402,8 +382,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="aa4d02a6701bf65bf5ec96bf35b442dd9" name="aa4d02a6701bf65bf5ec96bf35b442dd9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa4d02a6701bf65bf5ec96bf35b442dd9">&#9670;&#160;</a></span>MeanLAA() <span class="overload">[2/2]</span></h2>
+<a id="a67745d2745bb07d769722e2c71124374" name="a67745d2745bb07d769722e2c71124374"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67745d2745bb07d769722e2c71124374">&#9670;&#160;</a></span>MeanLAA() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -421,12 +401,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;) const</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -441,7 +416,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -449,8 +423,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a9ad1183738fef9604f35edb56ccdb174" name="a9ad1183738fef9604f35edb56ccdb174"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9ad1183738fef9604f35edb56ccdb174">&#9670;&#160;</a></span>MeanWAA() <span class="overload">[1/2]</span></h2>
+<a id="a241a69018dfb40ed09eb7f23137f1b30" name="a241a69018dfb40ed09eb7f23137f1b30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a241a69018dfb40ed09eb7f23137f1b30">&#9670;&#160;</a></span>MeanWAA() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -468,12 +442,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -488,7 +457,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -496,8 +464,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a2d8d4c9d4831f979954e7ae4741390c0" name="a2d8d4c9d4831f979954e7ae4741390c0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2d8d4c9d4831f979954e7ae4741390c0">&#9670;&#160;</a></span>MeanWAA() <span class="overload">[2/2]</span></h2>
+<a id="a69b19bb4c29ed5d612dc4ac3362e7c03" name="a69b19bb4c29ed5d612dc4ac3362e7c03"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69b19bb4c29ed5d612dc4ac3362e7c03">&#9670;&#160;</a></span>MeanWAA() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -515,12 +483,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;) const</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -535,7 +498,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -543,8 +505,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a5dec92da1f5fe65bbed7a30c172511f0" name="a5dec92da1f5fe65bbed7a30c172511f0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a5dec92da1f5fe65bbed7a30c172511f0">&#9670;&#160;</a></span>Resize()</h2>
+<a id="a7ad600f34731290907fbfe6620df8a0a" name="a7ad600f34731290907fbfe6620df8a0a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7ad600f34731290907fbfe6620df8a0a">&#9670;&#160;</a></span>Resize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -562,12 +524,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>ages</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>sexes</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>ages</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -582,15 +539,14 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">years</td><td>Number of years. </td></tr>
     <tr><td class="paramname">ages</td><td>Number of ages. </td></tr>
-    <tr><td class="paramname">sexes</td><td>Number of sexes. </td></tr>
   </table>
   </dd>
 </dl>
 
 </div>
 </div>
-<a id="ab5efa7bfe923e74c03a0d4c1cd255035" name="ab5efa7bfe923e74c03a0d4c1cd255035"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab5efa7bfe923e74c03a0d4c1cd255035">&#9670;&#160;</a></span>SdLAA() <span class="overload">[1/2]</span></h2>
+<a id="a03b462b65de5ad3e256b39b2e11c6bdc" name="a03b462b65de5ad3e256b39b2e11c6bdc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a03b462b65de5ad3e256b39b2e11c6bdc">&#9670;&#160;</a></span>SdLAA() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -608,12 +564,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -628,7 +579,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -636,8 +586,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a8e7fe5557ab52974c7b30ffd0f59c97e" name="a8e7fe5557ab52974c7b30ffd0f59c97e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8e7fe5557ab52974c7b30ffd0f59c97e">&#9670;&#160;</a></span>SdLAA() <span class="overload">[2/2]</span></h2>
+<a id="ad239b1c57d81055900c08e87c2991ebb" name="ad239b1c57d81055900c08e87c2991ebb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad239b1c57d81055900c08e87c2991ebb">&#9670;&#160;</a></span>SdLAA() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -655,12 +605,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>s</em></span>&#160;) const</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>a</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -675,7 +620,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">y</td><td>Year index. </td></tr>
     <tr><td class="paramname">a</td><td>Age index. </td></tr>
-    <tr><td class="paramname">s</td><td>Sex index. </td></tr>
   </table>
   </dd>
 </dl>
@@ -762,23 +706,6 @@ template&lt;typename Type&gt; </div>
       </table>
 </div><div class="memdoc">
 <p>number of ages represented </p>
-
-</div>
-</div>
-<a id="abbb2071e2ada0b2d65a14eb0598dabf2" name="abbb2071e2ada0b2d65a14eb0598dabf2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#abbb2071e2ada0b2d65a14eb0598dabf2">&#9670;&#160;</a></span>n_sexes</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-      <table class="memname">
-        <tr>
-          <td class="memname">std::size_t <a class="el" href="structfims__popdy_1_1GrowthProducts.html">fims_popdy::GrowthProducts</a>&lt; Type &gt;::n_sexes = 0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>number of sexes represented </p>
 
 </div>
 </div>

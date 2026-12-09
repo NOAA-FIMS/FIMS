@@ -283,8 +283,8 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>UseEstimatedReference
 <tr class="memdesc:a713789f16fc5a04eb5aa6fd20a448955"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the transformed correlation vector for mean_length_old and growth_coefficient.  <br /></td></tr>
 <tr class="memitem:a322bf68bb807962d201d1b531fa80205" id="r_a322bf68bb807962d201d1b531fa80205"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a322bf68bb807962d201d1b531fa80205">SetAgeOffset</a> (double min_age) override</td></tr>
 <tr class="memdesc:a322bf68bb807962d201d1b531fa80205"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the minimum modeled age used by cached growth products.  <br /></td></tr>
-<tr class="memitem:a52b6221e6f3b56fe2dcf89c3d6195497" id="r_a52b6221e6f3b56fe2dcf89c3d6195497"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a52b6221e6f3b56fe2dcf89c3d6195497">Initialize</a> (std::size_t n_years, std::size_t n_ages, std::size_t n_sexes=1) override</td></tr>
-<tr class="memdesc:a52b6221e6f3b56fe2dcf89c3d6195497"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize the backing growth model and cache dimensions.  <br /></td></tr>
+<tr class="memitem:ac1c9f989e2d2da6f81a2311a808db0b3" id="r_ac1c9f989e2d2da6f81a2311a808db0b3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac1c9f989e2d2da6f81a2311a808db0b3">Initialize</a> (std::size_t n_years, std::size_t n_ages) override</td></tr>
+<tr class="memdesc:ac1c9f989e2d2da6f81a2311a808db0b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize the backing growth model and cache dimensions.  <br /></td></tr>
 <tr class="memitem:a32b56e84b3afad3b9363264b49a4fad5" id="r_a32b56e84b3afad3b9363264b49a4fad5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a32b56e84b3afad3b9363264b49a4fad5">SupportsAgeToLengthConversionDerived</a> () const override</td></tr>
 <tr class="memdesc:a32b56e84b3afad3b9363264b49a4fad5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Report that the adapter supports growth-derived age-to-length conversion calculations.  <br /></td></tr>
 <tr class="memitem:a1c7c189013299146e110cfa00f6c97c8" id="r_a1c7c189013299146e110cfa00f6c97c8"><td class="memItemLeft" align="right" valign="top">virtual const Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1c7c189013299146e110cfa00f6c97c8">evaluate</a> (int year, const double &amp;a) override</td></tr>
@@ -436,8 +436,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a52b6221e6f3b56fe2dcf89c3d6195497" name="a52b6221e6f3b56fe2dcf89c3d6195497"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a52b6221e6f3b56fe2dcf89c3d6195497">&#9670;&#160;</a></span>Initialize()</h2>
+<a id="ac1c9f989e2d2da6f81a2311a808db0b3" name="ac1c9f989e2d2da6f81a2311a808db0b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac1c9f989e2d2da6f81a2311a808db0b3">&#9670;&#160;</a></span>Initialize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -455,12 +455,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_sexes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">1</span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -475,12 +470,11 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of modeled years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of modeled ages. </td></tr>
-    <tr><td class="paramname">n_sexes</td><td>Number of modeled sexes. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#a57d5a3d51b537c12136fa86a20d94338">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
+<p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#aa289b74e92f2ee56ef8ec10bfcc9e2f0">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
 
 </div>
 </div>

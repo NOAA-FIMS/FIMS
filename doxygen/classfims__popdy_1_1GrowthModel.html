@@ -214,7 +214,7 @@ $(function(){initNavTree('classfims__popdy_1_1GrowthModel.html','','classfims__p
 </div><!--header-->
 <div class="contents">
 
-<p>Concrete growth model using VonBertalanffySchnute growth (Phase 1).  
+<p>Growth model using the VonBertalanffySchnute growth function.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="growth__model_8hpp_source.html">growth_model.hpp</a>&gt;</code></p>
@@ -230,14 +230,14 @@ Inheritance diagram for fims_popdy::GrowthModel&lt; Type &gt;:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a3d36e88bf61f25eaf8ac9d38bee3fed6" id="r_a3d36e88bf61f25eaf8ac9d38bee3fed6"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3d36e88bf61f25eaf8ac9d38bee3fed6">GrowthModel</a> (std::size_t n_years, std::size_t n_ages, std::size_t n_sexes=1)</td></tr>
-<tr class="memdesc:a3d36e88bf61f25eaf8ac9d38bee3fed6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct a growth model with fixed dimensions.  <br /></td></tr>
+<tr class="memitem:afcd36c5231b91cef4003035d9873b640" id="r_afcd36c5231b91cef4003035d9873b640"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afcd36c5231b91cef4003035d9873b640">GrowthModel</a> (std::size_t n_years, std::size_t n_ages)</td></tr>
+<tr class="memdesc:afcd36c5231b91cef4003035d9873b640"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct a growth model with fixed dimensions.  <br /></td></tr>
 <tr class="memitem:ac551fe294399475523a875a6f1311f36" id="r_ac551fe294399475523a875a6f1311f36"><td class="memItemLeft" align="right" valign="top"><a id="ac551fe294399475523a875a6f1311f36" name="ac551fe294399475523a875a6f1311f36"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>SetVonBertalanffySchnuteParameters</b> (Type mean_length_young, Type mean_length_old, Type growth_coefficient, Type reference_age_for_length_young, Type reference_age_for_length_old)</td></tr>
-<tr class="memdesc:ac551fe294399475523a875a6f1311f36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set fixed VonBertalanffySchnute parameters (explicit reference ages). <br /></td></tr>
+<tr class="memdesc:ac551fe294399475523a875a6f1311f36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set VonBertalanffySchnute parameters with explicit reference ages. <br /></td></tr>
 <tr class="memitem:a84747412caa5aa81c495bbbb3674f449" id="r_a84747412caa5aa81c495bbbb3674f449"><td class="memItemLeft" align="right" valign="top"><a id="a84747412caa5aa81c495bbbb3674f449" name="a84747412caa5aa81c495bbbb3674f449"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>SetLengthWeightParameters</b> (Type length_weight_a, Type length_weight_b)</td></tr>
-<tr class="memdesc:a84747412caa5aa81c495bbbb3674f449"><td class="mdescLeft">&#160;</td><td class="mdescRight">fixed length-weight params (phase 1) <br /></td></tr>
+<tr class="memdesc:a84747412caa5aa81c495bbbb3674f449"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the length-weight coefficient and exponent. <br /></td></tr>
 <tr class="memitem:a07ba0cdeb73d3914fb15e34758dd328c" id="r_a07ba0cdeb73d3914fb15e34758dd328c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a07ba0cdeb73d3914fb15e34758dd328c">SetLengthSdParams</a> (Type length_at_age_sd_at_reference_age_young, Type length_at_age_sd_at_reference_age_old)</td></tr>
 <tr class="memitem:ac3ff4de65f39a9581bb84b593ade3279" id="r_ac3ff4de65f39a9581bb84b593ade3279"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac3ff4de65f39a9581bb84b593ade3279">SetGrowthParameterCovariance</a> (Type mean_length_young_variance, Type mean_length_young_mean_length_old_covariance, Type mean_length_young_growth_coefficient_covariance, Type mean_length_old_variance, Type mean_length_old_growth_coefficient_covariance, Type growth_coefficient_variance)</td></tr>
 <tr class="memitem:a77f80ccc2e75a51ffc521ac63bb25b26" id="r_a77f80ccc2e75a51ffc521ac63bb25b26"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a77f80ccc2e75a51ffc521ac63bb25b26">ClearGrowthParameterCovariance</a> ()</td></tr>
@@ -251,16 +251,15 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>SetAgeOffset</b> (Typ
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Type&gt;<br />
-class fims_popdy::GrowthModel&lt; Type &gt;</div><p>Concrete growth model using VonBertalanffySchnute growth (Phase 1). </p>
+class fims_popdy::GrowthModel&lt; Type &gt;</div><p>Growth model using the VonBertalanffySchnute growth function. </p>
 <p>Assumptions:</p><ul>
-<li>single sex (n_sexes = 1)</li>
-<li>no time variation (n_years = 1)</li>
-<li>fixed mean-growth parameters</li>
-<li>optional covariance-based delta-method variability </li>
+<li>growth and variability parameters are shared across years</li>
+<li>parameters may be estimated and updated between preparations</li>
+<li>variability uses reference-age SD interpolation or the covariance-based delta method </li>
 </ul>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a3d36e88bf61f25eaf8ac9d38bee3fed6" name="a3d36e88bf61f25eaf8ac9d38bee3fed6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3d36e88bf61f25eaf8ac9d38bee3fed6">&#9670;&#160;</a></span>GrowthModel()</h2>
+<a id="afcd36c5231b91cef4003035d9873b640" name="afcd36c5231b91cef4003035d9873b640"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afcd36c5231b91cef4003035d9873b640">&#9670;&#160;</a></span>GrowthModel()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -278,12 +277,7 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_sexes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">1</span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -298,7 +292,6 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of ages. </td></tr>
-    <tr><td class="paramname">n_sexes</td><td>Number of sexes. </td></tr>
   </table>
   </dd>
 </dl>
