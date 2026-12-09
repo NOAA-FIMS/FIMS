@@ -25,12 +25,14 @@ is usually more convenient; use this function when you only have the
 estimates, e.g., estimates saved to a file.
 }
 \details{
-Only Pearson residuals, i.e., \code{type = "pearson"}, are available. A Pearson
-residual is the observed value minus its expected value on the scale of the
-data, divided by the standard deviation the likelihood implies for that
 observation. The \code{type} argument follows \code{residuals.sdmTMB()} in the
 \pkg{sdmTMB} package so other types, e.g., one-step-ahead residuals, can be
 added later.
+
+Only Pearson residuals, i.e., \code{type = "pearson"}, are currently available. A Pearson
+residual is the observed value minus its expected value on the scale of the
+data, divided by the standard deviation the likelihood implies for that
+observation.
 
 The calculation depends on the distribution used for each data stream:
 \itemize{
