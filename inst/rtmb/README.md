@@ -50,6 +50,7 @@ Rscript inst/rtmb/example-assessment.R
 Rscript inst/rtmb/check-assessment.R
 Rscript inst/rtmb/check-age-composition.R
 Rscript inst/rtmb/check-length-composition.R
+Rscript inst/rtmb/check-survey.R
 Rscript inst/rtmb/check-fims-parity.R
 Rscript inst/rtmb/check-ss-parity.R
 Rscript inst/rtmb/check-ss-trajectory.R
@@ -57,7 +58,7 @@ Rscript inst/rtmb/check-catch-solver.R
 Rscript inst/rtmb/check-ss-hybrid.R
 ```
 
-The dedicated `.github/workflows/check-rtmb.yml` workflow runs all eleven checks
+The dedicated `.github/workflows/check-rtmb.yml` workflow runs all twelve checks
 on Ubuntu for RTMB changes in pull requests, pushes to main or the investigation
 branch, and manual dispatch. Its regression baseline is R 4.4.3, RTMB 1.7 and
 TMB 1.9.20, matching the locally validated versions. These pins do not establish
@@ -256,18 +257,47 @@ formula even when fishing is zero. It starts at unfished equilibrium immediately
 before fishing begins; historical depletion and initial fishing are not estimated.
 
 F[y,a] = f_scale * effort[y] * selectivity[a]. Selectivity is logistic in
-start-of-year age and is shared by fleet and survey. All fishing mortality is
+start-of-year age. In the legacy index it is shared by fleet and survey. All fishing mortality is
 retained; catch is N * F / Z * (1 - exp(-Z)), with Z = M + F. The catch prediction
 is biomass in kg using the biology products' mean weight at age. Natural deaths
 use the same equation with M replacing F. Catch deaths, natural deaths, and
 survivors sum to starting abundance at each age.
 
-The survey index is q * sum(N * exp(-Z * survey_fraction) * selectivity * weight).
+Without an explicit survey, the index is q * sum(N * exp(-Z * survey_fraction) * selectivity * weight).
 Spawning survival also uses total Z; deterministic recruitment enters next year.
-Both catch and survey currently use weight evaluated at spawning time throughout
+The catch and legacy index use weight evaluated at spawning time throughout
 the year. This is a fixed-weight annual approximation, not within-year growth or
 SS timing parity. Annual F, effort, q, and selectivity must be nonnegative; the
 fitting example uses exponential transforms for positive f_scale and q.
+
+### Independent biomass survey
+
+Pass `survey = rtmb_survey(rtmb_selectivity("age_logistic", location = 5,
+slope = .7), q = .01, fraction = .8)` to `assessment_config()` or
+`rtmb_population_model()`. The explicit survey has its own selectivity and q;
+both its biological weights and survival use the survey's fixed fraction.
+The original `survey_fraction` argument controls only the legacy index when no
+survey is supplied. Survey selectivity may also be supplied age probabilities or
+length-logistic. Length-based selection integrates selection and weight jointly,
+using the survey-time length distribution. All groups contribute to the survey
+regardless of reproductive status.
+
+The survey observes `N_begin * exp(-Z * fraction)` and adds no mortality, so
+catches, cohort survival, and recruitment are unchanged. The population module
+uses `parameters$survey$q` and `parameters$survey$selectivity`. In assessment
+helpers, the q argument (and fitted `log_q`) sets the explicit survey's q,
+overriding its constructor starting value. Existing calls without a survey retain
+their original numerical conventions and pinned FIMS/SS fixture comparisons.
+One biomass survey is supported; survey compositions, multiple surveys, estimated
+observation times, and survey-specific measurement-error models are outside scope.
+The existing lognormal index likelihood remains in use.
+
+`check-survey.R` independently checks group-specific survival and survey-time
+normal length integration, endpoint timing, nonlethal behavior under prescribed
+and catch-conditioned fishing, same-year recruits, numeric/runtime validation,
+zero vulnerability, gradients through q/selection/growth/fishing, and synthetic
+parameter recovery. The assessment vignette now uses distinct fishing and survey
+selection and observation times.
 
 assessment_data() accepts positive observations or NA for missing years and
 positive fixed log-scale SDs. Zero effort implies zero catch, so catch observations
@@ -676,7 +706,7 @@ remain intact. Current validated scope is one area, one annual retained biomass
 fleet, catch multiplier 1, constant sex-specific biology/M, January spawning,
 and the historical recruitment setup already described. Multiple simultaneous
 fishing fleets, catch multipliers, discard mortality, seasonal hybrid solving,
-forecast catch controls, survey predictions, and a public catch-conditioned
+forecast catch controls, SS survey parity, and a public catch-conditioned
 assessment API remain future work.
 
 ## Deliberate limits

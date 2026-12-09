@@ -1,7 +1,7 @@
 # Use load.R/rtmb_load() or source the kernels, modules.R and engine.R first.
 assessment_config <- function(context, biology, natural_mortality, steepness,
                               effort, a50, selectivity_slope,
-                              survey_fraction = .5) {
+                              survey_fraction = .5, survey = NULL) {
   biology_validate_parameters(context, biology)
   population_validate(context, natural_mortality, 1, steepness)
   if (any(natural_mortality <= 0)) stop("assessment requires strictly positive M")
@@ -30,19 +30,21 @@ assessment_config <- function(context, biology, natural_mortality, steepness,
     rtmb_timing(
       "previous_year", context$spawning_fraction,
       context$spawning_fraction, survey_fraction
-    )
+    ), survey = survey
   )
   list(
     model = model,
     context = context, biology = biology, natural_mortality = natural_mortality,
     steepness = steepness, effort = effort, survey_fraction = survey_fraction,
-    selectivity = fleet_selectivity_logistic(context$ages, a50, selectivity_slope)
+    selectivity = fleet_selectivity_logistic(context$ages, a50, selectivity_slope),
+    survey = survey
   )
 }
 
 assessment_predict <- function(config, r0, f_scale, q) {
   model <- config$model
   model$context <- config$context
+  model$survey <- config$survey
   model$years <- seq_along(config$effort)
   model$timing <- rtmb_timing(
     "previous_year", config$context$spawning_fraction,
@@ -54,7 +56,12 @@ assessment_predict <- function(config, r0, f_scale, q) {
   parameters$recruitment$r0 <- r0
   parameters$recruitment$steepness <- config$steepness
   parameters$fleet$values <- f_scale * config$effort
-  parameters$fleet$q <- q
+  if (is.null(model$survey)) {
+    parameters$fleet$q <- q
+  } else {
+    parameters$survey <- model$survey$parameters
+    parameters$survey$q <- q
+  }
   parameters$fleet$selectivity$values <- config$selectivity
   prediction <- rtmb_population(model, parameters)
   numbers <- prediction$numbers_begin[, , 1, drop = FALSE]

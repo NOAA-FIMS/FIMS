@@ -54,8 +54,9 @@ numerical conventions are opt-in settings used by the compatibility adapter.
 | `rtmb_group()` | A biology module and positive natural mortality, scalar or age vector |
 | `rtmb_recruitment_bh()` | Total R0, steepness, named recruitment fractions, sigma_R, annual deviations/bias fractions, and an explicit spawning-output offset |
 | `rtmb_selectivity()` | Increasing age or length logistic selection, or supplied age-specific probabilities |
-| `rtmb_fleet()` | One fully retained fleet: prescribed annual F, bounded catch-root solving, or the restricted SS hybrid method; shared q for the biomass index |
-| `rtmb_timing()` | Previous-year or same-year recruitment, spawning fraction, fleet biology evaluation fraction, and survey fraction |
+| `rtmb_fleet()` | One fully retained fleet: prescribed annual F, bounded catch-root solving, or the restricted SS hybrid method; q for the legacy fleet-linked biomass index |
+| `rtmb_survey()` | Optional nonlethal biomass survey with independent age/length selection, positive q, and a fixed observation fraction in [0,1] |
+| `rtmb_timing()` | Previous-year or same-year recruitment, spawning fraction, fleet biology evaluation fraction, and legacy index-survival fraction |
 | `rtmb_population_model()` | Assembles named groups, consecutive annual ages/years, modules and declared units; validates numeric inputs by default |
 
 The VB constructor bundles existing biological kernels into a product provider;
@@ -130,10 +131,29 @@ recruits, spawning fraction zero, and zero age-zero reproductive output in every
 group to avoid an implicit spawning/recruitment equation. Arbitrary within-year
 same-year settlement/spawning combinations remain unsupported.
 
-Spawning and fleet biology are evaluated separately. Fleet catch weight and the
-index use biology prepared at `fleet_biology_fraction`; the index additionally
-applies survival to `survey_fraction`. This is an annual fixed-weight calculation,
-not continuous within-year growth integration or independent survey selectivity.
+Spawning and fleet biology are evaluated separately. Without an explicit survey,
+the legacy index uses fleet selection/weights at `fleet_biology_fraction`, q from
+`parameters$fleet`, and survival to `timing$survey_fraction`.
+
+Pass `survey = rtmb_survey(selectivity, q, fraction)` to
+`rtmb_population_model()` for one independent biomass survey. Its selection can
+be supplied age probabilities, increasing age-logistic, or increasing
+length-logistic (the latter requires VB length distributions in every group).
+Biology and abundance survival both use `survey$fraction`. Its index is
+`parameters$survey$q * sum(N_begin * exp(-Z * fraction) * vulnerable_weight)`
+across ages and groups. `Z` includes natural and fishing mortality only. With
+length selection, vulnerable weight integrates selectivity times weight jointly,
+so zero selection gives zero index without division by zero. Surveys add no
+mortality, catch, or recruitment effects. This is a point-in-year observation of
+an annual model, not continuous growth or seasonal dynamics.
+
+Survey q and selectivity live in `model$parameters$survey`, independently of fleet
+parameters. Its fraction is fixed structure. See `products[[group]]$survey` for
+survey-time biology, effective selectivity, and vulnerable weight per fish.
+Fleet q and `timing$survey_fraction` are unused for the explicit survey index.
+Only one biomass survey is supported; there are no survey compositions or
+abundance-index options. `assessment_config(..., survey = ...)` accepts the same
+module; `assessment_predict(config, r0, f_scale, q)` supplies the fitted survey q.
 
 `numbers_begin`, `numbers_mid`, `catch_numbers_at_age`, `catch_weight_at_age`,
 `natural_deaths_at_age`, `survivors_at_age`, `fishing_mortality_at_age`, and
@@ -170,7 +190,7 @@ Rscript inst/rtmb/check-ss-hybrid.R
 The module checks add independent named-group equilibrium, mortality accounting,
 recruitment timing, attainable catch reconstruction, mixed empirical/VB gradients,
 invalid configuration/runtime shapes, singleton dimensions, and loader isolation.
-Run all eleven standalone scripts with `Rscript inst/rtmb/check-all.R`; this
+Run all twelve standalone scripts with `Rscript inst/rtmb/check-all.R`; this
 uses fresh R processes and stops on failure. The individual checks remain listed
 in README.md. Multiple fishing fleets,
 retention/discard modules, more life-history options, general temporal parameter

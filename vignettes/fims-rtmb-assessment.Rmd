@@ -18,8 +18,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_rtmb)
 This example uses the experimental `FIMS::fims_rtmb()` interface to fit an annual,
 single-stock, single-fleet model to catch and biomass-index observations. It
 estimates unfished recruitment (`r0`), fishing mortality per unit effort
-(`f_scale`), and index catchability (`q`). Growth, maturity, natural mortality,
-selectivity, recruitment steepness, and observation standard deviations are fixed.
+(`f_scale`), and survey catchability (`q`). Growth, maturity, natural mortality,
+fishing/survey selectivity, recruitment steepness, and observation standard deviations are fixed.
 The example checks parameter recovery and automatic derivatives before inspecting
 uncertainty.
 
@@ -45,6 +45,10 @@ Loading FIMS still loads its usual compiled library.
 rtmb <- FIMS::fims_rtmb()
 context <- rtmb$biology_context(ages = 0:20, length_edges = seq(0, 120, 2))
 effort <- rep(c(0.5, 1, 1.5, 0.8), 5)
+survey <- rtmb$rtmb_survey(
+  rtmb$rtmb_selectivity("age_logistic", location = 5, slope = 0.7),
+  q = 0.01, fraction = 0.8
+)
 config <- rtmb$assessment_config(
   context = context,
   biology = rtmb$biology_example_parameters(),
@@ -52,7 +56,8 @@ config <- rtmb$assessment_config(
   steepness = 0.75,
   effort = effort,
   a50 = 3,
-  selectivity_slope = 1
+  selectivity_slope = 1,
+  survey = survey
 )
 truth <- c(r0 = 1000, f_scale = 0.25, q = 0.01)
 prediction <- rtmb$assessment_predict(config, truth[1], truth[2], truth[3])
@@ -60,9 +65,21 @@ prediction <- rtmb$assessment_predict(config, truth[1], truth[2], truth[3])
 
 Ages denote the start of each year, and age 20 is a plus group. Fishing mortality
 is `f_scale * effort` times age selectivity. Spawning in one year determines
-recruitment entering the next. The default spawning and index-survey fractions
-are 0.5. Biological weights are integrated over the length distribution, with
-lengths in cm and weights in kg. The default reproductive output is eggs.
+recruitment entering the next. Spawning and fleet biology use fraction 0.5 in
+this example. The nonlethal survey observes the stock at fraction 0.8, using its
+own older-age selectivity and biological weights at that time. Its index is q
+times selected biomass after survival under total natural plus fishing mortality
+to the survey date. The survey adds no fishing mortality. Biological weights are
+integrated over the length distribution, with lengths in cm and weights in kg.
+The default reproductive output is eggs.
+
+An explicit survey can instead use supplied age probabilities or increasing
+length-logistic selectivity. Length selection integrates selectivity times weight
+jointly within age. Survey timing is fixed configuration; its q and selectivity
+parameters are separate runtime parameters in the population module. In the
+assessment helpers, the fitted `log_q` always controls the observed index, so it
+replaces the explicit survey's starting q. If `survey` is omitted, the original
+fleet-linked index and `survey_fraction` convention remain available.
 
 ## Make a deterministic recovery example
 

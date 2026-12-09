@@ -43,9 +43,28 @@ rtmb_prepare_products <- function(model, parameters) {
       }
       selected_weight <- fleet$mean_weight
     }
+    survey <- NULL
+    if (!is.null(model$survey)) {
+      survey_biology <- rtmb_evaluate_biology(module, context, p, model$survey$fraction)
+      sp <- parameters$survey$selectivity
+      st <- model$survey$selectivity$type
+      if (st == "length_logistic") {
+        selected <- biology_maturity(context$length_centers, sp$location, sp$slope)
+        survey_selectivity <- drop(survey_biology$probability_length %*% selected)
+        weight <- biology_weight(context$length_centers, p$weight_alpha, p$weight_beta)
+        vulnerable_weight <- drop(survey_biology$probability_length %*% (selected * weight))
+      } else {
+        survey_selectivity <- if (st == "age_supplied") {
+          rtmb_expand(sp$values, length(context$ages), "survey selectivity")
+        } else fleet_selectivity_logistic(context$ages, sp$location, sp$slope)
+        vulnerable_weight <- survey_selectivity * survey_biology$mean_weight
+      }
+      survey <- list(biology = survey_biology, selectivity = survey_selectivity,
+        vulnerable_weight = vulnerable_weight)
+    }
     list(
       spawning = spawning, fleet = fleet, selectivity = selectivity,
-      selected_weight = selected_weight
+      selected_weight = selected_weight, survey = survey
     )
   })
 }
@@ -118,6 +137,14 @@ rtmb_population <- function(model, parameters = model$parameters) {
         parameters$fleet$q
       )
     })
+    index <- if (is.null(model$survey)) {
+      sum(do.call(c, lapply(fleet, `[[`, "index")))
+    } else {
+      parameters$survey$q * sum(do.call(c, lapply(seq_len(ng), function(g) {
+        sum(numbers[[g]] * exp(-fleet[[g]]$total_mortality * model$survey$fraction) *
+          products[[g]]$survey$vulnerable_weight)
+      })))
+    }
     if (!same_year) {
       spawning <- sum(do.call(c, lapply(seq_len(ng), function(g) {
         biology_spawning_output(
@@ -142,7 +169,7 @@ rtmb_population <- function(model, parameters = model$parameters) {
       groups = age_records, spawning = spawning, annual_f = annual_f,
       catch_weight = sum(do.call(c, lapply(fleet, `[[`, "catch_biomass"))),
       catch_numbers = sum(do.call(c, lapply(fleet, function(f) sum(f$catch_numbers)))),
-      index = sum(do.call(c, lapply(fleet, `[[`, "index")))
+      index = index
     ), recruitment)
     for (g in seq_len(ng)) {
       numbers[[g]] <- population_advance(

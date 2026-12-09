@@ -100,3 +100,26 @@ test_that("isolated assessment tools support catch age and length compositions",
   }, numeric(1))
   expect_equal(as.numeric(obj$gr(obj$par)), numerical, tolerance = 1e-5)
 })
+
+#' @description Independent survey parameters tape through the isolated loader.
+test_that("isolated tools support a survey with distinct selection and timing", {
+  skip_if_not_installed("RTMB", minimum_version = "1.7")
+  tools <- fims_rtmb()
+  config <- tools$assessment_config(tools$biology_context(0:5, seq(0, 120, 2)),
+    tools$biology_example_parameters(), .2, .75, c(.5, 1, 1.5), 3, 1,
+    survey = tools$rtmb_survey(tools$rtmb_selectivity("length_logistic", 35, .15),
+      q = .02, fraction = .8))
+  prediction <- tools$assessment_predict(config, 1000, .25, .015)
+  observed <- tools$assessment_data(config, prediction$catch, prediction$index, .1, .1)
+  fn <- tools$assessment_objective(config, observed)
+  initial <- list(log_r0 = log(800), log_f_scale = log(.15), log_q = log(.02))
+  obj <- RTMB::MakeADFun(fn, initial, silent = TRUE)
+  expect_equal(obj$fn(obj$par), fn(initial), tolerance = 1e-10)
+  numerical <- vapply(seq_along(obj$par), function(i) {
+    upper <- lower <- obj$par
+    upper[i] <- upper[i] + 1e-5
+    lower[i] <- lower[i] - 1e-5
+    (fn(as.list(upper)) - fn(as.list(lower))) / 2e-5
+  }, numeric(1))
+  expect_equal(as.numeric(obj$gr(obj$par)), numerical, tolerance = 1e-5)
+})

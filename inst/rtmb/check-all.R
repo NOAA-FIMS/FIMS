@@ -4,7 +4,7 @@
 checks <- c(
   "check-biology.R", "check-population.R", "check-catch-solver.R",
   "check-modules.R", "check-assessment.R", "check-age-composition.R",
-  "check-length-composition.R", "check-fims-parity.R",
+  "check-length-composition.R", "check-survey.R", "check-fims-parity.R",
   "check-ss-parity.R", "check-ss-trajectory.R", "check-ss-hybrid.R"
 )
 for (check in checks) {
