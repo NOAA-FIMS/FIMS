@@ -106,7 +106,7 @@ The {stockplotr} plotting functions use a standard format that `stockplotr::conv
 ```{r convert-output}
 #| message: false
 output <- get_estimates(base_model) |>
-  stockplotr::convert_output(models = "fims", start_year = 1)
+  stockplotr::convert_output(models = "fims")
 ```
 
 ### Index of abundance
