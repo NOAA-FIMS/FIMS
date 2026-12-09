@@ -298,7 +298,8 @@ class CatchAtAgeInterface : public FisheryModelInterfaceBase {
   }
 
   /**
-   * @brief Turn reporting of Growth-derived age-to-length probabilities on or off.
+   * @brief Turn reporting of Growth-derived age-to-length probabilities on or
+   * off.
    *
    * These probabilities describe how fish of each modeled age are distributed
    * across each fleet's length bins for every modeled year.
