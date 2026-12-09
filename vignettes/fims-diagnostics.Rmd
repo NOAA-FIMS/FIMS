@@ -334,9 +334,7 @@ fig_retrospective_sb <- stockplotr::plot_spawning_biomass(
   retro_fit[["estimates"]] |>
     dplyr::rename(estimate = estimated) |>
     dplyr::mutate(
-      uncertainty_label = "se",
-      # All peels come from one model
-      model = "FIMS"
+      uncertainty_label = "se"
     ),
   group = "model",
   # The estimates have no unit column, so give the unit of weight_at_age
