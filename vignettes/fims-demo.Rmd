@@ -213,12 +213,13 @@ parameters_4_model <- default_parameters |>
     ),
     by = c("label", "timing")
   ) |>
-  # Update log_sd for log_devs in the Recruitment module
+  # Start log_sd for log_devs in the Recruitment module at log(0.4): log_sd
+  # is on the log scale, and 0.4 is the operating model's sigmaR
   dplyr::rows_update(
     tibble::tibble(
       module_name = "Recruitment",
       label = "log_sd",
-      value = 0.4
+      value = log(0.4)
     ),
     by = c("module_name", "label")
   ) |>

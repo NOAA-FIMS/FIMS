@@ -34,7 +34,7 @@ module, e.g., \code{"Maturity"} or \code{"Selectivity"} for \code{inflection_poi
 
 \item{parameter_name}{A character string specifying the parameter to profile.
 Default is \code{"log_rzero"}. Must match a parameter name in the FIMS model.
-Common options include \code{"log_rzero"}, \code{"log_sigma_recruit"}, \code{"logit_steep"},
+Common options include \code{"log_rzero"}, \code{"log_sd"}, \code{"logit_steep"},
 or selectivity parameters.}
 
 \item{n_cores}{An integer specifying the number of CPU cores to use for
