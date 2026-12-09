@@ -57,12 +57,14 @@ residuals.FIMSFit <- function(object, type = c("pearson"), ...) {
 #' estimates, e.g., estimates saved to a file.
 #'
 #' @details
-#' Only Pearson residuals, i.e., `type = "pearson"`, are available. A Pearson
-#' residual is the observed value minus its expected value on the scale of the
-#' data, divided by the standard deviation the likelihood implies for that
 #' observation. The `type` argument follows `residuals.sdmTMB()` in the
 #' \pkg{sdmTMB} package so other types, e.g., one-step-ahead residuals, can be
 #' added later.
+#'
+#' Only Pearson residuals, i.e., `type = "pearson"`, are currently available. A Pearson
+#' residual is the observed value minus its expected value on the scale of the
+#' data, divided by the standard deviation the likelihood implies for that
+#' observation.
 #'
 #' The calculation depends on the distribution used for each data stream:
 #' * `normal`: `expected` is the mean, \eqn{\mu}, and \eqn{\sigma} is
