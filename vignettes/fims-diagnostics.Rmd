@@ -85,11 +85,7 @@ Residuals are the first place to look when checking whether a model fits its dat
 
 `residuals()` calculates Pearson residuals for a fitted FIMS model, as it does for models fit with `lm()` and other modeling functions. It returns a tibble with one row for every data observation, the columns needed to identify it (e.g., `label`, `fleet`, `year`, `age`, and `length`), `observed`, `expected`, and the residual in `resids`. Residuals are calculated when you ask for them rather than stored in the output of `get_estimates()`. If you only have the output of `get_estimates()`, e.g., saved to a file, `calculate_residuals()` adds the same `resids` column to it. `augment()` also returns the residuals, in `.resid`, next to the observed and predicted values.
 
-A Pearson residual is the observed value minus the expected value, divided by the standard deviation implied by the likelihood:
-
-* **Normal** (`normal`): $r = (y - \mu) / \sigma$.
-* **Lognormal** (`log_normal`): FIMS reports `expected` as the meanlog, $\mu$, and `log_sd` as $\log(\sigma)$. The residual is calculated on the scale of the data, with mean $\exp(\mu + \sigma^2 / 2)$ and variance $\exp(2\mu + \sigma^2)(\exp(\sigma^2) - 1)$.
-* **Multinomial** (`multinomial`): `observed` is the number in bin $i$, $o_i$, `expected` is the expected proportion, $p_i$, and the sample size, $N$, is the sum of the observations in the composition. The residual is $r_i = (o_i - Np_i) / \sqrt{Np_i(1 - p_i)}$. Bins with an expected proportion of zero have no variance, so their residual is `NA`.
+A Pearson residual is the observed value minus the expected value, divided by the standard deviation implied by the likelihood. See `calculate_residuals()` for hose this is calculated for normal, lognormal, and multinomial data, and when a residual is `NA`.
 
 ```{r pearson-residuals}
 fit_residuals <- residuals(base_model)
