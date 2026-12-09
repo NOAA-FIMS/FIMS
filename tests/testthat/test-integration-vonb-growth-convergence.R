@@ -702,7 +702,7 @@ test_that("von bertalanffy defaults to lightweight derived age-to-length convers
     model_output[["fleets"]][[1]][["derived_quantities"]]
   derived_quantity_index <- which(vapply(
     fleet_derived_quantities,
-    \(x) x[["name"]] == "age_to_length_conversion_derived",
+    \(x) x[["name"]] == "age_to_length_conversion",
     logical(1)
   ))
 
@@ -778,7 +778,7 @@ test_that("von bertalanffy includes requested derived age-to-length conversion i
     model_output[["fleets"]][[1]][["derived_quantities"]]
   derived_quantity_index <- which(vapply(
     fleet_derived_quantities,
-    \(x) x[["name"]] == "age_to_length_conversion_derived",
+    \(x) x[["name"]] == "age_to_length_conversion",
     logical(1)
   ))
 
@@ -824,7 +824,7 @@ test_that("von bertalanffy includes requested derived age-to-length conversion i
   )
   tidy_fleet_names <- all_estimates |>
     dplyr::filter(
-      .data[["label"]] == "age_to_length_conversion_derived"
+      .data[["label"]] == "age_to_length_conversion"
     ) |>
     dplyr::pull(.data[["fleet"]]) |>
     unique()
@@ -832,7 +832,7 @@ test_that("von bertalanffy includes requested derived age-to-length conversion i
   estimates <- all_estimates |>
     dplyr::filter(
       .data[["fleet"]] == "fleet1",
-      .data[["label"]] == "age_to_length_conversion_derived"
+      .data[["label"]] == "age_to_length_conversion"
     )
 
   #' @description Test that standard JSON output retains names for both active fleets.
@@ -1025,7 +1025,7 @@ test_that("default non-derived growth keeps the historical fixed age-to-length c
     model_output[["fleets"]][[1]][["derived_quantities"]]
   derived_quantity_index <- which(vapply(
     fleet_derived_quantities,
-    \(x) x[["name"]] == "age_to_length_conversion_derived",
+    \(x) x[["name"]] == "age_to_length_conversion",
     logical(1)
   ))
 

@@ -298,10 +298,13 @@ class CatchAtAgeInterface : public FisheryModelInterfaceBase {
   }
 
   /**
-   * @brief Turn output of the Growth-derived age-to-length tensor on or off.
+   * @brief Turn reporting of Growth-derived age-to-length probabilities on or off.
    *
-   * @param report Whether to include the derived tensor in standard output and
-   * TMB reports.
+   * These probabilities describe how fish of each modeled age are distributed
+   * across each fleet's length bins for every modeled year.
+   *
+   * @param report Whether to include these probabilities in standard output
+   * and TMB reports.
    */
   void ReportAgeToLengthConversionDerivedTensor(bool report) {
 #ifdef TMB_MODEL
@@ -1428,9 +1431,9 @@ class CatchAtAgeInterface : public FisheryModelInterfaceBase {
       info->variable_map[fleet_interface->lengthcomp_expected.id_m] =
           &derived_quantities["lengthcomp_expected"];
 
-      derived_quantities_dim_info["age_to_length_conversion_derived"] =
+      derived_quantities_dim_info["age_to_length_conversion"] =
           fims_popdy::DimensionInfo(
-              "age_to_length_conversion_derived",
+              "age_to_length_conversion",
               fims::Vector<int>{(fleet_interface->n_years.get()),
                                 (fleet_interface->n_ages.get()),
                                 (fleet_interface->n_lengths.get())},
