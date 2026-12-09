@@ -451,14 +451,14 @@ You can change the three starting values and rerun the fit to examine whether th
 
 ### Fit the Model
 
-Initialize and fit the model using the prepared parameter table. The reporting flag includes the realized Growth-derived age-to-length conversion tensor in standard output for later inspection.
+Initialize and fit the model using the prepared parameter table. The reporting flag includes Growth-derived age-to-length conversion probabilities in standard output.
 
 ```{r fit}
 # Build the FIMS input from the prepared demo frame and parameters.
 input <- parameters |>
   FIMS::initialize_fims(data = demo$frame)
 
-# Request the realized age-to-length conversion tensor in standard output.
+# Include age-to-length conversion probabilities in standard output.
 input$model$ReportAgeToLengthConversionDerivedTensor(TRUE)
 
 # Fit the VonBertalanffySchnute demo
@@ -712,8 +712,47 @@ report <- FIMS::get_report(fit)
 # Standard output includes the modeled years, ages, and fleet length-bin values.
 age_to_length_output <- model_estimates |>
   dplyr::filter(
-    .data[["label"]] == "age_to_length_conversion_derived"
+    .data[["label"]] == "age_to_length_conversion"
   )
+```
+
+Plot the demo fleet (`fleet_demo`), with separate panels for each modeled year.
+
+**Note:** This example requires a version of stockplotr that retains the
+`year` column during conversion. For now, the plotting code is included but not
+evaluated.
+
+```{r growth-size-handoff-plot, eval=FALSE}
+#| fig.width: 10
+#| fig.height: 8
+#| fig.cap: >
+#|   Growth-derived length-bin probabilities by age for fleet_demo,
+#|   with separate panels for each modeled year.
+#| fig.alt: >
+#|   Ridgeline distributions showing length-bin probabilities for each age,
+#|   arranged in separate panels by modeled year.
+
+# Convert the complete estimates table before selecting the plot data.
+converted_model <- stockplotr::convert_output(
+  files = list(growth_demo = model_estimates),
+  models = "fims"
+)
+
+# Select the demo fleet explicitly rather than choosing the first fleet.
+selected_fleet <- "fleet_demo"
+
+age_to_length_plot_data <- converted_model |>
+  dplyr::filter(
+    .data[["label"]] == "age_to_length_conversion",
+    .data[["fleet"]] == selected_fleet
+  )
+
+stockplotr::plot_age_to_length_conversion(
+  dat = age_to_length_plot_data,
+  facet = "year",
+  unit_label = "model length units",
+  interactive = FALSE
+)
 ```
 
 Each age-specific distribution should sum to one for every modeled year:

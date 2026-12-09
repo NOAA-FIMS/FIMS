@@ -122,11 +122,13 @@ class CatchAtAge : public FisheryModelBase<Type> {
    */
   std::map<std::string, fims::Vector<fims::Vector<Type>>> report_vectors;
   /**
-   * @brief Controls whether output materializes the full derived
-   * age-to-length tensor for fleets using the growth-derived age-to-length
-   * conversion path.
+   * @brief Controls reporting of Growth-derived age-to-length probabilities.
    *
-   * Default is false to avoid large output-side allocations.
+   * These probabilities describe how fish of each modeled age are distributed
+   * across each fleet's length bins for every modeled year.
+   *
+   * Default is false because storing probabilities for every year, age, and
+   * length bin can require substantial memory.
    */
   bool report_age_to_length_conversion_derived_tensor = false;
 
@@ -1140,7 +1142,7 @@ class CatchAtAge : public FisheryModelBase<Type> {
       std::map<std::string, fims::Vector<Type>> &derived_quantities =
           this->GetFleetDerivedQuantities(fleet->GetId());
 
-      derived_quantities.erase("age_to_length_conversion_derived");
+      derived_quantities.erase("age_to_length_conversion");
 
       if (!this->report_age_to_length_conversion_derived_tensor) {
         continue;
@@ -1157,7 +1159,7 @@ class CatchAtAge : public FisheryModelBase<Type> {
       }
 
       fims::Vector<Type> &age_to_length_conversion_output =
-          derived_quantities["age_to_length_conversion_derived"];
+          derived_quantities["age_to_length_conversion"];
       age_to_length_conversion_output.resize(fleet->n_years * fleet->n_ages *
                                              fleet->n_lengths);
 
