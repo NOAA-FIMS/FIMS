@@ -106,9 +106,6 @@ The {stockplotr} plotting functions use a standard format that `stockplotr::conv
 ```{r convert-output}
 #| message: false
 output <- get_estimates(base_model) |>
-  # convert_output() reads the model year from `year_i`, the name used before
-  # FIMS reported calendar years in `year`
-  dplyr::rename(year_i = year) |>
   stockplotr::convert_output(models = "fims", start_year = 1)
 ```
 
