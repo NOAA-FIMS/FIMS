@@ -431,19 +431,17 @@ test_that("the conditional age-at-length tape is valid away from the start", {
         "size = 50)"
       )
     )
-  # FIMSFrame() warns that conditional_age_at_length is not among its listed
-  # data types, but the model reads it. With von Bertalanffy-Schnute growth,
-  # the key comes from growth, so the growth parameters pass through the
-  # expected proportions.
-  data_caal_growth <- suppressWarnings(FIMSFrame(
+  # With von Bertalanffy-Schnute growth, the key comes from growth, so the
+  # growth parameters pass through the expected proportions.
+  data_caal_growth <- FIMSFrame(
     data_big |>
       dplyr::filter(type != "weight_at_age") |>
       dplyr::bind_rows(caal_rows)
-  ))
+  )
   # With the key from the data, the selectivity passes through the expected
   # proportions. The counts have a normal likelihood, and ageing error moves
   # the proportions to read ages.
-  data_caal_key_from_data <- suppressWarnings(FIMSFrame(
+  data_caal_key_from_data <- FIMSFrame(
     data_big |>
       dplyr::bind_rows(
         dplyr::mutate(
@@ -455,7 +453,7 @@ test_that("the conditional age-at-length tape is valid away from the start", {
         ),
         ageing_error_rows()
       )
-  ))
+  )
   caal_cases <- list(
     key_from_growth = list(
       parameters = von_bertalanffy_parameters,

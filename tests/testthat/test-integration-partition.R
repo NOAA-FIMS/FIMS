@@ -116,9 +116,7 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   }
   objective <- function(parameters, data, core) {
     withr::local_options(fims.core = core)
-    # FIMSFrame() warns that conditional_age_at_length is not among its
-    # listed data types, but the model reads it.
-    frame <- suppressWarnings(FIMSFrame(data))
+    frame <- FIMSFrame(data)
     get_obj(fit_fims(initialize_fims(parameters, frame), optimize = FALSE))
   }
   # The models can order their parameters differently, so each value is

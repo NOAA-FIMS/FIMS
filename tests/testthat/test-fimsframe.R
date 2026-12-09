@@ -356,6 +356,26 @@ test_that("`FIMSFrame()` accepts population length bins that cover the fleet len
   ))
 })
 
+test_that("`FIMSFrame()` accepts conditional age-at-length rows without a warning", {
+  caal_rows <- tidyr::expand_grid(
+    timing = 1:2,
+    length = c(300, 400),
+    age = 1:12
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length",
+      fleet = "fleet1",
+      observed = 1 / 12,
+      unit = "proportion",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "size = 50)"
+      )
+    )
+  #' @description Test that `FIMSFrame()` lists conditional age-at-length among its input types, so it gives no warning for those rows.
+  expect_no_warning(FIMSFrame(dplyr::bind_rows(data_big, caal_rows)))
+})
+
 ## Edge handling ----
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   # Catch by area, as a partition with an area axis reads it.

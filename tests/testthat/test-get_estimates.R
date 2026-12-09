@@ -590,9 +590,7 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
         1 + 0.1 * age + length / 1000 + 0.01 * timing, ")"
       )
     )
-  caal_data <- suppressWarnings(
-    FIMSFrame(dplyr::bind_rows(data_big, caal_rows))
-  )
+  caal_data <- FIMSFrame(dplyr::bind_rows(data_big, caal_rows))
   caal_estimates <- setup_default_parameters(caal_data) |>
     initialize_fims(data = caal_data) |>
     fit_fims(optimize = FALSE) |>
@@ -620,9 +618,7 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
     dplyr::bind_rows(dplyr::filter(
       caal_rows, timing == 2, length == 300, age == 5
     ))
-  repeated_data <- suppressWarnings(
-    FIMSFrame(dplyr::bind_rows(data_big, repeated_rows))
-  )
+  repeated_data <- FIMSFrame(dplyr::bind_rows(data_big, repeated_rows))
   #' @description Test that `initialize_fims()` errors for a repeated conditional age-at-length row, whose sd would otherwise pair with another cell.
   expect_error(
     object = initialize_fims(
@@ -690,9 +686,7 @@ test_that("`get_estimates()` lists a process sd and conditional age-at-length", 
         "size = 50)"
       )
     )
-  caal_data <- suppressWarnings(
-    FIMSFrame(dplyr::bind_rows(data_big, caal_rows))
-  )
+  caal_data <- FIMSFrame(dplyr::bind_rows(data_big, caal_rows))
   caal_fit <- setup_default_parameters(caal_data) |>
     initialize_fims(data = caal_data) |>
     fit_fims(optimize = FALSE)

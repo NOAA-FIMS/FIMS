@@ -262,14 +262,12 @@ test_that("the conditional age-at-length tape matches plain R", {
         "size = 50)"
       )
     )
-  # FIMSFrame() warns that conditional_age_at_length is not among its listed
-  # data types, but the model reads it.
-  data_caal_growth <- suppressWarnings(FIMSFrame(
+  data_caal_growth <- FIMSFrame(
     data_big |>
       dplyr::filter(type != "weight_at_age") |>
       dplyr::bind_rows(caal_rows)
-  ))
-  data_caal_key_from_data <- suppressWarnings(FIMSFrame(
+  )
+  data_caal_key_from_data <- FIMSFrame(
     data_big |>
       dplyr::bind_rows(
         dplyr::mutate(
@@ -281,7 +279,7 @@ test_that("the conditional age-at-length tape matches plain R", {
         ),
         ageing_error_rows()
       )
-  ))
+  )
   #' @description Test that the conditional age-at-length tape with the age-to-length key from growth matches plain R near its starting values.
   expect_tape_matches_plain_r(
     von_bertalanffy_parameters, data_caal_growth, "key from growth"
