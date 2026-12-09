@@ -729,7 +729,7 @@ evaluated.
 #|   Growth-derived length-bin probabilities by age for fleet_demo,
 #|   with separate panels for each modeled year.
 #| fig.alt: >
-#|   Ridgeline distributions showing length-bin probabilities for each age,
+#|   Distributions showing length-bin probabilities for each age,
 #|   arranged in separate panels by modeled year.
 
 # Convert the complete estimates table before selecting the plot data.
