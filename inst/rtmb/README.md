@@ -1,5 +1,10 @@
 # RTMB biology development specification
 
+For the framework-capability and performance investigation requested on
+2026-12-09, see [RTMB versus C++ TMB technical gaps](technical-gaps/REPORT.md).
+That audit distinguishes framework limits from gaps in this experimental model
+and includes reproducible C++/R comparisons and version-specific findings.
+
 Status: experimental reusable modules and validated compatibility adapters,
 2026-12-08. This directory can be sourced
 without loading the FIMS DLL. It does not change the current FIMS API or backend.

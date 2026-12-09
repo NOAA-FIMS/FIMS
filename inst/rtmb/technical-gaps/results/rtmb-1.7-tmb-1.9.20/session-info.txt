@@ -1,0 +1,22 @@
+R version 4.4.3 (2025-02-28)
+Platform: aarch64-apple-darwin20
+Running under: macOS Sequoia 15.8.3
+
+Matrix products: default
+BLAS:   /Library/Frameworks/R.framework/Versions/4.4-arm64/Resources/lib/libRblas.0.dylib
+LAPACK: /Library/Frameworks/R.framework/Versions/4.4-arm64/Resources/lib/libRlapack.dylib;  LAPACK version 3.12.0
+
+locale:
+[1] C.UTF-8/C.UTF-8/C.UTF-8/C/C.UTF-8/C.UTF-8
+
+time zone: America/New_York
+tzcode source: internal
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base
+
+loaded via a namespace (and not attached):
+ [1] MASS_7.3-64         compiler_4.4.3      RTMB_1.7
+ [4] Matrix_1.7-2        tools_4.4.3         TMB_1.9.20
+ [7] Rcpp_1.1.1          codetools_0.2-20    grid_4.4.3
+[10] numDeriv_2016.8-1.1 lattice_0.22-6
