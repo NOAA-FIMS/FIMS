@@ -55,7 +55,13 @@ likelihood. They are used in the population dynamics calculations or,
 for “ageing_error”, in the expected age compositions.
 
 The individual data types are described in more detail below after
-introducing the example data set that is included in the package.
+introducing the example data set that is included in the package. See
+[`?data_big`](https://NOAA-FIMS.github.io/FIMS/reference/data_big.md)
+for documentation on each required column of your data object. Though,
+if you are building your long data frame with individual pieces, there
+is no reason to include columns that you do not need in your individual
+pieces. For example, `age` and `length` are not needed for your catch
+data.
 
 ## `data_big`
 
@@ -70,6 +76,155 @@ The length data have since been added
 based on an age–length conversion matrix. To see how this example data
 frame was created, see the R script here
 [R/data_big.R](https://github.com/NOAA-FIMS/FIMS/blob/main/R/data_big.R).
+
+To see one example row of each data type present in `data_big`, use the
+following. These rows illustrate the format, not a complete model input;
+composition data need all bins for each sampled fleet and time step.
+
+``` r
+
+FIMS::data_big |>
+  dplyr::group_by(type) |>
+  dplyr::slice_head(n = 1) |>
+  dplyr::ungroup()
+```
+
+    ## # A tibble: 6 × 8
+    ##   type                     fleet    age length timing observed unit  uncertainty
+    ##   <chr>                    <chr>  <int>  <dbl>  <dbl>    <dbl> <chr> <chr>      
+    ## 1 age_comp                 fleet1     1     NA      1 7   e- 2 prop… ~ dmultino…
+    ## 2 age_to_length_conversion <NA>       1      0     NA 1.26e-16 prop… <NA>       
+    ## 3 catch                    fleet1    NA     NA      1 1.62e+ 2 mt    ~ dlnorm(m…
+    ## 4 index                    surve…    NA     NA      1 6.12e- 3 mt    ~ dlnorm(m…
+    ## 5 length_comp              fleet1    NA      0      1 9.24e-18 prop… ~ dmultino…
+    ## 6 weight_at_age            <NA>       1     NA      1 5.31e- 4 mt    <NA>
+
+### Preparing your own tables
+
+Catch and index tables already containing one observation per year need
+only the remaining columns added. For example, these invented catches
+are in metric tons:
+
+``` r
+
+catch_input <- tibble::tibble(
+  type = "catch",
+  fleet = "fishery",
+  timing = c(2020, 2021),
+  observed = c(100, 120),
+  unit = "mt",
+  uncertainty = "~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)"
+)
+```
+
+For compositions, a wide table has one row per year and one column per
+age or length bin. Use
+[`tidyr::pivot_longer()`](https://tidyr.tidyverse.org/reference/pivot_longer.html)
+to put the bin labels in `age` and the measurements in `observed`. Here
+the values are counts, so the unit is `"number"`. For proportions, use
+`"proportion"`, ensure each year’s values sum to 1, and set `size` in
+the uncertainty formula to that year’s sample size, repeated across its
+bins.
+
+``` r
+
+age_wide <- tibble::tibble(
+  timing = c(2020, 2021),
+  size = c(10, 100),
+  age_1 = c(2, 30),
+  age_2 = c(5, 45),
+  age_3 = c(3, 25)
+)
+age_input <- age_wide |>
+  tidyr::pivot_longer(
+    cols = dplyr::starts_with("age_"),
+    names_to = "age",
+    names_prefix = "age_",
+    names_transform = list(age = as.integer),
+    values_to = "observed"
+  ) |>
+  dplyr::mutate(
+    type = "age_comp",
+    fleet = "fishery",
+    length = NA_real_,
+    unit = "number",
+    uncertainty = glue::glue(
+      "~dmultinom(prob = agecomp_proportion, size = {size})"
+    )
+  ) |>
+  dplyr::select(dplyr::all_of(names(FIMS::data_big)))
+age_input
+```
+
+    ## # A tibble: 6 × 8
+    ##   type     fleet     age length timing observed unit   uncertainty              
+    ##   <chr>    <chr>   <int>  <dbl>  <dbl>    <dbl> <chr>  <glue>                   
+    ## 1 age_comp fishery     1     NA   2020        2 number ~dmultinom(prob = agecom…
+    ## 2 age_comp fishery     2     NA   2020        5 number ~dmultinom(prob = agecom…
+    ## 3 age_comp fishery     3     NA   2020        3 number ~dmultinom(prob = agecom…
+    ## 4 age_comp fishery     1     NA   2021       30 number ~dmultinom(prob = agecom…
+    ## 5 age_comp fishery     2     NA   2021       45 number ~dmultinom(prob = agecom…
+    ## 6 age_comp fishery     3     NA   2021       25 number ~dmultinom(prob = agecom…
+
+The two wide rows become six long rows: one for each year and age.
+Include every model age for each sampled year, including bins with
+observed counts of zero. For length compositions with columns such as
+`length_100`, select those columns with `dplyr::starts_with("length_")`
+and use `names_prefix = "length_"`, `names_to = "length"`, and
+`names_transform = list(length = as.numeric)`. Replace
+`length = NA_real_` with `age = NA_integer_`, set
+`type = "length_comp"`, and use `prob = lengthcomp_proportion` in the
+formula.
+
+Combine components with
+[`dplyr::bind_rows()`](https://dplyr.tidyverse.org/reference/bind_rows.html)
+and pass the result to
+[`FIMSFrame()`](https://NOAA-FIMS.github.io/FIMS/reference/FIMSFrame.md)
+for validation and sorting. These catch-at-age inputs also need weight
+at every model age. The invented weights below apply to all years,
+including the year after the final catch, because `timing = NA`.
+
+``` r
+
+weight_input <- tibble::tibble(
+  type = "weight_at_age",
+  age = 1:3,
+  observed = c(0.001, 0.002, 0.003),
+  unit = "mt"
+)
+custom_data <- dplyr::bind_rows(catch_input, age_input, weight_input)
+FIMSFrame(custom_data)
+```
+
+    ## tbl_df of class 'FIMSFrame'
+
+    ## with the following 'types': age_comp, catch, weight_at_age
+
+    ## # A tibble: 6 × 8
+    ##   type     fleet   timing observed unit   uncertainty                 age length
+    ##   <chr>    <chr>    <dbl>    <dbl> <chr>  <glue>                    <int>  <dbl>
+    ## 1 age_comp fishery   2020        2 number ~dmultinom(prob = agecom…     1     NA
+    ## 2 age_comp fishery   2020        5 number ~dmultinom(prob = agecom…     2     NA
+    ## 3 age_comp fishery   2020        3 number ~dmultinom(prob = agecom…     3     NA
+    ## 4 age_comp fishery   2021       30 number ~dmultinom(prob = agecom…     1     NA
+    ## 5 age_comp fishery   2021       45 number ~dmultinom(prob = agecom…     2     NA
+    ## 6 age_comp fishery   2021       25 number ~dmultinom(prob = agecom…     3     NA
+    ## additional slots include the following:fleets:
+    ## [1] "fishery"
+    ## n_years:
+    ## [1] 2
+    ## ages:
+    ## [1] 1 2 3
+    ## n_ages:
+    ## [1] 3
+    ## lengths:
+    ## numeric(0)
+    ## n_lengths:
+    ## [1] 0
+    ## start_year:
+    ## [1] 2020
+    ## end_year:
+    ## [1] 2021
 
 ## `FIMSFrame()`
 
@@ -153,6 +308,63 @@ plot(data_4_model)
 ```
 
 ![](fims-input-data_files/figure-html/plot-data-availability-1.png)
+
+### Missing observations
+
+For catch, index, and composition observations, use `observed = -999`
+for missing data, not zero or `NA`. An `NA` in `age` or `length` instead
+means that the field does not apply; an `NA` in `timing` for supported
+fixed inputs means the values apply across years. A zero composition
+count is an observed absence in that bin, and a zero catch means no
+fishing, as described below.
+
+You can also omit a catch or index row, or an entire composition sample
+(all bins for a fleet and year). For data types already present for a
+fleet,
+[`FIMSFrame()`](https://NOAA-FIMS.github.io/FIMS/reference/FIMSFrame.md)
+fills the gaps over the model’s years with `observed = -999`; it does
+not interpolate observations. Do not omit individual bins within a
+sampled composition. Missing observations do not contribute to the
+likelihood.
+
+For example, remove the survey index at time step 3 from `data_big`,
+then compare the input and stored row counts and inspect the filled row:
+
+``` r
+
+data_missing_index <- FIMS::data_big |>
+  dplyr::filter(!(type == "index" & fleet == "survey1" & timing == 3))
+frame_missing_index <- FIMSFrame(data_missing_index)
+tibble::tibble(
+  original_rows = nrow(FIMS::data_big),
+  input_rows = nrow(data_missing_index),
+  stored_rows = nrow(get_data(frame_missing_index))
+)
+```
+
+    ## # A tibble: 1 × 3
+    ##   original_rows input_rows stored_rows
+    ##           <int>      <int>       <int>
+    ## 1          2808       2807        2808
+
+``` r
+
+get_data(frame_missing_index) |>
+  dplyr::filter(type == "index", fleet == "survey1", timing == 3)
+```
+
+    ## # A tibble: 1 × 8
+    ##   type  fleet     age length timing observed unit  uncertainty
+    ##   <chr> <chr>   <int>  <dbl>  <dbl>    <dbl> <chr> <chr>      
+    ## 1 index survey1    NA     NA      3     -999 mt    <NA>
+
+The input has one fewer row than `data_big`; the stored data have that
+row restored with `observed = -999`. Missing catch is not the same as
+zero catch: it does not indicate that fishing mortality was zero.
+Weight-at-age, age-to-length conversion, and ageing-error inputs are not
+observations fitted by a likelihood, so do not use `-999` for them.
+Their requirements and rules for sharing values across years and fleets
+are described in their sections below.
 
 ## Catch (`type == "catch"`)
 

@@ -149,7 +149,12 @@ included in the likelihood. They are used in the population dynamics
 calculations or, for “ageing_error”, in the expected age
 compositions.</p>
 <p>The individual data types are described in more detail below after
-introducing the example data set that is included in the package.</p>
+introducing the example data set that is included in the package. See
+<code><a href="../reference/data_big.html">?data_big</a></code> for documentation on each required column of your
+data object. Though, if you are building your long data frame with
+individual pieces, there is no reason to include columns that you do not
+need in your individual pieces. For example, <code>age</code> and
+<code>length</code> are not needed for your catch data.</p>
 </div>
 <div class="section level2">
 <h2 id="data_big">
@@ -162,6 +167,135 @@ the Model Comparison Project (<a href="https://github.com/NOAA-FIMS/Age_Structur
 site</a>). The length data have since been added <a href="https://github.com/NOAA-FIMS/FIMS/blob/main/data-raw/data_big.R" class="external-link">data-raw/data_big.R</a>
 based on an age–length conversion matrix. To see how this example data
 frame was created, see the R script here <a href="https://github.com/NOAA-FIMS/FIMS/blob/main/R/data_big.R" class="external-link">R/data_big.R</a>.</p>
+<p>To see one example row of each data type present in
+<code>data_big</code>, use the following. These rows illustrate the
+format, not a complete model input; composition data need all bins for
+each sampled fleet and time step.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">type</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_head</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">ungroup</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## # A tibble: 6 × 8</span></span>
+<span><span class="co">##   type                     fleet    age length timing observed unit  uncertainty</span></span>
+<span><span class="co">##   &lt;chr&gt;                    &lt;chr&gt;  &lt;int&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt; &lt;chr&gt;      </span></span>
+<span><span class="co">## 1 age_comp                 fleet1     1     NA      1 7   e- 2 prop… ~ dmultino…</span></span>
+<span><span class="co">## 2 age_to_length_conversion &lt;NA&gt;       1      0     NA 1.26e-16 prop… &lt;NA&gt;       </span></span>
+<span><span class="co">## 3 catch                    fleet1    NA     NA      1 1.62e+ 2 mt    ~ dlnorm(m…</span></span>
+<span><span class="co">## 4 index                    surve…    NA     NA      1 6.12e- 3 mt    ~ dlnorm(m…</span></span>
+<span><span class="co">## 5 length_comp              fleet1    NA      0      1 9.24e-18 prop… ~ dmultino…</span></span>
+<span><span class="co">## 6 weight_at_age            &lt;NA&gt;       1     NA      1 5.31e- 4 mt    &lt;NA&gt;</span></span></code></pre>
+<div class="section level3">
+<h3 id="preparing-your-own-tables">Preparing your own tables<a class="anchor" aria-label="anchor" href="#preparing-your-own-tables"></a>
+</h3>
+<p>Catch and index tables already containing one observation per year
+need only the remaining columns added. For example, these invented
+catches are in metric tons:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">catch_input</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>  type <span class="op">=</span> <span class="st">"catch"</span>,</span>
+<span>  fleet <span class="op">=</span> <span class="st">"fishery"</span>,</span>
+<span>  timing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2020</span>, <span class="fl">2021</span><span class="op">)</span>,</span>
+<span>  observed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">120</span><span class="op">)</span>,</span>
+<span>  unit <span class="op">=</span> <span class="st">"mt"</span>,</span>
+<span>  uncertainty <span class="op">=</span> <span class="st">"~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>For compositions, a wide table has one row per year and one column
+per age or length bin. Use <code><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">tidyr::pivot_longer()</a></code> to put the
+bin labels in <code>age</code> and the measurements in
+<code>observed</code>. Here the values are counts, so the unit is
+<code>"number"</code>. For proportions, use <code>"proportion"</code>,
+ensure each year’s values sum to 1, and set <code>size</code> in the
+uncertainty formula to that year’s sample size, repeated across its
+bins.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">age_wide</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>  timing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2020</span>, <span class="fl">2021</span><span class="op">)</span>,</span>
+<span>  size <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">100</span><span class="op">)</span>,</span>
+<span>  age_1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">30</span><span class="op">)</span>,</span>
+<span>  age_2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">45</span><span class="op">)</span>,</span>
+<span>  age_3 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">25</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">age_input</span> <span class="op">&lt;-</span> <span class="va">age_wide</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">tidyr</span><span class="fu">::</span><span class="fu"><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">pivot_longer</a></span><span class="op">(</span></span>
+<span>    cols <span class="op">=</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">starts_with</a></span><span class="op">(</span><span class="st">"age_"</span><span class="op">)</span>,</span>
+<span>    names_to <span class="op">=</span> <span class="st">"age"</span>,</span>
+<span>    names_prefix <span class="op">=</span> <span class="st">"age_"</span>,</span>
+<span>    names_transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>age <span class="op">=</span> <span class="va">as.integer</span><span class="op">)</span>,</span>
+<span>    values_to <span class="op">=</span> <span class="st">"observed"</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
+<span>    type <span class="op">=</span> <span class="st">"age_comp"</span>,</span>
+<span>    fleet <span class="op">=</span> <span class="st">"fishery"</span>,</span>
+<span>    length <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>    unit <span class="op">=</span> <span class="st">"number"</span>,</span>
+<span>    uncertainty <span class="op">=</span> <span class="fu">glue</span><span class="fu">::</span><span class="fu"><a href="https://glue.tidyverse.org/reference/glue.html" class="external-link">glue</a></span><span class="op">(</span></span>
+<span>      <span class="st">"~dmultinom(prob = agecomp_proportion, size = {size})"</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">age_input</span></span></code></pre></div>
+<pre><code><span><span class="co">## # A tibble: 6 × 8</span></span>
+<span><span class="co">##   type     fleet     age length timing observed unit   uncertainty              </span></span>
+<span><span class="co">##   &lt;chr&gt;    &lt;chr&gt;   &lt;int&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt;  &lt;glue&gt;                   </span></span>
+<span><span class="co">## 1 age_comp fishery     1     NA   2020        2 number ~dmultinom(prob = agecom…</span></span>
+<span><span class="co">## 2 age_comp fishery     2     NA   2020        5 number ~dmultinom(prob = agecom…</span></span>
+<span><span class="co">## 3 age_comp fishery     3     NA   2020        3 number ~dmultinom(prob = agecom…</span></span>
+<span><span class="co">## 4 age_comp fishery     1     NA   2021       30 number ~dmultinom(prob = agecom…</span></span>
+<span><span class="co">## 5 age_comp fishery     2     NA   2021       45 number ~dmultinom(prob = agecom…</span></span>
+<span><span class="co">## 6 age_comp fishery     3     NA   2021       25 number ~dmultinom(prob = agecom…</span></span></code></pre>
+<p>The two wide rows become six long rows: one for each year and age.
+Include every model age for each sampled year, including bins with
+observed counts of zero. For length compositions with columns such as
+<code>length_100</code>, select those columns with
+<code>dplyr::starts_with("length_")</code> and use
+<code>names_prefix = "length_"</code>, <code>names_to = "length"</code>,
+and <code>names_transform = list(length = as.numeric)</code>. Replace
+<code>length = NA_real_</code> with <code>age = NA_integer_</code>, set
+<code>type = "length_comp"</code>, and use
+<code>prob = lengthcomp_proportion</code> in the formula.</p>
+<p>Combine components with <code><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">dplyr::bind_rows()</a></code> and pass the
+result to <code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></code> for validation and sorting. These
+catch-at-age inputs also need weight at every model age. The invented
+weights below apply to all years, including the year after the final
+catch, because <code>timing = NA</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">weight_input</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>  type <span class="op">=</span> <span class="st">"weight_at_age"</span>,</span>
+<span>  age <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>,</span>
+<span>  observed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.001</span>, <span class="fl">0.002</span>, <span class="fl">0.003</span><span class="op">)</span>,</span>
+<span>  unit <span class="op">=</span> <span class="st">"mt"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">custom_data</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="va">catch_input</span>, <span class="va">age_input</span>, <span class="va">weight_input</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/FIMSFrame.html">FIMSFrame</a></span><span class="op">(</span><span class="va">custom_data</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## tbl_df of class 'FIMSFrame'</span></span></code></pre>
+<pre><code><span><span class="co">## with the following 'types': age_comp, catch, weight_at_age</span></span></code></pre>
+<pre><code><span><span class="co">## # A tibble: 6 × 8</span></span>
+<span><span class="co">##   type     fleet   timing observed unit   uncertainty                 age length</span></span>
+<span><span class="co">##   &lt;chr&gt;    &lt;chr&gt;    &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt;  &lt;glue&gt;                    &lt;int&gt;  &lt;dbl&gt;</span></span>
+<span><span class="co">## 1 age_comp fishery   2020        2 number ~dmultinom(prob = agecom…     1     NA</span></span>
+<span><span class="co">## 2 age_comp fishery   2020        5 number ~dmultinom(prob = agecom…     2     NA</span></span>
+<span><span class="co">## 3 age_comp fishery   2020        3 number ~dmultinom(prob = agecom…     3     NA</span></span>
+<span><span class="co">## 4 age_comp fishery   2021       30 number ~dmultinom(prob = agecom…     1     NA</span></span>
+<span><span class="co">## 5 age_comp fishery   2021       45 number ~dmultinom(prob = agecom…     2     NA</span></span>
+<span><span class="co">## 6 age_comp fishery   2021       25 number ~dmultinom(prob = agecom…     3     NA</span></span>
+<span><span class="co">## additional slots include the following:fleets:</span></span>
+<span><span class="co">## [1] "fishery"</span></span>
+<span><span class="co">## n_years:</span></span>
+<span><span class="co">## [1] 2</span></span>
+<span><span class="co">## ages:</span></span>
+<span><span class="co">## [1] 1 2 3</span></span>
+<span><span class="co">## n_ages:</span></span>
+<span><span class="co">## [1] 3</span></span>
+<span><span class="co">## lengths:</span></span>
+<span><span class="co">## numeric(0)</span></span>
+<span><span class="co">## n_lengths:</span></span>
+<span><span class="co">## [1] 0</span></span>
+<span><span class="co">## start_year:</span></span>
+<span><span class="co">## [1] 2020</span></span>
+<span><span class="co">## end_year:</span></span>
+<span><span class="co">## [1] 2021</span></span></code></pre>
+</div>
 </div>
 <div class="section level2">
 <h2 id="fimsframe">
@@ -189,7 +323,7 @@ helpful information on what you are missing.</p>
 information about your data and has an internal plotting function. See
 the <a href="https://noaa-fims.github.io/FIMS/articles/fims-demo.html" class="external-link">FIMS
 overview vignette</a> for more information.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">data_4_model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/FIMSFrame.html">FIMSFrame</a></span><span class="op">(</span><span class="va">data_big</span><span class="op">)</span></span>
 <span><span class="va">data_4_model</span></span></code></pre></div>
 <pre><code><span><span class="co">## tbl_df of class 'FIMSFrame'</span></span></code></pre>
@@ -223,9 +357,58 @@ overview vignette</a> for more information.</p>
 <p>To visualize the range of years and fleets with data for each type,
 you can use <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> (which relies on
 <code><a href="https://rdrr.io/pkg/stockplotr/man/plot_data_availability.html" class="external-link">stockplotr::plot_data_availability()</a></code>).</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span></code></pre></div>
 <p><img src="fims-input-data_files/figure-html/plot-data-availability-1.png" class="r-plt" alt="" width="700"></p>
+<div class="section level3">
+<h3 id="missing-observations">Missing observations<a class="anchor" aria-label="anchor" href="#missing-observations"></a>
+</h3>
+<p>For catch, index, and composition observations, use
+<code>observed = -999</code> for missing data, not zero or
+<code>NA</code>. An <code>NA</code> in <code>age</code> or
+<code>length</code> instead means that the field does not apply; an
+<code>NA</code> in <code>timing</code> for supported fixed inputs means
+the values apply across years. A zero composition count is an observed
+absence in that bin, and a zero catch means no fishing, as described
+below.</p>
+<p>You can also omit a catch or index row, or an entire composition
+sample (all bins for a fleet and year). For data types already present
+for a fleet, <code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></code> fills the gaps over the model’s
+years with <code>observed = -999</code>; it does not interpolate
+observations. Do not omit individual bins within a sampled composition.
+Missing observations do not contribute to the likelihood.</p>
+<p>For example, remove the survey index at time step 3 from
+<code>data_big</code>, then compare the input and stored row counts and
+inspect the filled row:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">data_missing_index</span> <span class="op">&lt;-</span> <span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"index"</span> <span class="op">&amp;</span> <span class="va">fleet</span> <span class="op">==</span> <span class="st">"survey1"</span> <span class="op">&amp;</span> <span class="va">timing</span> <span class="op">==</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">frame_missing_index</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/FIMSFrame.html">FIMSFrame</a></span><span class="op">(</span><span class="va">data_missing_index</span><span class="op">)</span></span>
+<span><span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>  original_rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span><span class="op">)</span>,</span>
+<span>  input_rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">data_missing_index</span><span class="op">)</span>,</span>
+<span>  stored_rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">frame_missing_index</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## # A tibble: 1 × 3</span></span>
+<span><span class="co">##   original_rows input_rows stored_rows</span></span>
+<span><span class="co">##           &lt;int&gt;      &lt;int&gt;       &lt;int&gt;</span></span>
+<span><span class="co">## 1          2808       2807        2808</span></span></code></pre>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_data</a></span><span class="op">(</span><span class="va">frame_missing_index</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"index"</span>, <span class="va">fleet</span> <span class="op">==</span> <span class="st">"survey1"</span>, <span class="va">timing</span> <span class="op">==</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## # A tibble: 1 × 8</span></span>
+<span><span class="co">##   type  fleet     age length timing observed unit  uncertainty</span></span>
+<span><span class="co">##   &lt;chr&gt; &lt;chr&gt;   &lt;int&gt;  &lt;dbl&gt;  &lt;dbl&gt;    &lt;dbl&gt; &lt;chr&gt; &lt;chr&gt;      </span></span>
+<span><span class="co">## 1 index survey1    NA     NA      3     -999 mt    &lt;NA&gt;</span></span></code></pre>
+<p>The input has one fewer row than <code>data_big</code>; the stored
+data have that row restored with <code>observed = -999</code>. Missing
+catch is not the same as zero catch: it does not indicate that fishing
+mortality was zero. Weight-at-age, age-to-length conversion, and
+ageing-error inputs are not observations fitted by a likelihood, so do
+not use <code>-999</code> for them. Their requirements and rules for
+sharing values across years and fleets are described in their sections
+below.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="catch-type-catch">Catch (<code>type == "catch"</code>)<a class="anchor" aria-label="anchor" href="#catch-type-catch"></a>
@@ -258,7 +441,7 @@ in the output, the same as missing data. If you estimate
 informs it. A fleet with a catch of 0 in every year and no composition
 data gives no information on its selectivity. Use -999, not 0, for a
 missing catch.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first three rows of the catch data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"catch"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -271,7 +454,7 @@ missing catch.</p>
 <span><span class="co">## 1 ~ dlnorm(meanlog = log_catch_expected, sdlog =  0.00999975001354021 )</span></span>
 <span><span class="co">## 2 ~ dlnorm(meanlog = log_catch_expected, sdlog =  0.00999975001354021 )</span></span>
 <span><span class="co">## 3 ~ dlnorm(meanlog = log_catch_expected, sdlog =  0.00999975001354021 )</span></span></code></pre>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># time series plot of catch data</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
@@ -292,7 +475,7 @@ a fleet), and index uncertainty as the standard deviation of the logged
 observations. An index of 0 or less cannot be fit with the lognormal
 distribution, and <code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></code> returns an error for it. Use
 -999 for a missing index, or a distribution that allows 0.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first three rows of the index data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"index"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -305,7 +488,7 @@ distribution, and <code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></c
 <span><span class="co">## 1 ~ dlnorm(meanlog = log_index_expected, sdlog =  0.198042200435365 )</span></span>
 <span><span class="co">## 2 ~ dlnorm(meanlog = log_index_expected, sdlog =  0.198042200435365 )</span></span>
 <span><span class="co">## 3 ~ dlnorm(meanlog = log_index_expected, sdlog =  0.198042200435365 )</span></span></code></pre>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># time series plot of index data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"index"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -350,7 +533,7 @@ sample size for the time step (equal across all ages within that time
 step). When the unit is set to a proportion, the sample size is
 multiplied by the proportion; however, when it is set to a number, the
 sample size is ignored.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first three rows of the age composition data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_comp"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -363,7 +546,7 @@ sample size is ignored.</p>
 <span><span class="co">## 1 ~ dmultinom(prob = agecomp_proportion, size =  200 )</span></span>
 <span><span class="co">## 2 ~ dmultinom(prob = agecomp_proportion, size =  200 )</span></span>
 <span><span class="co">## 3 ~ dmultinom(prob = agecomp_proportion, size =  200 )</span></span></code></pre>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># plot of age compositions by time step</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_comp"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -405,7 +588,7 @@ when it is set to a number, the sample size is ignored.</p>
 numbers at age into numbers at length. This can come from fixed
 <code>age_to_length_conversion</code> rows or from a growth-derived
 age-to-length conversion using the VonB-Schnute Growth module.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first three rows of the length composition data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"length_comp"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -418,7 +601,7 @@ age-to-length conversion using the VonB-Schnute Growth module.</p>
 <span><span class="co">## 1 ~ dmultinom(prob = lengthcomp_proportion, size =  200 )</span></span>
 <span><span class="co">## 2 ~ dmultinom(prob = lengthcomp_proportion, size =  200 )</span></span>
 <span><span class="co">## 3 ~ dmultinom(prob = lengthcomp_proportion, size =  200 )</span></span></code></pre>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># plot of length compositions by time step</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"length_comp"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -483,7 +666,7 @@ without length compositions. This is because weight at age is then
 averaged over the length distribution at each age. Population length
 bins need a growth module that gives length at age, so they are not used
 with <code>EWAA</code> growth.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># population length bins 10 mm wide with lower edges from 0 to 1190 mm, which</span></span>
 <span><span class="co"># span the data_big fleet length bins (0 to 1150 mm)</span></span>
 <span><span class="va">population_length_bins</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
@@ -560,7 +743,7 @@ the population.</p>
 identical across time steps and are provided for timing = 1 to 31 with
 <code>fleet = NA</code>. The same weights could be given as 1 set of
 rows with <code>timing = NA</code>.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first and last entries  of the weight-at-age data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"weight_at_age"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -569,7 +752,7 @@ rows with <code>timing = NA</code>.</p>
 <span><span class="co">## 1 weight_at_age  &lt;NA&gt;   1     NA      1 0.0005306555   mt        &lt;NA&gt;</span></span>
 <span><span class="co">## 2 weight_at_age  &lt;NA&gt;   1     NA      2 0.0005306555   mt        &lt;NA&gt;</span></span>
 <span><span class="co">## 3 weight_at_age  &lt;NA&gt;   1     NA      3 0.0005306555   mt        &lt;NA&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"weight_at_age"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span></code></pre></div>
@@ -577,7 +760,7 @@ rows with <code>timing = NA</code>.</p>
 <span><span class="co">## 370 weight_at_age  &lt;NA&gt;  12     NA     29 0.009636695   mt        &lt;NA&gt;</span></span>
 <span><span class="co">## 371 weight_at_age  &lt;NA&gt;  12     NA     30 0.009636695   mt        &lt;NA&gt;</span></span>
 <span><span class="co">## 372 weight_at_age  &lt;NA&gt;  12     NA     31 0.009636695   mt        &lt;NA&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># check that the observations are identical across time steps within each age</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"weight_at_age"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -598,7 +781,7 @@ rows with <code>timing = NA</code>.</p>
 <span><span class="co">## 10    10          1</span></span>
 <span><span class="co">## 11    11          1</span></span>
 <span><span class="co">## 12    12          1</span></span></code></pre>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># plot of weight-at-age by time step</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"weight_at_age"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -672,7 +855,7 @@ stay at true age.</p>
 <p><code>data_big</code> does not include ageing error. The example
 below adds a matrix where each age is read 1 year too young or too old
 with probability 0.1.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ageing_error_ages</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get_FIMSFrame.html">get_ages</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span>
 <span><span class="va">n_ageing_error_ages</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">ageing_error_ages</span><span class="op">)</span></span>
 <span><span class="va">ageing_error_matrix</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="va">n_ageing_error_ages</span><span class="op">)</span></span>
@@ -721,7 +904,7 @@ tails, as FIMS does when it folds observed ages outside the model ages,
 so each row sums to 1. The example below uses this convention, so
 vectors from Stock Synthesis or the AgeingError package can be used
 directly.</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Rows are true ages and columns are observed ages. Here readers are unbiased</span></span>
 <span><span class="co"># and the standard deviation grows with age.</span></span>
 <span><span class="va">n_ages</span> <span class="op">&lt;-</span> <span class="va">n_ageing_error_ages</span></span>
@@ -756,7 +939,7 @@ use different readers for different fleets or years, set
 tables start at true age 0 and run to the oldest age read, so FIMS drops
 true ages outside the model ages and adds observed ages outside them to
 the end ages, with warnings.</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># out is the result of AgeingError::run() on double-read data.</span></span>
 <span><span class="va">reader1</span> <span class="op">&lt;-</span> <span class="va">out</span><span class="op">[[</span><span class="st">"output"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"ageing_error_fims"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"reader1"</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="va">reader2</span> <span class="op">&lt;-</span> <span class="va">out</span><span class="op">[[</span><span class="st">"output"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"ageing_error_fims"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"reader2"</span><span class="op">]</span><span class="op">]</span> <span class="op">|&gt;</span></span>
@@ -793,7 +976,7 @@ convert numbers at age to numbers at length when length-composition data
 are included and growth is not estimated internally.</p>
 <p>Note: purely age-based models which have no length-composition data
 can omit the age-to-length conversion data as well.</p>
-<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first and last entries in the age-to-length conversion data type</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_to_length_conversion"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -806,7 +989,7 @@ can omit the age-to-length conversion data as well.</p>
 <span><span class="co">## 1        &lt;NA&gt;</span></span>
 <span><span class="co">## 2        &lt;NA&gt;</span></span>
 <span><span class="co">## 3        &lt;NA&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_to_length_conversion"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span></code></pre></div>
@@ -818,17 +1001,17 @@ can omit the age-to-length conversion data as well.</p>
 <span><span class="co">## 274        &lt;NA&gt;</span></span>
 <span><span class="co">## 275        &lt;NA&gt;</span></span>
 <span><span class="co">## 276        &lt;NA&gt;</span></span></code></pre>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># show that the number of rows in the age-to-length conversion data type is equal to the product of the number of unique combinations of age and length</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_to_length_conversion"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 276</span></span></code></pre>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 12 ages, 23 length bins:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span><span class="op">$</span><span class="va">age</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span><span class="op">$</span><span class="va">length</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 276</span></span></code></pre>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># plot of age-to-length conversion observations for the data_big example data set</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">type</span> <span class="op">==</span> <span class="st">"age_to_length_conversion"</span><span class="op">)</span> <span class="op">|&gt;</span></span>

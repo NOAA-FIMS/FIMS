@@ -310,7 +310,7 @@ projection_fit <- parameters_projection |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 14.00733 seconds
+    ## ℹ Total run time was 13.2778 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88
     ## ℹ Maximum gradient= 0.00038
     ## ℹ Negative log likelihood (NLL):
