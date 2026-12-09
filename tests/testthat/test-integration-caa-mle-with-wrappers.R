@@ -279,8 +279,8 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       dplyr::filter(label == "log_Fmort", module_id == 1)
     #' @description Test that there are 10 years of not_estimated fishing mortality values and 20 years of fixed effects for the fishing fleet.
     expect_equal(
-      dplyr::pull(dplyr::count(mixed_output, estimation_status)),
-      c(10, 20)
+      sort(tibble::deframe(dplyr::count(mixed_output, estimation_status))),
+      sort(c(not_estimated = 10L, fixed_effects = 20L))
     )
     #' @description Test that there are 20 years of estimates with standard errors because they are estimated as fixed effects.
     expect_equal(
