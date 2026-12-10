@@ -26,18 +26,18 @@ recruitment <- methods::new(BevertonHoltRecruitment)
 
 # set up log_rzero (equilibrium recruitment)
 recruitment$log_rzero[1]$value <- log(om_input$R0)
-recruitment$log_rzero[1]$estimation_type$set("fixed_effects")
+recruitment$log_rzero[1]$estimation_status$set("fixed_effects")
 # set up logit_steep
 recruitment$logit_steep[1]$value <- -log(1.0 - om_input$h) +
   log(om_input$h - 0.2)
-recruitment$logit_steep[1]$estimation_type$set("constant")
+recruitment$logit_steep[1]$estimation_status$set("not_estimated")
 # turn on estimation of deviations recruit deviations should enter the model in
 # normal space. The log is taken in the likelihood calculations alternative
 # setting: recruitment$log_devs <- rep(0, length(om_input$logR.resid))
 recruitment$log_devs$resize(om_input$nyr - 1)
-recruitment$log_devs$set_estimation_types(c("fixed_effects"))
+recruitment$log_devs$set_estimation_status(c("fixed_effects"))
 recruitment$log_r$resize(om_input$nyr - 1)
-recruitment$log_r$set_estimation_types(c("random_effects"))
+recruitment$log_r$set_estimation_status(c("random_effects"))
 
 logR_resid <- om_input$logR.resid[-1]
 recruitment$log_devs[] <- logR_resid
@@ -48,7 +48,7 @@ recruitment_distribution <- initialize_process_distribution(
   module = recruitment,
   par = "log_devs",
   family = gaussian(),
-  sd = list(value = om_input$logR_sd, estimation_type = "constant")
+  sd = list(value = om_input$logR_sd, estimation_status = "not_estimated")
 )
 
 # Set up fishing fleet modules to test initialize_data_distribution
@@ -64,9 +64,9 @@ fishing_fleet$n_ages$set(om_input$nages)
 fishing_fleet$n_years$set(om_input$nyr)
 fishing_fleet$log_Fmort[] <- log(om_output$f)
 
-fishing_fleet$log_Fmort$set_estimation_types(c("fixed_effects"))
+fishing_fleet$log_Fmort$set_estimation_status(c("fixed_effects"))
 fishing_fleet$log_q[1]$value <- log(1.0)
-fishing_fleet$log_q$set_estimation_types(c("constant"))
+fishing_fleet$log_q$set_estimation_status(c("not_estimated"))
 fishing_fleet$SetObservedIndexDataID(fishing_fleet_index$get_id())
 
 # Set up fishery index data using the lognormal
@@ -88,7 +88,7 @@ test_that("process distributions transfer scales and initialize zeros in bulk", 
   }
   types <- function(x) {
     vapply(seq_len(x$size()), function(i) {
-      x$get(i - 1L)$estimation_type$get()
+      x$get(i - 1L)$estimation_status$get()
     }, character(1))
   }
   module <- methods::new(FIMS::BevertonHoltRecruitment)
@@ -99,15 +99,15 @@ test_that("process distributions transfer scales and initialize zeros in bulk", 
         module, par, family,
         sd = list(
           value = c(0.2, 0.5, 1),
-          estimation_type = c("fixed_effects", NA, "random_effects")
+          estimation_status = c("fixed_effects", NA, "random_effects")
         )
       )
       #' @description Test that both process families transfer annual standard deviations on the log scale for both recruitment parameterizations.
       expect_equal(values(distribution$log_sd), log(c(0.2, 0.5, 1)))
-      #' @description Test that process initialization preserves mixed estimation types and treats missing types as constant.
+      #' @description Test that process initialization preserves mixed estimation statuses and treats missing statuses as not estimated.
       expect_equal(
         types(distribution$log_sd),
-        c("fixed_effects", "constant", "random_effects")
+        c("fixed_effects", "not_estimated", "random_effects")
       )
       #' @description Test that process initialization sets every observed value to zero.
       expect_equal(values(distribution$observed_values), numeric(3))
@@ -115,13 +115,13 @@ test_that("process distributions transfer scales and initialize zeros in bulk", 
       expect_equal(values(distribution$expected_values), numeric(3))
       broadcast <- FIMS::initialize_process_distribution(
         module, par, family,
-        sd = list(value = c(0.2, 0.5, 1), estimation_type = "constant")
+        sd = list(value = c(0.2, 0.5, 1), estimation_status = "not_estimated")
       )
-      #' @description Test that a scalar estimation type broadcasts across annual standard deviations.
-      expect_equal(types(broadcast$log_sd), rep("constant", 3))
+      #' @description Test that a scalar estimation status broadcasts across annual standard deviations.
+      expect_equal(types(broadcast$log_sd), rep("not_estimated", 3))
       scalar <- FIMS::initialize_process_distribution(
         module, par, family,
-        sd = list(value = 0.4, estimation_type = "constant")
+        sd = list(value = 0.4, estimation_status = "not_estimated")
       )
       #' @description Test that process initialization preserves a scalar standard deviation on the log scale.
       expect_equal(values(scalar$log_sd), log(0.4))
@@ -153,10 +153,10 @@ test_that("`initialize_data_distribution()` works with correct inputs", {
     log(fleet_sd[1]),
     fishing_fleet_index_distribution1$log_sd[1]$value
   )
-  #' @description Test that `initialize_data_distribution()` returns the correct log sd estimation type.
+  #' @description Test that `initialize_data_distribution()` returns the correct log sd estimation status.
   expect_equal(
-    "constant",
-    fishing_fleet_index_distribution1$log_sd[1]$estimation_type$get()
+    "not_estimated",
+    fishing_fleet_index_distribution1$log_sd[1]$estimation_status$get()
   )
   #' @description Test that `initialize_data_distribution()` returns the correct log sd values when scalar.
   expect_equal(
@@ -177,7 +177,7 @@ test_that("`sd` value from `initialize_process_distribution()` must be greater t
       module = recruitment,
       par = "log_devs",
       family = gaussian(),
-      sd = list(value = -1, estimation_type = "constant")
+      sd = list(value = -1, estimation_status = "not_estimated")
     ),
     "are out of bounds"
   )
@@ -192,7 +192,7 @@ test_that("`initialize_process_distribution()` returns correct error messages", 
       module = recruitment,
       par = "log_devs",
       family = multinomial(),
-      sd = list(value = om_input$logR_sd, estimation_type = "constant")
+      sd = list(value = om_input$logR_sd, estimation_status = "not_estimated")
     ),
     "FIMS currently does not allow the family"
   )
@@ -203,12 +203,12 @@ test_that("`initialize_process_distribution()` returns correct error messages", 
       module = recruitment,
       par = "log_devs",
       family = binomial(),
-      sd = list(value = om_input$logR_sd, estimation_type = "constant")
+      sd = list(value = om_input$logR_sd, estimation_status = "not_estimated")
     ),
     "FIMS currently does not allow the family"
   )
 
-  #' @description Test that error is thrown when vector size of `sd` `value` and `estimation_type` do not match.
+  #' @description Test that error is thrown when vector size of `sd` `value` and `estimation_status` do not match.
   expect_error(
     initialize_process_distribution(
       module = recruitment,
@@ -216,7 +216,7 @@ test_that("`initialize_process_distribution()` returns correct error messages", 
       family = gaussian(),
       sd = list(
         value = rep(om_input$logR_sd, 3),
-        estimation_type = rep("constant", 2)
+        estimation_status = rep("not_estimated", 2)
       )
     ),
     "must match"
@@ -230,13 +230,13 @@ test_that("`initialize_process_distribution()` returns correct error messages", 
       family = "normal",
       sd = list(
         value = rep(om_input$logR_sd, 3),
-        estimation_type = "constant"
+        estimation_status = "not_estimated"
       )
     ),
     "should be an object of class"
   )
 
-  #' @description Test that error is thrown when `sd` `estimation_type` is missing.
+  #' @description Test that error is thrown when `sd` `estimation_status` is missing.
   expect_error(
     initialize_process_distribution(
       module = recruitment,
