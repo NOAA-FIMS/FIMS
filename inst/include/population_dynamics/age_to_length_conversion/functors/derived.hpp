@@ -100,40 +100,6 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
 
  protected:
   /**
-   * @brief Read one prepared age-to-size row from the linked population size
-   * provider.
-   * @param year_index Year index.
-   * @param age_index Age index.
-   * @return Population-grid probability row for the requested year and age.
-   */
-  fims::Vector<Type> BuildPopulationProbSizeRow(std::size_t year_index,
-                                                std::size_t age_index) const {
-    std::shared_ptr<SizeDistributionProviderBase<Type>> size_provider_ptr =
-        size_provider_.lock();
-
-    if (size_provider_ptr == nullptr) {
-      return fims::Vector<Type>();
-    }
-
-    const SizeGrid* population_size_grid = size_provider_ptr->TryGetSizeGrid();
-    if (population_size_grid == nullptr ||
-        !population_size_grid->IsConsistent() ||
-        population_size_grid->n_bins == 0) {
-      return fims::Vector<Type>();
-    }
-
-    fims::Vector<Type> prob_size_row(population_size_grid->n_bins);
-
-    for (std::size_t size_bin_index = 0;
-         size_bin_index < population_size_grid->n_bins; ++size_bin_index) {
-      prob_size_row[size_bin_index] =
-          size_provider_ptr->ProbSize(year_index, age_index, size_bin_index);
-    }
-
-    return prob_size_row;
-  }
-
-  /**
    * @brief Normalize one mapped fleet probability row.
    *
    * @param row Fleet probability row on observation bins.
@@ -195,10 +161,11 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
       return fims::Vector<Type>();
     }
 
-    const fims::Vector<Type> population_prob_size =
-        BuildPopulationProbSizeRow(year_index, age_index);
-    if (population_prob_size.size() != population_size_grid->n_bins) {
-      return fims::Vector<Type>();
+    fims::Vector<Type> population_prob_size(population_size_grid->n_bins);
+    for (std::size_t size_bin_index = 0;
+         size_bin_index < population_size_grid->n_bins; ++size_bin_index) {
+      population_prob_size[size_bin_index] =
+          size_provider_ptr->ProbSize(year_index, age_index, size_bin_index);
     }
 
     const fims::Vector<double> mapping_fleet_edges =

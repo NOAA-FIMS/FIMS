@@ -64,15 +64,6 @@ class SizeDistributionProviderBase {
   virtual void PrepareSizeProducts() = 0;
 
   /**
-   * @brief Invalidate any prepared size state held by this provider.
-   *
-   * This is called when upstream biological inputs or the canonical population
-   * size grid change and previously prepared size products should no longer be
-   * reused.
-   */
-  virtual void InvalidatePreparedSizeProducts() = 0;
-
-  /**
    * @brief Read prepared mean length-at-age.
    * @param year_index Year index.
    * @param age_index Age index.

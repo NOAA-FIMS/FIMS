@@ -180,10 +180,6 @@ class GrowthDerivedSizeProvider : public SizeDistributionProviderBase<Type> {
     size_products_prepared_ = true;
   }
 
-  void InvalidatePreparedSizeProducts() override {
-    size_products_prepared_ = false;
-  }
-
   const Type& MeanLAA(std::size_t year_index,
                       std::size_t age_index) const override {
     return PreparedGrowthProducts().MeanLAA(year_index, age_index);
