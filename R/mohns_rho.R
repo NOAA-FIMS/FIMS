@@ -22,17 +22,27 @@
 #' which is not used. For recruitment, that value is the mean of the
 #' stock-recruitment relationship, with no recruitment deviation.
 #'
+#' A quantity can have more than 1 series, for example `index_expected` has 1
+#' series per fleet and `numbers_at_age` has 1 series per age. Mohn's rho is
+#' calculated for each series, where a series is a unique combination of
+#' `module_name`, `module_id`, `fleet`, `age`, and `length`.
+#'
 #' @param retro_fit List returned by the [run_fims_retrospective()] function
 #' containing `years_to_remove` (vector of years peeled) and `estimates`
 #' (data frame with retrospective results, including the `log_Fmort` rows)
 #' @param quantity Character string specifying which quantity to calculate
-#' Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment")
+#' Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment",
+#' "index_expected", "numbers_at_age"). The quantity must be estimated for
+#' each year.
 #'
-#' @return A numeric value representing Mohn's rho. Values close to zero indicate
-#' minimal retrospective bias. Positive values mean that, on average, each
-#' peel's terminal-year estimate is higher than the reference model's estimate
-#' for the same year (retrospective overestimation), while negative values mean
-#' retrospective underestimation.
+#' @return A tibble with 1 row per series. It has a `label` column, the
+#' identifying columns that apply to the quantity (e.g., `fleet` for
+#' `index_expected` or `age` for `numbers_at_age`), and a `mohns_rho` column.
+#' A series with no valid peel has a `mohns_rho` of `NA`. Values close to zero
+#' indicate minimal retrospective bias. Positive values mean that, on average,
+#' each peel's terminal-year estimate is higher than the reference model's
+#' estimate for the same year (retrospective overestimation), while negative
+#' values mean retrospective underestimation.
 #'
 #' @references
 #' Mohn (1999). The retrospective problem in sequential population analysis:
@@ -72,6 +82,9 @@
 #'
 #' # Calculate Mohn's rho for recruitment
 #' rho_rec <- calculate_mohns_rho(retro_fit, quantity = "expected_recruitment")
+#'
+#' # Calculate Mohn's rho for each fleet's expected index
+#' rho_index <- calculate_mohns_rho(retro_fit, quantity = "index_expected")
 #' }
 calculate_mohns_rho <- function(retro_fit, quantity) {
   # Input validation
@@ -108,8 +121,14 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
     cli::cli_abort("Quantity {.val {quantity}} not found in estimates. Check the {.field label} column")
   }
 
-  # Initialize vector to store relative differences
-  mohn_values <- numeric()
+  if (all(is.na(retro_estimates[["year"]]))) {
+    cli::cli_abort(c(
+      "x" = "Quantity {.val {quantity}} has no {.field year}, so it has no
+      terminal year to compare across peels.",
+      "i" = "Use a quantity that is estimated for each year, for example
+      {.val spawning_biomass}."
+    ))
+  }
 
   # Each peel is compared in its last model year. log_Fmort has 1 value per
   # fleet and model year, so its last year is the last model year.
@@ -132,48 +151,105 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
   end_year <- max(reference_Fmort_years, na.rm = TRUE) -
     retro_fit[["years_to_remove"]]
 
-  # Calculate relative differences for each peel (excluding reference model)
-  for (i in 2:length(retro_fit$years_to_remove)) {
-    # Get value for ending year of peeled model
-    peel_value <- retro_estimates |>
-      dplyr::filter(.data$year == end_year[i]) |>
-      dplyr::filter(.data$retrospective_peel == retro_fit$years_to_remove[i]) |>
-      dplyr::pull(.data$estimated)
-
-    # Get value from the same year for the reference model
-    ref_value <- retro_estimates |>
-      dplyr::filter(.data$year == end_year[i]) |>
-      dplyr::filter(.data$retrospective_peel == retro_fit$years_to_remove[1]) |>
-      dplyr::pull(.data$estimated)
-
-    # Check for missing or invalid values
-    if (length(peel_value) == 0 || length(ref_value) == 0) {
-      cli::cli_warn("Missing value for peel {i-1} at year {end_year[i]}, skipping this peel")
-      next
-    }
-
-    if (is.na(peel_value) || is.na(ref_value)) {
-      cli::cli_warn("NA value encountered for peel {i-1} at year {end_year[i]}, skipping this peel")
-      next
-    }
-
-    if (ref_value == 0) {
-      cli::cli_warn("Reference value is zero for peel {i-1} at year {end_year[i]}, skipping this peel")
-      next
-    }
-
-    # Calculate the relative difference
-    # (store in the i-1 position because model 1 is the reference model)
-    mohn_values[i - 1] <- (peel_value - ref_value) / ref_value
+  # A quantity can have more than 1 series, e.g., 1 per fleet or 1 per age.
+  # Each series gets its own rho.
+  series_columns <- intersect(
+    c("module_name", "module_id", "fleet", "age", "length"),
+    names(retro_estimates)
+  )
+  duplicates <- retro_estimates |>
+    dplyr::count(dplyr::across(dplyr::all_of(
+      c(series_columns, "year", "retrospective_peel")
+    ))) |>
+    dplyr::filter(.data$n > 1)
+  if (nrow(duplicates) > 0) {
+    cli::cli_abort(c(
+      "x" = "Quantity {.val {quantity}} has more than 1 row for the same
+      year and peel within a series.",
+      "i" = "A series is set by {.field {series_columns}}. For example, peel
+      {duplicates[['retrospective_peel']][[1]]} has
+      {duplicates[['n']][[1]]} rows in year {duplicates[['year']][[1]]}."
+    ))
   }
 
-  # Check if we have any valid values
-  if (length(mohn_values) == 0) {
+  peels <- tibble::tibble(
+    retrospective_peel = retro_fit[["years_to_remove"]][-1],
+    year = end_year[-1]
+  )
+  series <- retro_estimates |>
+    dplyr::distinct(dplyr::across(dplyr::all_of(series_columns)))
+  reference_values <- retro_estimates |>
+    dplyr::filter(
+      .data$retrospective_peel == retro_fit[["years_to_remove"]][[1]]
+    ) |>
+    dplyr::select(
+      dplyr::all_of(c(series_columns, "year")),
+      ref_value = "estimated"
+    )
+  peel_values <- retro_estimates |>
+    dplyr::select(
+      dplyr::all_of(c(series_columns, "year", "retrospective_peel")),
+      peel_value = "estimated"
+    )
+  comparisons <- dplyr::cross_join(series, peels) |>
+    dplyr::left_join(
+      peel_values,
+      by = c(series_columns, "year", "retrospective_peel")
+    ) |>
+    dplyr::left_join(reference_values, by = c(series_columns, "year")) |>
+    dplyr::mutate(
+      skip_reason = dplyr::case_when(
+        is.na(.data$peel_value) | is.na(.data$ref_value) ~
+          "missing or NA value",
+        .data$ref_value == 0 ~ "reference value is zero",
+        .default = NA_character_
+      ),
+      relative_difference = dplyr::if_else(
+        is.na(.data$skip_reason),
+        (.data$peel_value - .data$ref_value) / .data$ref_value,
+        NA_real_
+      )
+    )
+
+  skipped <- dplyr::filter(comparisons, !is.na(.data$skip_reason))
+  if (nrow(skipped) > 0) {
+    skipped_summary <- skipped |>
+      dplyr::count(.data$skip_reason, .data$retrospective_peel, .data$year)
+    cli::cli_warn(c(
+      "!" = "Skipped {nrow(skipped)} of {nrow(comparisons)} peel comparison{?s}
+      for {.val {quantity}}.",
+      stats::setNames(
+        sprintf(
+          "Peel %s, year %s: %s (%s series)",
+          skipped_summary[["retrospective_peel"]],
+          skipped_summary[["year"]],
+          skipped_summary[["skip_reason"]],
+          skipped_summary[["n"]]
+        ),
+        rep("i", nrow(skipped_summary))
+      )
+    ))
+  }
+
+  if (all(is.na(comparisons[["relative_difference"]]))) {
     cli::cli_abort("No valid retrospective peels found to calculate Mohn's rho")
   }
 
-  # Calculate mean rho by averaging across peels (not including the reference year)
-  mohn_rho <- mean(mohn_values, na.rm = TRUE)
+  # Average across peels (not including the reference model). A series with
+  # no valid peel gets NA.
+  mohn_rho <- comparisons |>
+    dplyr::summarize(
+      mohns_rho = if (all(is.na(.data$relative_difference))) {
+        NA_real_
+      } else {
+        mean(.data$relative_difference, na.rm = TRUE)
+      },
+      .by = dplyr::all_of(series_columns)
+    ) |>
+    # Drop identifiers that do not apply to this quantity, e.g., age for
+    # spawning biomass
+    dplyr::select(dplyr::where(\(x) !all(is.na(x)))) |>
+    dplyr::mutate(label = quantity, .before = 1)
 
   return(mohn_rho)
 }

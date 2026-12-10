@@ -122,6 +122,13 @@ Once you have run a retrospective, you can then calculate the Mohn's rho statist
 
 ```{r, mohns_rho}
 rho_sb <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
+rho_sb
+```
+
+`calculate_mohns_rho()` returns a table with 1 row per series. A quantity such as `index_expected` has 1 series per fleet, so it gets 1 rho per fleet:
+
+```{r, mohns_rho_index}
+calculate_mohns_rho(retro_fit, quantity = "index_expected")
 ```
 
 ### Visualize the results
