@@ -1,5 +1,8 @@
 var NAVTREEINDEX1 =
 {
+"classFleetInterfaceBase.html#a65f53edf247ffd853afb80ff0d615494":[2,0,21,4],
+"classFleetInterfaceBase.html#a7077a1aba597110640aa3e67ff6e75f5":[2,0,21,2],
+"classFleetInterfaceBase.html#ac5958e50afcac92d1ed137748860ced8":[2,0,21,3],
 "classFleetInterfaceBase.html#ac9b1c7f3becc53284f7d6e977979e414":[2,0,21,1],
 "classGrowthDerivedObservationInterfaceBase.html":[2,0,22],
 "classGrowthDerivedObservationInterfaceBase.html#a76acce6192ceac36979896026a699701":[2,0,22,2],
@@ -246,8 +249,5 @@ var NAVTREEINDEX1 =
 "classSharedReal.html#a360d65ca4cebc25b0af0a358aa933ad1":[2,0,38,11],
 "classSharedReal.html#a3734072fe7e23fd75032ed0415f1c512":[2,0,38,9],
 "classSharedReal.html#a419f17ccda90b09be2ed6cafab81eeaa":[2,0,38,20],
-"classSharedReal.html#a4c79cdfa7cf3ae8f0f455567d4eea230":[2,0,38,7],
-"classSharedReal.html#a52ce6bd83814f074b9e352ef15720e46":[2,0,38,34],
-"classSharedReal.html#a5489c1d8d3128671bc89b685a9611254":[2,0,38,16],
-"classSharedReal.html#a572d3a05dfc9f7e33223968ba1d14843":[2,0,38,37]
+"classSharedReal.html#a4c79cdfa7cf3ae8f0f455567d4eea230":[2,0,38,7]
 };

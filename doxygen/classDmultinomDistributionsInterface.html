@@ -247,6 +247,8 @@ virtual&#160;</td><td class="memItemRight" valign="bottom"><b>~DmultinomDistribu
 <tr class="memdesc:a0731b55cd8a154646af138990737cade"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets pointers for data observations, random effects, or priors.  <br /></td></tr>
 <tr class="memitem:a84a0bde120a6307cf02fcfdc38f3866e" id="r_a84a0bde120a6307cf02fcfdc38f3866e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84a0bde120a6307cf02fcfdc38f3866e">set_note</a> (std::string note)</td></tr>
 <tr class="memdesc:a84a0bde120a6307cf02fcfdc38f3866e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the note object.  <br /></td></tr>
+<tr class="memitem:a9e41c3fd345e4f62c0c9f7d2045f00c0" id="r_a9e41c3fd345e4f62c0c9f7d2045f00c0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e41c3fd345e4f62c0c9f7d2045f00c0">check_offset</a> (const std::string &amp;name, <a class="el" href="classRealVector.html">RealVector</a> &amp;offset)</td></tr>
+<tr class="memdesc:a9e41c3fd345e4f62c0c9f7d2045f00c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Throws if an offset is not a single finite value of 0 or more.  <br /></td></tr>
 <tr class="memitem:a77bbdfb9f8849ca0288a76a88d1fdf2b" id="r_a77bbdfb9f8849ca0288a76a88d1fdf2b"><td class="memItemLeft" align="right" valign="top">virtual double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a77bbdfb9f8849ca0288a76a88d1fdf2b">evaluate</a> ()</td></tr>
 <tr class="memitem:a74fa4981d0698447ac7a1bd7f4916b8d" id="r_a74fa4981d0698447ac7a1bd7f4916b8d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a74fa4981d0698447ac7a1bd7f4916b8d">finalize</a> ()</td></tr>
 <tr class="memdesc:a74fa4981d0698447ac7a1bd7f4916b8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Extracts derived quantities back to the Rcpp interface object from the Information object.  <br /></td></tr>
@@ -287,6 +289,12 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:aa8dd20f0a80e26733c7e70ca27fab55d" id="r_aa8dd20f0a80e26733c7e70ca27fab55d"><td class="memItemLeft" align="right" valign="top"><a id="aa8dd20f0a80e26733c7e70ca27fab55d" name="aa8dd20f0a80e26733c7e70ca27fab55d"></a>
 <a class="el" href="classRealVector.html">RealVector</a>&#160;</td><td class="memItemRight" valign="bottom"><b>dims</b></td></tr>
 <tr class="memdesc:aa8dd20f0a80e26733c7e70ca27fab55d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dimensions of the number of rows and columns of the multivariate dataset. <br /></td></tr>
+<tr class="memitem:ae3ae635b53a846cc073d001a3b683633" id="r_ae3ae635b53a846cc073d001a3b683633"><td class="memItemLeft" align="right" valign="top"><a id="ae3ae635b53a846cc073d001a3b683633" name="ae3ae635b53a846cc073d001a3b683633"></a>
+<a class="el" href="classRealVector.html">RealVector</a>&#160;</td><td class="memItemRight" valign="bottom"><b>offset_expected</b></td></tr>
+<tr class="memdesc:ae3ae635b53a846cc073d001a3b683633"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constant added to each expected proportion, 1e-5 by default, see <a class="el" href="structfims__distributions_1_1MultinomialLPMF.html" title="Implements the MultinomialLPMF distribution functor used by FIMS to evaluate the observation-level an...">fims_distributions::MultinomialLPMF</a>. <br /></td></tr>
+<tr class="memitem:af1d06a953279736be3c52f5a97733c2a" id="r_af1d06a953279736be3c52f5a97733c2a"><td class="memItemLeft" align="right" valign="top"><a id="af1d06a953279736be3c52f5a97733c2a" name="af1d06a953279736be3c52f5a97733c2a"></a>
+<a class="el" href="classRealVector.html">RealVector</a>&#160;</td><td class="memItemRight" valign="bottom"><b>offset_observed</b></td></tr>
+<tr class="memdesc:af1d06a953279736be3c52f5a97733c2a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constant added to each observed proportion, 1e-5 by default, see <a class="el" href="structfims__distributions_1_1MultinomialLPMF.html" title="Implements the MultinomialLPMF distribution functor used by FIMS to evaluate the observation-level an...">fims_distributions::MultinomialLPMF</a>. <br /></td></tr>
 <tr class="memitem:aceae16a92080ad46edfbc5062d69792a" id="r_aceae16a92080ad46edfbc5062d69792a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classRealVector.html">RealVector</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aceae16a92080ad46edfbc5062d69792a">lpdf_vec</a></td></tr>
 <tr class="memdesc:aceae16a92080ad46edfbc5062d69792a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Vector that records the individual log probability function for each observation.  <br /></td></tr>
 <tr class="memitem:a126a9417e1c95bd2261ad41fbfdce06e" id="r_a126a9417e1c95bd2261ad41fbfdce06e"><td class="memItemLeft" align="right" valign="top"><a id="a126a9417e1c95bd2261ad41fbfdce06e" name="a126a9417e1c95bd2261ad41fbfdce06e"></a>
@@ -363,6 +371,44 @@ static std::vector&lt; std::shared_ptr&lt; <a class="el" href="classFIMSRcppInte
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a9e41c3fd345e4f62c0c9f7d2045f00c0" name="a9e41c3fd345e4f62c0c9f7d2045f00c0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9e41c3fd345e4f62c0c9f7d2045f00c0">&#9670;&#160;</a></span>check_offset()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void DmultinomDistributionsInterface::check_offset </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>name</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classRealVector.html">RealVector</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>offset</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Throws if an offset is not a single finite value of 0 or more. </p>
+<p>R checks the offsets in the formula, but not when they are set on this object directly. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">name</td><td>The name of the offset, for the error message. </td></tr>
+    <tr><td class="paramname">offset</td><td>The offset to check. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a77bbdfb9f8849ca0288a76a88d1fdf2b" name="a77bbdfb9f8849ca0288a76a88d1fdf2b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a77bbdfb9f8849ca0288a76a88d1fdf2b">&#9670;&#160;</a></span>evaluate()</h2>
 

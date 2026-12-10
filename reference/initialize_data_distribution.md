@@ -33,11 +33,15 @@ initialize_data_distribution(
 
   A vector of strings specifying formulas for each data point. See
   [`FIMSFrame()`](https://NOAA-FIMS.github.io/FIMS/reference/FIMSFrame.md)
-  for more information on what the formula should look like.
+  for more information on what the formula should look like. For
+  [`dmultinom()`](https://rdrr.io/r/stats/Multinom.html), all formulas
+  must give the same `offset_expected` and the same `offset_observed`.
+  See
+  [`vignette("fims-input-data", package = "FIMS")`](https://NOAA-FIMS.github.io/FIMS/articles/fims-input-data.md).
 
 ## Value
 
-A reference class. is returned. Use
+A reference class is returned. Use
 [`methods::show()`](https://rdrr.io/r/methods/show.html) to view the
 various Rcpp class fields, methods, and documentation.
 

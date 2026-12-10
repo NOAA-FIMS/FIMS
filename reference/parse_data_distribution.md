@@ -39,6 +39,8 @@ represented by `NA`. Missing specifications use `NA_character_` for the
 family and link, `NA` for central parameters, and `1` for ancillary
 parameters. These neutral ancillary values prevent missing observations
 from introducing `NA` into vectorized likelihood calculations.
+[`initialize_data_distribution()`](https://NOAA-FIMS.github.io/FIMS/reference/initialize_data_distribution.md)
+skips these rows when it reads the multinomial offsets.
 
 ## Details
 
@@ -73,7 +75,10 @@ The distribution call is decomposed into:
 Parameter values are returned as language objects rather than evaluated
 numeric vectors. This preserves references to symbols in the calling
 environment (for example, `catch_expected`) so evaluation can occur
-later in a context where those objects exist.
+later in a context where those objects exist. The multinomial
+`offset_expected` and `offset_observed` are the exception: they are
+evaluated in the base environment and checked here, so an expression
+such as `1/1000` returns its value and a variable name is an error.
 
 ## Examples
 
@@ -117,6 +122,16 @@ FIMS:::parse_data_distribution(
 #> [1] 300
 #> 
 #> 
+#> $offset_expected
+#> $offset_expected[[1]]
+#> [1] NA
+#> 
+#> 
+#> $offset_observed
+#> $offset_observed[[1]]
+#> [1] NA
+#> 
+#> 
 FIMS:::parse_data_distribution(
   quote(~ dnorm(mean = 0, sd = 1))
 )
@@ -156,6 +171,16 @@ FIMS:::parse_data_distribution(
 #> [1] NA
 #> 
 #> 
+#> $offset_expected
+#> $offset_expected[[1]]
+#> [1] NA
+#> 
+#> 
+#> $offset_observed
+#> $offset_observed[[1]]
+#> [1] NA
+#> 
+#> 
 FIMS:::parse_data_distribution(
   expression(~ dlnorm(meanlog = mu, sdlog = 0.1))
 )
@@ -192,6 +217,16 @@ FIMS:::parse_data_distribution(
 #> 
 #> $size
 #> $size[[1]]
+#> [1] NA
+#> 
+#> 
+#> $offset_expected
+#> $offset_expected[[1]]
+#> [1] NA
+#> 
+#> 
+#> $offset_observed
+#> $offset_observed[[1]]
 #> [1] NA
 #> 
 #> 

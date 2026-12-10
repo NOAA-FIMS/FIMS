@@ -1,5 +1,8 @@
 var NAVTREEINDEX6 =
 {
+"structfims__distributions_1_1LogNormalLPDF.html":[2,0,2,1],
+"structfims__distributions_1_1LogNormalLPDF.html#a4ed2110fd6e2c78e57f2f9889f0e8a08":[2,0,2,1,1],
+"structfims__distributions_1_1LogNormalLPDF.html#aa46c0ae62bfe3b2ca3f2ea08f9acb37e":[2,0,2,1,0],
 "structfims__distributions_1_1LogNormalLPDF.html#aea80107bf9db2b49b192f1698b4552c9":[2,0,2,1,3],
 "structfims__distributions_1_1LogNormalLPDF.html#aee168050b533cc95002f3abbf630b794":[2,0,2,1,2],
 "structfims__distributions_1_1MultinomialLPMF.html":[2,0,2,2],
@@ -7,6 +10,8 @@ var NAVTREEINDEX6 =
 "structfims__distributions_1_1MultinomialLPMF.html#a19cf1504c3524fed2381c092431115b7":[2,0,2,2,1],
 "structfims__distributions_1_1MultinomialLPMF.html#a8f53d2cb377f00bdc112f4ca704da24d":[2,0,2,2,3],
 "structfims__distributions_1_1MultinomialLPMF.html#ab31b77abbda5863a2d6fd43cefb27b7e":[2,0,2,2,0],
+"structfims__distributions_1_1MultinomialLPMF.html#af1a881554268d2d1060b9a9b767b6527":[2,0,2,2,5],
+"structfims__distributions_1_1MultinomialLPMF.html#aff59ff120e24cd4062d17a5b8d2f9b4f":[2,0,2,2,4],
 "structfims__distributions_1_1NormalLPDF.html":[2,0,2,3],
 "structfims__distributions_1_1NormalLPDF.html#a232feebfe9cb238f1f11fae46417a615":[2,0,2,3,0],
 "structfims__distributions_1_1NormalLPDF.html#a7e078bc3da7752330c22385a23ae1aa6":[2,0,2,3,3],
@@ -244,10 +249,5 @@ var NAVTREEINDEX6 =
 "structfims__popdy_1_1LogisticMaturity.html#a632a5415a6e57c5ff977e8c844f95d94":[1,0,0,15,2],
 "structfims__popdy_1_1LogisticMaturity.html#a632a5415a6e57c5ff977e8c844f95d94":[2,0,5,15,2],
 "structfims__popdy_1_1LogisticMaturity.html#a8d2cd51bc769e5d6be77e26309d15f1e":[1,0,0,15,0],
-"structfims__popdy_1_1LogisticMaturity.html#a8d2cd51bc769e5d6be77e26309d15f1e":[2,0,5,15,0],
-"structfims__popdy_1_1LogisticMaturity.html#ab72445a1475fb37ee56e1ae81790446c":[1,0,0,15,1],
-"structfims__popdy_1_1LogisticMaturity.html#ab72445a1475fb37ee56e1ae81790446c":[2,0,5,15,1],
-"structfims__popdy_1_1LogisticSelectivity.html":[1,0,0,25],
-"structfims__popdy_1_1LogisticSelectivity.html":[2,0,5,25],
-"structfims__popdy_1_1LogisticSelectivity.html#a47d008ca4b862abca4f361d68b07d4f0":[1,0,0,25,3]
+"structfims__popdy_1_1LogisticMaturity.html#a8d2cd51bc769e5d6be77e26309d15f1e":[2,0,5,15,0]
 };

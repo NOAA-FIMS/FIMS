@@ -98,7 +98,8 @@ present. This includes:</p><ul><li><p><code>family</code>: a character vector co
 by <code>NA</code>. Missing specifications use <code>NA_character_</code> for the family and link,
 <code>NA</code> for central parameters, and <code>1</code> for ancillary parameters. These neutral
 ancillary values prevent missing observations from introducing <code>NA</code> into
-vectorized likelihood calculations.</p>
+vectorized likelihood calculations. <code><a href="initialize_data_distribution.html">initialize_data_distribution()</a></code> skips
+these rows when it reads the multinomial offsets.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -119,7 +120,10 @@ arguments remain unnamed.</p></li>
 </ul><p>Parameter values are returned as language objects rather than evaluated
 numeric vectors. This preserves references to symbols in the calling
 environment (for example, <code>catch_expected</code>) so evaluation can occur later
-in a context where those objects exist.</p>
+in a context where those objects exist. The multinomial <code>offset_expected</code>
+and <code>offset_observed</code> are the exception: they are evaluated in the base
+environment and checked here, so an expression such as <code>1/1000</code> returns its
+value and a variable name is an error.</p>
     </div>
 
     <div class="section level2">
@@ -163,6 +167,16 @@ in a context where those objects exist.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 300</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span><span class="fu">FIMS</span><span class="fu">:::</span><span class="fu">parse_data_distribution</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/substitute.html" class="external-link">quote</a></span><span class="op">(</span><span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -202,6 +216,16 @@ in a context where those objects exist.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span><span class="fu">FIMS</span><span class="fu">:::</span><span class="fu">parse_data_distribution</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/expression.html" class="external-link">expression</a></span><span class="op">(</span><span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/Lognormal.html" class="external-link">dlnorm</a></span><span class="op">(</span>meanlog <span class="op">=</span> <span class="va">mu</span>, sdlog <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -238,6 +262,16 @@ in a context where those objects exist.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $size</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $size[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_expected[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $offset_observed[[1]]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

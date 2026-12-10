@@ -501,10 +501,34 @@ column contains either the number or the proportion of the catch or
 survey in each age bin. The `unit` column should be either “number” or
 “proportion”. If “proportion” is used, the observations are checked at a
 later step to confirm that they sum to 1.0. The `uncertainty` column
-should be the input sample size for the time step (equal across all ages
-within that time step). When the unit is set to a proportion, the sample
-size is multiplied by the proportion; however, when it is set to a
-number, the sample size is ignored.
+holds a formula with the input sample size for the time step, for
+example `"~ dmultinom(prob = agecomp_proportion, size = 200)"`, with the
+same sample size for all ages within that time step. When the unit is
+set to a proportion, the sample size is multiplied by the proportion;
+however, when it is set to a number, the sample size is ignored.
+
+The formula can also give `offset_expected` and `offset_observed`, for
+example
+`"~ dmultinom(prob = agecomp_proportion, size = 200, offset_expected = 0.001, offset_observed = 0.001)"`.
+FIMS adds `offset_expected` to each expected proportion and
+`offset_observed` to each observed proportion, then rescales both so
+they still sum to 1 in each time step. For an offset c and K bins, a
+proportion p becomes (p + c) / (1 + K c). Each offset is 1e-5 when the
+formula does not give it, and 0 turns it off. Each fleet uses 1
+`offset_expected` and 1 `offset_observed` for its age compositions. The
+observed and expected values in
+[`get_estimates()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFit.md)
+do not include the offsets.
+
+An expected proportion of 0, for example from a selectivity of 0 at an
+age, makes the likelihood NaN or infinite unless `offset_expected` is
+above 0. A larger offset makes the fit less sensitive to differences
+among small proportions. With the same value for both, as in Stock
+Synthesis, the observed proportions are still the best fit. Different
+values move the best fit away from the observed proportions. An expected
+offset alone (`offset_observed = 0`) moves it slightly but is common in
+other models, so FIMS warns only when `offset_observed` is above 0 and
+differs from `offset_expected`.
 
 ``` r
 
@@ -560,11 +584,13 @@ also holds all smaller fish and the last bin holds all larger fish. With
 fixed `age_to_length_conversion` rows, those rows set what each bin
 holds. The `observed` column contains either the number or the
 proportion of fish in each length bin. The `unit` column should be
-either “number” or “proportion”. The `uncertainty` column should be the
-input sample size for the time step, repeated across all length bins in
-that time step. When the unit is set to a proportion, the sample size is
-multiplied by the proportion; however, when it is set to a number, the
-sample size is ignored.
+either “number” or “proportion”. The `uncertainty` column holds a
+formula with the input sample size for the time step, for example
+`"~ dmultinom(prob = lengthcomp_proportion, size = 200)"`, repeated
+across all length bins in that time step. When the unit is set to a
+proportion, the sample size is multiplied by the proportion; however,
+when it is set to a number, the sample size is ignored. The offsets work
+the same as for age compositions.
 
 When length compositions are included, FIMS needs a way to convert
 numbers at age into numbers at length. This can come from fixed

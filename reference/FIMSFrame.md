@@ -68,10 +68,13 @@ the later you would specify
 `"~dlnorm(meanlog = log_catch_expected, sdlog = 0.01)"`. Where, the
 input value for sd or sdlog is the standard deviation of the mean or
 standard deviation of the log of the mean, respectively. The
-distribution names and argument names match the names used in R. Use
-[`args()`](https://rdrr.io/r/base/args.html), e.g., `args(dnorm)`, to
-get information on the argument names that are required for your
-distribution. And, use
+distribution names and argument names match the names used in R (see
+`args(dnorm)`), except the
+[`dmultinom()`](https://rdrr.io/r/stats/Multinom.html) offsets, which
+are described in
+[`vignette("fims-input-data", package = "FIMS")`](https://NOAA-FIMS.github.io/FIMS/articles/fims-input-data.md).
+[fims_distributions](https://NOAA-FIMS.github.io/FIMS/reference/fims_distributions.md)
+lists the arguments FIMS takes for each distribution. And, use
 [`?distributions`](https://rdrr.io/r/stats/Distributions.html) to get a
 list of distributions that have density functions in base R. To get
 information on available derived quantities to set the central tendency

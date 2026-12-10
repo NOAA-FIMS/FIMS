@@ -36,18 +36,18 @@ base_model <- parameters |>
   fit_fims(optimize = TRUE)
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00904 to 0.00048 after 3 steps.
+#> ℹ Maximum gradient went from 0.00731 to 0.00034 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 52.53561 seconds
+#> ℹ Total run time was 51.67449 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00048
+#> ℹ Maximum gradient= 0.00034
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3231.28735
-#> • Total NLL= 3164.86339
-#> ℹ Terminal SB= 1728.67939
+#> • Marginal NLL= 3236.90285
+#> • Total NLL= 3170.4821
+#> ℹ Terminal SB= 1728.51866
 
 # Clear memory post-run
 clear()
@@ -187,50 +187,50 @@ retro_fit <- run_fims_retrospective(
 #> ℹ running model with 0 years of data removed
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00904 to 0.00048 after 3 steps.
+#> ℹ Maximum gradient went from 0.00731 to 0.00034 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 52.74803 seconds
+#> ℹ Total run time was 54.90574 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-#> ℹ Maximum gradient= 0.00048
+#> ℹ Maximum gradient= 0.00034
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3231.28735
-#> • Total NLL= 3164.86339
-#> ℹ Terminal SB= 1728.67939
+#> • Marginal NLL= 3236.90285
+#> • Total NLL= 3170.4821
+#> ℹ Terminal SB= 1728.51866
 #> ℹ running model with 1 years of data removed
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00302 to 0.00022 after 3 steps.
+#> ℹ Maximum gradient went from 0.00268 to 3e-04 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 49.82033 seconds
+#> ℹ Total run time was 53.6435 seconds
 #> ℹ Number of parameters: fixed_effects=48, random_effects=28, and total=76
-#> ℹ Maximum gradient= 0.00022
+#> ℹ Maximum gradient= 3e-04
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3127.77159
-#> • Total NLL= 3063.70017
-#> ℹ Terminal SB= 1715.34682
+#> • Marginal NLL= 3133.19053
+#> • Total NLL= 3069.12217
+#> ℹ Terminal SB= 1715.26502
 #> ℹ running model with 2 years of data removed
 #> 
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 3 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00339 to 0.00023 after 3 steps.
+#> ℹ Maximum gradient went from 0.00755 to 0.00025 after 3 steps.
 #> ✔ Finished optimization
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 45.26278 seconds
+#> ℹ Total run time was 46.06768 seconds
 #> ℹ Number of parameters: fixed_effects=47, random_effects=27, and total=74
-#> ℹ Maximum gradient= 0.00023
+#> ℹ Maximum gradient= 0.00025
 #> ℹ Negative log likelihood (NLL):
-#> • Marginal NLL= 3028.54776
-#> • Total NLL= 2967.14309
-#> ℹ Terminal SB= 1601.44475
+#> • Marginal NLL= 3033.76712
+#> • Total NLL= 2972.36544
+#> ℹ Terminal SB= 1601.43725
 ```
 
 ### Mohn’s Rho

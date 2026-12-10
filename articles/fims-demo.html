@@ -724,12 +724,12 @@ collected across many fits, e.g., in a simulation.</p>
 <span><span class="co">##   check                 severity       value  threshold parameter        message</span></span>
 <span><span class="co">##   &lt;chr&gt;                 &lt;chr&gt;          &lt;dbl&gt;      &lt;dbl&gt; &lt;chr&gt;            &lt;chr&gt;  </span></span>
 <span><span class="co">## 1 optimizer             OK          0             0     &lt;NA&gt;             relati…</span></span>
-<span><span class="co">## 2 max_gradient          OK          0.000246      0.001 Population.1.lo… Maximu…</span></span>
-<span><span class="co">## 3 nll                   OK       3231.           NA     &lt;NA&gt;             Negati…</span></span>
+<span><span class="co">## 2 max_gradient          OK          0.000332      0.001 Fleet.1.log_Fmo… Maximu…</span></span>
+<span><span class="co">## 3 nll                   OK       3237.           NA     &lt;NA&gt;             Negati…</span></span>
 <span><span class="co">## 4 hessian               OK         NA            NA     &lt;NA&gt;             Hessia…</span></span>
 <span><span class="co">## 5 standard_errors       OK          0             0     &lt;NA&gt;             No sta…</span></span>
 <span><span class="co">## 6 large_standard_errors OK          0          1000     &lt;NA&gt;             No fix…</span></span>
-<span><span class="co">## 7 condition_number      OK         89.3      100000     Recruitment.1.l… Condit…</span></span></code></pre>
+<span><span class="co">## 7 condition_number      OK        148.       100000     Recruitment.1.l… Condit…</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="oh-no-my-model-didnt-converge-help">Oh no! My model didn’t converge! 😨 HELP‼️<a class="anchor" aria-label="anchor" href="#oh-no-my-model-didnt-converge-help"></a>
@@ -789,12 +789,12 @@ errors are not calculated.</p>
 <span>  <span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 57.15698 to 27.41724 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 57.1493 to 27.41716 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span></code></pre>
 <pre><code><span><span class="co">## Warning: ✖ Optimization failed convergence checks.</span></span>
 <span><span class="co">## ℹ Convergence code = 1.</span></span>
 <span><span class="co">## ℹ Message = "function evaluation limit reached without convergence (9)".</span></span>
-<span><span class="co">## ℹ Maximum absolute gradient ("2.741724e+01") is higher than 0.01 or not finite.</span></span>
+<span><span class="co">## ℹ Maximum absolute gradient ("2.741716e+01") is higher than 0.01 or not finite.</span></span>
 <span><span class="co">##   Model does not seem converged.</span></span>
 <span><span class="co">## ℹ Largest absolute gradients are on "dnorm.7.log_sd.763",</span></span>
 <span><span class="co">##   "Population.1.log_init_naa.1210", and "Fleet.1.log_Fmort.4".</span></span>
@@ -804,13 +804,13 @@ errors are not calculated.</p>
 <pre><code><span><span class="co">## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use</span></span>
 <span><span class="co">##   `sanity_fims(fit)` to see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 2.48721 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 2.46065 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 27.41724</span></span>
+<span><span class="co">## ℹ Maximum gradient= 27.41716</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 3262.81027</span></span>
-<span><span class="co">## • Total NLL= 3196.75596</span></span>
-<span><span class="co">## ℹ Terminal SB= 1618.3345</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 3268.42441</span></span>
+<span><span class="co">## • Total NLL= 3202.37345</span></span>
+<span><span class="co">## ℹ Terminal SB= 1618.38667</span></span></code></pre>
 <p><code><a href="../reference/get_FIMSFit.html">get_convergence()</a></code> shows that the optimizer and maximum
 gradient checks failed and that the Hessian was not checked. The
 <code>parameter</code> column of <code>max_gradient</code> names the 3
@@ -823,7 +823,7 @@ looking.</p>
 <span><span class="co">##   &lt;chr&gt;        &lt;chr&gt;     &lt;dbl&gt;     &lt;dbl&gt; &lt;chr&gt;                           &lt;chr&gt;  </span></span>
 <span><span class="co">## 1 optimizer    FAIL        1       0     &lt;NA&gt;                            functi…</span></span>
 <span><span class="co">## 2 max_gradient FAIL       27.4     0.001 dnorm.7.log_sd.763, Population… Maximu…</span></span>
-<span><span class="co">## 3 nll          OK       3263.     NA     &lt;NA&gt;                            Negati…</span></span>
+<span><span class="co">## 3 nll          OK       3268.     NA     &lt;NA&gt;                            Negati…</span></span>
 <span><span class="co">## 4 sdreport     NOTE       NA      NA     &lt;NA&gt;                            Hessia…</span></span></code></pre>
 <div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sanity</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sanity_fims.html">sanity_fims</a></span><span class="op">(</span><span class="va">unconverged_fit</span><span class="op">)</span></span></code></pre></div>
@@ -969,18 +969,18 @@ changes due to changes to the initial value.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00309 to 0.00043 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00342 to 0.00028 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 46.20386 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 45.66516 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00043</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00028</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 3231.25994</span></span>
-<span><span class="co">## • Total NLL= 3164.83637</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.58429</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 3236.87544</span></span>
+<span><span class="co">## • Total NLL= 3170.45508</span></span>
+<span><span class="co">## ℹ Terminal SB= 1791.41991</span></span></code></pre>
 <div class="sourceCode" id="cb96"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -989,18 +989,18 @@ changes due to changes to the initial value.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00766 to 0.00034 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00388 to 3e-04 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 43.31162 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 44.41492 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00034</span></span>
+<span><span class="co">## ℹ Maximum gradient= 3e-04</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 3231.25994</span></span>
-<span><span class="co">## • Total NLL= 3164.83637</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.58697</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 3236.87544</span></span>
+<span><span class="co">## • Total NLL= 3170.45508</span></span>
+<span><span class="co">## ℹ Terminal SB= 1791.40839</span></span></code></pre>
 <div class="sourceCode" id="cb98"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -1087,18 +1087,18 @@ estimate a small number of age-specific parameter values.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00712 to 0.00028 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00279 to 0.00026 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 44.31517 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 42.9312 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00028</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00026</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 3231.29832</span></span>
-<span><span class="co">## • Total NLL= 3164.88132</span></span>
-<span><span class="co">## ℹ Terminal SB= 1791.01628</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 3236.91386</span></span>
+<span><span class="co">## • Total NLL= 3170.50008</span></span>
+<span><span class="co">## ℹ Terminal SB= 1790.85323</span></span></code></pre>
 <div class="sourceCode" id="cb105"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/get_FIMSFit.html">get_estimates</a></span><span class="op">(</span><span class="va">age_specific_selectivity_fit</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">module_name</span> <span class="op">==</span> <span class="st">"Selectivity"</span>, <span class="va">module_type</span> <span class="op">==</span> <span class="st">"AgeSpecific"</span><span class="op">)</span></span></code></pre></div>
@@ -1137,18 +1137,18 @@ length-composition configurations.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00287 to 0.00036 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.00341 to 0.00021 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 8.5778 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 9.63837 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00036</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00021</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 1627.76704</span></span>
-<span><span class="co">## • Total NLL= 1564.08529</span></span>
-<span><span class="co">## ℹ Terminal SB= 1740.95158</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 1627.68778</span></span>
+<span><span class="co">## • Total NLL= 1564.00862</span></span>
+<span><span class="co">## ℹ Terminal SB= 1740.82187</span></span></code></pre>
 <div class="sourceCode" id="cb110"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -1164,7 +1164,7 @@ age-composition configurations.</p>
 <span>  <span class="fu"><a href="../reference/fit_fims.html">fit_fims</a></span><span class="op">(</span>optimize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## ✔ Starting optimization ...</span></span>
 <span><span class="co">## ℹ Restarting optimizer 3 times to improve gradient.</span></span>
-<span><span class="co">## ℹ Maximum gradient went from 0.00473 to 0.00025 after 3 steps.</span></span>
+<span><span class="co">## ℹ Maximum gradient went from 0.0034 to 0.00019 after 3 steps.</span></span>
 <span><span class="co">## ✔ Finished optimization</span></span>
 <span><span class="co">## ✔ Finished sdreport</span></span></code></pre>
 <pre><code><span><span class="co">## Warning: ! 1 fixed or random effect has a standard error above 1000:</span></span>
@@ -1175,13 +1175,13 @@ age-composition configurations.</p>
 <pre><code><span><span class="co">## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to</span></span>
 <span><span class="co">##   see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 1.02669 minutes</span></span>
+<span><span class="co">## ℹ Total run time was 1.05047 minutes</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
-<span><span class="co">## ℹ Maximum gradient= 0.00025</span></span>
+<span><span class="co">## ℹ Maximum gradient= 0.00019</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
-<span><span class="co">## • Marginal NLL= 1568.32685</span></span>
-<span><span class="co">## • Total NLL= 1518.62645</span></span>
-<span><span class="co">## ℹ Terminal SB= 1722.36309</span></span></code></pre>
+<span><span class="co">## • Marginal NLL= 1574.01926</span></span>
+<span><span class="co">## • Total NLL= 1524.32279</span></span>
+<span><span class="co">## ℹ Terminal SB= 1722.28046</span></span></code></pre>
 <div class="sourceCode" id="cb115"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb116"><pre class="downlit sourceCode r">

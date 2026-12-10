@@ -105,12 +105,14 @@ catch.</p></dd>
 <dt id="arg-uncertainty">uncertainty<a class="anchor" aria-label="anchor" href="#arg-uncertainty"></a></dt>
 <dd><p>A vector of strings specifying formulas for each data
 point. See <code><a href="FIMSFrame.html">FIMSFrame()</a></code> for more information on what the formula should
-look like.</p></dd>
+look like. For <code><a href="https://rdrr.io/r/stats/Multinom.html" class="external-link">dmultinom()</a></code>, all formulas must give the same
+<code>offset_expected</code> and the same <code>offset_observed</code>. See
+<code><a href="../articles/fims-input-data.html">vignette("fims-input-data", package = "FIMS")</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A reference class. is returned. Use <code><a href="https://rdrr.io/r/methods/show.html" class="external-link">methods::show()</a></code> to view the various
+    <p>A reference class is returned. Use <code><a href="https://rdrr.io/r/methods/show.html" class="external-link">methods::show()</a></code> to view the various
 Rcpp class fields, methods, and documentation.</p>
     </div>
     <div class="section level2">
