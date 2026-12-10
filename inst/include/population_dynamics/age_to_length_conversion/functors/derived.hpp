@@ -100,35 +100,6 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
 
  protected:
   /**
-   * @brief Normalize one mapped fleet probability row.
-   *
-   * @param row Fleet probability row on observation bins.
-   * @param expected_size Expected number of fleet bins.
-   * @param minimum_bin_prob Minimum probability added to each bin before
-   * normalization.
-   * @return True if the mapped fleet row has the expected size.
-   */
-  bool TryFinalizeMappedProbabilityRow(
-      fims::Vector<Type>& row, std::size_t expected_size,
-      const Type& minimum_bin_prob = static_cast<Type>(1e-12)) const {
-    if (row.size() != expected_size) {
-      return false;
-    }
-
-    Type row_sum = static_cast<Type>(0.0);
-    for (std::size_t i = 0; i < row.size(); ++i) {
-      row[i] += minimum_bin_prob;
-      row_sum += row[i];
-    }
-
-    for (std::size_t i = 0; i < row.size(); ++i) {
-      row[i] /= row_sum;
-    }
-
-    return true;
-  }
-
-  /**
    * @brief Build one fleet age-to-length conversion row by mapping a population
    * age-to-size row onto fleet observation bins.
    * @param year_index Year index.
@@ -179,10 +150,22 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
     fims::Vector<Type> fleet_row =
         SizeBinMapping::ApplyRebinWeights(rebin_weights, population_prob_size);
 
-    if (!TryFinalizeMappedProbabilityRow(fleet_row, fleet_ptr->n_lengths)) {
+    if (fleet_row.size() != fleet_ptr->n_lengths) {
       throw std::runtime_error(
           "AgeToLengthConversionDerived produced an invalid mapped fleet "
           "probability row");
+    }
+
+    // Add the probability floor before normalizing the mapped row.
+    const Type minimum_bin_prob = static_cast<Type>(1e-12);
+    Type row_sum = static_cast<Type>(0.0);
+    for (std::size_t i = 0; i < fleet_row.size(); ++i) {
+      fleet_row[i] += minimum_bin_prob;
+      row_sum += fleet_row[i];
+    }
+
+    for (std::size_t i = 0; i < fleet_row.size(); ++i) {
+      fleet_row[i] /= row_sum;
     }
 
     return fleet_row;
