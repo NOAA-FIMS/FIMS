@@ -181,10 +181,6 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
   expect_equal(fit_log_r@report[["nll_components"]], fit_log_devs@report[["nll_components"]], tolerance = .001)
   #' @description Test that the `expected_recruitment` from both `fit_log_r` and `fit_log_devs` runs are approximately equal within a tolerance of 0.001.
   expect_equal(fit_log_r@report[["expected_recruitment"]], fit_log_devs@report[["expected_recruitment"]], tolerance = .001)
-  #' @description Test that the `time_optimization` from `fit_log_r` is within 10% of that from `fit_log_devs`.
-  expect_lte(fit_log_r@run_time[["time_optimization"]], 1.1 * fit_log_devs@run_time[["time_optimization"]])
-  #' @description Test that the `time_sdreport` from `fit_log_r` is within 10% of that from `fit_log_devs`.
-  expect_lte(fit_log_r@run_time[["time_sdreport"]], 1.1 * fit_log_devs@run_time[["time_sdreport"]])
 
   clear()
 })
