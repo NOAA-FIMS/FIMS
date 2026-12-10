@@ -1004,9 +1004,9 @@ find_table_sources <- function(data, fleets, years) {
 }
 
 # A year without its own rows reads the rows chosen by find_table_sources().
-# Before the first or after the last dated rows, that is how a timing = NA
+# Before the first or after the last dated year, that is how a timing = NA
 # default with overrides is meant to work. A year between 2 dated years of the
-# same fleet, or of the fleet = NA rows, may instead be rows left out by
+# same fleet, or of the fleet = NA rows, may instead mean rows were left out by
 # mistake, so it is reported. It is a message, not a warning, because a
 # default with overrides in several years is also valid.
 inform_filled_years <- function(data, type) {
@@ -1067,10 +1067,13 @@ inform_filled_years <- function(data, type) {
     "{fleet_label}: {year_label} {source_label}, between its dated years ",
     "{filled_gaps[['previous_year']]} and {filled_gaps[['next_year']]}."
   )
+  # cli_inform() reads braces as code, so braces in fleet names are doubled
+  # to print as written.
+  gap_messages <- gsub("([{}])", "\\1\\1", gap_messages)
   names(gap_messages) <- rep("*", length(gap_messages))
   cli::cli_inform(c(
-    "i" = "Some {.var {type}} years between dated rows are filled from other
-    rows:",
+    "i" = "{.var {type}} has years between dated rows that are filled from
+    other rows:",
     gap_messages,
     "i" = "Add rows for these years if they were left out by mistake.",
     "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type == '{type}'),

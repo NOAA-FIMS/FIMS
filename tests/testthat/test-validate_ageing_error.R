@@ -536,12 +536,13 @@ test_that("validate_ageing_error() gives a message for years between dated rows 
   ) |>
     paste(collapse = "") |>
     gsub(pattern = "\\s+", replacement = " ")
-  #' @description Test that a fleet's ageing-error year between its dated years is named with the fleet = NA rows it reads.
+  #' @description Test that the message names ageing error when a fleet's year between its dated years reads the `fleet = NA` rows.
   expect_match(
     message_text,
-    "Some `ageing_error` years between dated rows are filled",
+    "`ageing_error` has years between dated rows that are filled",
     fixed = TRUE
   )
+  #' @description Test that the fleet's ageing-error year between its dated years is named with the `fleet = NA` rows it reads.
   expect_match(
     message_text,
     paste0(
