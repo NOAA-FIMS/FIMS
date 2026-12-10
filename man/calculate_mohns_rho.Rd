@@ -12,14 +12,19 @@ containing \code{years_to_remove} (vector of years peeled) and \code{estimates}
 (data frame with retrospective results, including the \code{log_Fmort} rows)}
 
 \item{quantity}{Character string specifying which quantity to calculate
-Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment")}
+Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment",
+"index_expected", "numbers_at_age"). The quantity must be estimated for
+each year.}
 }
 \value{
-A numeric value representing Mohn's rho. Values close to zero indicate
-minimal retrospective bias. Positive values mean that, on average, each
-peel's terminal-year estimate is higher than the reference model's estimate
-for the same year (retrospective overestimation), while negative values mean
-retrospective underestimation.
+A tibble with 1 row per series. It has a \code{label} column, the
+identifying columns that apply to the quantity (e.g., \code{fleet} for
+\code{index_expected} or \code{age} for \code{numbers_at_age}), and a \code{mohns_rho} column.
+A series with no valid peel has a \code{mohns_rho} of \code{NA}. Values close to zero
+indicate minimal retrospective bias. Positive values mean that, on average,
+each peel's terminal-year estimate is higher than the reference model's
+estimate for the same year (retrospective overestimation), while negative
+values mean retrospective underestimation.
 }
 \description{
 Calculates Mohn's rho, a diagnostic statistic that summarizes the bias in
@@ -40,6 +45,11 @@ of \code{log_Fmort}. Some quantities, such as \code{spawning_biomass} and
 \code{expected_recruitment}, also have a value for the start of the year after,
 which is not used. For recruitment, that value is the mean of the
 stock-recruitment relationship, with no recruitment deviation.
+
+A quantity can have more than 1 series, for example \code{index_expected} has 1
+series per fleet and \code{numbers_at_age} has 1 series per age. Mohn's rho is
+calculated for each series, where a series is a unique combination of
+\code{module_name}, \code{module_id}, \code{fleet}, \code{age}, and \code{length}.
 }
 \details{
 Calculate Mohn's rho for retrospective analysis
@@ -67,6 +77,9 @@ rho_sb <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
 
 # Calculate Mohn's rho for recruitment
 rho_rec <- calculate_mohns_rho(retro_fit, quantity = "expected_recruitment")
+
+# Calculate Mohn's rho for each fleet's expected index
+rho_index <- calculate_mohns_rho(retro_fit, quantity = "index_expected")
 }
 }
 \references{

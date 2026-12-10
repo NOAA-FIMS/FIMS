@@ -36,13 +36,111 @@ retro_fit <- list(
   )
 )
 
+# 2 fleets for index_expected, with the same model years as retro_fit. fleet1
+# peels are 20% and 10% above the reference in their last model years and
+# fleet2 peels are 10% and 30% below.
+retro_fit_fleets <- list(
+  years_to_remove = c(0, 1, 2),
+  estimates = dplyr::bind_rows(
+    dplyr::filter(retro_fit[["estimates"]], label == "log_Fmort"),
+    tibble::tibble(
+      module_name = "Fleet",
+      module_id = rep(1:2, each = 27),
+      label = "index_expected",
+      fleet = rep(c("fleet1", "fleet2"), each = 27),
+      year = rep(c(2001:2010, 2001:2009, 2001:2008), 2),
+      retrospective_peel = rep(rep(0:2, times = c(10, 9, 8)), 2),
+      estimated = c(
+        rep(100, 10),
+        rep(100, 8), 120,
+        rep(100, 7), 110,
+        rep(50, 10),
+        rep(50, 8), 45,
+        rep(50, 7), 35
+      )
+    )
+  )
+)
+
 ## IO correctness ----
 test_that("calculate_mohns_rho() works with correct inputs", {
   #' @description Test that peels estimating more than the reference model give a positive rho equal to the mean relative difference in their last model years.
   expect_equal(
     object = calculate_mohns_rho(retro_fit, quantity = "spawning_biomass"),
-    expected = 0.15
+    expected = tibble::tibble(label = "spawning_biomass", mohns_rho = 0.15)
   )
+
+  #' @description Test that a quantity with 1 series per fleet gives 1 rho per fleet.
+  expect_equal(
+    object = calculate_mohns_rho(retro_fit_fleets, quantity = "index_expected"),
+    expected = tibble::tibble(
+      label = "index_expected",
+      module_name = "Fleet",
+      module_id = 1:2,
+      fleet = c("fleet1", "fleet2"),
+      mohns_rho = c(0.15, -0.2)
+    )
+  )
+
+  #' @description Test that a quantity with 1 series per age gives 1 rho per age.
+  spawning_biomass <- dplyr::filter(
+    retro_fit[["estimates"]],
+    label == "spawning_biomass"
+  )
+  retro_fit_ages <- retro_fit
+  retro_fit_ages[["estimates"]] <- dplyr::bind_rows(
+    dplyr::filter(retro_fit[["estimates"]], label == "log_Fmort"),
+    dplyr::mutate(spawning_biomass, age = 1),
+    dplyr::mutate(spawning_biomass, age = 2, estimated = 2 * estimated)
+  )
+  expect_equal(
+    object = calculate_mohns_rho(retro_fit_ages, quantity = "spawning_biomass"),
+    expected = tibble::tibble(
+      label = "spawning_biomass", age = c(1, 2), mohns_rho = c(0.15, 0.15)
+    )
+  )
+})
+
+## Edge handling ----
+test_that("calculate_mohns_rho() handles series with invalid peels", {
+  #' @description Test that a series whose reference values are zero gets an NA rho and the other series are still calculated.
+  retro_fit_zero <- retro_fit_fleets
+  retro_fit_zero[["estimates"]] <- retro_fit_zero[["estimates"]] |>
+    dplyr::mutate(
+      estimated = dplyr::if_else(
+        label == "index_expected" & fleet %in% "fleet2" &
+          retrospective_peel == 0,
+        0,
+        estimated
+      )
+    )
+  expect_warning(
+    object = rho <- calculate_mohns_rho(
+      retro_fit_zero,
+      quantity = "index_expected"
+    ),
+    regexp = "Skipped 2 of 4 peel comparisons"
+  )
+  expect_equal(object = rho[["mohns_rho"]], expected = c(0.15, NA))
+
+  #' @description Test that a missing value in 1 peel is skipped and the rho averages the remaining peels.
+  retro_fit_na <- retro_fit
+  retro_fit_na[["estimates"]] <- retro_fit_na[["estimates"]] |>
+    dplyr::mutate(
+      estimated = dplyr::if_else(
+        label == "spawning_biomass" & retrospective_peel == 1 & year == 2009,
+        NA_real_,
+        estimated
+      )
+    )
+  expect_warning(
+    object = rho <- calculate_mohns_rho(
+      retro_fit_na,
+      quantity = "spawning_biomass"
+    ),
+    regexp = "missing or NA value"
+  )
+  expect_equal(object = rho[["mohns_rho"]], expected = 0.1)
 })
 
 ## Error handling ----
@@ -59,5 +157,50 @@ test_that("calculate_mohns_rho() returns correct error messages", {
       quantity = "spawning_biomass"
     ),
     regexp = "has no.*log_Fmort"
+  )
+
+  #' @description Test that calculate_mohns_rho() errors when a series has more than 1 row for a year and peel.
+  retro_fit_duplicate <- retro_fit
+  retro_fit_duplicate[["estimates"]] <- dplyr::bind_rows(
+    retro_fit[["estimates"]],
+    dplyr::filter(retro_fit[["estimates"]], label == "spawning_biomass")
+  )
+  expect_error(
+    object = calculate_mohns_rho(
+      retro_fit_duplicate,
+      quantity = "spawning_biomass"
+    ),
+    regexp = "more than 1 row for the same"
+  )
+
+  #' @description Test that calculate_mohns_rho() errors for a quantity without years.
+  retro_fit_no_year <- retro_fit
+  retro_fit_no_year[["estimates"]] <- retro_fit_no_year[["estimates"]] |>
+    dplyr::mutate(
+      year = dplyr::if_else(label == "spawning_biomass", NA_integer_, year)
+    )
+  expect_error(
+    object = calculate_mohns_rho(
+      retro_fit_no_year,
+      quantity = "spawning_biomass"
+    ),
+    regexp = "has no.*year"
+  )
+
+  #' @description Test that calculate_mohns_rho() errors when no peel can be compared.
+  retro_fit_all_na <- retro_fit
+  retro_fit_all_na[["estimates"]] <- retro_fit_all_na[["estimates"]] |>
+    dplyr::mutate(
+      estimated = dplyr::if_else(
+        label == "spawning_biomass" & retrospective_peel == 0,
+        NA_real_,
+        estimated
+      )
+    )
+  expect_error(
+    object = suppressWarnings(
+      calculate_mohns_rho(retro_fit_all_na, quantity = "spawning_biomass")
+    ),
+    regexp = "No valid retrospective peels"
   )
 })
