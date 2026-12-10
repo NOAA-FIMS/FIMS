@@ -555,7 +555,11 @@ class CatchAtAgeInterface : public FisheryModelInterfaceBase {
     ss << "\"name\":\"" << (*it).first << "\",\n";
     ss << dim_entry.str() << ",\n";
     ss << "\"value\":[";
-    ss << std::fixed << std::setprecision(10);
+    // max_digits10 significant digits let get_estimates() read back the same
+    // double. A fixed number of decimal places would write small values, such
+    // as tail proportions of a composition, as 0.
+    ss << std::defaultfloat
+       << std::setprecision(std::numeric_limits<double>::max_digits10);
     if (dq.size() > 0) {
       // JSON has no NaN or Inf, e.g., log(0) for an expected catch of zero, so
       // non-finite values are written as -999 like missing values elsewhere

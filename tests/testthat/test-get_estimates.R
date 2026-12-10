@@ -171,6 +171,30 @@ test_that("`get_estimates()` handles non-finite derived quantities", {
   clear()
 })
 
+test_that("`get_estimates()` keeps small derived quantities", {
+  data_4_model <- FIMSFrame(data_big)
+  fit <- setup_default_parameters(data = data_4_model) |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE)
+  # get_report() returns the values from C++, and get_estimates() reads them
+  # from the JSON output. Sorting pairs each reported value with its copy in
+  # get_estimates().
+  reported <- sort(unlist(get_report(fit)[["lengthcomp_proportion"]]))
+  estimated <- get_estimates(fit) |>
+    dplyr::filter(.data$label == "lengthcomp_proportion") |>
+    dplyr::pull(.data$estimated) |>
+    sort()
+  small <- reported > 0 & reported < 1e-6
+  #' @description Test that `data_big` has length composition proportions below 5e-11, which 10 decimal places would write as 0.
+  expect_true(any(reported[small] < 5e-11))
+  #' @description Test that `get_estimates()` returns small derived quantities with a relative error below 1e-12.
+  expect_lt(
+    max(abs(estimated[small] - reported[small]) / reported[small]),
+    1e-12
+  )
+  clear()
+})
+
 test_that("`get_estimates()` reports missing observations and undefined composition counts as NA", {
   # fleet1 has no age composition in year 3, -999 for age 3 in year 4 (the
   # other ages rescaled to sum to 1) and no length composition, and survey1
