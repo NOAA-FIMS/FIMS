@@ -482,9 +482,8 @@ verify_fims_deterministic <- function(
 #' @param em_input A list containing the estimation model inputs, including observed
 #' catch, indices, and other relevant data.
 #' @param offset The multinomial offset added to both the observed and the
-#' expected composition proportions. Models set up with `initialize_fims()` use
-#' 1e-5 unless the `uncertainty` formula gives one. Models built with
-#' `methods::new()` use 0.
+#' expected composition proportions, 1e-5 by default, as in
+#' `DmultinomDistribution`.
 #'
 #' @return None. The function uses `testthat` functions to perform validations.
 #'
@@ -502,7 +501,7 @@ verify_fims_nll <- function(report,
                             om_input,
                             om_output,
                             em_input,
-                            offset = 0) {
+                            offset = 1e-5) {
   # recruitment likelihood
   # log_devs is of length nyr-1
   rec_nll <- -sum(dnorm(

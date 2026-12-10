@@ -183,12 +183,14 @@ initialize_data_distribution <- function(
     # Rows without a formula hold placeholder values, so only rows with a
     # formula set the offsets.
     has_formula <- !is.na(uncertainty_split[["family"]])
-    default_offset <- 1e-5
+    # Formulas without an offset use the default from C++, the same as a
+    # model built with methods::new().
     offsets <- c(
-      offset_expected = default_offset,
-      offset_observed = default_offset
+      offset_expected = new_module$offset_expected$get_values(),
+      offset_observed = new_module$offset_observed$get_values()
     )
     for (offset_name in names(offsets)) {
+      default_offset <- offsets[[offset_name]]
       offset <- unlist(
         uncertainty_split[[offset_name]][has_formula],
         use.names = FALSE

@@ -120,9 +120,19 @@ test_that("rcpp distribution works with correct inputs", {
 
   dmultinom_$observed_values[] <- x_values
 
+  #' @description Test that both dmultinom offsets are 1e-5 by default, the same as with `initialize_data_distribution()`.
+  expect_equal(
+    c(
+      dmultinom_$offset_expected$get_values(),
+      dmultinom_$offset_observed$get_values()
+    ),
+    c(1e-5, 1e-5)
+  )
 
+  dmultinom_$offset_expected[] <- 0
+  dmultinom_$offset_observed[] <- 0
   # evaluate the density and compare with R
-  #' @description Test that dmultinom works with vector inputs.
+  #' @description Test that dmultinom with both offsets set to 0 works with vector inputs.
   expect_equal(
     dmultinom_$evaluate(),
     stats::dmultinom(x = x_values, prob = p, log = TRUE)
@@ -312,10 +322,12 @@ test_that("rcpp_distribution returns correct outputs for edge cases", {
   dmultinom_$dims$set(1, length(p))
   dmultinom_$expected_values[] <- p
   dmultinom_$observed_values[] <- x_values
+  dmultinom_$offset_expected[] <- 0
+  dmultinom_$offset_observed[] <- 0
 
 
   # evaluate the density and compare with R
-  #' @description Test empty bins with large N (1000) in dmultinom return expected output.
+  #' @description Test empty bins with large N (1000) and offsets of 0 in dmultinom return expected output.
   expect_equal(
     dmultinom_$evaluate(), NaN
   )
@@ -332,9 +344,11 @@ test_that("rcpp_distribution returns correct outputs for edge cases", {
   dmultinom_$dims$set(1, length(p))
   dmultinom_$expected_values[] <- p
   dmultinom_$observed_values[] <- x_values
+  dmultinom_$offset_expected[] <- 0
+  dmultinom_$offset_observed[] <- 0
 
   # evaluate the density and compare with R
-  #' @description Test empty bins with small N (1) in dmultinom return expected output.
+  #' @description Test empty bins with small N (1) and offsets of 0 in dmultinom return expected output.
   # Generate data using R `stats:rnorm()`.
   expect_equal(
     dmultinom_$evaluate(), NaN

@@ -57,11 +57,11 @@ struct MultinomialLPMF : public DensityComponentBase<Type> {
    */
   fims::Vector<size_t> dims;
 
-  /** @brief Constant added to each expected proportion, 0 by default. */
-  Type offset_expected = static_cast<Type>(0.0);
+  /** @brief Constant added to each expected proportion, 1e-5 by default. */
+  Type offset_expected = static_cast<Type>(1e-5);
 
-  /** @brief Constant added to each observed proportion, 0 by default. */
-  Type offset_observed = static_cast<Type>(0.0);
+  /** @brief Constant added to each observed proportion, 1e-5 by default. */
+  Type offset_observed = static_cast<Type>(1e-5);
 
   /** @brief Constructor.
    */

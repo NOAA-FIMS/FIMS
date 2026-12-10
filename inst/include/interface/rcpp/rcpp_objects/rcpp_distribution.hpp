@@ -944,12 +944,12 @@ class DmultinomDistributionsInterface : public DistributionsInterfaceBase {
    */
   RealVector dims;
   /**
-   * @brief Constant added to each expected proportion, 0 by default, see
+   * @brief Constant added to each expected proportion, 1e-5 by default, see
    * fims_distributions::MultinomialLPMF.
    */
   RealVector offset_expected;
   /**
-   * @brief Constant added to each observed proportion, 0 by default, see
+   * @brief Constant added to each observed proportion, 1e-5 by default, see
    * fims_distributions::MultinomialLPMF.
    */
   RealVector offset_observed;
@@ -969,6 +969,11 @@ class DmultinomDistributionsInterface : public DistributionsInterfaceBase {
    * @brief The constructor.
    */
   DmultinomDistributionsInterface() : DistributionsInterfaceBase() {
+    // The same defaults as MultinomialLPMF. initialize_data_distribution()
+    // reads them, so initialize_fims() and methods::new() give the same
+    // offsets.
+    this->offset_expected[0] = 1e-5;
+    this->offset_observed[0] = 1e-5;
     DistributionsInterfaceBase::live_objects[this->id_m] =
         std::make_shared<DmultinomDistributionsInterface>(*this);
     FIMSRcppInterfaceBase::fims_interface_objects.push_back(
