@@ -30,8 +30,9 @@ are independent; sharing
 across these vectors is not supported.}
 
 \item{get_sd}{A boolean specifying if the \code{\link[TMB:sdreport]{TMB::sdreport()}} should be
-calculated? It is skipped when the maximum gradient is above 0.01 or not
-finite, because standard errors far from the optimum are not meaningful.}
+calculated? It is skipped when \code{optimize = FALSE} or when the maximum
+gradient is above 0.01 or not finite, because standard errors far from the
+optimum are not meaningful.}
 
 \item{save_sd}{A logical, with the default \code{TRUE}, indicating whether the
 sdreport is returned in the output. If \code{FALSE}, the slot for the report
@@ -61,7 +62,8 @@ default \code{FALSE}. Standard errors of all parameters and derived quantities
 are calculated either way. If \code{TRUE}, the full covariance matrix of the
 derived quantities is also calculated and stored as \code{cov} in the
 \code{sdreport}; it grows with the square of the number of derived quantities
-and can use several GB of memory. If \code{FALSE}, \code{cov} is \code{NA}.}
+and can use several GB of memory. If \code{FALSE}, \code{cov} is \code{NA}. This
+argument is used only when the sdreport is calculated (see \code{get_sd}).}
 }
 \value{
 An object of class \code{FIMSFit} is returned, where the structure is the same

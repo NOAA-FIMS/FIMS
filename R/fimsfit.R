@@ -674,8 +674,9 @@ FIMSFit <- function(
 #'   are independent; sharing
 #'   across these vectors is not supported.
 #' @param get_sd A boolean specifying if the [TMB::sdreport()] should be
-#'   calculated? It is skipped when the maximum gradient is above 0.01 or not
-#'   finite, because standard errors far from the optimum are not meaningful.
+#'   calculated? It is skipped when `optimize = FALSE` or when the maximum
+#'   gradient is above 0.01 or not finite, because standard errors far from the
+#'   optimum are not meaningful.
 #' @param save_sd A logical, with the default `TRUE`, indicating whether the
 #'   sdreport is returned in the output. If `FALSE`, the slot for the report
 #'   will be empty.
@@ -698,7 +699,8 @@ FIMSFit <- function(
 #'   are calculated either way. If `TRUE`, the full covariance matrix of the
 #'   derived quantities is also calculated and stored as `cov` in the
 #'   `sdreport`; it grows with the square of the number of derived quantities
-#'   and can use several GB of memory. If `FALSE`, `cov` is `NA`.
+#'   and can use several GB of memory. If `FALSE`, `cov` is `NA`. This
+#'   argument is used only when the sdreport is calculated (see `get_sd`).
 #' @return
 #' An object of class `FIMSFit` is returned, where the structure is the same
 #' regardless if `optimize = TRUE` or not. Uncertainty information is only
