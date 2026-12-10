@@ -43,9 +43,7 @@ struct MaturityBase : public fims_model_object::FIMSObject<Type> {
    */
   virtual const Type evaluate(const Type& x) = 0;
   /**
-   * @brief Calculates the selectivity.
-   * @param x The independent variable in the logistic function (e.g., age or
-   * size in selectivity).
+   * @copydoc MaturityBase::evaluate(const Type&)
    * @param pos Position index, e.g., which year.
    */
   virtual const Type evaluate(const Type& x, size_t pos) = 0;

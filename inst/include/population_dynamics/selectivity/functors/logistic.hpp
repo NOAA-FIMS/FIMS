@@ -16,21 +16,34 @@
 namespace fims_popdy {
 
 /**
- *  @brief LogisticSelectivity class that returns the logistic function value
- * from fims_math.
+ *  @brief Calculates relative selectivity as a logistic function of age
  *
- * The logistic selectivity function can produce either an ascending or
- * descending curve based on the sign of the slope parameter. A positive slope
- * creates an ascending logistic curve (selectivity increases from 0 to 1 with
- * increasing x), while a negative slope creates a descending logistic curve
- * (selectivity decreases from 1 to 0 with increasing x).
+ * \f[
+ *  S(x) = \frac{1}{1 + \exp[-k(x-x_{50})]}
+ * \f]
+ *
+ * where:
+ * - \f$S(x)\f$ is dimensionless relative selectivity.
+ * - \f$x\f$ is the age being evaluated.
+ * - \f$x_{50}\f$ is the age where selectivity equals 0.5
+ *  (`inflection_point`).
+ * - \f$k\f$ is the slope coefficient (`slope`), in inverse age units.
+ *
+ * The selectivity curve can be either ascending or descending depending on
+ * the sign of the slope parameter:
+ * - Positive slope: ascending curve (selectivity increases from 0 to 1)
+ * - Negative slope: descending curve (selectivity decreases from 1 to 0)
+ *  A zero slope gives constant selectivity of 0.5.
+ *
+ * @par Assumptions
+ * The increasing selectivity interpretation assumes a positive slope.
+ * The input and midpoint must use consistent units.
  */
 template <typename Type>
 struct LogisticSelectivity : public SelectivityBase<Type> {
   fims::Vector<Type>
       /**
-       * @brief The age at which 50% of fish are selected for models that start
-       * at age zero and each age bin represents one year.
+       * @brief The age at which relative selectivity is 0.5.
        * @details The 50% quantile of the value of the quantity of interest (x).
        */
       inflection_point;
@@ -46,18 +59,10 @@ struct LogisticSelectivity : public SelectivityBase<Type> {
   virtual ~LogisticSelectivity() {}
 
   /**
-   * @brief Method of the logistic selectivity class that implements the
-   * logistic function from FIMS math.
-   *
-   * \f[ \frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection\_point))} \f]
-   *
-   * The selectivity curve can be either ascending or descending depending on
-   * the sign of the slope parameter:
-   * - Positive slope: ascending curve (selectivity increases from 0 to 1)
-   * - Negative slope: descending curve (selectivity decreases from 1 to 0)
-   *
-   * @param x  The independent variable in the logistic function (e.g., age or
+   * @brief Calculates relative selectivity at the supplied age.
+   * @param x The independent variable in the logistic function (e.g., age or
    * size in selectivity).
+   * @return Dimensionless relative selectivity
    */
   virtual const Type evaluate(const Type &x) {
     return fims_math::logistic<Type>(inflection_point[0], slope[0], x);
@@ -65,9 +70,10 @@ struct LogisticSelectivity : public SelectivityBase<Type> {
 
   /**
    * @copydoc LogisticSelectivity::evaluate(const Type &x)
-   * @param pos Position index, e.g., which year. If the index is out of bounds
-   * then it returns the first element, which would be the case when you do not
-   * have time-varying selectivity.
+   * @param pos Zero-based parameter position, e.g., which model year.
+   * A single-element parameter vector reuses its value at every position.
+   * For a longer vector, the specified position is used; an out-of-bounds
+   * position raises an error.
    */
   virtual const Type evaluate(const Type &x, size_t pos) {
     return fims_math::logistic<Type>(inflection_point.get_force_scalar(pos),

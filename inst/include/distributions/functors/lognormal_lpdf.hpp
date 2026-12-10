@@ -49,15 +49,42 @@ struct LogNormalLPDF : public DensityComponentBase<Type> {
   virtual ~LogNormalLPDF() {}
 
   /**
-   * @brief Evaluates the lognormal log probability density function.
-   * @details The following equation is the lognormal probability density
-   * function, and thus, the log of it is evaluated:
+   * @brief Calculates the log of the lognormal probability density function.
+   *
    * \f[
-   * f(x) = \frac{1.0}{ x\sigma\sqrt{2\pi}
-   * }\mathrm{exp}\Bigg(-\frac{(\mathrm{ln}(x) - \mu)^{2}}{2\sigma^{2}}\Bigg),
+   * \log f(x) = -\log(x) - \log(\sigma) - \frac{1}{2}\log(2\pi)
+   * - \frac{(\log(x)-\mu)^2}{2\sigma^2}
    * \f]
-   * where \f$\mu\f$ is the mean of the distribution of \f$\mathrm{ln(x)}\f$
-   * and \f$\sigma^2\f$ is the variance of \f$\mathrm{ln}(x)\f$.
+   *
+   * The corresponding lognormal probability density is:
+   *
+   * \f[
+   * f(x) = \frac{1}{x\sigma\sqrt{2\pi}}
+   * \exp\left(-\frac{(\log(x)-\mu)^2}{2\sigma^2}\right)
+   * \f]
+   *
+   * For random effects, the implementation omits the
+   * \f$-\log(x)\f$ term from the log-density above.
+   *
+   * where:
+   * \f$x\f$ is the input,
+   * \f$\mu\f$ is the mean of the distribution of \f$\mathrm{ln(x)}\f$
+   * \f$\sigma\f$ is the standard deviation of \f$\mathrm{ln}(x)\f$.
+   *
+   * @par Assumptions
+   * The log of \f$x\f$ follows a normal distribution with mean \f$\mu\f$
+   * and standard deviation \f$\sigma\f$, resulting in a right-skewed
+   * lognormal distribution.
+   * \f$x > 0\f$, since \f$\log(x)\f$ is evaluated within the distribution.
+   * \f$\sigma > 0\f$.
+   * The dimensions of \f$\mu\f$ and \f$\sigma\f$ must either be scalar
+   * or match the dimensions of \f$x\f$.
+   *
+   * @details FIMS stores the logarithm of \f$\sigma\f$ in `log_sd`
+   * and takes its exponential when evaluating the distribution.
+   * For data inputs, values equal to `na_value` are skipped and
+   * contribute zero to the total log-likelihood.
+   *
    */
   virtual const Type evaluate() {
     // set vector size based on input type (prior, process, or data)
