@@ -30,9 +30,9 @@ are independent; sharing
 across these vectors is not supported.}
 
 \item{get_sd}{A boolean specifying if the \code{\link[TMB:sdreport]{TMB::sdreport()}} should be
-calculated? It is skipped when \code{optimize = FALSE} or when the maximum
-gradient is above 0.01 or not finite, because standard errors far from the
-optimum are not meaningful.}
+calculated? It is skipped when \code{optimize = FALSE} or \code{\link[stats:nlminb]{stats::nlminb()}}
+fails. It is also skipped when the maximum gradient is above 0.01 or not
+finite, because standard errors far from the optimum are not meaningful.}
 
 \item{save_sd}{A logical, with the default \code{TRUE}, indicating whether the
 sdreport is returned in the output. If \code{FALSE}, the slot for the report
@@ -69,9 +69,8 @@ argument is used only when the sdreport is calculated (see \code{get_sd}).}
 An object of class \code{FIMSFit} is returned, where the structure is the same
 regardless if \code{optimize = TRUE} or not. The \code{uncertainty} column of
 \code{\link[=get_estimates]{get_estimates()}} is filled only when the sdreport is calculated (see
-\code{get_sd}). The result of each
-convergence check is stored on the object and returned by
-\code{\link[=get_convergence]{get_convergence()}}.
+\code{get_sd}). The result of each convergence check is stored on the object and
+returned by \code{\link[=get_convergence]{get_convergence()}}.
 }
 \description{
 Fit a FIMS model (BETA)
