@@ -296,7 +296,21 @@ test_that("fit_fims() errors when optimization fails to converge", {
 
   #' @description Test that fit_fims() returns a non-converged model when you know it is not supposed to converge. The warnings and messages are suppressed because {nlminb} uses backend code that we do not want to print to the screen during testing but we know will be there.
   data("data_big", package = "FIMS")
-  data_4_model <- FIMSFrame(data_big)
+  # Initial numbers of 0 at age 1 give expected proportions of 0. With
+  # multinomial offsets of 0, they make the objective not finite, so nlminb
+  # fails.
+  data_no_offsets <- data_big |>
+    dplyr::mutate(
+      uncertainty = dplyr::if_else(
+        type %in% c("age_comp", "length_comp"),
+        sub(
+          "\\)\\s*$", ", offset_expected = 0, offset_observed = 0)",
+          uncertainty
+        ),
+        uncertainty
+      )
+    )
+  data_4_model <- FIMSFrame(data_no_offsets)
   # Create parameters
   initialized_poor_model <- setup_default_parameters(data = data_4_model) |>
     dplyr::rows_update(
