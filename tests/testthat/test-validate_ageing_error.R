@@ -507,3 +507,48 @@ test_that("validate_ageing_error() is silent for fleets without ageing error", {
     )
   )
 })
+
+test_that("validate_ageing_error() gives a message for years between dated rows that read other rows", {
+  # The test helpers set messages to quiet, so turn them on for these checks.
+  withr::local_options(rlib_message_verbosity = "default")
+  #' @description Test that a default with 1 fleet override gives no message or warning.
+  expect_silent(
+    validate_ageing_error(
+      with_data(
+        ageing_error_rows(),
+        ageing_error_rows(fleet = "fleet1", timing = years[3])
+      ),
+      ages,
+      years
+    )
+  )
+  # cli wraps long lines, so line breaks are compared as single spaces.
+  message_text <- capture_messages(
+    validate_ageing_error(
+      with_data(
+        ageing_error_rows(),
+        ageing_error_rows(fleet = "fleet1", timing = years[2]),
+        ageing_error_rows(fleet = "fleet1", timing = years[4])
+      ),
+      ages,
+      years
+    )
+  ) |>
+    paste(collapse = "") |>
+    gsub(pattern = "\\s+", replacement = " ")
+  #' @description Test that a fleet's ageing-error year between its dated years is named with the fleet = NA rows it reads.
+  expect_match(
+    message_text,
+    "Some `ageing_error` years between dated rows are filled",
+    fixed = TRUE
+  )
+  expect_match(
+    message_text,
+    paste0(
+      "fleet \"fleet1\": year ", years[3], " has no rows and reads the ",
+      "fleet = NA rows, between its dated years ", years[2], " and ",
+      years[4], "."
+    ),
+    fixed = TRUE
+  )
+})
