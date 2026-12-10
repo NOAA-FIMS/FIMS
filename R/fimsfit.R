@@ -679,7 +679,7 @@ FIMSFit <- function(
 #'   optimum are not meaningful.
 #' @param save_sd A logical, with the default `TRUE`, indicating whether the
 #'   sdreport is returned in the output. If `FALSE`, the slot for the report
-#'   will be empty.
+#'   will be empty. Not yet implemented.
 #' @param number_of_loops A positive integer specifying the number of
 #'   iterations of the optimizer that will be performed to improve the
 #'   gradient. The default is three, leading to four total optimization steps.
@@ -703,8 +703,9 @@ FIMSFit <- function(
 #'   argument is used only when the sdreport is calculated (see `get_sd`).
 #' @return
 #' An object of class `FIMSFit` is returned, where the structure is the same
-#' regardless if `optimize = TRUE` or not. Uncertainty information is only
-#' included in the `estimates` slot if `get_sd = TRUE`. The result of each
+#' regardless if `optimize = TRUE` or not. The `uncertainty` column of
+#' [get_estimates()] is filled only when the sdreport is calculated (see
+#' `get_sd`). The result of each
 #' convergence check is stored on the object and returned by
 #' [get_convergence()].
 #' @seealso

@@ -36,7 +36,7 @@ optimum are not meaningful.}
 
 \item{save_sd}{A logical, with the default \code{TRUE}, indicating whether the
 sdreport is returned in the output. If \code{FALSE}, the slot for the report
-will be empty.}
+will be empty. Not yet implemented.}
 
 \item{number_of_loops}{A positive integer specifying the number of
 iterations of the optimizer that will be performed to improve the
@@ -67,8 +67,9 @@ argument is used only when the sdreport is calculated (see \code{get_sd}).}
 }
 \value{
 An object of class \code{FIMSFit} is returned, where the structure is the same
-regardless if \code{optimize = TRUE} or not. Uncertainty information is only
-included in the \code{estimates} slot if \code{get_sd = TRUE}. The result of each
+regardless if \code{optimize = TRUE} or not. The \code{uncertainty} column of
+\code{\link[=get_estimates]{get_estimates()}} is filled only when the sdreport is calculated (see
+\code{get_sd}). The result of each
 convergence check is stored on the object and returned by
 \code{\link[=get_convergence]{get_convergence()}}.
 }
