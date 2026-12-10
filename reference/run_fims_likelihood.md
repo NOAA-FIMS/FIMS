@@ -51,8 +51,8 @@ run_fims_likelihood(
 
   A character string specifying the parameter to profile. Default is
   `"log_rzero"`. Must match a parameter name in the FIMS model. Common
-  options include `"log_rzero"`, `"log_sigma_recruit"`, `"logit_steep"`,
-  or selectivity parameters.
+  options include `"log_rzero"`, `"log_sd"`, `"logit_steep"`, or
+  selectivity parameters.
 
 - n_cores:
 

@@ -214,7 +214,7 @@ $(function(){initNavTree('structfims__popdy_1_1VonBertalanffySchnuteGrowth.html'
 </div><!--header-->
 <div class="contents">
 
-<p>Von Bertalanffy growth using the Schnute parameterization.  
+<p>Calculates mean length at age from lengths at two reference ages using the von Bertalanffy&ndash;Schnute growth curve.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="vonb__schnute_8hpp_source.html">vonb_schnute.hpp</a>&gt;</code></p>
@@ -300,24 +300,23 @@ static int&#160;</td><td class="memItemRight" valign="bottom"><b>total_active_ob
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Type&gt;<br />
-struct fims_popdy::VonBertalanffySchnuteGrowth&lt; Type &gt;</div><p>Von Bertalanffy growth using the Schnute parameterization. </p>
-<p>Mean length at age is defined using lengths at two reference ages:</p>
+struct fims_popdy::VonBertalanffySchnuteGrowth&lt; Type &gt;</div><p>Calculates mean length at age from lengths at two reference ages using the von Bertalanffy&ndash;Schnute growth curve. </p>
 <p class="formulaDsp">
 \[L(a) = L_y + (L_o - L_y)
 \frac{1 - \exp[-K(a-a_y)]}{1 - \exp[-K(a_o-a_y)]}
 \]
 </p>
 <p>where:</p><ul>
-<li>\(a\) is the age being evaluated.</li>
-<li>\(L_y\) is the mean length at the younger reference age (<span class="tt"><a class="el" href="#a1cc805b601da4ebbbc0d92268416f252" title="Expected length at the first reference age.">mean_length_young</a></span>).</li>
-<li>\(L_o\) is the mean length at the older reference age (<span class="tt"><a class="el" href="#af501f2324c807bea790aab94036fa234" title="Expected length at the second reference age.">mean_length_old</a></span>).</li>
-<li>\(a_y\) is the younger reference age (<span class="tt"><a class="el" href="#acd395a66d7459b1434e7bdc6446b7260" title="First reference age for the length parameterization.">reference_age_for_length_young</a></span>).</li>
-<li>\(a_o\) is the older reference age (<span class="tt"><a class="el" href="#a3935ee1c35acef589c17877fcff31f85" title="Second reference age for the length parameterization.">reference_age_for_length_old</a></span>).</li>
-<li>\(K\) is the growth coefficient (<span class="tt"><a class="el" href="#a46e23b29db1291aa7825b1870e5359dc" title="Growth coefficient.">growth_coefficient</a></span>).</li>
+<li>\(a\) is age and \(L(a)\) is mean length at that age.</li>
+<li>\(L_y, L_o\) are mean lengths at the younger and older reference ages (<span class="tt"><a class="el" href="#a1cc805b601da4ebbbc0d92268416f252" title="Expected length at the first reference age.">mean_length_young</a></span>, <span class="tt"><a class="el" href="#af501f2324c807bea790aab94036fa234" title="Expected length at the second reference age.">mean_length_old</a></span>).</li>
+<li>\(a_y, a_o\) are the younger and older reference ages (<span class="tt"><a class="el" href="#acd395a66d7459b1434e7bdc6446b7260" title="First reference age for the length parameterization.">reference_age_for_length_young</a></span>, <span class="tt"><a class="el" href="#a3935ee1c35acef589c17877fcff31f85" title="Second reference age for the length parameterization.">reference_age_for_length_old</a></span>).</li>
+<li>\(K\) is the growth coefficient (<span class="tt"><a class="el" href="#a46e23b29db1291aa7825b1870e5359dc" title="Growth coefficient.">growth_coefficient</a></span>), in inverse age units.</li>
 </ul>
-<p>The equation above describes the main growth curve. When the younger reference age is greater than zero, mean length at earlier ages is calculated using a linear ramp from age zero to the younger reference age. Ages used in the ramp are bounded below by zero.</p>
-<p>For numerical stability, the implementation applies smooth approximations to the absolute value and maximum operations, using 1e-8 as the lower-bound argument. These approximations can affect the curve when the denominator is small.</p>
-<dl class="section note"><dt>Note</dt><dd>When <span class="tt"><a class="el" href="#acd395a66d7459b1434e7bdc6446b7260" title="First reference age for the length parameterization.">reference_age_for_length_young</a></span> is zero, <span class="tt"><a class="el" href="#a1cc805b601da4ebbbc0d92268416f252" title="Expected length at the first reference age.">mean_length_young</a></span> represents mean length at age zero, L(0). Setting the reference age to zero does not imply that the traditional von Bertalanffy zero-length age parameter, t0, is zero. </dd></dl>
+<dl class="section user"><dt>Assumptions</dt><dd>The increasing-growth interpretation assumes \(K &gt; 0\), \(a_o &gt; a_y\), and \(L_o &gt; L_y &gt; 0\). Reference lengths must share a common length unit, and ages must share a common time unit.</dd></dl>
+<p>When the younger reference age is greater than zero, FIMS calculates mean length at earlier ages using a linear ramp from zero length at age zero to the expected length at the younger reference age ( \(L_y\)). For ages at or below zero in this case, mean length is zero. At all other ages, the von Bertalanffy-Schnute curve is used.</p>
+<p>When the younger reference age is zero, \(L_y\) represents mean length at age zero, which does not imply that the traditional von Bertalanffy parameter \(t_0\) is zero.</p>
+<p>Length-at-age variability is calculated separately.</p>
+<p>For numerical stability, FIMS uses a series approximation for small values of the growth coefficient multiplied by an age interval. </p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aef661f9ec7359b39fbccdf25b9427108" name="aef661f9ec7359b39fbccdf25b9427108"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aef661f9ec7359b39fbccdf25b9427108">&#9670;&#160;</a></span>evaluate()</h2>

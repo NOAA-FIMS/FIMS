@@ -234,12 +234,13 @@ parameters_projection <- setup_default_parameters(data = data_4_projections) |>
     ),
     by = c("label", "timing")
   ) |>
-  # Update log_sd for log_devs in the Recruitment module
+  # Start log_sd for log_devs in the Recruitment module at log(0.4): log_sd
+  # is on the log scale, and 0.4 is the operating model's sigmaR
   dplyr::rows_update(
     tibble::tibble(
       module_name = "Recruitment",
       label = "log_sd",
-      value = 0.4,
+      value = log(0.4),
       estimation_type = "fixed_effects"
     ),
     by = c("module_name", "label")
@@ -305,18 +306,18 @@ projection_fit <- parameters_projection |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.00186 to 0.00025 after 3 steps.
+    ## ℹ Maximum gradient went from 0.0025 to 0.00028 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 10.50667 seconds
+    ## ℹ Total run time was 10.77063 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88
-    ## ℹ Maximum gradient= 0.00025
+    ## ℹ Maximum gradient= 0.00028
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 1627.68778
-    ## • Total NLL= 1561.77453
-    ## ℹ Terminal SB= 986.09312
+    ## • Total NLL= 1561.77451
+    ## ℹ Terminal SB= 986.09338
 
 ``` r
 

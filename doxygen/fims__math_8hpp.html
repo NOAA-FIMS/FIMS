@@ -511,11 +511,11 @@ template&lt;class Type&gt; </div>
 
 <p>The general double logistic function. </p>
 <p class="formulaDsp">
-\[\frac{1.0}{ 1.0 + exp(-1.0 * slope_{asc} (x - inflection_point_{asc}))}
-\frac{1.0}{ 1.0 + exp(slope_{desc} (x - inflection_point_{desc}))}
+\[\frac{1.0}{ 1.0 + \exp(-1.0 * slope_{asc} (x - inflection\_point_{asc}))}
+\frac{1.0}{ 1.0 + \exp(slope_{desc} (x - inflection\_point_{desc}))}
 \]
 </p>
-<p>The descending limb is written as \(1 / (1 + exp(z))\), with \( z = slope_desc (x - inflection_point_desc) \), so it stays above 0 in double precision until \( exp(z) \) overflows.</p>
+<p>The descending limb is written as \(1 / (1 + \exp(z))\), with \( z = slope_{desc} (x - inflection\_point_{desc}) \), so it stays above 0 in double precision until \( \exp(z) \) overflows.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">inflection_point_asc</td><td>the inflection point of the ascending limb of the double logistic function </td></tr>
@@ -618,7 +618,7 @@ template&lt;class Type&gt; </div>
 <p>The general logistic function. </p>
 <p>The logistic function can range from zero to one or one to zero, depending on the slope parameter, but it is not normalized to force values to reach those ranges.</p>
 <p class="formulaDsp">
-\[\frac{1.0}{ 1.0 + exp(-1.0 * slope (x - inflection_point))}
+\[\frac{1.0}{ 1.0 + \exp(-1.0 * slope (x - inflection\_point))}
 \]
 </p>
 <dl class="params"><dt>Parameters</dt><dd>
