@@ -98,7 +98,7 @@ test_that("dmultinom with the default offsets is finite when an expected proport
   r_lpmf <- with_default_offset[["survey_age_comp"]] |>
     dplyr::mutate(
       observed_proportion = observed / sum(observed),
-      .by = year_i
+      .by = year
     ) |>
     dplyr::summarize(
       lpmf = FIMS_dmultinom(
@@ -106,7 +106,7 @@ test_that("dmultinom with the default offsets is finite when an expected proport
           sum(observed_proportion + 1e-5),
         (expected + 1e-5) / sum(expected + 1e-5)
       ),
-      .by = year_i
+      .by = year
     )
   expect_equal(
     object = sum(with_default_offset[["survey_age_comp"]][["likelihood"]]),
