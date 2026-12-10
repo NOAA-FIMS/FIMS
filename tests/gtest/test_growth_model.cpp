@@ -172,8 +172,8 @@ TEST(GrowthModel, HoldsSdConstantOutsideReferenceAges) {
 }
 
 TEST(GrowthModel, MultipleYearsMatchSingleYearAfterParameterUpdates) {
-  fims_popdy::GrowthModel<double> single_year(1, 12);
-  fims_popdy::GrowthModel<double> multiple_years(3, 12);
+  fims_popdy::GrowthModel<double> single_year(1, 12, 1.0);
+  fims_popdy::GrowthModel<double> multiple_years(3, 12, 1.0);
 
   for (int setting = 0; setting < 2; ++setting) {
     SCOPED_TRACE(setting);
@@ -187,7 +187,6 @@ TEST(GrowthModel, MultipleYearsMatchSingleYearAfterParameterUpdates) {
           young_length, old_length, k, 1.0, 12.0);
       model->SetLengthWeightParameters(2.5e-11, 3.0);
       model->SetLengthSdParams(28.0, 73.0);
-      model->SetAgeOffset(1.0);
       model->Prepare();
     }
 
