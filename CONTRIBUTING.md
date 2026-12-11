@@ -45,7 +45,7 @@ Note that the examples below are for adding a new module to the population dynam
 
 **R exposure and initialization**
 
-- [ ] Register the class in `src/fims_modules.hpp`.
+- [ ] Register the class in `register_[category]()` in `src/rcpp_[category].cpp`.
 - [ ] Export the class in `R/FIMS-package.R` and run `devtools::document()`.
 - [ ] Update `R/setup_default_parameters.R` so default values and estimation types are generated correctly.
 - [ ] Update `R/initialize_modules.R` and `initialize_fims()` if the module needs explicit initialization or linking behavior.
