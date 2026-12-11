@@ -97,12 +97,12 @@ fit_residuals |>
 
 If the model and the data agree, Pearson residuals have a mean near zero and a standard deviation near one. A standard deviation of the normalized residuals (SDNR) well above one suggests the data are given too much weight (the assumed variance is too small); well below one suggests they are given too little.
 
-The {stockplotr} plotting functions use a standard format that `stockplotr::convert_output()` creates from the output of `get_estimates()`. It splits each data point into an observed and a predicted row, e.g., `index_observed` and `index_predicted`. The converter currently reads the year from `year_i`, so rename the `year` column before converting; leaving `start_year` at its default preserves the years reported by FIMS.
+The {stockplotr} plotting functions use a standard format that `stockplotr::convert_output()` creates from the output of `get_estimates()`. It splits each data point into an observed and a predicted row, e.g., `index_observed` and `index_predicted`. For compatibility with older versions of the converter, copy the reported years to `year_i` while retaining `year`.
 
 ```{r convert-output}
 #| message: false
 output <- get_estimates(base_model) |>
-  dplyr::rename(year_i = "year") |>
+  dplyr::mutate(year_i = .data[["year"]]) |>
   stockplotr::convert_output(models = "fims")
 ```
 
