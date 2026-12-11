@@ -204,16 +204,16 @@ struct MultinomialLPMF : public DensityComponentBase<Type> {
       if (!containsNA) {
         // Dividing by 1 + K * offset keeps the expected row summing to 1 and
         // the observed row summing to its sample size.
-        const Type n_bins = static_cast<Type>(dims[1]);
+        const Type n_bins = static_cast<Type>(n_vals / dims[0]);
         Type sample_size = static_cast<Type>(0.0);
-        for (size_t j = 0; j < dims[1]; j++) {
+        for (size_t j = 0; j < n_vals / dims[0]; j++) {
           sample_size += observed_values_vector[j];
         }
         const Type expected_scale =
             static_cast<Type>(1.0) + n_bins * this->offset_expected;
         const Type observed_scale =
             static_cast<Type>(1.0) + n_bins * this->offset_observed;
-        for (size_t j = 0; j < dims[1]; j++) {
+        for (size_t j = 0; j < n_vals / dims[0]; j++) {
           prob_vector[j] =
               (prob_vector[j] + this->offset_expected) / expected_scale;
           observed_values_vector[j] = (observed_values_vector[j] +
