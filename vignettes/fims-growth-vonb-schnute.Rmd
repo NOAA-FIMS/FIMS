@@ -719,10 +719,9 @@ age_to_length_output <- model_estimates |>
 Plot the demo fleet (`fleet_demo`), with separate panels for each modeled year.
 
 **Note:** This example requires a version of stockplotr that retains the
-`year` column during conversion. For now, the plotting code is included but not
-evaluated.
+`year` column during conversion.
 
-```{r growth-size-handoff-plot, eval=FALSE}
+```{r growth-size-handoff-plot, eval=TRUE}
 #| fig.width: 10
 #| fig.height: 8
 #| fig.cap: >
