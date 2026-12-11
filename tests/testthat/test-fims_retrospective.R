@@ -211,6 +211,56 @@ test_that("run_fims_retrospective() handles edge cases correctly", {
   )
 })
 
+test_that("run_fims_retrospective() sets 1 future plan for n_cores", {
+  # Record the future::plan() calls from FIMS without setting them, so the
+  # peels run in this R session, where the run_modified_data_fims() mock stops
+  # them. Calls from future itself are passed on.
+  plan_calls <- character()
+  set_plan <- future::plan
+  local_mocked_bindings(
+    plan = function(strategy = NULL, ...) {
+      if (identical(topenv(parent.frame()), asNamespace("FIMS"))) {
+        plan_calls <<- c(plan_calls, class(strategy)[1])
+        return(invisible(NULL))
+      }
+      set_plan(strategy, ..., substitute = FALSE)
+    },
+    .package = "future"
+  )
+  local_mocked_bindings(
+    run_modified_data_fims = function(...) cli::cli_abort("Stop the peel.")
+  )
+  run_with_cores <- function(n_cores) {
+    plan_calls <<- character()
+    expect_error(
+      run_fims_retrospective(
+        years_to_remove = 0,
+        data = data_big,
+        parameters = parameters,
+        n_cores = n_cores
+      ),
+      regexp = "Stop the peel"
+    )
+    plan_calls
+  }
+  #' @description Test that run_fims_retrospective() sets only future::sequential when n_cores = 1 and resets it on exit.
+  expect_equal(
+    object = run_with_cores(1),
+    expected = c("sequential", "sequential")
+  )
+  # future::multicore runs sequentially on Windows.
+  parallel_plan <- if (Sys.info()[["sysname"]] == "Windows") {
+    "multisession"
+  } else {
+    "multicore"
+  }
+  #' @description Test that run_fims_retrospective() sets only the parallel plan for the operating system when n_cores = 2 and resets it on exit.
+  expect_equal(
+    object = run_with_cores(2),
+    expected = c(parallel_plan, "sequential")
+  )
+})
+
 test_that("run_modified_data_fims() removes a data type with no data left", {
   # The survey1 age compositions start in year 29, so a 2-year peel has none
   # left. FIMSFrame() fills years 1-28 with -999 rows, which cannot be fit.
