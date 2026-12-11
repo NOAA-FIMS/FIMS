@@ -809,7 +809,7 @@ unconverged_fit <- parameters_4_model |>
     ## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use
     ##   `sanity_fims(fit)` to see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 2.48951 seconds
+    ## ℹ Total run time was 2.43984 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 19.68806
     ## ℹ Negative log likelihood (NLL):
@@ -1048,7 +1048,7 @@ high_slope_fit <- parameters_high_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 46.14698 seconds
+    ## ℹ Total run time was 44.85263 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00036
     ## ℹ Negative log likelihood (NLL):
@@ -1072,7 +1072,7 @@ low_slope_fit <- parameters_low_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 46.34412 seconds
+    ## ℹ Total run time was 45.17055 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00032
     ## ℹ Negative log likelihood (NLL):
@@ -1184,7 +1184,7 @@ age_specific_selectivity_fit <- parameters_age_specific_selectivity |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 45.30471 seconds
+    ## ℹ Total run time was 43.57625 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00068
     ## ℹ Negative log likelihood (NLL):
@@ -1244,7 +1244,7 @@ age_only_fit <- parameters_4_model |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 9.15781 seconds
+    ## ℹ Total run time was 8.77105 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00045
     ## ℹ Negative log likelihood (NLL):
@@ -1285,7 +1285,7 @@ length_only_fit <- parameters_4_model |>
     ## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to
     ##   see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 59.92484 seconds
+    ## ℹ Total run time was 57.8377 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00027
     ## ℹ Negative log likelihood (NLL):

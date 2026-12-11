@@ -117,7 +117,7 @@ that age, another entire set of length information will be provided for
 that next age. Once the year is complete for a given fleet then the next
 year will begin.
 
-Sorting does not change the order of the `fleets` slot (see
+The `fleets` slot is ordered to match the sorted `data` slot (see
 [`get_fleets()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFrame.md)).
 
 ## See also
