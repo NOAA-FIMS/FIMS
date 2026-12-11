@@ -30,12 +30,13 @@ are independent; sharing
 across these vectors is not supported.}
 
 \item{get_sd}{A boolean specifying if the \code{\link[TMB:sdreport]{TMB::sdreport()}} should be
-calculated? It is skipped when the maximum gradient is above 0.01 or not
+calculated? It is skipped when \code{optimize = FALSE} or \code{\link[stats:nlminb]{stats::nlminb()}}
+fails. It is also skipped when the maximum gradient is above 0.01 or not
 finite, because standard errors far from the optimum are not meaningful.}
 
 \item{save_sd}{A logical, with the default \code{TRUE}, indicating whether the
 sdreport is returned in the output. If \code{FALSE}, the slot for the report
-will be empty.}
+will be empty. Not yet implemented.}
 
 \item{number_of_loops}{A positive integer specifying the number of
 iterations of the optimizer that will be performed to improve the
@@ -61,14 +62,15 @@ default \code{FALSE}. Standard errors of all parameters and derived quantities
 are calculated either way. If \code{TRUE}, the full covariance matrix of the
 derived quantities is also calculated and stored as \code{cov} in the
 \code{sdreport}; it grows with the square of the number of derived quantities
-and can use several GB of memory. If \code{FALSE}, \code{cov} is \code{NA}.}
+and can use several GB of memory. If \code{FALSE}, \code{cov} is \code{NA}. This
+argument is used only when the sdreport is calculated (see \code{get_sd}).}
 }
 \value{
 An object of class \code{FIMSFit} is returned, where the structure is the same
-regardless if \code{optimize = TRUE} or not. Uncertainty information is only
-included in the \code{estimates} slot if \code{get_sd = TRUE}. The result of each
-convergence check is stored on the object and returned by
-\code{\link[=get_convergence]{get_convergence()}}.
+regardless if \code{optimize = TRUE} or not. The \code{uncertainty} column of
+\code{\link[=get_estimates]{get_estimates()}} is filled only when the sdreport is calculated (see
+\code{get_sd}). The result of each convergence check is stored on the object and
+returned by \code{\link[=get_convergence]{get_convergence()}}.
 }
 \description{
 Fit a FIMS model (BETA)
