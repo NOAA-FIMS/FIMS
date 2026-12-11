@@ -63,8 +63,13 @@ fit_fims(
 
 - number_of_newton_steps:
 
-  The number of Newton steps using the inverse Hessian to do after
-  optimization. Not yet implemented.
+  A non-negative integer specifying the maximum number of Newton steps
+  to take after [`stats::nlminb()`](https://rdrr.io/r/stats/nlminb.html)
+  to improve the gradient. Each step uses the Hessian from
+  [`stats::optimHess()`](https://rdrr.io/r/stats/optim.html). A step is
+  kept only if it reduces the maximum absolute gradient and does not
+  increase the objective by more than 1e-8. The loop stops at the first
+  step that is not kept. The default is 0.
 
 - control:
 

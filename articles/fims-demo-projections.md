@@ -311,7 +311,7 @@ projection_fit <- parameters_projection |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 5.25897 seconds
+    ## ℹ Total run time was 8.41442 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88
     ## ℹ Maximum gradient= 0.00028
     ## ℹ Negative log likelihood (NLL):
@@ -353,21 +353,9 @@ stockplotr::plot_biomass(
 
     ## → `files` is a single model. Converting to list object.
 
-    ## ℹ FIMS reports years as indices (1 = first model year); use `start_year` to convert them to years.
-
     ## ✔ Conversion finished!
 
-    ## Warning in min(x): no non-missing arguments to min; returning Inf
-
-    ## Warning in max(x): no non-missing arguments to max; returning -Inf
-
     ## ! biomass_msy not found for data
-
-    ## Warning: Removed 41 rows containing missing values or values outside the scale range
-    ## (`geom_ribbon()`).
-
-    ## Warning: Removed 41 rows containing missing values or values outside the scale range
-    ## (`geom_line()`).
 
 ![Plot of spawning biomass for projection
 model.](fims-demo-projections_files/figure-html/fit-plot-projections-1.png)

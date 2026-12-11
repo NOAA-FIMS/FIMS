@@ -809,7 +809,7 @@ unconverged_fit <- parameters_4_model |>
     ## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use
     ##   `sanity_fims(fit)` to see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 1.24695 seconds
+    ## ℹ Total run time was 1.83064 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 19.68806
     ## ℹ Negative log likelihood (NLL):
@@ -898,8 +898,6 @@ output <- get_estimates(fit) |>
 
     ## → `files` is a single model. Converting to list object.
 
-    ## ℹ FIMS reports years as indices (1 = first model year); use `start_year` to convert them to years.
-
     ## ✔ Conversion finished!
 
 ``` r
@@ -924,21 +922,11 @@ stockplotr::plot_timeseries(
 )
 ```
 
-    ## Warning in min(x): no non-missing arguments to min; returning Inf
-
-    ## Warning in max(x): no non-missing arguments to max; returning -Inf
-
     ## ℹ Estimates are negative.
 
     ## ℹ If estimates were log-transformed, please update the y axis label for accuracy.
 
     ## ℹ Example: log(natural log of Fishing Mortality)
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_ribbon()`).
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_line()`).
 
 ![Plot of log fishing
 mortality.](fims-demo_files/figure-html/fit-plot-log-fishing-mortality-1.png)
@@ -965,16 +953,6 @@ stockplotr::plot_timeseries(
   )
 ```
 
-    ## Warning in min(x): no non-missing arguments to min; returning Inf
-
-    ## Warning in max(x): no non-missing arguments to max; returning -Inf
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_ribbon()`).
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_line()`).
-
 ![Plot of estimated index of abundance versus observed
 values.](fims-demo_files/figure-html/fit-plot-index-of-abundance-1.png)
 
@@ -983,17 +961,7 @@ values.](fims-demo_files/figure-html/fit-plot-index-of-abundance-1.png)
 stockplotr::plot_landings(output)
 ```
 
-    ## ℹ No predicted landings found for the years with observed landings; plotting the observed landings only.
-
-    ## Warning in min(x): no non-missing arguments to min; returning Inf
-
-    ## Warning in max(x): no non-missing arguments to max; returning -Inf
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_ribbon()`).
-
-    ## Warning: Removed 30 rows containing missing values or values outside the scale range
-    ## (`geom_line()`).
+    ## ℹ The observed and predicted landings differ by less than `tolerance` (0.1% of the largest observed landings); plotting the observed landings only.
 
 ![Plot of estimated
 catch.](fims-demo_files/figure-html/fit-plot-catch-1.png)
@@ -1048,7 +1016,7 @@ high_slope_fit <- parameters_high_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 22.35966 seconds
+    ## ℹ Total run time was 32.96622 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00036
     ## ℹ Negative log likelihood (NLL):
@@ -1072,7 +1040,7 @@ low_slope_fit <- parameters_low_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 21.90731 seconds
+    ## ℹ Total run time was 32.8087 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00032
     ## ℹ Negative log likelihood (NLL):
@@ -1184,7 +1152,7 @@ age_specific_selectivity_fit <- parameters_age_specific_selectivity |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 20.73612 seconds
+    ## ℹ Total run time was 31.87743 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00068
     ## ℹ Negative log likelihood (NLL):
@@ -1244,7 +1212,7 @@ age_only_fit <- parameters_4_model |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 4.55626 seconds
+    ## ℹ Total run time was 7.14698 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00045
     ## ℹ Negative log likelihood (NLL):
@@ -1285,7 +1253,7 @@ length_only_fit <- parameters_4_model |>
     ## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to
     ##   see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 25.22162 seconds
+    ## ℹ Total run time was 38.72742 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00027
     ## ℹ Negative log likelihood (NLL):
