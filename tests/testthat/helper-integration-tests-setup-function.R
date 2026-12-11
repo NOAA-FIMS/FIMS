@@ -491,6 +491,7 @@ setup_and_run_FIMS_without_wrappers <- function(iter_id,
 #' will be included on recruitment in the model.
 #' @param map A list used to specify mapping for the `MakeADFun` function from
 #' the TMB package.
+#' @param number_of_newton_steps Passed to [fit_fims()]. The default is 0.
 #'
 #' @return A list containing the following elements:
 #' \itemize{
@@ -519,7 +520,8 @@ setup_and_run_FIMS_with_wrappers <- function(iter_id,
                                              estimation_mode = TRUE,
                                              random_effects = FALSE,
                                              modified_parameters,
-                                             map = list()) {
+                                             map = list(),
+                                             number_of_newton_steps = 0) {
   # Load operating model data for the current iteration
   om_input <- om_input_list[[iter_id]]
   om_output <- om_output_list[[iter_id]]
@@ -554,7 +556,11 @@ setup_and_run_FIMS_with_wrappers <- function(iter_id,
     data = data
   )
 
-  fit <- fit_fims(input = parameter_list, optimize = estimation_mode)
+  fit <- fit_fims(
+    input = parameter_list,
+    optimize = estimation_mode,
+    number_of_newton_steps = number_of_newton_steps
+  )
 
   clear()
   # Return the results as a list

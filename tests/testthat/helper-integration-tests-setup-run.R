@@ -341,6 +341,25 @@ prepare_test_data <- function() {
     compress = FALSE
   )
 
+  # The same model with 1 Newton step after nlminb()
+  fit_age_length_comp_newton <- setup_and_run_FIMS_with_wrappers(
+    iter_id = iter_id,
+    om_input_list = om_input_list,
+    om_output_list = om_output_list,
+    em_input_list = em_input_list,
+    estimation_mode = TRUE,
+    modified_parameters = modified_parameters,
+    number_of_newton_steps = 1
+  )
+
+  clear()
+
+  saveRDS(
+    fit_age_length_comp_newton,
+    file = testthat::test_path("fixtures", "fit_age_length_comp_newton.RDS"),
+    compress = FALSE
+  )
+
   ## Estimation run with age comp only using wrappers ----
   # Load test data for age composition from an RDS file
   data_age_comp <- readRDS(testthat::test_path("fixtures", "data_age_comp.RDS"))
