@@ -414,24 +414,25 @@ below.</p>
 <h2 id="catch-type-catch">Catch (<code>type == "catch"</code>)<a class="anchor" aria-label="anchor" href="#catch-type-catch"></a>
 </h2>
 <p>The catch data type contains the total catch in weight or numbers for
-each time step. FIMS does not yet include the option to model discards
-internally, so “catch” should account for all catch. The catch are not
-associated with an age or length so those columns should only contain
-<code>NA</code> values. The <code>unit</code> column should be
-<code>mt</code> for catch in weight or <code>number</code> for catch in
-numbers, and all catch rows of a fleet must use the same unit. FIMS fits
-<code>mt</code> catch to the expected catch in weight and
-<code>number</code> catch to the expected catch in numbers. FIMS does
-not rescale catch, so catch in numbers must be on the same scale as
-numbers at age in the model. For example, when weight at age is in mt
-per fish, catch in numbers is the number of fish, not thousands of fish.
-The <code>uncertainty</code> column should be the standard deviation of
-the logged observations if you are using the lognormal distribution to
-fit your data. <code>log_Fmort</code> parameters for each fleet and time
-step with catch can be estimated to fit the model to the catch data,
-informed by the uncertainty values. Common practice is to set the
-uncertainty to a small number, like 0.001, so the catch data are fit
-closely. A catch of 0 means the fleet did not fish in that time step.
+each time step. Each fleet can have only 1 catch row per time step. FIMS
+does not yet include the option to model discards internally, so “catch”
+should account for all catch. The catch are not associated with an age
+or length so those columns should only contain <code>NA</code> values.
+The <code>unit</code> column should be <code>mt</code> for catch in
+weight or <code>number</code> for catch in numbers, and all catch rows
+of a fleet must use the same unit. FIMS fits <code>mt</code> catch to
+the expected catch in weight and <code>number</code> catch to the
+expected catch in numbers. FIMS does not rescale catch, so catch in
+numbers must be on the same scale as numbers at age in the model. For
+example, when weight at age is in mt per fish, catch in numbers is the
+number of fish, not thousands of fish. The <code>uncertainty</code>
+column should be the standard deviation of the logged observations if
+you are using the lognormal distribution to fit your data.
+<code>log_Fmort</code> parameters for each fleet and time step with
+catch can be estimated to fit the model to the catch data, informed by
+the uncertainty values. Common practice is to set the uncertainty to a
+small number, like 0.001, so the catch data are fit closely. A catch of
+0 means the fleet did not fish in that time step.
 <code><a href="../reference/setup_default_parameters.html">setup_default_parameters()</a></code> fixes <code>log_Fmort</code> for
 that fleet and year at -200, so fishing mortality is effectively 0, and
 the 0 is left out of the likelihood. It is reported as <code>NA</code>
@@ -468,13 +469,14 @@ missing catch.</p>
 <h2 id="indices-type-index">Indices (<code>type == "index"</code>)<a class="anchor" aria-label="anchor" href="#indices-type-index"></a>
 </h2>
 <p>The index data type contains the relative or absolute abundance index
-for each time step. The inputs are similar to catch, in having
-<code>NA</code> values for age and length, <code>mt</code> or
-<code>number</code> for <code>unit</code> (1 unit for all index rows of
-a fleet), and index uncertainty as the standard deviation of the logged
-observations. An index of 0 or less cannot be fit with the lognormal
-distribution, and <code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></code> returns an error for it. Use
--999 for a missing index, or a distribution that allows 0.</p>
+for each time step. Each fleet can have only 1 index row per time step.
+The inputs are similar to catch, in having <code>NA</code> values for
+age and length, <code>mt</code> or <code>number</code> for
+<code>unit</code> (1 unit for all index rows of a fleet), and index
+uncertainty as the standard deviation of the logged observations. An
+index of 0 or less cannot be fit with the lognormal distribution, and
+<code><a href="../reference/FIMSFrame.html">FIMSFrame()</a></code> returns an error for it. Use -999 for a missing
+index, or a distribution that allows 0.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># first three rows of the index data</span></span>
 <span><span class="fu">FIMS</span><span class="fu">::</span><span class="va"><a href="../reference/data_big.html">data_big</a></span> <span class="op">|&gt;</span></span>
