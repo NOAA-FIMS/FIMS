@@ -102,14 +102,15 @@ across these vectors is not supported.</p></dd>
 
 <dt id="arg-get-sd">get_sd<a class="anchor" aria-label="anchor" href="#arg-get-sd"></a></dt>
 <dd><p>A boolean specifying if the <code><a href="https://rdrr.io/pkg/TMB/man/sdreport.html" class="external-link">TMB::sdreport()</a></code> should be
-calculated? It is skipped when the maximum gradient is above 0.01 or not
+calculated? It is skipped when <code>optimize = FALSE</code> or <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">stats::nlminb()</a></code>
+fails. It is also skipped when the maximum gradient is above 0.01 or not
 finite, because standard errors far from the optimum are not meaningful.</p></dd>
 
 
 <dt id="arg-save-sd">save_sd<a class="anchor" aria-label="anchor" href="#arg-save-sd"></a></dt>
 <dd><p>A logical, with the default <code>TRUE</code>, indicating whether the
 sdreport is returned in the output. If <code>FALSE</code>, the slot for the report
-will be empty.</p></dd>
+will be empty. Not yet implemented.</p></dd>
 
 
 <dt id="arg-number-of-loops">number_of_loops<a class="anchor" aria-label="anchor" href="#arg-number-of-loops"></a></dt>
@@ -147,16 +148,17 @@ default <code>FALSE</code>. Standard errors of all parameters and derived quanti
 are calculated either way. If <code>TRUE</code>, the full covariance matrix of the
 derived quantities is also calculated and stored as <code>cov</code> in the
 <code>sdreport</code>; it grows with the square of the number of derived quantities
-and can use several GB of memory. If <code>FALSE</code>, <code>cov</code> is <code>NA</code>.</p></dd>
+and can use several GB of memory. If <code>FALSE</code>, <code>cov</code> is <code>NA</code>. This
+argument is used only when the sdreport is calculated (see <code>get_sd</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>FIMSFit</code> is returned, where the structure is the same
-regardless if <code>optimize = TRUE</code> or not. Uncertainty information is only
-included in the <code>estimates</code> slot if <code>get_sd = TRUE</code>. The result of each
-convergence check is stored on the object and returned by
-<code><a href="get_FIMSFit.html">get_convergence()</a></code>.</p>
+regardless if <code>optimize = TRUE</code> or not. The <code>uncertainty</code> column of
+<code><a href="get_FIMSFit.html">get_estimates()</a></code> is filled only when the sdreport is calculated (see
+<code>get_sd</code>). The result of each convergence check is stored on the object and
+returned by <code><a href="get_FIMSFit.html">get_convergence()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

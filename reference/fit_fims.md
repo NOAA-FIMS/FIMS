@@ -39,15 +39,16 @@ fit_fims(
 
   A boolean specifying if the
   [`TMB::sdreport()`](https://rdrr.io/pkg/TMB/man/sdreport.html) should
-  be calculated? It is skipped when the maximum gradient is above 0.01
-  or not finite, because standard errors far from the optimum are not
-  meaningful.
+  be calculated? It is skipped when `optimize = FALSE` or
+  [`stats::nlminb()`](https://rdrr.io/r/stats/nlminb.html) fails. It is
+  also skipped when the maximum gradient is above 0.01 or not finite,
+  because standard errors far from the optimum are not meaningful.
 
 - save_sd:
 
   A logical, with the default `TRUE`, indicating whether the sdreport is
   returned in the output. If `FALSE`, the slot for the report will be
-  empty.
+  empty. Not yet implemented.
 
 - number_of_loops:
 
@@ -88,14 +89,16 @@ fit_fims(
   matrix of the derived quantities is also calculated and stored as
   `cov` in the `sdreport`; it grows with the square of the number of
   derived quantities and can use several GB of memory. If `FALSE`, `cov`
-  is `NA`.
+  is `NA`. This argument is used only when the sdreport is calculated
+  (see `get_sd`).
 
 ## Value
 
 An object of class `FIMSFit` is returned, where the structure is the
-same regardless if `optimize = TRUE` or not. Uncertainty information is
-only included in the `estimates` slot if `get_sd = TRUE`. The result of
-each convergence check is stored on the object and returned by
+same regardless if `optimize = TRUE` or not. The `uncertainty` column of
+[`get_estimates()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFit.md)
+is filled only when the sdreport is calculated (see `get_sd`). The
+result of each convergence check is stored on the object and returned by
 [`get_convergence()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFit.md).
 
 ## Details

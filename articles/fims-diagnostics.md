@@ -41,7 +41,7 @@ base_model <- parameters |>
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 51.9502 seconds
+#> ℹ Total run time was 51.30989 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
 #> ℹ Maximum gradient= 0.00034
 #> ℹ Negative log likelihood (NLL):
@@ -192,7 +192,7 @@ retro_fit <- run_fims_retrospective(
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 52.21991 seconds
+#> ℹ Total run time was 51.97651 seconds
 #> ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
 #> ℹ Maximum gradient= 0.00034
 #> ℹ Negative log likelihood (NLL):
@@ -208,7 +208,7 @@ retro_fit <- run_fims_retrospective(
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 51.40676 seconds
+#> ℹ Total run time was 51.04092 seconds
 #> ℹ Number of parameters: fixed_effects=48, random_effects=28, and total=76
 #> ℹ Maximum gradient= 3e-04
 #> ℹ Negative log likelihood (NLL):
@@ -224,7 +224,7 @@ retro_fit <- run_fims_retrospective(
 #> ✔ Finished sdreport
 #> ✔ Convergence: "OK"
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 43.66732 seconds
+#> ℹ Total run time was 43.40644 seconds
 #> ℹ Number of parameters: fixed_effects=47, random_effects=27, and total=74
 #> ℹ Maximum gradient= 0.00025
 #> ℹ Negative log likelihood (NLL):

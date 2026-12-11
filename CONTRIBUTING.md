@@ -105,7 +105,8 @@ the R-facing object.
 
 **R exposure and initialization**
 
-Register the class in `src/fims_modules.hpp`.
+Register the class in `register_[category]()` in
+`src/rcpp_[category].cpp`.
 
 Export the class in `R/FIMS-package.R` and run
 [`devtools::document()`](https://devtools.r-lib.org/reference/document.html).

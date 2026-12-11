@@ -171,13 +171,15 @@ modules to R via Rcpp</li>
 │   │   ├── maturity/
 │   │   ├── growth/
 │   │   └── fleet/
+│   ├── interface/rcpp/fims_modules.hpp  # Rcpp module definition
 │   └── interface/rcpp/rcpp_objects/  # R-C++ interface
 │       ├── rcpp_selectivity.hpp      # Rcpp interface for selectivity
 │       ├── rcpp_recruitment.hpp
 │       └── ...
 ├── src/
-│   ├── fims_modules.hpp          # Rcpp module definitions
-│   └── init.hpp                  # Module initialization
+│   ├── rcpp_selectivity.cpp      # Rcpp class registration for selectivity
+│   ├── rcpp_recruitment.cpp
+│   └── ...
 └── R/
     └── initialize_modules.R      # R initialization functions</code></pre>
 </div>
@@ -696,21 +698,29 @@ parameters, and</li>
 <h3 id="step-3-register-the-module-with-the-r-api">Step 3: Register the module with the R API<a class="anchor" aria-label="anchor" href="#step-3-register-the-module-with-the-r-api"></a>
 </h3>
 <div class="section level4">
-<h4 id="update-srcfims_modules-hpp">3.1 Update <code>src/fims_modules.hpp</code><a class="anchor" aria-label="anchor" href="#update-srcfims_modules-hpp"></a>
+<h4 id="update-srcrcpp_category-cpp">3.1 Update <code>src/rcpp_[category].cpp</code><a class="anchor" aria-label="anchor" href="#update-srcrcpp_category-cpp"></a>
 </h4>
-<p>Add the Rcpp interface header and expose the class in
-<code>RCPP_MODULE(fims)</code>.</p>
-<p><strong>File</strong>: <code>src/fims_modules.hpp</code></p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>Rcpp<span class="op">::</span><span class="va">class_</span><span class="op">&lt;</span>LogisticSelectivityInterface<span class="op">&gt;(</span></span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>    <span class="st">"LogisticSelectivity"</span><span class="op">,</span></span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>    <span class="st">"See https://noaa-fims.github.io/doxygen/"</span></span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>    <span class="st">"classLogisticSelectivityInterface.html."</span><span class="op">)</span></span>
-<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>    <span class="op">.</span>constructor<span class="op">()</span></span>
-<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>    <span class="op">.</span>field<span class="op">(</span><span class="st">"inflection_point"</span><span class="op">,</span></span>
-<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>           <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>inflection_point<span class="op">)</span></span>
-<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>    <span class="op">.</span>field<span class="op">(</span><span class="st">"slope"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>slope<span class="op">)</span></span>
-<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>    <span class="op">.</span>method<span class="op">(</span><span class="st">"get_id"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>get_id<span class="op">)</span></span>
-<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>    <span class="op">.</span>method<span class="op">(</span><span class="st">"evaluate"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>evaluate<span class="op">);</span></span></code></pre></div>
+<p>Each category registers its Rcpp classes in its own source file, for
+example <code>register_selectivity()</code> in
+<code>src/rcpp_selectivity.cpp</code>. Expose the new class by adding an
+<code>Rcpp::class_&lt;...&gt;()</code> entry to
+<code>register_[category]()</code>.</p>
+<p><strong>File</strong>: <code>src/rcpp_selectivity.cpp</code></p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="dt">void</span> register_selectivity<span class="op">(</span>Rcpp<span class="op">::</span>Module<span class="op">&amp;</span> m<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  Rcpp<span class="op">::</span><span class="va">class_</span><span class="op">&lt;</span>LogisticSelectivityInterface<span class="op">&gt;(</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>      <span class="st">"LogisticSelectivity"</span><span class="op">,</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>      <span class="st">"See "</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>      <span class="st">"https://noaa-fims.github.io/FIMS/doxygen/"</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>      <span class="st">"classLogisticSelectivityInterface.html."</span><span class="op">)</span></span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>      <span class="op">.</span>constructor<span class="op">()</span></span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>      <span class="op">.</span>field<span class="op">(</span><span class="st">"inflection_point"</span><span class="op">,</span></span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>             <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>inflection_point<span class="op">)</span></span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>      <span class="op">.</span>field<span class="op">(</span><span class="st">"slope"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>slope<span class="op">)</span></span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a>      <span class="op">.</span>method<span class="op">(</span><span class="st">"get_id"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>get_id<span class="op">)</span></span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a>      <span class="op">.</span>method<span class="op">(</span><span class="st">"evaluate"</span><span class="op">,</span> <span class="op">&amp;</span>LogisticSelectivityInterface<span class="op">::</span>evaluate<span class="op">);</span></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a></span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a>  <span class="co">// The other selectivity classes are registered the same way.</span></span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p><strong>Key points</strong></p>
 <ul>
 <li>
@@ -723,13 +733,37 @@ Doxygen page for the interface class.</li>
 <strong>Fields and methods</strong>: these are the parts of the
 interface that become visible in R.</li>
 </ul>
+<p>If you are adding a new category, create
+<code>src/rcpp_[category].cpp</code> with its own
+<code>register_[category]()</code> function. Use
+<code>src/rcpp_selectivity.cpp</code> as a template.
+<code>RCPP_MODULE(fims)</code> is defined in
+<code>inst/include/interface/rcpp/fims_modules.hpp</code>. Declare the
+new function in that file and call it inside
+<code>RCPP_MODULE(fims)</code>.</p>
+<p><strong>File</strong>:
+<code>inst/include/interface/rcpp/fims_modules.hpp</code></p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="co">/**</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="co"> * </span><span class="an">\brief</span><span class="co"> Register the selectivity module.</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co"> * </span><span class="an">\param</span><span class="co"> </span><span class="cv">m</span><span class="co"> The Rcpp module to register functions in.</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co"> */</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="dt">void</span> register_selectivity<span class="op">(</span>Rcpp<span class="op">::</span>Module <span class="op">&amp;</span>m<span class="op">);</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">// ...</span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a>RcppExport RCPP_MODULE<span class="op">(</span>fims<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a>  Rcpp<span class="op">::</span>Module m<span class="op">(</span><span class="st">"fims"</span><span class="op">);</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a>  <span class="co">// ...</span></span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a>  register_selectivity<span class="op">(</span>m<span class="op">);</span></span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a>  <span class="co">// ...</span></span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="update-rfims-package-r">3.2 Update <code>R/FIMS-package.R</code><a class="anchor" aria-label="anchor" href="#update-rfims-package-r"></a>
 </h4>
 <p>Export the class so it is visible from R and rebuild the
 namespace:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#' @export LogisticSelectivity</span></span></code></pre></div>
 <p>Then run <code><a href="https://devtools.r-lib.org/reference/document.html" class="external-link">devtools::document()</a></code>.</p>
 </div>
@@ -777,7 +811,7 @@ existing helper rather than add a brand new top-level function.</p>
 <p><strong>Relevant file</strong>: <a href="https://github.com/NOAA-FIMS/FIMS/blob/main/R/initialize_modules.R" class="external-link">R/initialize_modules.R</a></p>
 <p><code>initialize_module()</code> currently builds the Rcpp class name
 by combining <code>module_type</code> and <code>module_name</code>:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">module_class_name</span> <span class="op">&lt;-</span> <span class="va">module_input</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    temp_name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span></span>
@@ -813,7 +847,7 @@ new module needs explicit linking to other modules.</li>
 <h4 id="keep-the-full-run-path-in-mind">4.3 Keep the full run path in mind<a class="anchor" aria-label="anchor" href="#keep-the-full-run-path-in-mind"></a>
 </h4>
 <p>The full user-facing workflow in code is:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setup_default_parameters.html">setup_default_parameters</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">data_4_model</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">input</span> <span class="op">&lt;-</span> <span class="va">parameters</span> <span class="op">|&gt;</span></span>
@@ -942,8 +976,11 @@ to expose the new implementation through the umbrella
 header</label></li>
 <li><label><input type="checkbox"><code>inst/include/interface/rcpp/rcpp_objects/rcpp_[category].hpp</code>
 for the Rcpp interface and TMB registration</label></li>
-<li><label><input type="checkbox"><code>src/fims_modules.hpp</code> to
-expose the class to R</label></li>
+<li><label><input type="checkbox"><code>src/rcpp_[category].cpp</code>
+to expose the class to R</label></li>
+<li><label><input type="checkbox"><code>inst/include/interface/rcpp/fims_modules.hpp</code>
+to declare and call <code>register_[category]()</code> if you are adding
+a new category</label></li>
 <li><label><input type="checkbox"><code>R/FIMS-package.R</code> to
 export the class</label></li>
 <li><label><input type="checkbox"><code>R/setup_default_parameters.R</code> so default
@@ -977,21 +1014,21 @@ interface layer,</li>
 <li>use <strong><code>fims::Vector&lt;Type&gt;</code></strong> in the
 C++ implementation layer.</li>
 </ul>
-<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>fims<span class="op">::</span>Vector<span class="op">&lt;</span>Type<span class="op">&gt;</span> my_parameter<span class="op">;</span></span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>Type value <span class="op">=</span> my_parameter<span class="op">[</span><span class="dv">0</span><span class="op">];</span></span>
-<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>Type value_at_time <span class="op">=</span> my_parameter<span class="op">.</span>get_force_scalar<span class="op">(</span>time_index<span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>fims<span class="op">::</span>Vector<span class="op">&lt;</span>Type<span class="op">&gt;</span> my_parameter<span class="op">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>Type value <span class="op">=</span> my_parameter<span class="op">[</span><span class="dv">0</span><span class="op">];</span></span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>Type value_at_time <span class="op">=</span> my_parameter<span class="op">.</span>get_force_scalar<span class="op">(</span>time_index<span class="op">);</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="id-management-and-lifecycle">ID management and lifecycle<a class="anchor" aria-label="anchor" href="#id-management-and-lifecycle"></a>
 </h3>
 <p>Every interface class needs a stable ID and should participate in the
 current lifecycle pattern.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="at">static</span> <span class="dt">uint32_t</span> id_g<span class="op">;</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="dt">uint32_t</span> id<span class="op">;</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a>MyInterface<span class="op">()</span> <span class="op">{</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a>  <span class="kw">this</span><span class="op">-&gt;</span>id <span class="op">=</span> MyInterface<span class="op">::</span>id_g<span class="op">++;</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="at">static</span> <span class="dt">uint32_t</span> id_g<span class="op">;</span></span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="dt">uint32_t</span> id<span class="op">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a>MyInterface<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>  <span class="kw">this</span><span class="op">-&gt;</span>id <span class="op">=</span> MyInterface<span class="op">::</span>id_g<span class="op">++;</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <p>Also make sure the constructor stores the object in both the
 module-specific <code>live_objects</code> map and
 <code>FIMSRcppInterfaceBase::fims_interface_objects</code>.</p>
@@ -1001,17 +1038,17 @@ module-specific <code>live_objects</code> map and
 </h3>
 <p>Register parameters by estimation type and remember to add the
 variable-map entry.</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">].</span>estimation_type_m<span class="op">.</span>get<span class="op">()</span> <span class="op">==</span> <span class="st">"fixed_effects"</span><span class="op">)</span> <span class="op">{</span></span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterParameter<span class="op">(</span>module_obj<span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">]);</span></span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterParameterName<span class="op">(</span>param_name<span class="op">);</span></span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a></span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">].</span>estimation_type_m<span class="op">.</span>get<span class="op">()</span> <span class="op">==</span> <span class="st">"random_effects"</span><span class="op">)</span> <span class="op">{</span></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterRandomEffect<span class="op">(</span>module_obj<span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">]);</span></span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterRandomEffectName<span class="op">(</span>param_name<span class="op">);</span></span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a></span>
-<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a>info<span class="op">-&gt;</span>variable_map<span class="op">[</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">.</span>id_m<span class="op">]</span> <span class="op">=</span> <span class="op">&amp;(</span>module_obj<span class="op">)-&gt;</span>param<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">].</span>estimation_type_m<span class="op">.</span>get<span class="op">()</span> <span class="op">==</span> <span class="st">"fixed_effects"</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterParameter<span class="op">(</span>module_obj<span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterParameterName<span class="op">(</span>param_name<span class="op">);</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">].</span>estimation_type_m<span class="op">.</span>get<span class="op">()</span> <span class="op">==</span> <span class="st">"random_effects"</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterRandomEffect<span class="op">(</span>module_obj<span class="op">-&gt;</span>param<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a>  info<span class="op">-&gt;</span>RegisterRandomEffectName<span class="op">(</span>param_name<span class="op">);</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a>info<span class="op">-&gt;</span>variable_map<span class="op">[</span><span class="kw">this</span><span class="op">-&gt;</span>param<span class="op">.</span>id_m<span class="op">]</span> <span class="op">=</span> <span class="op">&amp;(</span>module_obj<span class="op">)-&gt;</span>param<span class="op">;</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="namespace-organization">Namespace organization<a class="anchor" aria-label="anchor" href="#namespace-organization"></a>
@@ -1035,11 +1072,14 @@ integration.</li>
 <h4 id="undefined-symbol-errors-when-loading-the-package">“undefined symbol” errors when loading the package<a class="anchor" aria-label="anchor" href="#undefined-symbol-errors-when-loading-the-package"></a>
 </h4>
 <p><strong>Cause</strong>: the interface was not fully exposed in
-<code>src/fims_modules.hpp</code> or the corresponding header was not
+<code>src/rcpp_[category].cpp</code> or the corresponding header was not
 included.</p>
 <p><strong>Solution</strong>: verify the
 <code>Rcpp::class_&lt;...&gt;()</code> entry, the header include, and
-the matching export in <code>R/FIMS-package.R</code>.</p>
+the matching export in <code>R/FIMS-package.R</code>. For a new
+category, also verify the <code>register_[category]()</code> declaration
+and call in
+<code>inst/include/interface/rcpp/fims_modules.hpp</code>.</p>
 </div>
 <div class="section level4">
 <h4 id="parameters-are-not-being-estimated">Parameters are not being estimated<a class="anchor" aria-label="anchor" href="#parameters-are-not-being-estimated"></a>
@@ -1067,7 +1107,7 @@ class name, and <code>initialize_module()</code> class lookup are out of
 sync.</p>
 <p><strong>Solution</strong>: confirm that
 <code>paste0(module_type, module_name)</code> resolves to the class you
-exported in <code>src/fims_modules.hpp</code>.</p>
+registered in <code>src/rcpp_[category].cpp</code>.</p>
 </div>
 </div>
 <div class="section level3">
@@ -1141,9 +1181,10 @@ Documentation</a></li>
 <code>inst/include/interface/rcpp/rcpp_objects/</code>
 </li>
 <li>
-<strong>R exposure</strong> in <code>src/fims_modules.hpp</code> and
-<code>R/FIMS-package.R</code>
-</li>
+<strong>R exposure</strong> in <code>src/rcpp_[category].cpp</code>
+and <code>R/FIMS-package.R</code>, plus
+<code>inst/include/interface/rcpp/fims_modules.hpp</code> for a new
+category</li>
 <li>
 <strong>R parameter and initialization workflow</strong> in
 <code>R/setup_default_parameters.R</code> and

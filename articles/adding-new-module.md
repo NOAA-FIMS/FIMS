@@ -54,13 +54,15 @@ FIMS follows a modular architecture with clear separation between:
     │   │   ├── maturity/
     │   │   ├── growth/
     │   │   └── fleet/
+    │   ├── interface/rcpp/fims_modules.hpp  # Rcpp module definition
     │   └── interface/rcpp/rcpp_objects/  # R-C++ interface
     │       ├── rcpp_selectivity.hpp      # Rcpp interface for selectivity
     │       ├── rcpp_recruitment.hpp
     │       └── ...
     ├── src/
-    │   ├── fims_modules.hpp          # Rcpp module definitions
-    │   └── init.hpp                  # Module initialization
+    │   ├── rcpp_selectivity.cpp      # Rcpp class registration for selectivity
+    │   ├── rcpp_recruitment.cpp
+    │   └── ...
     └── R/
         └── initialize_modules.R      # R initialization functions
 
@@ -496,24 +498,31 @@ A good `finalize()` implementation usually does the following:
 
 ### Step 3: Register the module with the R API
 
-#### 3.1 Update `src/fims_modules.hpp`
+#### 3.1 Update `src/rcpp_[category].cpp`
 
-Add the Rcpp interface header and expose the class in
-`RCPP_MODULE(fims)`.
+Each category registers its Rcpp classes in its own source file, for
+example `register_selectivity()` in `src/rcpp_selectivity.cpp`. Expose
+the new class by adding an `Rcpp::class_<...>()` entry to
+`register_[category]()`.
 
-**File**: `src/fims_modules.hpp`
+**File**: `src/rcpp_selectivity.cpp`
 
 ``` cpp
-Rcpp::class_<LogisticSelectivityInterface>(
-    "LogisticSelectivity",
-    "See https://noaa-fims.github.io/doxygen/"
-    "classLogisticSelectivityInterface.html.")
-    .constructor()
-    .field("inflection_point",
-           &LogisticSelectivityInterface::inflection_point)
-    .field("slope", &LogisticSelectivityInterface::slope)
-    .method("get_id", &LogisticSelectivityInterface::get_id)
-    .method("evaluate", &LogisticSelectivityInterface::evaluate);
+void register_selectivity(Rcpp::Module& m) {
+  Rcpp::class_<LogisticSelectivityInterface>(
+      "LogisticSelectivity",
+      "See "
+      "https://noaa-fims.github.io/FIMS/doxygen/"
+      "classLogisticSelectivityInterface.html.")
+      .constructor()
+      .field("inflection_point",
+             &LogisticSelectivityInterface::inflection_point)
+      .field("slope", &LogisticSelectivityInterface::slope)
+      .method("get_id", &LogisticSelectivityInterface::get_id)
+      .method("evaluate", &LogisticSelectivityInterface::evaluate);
+
+  // The other selectivity classes are registered the same way.
+}
 ```
 
 **Key points**
@@ -524,6 +533,31 @@ Rcpp::class_<LogisticSelectivityInterface>(
   the interface class.
 - **Fields and methods**: these are the parts of the interface that
   become visible in R.
+
+If you are adding a new category, create `src/rcpp_[category].cpp` with
+its own `register_[category]()` function. Use `src/rcpp_selectivity.cpp`
+as a template. `RCPP_MODULE(fims)` is defined in
+`inst/include/interface/rcpp/fims_modules.hpp`. Declare the new function
+in that file and call it inside `RCPP_MODULE(fims)`.
+
+**File**: `inst/include/interface/rcpp/fims_modules.hpp`
+
+``` cpp
+/**
+ * \brief Register the selectivity module.
+ * \param m The Rcpp module to register functions in.
+ */
+void register_selectivity(Rcpp::Module &m);
+
+// ...
+
+RcppExport RCPP_MODULE(fims) {
+  Rcpp::Module m("fims");
+  // ...
+  register_selectivity(m);
+  // ...
+}
+```
 
 #### 3.2 Update `R/FIMS-package.R`
 
@@ -733,7 +767,10 @@ the new implementation through the umbrella header
 `inst/include/interface/rcpp/rcpp_objects/rcpp_[category].hpp` for the
 Rcpp interface and TMB registration
 
-`src/fims_modules.hpp` to expose the class to R
+`src/rcpp_[category].cpp` to expose the class to R
+
+`inst/include/interface/rcpp/fims_modules.hpp` to declare and call
+`register_[category]()` if you are adding a new category
 
 `R/FIMS-package.R` to export the class
 
@@ -817,11 +854,13 @@ info->variable_map[this->param.id_m] = &(module_obj)->param;
 
 #### “undefined symbol” errors when loading the package
 
-**Cause**: the interface was not fully exposed in `src/fims_modules.hpp`
-or the corresponding header was not included.
+**Cause**: the interface was not fully exposed in
+`src/rcpp_[category].cpp` or the corresponding header was not included.
 
 **Solution**: verify the `Rcpp::class_<...>()` entry, the header
-include, and the matching export in `R/FIMS-package.R`.
+include, and the matching export in `R/FIMS-package.R`. For a new
+category, also verify the `register_[category]()` declaration and call
+in `inst/include/interface/rcpp/fims_modules.hpp`.
 
 #### Parameters are not being estimated
 
@@ -845,7 +884,7 @@ Rcpp interface classes.
 `initialize_module()` class lookup are out of sync.
 
 **Solution**: confirm that `paste0(module_type, module_name)` resolves
-to the class you exported in `src/fims_modules.hpp`.
+to the class you registered in `src/rcpp_[category].cpp`.
 
 ### Getting help
 
@@ -896,7 +935,9 @@ Adding a new module usually means coordinating updates across:
 1.  **C++ functors** in `inst/include/`
 2.  **Rcpp interface and TMB registration** in
     `inst/include/interface/rcpp/rcpp_objects/`
-3.  **R exposure** in `src/fims_modules.hpp` and `R/FIMS-package.R`
+3.  **R exposure** in `src/rcpp_[category].cpp` and `R/FIMS-package.R`,
+    plus `inst/include/interface/rcpp/fims_modules.hpp` for a new
+    category
 4.  **R parameter and initialization workflow** in
     `R/setup_default_parameters.R` and `R/initialize_modules.R`
 5.  **Tests and documentation** that explain and validate the new
