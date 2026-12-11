@@ -532,6 +532,25 @@ test_that("`FIMSFrame()` returns correct error messages", {
     regexp = "more than one unit:\\s+\"fleet1 catch\""
   )
 
+  #' @description Test that `FIMSFrame()` returns an error when a catch row is repeated for a fleet and timing.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::filter(data_big, type == "catch", timing == 3)
+    )),
+    regexp = "than 1 row:\\s+\"catch fleet1 3\"\\."
+  )
+
+  #' @description Test that `FIMSFrame()` names each repeated timing when a fleet has 2 index rows with different values for the same timing.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::filter(data_big, type == "index", timing %in% c(3, 4)) |>
+        dplyr::mutate(observed = observed / 2)
+    )),
+    regexp = "than 1 row:\\s+\"index survey1 3\"\\s+and\\s+\"index survey1 4\"\\."
+  )
+
   #' @description Test that `FIMSFrame()` returns an error for a composition unit other than "number" or "proportion", rather than reading it as a proportion.
   expect_error(
     FIMSFrame(dplyr::mutate(

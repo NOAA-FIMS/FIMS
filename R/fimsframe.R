@@ -1687,6 +1687,31 @@ validate_catch_and_index_units <- function(data) {
   invisible(TRUE)
 }
 
+# model_catch() and model_index() return every row for a fleet, so a repeated
+# timing gives a fleet more observations than model years.
+validate_catch_and_index_duplicates <- function(data) {
+  duplicated_rows <- data |>
+    dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
+    dplyr::count(.data[["type"]], .data[["fleet"]], .data[["timing"]]) |>
+    dplyr::filter(.data[["n"]] > 1)
+  if (NROW(duplicated_rows) > 0) {
+    duplicated_labels <- paste(
+      duplicated_rows[["type"]],
+      duplicated_rows[["fleet"]],
+      duplicated_rows[["timing"]]
+    )
+    cli::cli_abort(c(
+      "x" = "The following {.var type}, {.var fleet}, and {.var timing}
+      combinations have more than 1 row: {.val {duplicated_labels}}.",
+      "i" = "Each fleet can have only 1 catch row and 1 index row for each
+      {.var timing}.",
+      "i" = "Use {.code dplyr::filter(dplyr::count(data, type, fleet, timing),
+      type %in% c('catch', 'index'), n > 1)} to find the rows."
+    ))
+  }
+  invisible(TRUE)
+}
+
 # Population weight at age comes from fleet = NA rows. Without them, the rows
 # for 1 fleet are used so data with weights under a fleet still run.
 population_weight_at_age_rows <- function(weight_data) {
@@ -2201,6 +2226,7 @@ FIMSFrame <- function(data) {
 
   validate_fleets_have_observations(data)
   validate_catch_and_index_units(data)
+  validate_catch_and_index_duplicates(data)
   validate_uncertainty(data)
   validate_lognormal_observations(data)
 
