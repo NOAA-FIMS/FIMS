@@ -1213,26 +1213,6 @@ validate_age_to_length_conversion <- function(data, ages, years,
       zero_messages
     ))
   }
-  # A length that no age can reach has an expected composition of 0, which
-  # makes the length-composition likelihood undefined.
-  zero_lengths <- data |>
-    dplyr::summarize(
-      total = sum(.data[["observed"]]),
-      .by = c("fleet", "timing", "length")
-    ) |>
-    dplyr::filter(.data[["total"]] == 0)
-  if (NROW(zero_lengths) > 0) {
-    zero_messages <- glue::glue(
-      "Length {zero_lengths[['length']]}",
-      "{table_label(zero_lengths[['fleet']], zero_lengths[['timing']])}",
-      " is all 0."
-    )
-    names(zero_messages) <- rep("*", length(zero_messages))
-    cli::cli_abort(c(
-      "{.var age_to_length_conversion} values cannot all be 0 for a length.",
-      zero_messages
-    ))
-  }
   # Counts (unit = "number") are rescaled without a warning. Any other unit is
   # read as proportions, which may be an input error if they do not sum to 1.
   # The 1e-3 tolerance matches composition data.
@@ -1279,6 +1259,62 @@ validate_age_to_length_conversion <- function(data, ages, years,
         fleets that use it."
       ))
     }
+
+    # A length bin that every age has 0 in gives an expected length
+    # composition of 0, which the model cannot fit to a value above 0. Lengths
+    # outside the fleet's bins are added to the first and last bins first, as
+    # when the model is built. A bin with no length compositions above 0 is
+    # allowed.
+    zero_bins <- resolve_age_to_length_conversion(all_data, years, fleet) |>
+      dplyr::mutate(
+        length = pmin(pmax(.data[["length"]], min(bins)), max(bins))
+      ) |>
+      dplyr::filter(.data[["length"]] %in% bins) |>
+      dplyr::summarize(
+        total = sum(.data[["value"]]),
+        .by = c("timing", "length")
+      ) |>
+      dplyr::filter(.data[["total"]] == 0)
+    if (NROW(zero_bins) == 0) {
+      next
+    }
+    is_positive_comp <- all_data[["type"]] == "length_comp" &
+      all_data[["fleet"]] %in% fleet &
+      !is.na(all_data[["observed"]]) &
+      all_data[["observed"]] > 0
+    # A table with timing NA is used in every year.
+    fitted_zero_bins <- all_data[is_positive_comp, ] |>
+      dplyr::distinct(year = .data[["timing"]], .data[["length"]]) |>
+      dplyr::inner_join(
+        zero_bins,
+        by = "length",
+        relationship = "many-to-many"
+      ) |>
+      dplyr::filter(
+        is.na(.data[["timing"]]) | .data[["timing"]] == .data[["year"]]
+      )
+    if (NROW(fitted_zero_bins) == 0) {
+      next
+    }
+    fitted_zero_bins <- fitted_zero_bins |>
+      dplyr::summarize(
+        n_years = dplyr::n_distinct(.data[["year"]]),
+        first_year = min(.data[["year"]]),
+        .by = "length"
+      )
+    zero_messages <- glue::glue(
+      "Length {fitted_zero_bins[['length']]} is all 0, and fleet ",
+      "\"{fleet}\" has length compositions above 0 there in ",
+      "{fitted_zero_bins[['n_years']]} year(s), starting in year ",
+      "{fitted_zero_bins[['first_year']]}."
+    )
+    names(zero_messages) <- rep("*", length(zero_messages))
+    cli::cli_abort(c(
+      "{.var age_to_length_conversion} values cannot all be 0 for a length
+      bin with length compositions above 0.",
+      zero_messages,
+      "i" = "Give at least 1 age a value above 0 in each of these bins."
+    ))
   }
   invisible(TRUE)
 }
