@@ -155,6 +155,18 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
   uses_age <- "age" %in% variables
+  # Axes of the partition are variables too, beside year and age.
+  categories <- category_table(parameters)
+  used_axes <- intersect(variables, names(categories))
+  if (length(used_axes) > 0 && !is.null(random_term)) {
+    cli::cli_abort(c(
+      "x" = "The formula for {.val {target}} has axes ({.val {used_axes}})
+      and a random term.",
+      "i" = "A random effect shared across levels needs a design matrix,
+      which is a later stage. Use axes in a fixed term only, such as
+      {.code {target} ~ {used_axes[1]}}."
+    ))
+  }
   # A formula in age only (e.g., age blocks on log_init_naa) keeps the rows
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
@@ -168,8 +180,12 @@ check_process <- function(parameters, formula, module_name, fleet,
     }
     rows <- expand_by_year(old_rows, all_years(parameters), keep_age = uses_age)
   }
+  if (length(used_axes) > 0) {
+    rows <- expand_by_axes(rows, categories, used_axes, target)
+  }
   group <- evaluate_fixed_term(
-    formula_terms[["fixed"]], rows, environment(formula)
+    formula_terms[["fixed"]], rows, environment(formula), used_axes,
+    categories
   )
   if (!uses_age && all(!is.na(rows[["age"]])) && length(unique(group)) > 1) {
     cli::cli_inform(c(
@@ -640,16 +656,57 @@ expand_by_year <- function(rows, years, keep_age) {
     dplyr::arrange(.data[["timing"]], .data[["age"]])
 }
 
+#' 1 row per level of each axis a formula uses, keeping values
+#'
+#' Only combinations of levels that are categories of the partition get rows.
+#' @noRd
+expand_by_axes <- function(rows, categories, axes, target) {
+  if (any(!is.na(as.matrix(rows[axes])))) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} already has rows by {.val {axes}}.",
+      "i" = "A formula with an axis writes the rows by level itself. Start
+      from rows with {.code NA} on the axis."
+    ))
+  }
+  levels <- dplyr::distinct(categories[axes])
+  expanded <- tidyr::expand_grid(
+    row = seq_len(nrow(rows)), level = seq_len(nrow(levels))
+  )
+  dplyr::slice(dplyr::select(rows, -dplyr::all_of(axes)), expanded[["row"]]) |>
+    dplyr::bind_cols(dplyr::slice(levels, expanded[["level"]]))
+}
+
 #' Evaluate the fixed term on each row: a group number per row
 #' @noRd
-evaluate_fixed_term <- function(fixed, rows, formula_environment) {
+evaluate_fixed_term <- function(fixed, rows, formula_environment,
+                                axes = character(0),
+                                categories = tibble::tibble(.rows = 1)) {
   if (identical(fixed, 1)) {
     return(rep(1L, nrow(rows)))
   }
-  # `year` and `age` come from the rows. Other names, such as a vector of
-  # breaks, come from where the formula was written.
+  # A level that is not in the partition would match no row, so the formula
+  # would give the same value to every level with no error.
+  if (length(axes) > 0) {
+    levels <- unlist(lapply(categories[axes], unique))
+    unknown <- setdiff(formula_text_constants(fixed), levels)
+    if (length(unknown) > 0) {
+      cli::cli_abort(c(
+        "x" = "The formula names {.val {unknown}}, which {?is not a level/are
+        not levels} of {.val {axes}}.",
+        "i" = "The levels are {.val {levels}}."
+      ))
+    }
+  }
+  # `year`, `age` and the axes come from the rows. Axes are factors with
+  # their levels in partition order, so `factor(year):area` is their
+  # interaction. Other names, such as a vector of breaks, come from where the
+  # formula was written.
+  axis_values <- lapply(stats::setNames(axes, axes), function(axis) {
+    factor(rows[[axis]], levels = unique(categories[[axis]]))
+  })
   groups <- eval(
-    fixed, list(year = rows[["timing"]], age = rows[["age"]]),
+    fixed,
+    c(list(year = rows[["timing"]], age = rows[["age"]]), axis_values),
     formula_environment
   )
   if (anyNA(groups)) {
@@ -669,6 +726,18 @@ evaluate_fixed_term <- function(fixed, rows, formula_environment) {
     ))
   }
   as.integer(droplevels(as.factor(groups)))
+}
+
+#' The text constants in a formula term, such as "male" in `sex == "male"`
+#' @noRd
+formula_text_constants <- function(term) {
+  if (is.character(term)) {
+    return(term)
+  }
+  if (!is.call(term)) {
+    return(character(0))
+  }
+  unlist(lapply(as.list(term)[-1], formula_text_constants))
 }
 
 #' map_group from group numbers: NA when every row has its own value

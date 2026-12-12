@@ -768,11 +768,20 @@ methods::setValidity(
       ))
     }
 
-    # Ensure composition data sum to 1.0 per group if units are proportions
+    # Ensure composition data sum to 1.0 per group if units are proportions.
+    # A composition is the rows that share fleet, timing and every column FIMS
+    # does not read itself, such as an axis of a partition (R/partition.R),
+    # so a female and a male composition each sum to 1.
+    composition_columns <- c(
+      "fleet", "timing", setdiff(names(object@data), data_columns)
+    )
     for (present_type in grep("_comp", present_types, value = TRUE)) {
       test <- object@data |>
         dplyr::filter(.data$type == present_type, .data$observed != -999) |>
-        dplyr::group_by(.data$fleet, .data$timing, .drop = FALSE) |>
+        dplyr::group_by(
+          dplyr::across(dplyr::all_of(composition_columns)),
+          .drop = FALSE
+        ) |>
         dplyr::group_map(.keep = TRUE, \(.x, .y) {
           validate_composition_data(.x)
         })
@@ -2213,7 +2222,8 @@ FIMSFrame <- function(data) {
   data_to_use_4_timing <- dplyr::filter(
     data,
     !.data$type %in% c(
-      "age_to_length_conversion", "weight_at_age", "ageing_error"
+      "age_to_length_conversion", "weight_at_age", "ageing_error",
+      "fecundity_at_age"
     )
   ) |>
     dplyr::pull(.data$timing)

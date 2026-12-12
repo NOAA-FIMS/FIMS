@@ -26,12 +26,17 @@
 #' `map_group` numbers are per parameter, so the same number in 2 parameters
 #' does not share a value between them.
 #'
+#' With axes, a parameter whose rows differ by axis level is 1 vector in row
+#' order, sorted by `axis_key` (the row's levels), then timing and age. The
+#' model reads each category's values by position (parameter_sets()).
+#'
 #' @param parameters The parameter tibble.
+#' @param axes The axes of the partition, character(0) with none.
 #' @return A list with `parameters`, `map`, `random`, `splits` and
 #'   `parameter_table` (the tibble with the RTMB name and map level of each
 #'   row).
 #' @noRd
-initialize_parameters <- function(parameters) {
+initialize_parameters <- function(parameters, axes = character(0)) {
   # Parameter names are split on "." to group them by module and fleet.
   dotted_fleets <- unique(stats::na.omit(
     parameters[["fleet"]][grepl(".", parameters[["fleet"]], fixed = TRUE)]
@@ -61,6 +66,7 @@ initialize_parameters <- function(parameters) {
     growth_to_working_scale() |>
     add_process_columns()
   parameter_table[["flat_label"]] <- flat_label(parameter_table)
+  parameter_table[["axis_key"]] <- axis_key(parameter_table, axes)
   parameter_table <- parameter_table |>
     dplyr::mutate(
       name = dplyr::if_else(
@@ -77,7 +83,7 @@ initialize_parameters <- function(parameters) {
   parameter_table <- parameter_table |>
     dplyr::arrange(
       factor(.data[["name"]], levels = unique(.data[["name"]])),
-      .data[["timing"]], .data[["age"]]
+      .data[["axis_key"]], .data[["timing"]], .data[["age"]]
     )
 
   model_parameters <- list()
@@ -200,10 +206,28 @@ add_process_columns <- function(parameters) {
   parameters
 }
 
+#' Each row's levels on the axes as 1 text key, NA with no axes
+#'
+#' Rows with the same key are the values of 1 set of categories.
+#' @noRd
+axis_key <- function(parameters, axes) {
+  if (length(axes) == 0) {
+    return(rep(NA_character_, nrow(parameters)))
+  }
+  do.call(paste, c(
+    lapply(axes, function(axis) paste0(axis, "=", parameters[[axis]])),
+    sep = "|"
+  ))
+}
+
 #' A parameter's value in its model shape (see initialize_parameters())
 #' @noRd
 shape_parameter <- function(rows) {
   value <- rows[["value"]]
+  # Values that differ by axis level stay 1 vector in row order.
+  if (dplyr::n_distinct(rows[["axis_key"]]) > 1) {
+    return(value)
+  }
   has_timing <- all(!is.na(rows[["timing"]]))
   has_age <- all(!is.na(rows[["age"]]))
   if (!has_timing) {
@@ -286,7 +310,9 @@ check_finite_values <- function(parameter_table) {
 #' @noRd
 check_unique_rows <- function(parameter_table) {
   repeated <- parameter_table |>
-    dplyr::count(.data[["name"]], .data[["timing"]], .data[["age"]]) |>
+    dplyr::count(
+      .data[["name"]], .data[["axis_key"]], .data[["timing"]], .data[["age"]]
+    ) |>
     dplyr::filter(.data[["n"]] > 1) |>
     dplyr::pull(.data[["name"]]) |>
     unique()
