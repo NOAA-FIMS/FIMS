@@ -1,0 +1,482 @@
+# The schedule: the order of events within each year
+#
+# The build makes 1 list of events per model year before the model is
+# recorded, and get_schedule() prints it. Each event sets rates, changes
+# numbers or observes them, at a fraction of the year, and names its function
+# in `event_functions` (R/events.R). step_year() (R/step_year.R) runs a
+# year's events in order. Between events, numbers decline by exp(-Z dt).
+#
+# Ageing and recruitment happen at the year boundary. The code runs them as
+# the last events of the year before, and get_schedule() prints them at
+# fraction 0, the start of the year they begin.
+
+# Ties at 1 fraction follow this order of process phases, never the order
+# the user wrote things in. At the year boundary: ageing, transitions, then
+# recruitment, so new recruits do not move in their first year. Within the
+# year: rates, then observations. Change this 1 line to change the rule.
+event_phase_order <- c("ageing", "transition", "recruitment", "rates", "observe")
+
+# Parameter rows the schedule reads when the model is built, by label, with
+# their module. They place events in the year, so they are inputs, not
+# parameters: the build reads them and leaves them out of the RTMB
+# parameters.
+# - spawning_fraction: the fraction of the year at which spawning output is
+#   read, 1 value or 1 per year. 0 when not given, as in the catch-at-age
+#   model.
+# - recruitment_lag: the years from spawning to the recruitment it gives. 1
+#   when not given, as in the catch-at-age model.
+schedule_inputs <- c(
+  spawning_fraction = "Population", recruitment_lag = "Recruitment"
+)
+
+#' Read the schedule inputs from the parameter tibble
+#'
+#' @param parameters The parameter tibble.
+#' @param years The model years.
+#' @return A list with `spawning_fraction` (1 value per model year),
+#'   `recruitment_lag` and the `parameters` without the input rows.
+#' @noRd
+read_schedule_inputs <- function(parameters, years) {
+  is_input <- parameters[["label"]] %in% names(schedule_inputs) &
+    parameters[["module_name"]] %in% schedule_inputs[parameters[["label"]]]
+  inputs <- parameters[is_input, ]
+  if (any(inputs[["estimation_type"]] %in% c("fixed_effects", "random_effects"))) {
+    cli::cli_abort(c(
+      "x" = "{.val {unique(inputs[['label']])}} {?is/are} estimated.",
+      "i" = "Schedule inputs place events in the year when the model is
+      built, so they are constant."
+    ))
+  }
+  axes_used <- setdiff(names(inputs), partition_reserved_names)
+  if (any(!is.na(as.matrix(inputs[axes_used])))) {
+    cli::cli_abort(c(
+      "x" = "Schedule inputs have axis levels.",
+      "i" = "Spawning and recruitment are read for the whole population, so
+      their rows have {.code NA} on every axis."
+    ))
+  }
+  fraction_rows <- dplyr::filter(inputs, .data[["label"]] == "spawning_fraction")
+  spawning_fraction <- rep(0, length(years))
+  if (nrow(fraction_rows) == 1 && is.na(fraction_rows[["timing"]])) {
+    spawning_fraction[] <- fraction_rows[["value"]]
+  } else if (nrow(fraction_rows) > 0) {
+    if (!setequal(fraction_rows[["timing"]], years) ||
+      anyDuplicated(fraction_rows[["timing"]]) > 0) {
+      cli::cli_abort(c(
+        "x" = "{.val spawning_fraction} has rows for the years
+        {.val {fraction_rows[['timing']]}}.",
+        "i" = "Give 1 row with a {.var timing} of {.code NA}, or 1 row for
+        each model year."
+      ))
+    }
+    spawning_fraction <- fraction_rows[["value"]][match(years, fraction_rows[["timing"]])]
+  }
+  if (any(spawning_fraction < 0 | spawning_fraction >= 1)) {
+    cli::cli_abort(c(
+      "x" = "{.val spawning_fraction} has values outside 0 to 1:
+      {.val {unique(spawning_fraction)}}.",
+      "i" = "It is a fraction of the year, from 0 up to but not including
+      1."
+    ))
+  }
+  lag_rows <- dplyr::filter(inputs, .data[["label"]] == "recruitment_lag")
+  recruitment_lag <- 1L
+  if (nrow(lag_rows) > 0) {
+    if (nrow(lag_rows) > 1 || lag_rows[["value"]] < 0 ||
+      lag_rows[["value"]] != round(lag_rows[["value"]])) {
+      cli::cli_abort(c(
+        "x" = "{.val recruitment_lag} is {.val {lag_rows[['value']]}}.",
+        "i" = "Give 1 row with a whole number of years, 0 or more."
+      ))
+    }
+    recruitment_lag <- as.integer(lag_rows[["value"]])
+  }
+  list(
+    spawning_fraction = spawning_fraction,
+    recruitment_lag = recruitment_lag,
+    parameters = parameters[!is_input, ]
+  )
+}
+
+#' 1 event of the schedule
+#'
+#' @param fraction The fraction of the year, 0 to 1.
+#' @param kind "rates", "change" or "observe".
+#' @param name The name shown by get_schedule().
+#' @param run The name of its function in `event_functions`.
+#' @param phase Its phase in `event_phase_order`, for ties.
+#' @param categories The rows of the category table it acts on.
+#' @param needs,makes The names it reads and makes, for the check pass. A
+#'   name made in 1 year ends in the year, in brackets.
+#' @param fleet The fleet of a survey or catch event.
+#' @param boundary TRUE for an event at the year boundary.
+#' @noRd
+schedule_event <- function(fraction, kind, name, run, phase, categories,
+                           needs = character(0), makes = character(0),
+                           fleet = NA_character_, boundary = FALSE) {
+  list(
+    fraction = fraction, order = NA_integer_, kind = kind, name = name,
+    run = run, phase = phase, categories = categories, needs = needs,
+    makes = makes, fleet = fleet, boundary = boundary
+  )
+}
+
+#' Sort a year's events and number them
+#'
+#' By fraction, then events at the year boundary last, then phase
+#' (`event_phase_order`), then the order the build made them in, which does
+#' not depend on the order of rows the user wrote.
+#' @noRd
+sort_events <- function(events) {
+  fraction <- vapply(events, `[[`, numeric(1), "fraction")
+  boundary <- vapply(events, `[[`, logical(1), "boundary")
+  phase <- match(vapply(events, `[[`, character(1), "phase"), event_phase_order)
+  events <- events[order(fraction, boundary, phase, seq_along(events))]
+  for (i in seq_along(events)) {
+    events[[i]][["order"]] <- i
+  }
+  events
+}
+
+#' The name a survey read or a fleet's catch makes in 1 year
+#' @noRd
+survey_read_name <- function(fleet, fraction, year) {
+  paste0("survey:", fleet, "@", fraction, "[", year, "]")
+}
+#' @rdname survey_read_name
+#' @noRd
+catch_name <- function(fleet, year) {
+  paste0("catch:", fleet, "[", year, "]")
+}
+
+#' The survey reads of each fleet: 1 per fraction its data need
+#'
+#' Every fleet has a read at its index's fraction (0 when it has none), as
+#' the catch-at-age model predicts an index for every fleet, and 1 at the
+#' fraction of each of its other survey data.
+#'
+#' @param components The data components (observation_components()).
+#' @param fleet_names The fleets of the model.
+#' @return A tibble with 1 row per read: `fleet`, `fraction` and whether it
+#'   is the fleet's `primary` read, which its reported index uses.
+#' @noRd
+survey_reads <- function(components, fleet_names) {
+  reads <- purrr::map(fleet_names, function(fleet) {
+    fleet_components <- Filter(function(component) {
+      component[["fleet"]] == fleet && component[["source"]] == "survey"
+    }, components)
+    fractions <- vapply(fleet_components, `[[`, numeric(1), "fraction")
+    types <- vapply(fleet_components, `[[`, character(1), "data_type")
+    primary <- c(fractions[types == "index"], fractions, 0)[1]
+    tibble::tibble(
+      fleet = fleet,
+      fraction = unique(c(primary, fractions)),
+      primary = c(TRUE, rep(FALSE, length(unique(c(primary, fractions))) - 1))
+    )
+  })
+  dplyr::bind_rows(reads)
+}
+
+#' The categories each fleet fishes
+#'
+#' A fleet fishes every category whose Fmort_multiplier is not fixed at 0.
+#' Pairs fixed at 0 are left out of the model, so no catch is computed for
+#' them on the tape or in the report. With no Fmort_multiplier rows, which a
+#' model with no axes allows, a fleet fishes every category.
+#'
+#' @param parameters The parameter tibble.
+#' @param categories The category table.
+#' @param fleet_names The fleets of the model.
+#' @return A named list of category rows by fleet.
+#' @noRd
+fleet_reach <- function(parameters, categories, fleet_names) {
+  all_categories <- seq_len(nrow(categories))
+  lapply(stats::setNames(fleet_names, fleet_names), function(fleet) {
+    rows <- dplyr::filter(
+      parameters,
+      .data[["fleet"]] %in% .env[["fleet"]],
+      .data[["label"]] == "Fmort_multiplier"
+    )
+    if (nrow(rows) == 0) {
+      return(all_categories)
+    }
+    is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
+    covered <- row_coverage(rows, categories)
+    fished <- unique(unlist(covered[!is_zero]))
+    sort(intersect(all_categories, fished))
+  })
+}
+
+#' The categories recruits enter: those with a share not fixed at 0
+#' @noRd
+recruitment_categories <- function(parameters, categories) {
+  rows <- dplyr::filter(parameters, .data[["label"]] == "recruitment_proportion")
+  if (nrow(rows) == 0) {
+    return(seq_len(nrow(categories)))
+  }
+  is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
+  sort(unique(unlist(row_coverage(rows, categories)[!is_zero])))
+}
+
+#' Build the schedule: 1 list of events per model year
+#'
+#' @param n_years The number of model years.
+#' @param inputs The output of read_schedule_inputs().
+#' @param components The data components.
+#' @param fleet_names The fleets of the model.
+#' @param reach The categories each fleet fishes (fleet_reach()).
+#' @param recruits_enter The categories recruits enter.
+#' @param n_categories The number of categories.
+#' @return A list with 1 sorted list of events per model year.
+#' @noRd
+build_schedule <- function(n_years, inputs, components, fleet_names, reach,
+                           recruits_enter, n_categories) {
+  all_categories <- seq_len(n_categories)
+  reads <- survey_reads(components, fleet_names)
+  catch_fleets <- unique(unlist(lapply(components, function(component) {
+    if (component[["source"]] == "catch") component[["fleet"]]
+  })))
+  lag <- inputs[["recruitment_lag"]]
+  lapply(seq_len(n_years), function(year) {
+    events <- list(
+      schedule_event(0, "rates", "mortality", "mortality", "rates",
+        all_categories,
+        needs = c("M", "F", "numbers"), makes = paste0("rates[", year, "]")
+      ),
+      schedule_event(inputs[["spawning_fraction"]][year], "observe",
+        "spawning_output", "spawning_output", "observe", all_categories,
+        needs = c("numbers", paste0("rates[", year, "]")),
+        makes = paste0("spawning_output[", year, "]")
+      )
+    )
+    for (read in seq_len(nrow(reads))) {
+      fleet <- reads[["fleet"]][read]
+      events[[length(events) + 1]] <- schedule_event(
+        reads[["fraction"]][read], "observe", fleet, "survey", "observe",
+        all_categories,
+        needs = c("numbers", paste0("rates[", year, "]")),
+        makes = survey_read_name(fleet, reads[["fraction"]][read], year),
+        fleet = fleet
+      )
+    }
+    for (fleet in catch_fleets) {
+      events[[length(events) + 1]] <- schedule_event(
+        1, "observe", fleet, "catch", "observe",
+        reach[[fleet]],
+        needs = paste0("rates[", year, "]"), makes = catch_name(fleet, year),
+        fleet = fleet
+      )
+    }
+    events <- c(events, list(
+      schedule_event(1, "change", "ageing", "ageing", "ageing",
+        all_categories,
+        needs = "numbers", makes = "numbers", boundary = TRUE
+      ),
+      schedule_event(1, "change",
+        paste0("recruitment (spawning y - ", lag, ")"),
+        "recruitment", "recruitment", recruits_enter,
+        needs = paste0("spawning_output[", year + 1 - lag, "]"),
+        makes = "numbers", boundary = TRUE
+      )
+    ))
+    sort_events(events)
+  })
+}
+
+#' The check pass: every input comes from a module or an earlier event
+#'
+#' Walks the schedule year by year in order. It confirms that each event's
+#' inputs exist when it runs, and that each data component's expected
+#' values have the event they read in every year. It checks an order and
+#' does not choose one.
+#'
+#' @param schedule The output of build_schedule().
+#' @param components The data components.
+#' @return TRUE, invisibly, or an error listing every missing input.
+#' @noRd
+check_schedule <- function(schedule, components) {
+  made <- c("M", "F", "numbers")
+  problems <- character(0)
+  for (year in seq_along(schedule)) {
+    for (event in schedule[[year]]) {
+      missing <- setdiff(event[["needs"]], made)
+      if (length(missing) > 0) {
+        problems <- c(problems, cli::format_inline(
+          "{.val {event[['name']]}} at fraction {event[['fraction']]} of year
+          {year} needs {.val {missing}}, which no module or earlier event
+          makes."
+        ))
+      }
+      made <- union(made, event[["makes"]])
+    }
+  }
+  for (component in components) {
+    needs <- vapply(seq_along(schedule), function(year) {
+      if (component[["source"]] == "catch") {
+        catch_name(component[["fleet"]], year)
+      } else {
+        survey_read_name(component[["fleet"]], component[["fraction"]], year)
+      }
+    }, character(1))
+    missing <- setdiff(needs, made)
+    if (length(missing) > 0) {
+      problems <- c(problems, cli::format_inline(
+        "The data set {.val {component[['name']]}} has no event to read its
+        expected values from: {.val {missing[1]}}."
+      ))
+    }
+  }
+  if (length(problems) > 0) {
+    cli::cli_abort(c(
+      stats::setNames(problems, rep("x", length(problems))),
+      "i" = "Spawning output with a lag of 0 must come before the
+      recruitment that reads it, and a lag longer than 1 year reads spawning
+      before the first model year, which this version does not have.",
+      "i" = "Print the schedule with {.fn get_schedule}."
+    ))
+  }
+  invisible(TRUE)
+}
+
+# Printing --------------------------------------------------------------------
+
+#' Print the categories and the order of events within the year
+#'
+#' Ageing and recruitment at the year boundary are printed at fraction 0, at
+#' the start of the year they begin. The code runs them as the last events
+#' of the year before. Years with the same schedule are printed once.
+#'
+#' @param x A parameter tibble, with `data`, or the output of
+#'   [initialize_fims()].
+#' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, when `x`
+#'   is a parameter tibble.
+#' @return The schedule as a tibble with 1 row per event and year, invisibly.
+#' @keywords fit_fims
+#' @export
+#' @examples
+#' \dontrun{
+#' data <- FIMSFrame(data_big)
+#' parameters <- setup_default_parameters(data)
+#' get_schedule(parameters, data)
+#' }
+get_schedule <- function(x, data = NULL) {
+  build <- if (tibble::is_tibble(x)) {
+    if (!methods::is(data, "FIMSFrame")) {
+      data <- FIMSFrame(data)
+    }
+    schedule_build(dplyr::ungroup(x), data)
+  } else {
+    x[["model_data"]][["schedule_build"]]
+  }
+  if (is.null(build)) {
+    cli::cli_abort(c(
+      "x" = "{.arg x} has no schedule.",
+      "i" = "Give the parameter tibble and the data, or the output of
+      {.fn initialize_fims} for a model built with the schedule."
+    ))
+  }
+  categories <- build[["categories"]]
+  table <- schedule_table(build[["schedule"]], categories, build[["years"]])
+  cat("Categories\n")
+  category_print <- if (ncol(categories) == 0) {
+    data.frame(row = 1, "(no axes)" = "all", check.names = FALSE)
+  } else {
+    data.frame(row = seq_len(nrow(categories)), categories, check.names = FALSE)
+  }
+  print(category_print, row.names = FALSE)
+  # Years with the same events are printed once, with their years.
+  by_year <- split(table[setdiff(names(table), "year")], table[["year"]])
+  signatures <- vapply(by_year, function(rows) {
+    paste(do.call(paste, rows), collapse = "\n")
+  }, character(1))
+  for (signature in unique(signatures)) {
+    years <- as.integer(names(signatures)[signatures == signature])
+    cat("Schedule, years ", year_ranges(years), "\n", sep = "")
+    print(as.data.frame(by_year[[which(signatures == signature)[1]]]),
+      row.names = FALSE
+    )
+  }
+  invisible(table)
+}
+
+#' The schedule as a table, with the year boundary at fraction 0
+#' @noRd
+schedule_table <- function(schedule, categories, years) {
+  labels <- category_labels(categories)
+  rows <- lapply(seq_along(schedule), function(year) {
+    events <- schedule[[year]]
+    boundary <- vapply(events, `[[`, logical(1), "boundary")
+    # The boundary events of the year before start this year. The first
+    # year starts from the initial numbers, so it has none.
+    shown <- c(
+      if (year > 1) schedule[[year - 1]][vapply(schedule[[year - 1]], `[[`, logical(1), "boundary")],
+      events[!boundary]
+    )
+    tibble::tibble(
+      year = years[year],
+      order = seq_along(shown),
+      fraction = vapply(shown, function(event) {
+        if (event[["boundary"]]) 0 else event[["fraction"]]
+      }, numeric(1)),
+      kind = vapply(shown, `[[`, character(1), "kind"),
+      name = vapply(shown, `[[`, character(1), "name"),
+      categories = vapply(shown, function(event) {
+        if (length(event[["categories"]]) == length(labels)) {
+          "all"
+        } else {
+          paste(labels[event[["categories"]]], collapse = ", ")
+        }
+      }, character(1)),
+      run = vapply(shown, `[[`, character(1), "run")
+    )
+  })
+  dplyr::bind_rows(rows)
+}
+
+#' Years as ranges, such as "2-29, 31"
+#' @noRd
+year_ranges <- function(years) {
+  breaks <- c(0, which(diff(years) != 1), length(years))
+  ranges <- vapply(seq_len(length(breaks) - 1), function(i) {
+    first <- years[breaks[i] + 1]
+    last <- years[breaks[i + 1]]
+    if (first == last) as.character(first) else paste0(first, "-", last)
+  }, character(1))
+  paste(ranges, collapse = ", ")
+}
+
+#' The partition, data components and schedule of a model
+#'
+#' The part of the build that get_schedule() prints, also used by
+#' initialize_fims() for the schedule core.
+#'
+#' @param parameters The parameter tibble.
+#' @param data A FIMSFrame.
+#' @return A list with the `categories`, `axes`, `years`, schedule `inputs`,
+#'   data `components`, `reach` by fleet, the categories recruits enter, the
+#'   `schedule`, and the `parameters` without Partition and schedule-input
+#'   rows.
+#' @noRd
+schedule_build <- function(parameters, data) {
+  years <- get_start_year(data):get_end_year(data)
+  # Schedule inputs first, as the partition checks expect only parameters.
+  inputs <- read_schedule_inputs(parameters, years)
+  partition <- initialize_partition(inputs[["parameters"]], data)
+  parameters <- partition[["parameters"]]
+  categories <- partition[["categories"]]
+  fleet_names <- as.character(stats::na.omit(unique(parameters[["fleet"]])))
+  components <- observation_components(data, categories, fleet_names)
+  reach <- fleet_reach(parameters, categories, fleet_names)
+  recruits_enter <- recruitment_categories(parameters, categories)
+  schedule <- build_schedule(
+    length(years), inputs, components, fleet_names, reach, recruits_enter,
+    nrow(categories)
+  )
+  check_schedule(schedule, components)
+  list(
+    categories = categories, axes = partition[["axes"]], years = years,
+    inputs = inputs[c("spawning_fraction", "recruitment_lag")],
+    components = components, reach = reach, recruits_enter = recruits_enter,
+    schedule = schedule, parameters = parameters
+  )
+}
