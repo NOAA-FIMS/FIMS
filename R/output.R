@@ -58,7 +58,30 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
       # from a parameter tibble built by hand.
       year = as.integer(.data[["year"]])
     ) |>
-    dplyr::select(dplyr::all_of(estimate_columns))
+    schedule_columns(input[["model_data"]])
+}
+
+#' The columns of the get_estimates() table
+#'
+#' The schedule core adds a `population` column, with 1 population in
+#' stage 1, and 1 column per axis after `fleet`. A row with `NA` on an axis
+#' is summed over its levels.
+#' @noRd
+schedule_columns <- function(estimates, model_data) {
+  if (!utils::hasName(model_data, "schedule")) {
+    return(dplyr::select(estimates, dplyr::all_of(estimate_columns)))
+  }
+  schedule <- model_data[["schedule"]]
+  axes <- names(schedule[["categories"]])
+  estimates[["population"]] <- schedule[["population"]]
+  for (axis in setdiff(axes, names(estimates))) {
+    estimates[[axis]] <- NA_character_
+  }
+  columns <- append(
+    estimate_columns, c("population", axes),
+    after = match("fleet", estimate_columns)
+  )
+  dplyr::select(estimates, dplyr::all_of(columns))
 }
 
 #' 1 row per parameter value, with its estimate, standard error and gradient
@@ -255,7 +278,7 @@ fill_process_columns <- function(estimates, input, values, model) {
 #' @noRd
 derived_quantity_rows <- function(input, report, sdreport, population_names) {
   model_data <- input[["model_data"]]
-  fleets <- names(model_data[["fleets"]])
+  groups <- report_groups(model_data)
   has_se <- length(sdreport) > 0
   # Not derived quantities, or the growth and age-to-length diagnostics,
   # which are in the report but not in the table.
@@ -280,35 +303,103 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
       ))
     }
     is_fleet <- !name %in% population_names
-    groups <- if (is_fleet) fleets else NA_character_
+    quantity_groups <- if (is_fleet) groups[["fleet"]] else groups[["population"]]
     standard_errors <- if (has_se && name %in% names(sdreport[["value"]])) {
       sdreport[["sd"]][names(sdreport[["value"]]) == name]
     }
     n_earlier_values <- 0
-    for (i in seq_along(groups)) {
+    for (i in seq_len(min(length(report[[name]]), nrow(quantity_groups)))) {
       value <- report[[name]][[i]]
       if (length(value) == 0) {
         next
       }
+      group <- quantity_groups[i, ]
       dimensions <- value_dimensions(
-        name, dimension, length(value), model_data, groups[i]
+        name, dimension, length(value), model_data, group[["fleet"]],
+        fleet_data = group_fleet_data(model_data, group)
       )
+      # Only the first group, the pooled values, has standard errors.
       index <- n_earlier_values + seq_along(value)
       n_earlier_values <- n_earlier_values + length(value)
-      rows[[length(rows) + 1]] <- tibble::tibble(
-        module_name = if (is_fleet) "Fleet" else "Population",
-        label = name, fleet = groups[i],
-        year = dimensions[["year"]], age = dimensions[["age"]],
-        length = dimensions[["length"]],
-        # A value that is not finite (for example the log of a catch of 0) is
-        # shown as -999, the code for a missing value.
-        estimated = dplyr::if_else(is.finite(value), value, -999),
-        uncertainty = if (is.null(standard_errors)) NA_real_ else standard_errors[index],
-        estimation_type = "derived_quantity"
+      rows[[length(rows) + 1]] <- dplyr::bind_cols(
+        tibble::tibble(
+          module_name = if (is_fleet) "Fleet" else "Population",
+          label = name, fleet = group[["fleet"]],
+          year = dimensions[["year"]], age = dimensions[["age"]],
+          length = dimensions[["length"]],
+          # A value that is not finite (for example the log of a catch of 0)
+          # is shown as -999, the code for a missing value.
+          estimated = dplyr::if_else(is.finite(value), value, -999),
+          uncertainty = if (is.null(standard_errors) ||
+            max(index) > length(standard_errors)) {
+            NA_real_
+          } else {
+            standard_errors[index]
+          },
+          estimation_type = "derived_quantity",
+          report_group = group[["report_group"]]
+        ),
+        group[setdiff(names(group), c("fleet", "component", "report_group"))]
       )
     }
   }
   dplyr::bind_rows(rows)
+}
+
+#' The groups of the report's population and fleet quantities
+#'
+#' The catch-at-age model has 1 population group and 1 group per fleet. The
+#' schedule core's population quantities are pooled, then by category, and
+#' its fleet quantities are by fleet, then by data component with axis
+#' levels. Each group has its `report_group` id, its `fleet` and its axis
+#' levels (`NA` where summed).
+#' @return A list with the `population` and `fleet` groups, 1 row per
+#'   element of a reported quantity, in order.
+#' @noRd
+report_groups <- function(model_data) {
+  fleets <- names(model_data[["fleets"]])
+  if (!utils::hasName(model_data, "schedule")) {
+    return(list(
+      population = tibble::tibble(
+        fleet = NA_character_, report_group = "population"
+      ),
+      fleet = tibble::tibble(
+        fleet = fleets, component = NA_character_,
+        report_group = paste0("fleet:", fleets)
+      )
+    ))
+  }
+  schedule <- model_data[["schedule"]]
+  categories <- schedule[["categories"]]
+  population <- tibble::tibble(fleet = NA_character_, report_group = "population")
+  if (nrow(categories) > 1) {
+    population <- dplyr::bind_rows(
+      population,
+      dplyr::bind_cols(
+        tibble::tibble(
+          fleet = NA_character_,
+          report_group = paste0("category:", category_labels(categories))
+        ),
+        categories
+      )
+    )
+  }
+  fleet <- schedule[["fleet_groups"]]
+  fleet[["report_group"]] <- dplyr::if_else(
+    is.na(fleet[["component"]]),
+    paste0("fleet:", fleet[["fleet"]]),
+    paste0("component:", fleet[["component"]])
+  )
+  list(population = population, fleet = fleet)
+}
+
+#' The fleet data of a fleet group: its fleet's, or its data component's
+#' @noRd
+group_fleet_data <- function(model_data, group) {
+  if (!utils::hasName(group, "component") || is.na(group[["component"]])) {
+    return(NULL)
+  }
+  model_data[["schedule"]][["components"]][[group[["component"]]]][["fleet_data"]]
 }
 
 #' 1 row per empirical weight at age
@@ -350,18 +441,23 @@ weight_at_age_rows <- function(input) {
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param fleet The fleet, for a quantity by length bin or conditional
 #'   age-at-length.
+#' @param fleet_data The fleet data of a data component, whose conditional
+#'   age-at-length rows are its own, or NULL for the fleet's.
 #' @return A list with `year` (the calendar year), `age` and `length`, with 1
 #'   value per value of the quantity, or NA when it is not by age or by length
 #'   bin.
 #' @noRd
 value_dimensions <- function(name, dimension, n_values, model_data,
-                             fleet = NA) {
+                             fleet = NA, fleet_data = NULL) {
   ages <- model_data[["ages"]]
   # The model data number years from 1, the first model year.
   first_year <- model_data[["start_year"]]
   if (dimension == "conditional_age_at_length") {
-    rows <- model_data[["fleets"]][[fleet]][["conditional_age_at_length"]]
-    length_bins <- model_data[["fleets"]][[fleet]][["length_bins"]]
+    if (is.null(fleet_data)) {
+      fleet_data <- model_data[["fleets"]][[fleet]]
+    }
+    rows <- fleet_data[["conditional_age_at_length"]]
+    length_bins <- fleet_data[["length_bins"]]
     return(list(
       year = rep(first_year + rows[["year"]] - 1L, each = length(ages)),
       age = rep(ages, length(rows[["year"]])),
@@ -402,6 +498,19 @@ estimate_row_for_link <- c(
   agecomp_proportion = "agecomp_expected",
   lengthcomp_proportion = "lengthcomp_expected"
 )
+
+#' The report group of a data component's expected values
+#'
+#' A component with no axis levels is reported with its fleet.
+#' @noRd
+observation_report_group <- function(model_data, component_name) {
+  component <- model_data[["schedule"]][["components"]][[component_name]]
+  if (component[["is_fleet_level"]]) {
+    paste0("fleet:", component[["fleet"]])
+  } else {
+    paste0("component:", component_name)
+  }
+}
 
 #' The label of the get_estimates() rows that hold a data set's values
 #'
@@ -454,16 +563,22 @@ fill_data_columns <- function(estimates, input, report, values, model) {
     ]
     n_earlier_observations <- n_earlier_observations + n_observations
     expected_source <- density[["expected"]][[1]]
-    if (!expected_source[["kind"]] %in% c("fleet", "population")) {
+    if (!expected_source[["kind"]] %in% c("fleet", "population", "observation")) {
       next
     }
     link <- expected_source[["name"]]
     row_label <- estimate_row_label(link)
-    is_owner <- if (expected_source[["kind"]] == "fleet") {
-      estimates[["fleet"]] %in% expected_source[["fleet"]]
-    } else {
-      estimates[["module_name"]] %in% "Population"
-    }
+    # The rows of the group the expected values are reported in: the
+    # fleet's, a data component's with axis levels, or the pooled
+    # population's.
+    owner_group <- switch(expected_source[["kind"]],
+      fleet = paste0("fleet:", expected_source[["fleet"]]),
+      observation = observation_report_group(
+        input[["model_data"]], expected_source[["component"]]
+      ),
+      population = "population"
+    )
+    is_owner <- estimates[["report_group"]] %in% owner_group
     target <- which(estimates[["label"]] == row_label & is_owner)
     link_rows <- which(estimates[["label"]] == link & is_owner)
     # A population quantity by year can have 1 more year than the data,

@@ -597,7 +597,12 @@ check_tape_matches_report <- function(obj, report, sdreport) {
     values <- sdreport[["value"]]
     for (name in unique(names(values))) {
       taped[[name]] <- values[names(values) == name]
-      plain[[name]] <- unlist(sdreport_report[[name]], use.names = FALSE)
+      # The schedule core reports a population quantity pooled, then by
+      # category. Only the pooled value has standard errors.
+      plain[[name]] <- utils::head(
+        unlist(sdreport_report[[name]], use.names = FALSE),
+        length(taped[[name]])
+      )
     }
   }
   # The tape repeats the plain-R arithmetic, so the 2 agree to rounding error.

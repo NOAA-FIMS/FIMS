@@ -1,7 +1,9 @@
 # Reporting
 #
 # report_model() reports each quantity as a list with 1 element per
-# population (population quantities) or per fleet (fleet quantities).
+# population (population quantities) or per fleet (fleet quantities). The
+# schedule core adds 1 element per category after the population's pooled
+# value, and 1 per data component with axis levels after the fleets.
 # Matrices are flattened by year, then age or length, the layout
 # get_estimates() reads. A fleet without a quantity (for example no length
 # data) has an empty element. Standard errors (ADREPORT) are on the same
@@ -81,7 +83,13 @@ report_model <- function(model_data, model, likelihood) {
   likelihood <- strict_list(likelihood)
   n_years <- model_data[["n_years"]]
   biology <- model[["biology"]]
-  fleets <- model[["fleets"]]
+  # The schedule core reports each fleet summed over categories, then each
+  # data component with axis levels (its fleet groups).
+  fleets <- if (utils::hasName(model, "report_fleets")) {
+    model[["report_fleets"]]
+  } else {
+    model[["fleets"]]
+  }
 
   population_values <- population_quantities(model)
   # Growth by age, empty unless growth models length. Growth does not change
@@ -139,7 +147,17 @@ report_model <- function(model_data, model, likelihood) {
   }
   fleet_quantities[names(key_quantities)] <- key_quantities
 
-  report_list(lapply(c(population_values, growth_quantities), list))
+  population_report <- lapply(c(population_values, growth_quantities), list)
+  # With categories, each population quantity is pooled, then by category.
+  if (utils::hasName(model, "population_by_category")) {
+    by_category <- model[["population_by_category"]]
+    for (name in names(by_category)) {
+      population_report[[name]] <- c(
+        population_report[[name]], by_category[[name]]
+      )
+    }
+  }
+  report_list(population_report)
   report_list(fleet_quantities)
   report_list(likelihood)
   report_list(list(
