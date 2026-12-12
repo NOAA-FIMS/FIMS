@@ -230,6 +230,16 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(overlap, data_two_sex),
     regexp = "more than 1 row for the category"
   )
+  growth_by_sex <- setup_default_parameters(
+    data = FIMSFrame(dplyr::filter(data_big, type != "weight_at_age"))
+  ) |>
+    uniform_partition() |>
+    dplyr::mutate(sex = dplyr::if_else(module_name == "Growth", "female", sex))
+  #' @description Test that initialize_partition() stops for growth rows by category, as growth is shared by every category.
+  expect_error(
+    object = FIMS:::initialize_partition(growth_by_sex, data_two_sex),
+    regexp = "\"Growth\" rows have axis levels"
+  )
   no_fecundity <- data_with_axis() |> dplyr::filter(type != "fecundity_at_age")
   #' @description Test that initialize_partition() stops when a model with axes has no fecundity at age.
   expect_error(

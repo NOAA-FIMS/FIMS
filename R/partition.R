@@ -418,6 +418,15 @@ check_parameter_axes <- function(parameters, categories) {
       ))
     }
   }
+  # Growth gives weight at age and the age-to-length key, which length data
+  # read for every category, as weight-at-age data are (check_data_axes()).
+  growth_rows <- parameters[parameters[["module_name"]] %in% "Growth", axes]
+  if (any(!is.na(as.matrix(growth_rows)))) {
+    problems <- c(problems, cli::format_inline(
+      "{.val Growth} rows have axis levels. Growth is shared by every
+      category in this version."
+    ))
+  }
   c(
     problems,
     check_by_category_rows(parameters, categories, "Population",
