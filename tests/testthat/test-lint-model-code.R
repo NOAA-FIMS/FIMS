@@ -60,6 +60,29 @@ calls_in_file <- function(path) {
   )
 }
 
+# Axes and levels come from the user's partition (rule 3 of the backend
+# scope), so the model code, the schedule and the data components work for
+# any axis. A text constant that names a common axis or level is a sign of
+# code written for 1 partition.
+axis_literals <- c("sex", "female", "male", "area", "region", "stock")
+
+#' Text constants in an R file that name a common axis or level
+#'
+#' @param path The path to the file.
+#' @return A character vector with 1 element per constant: the file name,
+#'   the line and the constant.
+axis_literals_in_file <- function(path) {
+  parse_data <- utils::getParseData(parse(path, keep.source = TRUE))
+  is_text <- parse_data[["token"]] == "STR_CONST"
+  text <- parse_data[["text"]][is_text]
+  is_axis <- gsub("^[\"']|[\"']$", "", text) %in% axis_literals
+  # sprintf() gives no element when there is no constant.
+  sprintf(
+    "%s:%d %s", basename(path), parse_data[["line1"]][is_text][is_axis],
+    text[is_axis]
+  )
+}
+
 ## IO correctness ----
 test_that("`calls_in_file()` finds calls, not comments or text", {
   path <- withr::local_tempfile(fileext = ".R")
@@ -78,6 +101,20 @@ test_that("`calls_in_file()` finds calls, not comments or text", {
       file = basename(path), line = c(4L, 6L),
       function_name = c("peak", "lowest"), call = c("which.max", "which.min")
     )
+  )
+})
+
+test_that("`axis_literals_in_file()` finds levels in code, not in comments", {
+  path <- withr::local_tempfile(fileext = ".R")
+  writeLines(c(
+    "# Females spawn, \"female\" in a comment",
+    "spawners <- function(numbers) numbers[[\"female\"]]",
+    "axis <- 'area'"
+  ), path)
+  #' @description Test that `axis_literals_in_file()` finds a level or an axis in a text constant, in double or single quotes, and skips comments.
+  expect_equal(
+    object = axis_literals_in_file(path),
+    expected = paste0(basename(path), c(":2 \"female\"", ":3 'area'"))
   )
 })
 
@@ -113,6 +150,15 @@ test_that("each use of a watched function in the model code is known", {
       )
     )
   )
+})
+
+test_that("the model code names no axis or level", {
+  skip_if_not(dir.exists(source_directory), "The R files are not installed.")
+  files <- c(model_files, "schedule.R", "observations.R", "partition.R")
+  literals <- purrr::map(file.path(source_directory, files), axis_literals_in_file) |>
+    unlist()
+  #' @description Test that the model code, the schedule and the data components have no text constant that names an axis or a level, such as "sex" or "female".
+  expect_equal(object = literals, expected = character(0))
 })
 
 ## Edge handling ----
