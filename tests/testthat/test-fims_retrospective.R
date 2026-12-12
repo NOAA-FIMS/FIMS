@@ -42,43 +42,51 @@ test_that("run_fims_retrospective() works with correct inputs", {
     expected = c("years_to_remove", "estimates")
   )
 
-  #' @description Test that calculate_mohns_rho() returns a numeric value.
-
+  #' @description Test that calculate_mohns_rho() returns 1 finite rho for spawning biomass.
   rho_sb <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
 
   expect_equal(
-    object = class(rho_sb),
-    expected = "numeric"
-  )
-
-  expect_equal(
-    object = length(rho_sb),
+    object = nrow(rho_sb),
     expected = 1
   )
 
   expect_true(
-    object = is.finite(rho_sb) && !is.na(rho_sb)
+    object = is.finite(rho_sb[["mohns_rho"]])
   )
 
   #' @description Test that calculate_mohns_rho() returns consistent results across runs.
-  rho_sb_1 <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
   rho_sb_2 <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
 
   expect_equal(
-    object = rho_sb_1,
+    object = rho_sb,
     expected = rho_sb_2
   )
 
   #' @description Test that calculate_mohns_rho() works with recruitment quantity.
   rho_rec <- calculate_mohns_rho(retro_fit, quantity = "expected_recruitment")
 
+  expect_true(
+    object = is.finite(rho_rec[["mohns_rho"]])
+  )
+
+  #' @description Test that calculate_mohns_rho() returns 1 rho per fleet for index_expected.
+  rho_index <- calculate_mohns_rho(retro_fit, quantity = "index_expected")
+
   expect_equal(
-    object = class(rho_rec),
-    expected = "numeric"
+    object = rho_index[["fleet"]],
+    expected = c("fleet1", "survey1")
   )
 
   expect_true(
-    object = is.finite(rho_rec) && !is.na(rho_rec)
+    object = all(is.finite(rho_index[["mohns_rho"]]))
+  )
+
+  #' @description Test that calculate_mohns_rho() returns 1 rho per age for numbers_at_age.
+  rho_naa <- calculate_mohns_rho(retro_fit, quantity = "numbers_at_age")
+
+  expect_equal(
+    object = nrow(rho_naa),
+    expected = 12
   )
 
   #' @description Test that fims_retrospective(x) returns y.
@@ -447,9 +455,9 @@ test_that("calculate_mohns_rho() handles warnings appropriately", {
     }
   )
 
-  # If no warning/error is raised, verify a valid numeric return.
+  # If no warning/error is raised, verify 1 numeric rho is returned.
   if (!is.null(result)) {
-    expect_true(is.numeric(result))
-    expect_equal(length(result), 1)
+    expect_true(is.numeric(result[["mohns_rho"]]))
+    expect_equal(nrow(result), 1)
   }
 })
