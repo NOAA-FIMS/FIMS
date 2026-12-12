@@ -178,15 +178,39 @@ test_that("add_transition() works with correct inputs", {
 })
 
 test_that("the tape of a model with a transition matches plain R", {
-  # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
-  comparison <- compare_tape_with_plain_r(
-    protogynous, FIMSFrame(data_with_axis()),
-    n_points = 5, n_gradient_points = 1
+  # The transition parameters are estimated, so their gradients are checked.
+  estimate_transition <- function(parameters, name) {
+    dplyr::mutate(parameters, estimation_type = dplyr::if_else(
+      module_name %in% name, "fixed_effects", estimation_type
+    ))
+  }
+  models <- list(
+    sex_change = list(
+      estimate_transition(protogynous, "SexChange"), data_with_axis()
+    ),
+    movement = list(
+      estimate_transition(three_areas, "Movement"), three_area_data
+    )
   )
-  #' @description Test that the taped objective of a model with a sex change equals the model in plain R at 5 points near its starting values.
-  expect_equal(object = comparison[["value_failures"]], expected = character(0))
-  #' @description Test that the taped gradient of a model with a sex change matches central differences of the model in plain R.
-  expect_equal(object = comparison[["gradient_failures"]], expected = character(0))
+  for (model in names(models)) {
+    # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+    comparison <- compare_tape_with_plain_r(
+      models[[model]][[1]], FIMSFrame(models[[model]][[2]]),
+      n_points = 5, n_gradient_points = 1
+    )
+    #' @description Test that the taped objective of a model with an estimated Logistic or AdditiveLogistic transition equals the model in plain R at 5 points near its starting values.
+    expect_equal(
+      object = comparison[["value_failures"]],
+      expected = character(0),
+      label = paste(model, "objective differences")
+    )
+    #' @description Test that the taped gradient of a model with an estimated transition matches central differences of the model in plain R, the transition's parameters included.
+    expect_equal(
+      object = comparison[["gradient_failures"]],
+      expected = character(0),
+      label = paste(model, "gradient differences")
+    )
+  }
 })
 
 ## Edge handling ----
