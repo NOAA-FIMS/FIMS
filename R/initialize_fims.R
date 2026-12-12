@@ -51,14 +51,30 @@ initialize_fims <- function(parameters, data) {
   if (!methods::is(data, "FIMSFrame")) {
     data <- FIMSFrame(data)
   }
+  tibble <- parameters
+  # The schedule core reads the partition and the schedule inputs, and
+  # leaves the parameters that modules read.
+  build <- NULL
+  axes <- character(0)
+  if (model_core() == "schedule") {
+    build <- schedule_build(parameters, data)
+    parameters <- build[["parameters"]]
+    axes <- build[["axes"]]
+  } else {
+    check_catch_at_age_inputs(parameters, data)
+  }
   check_initialize_inputs(parameters, data)
   years <- get_start_year(data):get_end_year(data)
-  check_fleet_parameter_sizes(parameters, length(years))
+  check_fleet_parameter_sizes(parameters, length(years), axes)
   check_parameters_not_by_year(parameters)
-  check_parameter_years(parameters, years)
-  model_parameters <- initialize_parameters(parameters)
+  check_parameter_years(parameters, years, axes)
+  model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
-  model_data <- initialize_model_data(parameters, data)
+  if (is.null(build)) {
+    model_data <- initialize_model_data(parameters, data)
+  } else {
+    model_data <- schedule_model_data(build, parameters, parameter_table, data)
+  }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   parameter_names <- unique(parameter_table[["name"]])
   density_specs <- c(
@@ -104,7 +120,8 @@ initialize_fims <- function(parameters, data) {
     density_specs,
     density_name_table(
       parameter_names, model_data[["model_type"]],
-      names(model_data[["fleets"]]), names(model_data[["likelihoods"]])
+      names(model_data[["fleets"]]), names(model_data[["likelihoods"]]),
+      components = if (!is.null(build)) model_data[["schedule"]][["components"]]
     )
   )
   check_random_effect_densities(
@@ -116,9 +133,56 @@ initialize_fims <- function(parameters, data) {
     random = model_parameters[["random"]],
     model_data = strict_list(model_data),
     parameter_table = parameter_table,
-    tibble = parameters,
+    tibble = tibble,
     frame = data
   )
+}
+
+#' The model core initialize_fims() builds
+#'
+#' "catch_at_age" (the default) or "schedule", set with
+#' `options(fims.core = "schedule")`. The schedule core is a draft that
+#' runs side by side with the catch-at-age model, so this option is
+#' internal.
+#' @noRd
+model_core <- function() {
+  core <- getOption("fims.core", "catch_at_age")
+  if (!identical(core, "catch_at_age") && !identical(core, "schedule")) {
+    cli::cli_abort(c(
+      "x" = "{.code options(fims.core)} is {.val {core}}.",
+      "i" = "It is {.val catch_at_age} or {.val schedule}."
+    ))
+  }
+  core
+}
+
+#' Stop when the inputs need the schedule core
+#'
+#' The catch-at-age model has no partition and no schedule, so it would
+#' leave these rows out with no error.
+#' @inheritParams initialize_fims
+#' @noRd
+check_catch_at_age_inputs <- function(parameters, data) {
+  schedule_labels <- c(
+    names(schedule_inputs), "recruitment_proportion", "Fmort_multiplier"
+  )
+  found <- c(
+    if (any(parameters[["module_name"]] %in% "Partition")) "a partition",
+    intersect(schedule_labels, parameters[["label"]]),
+    if (any(get_data(data)[["type"]] %in% "fecundity_at_age")) {
+      "fecundity_at_age data"
+    },
+    if (any(!is.na(get_data(data)[["fraction"]]))) "a data fraction"
+  )
+  if (length(found) > 0) {
+    cli::cli_abort(c(
+      "x" = "The inputs have {.val {found}}, which the catch-at-age model
+      does not read.",
+      "i" = "The schedule core reads them. Build it with
+      {.code options(fims.core = \"schedule\")}."
+    ))
+  }
+  invisible(TRUE)
 }
 
 #' Hold a process's own parameters constant when no process uses them
@@ -164,15 +228,24 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
 #'
 #' @inheritParams initialize_fims
 #' @param n_years Number of model years.
+#' @param axes The axes of the partition. Each set of levels has its own
+#'   values.
 #' @noRd
-check_fleet_parameter_sizes <- function(parameters, n_years) {
+check_fleet_parameter_sizes <- function(parameters, n_years,
+                                        axes = character(0)) {
+  # With axes, each set of levels has its own values.
+  keys <- axis_key(parameters, axes)
   for (fleet in stats::na.omit(unique(parameters[["fleet"]]))) {
     count <- function(label) {
-      sum(parameters[["fleet"]] %in% fleet & parameters[["label"]] == label &
-        parameters[["module_name"]] == "Fleet")
+      is_label <- parameters[["fleet"]] %in% fleet &
+        parameters[["label"]] == label & parameters[["module_name"]] == "Fleet"
+      if (!any(is_label)) {
+        return(0L)
+      }
+      as.vector(table(keys[is_label], useNA = "ifany"))
     }
     n_log_q <- count("log_q")
-    if (!n_log_q %in% c(1, n_years)) {
+    if (!all(n_log_q %in% c(1, n_years))) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a log_q size mismatch:
         {.val {n_log_q}} log_q value{?s}.",
@@ -182,7 +255,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years) {
       ))
     }
     n_log_fmort <- count("log_Fmort")
-    if (n_log_fmort != n_years) {
+    if (any(n_log_fmort != n_years)) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a log_Fmort size mismatch:
         {.val {n_log_fmort}} log_Fmort value{?s}.",
@@ -246,8 +319,10 @@ check_parameters_not_by_year <- function(parameters) {
 #'
 #' @inheritParams initialize_fims
 #' @param years The model years.
+#' @param axes The axes of the partition. Each set of levels needs its own
+#'   years.
 #' @noRd
-check_parameter_years <- function(parameters, years) {
+check_parameter_years <- function(parameters, years, axes = character(0)) {
   parameters <- add_process_columns(parameters)
   parameters[["name"]] <- dplyr::if_else(
     is.na(parameters[["fleet"]]),
@@ -257,6 +332,11 @@ check_parameter_years <- function(parameters, years) {
       sep = "."
     )
   )
+  if (length(axes) > 0) {
+    parameters[["name"]] <- paste(
+      parameters[["name"]], axis_key(parameters, axes)
+    )
+  }
   for (name in unique(parameters[["name"]])) {
     rows <- parameters[parameters[["name"]] == name, ]
     # The deviations and the rows of their process or prior, such as a

@@ -44,9 +44,15 @@ model_predictions <- function(parameters, model_data) {
   c(list(parameters = parameters), predictions)
 }
 
-# Model types, by `model_type` in the model data.
+# Model types, by `model_type` in the model data. "Schedule" is the core
+# built from a schedule of events (R/step_year.R), which initialize_fims()
+# uses when options(fims.core = "schedule"). Its function is looked up when
+# called, as R/step_year.R is loaded after this file.
 model_functions <- list(
-  CatchAtAge = catch_at_age
+  CatchAtAge = catch_at_age,
+  Schedule = function(module_parameters, model_data) {
+    schedule_model(module_parameters, model_data)
+  }
 )
 
 # The quantities each model type makes, by name, so initialize_fims() can
@@ -76,6 +82,12 @@ model_quantities <- list(
       "index_numbers_at_length", "conditional_age_at_length_proportion"
     )
   )
+)
+# The schedule core makes the same quantities, and spawning output, which
+# recruitment reads (fecundity in place of weight).
+model_quantities[["Schedule"]] <- list(
+  population = c(model_quantities[["CatchAtAge"]][["population"]], "spawning_output"),
+  fleet = model_quantities[["CatchAtAge"]][["fleet"]]
 )
 
 # Likelihood -----------------------------------------------------------------
@@ -168,6 +180,10 @@ density_source_value <- function(density_source, density, parameters, model,
     ),
     fleet = model_quantity(
       model[["fleets"]][[density_source[["fleet"]]]], name, density,
+      density_source[["fleet"]]
+    ),
+    observation = model_quantity(
+      model[["observations"]][[density_source[["component"]]]], name, density,
       density_source[["fleet"]]
     ),
     data = model_data[["likelihoods"]][[name]][["observed"]],

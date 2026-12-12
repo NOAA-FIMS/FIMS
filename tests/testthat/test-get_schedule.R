@@ -34,23 +34,27 @@ two_sex_data <- data_with_axis() |>
 test_that("get_schedule() works with correct inputs", {
   schedule <- get_schedule(default_parameters, data_4_model) |>
     expect_output()
+  # Every fleet with log_Fmort has a catch, as in the catch-at-age model,
+  # where a survey's F is exp(-200).
   #' @description Test that get_schedule() gives the catch-at-age model's order with no schedule inputs: rates, then spawning and the index at the start of the year, then the catch.
   expect_equal(
     object = dplyr::filter(schedule, year == 1)[["name"]],
-    expected = c("mortality", "spawning_output", "fleet1", "survey1", "fleet1")
+    expected = c(
+      "mortality", "spawning_output", "fleet1", "survey1", "fleet1", "survey1"
+    )
   )
   #' @description Test that get_schedule() prints ageing and recruitment from the year before at fraction 0 in every year after the first.
   expect_equal(
     object = dplyr::filter(schedule, year == 2)[c("fraction", "kind", "run")],
     expected = tibble::tibble(
-      fraction = c(0, 0, 0, 0, 0, 0, 1),
+      fraction = c(0, 0, 0, 0, 0, 0, 1, 1),
       kind = c(
         "change", "change", "rates", "observe", "observe", "observe",
-        "observe"
+        "observe", "observe"
       ),
       run = c(
         "ageing", "recruitment", "mortality", "spawning_output", "survey",
-        "survey", "catch"
+        "survey", "catch", "catch"
       )
     )
   )
@@ -82,12 +86,17 @@ test_that("get_schedule() works with correct inputs", {
 test_that("get_schedule() returns correct outputs for edge cases", {
   schedule <- get_schedule(two_sex, two_sex_data) |>
     expect_output()
+  # Fleets are in the order of their first parameter row, as in the
+  # catch-at-age model, so the parameter rows are reversed within each fleet.
+  reversed <- two_sex |>
+    dplyr::mutate(row = dplyr::row_number()) |>
+    dplyr::arrange(match(fleet, unique(fleet)), dplyr::desc(row)) |>
+    dplyr::select(-"row")
   shuffled <- get_schedule(
-    two_sex[rev(seq_len(nrow(two_sex))), ],
-    two_sex_data[rev(seq_len(nrow(two_sex_data))), ]
+    reversed, two_sex_data[rev(seq_len(nrow(two_sex_data))), ]
   ) |>
     expect_output()
-  #' @description Test that get_schedule() gives the same schedule whatever the order of the parameter and data rows.
+  #' @description Test that get_schedule() gives the same schedule whatever the order of the data rows and of each fleet's parameter rows.
   expect_equal(object = shuffled, expected = schedule)
 
   events <- list(
@@ -122,7 +131,9 @@ test_that("get_schedule() returns correct outputs for edge cases", {
     expect_output()
   #' @description Test that get_schedule() leaves a category out of a fleet's catch when its multiplier is fixed at 0.
   expect_equal(
-    object = unique(dplyr::filter(schedule, run == "catch")[["categories"]]),
+    object = unique(
+      dplyr::filter(schedule, run == "catch", name == "fleet1")[["categories"]]
+    ),
     expected = "female"
   )
 
@@ -134,7 +145,10 @@ test_that("get_schedule() returns correct outputs for edge cases", {
     expect_output()
   #' @description Test that get_schedule() reads a survey once for each fraction its data need.
   expect_equal(
-    object = dplyr::filter(schedule, year == 1, name == "survey1")[["fraction"]],
+    object = dplyr::filter(
+      schedule,
+      year == 1, name == "survey1", run == "survey"
+    )[["fraction"]],
     expected = c(0.5, 0.75)
   )
 })
@@ -231,7 +245,7 @@ test_that("get_schedule() returns correct error messages", {
   )
 
   build <- FIMS:::schedule_build(two_sex, FIMSFrame(two_sex_data))
-  schedule <- lapply(build[["schedule"]], function(events) {
+  schedule <- lapply(build[["events"]], function(events) {
     Filter(function(event) !identical(event[["fraction"]], 0.5), events)
   })
   #' @description Test that the check pass refuses a data set whose expected values have no event to read.

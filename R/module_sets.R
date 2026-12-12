@@ -1,0 +1,115 @@
+# Module sets: each module is called once per distinct set of values
+#
+# Modules are written for 1 category and 1 year (rule 6 of the backend
+# scope). With a partition, the categories that read the same parameter rows
+# share 1 set, and the module is called once for the set. So 2 sexes with 1
+# selectivity curve evaluate it once, and 2 curves evaluate it twice.
+#
+# A parameter's sets are found when the model is built (parameter_sets()).
+# The model then reads each set's values by position (set_value()), in the
+# shape the module expects: a matrix with 1 row per year, or a vector.
+
+#' The sets of each parameter: the rows each category reads
+#'
+#' A category reads the rows whose levels cover it (NA covers every level).
+#' Categories that read the same rows share 1 set.
+#'
+#' @param parameter_table The parameter table from initialize_parameters(),
+#'   sorted as the RTMB parameters are.
+#' @param categories The category table.
+#' @return A named list by flat parameter name. Each has `set` (the set of
+#'   each category), and by set `positions` (where its values are in the
+#'   parameter, NULL for the whole parameter) and `shape` (the number of
+#'   years and ages of a matrix by year, NULL for a vector).
+#' @noRd
+parameter_sets <- function(parameter_table, categories) {
+  names <- unique(parameter_table[["name"]])
+  lapply(stats::setNames(names, names), function(name) {
+    rows <- parameter_table[parameter_table[["name"]] == name, ]
+    covered <- row_coverage(rows, categories)
+    rows_of_category <- lapply(seq_len(nrow(categories)), function(category) {
+      which(vapply(covered, function(x) category %in% x, logical(1)))
+    })
+    keys <- vapply(rows_of_category, paste, character(1), collapse = ",")
+    set <- match(keys, unique(keys))
+    first_category <- match(unique(keys), keys)
+    # 1 set that reads every row is the whole parameter, in the shape
+    # initialize_parameters() gave it.
+    if (length(first_category) == 1 &&
+      length(rows_of_category[[1]]) == nrow(rows)) {
+      return(list(set = set, positions = list(NULL), shape = list(NULL)))
+    }
+    position <- value_position(rows, shape_parameter(rows))
+    sets <- lapply(rows_of_category[first_category], function(set_rows) {
+      set_rows <- set_rows[order(rows[["timing"]][set_rows], rows[["age"]][set_rows])]
+      set_table <- rows[set_rows, ]
+      has_timing <- length(set_rows) > 0 && all(!is.na(set_table[["timing"]]))
+      has_age <- all(!is.na(set_table[["age"]]))
+      list(
+        positions = position[set_rows],
+        shape = if (has_timing) {
+          c(
+            dplyr::n_distinct(set_table[["timing"]]),
+            if (has_age) dplyr::n_distinct(set_table[["age"]]) else 1
+          )
+        }
+      )
+    })
+    list(
+      set = set,
+      positions = lapply(sets, `[[`, "positions"),
+      shape = lapply(sets, `[[`, "shape")
+    )
+  })
+}
+
+#' The values of 1 set of a parameter, in the shape a module expects
+#'
+#' @param value The parameter's values.
+#' @param sets The parameter's entry of parameter_sets().
+#' @param set The set.
+#' @noRd
+set_value <- function(value, sets, set) {
+  positions <- sets[["positions"]][[set]]
+  if (is.null(positions)) {
+    return(value)
+  }
+  shape <- sets[["shape"]][[set]]
+  value <- value[positions]
+  if (is.null(shape)) {
+    return(value)
+  }
+  # Rows are in order of timing, then age, so fill by row (year).
+  RTMB::matrix(value, shape[1], shape[2], byrow = TRUE)
+}
+
+#' The sets of a module: categories that read the same rows of every
+#' parameter of the module
+#'
+#' @param values The module's parameters by label, such as
+#'   `module_parameters$Selectivity$fleet1`.
+#' @param prefix The start of their flat names, such as
+#'   "Selectivity.fleet1".
+#' @param sets The output of parameter_sets().
+#' @param n_categories The number of categories.
+#' @return A list with `set` (the module set of each category) and `values`
+#'   (by module set, the parameters by label).
+#' @noRd
+module_sets <- function(values, prefix, sets, n_categories) {
+  flat_names <- paste(prefix, names(values), sep = ".")
+  keys <- vapply(seq_len(n_categories), function(category) {
+    paste(vapply(flat_names, function(name) {
+      sets[[name]][["set"]][category]
+    }, numeric(1)), collapse = ",")
+  }, character(1))
+  set <- match(keys, unique(keys))
+  first_category <- match(unique(keys), keys)
+  list(
+    set = set,
+    values = lapply(first_category, function(category) {
+      Map(function(value, name) {
+        set_value(value, sets[[name]], sets[[name]][["set"]][category])
+      }, values, flat_names)
+    })
+  )
+}

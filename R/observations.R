@@ -15,33 +15,38 @@
 #   takes over the year. "fleet" is "catch" for a fleet with catch data and
 #   "survey" otherwise, as in the catch-at-age model, where a fishery's
 #   compositions come from its catch.
-# - `expected`: the function of the component's numbers at age that gives
-#   its expected values (component_predictions() in R/step_year.R).
+# - `expected`: the quantities its expected values come from, for
+#   documentation. Every component makes the catch, index and composition
+#   quantities of its fleet (fleet_totals() and composition_predictions()),
+#   and the data's uncertainty column names the one each density reads.
 # - `likelihood`: the default likelihood, for documentation. The data's
 #   uncertainty column names the one used.
+# - `reads_as`: the data type whose reader reads its rows (initialize_fleet()
+#   and initialize_likelihoods() in R/model_data.R). A new data type with
+#   the layout of an existing one reads as that one.
+# - `label`: its label in nll_components, after the fleet.
 observation_types <- list(
   index = list(
-    source = "survey", expected = "catch_and_index", likelihood = "dlnorm"
+    source = "survey", expected = "catch_and_index", likelihood = "dlnorm",
+    reads_as = "index", label = "index"
   ),
   catch = list(
-    source = "catch", expected = "catch_and_index", likelihood = "dlnorm"
+    source = "catch", expected = "catch_and_index", likelihood = "dlnorm",
+    reads_as = "catch", label = "catch"
   ),
   age_comp = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom"
+    source = "fleet", expected = "composition", likelihood = "dmultinom",
+    reads_as = "age_comp", label = "agecomp"
   ),
   length_comp = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom"
+    source = "fleet", expected = "composition", likelihood = "dmultinom",
+    reads_as = "length_comp", label = "lengthcomp"
   ),
   conditional_age_at_length = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom"
+    source = "fleet", expected = "composition", likelihood = "dmultinom",
+    reads_as = "conditional_age_at_length",
+    label = "conditional_age_at_length"
   )
-)
-
-# The labels of the data components of nll_components.
-data_type_labels <- c(
-  catch = "catch", index = "index", age_comp = "agecomp",
-  length_comp = "lengthcomp",
-  conditional_age_at_length = "conditional_age_at_length"
 )
 
 #' The data components: 1 per fleet, data type and set of axis levels
@@ -57,7 +62,7 @@ data_type_labels <- c(
 #'   name densities read), `nll_label`, `fleet`, `data_type`, `key` (a 1-row
 #'   tibble of levels by axis), `categories` (rows of the category table),
 #'   `source` ("catch" or "survey"), `fraction` (NA for catch) and `rows`
-#'   (its data rows, 1 per year and age or bin, -999 where missing).
+#'   (its data rows as given).
 #' @noRd
 observation_components <- function(data, categories, fleet_names) {
   axes <- names(categories)
@@ -146,7 +151,7 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
   list(
     name = make.names(paste(c(fleet, data_type, levels), collapse = "_")),
     nll_label = paste(
-      c(fleet, data_type_labels[[data_type]], levels),
+      c(fleet, observation_types[[data_type]][["label"]], levels),
       collapse = "_"
     ),
     fleet = fleet,
@@ -157,4 +162,111 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
     fraction = if (source == "catch") NA_real_ else c(fractions, 0)[1],
     rows = rows
   )
+}
+
+# Reading each component's data ------------------------------------------------
+
+#' The data the fleet-level quantities read: rows with no axis levels
+#'
+#' Each fleet's catch, index and compositions in the report are summed over
+#' every category, and are compared with the data rows that have NA on
+#' every axis. Rows with levels are read by their own component.
+#'
+#' @param data A FIMSFrame.
+#' @param axes The axes of the partition.
+#' @return The FIMSFrame without observation rows that have axis levels.
+#' @noRd
+pooled_frame <- function(data, axes) {
+  rows <- get_data(data)
+  if (length(axes) == 0) {
+    return(data)
+  }
+  has_level <- rowSums(!is.na(as.matrix(rows[intersect(axes, names(rows))]))) > 0
+  data@data <- rows[!(rows[["type"]] %in% names(observation_types) & has_level), ]
+  data
+}
+
+#' A component's own data, as a FIMSFrame the data readers take
+#'
+#' Its rows, with missing years, ages and length bins filled with -999 as
+#' FIMSFrame() fills a fleet's data, and every row that is not an
+#' observation. Its rows are given the type they read as.
+#'
+#' @param data A FIMSFrame.
+#' @param component 1 data component.
+#' @param length_bins The fleet's length bins.
+#' @noRd
+component_frame <- function(data, component, length_bins) {
+  rows <- get_data(data)
+  reads_as <- observation_types[[component[["data_type"]]]][["reads_as"]]
+  component_rows <- component[["rows"]]
+  component_rows[["type"]] <- reads_as
+  years <- get_start_year(data):get_end_year(data)
+  missing <- switch(reads_as,
+    index = ,
+    catch = create_missing_data(component_rows, timings = years, types = reads_as),
+    age_comp = create_missing_data(
+      component_rows,
+      bins = get_ages(data), timings = years, column = "age",
+      types = "age_comp"
+    ),
+    length_comp = create_missing_data(
+      component_rows,
+      bins = length_bins, timings = years, column = "length",
+      types = "length_comp"
+    ),
+    component_rows[0, ]
+  )
+  for (axis in names(component[["key"]])) {
+    missing[[axis]] <- component[["key"]][[axis]]
+  }
+  sort_order <- intersect(
+    c("fleet", "type", "timing", "age", "length"), names(rows)
+  )
+  data@data <- dplyr::bind_rows(
+    rows[!rows[["type"]] %in% names(observation_types), ],
+    component_rows, missing
+  ) |>
+    dplyr::arrange(!!!rlang::syms(sort_order))
+  data
+}
+
+#' Each component's data, read as its fleet's data are read
+#'
+#' @param components The data components.
+#' @param data A FIMSFrame.
+#' @param parameters The parameter tibble.
+#' @param fleets The fleets' data from initialize_model_data(), read from
+#'   the data with no axis levels.
+#' @return The components, each with its `fleet_data` (the fleet's settings
+#'   with the component's observations) and its `likelihood` (1 entry of
+#'   the model data's likelihoods, named by the component).
+#' @noRd
+read_components <- function(components, data, parameters, fleets) {
+  lapply(components, function(component) {
+    fleet <- component[["fleet"]]
+    fleet_level <- fleets[[fleet]]
+    frame <- component_frame(data, component, fleet_level[["length_bins"]])
+    fleet_data <- initialize_fleet(
+      frame, parameters, fleet, fleet_level[["length_bins"]],
+      edges = NULL,
+      rebin = if (utils::hasName(fleet_level, "rebin_weights")) {
+        fleet_level[["rebin_weights"]]
+      }
+    )
+    # The fleet's settings, not the component's: the component's data hold
+    # 1 type only.
+    for (setting in c("has_catch", "length_bin_midpoints")) {
+      if (utils::hasName(fleet_level, setting)) {
+        fleet_data[[setting]] <- fleet_level[[setting]]
+      }
+    }
+    likelihood <- initialize_likelihoods(frame, fleet, fleet_data)[[1]]
+    likelihood[["name"]] <- component[["name"]]
+    likelihood[["data_type"]] <- component[["data_type"]]
+    likelihood[["nll_label"]] <- component[["nll_label"]]
+    component[["fleet_data"]] <- fleet_data
+    component[["likelihood"]] <- likelihood
+    component
+  })
 }

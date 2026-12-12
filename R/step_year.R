@@ -1,0 +1,740 @@
+# The schedule core: 1 year step for history, unfished history and the year
+# after the last
+#
+# schedule_model() is the model function of the "Schedule" model type
+# (model_functions in R/model.R), which initialize_fims() builds when
+# options(fims.core = "schedule"). It makes the biology by category
+# (schedule_biology()), runs the history and the unfished history with the
+# same year step (step_year()), and returns the quantities the catch-at-age
+# model returns, by the same names, so the likelihood and the report read
+# them the same way.
+#
+# step_year() runs the year's events (R/events.R) in the order of the
+# schedule (R/schedule.R). Between 2 events, numbers decline by
+# exp(-Z * dt) and each fleet takes its Baranov catch for the interval.
+#
+# Conventions, as in the catch-at-age model:
+# - Rows are model years 1 to n_years. Numbers at age and the spawning
+#   quantities have 1 more row, the start of the year after the last model
+#   year, which uses the last year's rates.
+# - Rates are constant within the year.
+
+#' Run 1 year's events
+#'
+#' Each event runs for every population before the next event (rule 2 of
+#' the backend scope), so a later event could read several populations at
+#' the same time of year. Stage 1 has 1 population.
+#'
+#' @param populations A list of population states (new_state()), at the
+#'   start of the year.
+#' @param events The year's events, in order.
+#' @param biology A list with the biology of each population
+#'   (schedule_biology()).
+#' @return The population states after the year's events. Events at the year
+#'   boundary leave them at the start of the next year.
+#' @noRd
+step_year <- function(populations, events, biology) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  for (population in seq_along(populations)) {
+    state <- populations[[population]]
+    for (category in seq_along(state[["numbers"]])) {
+      state[["records"]][["numbers_at_age"]][[category]][state[["year"]], ] <-
+        state[["numbers"]][[category]]
+    }
+    populations[[population]] <- state
+  }
+  time <- 0
+  for (event in events) {
+    for (population in seq_along(populations)) {
+      state <- decline(populations[[population]], event[["fraction"]] - time)
+      populations[[population]] <- event_functions[[event[["run"]]]](
+        state, event, biology[[population]]
+      )
+    }
+    time <- event[["fraction"]]
+  }
+  populations
+}
+
+#' Numbers decline by exp(-Z * dt), and each fleet takes its catch
+#'
+#' The Baranov catch of an interval of `dt` years is F / Z * N * (1 -
+#' exp(-Z * dt)), with N at the start of the interval. With rates constant
+#' within the year, the catches of the intervals add up to the catch of the
+#' whole year.
+#'
+#' @param state The population state.
+#' @param dt The length of the interval, in years. 0 changes nothing.
+#' @noRd
+decline <- function(state, dt) {
+  if (dt == 0) {
+    return(state)
+  }
+  for (category in seq_along(state[["numbers"]])) {
+    mortality_Z <- state[["Z"]][[category]]
+    survival <- exp(-mortality_Z * dt)
+    for (fleet in names(state[["F"]])) {
+      if (is.null(state[["F"]][[fleet]][[category]])) {
+        next
+      }
+      state[["catch"]][[fleet]][[category]] <-
+        state[["catch"]][[fleet]][[category]] +
+        state[["F"]][[fleet]][[category]] / mortality_Z *
+          state[["numbers"]][[category]] * (1 - survival)
+    }
+    state[["numbers"]][[category]] <- state[["numbers"]][[category]] * survival
+  }
+  state
+}
+
+#' The name of a survey read: its fleet and fraction of the year
+#' @noRd
+survey_read_label <- function(fleet, fraction) {
+  paste0(fleet, "@", fraction)
+}
+
+#' A population state at the start of the first year
+#'
+#' @param biology The output of schedule_biology().
+#' @param schedule The `schedule` element of the model data.
+#' @param unfished TRUE for the unfished history: R0 recruits and no fishing.
+#' @noRd
+new_state <- function(biology, schedule, unfished) {
+  n_years <- biology[["n_years"]]
+  n_ages <- biology[["n_ages"]]
+  n_categories <- length(biology[["categories"]])
+  by_category <- function(n_rows) {
+    lapply(seq_len(n_categories), function(category) {
+      matrix(0, n_rows, n_ages)
+    })
+  }
+  reads <- schedule[["survey_reads"]]
+  read_labels <- survey_read_label(reads[["fleet"]], reads[["fraction"]])
+  fleets <- names(biology[["fleets"]])
+  # 1 element per category, NULL until set, by fleet for F and catch.
+  by_fleet <- lapply(stats::setNames(fleets, fleets), function(fleet) {
+    vector("list", n_categories)
+  })
+  list(
+    year = 1,
+    unfished = unfished,
+    numbers = lapply(biology[["categories"]], function(category) {
+      if (unfished) category[["unfished_numbers"]] else category[["numbers"]]
+    }),
+    Z = vector("list", n_categories),
+    F = by_fleet,
+    catch = by_fleet,
+    records = list(
+      numbers_at_age = by_category(n_years + 1),
+      spawning_biomass = numeric(n_years + 1),
+      spawning_biomass_by_category = lapply(
+        seq_len(n_categories), function(category) numeric(n_years + 1)
+      ),
+      spawning_output = numeric(n_years + 1),
+      expected_recruitment = numeric(n_years + 1),
+      log_expected_recruitment = numeric(n_years - 1),
+      survey = lapply(
+        stats::setNames(read_labels, read_labels),
+        function(read) by_category(n_years)
+      ),
+      catch_numbers_at_age = lapply(
+        stats::setNames(fleets, fleets),
+        function(fleet) by_category(n_years)
+      )
+    )
+  )
+}
+
+#' The history: every model year, then the start of the year after the last
+#'
+#' @inheritParams new_state
+#' @return The state of the population after the last step, with its
+#'   records.
+#' @noRd
+run_history <- function(biology, schedule, unfished) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  n_years <- biology[["n_years"]]
+  state <- new_state(biology, schedule, unfished)
+  state[["records"]][["expected_recruitment"]][1] <- Reduce(
+    `+`, lapply(state[["numbers"]], function(numbers) numbers[1])
+  )
+  # Stage 1 has 1 population.
+  populations <- list(state)
+  # The unfished history has no fleets.
+  keep <- function(event) {
+    !unfished || !event[["run"]] %in% c("survey", "catch")
+  }
+  set_year <- function(populations, year) {
+    lapply(populations, function(state) {
+      state[["year"]] <- year
+      state
+    })
+  }
+  for (year in seq_len(n_years)) {
+    populations <- step_year(
+      set_year(populations, year), Filter(keep, schedule[["events"]][[year]]),
+      list(biology)
+    )
+  }
+  # The start of the year after the last: its numbers, and spawning at the
+  # last year's fraction with the last year's rates.
+  last_year <- Filter(function(event) {
+    event[["run"]] %in% c("mortality", "spawning_output")
+  }, schedule[["events"]][[n_years]])
+  step_year(set_year(populations, n_years + 1), last_year, list(biology))[[1]]
+}
+
+# Biology by category -----------------------------------------------------------
+
+#' Rates, biology and initial numbers by category, from the modules
+#'
+#' Each module is called once per module set (module_sets()), and each
+#' category reads its set's values.
+#'
+#' @param module_parameters Parameters grouped by module (group_parameters()).
+#' @param model_data The `model_data` element of initialize_fims().
+#' @return A list with `n_years`, `n_ages`, `categories` (by category: rates
+#'   and biology by year and age, initial numbers and the recruitment
+#'   share), `fleets` (by fleet: selectivity, F and q by category), the
+#'   `growth` of each growth set and `recruitment`.
+#' @noRd
+schedule_biology <- function(module_parameters, model_data) {
+  schedule <- model_data[["schedule"]]
+  sets <- schedule[["sets"]]
+  n_years <- model_data[["n_years"]]
+  ages <- model_data[["ages"]]
+  n_categories <- schedule[["n_categories"]]
+  population_data <- model_data[["populations"]][[1]]
+  module_types <- population_data[["module_types"]]
+  population <- module_parameters[["Population"]]
+  by_set <- function(values, prefix) {
+    module_sets(values, prefix, sets, n_categories)
+  }
+
+  # Natural mortality: log_M is a years-by-ages matrix.
+  mortality <- by_set(population["log_M"], "Population")
+  mortality_M <- lapply(mortality[["values"]], function(values) {
+    exp(values[["log_M"]])
+  })
+  # Maturity in each model year. The year after the last model year repeats
+  # the last year.
+  maturity <- by_set(module_parameters[["Maturity"]], "Maturity")
+  proportion_mature <- lapply(maturity[["values"]], function(values) {
+    at_age <- evaluate_by_year(
+      maturity_functions, module_types[["maturity"]], ages, values, n_years
+    )
+    rbind(at_age, at_age[n_years, ])
+  })
+  # Growth gives weight at age. EWAA growth has no parameters.
+  growth_parameters <- if (utils::hasName(module_parameters, "Growth")) {
+    by_set(module_parameters[["Growth"]], "Growth")
+  } else {
+    list(set = rep(1, n_categories), values = list(list()))
+  }
+  growth <- lapply(growth_parameters[["values"]], function(values) {
+    output <- do.call(
+      growth_modules[[module_types[["growth"]]]][["evaluate"]],
+      c(population_data[["growth_inputs"]], values)
+    )
+    check_growth_output(output, module_types[["growth"]], length(ages), n_years)
+    output
+  })
+  # Weight at age by year, the same in every year when growth gives 1 value
+  # per age, including the year after the last model year.
+  weight_at_age <- lapply(growth, function(output) {
+    if (is.matrix(output[["weight_at_age"]])) {
+      return(output[["weight_at_age"]])
+    }
+    RTMB::matrix(
+      output[["weight_at_age"]], n_years + 1, length(ages),
+      byrow = TRUE
+    )
+  })
+
+  fleets <- lapply(
+    stats::setNames(names(model_data[["fleets"]]), names(model_data[["fleets"]])),
+    function(fleet) {
+      fleet_biology(
+        fleet, module_parameters, model_data, by_set, n_categories
+      )
+    }
+  )
+  initial <- by_set(population["log_init_naa"], "Population")
+  female <- by_set(population["proportion_female"], "Population")
+  shares <- if (utils::hasName(population, "recruitment_proportion")) {
+    by_set(population["recruitment_proportion"], "Population")
+  }
+
+  categories <- lapply(seq_len(n_categories), function(category) {
+    mortality_M_category <- mortality_M[[mortality[["set"]][category]]]
+    fleets_reaching <- names(Filter(function(fleet) {
+      category %in% fleet[["reach"]]
+    }, fleets))
+    fishing <- lapply(fleets_reaching, function(fleet) {
+      fleets[[fleet]][["fishing_mortality_at_age"]][[category]]
+    })
+    mortality_F <- Reduce(`+`, fishing)
+    list(
+      mortality_M = mortality_M_category,
+      mortality_F = mortality_F,
+      mortality_Z = mortality_M_category + mortality_F,
+      fleets = fleets_reaching,
+      sum_selectivity = Reduce(`+`, lapply(fleets, function(fleet) {
+        fleet[["selectivity"]][[category]]
+      })),
+      proportion_mature_at_age = proportion_mature[[maturity[["set"]][category]]],
+      growth_set = growth_parameters[["set"]][category],
+      weight_at_age = weight_at_age[[growth_parameters[["set"]][category]]],
+      fecundity_at_age = schedule[["fecundity_at_age"]][[category]],
+      proportion_female =
+        female[["values"]][[female[["set"]][category]]][["proportion_female"]],
+      numbers = exp(
+        initial[["values"]][[initial[["set"]][category]]][["log_init_naa"]]
+      ),
+      recruitment_proportion = if (!is.null(shares)) {
+        shares[["values"]][[shares[["set"]][category]]][["recruitment_proportion"]]
+      }
+    )
+  })
+  biology <- list(
+    n_years = n_years,
+    n_ages = length(ages),
+    categories = categories,
+    fleets = fleets,
+    growth = growth
+  )
+  biology[["recruitment"]] <- recruitment_inputs(
+    module_parameters, population_data, schedule, biology
+  )
+  # Unfished numbers in the first year: the equilibrium age structure from
+  # R0, each category's share of it and first-year M.
+  for (category in seq_len(n_categories)) {
+    by_category <- biology[["categories"]][[category]]
+    recruits <- biology[["recruitment"]][["rzero"]]
+    if (!is.null(by_category[["recruitment_proportion"]])) {
+      recruits <- recruits * by_category[["recruitment_proportion"]]
+    }
+    if (!category %in% schedule[["recruits_enter"]]) {
+      recruits <- 0
+    }
+    biology[["categories"]][[category]][["unfished_numbers"]] <- recruits *
+      numbers_per_recruit(by_category[["mortality_M"]][1, ])
+  }
+  biology
+}
+
+#' Selectivity, fishing mortality and catchability of 1 fleet, by category
+#'
+#' F at age = annual F * the category's multiplier * selectivity at age, for
+#' the categories the fleet fishes (`reach`). With no Fmort_multiplier rows,
+#' the multiplier is 1.
+#' @noRd
+fleet_biology <- function(fleet, module_parameters, model_data, by_set,
+                          n_categories) {
+  n_years <- model_data[["n_years"]]
+  ages <- model_data[["ages"]]
+  selectivity_type <-
+    model_data[["fleets"]][[fleet]][["module_types"]][["selectivity"]]
+  fleet_parameters <- module_parameters[["Fleet"]][[fleet]]
+  prefix <- paste("Fleet", fleet, sep = ".")
+  selectivity_sets <- by_set(
+    module_parameters[["Selectivity"]][[fleet]],
+    paste("Selectivity", fleet, sep = ".")
+  )
+  selectivity_by_set <- lapply(selectivity_sets[["values"]], function(values) {
+    evaluate_by_year(selectivity_functions, selectivity_type, ages, values, n_years)
+  })
+  annual_f <- by_set(fleet_parameters["log_Fmort"], prefix)
+  catchability <- by_set(fleet_parameters["log_q"], prefix)
+  multiplier <- if (utils::hasName(fleet_parameters, "Fmort_multiplier")) {
+    by_set(fleet_parameters["Fmort_multiplier"], prefix)
+  }
+  reach <- model_data[["schedule"]][["reach"]][[fleet]]
+  selectivity <- lapply(seq_len(n_categories), function(category) {
+    selectivity_by_set[[selectivity_sets[["set"]][category]]]
+  })
+  fishing_mortality_at_age <- lapply(seq_len(n_categories), function(category) {
+    if (!category %in% reach) {
+      return(NULL)
+    }
+    log_fmort <- annual_f[["values"]][[annual_f[["set"]][category]]][["log_Fmort"]]
+    at_age <- per_year(exp(log_fmort), n_years) * selectivity[[category]]
+    if (!is.null(multiplier)) {
+      at_age <- at_age *
+        multiplier[["values"]][[multiplier[["set"]][category]]][["Fmort_multiplier"]]
+    }
+    at_age
+  })
+  list(
+    reach = reach,
+    selectivity = selectivity,
+    fishing_mortality_at_age = fishing_mortality_at_age,
+    catchability = lapply(seq_len(n_categories), function(category) {
+      log_q <- catchability[["values"]][[catchability[["set"]][category]]][["log_q"]]
+      per_year(exp(log_q), n_years)
+    })
+  )
+}
+
+#' The recruitment inputs: R0, the stock-recruit and process parameters, and
+#' unfished spawning output per recruit
+#'
+#' Recruitment is for the whole population, so its parameters have 1 set.
+#' Unfished spawning output per recruit (phi_0) sums each category's share
+#' of it, from first-year biology at the first year's spawning fraction.
+#' @noRd
+recruitment_inputs <- function(module_parameters, population_data, schedule,
+                               biology) {
+  recruitment_parameters <- module_parameters[["Recruitment"]]
+  recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
+  spawning_fraction <- schedule[["spawning_fraction"]][1]
+  per_category <- lapply(schedule[["recruits_enter"]], function(category) {
+    by_category <- biology[["categories"]][[category]]
+    mortality_M <- by_category[["mortality_M"]][1, ]
+    fecundity <- if (is.null(by_category[["fecundity_at_age"]])) {
+      by_category[["weight_at_age"]][1, ]
+    } else {
+      by_category[["fecundity_at_age"]][1, ]
+    }
+    # Survival from the start of the year to spawning.
+    if (spawning_fraction > 0) {
+      fecundity <- fecundity * exp(-mortality_M * spawning_fraction)
+    }
+    per_recruit <- spawning_biomass_per_recruit(
+      mortality_M, by_category[["proportion_female"]],
+      by_category[["proportion_mature_at_age"]][1, ], fecundity
+    )
+    share <- by_category[["recruitment_proportion"]]
+    if (is.null(share)) per_recruit else share * per_recruit
+  })
+  list(
+    type = population_data[["module_types"]][["recruitment"]],
+    process = recruitment_process,
+    lag = schedule[["recruitment_lag"]],
+    rzero = exp(recruitment_parameters[["log_rzero"]]),
+    stock_recruit_parameters = recruitment_parameters[setdiff(
+      names(recruitment_parameters),
+      c(names(recruitment_process_functions), "log_sd")
+    )],
+    process_values = recruitment_parameters[[recruitment_process]],
+    phi_0 = Reduce(`+`, per_category)
+  )
+}
+
+# The model -------------------------------------------------------------------
+
+#' Predictions of the schedule core
+#'
+#' The model has 1 population. Its quantities are kept by category. The
+#' catch-at-age model's names hold the pooled values: sums over categories
+#' for numbers, biomass and catch, and means weighted by numbers at age for
+#' rates and proportions at age (rule 4 of the backend scope).
+#'
+#' @param module_parameters Parameters grouped by module (group_parameters()).
+#' @param model_data The `model_data` element of initialize_fims().
+#' @return A list with `biology` and `population` (pooled), `fleets`,
+#'   `observations` (by data component), `population_by_category` (by
+#'   population quantity, a list by category, when there is more than 1) and
+#'   `report_fleets` (the fleet quantities in the order of the report's fleet
+#'   groups).
+#' @noRd
+schedule_model <- function(module_parameters, model_data) {
+  schedule <- model_data[["schedule"]]
+  biology <- schedule_biology(module_parameters, model_data)
+  fished <- run_history(biology, schedule, unfished = FALSE)[["records"]]
+  unfished <- run_history(biology, schedule, unfished = TRUE)[["records"]]
+  categories <- biology[["categories"]]
+  weight_at_age <- lapply(categories, `[[`, "weight_at_age")
+  biomass <- function(numbers_at_age) {
+    Map(function(numbers, weight) {
+      RTMB::rowSums(numbers * weight)
+    }, numbers_at_age, weight_at_age)
+  }
+  by_category <- list(
+    numbers_at_age = fished[["numbers_at_age"]],
+    unfished_numbers_at_age = unfished[["numbers_at_age"]],
+    biomass = biomass(fished[["numbers_at_age"]]),
+    unfished_biomass = biomass(unfished[["numbers_at_age"]]),
+    spawning_biomass = fished[["spawning_biomass_by_category"]],
+    unfished_spawning_biomass = unfished[["spawning_biomass_by_category"]]
+  )
+  sum_over <- function(values) Reduce(`+`, values)
+  population <- list(
+    numbers_at_age = sum_over(by_category[["numbers_at_age"]]),
+    unfished_numbers_at_age = sum_over(by_category[["unfished_numbers_at_age"]]),
+    expected_recruitment = fished[["expected_recruitment"]],
+    log_expected_recruitment = fished[["log_expected_recruitment"]],
+    spawning_biomass = fished[["spawning_biomass"]],
+    spawning_output = fished[["spawning_output"]],
+    biomass = sum_over(by_category[["biomass"]]),
+    unfished_biomass = sum_over(by_category[["unfished_biomass"]]),
+    unfished_spawning_biomass = unfished[["spawning_biomass"]],
+    # Depletion is relative to unfished spawning biomass in the first year.
+    spawning_biomass_ratio =
+      fished[["spawning_biomass"]] / unfished[["spawning_biomass"]][1]
+  )
+  fleets <- schedule_fleet_predictions(model_data, biology, fished)
+  observations <- component_predictions(model_data, biology, fished, fleets)
+  groups <- schedule[["fleet_groups"]]
+  model <- list(
+    biology = schedule_reported_biology(biology, by_category),
+    population = population,
+    fleets = fleets,
+    observations = observations,
+    report_fleets = c(
+      fleets[groups[["fleet"]][is.na(groups[["component"]])]],
+      observations[stats::na.omit(groups[["component"]])]
+    )
+  )
+  if (length(categories) > 1) {
+    model[["population_by_category"]] <- population_by_category(
+      biology, by_category, fished, model_data
+    )
+  }
+  model
+}
+
+#' The rates and proportions at age the report reads, by the catch-at-age
+#' model's names
+#'
+#' With 1 category these are its values. With more, each is the mean over
+#' categories weighted by numbers at age at the start of the year (rule 4).
+#' @noRd
+schedule_reported_biology <- function(biology, by_category) {
+  categories <- biology[["categories"]]
+  numbers <- by_category[["numbers_at_age"]]
+  pooled <- function(name) {
+    values <- lapply(categories, `[[`, name)
+    if (length(values) == 1) {
+      return(values[[1]])
+    }
+    rows <- seq_len(nrow(values[[1]]))
+    weighted <- Map(function(value, numbers_at_age) {
+      value * numbers_at_age[rows, ]
+    }, values, numbers)
+    Reduce(`+`, weighted) / Reduce(`+`, lapply(numbers, function(x) x[rows, ]))
+  }
+  list(
+    mortality_M = pooled("mortality_M"),
+    mortality_F = pooled("mortality_F"),
+    mortality_Z = pooled("mortality_Z"),
+    proportion_mature_at_age = pooled("proportion_mature_at_age"),
+    sum_selectivity = pooled("sum_selectivity"),
+    growth = biology[["growth"]][[1]],
+    weight_at_age = biology[["categories"]][[1]][["weight_at_age"]]
+  )
+}
+
+#' Each population quantity of the report by category
+#'
+#' The same names, in the same order and layout, as population_quantities()
+#' in R/report.R, each a list with 1 value per category.
+#' @noRd
+population_by_category <- function(biology, by_category, records, model_data) {
+  categories <- biology[["categories"]]
+  n_years <- model_data[["n_years"]]
+  each <- function(values) lapply(values, flatten_by_year)
+  rate <- function(name) each(lapply(categories, `[[`, name))
+  catch_by_category <- lapply(seq_along(categories), function(category) {
+    Filter(Negate(is.null), lapply(names(biology[["fleets"]]), function(fleet) {
+      if (category %in% biology[["fleets"]][[fleet]][["reach"]]) {
+        fleet_data <- model_data[["fleets"]][[fleet]]
+        numbers <- records[["catch_numbers_at_age"]][[fleet]][[category]]
+        weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
+          fleet_data[["weight_at_age"]]
+        } else {
+          categories[[category]][["weight_at_age"]][seq_len(n_years), ]
+        }
+        list(numbers = numbers, weight = numbers * weight)
+      }
+    }))
+  })
+  total_catch <- function(name) {
+    lapply(catch_by_category, function(by_fleet) {
+      Reduce(`+`, lapply(by_fleet, function(catch) {
+        RTMB::rowSums(catch[[name]])
+      }))
+    })
+  }
+  numbers <- by_category[["numbers_at_age"]]
+  list(
+    biomass = by_category[["biomass"]],
+    # Recruits are the youngest age at the start of each year.
+    expected_recruitment = lapply(numbers, function(x) x[, 1]),
+    mortality_F = rate("mortality_F"),
+    mortality_M = rate("mortality_M"),
+    mortality_Z = rate("mortality_Z"),
+    numbers_at_age = each(numbers),
+    proportion_mature_at_age = rate("proportion_mature_at_age"),
+    spawning_biomass = by_category[["spawning_biomass"]],
+    sum_selectivity = rate("sum_selectivity"),
+    total_catch_numbers = total_catch("numbers"),
+    total_catch_weight = total_catch("weight"),
+    unfished_biomass = by_category[["unfished_biomass"]],
+    unfished_numbers_at_age = each(by_category[["unfished_numbers_at_age"]]),
+    unfished_spawning_biomass = by_category[["unfished_spawning_biomass"]],
+    spawning_biomass_ratio = Map(function(spawning, unfished) {
+      spawning / unfished[1]
+    }, by_category[["spawning_biomass"]], by_category[["unfished_spawning_biomass"]])
+  )
+}
+
+#' Catch, index and compositions by fleet, summed over categories
+#'
+#' Each fleet's index comes from its first survey read, at its index's
+#' fraction of the year (0 when it has no index). Its compositions come from
+#' its catch if it has catch data, otherwise from that index.
+#'
+#' @param model_data The `model_data` element of initialize_fims().
+#' @param biology The output of schedule_biology().
+#' @param records The records of the history.
+#' @return A list by fleet of predicted quantities, named and ordered as in
+#'   the catch-at-age model.
+#' @noRd
+schedule_fleet_predictions <- function(model_data, biology, records) {
+  reads <- model_data[["schedule"]][["survey_reads"]]
+  all_categories <- seq_along(biology[["categories"]])
+  predictions <- list()
+  for (fleet in names(model_data[["fleets"]])) {
+    primary <- reads[reads[["fleet"]] == fleet & reads[["primary"]], ]
+    predictions[[fleet]] <- observation_predictions(
+      model_data[["fleets"]][[fleet]], fleet, all_categories,
+      survey_read_label(fleet, primary[["fraction"]]), biology, records,
+      model_data[["n_years"]]
+    )
+  }
+  predictions
+}
+
+#' Expected values of each data component
+#'
+#' A component's expected values sum the categories its data rows cover, at
+#' its time of year. A component with no axis levels, read at its fleet's
+#' index fraction or from its catch, is the fleet's own quantities
+#' (`is_fleet_level`, set by schedule_model_inputs()).
+#'
+#' @inheritParams schedule_fleet_predictions
+#' @param fleets The output of schedule_fleet_predictions().
+#' @return A list by component name of predicted quantities, named as the
+#'   fleet's.
+#' @noRd
+component_predictions <- function(model_data, biology, records, fleets) {
+  schedule <- model_data[["schedule"]]
+  reads <- schedule[["survey_reads"]]
+  lapply(schedule[["components"]], function(component) {
+    fleet <- component[["fleet"]]
+    if (component[["is_fleet_level"]]) {
+      return(fleets[[fleet]])
+    }
+    primary <- reads[["fraction"]][reads[["fleet"]] == fleet & reads[["primary"]]]
+    fraction <- if (component[["source"]] == "catch") primary else component[["fraction"]]
+    observation_predictions(
+      component[["fleet_data"]], fleet, component[["categories"]],
+      survey_read_label(fleet, fraction), biology, records,
+      model_data[["n_years"]]
+    )
+  })
+}
+
+#' Catch, index and compositions of a fleet for some categories
+#'
+#' @param fleet_data The fleet's data and settings (initialize_fleet()).
+#' @param fleet The fleet name.
+#' @param categories The categories to sum over.
+#' @param read The survey read its index comes from (survey_read_label()).
+#' @param biology The output of schedule_biology().
+#' @param records The records of the history.
+#' @param n_years The number of model years.
+#' @return A list of predicted quantities, named and ordered as in the
+#'   catch-at-age model.
+#' @noRd
+observation_predictions <- function(fleet_data, fleet, categories, read,
+                                    biology, records, n_years) {
+  by_category <- biology[["categories"]]
+  fished <- intersect(categories, biology[["fleets"]][[fleet]][["reach"]])
+  catch_by_category <- records[["catch_numbers_at_age"]][[fleet]][fished]
+  index_by_category <- records[["survey"]][[read]][categories]
+  # The fleet's own weight at age if it has one, otherwise each category's.
+  in_weight <- function(numbers_by_category, category_rows) {
+    Reduce(`+`, Map(function(numbers, category) {
+      weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
+        fleet_data[["weight_at_age"]]
+      } else {
+        by_category[[category]][["weight_at_age"]][seq_len(n_years), ]
+      }
+      numbers * weight
+    }, numbers_by_category, category_rows))
+  }
+  # A fleet that fishes none of the categories catches 0.
+  no_catch <- matrix(0, n_years, biology[["n_ages"]])
+  catch_and_index <- fleet_totals(
+    catch_numbers_at_age = if (length(fished) > 0) {
+      Reduce(`+`, catch_by_category)
+    } else {
+      no_catch
+    },
+    catch_weight_at_age = if (length(fished) > 0) {
+      in_weight(catch_by_category, fished)
+    } else {
+      no_catch
+    },
+    index_numbers_at_age = Reduce(`+`, index_by_category),
+    index_weight_at_age = in_weight(index_by_category, categories),
+    fleet_data = fleet_data
+  )
+  numbers_for_composition <- if (fleet_data[["has_catch"]]) {
+    catch_and_index[["catch_numbers_at_age"]]
+  } else {
+    catch_and_index[["index_numbers_at_age"]]
+  }
+  age_to_length <- age_to_length_predictions(
+    fleet_data, list(growth = biology[["growth"]][[1]]),
+    numbers_for_composition, n_years
+  )
+  compositions <- composition_predictions(
+    fleet_data, numbers_for_composition, age_to_length[["key"]],
+    catch_and_index
+  )
+  c(
+    catch_and_index,
+    compositions[["age"]],
+    age_to_length[["derived"]],
+    compositions[["length"]],
+    age_to_length[["conditional_age_at_length"]]
+  )
+}
+
+#' A fleet's catch and index by year, in its data's units
+#'
+#' The same quantities, in the same order, as catch_and_index_predictions()
+#' in R/catch_at_age.R.
+#' @noRd
+fleet_totals <- function(catch_numbers_at_age, catch_weight_at_age,
+                         index_numbers_at_age, index_weight_at_age,
+                         fleet_data) {
+  quantities <- list(
+    catch_numbers_at_age = catch_numbers_at_age,
+    catch_weight_at_age = catch_weight_at_age,
+    index_numbers_at_age = index_numbers_at_age,
+    index_weight_at_age = index_weight_at_age
+  )
+  quantities[["catch_numbers"]] <- RTMB::rowSums(catch_numbers_at_age)
+  quantities[["catch_weight"]] <- RTMB::rowSums(catch_weight_at_age)
+  quantities[["index_numbers"]] <- RTMB::rowSums(index_numbers_at_age)
+  quantities[["index_weight"]] <- RTMB::rowSums(index_weight_at_age)
+  quantities[["catch_expected"]] <-
+    if (fleet_data[["observed_catch_units"]] == "number") {
+      quantities[["catch_numbers"]]
+    } else {
+      quantities[["catch_weight"]]
+    }
+  quantities[["index_expected"]] <-
+    if (fleet_data[["observed_index_units"]] == "number") {
+      quantities[["index_numbers"]]
+    } else {
+      quantities[["index_weight"]]
+    }
+  quantities[["log_catch_expected"]] <- log(quantities[["catch_expected"]])
+  quantities[["log_index_expected"]] <- log(quantities[["index_expected"]])
+  quantities
+}

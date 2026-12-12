@@ -357,16 +357,23 @@ data_density_specs <- function(likelihoods, parameter_names) {
     }
     list(
       distribution_type = "data",
-      nll_label = paste(
-        likelihood[["fleet"]], data_type_labels[[likelihood[["data_type"]]]],
-        sep = "_"
-      ),
+      # A data component of the schedule core has its own label
+      # (observation_components()).
+      nll_label = if (utils::hasName(likelihood, "nll_label")) {
+        likelihood[["nll_label"]]
+      } else {
+        paste(
+          likelihood[["fleet"]], data_type_labels[[likelihood[["data_type"]]]],
+          sep = "_"
+        )
+      },
       family = likelihood[["family"]],
       target = likelihood[["name"]],
       positions = NULL,
       expected = likelihood[["link"]],
       hyperparameters = hyperparameters,
-      fleet = likelihood[["fleet"]]
+      fleet = likelihood[["fleet"]],
+      component = likelihood[["name"]]
     )
   })
 }
@@ -382,16 +389,29 @@ data_density_specs <- function(likelihoods, parameter_names) {
 #' @param model_type The model type, e.g., "CatchAtAge".
 #' @param fleets The fleet names.
 #' @param data_sets The data set names.
+#' @param components The data components of the schedule core, by name
+#'   (observation_components()), or NULL. Each makes the fleet predictions
+#'   for its own categories and time of year, read as the "observation"
+#'   kind ("survey1_index_female.log_index_expected").
 #' @return A tibble with 1 row per name: `name`, `kind` ("parameter",
-#'   "population", "fleet" or "data"), `fleet` (of a fleet prediction) and
-#'   `quantity` (the name the model reads it by).
+#'   "population", "fleet", "observation" or "data"), `fleet` (of a fleet
+#'   prediction or a data component), `quantity` (the name the model reads
+#'   it by) and `component` (of an observation).
 #' @noRd
 density_name_table <- function(parameter_names, model_type, fleets,
-                               data_sets) {
+                               data_sets, components = NULL) {
   quantities <- model_quantities[[model_type]]
   fleet_quantities <- expand.grid(
     quantity = quantities[["fleet"]], fleet = fleets,
     stringsAsFactors = FALSE
+  )
+  observation_quantities <- expand.grid(
+    quantity = quantities[["fleet"]], component = names(components),
+    stringsAsFactors = FALSE
+  )
+  observation_fleets <- vapply(
+    components[observation_quantities[["component"]]], `[[`, character(1),
+    "fleet"
   )
   dplyr::bind_rows(
     tibble::tibble(
@@ -409,6 +429,16 @@ density_name_table <- function(parameter_names, model_type, fleets,
       ),
       kind = "fleet", fleet = fleet_quantities[["fleet"]],
       quantity = fleet_quantities[["quantity"]]
+    ),
+    tibble::tibble(
+      name = paste(
+        observation_quantities[["component"]],
+        observation_quantities[["quantity"]],
+        sep = "."
+      ),
+      kind = "observation", fleet = unname(observation_fleets),
+      quantity = observation_quantities[["quantity"]],
+      component = observation_quantities[["component"]]
     ),
     tibble::tibble(
       name = data_sets, kind = "data", fleet = NA_character_,
@@ -476,17 +506,29 @@ resolve_sources <- function(value, role, spec, name_table, positions = NULL) {
     )))
   }
   lapply(value, function(name) {
+    # In a data component's density, a name with no fleet is the component's
+    # own prediction when the model has components, otherwise its fleet's.
+    is_observation <- name_table[["kind"]] %in% "observation" &
+      name_table[["component"]] %in% spec[["component"]] &
+      name_table[["quantity"]] %in% name
+    is_fleet <- name_table[["kind"]] == "fleet" &
+      name_table[["fleet"]] %in% spec[["fleet"]] &
+      name_table[["quantity"]] %in% name
     is_match <- name_table[["name"]] %in% name |
-      (name_table[["kind"]] == "fleet" &
-        name_table[["fleet"]] %in% spec[["fleet"]] &
-        name_table[["quantity"]] %in% name)
+      (if (any(is_observation)) is_observation else is_fleet)
     matches <- name_table[is_match, ]
     if (nrow(matches) != 1) {
       abort_density_name(name, role, spec, matches)
     }
     list(
       kind = matches[["kind"]], name = matches[["quantity"]],
-      fleet = matches[["fleet"]], value = NULL, positions = positions
+      fleet = matches[["fleet"]],
+      component = if (utils::hasName(matches, "component")) {
+        matches[["component"]]
+      } else {
+        NA_character_
+      },
+      value = NULL, positions = positions
     )
   })
 }
