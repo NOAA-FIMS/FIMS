@@ -109,6 +109,8 @@ navbar:
         - text: Research and Development
         - text: RE Sparsity
           href: articles/RD-re-sparsity.html
+        - text: Categories and transitions in the draft schedule core
+          href: articles/fims-partition.html
     website:
       text: fims website
       href: https://noaa-fims.github.io/
