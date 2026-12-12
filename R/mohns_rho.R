@@ -157,6 +157,9 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
     c("module_name", "module_id", "fleet", "age", "length"),
     names(retro_estimates)
   )
+
+  # Stop if a series has more than 1 row for the same year and peel, because
+  # then there is no single value to compare
   duplicates <- retro_estimates |>
     dplyr::count(dplyr::across(dplyr::all_of(
       c(series_columns, "year", "retrospective_peel")
@@ -172,12 +175,15 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
     ))
   }
 
+  # 1 row per peel with the year it is compared in, its last model year
   peels <- tibble::tibble(
     retrospective_peel = retro_fit[["years_to_remove"]][-1],
     year = end_year[-1]
   )
+  # 1 row per series of the quantity
   series <- retro_estimates |>
     dplyr::distinct(dplyr::across(dplyr::all_of(series_columns)))
+  # Values from the reference model, for every series and year
   reference_values <- retro_estimates |>
     dplyr::filter(
       .data$retrospective_peel == retro_fit[["years_to_remove"]][[1]]
@@ -186,11 +192,16 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
       dplyr::all_of(c(series_columns, "year")),
       ref_value = "estimated"
     )
+  # Values from every model, for every series, year, and peel
   peel_values <- retro_estimates |>
     dplyr::select(
       dplyr::all_of(c(series_columns, "year", "retrospective_peel")),
       peel_value = "estimated"
     )
+  # 1 row for each series and peel, with the peel's value and the reference
+  # model's value in the peel's last model year. A row is skipped if either
+  # value is missing or the reference value is 0, because the relative
+  # difference cannot be calculated.
   comparisons <- dplyr::cross_join(series, peels) |>
     dplyr::left_join(
       peel_values,
@@ -211,6 +222,7 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
       )
     )
 
+  # Report all skipped comparisons in 1 warning, grouped by reason and peel
   skipped <- dplyr::filter(comparisons, !is.na(.data$skip_reason))
   if (nrow(skipped) > 0) {
     skipped_summary <- skipped |>
@@ -231,6 +243,7 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
     ))
   }
 
+  # Stop if no series has a single peel to compare
   if (all(is.na(comparisons[["relative_difference"]]))) {
     cli::cli_abort("No valid retrospective peels found to calculate Mohn's rho")
   }
