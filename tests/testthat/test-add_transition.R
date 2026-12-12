@@ -266,4 +266,33 @@ test_that("add_transition() returns correct error messages", {
     ),
     regexp = "AdditiveLogistic"
   )
+  two_axes <- default_parameters |>
+    FIMS:::add_process_columns() |>
+    add_partition(sex = c("female", "male"), area = c("west", "east")) |>
+    add_transition(
+      "Movement", "area",
+      from = "west", to = "east", "AdditiveLogistic",
+      log_ratio = log(0.3 / 0.7)
+    )
+  overlapping <- dplyr::bind_rows(
+    two_axes,
+    dplyr::filter(two_axes, to %in% "east") |>
+      dplyr::mutate(sex = "female")
+  )
+  #' @description Test that the build refuses 2 transition rows that give the same flow, a row with NA on sex and a row for females, so fish would not move twice.
+  expect_error(
+    object = FIMS:::transition_flows(
+      dplyr::filter(overlapping, module_name != "Partition"),
+      FIMS:::category_table(overlapping)
+    ),
+    regexp = "more than 1 row for the flow"
+  )
+  #' @description Test that add_process() refuses a year formula on a transition parameter, since transitions are constant over years.
+  expect_error(
+    object = add_process(
+      three_areas, log_ratio ~ 1 + (1 | year),
+      module_name = "Movement"
+    ),
+    regexp = "constant over years"
+  )
 })

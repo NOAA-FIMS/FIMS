@@ -171,6 +171,15 @@ check_process <- function(parameters, formula, module_name, fleet,
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
   if ("year" %in% variables) {
+    # The model reads 1 value per flow, so a transition is constant over
+    # years. Expanding its rows by year would also keep only the first flow.
+    if (any(!is.na(old_rows[["to"]]))) {
+      cli::cli_abort(c(
+        "x" = "{.val {target}} is a transition parameter, and the formula
+        varies it by year.",
+        "i" = "Transitions are constant over years in this version."
+      ))
+    }
     if (!can_vary_by_year(target, module_name)) {
       cli::cli_abort(c(
         "x" = "{.val {target}} is not indexed by year in the model.",

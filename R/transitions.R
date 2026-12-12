@@ -191,6 +191,17 @@ transition_flows <- function(parameters, categories) {
       transition_key_flows(keys[key, ], key, categories, name)
     }) |>
       dplyr::bind_rows()
+    # A row with NA on another axis covers every level of it, so 2 rows can
+    # give the same flow, and the fish would move twice.
+    repeated <- duplicated(flows[c("from", "to")])
+    if (any(repeated)) {
+      labels <- category_labels(categories)
+      cli::cli_abort(c(
+        "x" = "The transition {.val {name}} has more than 1 row for the flow
+        {.val {paste(labels[flows[['from']][repeated]], '->', labels[flows[['to']][repeated]])}}.",
+        "i" = "Rows that overlap are not allowed."
+      ))
+    }
     if (form == "Logistic" && anyDuplicated(flows[["from"]]) > 0) {
       cli::cli_abort(c(
         "x" = "The Logistic transition {.val {name}} has more than 1 flow
