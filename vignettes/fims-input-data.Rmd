@@ -45,7 +45,7 @@ The individual data types are described in more detail below after introducing t
 
 A sample data frame for a catch-at-age model with both ages and lengths is stored in the package as `data_big`. This data set is based on data that was used in [Li et al. (2021)](https://www.doi.org/10.7755/FB.119.2-3.5) for the Model Comparison Project ([github site](https://github.com/NOAA-FIMS/Age_Structured_Stock_Assessment_Model_Comparison)). The length data have since been added [data-raw/data_big.R](https://github.com/NOAA-FIMS/FIMS/blob/main/data-raw/data_big.R) based on an age--length conversion matrix. To see how this example data frame was created, see the R script here [R/data_big.R](https://github.com/NOAA-FIMS/FIMS/blob/main/R/data_big.R).
 
-To see one example row of each data type present in `data_big`, use the following. These rows illustrate the format, not a complete model input; composition data need all bins for each sampled fleet and time step.
+To see 1 example row of each data type present in `data_big`, use the following. These rows illustrate the format, not a complete model input. Composition data need all bins for each sampled fleet and time step.
 
 ```{r data-big-example-rows}
 FIMS::data_big |>
@@ -56,7 +56,7 @@ FIMS::data_big |>
 
 ### Preparing your own tables
 
-Catch and index tables already containing one observation per year need only the remaining columns added. For example, these invented catches are in metric tons:
+Catch and index tables already containing 1 observation per year need only the remaining columns added. For example, these invented catches are in metric tons:
 
 ```{r custom-catch}
 catch_input <- tibble::tibble(
@@ -69,7 +69,7 @@ catch_input <- tibble::tibble(
 )
 ```
 
-For compositions, a wide table has one row per year and one column per age or length bin. Use `tidyr::pivot_longer()` to put the bin labels in `age` and the measurements in `observed`. Here the values are counts, so the unit is `"number"`. For proportions, use `"proportion"`, ensure each year's values sum to 1, and set `size` in the uncertainty formula to that year's sample size, repeated across its bins.
+For compositions, a wide table has 1 row per year and 1 column per age or length bin. Use `tidyr::pivot_longer()` to put the bin labels in `age` and the measurements in `observed`. Here the values are counts, so the unit is `"number"`. For proportions, use `"proportion"`, ensure each year's values sum to 1, and set `size` in the uncertainty formula to that year's sample size, repeated across its bins.
 
 ```{r custom-age-composition}
 age_wide <- tibble::tibble(
@@ -100,7 +100,7 @@ age_input <- age_wide |>
 age_input
 ```
 
-The two wide rows become six long rows: one for each year and age. Include every model age for each sampled year, including bins with observed counts of zero. For length compositions with columns such as `length_100`, select those columns with `dplyr::starts_with("length_")` and use `names_prefix = "length_"`, `names_to = "length"`, and `names_transform = list(length = as.numeric)`. Replace `length = NA_real_` with `age = NA_integer_`, set `type = "length_comp"`, and use `prob = lengthcomp_proportion` in the formula.
+The 2 wide rows become 6 long rows, 1 for each year and age. Include every model age for each sampled year, including bins with observed counts of zero. For length compositions with columns such as `length_100`, select those columns with `dplyr::starts_with("length_")` and use `names_prefix = "length_"`, `names_to = "length"`, and `names_transform = list(length = as.numeric)`. Replace `length = NA_real_` with `age = NA_integer_`, set `type = "length_comp"`, and use `prob = lengthcomp_proportion` in the formula.
 
 Combine components with `dplyr::bind_rows()` and pass the result to `FIMSFrame()` for validation and sorting. These catch-at-age inputs also need weight at every model age. The invented weights below apply to all years, including the year after the final catch, because `timing = NA`.
 
@@ -136,9 +136,9 @@ plot(data_4_model)
 
 ### Missing observations
 
-For catch, index, and composition observations, use `observed = -999` for missing data, not zero or `NA`. An `NA` in `age` or `length` instead means that the field does not apply; an `NA` in `timing` for supported fixed inputs means the values apply across years. A zero composition count is an observed absence in that bin, and a zero catch means no fishing, as described below.
+For catch, index, and composition observations, use `observed = -999` for missing data, not zero or `NA`. An `NA` in `age` or `length` instead means that the field does not apply. An `NA` in `timing` for supported fixed inputs means the values apply across years. A zero composition count is an observed absence in that bin, and a zero catch means no fishing, as described below.
 
-You can also omit a catch or index row, or an entire composition sample (all bins for a fleet and year). For data types already present for a fleet, `FIMSFrame()` fills the gaps over the model's years with `observed = -999`; it does not interpolate observations. Do not omit individual bins within a sampled composition. Missing observations do not contribute to the likelihood.
+You can also omit a catch or index row, or an entire composition sample (all bins for a fleet and year). For data types already present for a fleet, `FIMSFrame()` fills the gaps over the model's years with `observed = -999`. It does not interpolate observations. Do not omit individual bins within a sampled composition. Missing observations do not contribute to the likelihood.
 
 For example, remove the survey index at time step 3 from `data_big`, then compare the input and stored row counts and inspect the filled row:
 
@@ -155,7 +155,7 @@ get_data(frame_missing_index) |>
   dplyr::filter(type == "index", fleet == "survey1", timing == 3)
 ```
 
-The input has one fewer row than `data_big`; the stored data have that row restored with `observed = -999`. Missing catch is not the same as zero catch: it does not indicate that fishing mortality was zero. Weight-at-age, age-to-length conversion, and ageing-error inputs are not observations fitted by a likelihood, so do not use `-999` for them. Their requirements and rules for sharing values across years and fleets are described in their sections below.
+The input has 1 fewer row than `data_big`. The stored data have that row restored with `observed = -999`. Missing catch is not the same as zero catch: it does not indicate that fishing mortality was zero. Weight-at-age, age-to-length conversion, and ageing-error inputs are not observations fitted by a likelihood, so do not use `-999` for them. Their requirements and rules for sharing values across years and fleets are described in their sections below.
 
 ## Catch (`type == "catch"`)
 
@@ -223,7 +223,7 @@ FIMS::data_big |>
 
 ## Age compositions (`type == "age_comp"`)
 
-The age-composition data type contains the age distribution of a fleet for a time step. The `age` column contains integer ages defining the age bins. While standard FIMS models typically assume age bins start at zero, the data_big example currently uses ages ranging from 1--12, and thus, recruitment will be age-1 fish not age-0 fish. The `observed` column contains either the number or the proportion of the catch or survey in each age bin. The `unit` column should be either "number" or "proportion". If "proportion" is used, the observations are checked at a later step to confirm that they sum to 1.0. The `uncertainty` column should be the input sample size for the time step (equal across all ages within that time step). When the unit is set to a proportion, the sample size is multiplied by the proportion; however, when it is set to a number, the sample size is ignored.
+The age-composition data type contains the age distribution of a fleet for a time step. The `age` column contains integer ages defining the age bins. While standard FIMS models typically assume age bins start at zero, the data_big example currently uses ages ranging from 1--12, and thus, recruitment will be age-1 fish not age-0 fish. The `observed` column contains either the number or the proportion of the catch or survey in each age bin. The `unit` column should be either "number" or "proportion". If "proportion" is used, the observations are checked at a later step to confirm that they sum to 1.0. The `uncertainty` column holds a formula with the input sample size for the time step, for example `"~ dmultinom(prob = agecomp_proportion, size = 200)"`, with the same sample size for all ages within that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion. When it is set to a number, the sample size is ignored.
 
 ```{r data_big-age_comp}
 # first three rows of the age composition data
@@ -250,7 +250,7 @@ FIMS::data_big |>
 
 ## Length compositions (`type == "length_comp"`)
 
-The length-composition data are similar to the age compositions, except with values in the `length` column and `age = NA`. The `length` column identifies the length bin for each observation by its lower edge. A bin holds lengths from its lower edge up to the next lower edge. For example, with `length` values of 0, 50, ..., 1100, the bin labeled `250` includes fish measuring at least 250 mm but less than 300 mm (250–299 mm for whole-number measurements). The next bin, labeled `300`, includes fish measuring at least 300 mm but less than 350 mm (i.e. `[300, 350)` in interval notation). When growth is estimated in FIMS, the first bin also holds all smaller fish and the last bin holds all larger fish. With fixed `age_to_length_conversion` rows, those rows set what each bin holds. The `observed` column contains either the number or the proportion of fish in each length bin. The `unit` column should be either "number" or "proportion". The `uncertainty` column should be the input sample size for the time step, repeated across all length bins in that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion; however, when it is set to a number, the sample size is ignored.
+The length-composition data are similar to the age compositions, except with values in the `length` column and `age = NA`. The `length` column identifies the length bin for each observation by its lower edge. A bin holds lengths from its lower edge up to the next lower edge. For example, with `length` values of 0, 50, ..., 1100, the bin labeled `250` includes fish measuring at least 250 mm but less than 300 mm (250–299 mm for whole-number measurements). The next bin, labeled `300`, includes fish measuring at least 300 mm but less than 350 mm (`[300, 350)` in interval notation). When growth is estimated in FIMS, the first bin also holds all smaller fish and the last bin holds all larger fish. With fixed `age_to_length_conversion` rows, those rows set what each bin holds. The `observed` column contains either the number or the proportion of fish in each length bin. The `unit` column should be either "number" or "proportion". The `uncertainty` column holds a formula with the input sample size for the time step, for example `"~ dmultinom(prob = lengthcomp_proportion, size = 200)"`, repeated across all length bins in that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion. When it is set to a number, the sample size is ignored.
 
 When length compositions are included, FIMS needs a way to convert numbers at age into numbers at length. This can come from fixed `age_to_length_conversion` rows or from a growth-derived age-to-length conversion using the VonB-Schnute Growth module.
 
