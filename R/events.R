@@ -16,6 +16,8 @@
 # - Recruitment: event_recruitment(), from the stock-recruit and recruitment
 #   process modules (R/recruitment.R).
 # - Ageing: event_ageing().
+# - Transitions between categories: event_transition(), from the forms in
+#   R/transitions.R.
 
 #' Set the year's rates: Z by category, and F by fleet and category
 #'
@@ -181,6 +183,27 @@ event_recruitment <- function(state, event, biology) {
   state
 }
 
+#' A transition at the year boundary: fish move along its flows
+#'
+#' Every flow takes its proportion of the numbers before any fish move, so
+#' the flows of 1 transition act at once (R/transitions.R). Numbers are
+#' moved, not lost: the fish a flow takes from 1 category are added to
+#' another.
+#' @noRd
+event_transition <- function(state, event, biology) {
+  transition <- biology[["transitions"]][[event[["name"]]]]
+  flows <- transition[["flows"]]
+  numbers <- state[["numbers"]]
+  for (flow in seq_len(nrow(flows))) {
+    from <- flows[["from"]][flow]
+    to <- flows[["to"]][flow]
+    moved <- transition[["proportions"]][[flow]] * numbers[[from]]
+    state[["numbers"]][[from]] <- state[["numbers"]][[from]] - moved
+    state[["numbers"]][[to]] <- state[["numbers"]][[to]] + moved
+  }
+  state
+}
+
 # The function of each event, by the name in its `run`.
 event_functions <- list(
   mortality = event_mortality,
@@ -188,5 +211,6 @@ event_functions <- list(
   survey = event_survey,
   catch = event_catch,
   ageing = event_ageing,
+  transition = event_transition,
   recruitment = event_recruitment
 )

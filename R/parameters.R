@@ -66,7 +66,11 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     growth_to_working_scale() |>
     add_process_columns()
   parameter_table[["flat_label"]] <- flat_label(parameter_table)
-  parameter_table[["axis_key"]] <- axis_key(parameter_table, axes)
+  # A transition's rows are keyed by their to level too, so 2 flows out of 1
+  # level are 2 values (add_transition()).
+  parameter_table[["axis_key"]] <- axis_key(
+    parameter_table, c(axes, intersect("to", names(parameter_table)))
+  )
   parameter_table <- parameter_table |>
     dplyr::mutate(
       name = dplyr::if_else(

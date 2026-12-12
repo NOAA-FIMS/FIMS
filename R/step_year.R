@@ -196,7 +196,9 @@ run_history <- function(biology, schedule, unfished) {
 #' @return A list with `n_years`, `n_ages`, `categories` (by category: rates
 #'   and biology by year and age, initial numbers and the recruitment
 #'   share), `fleets` (by fleet: selectivity, F and q by category), the
-#'   `growth` of each growth set and `recruitment`.
+#'   `growth` of each growth set, the `transitions` with the proportion of
+#'   each flow by age, `per_recruit` (unfished numbers per recruit by
+#'   category, with transitions only) and `recruitment`.
 #' @noRd
 schedule_biology <- function(module_parameters, model_data) {
   schedule <- model_data[["schedule"]]
@@ -296,13 +298,36 @@ schedule_biology <- function(module_parameters, model_data) {
       }
     )
   })
+  # The proportion of each flow by age, from each transition's form.
+  transitions <- lapply(schedule[["transitions"]], function(transition) {
+    transition[["proportions"]] <- transition_proportions(
+      transition, module_parameters[[transition[["name"]]]], ages
+    )
+    transition
+  })
   biology <- list(
     n_years = n_years,
     n_ages = length(ages),
     categories = categories,
     fleets = fleets,
-    growth = growth
+    growth = growth,
+    transitions = transitions
   )
+  # With transitions, unfished numbers per recruit come from the year's
+  # survival, ageing and transitions together, as fish change category.
+  if (length(transitions) > 0) {
+    shares <- lapply(seq_len(n_categories), function(category) {
+      if (category %in% schedule[["recruits_enter"]]) {
+        categories[[category]][["recruitment_proportion"]]
+      } else {
+        0
+      }
+    })
+    biology[["per_recruit"]] <- numbers_per_recruit_by_category(
+      lapply(categories, function(by_category) by_category[["mortality_M"]][1, ]),
+      shares, transitions
+    )
+  }
   biology[["recruitment"]] <- recruitment_inputs(
     module_parameters, population_data, schedule, biology
   )
@@ -311,6 +336,11 @@ schedule_biology <- function(module_parameters, model_data) {
   for (category in seq_len(n_categories)) {
     by_category <- biology[["categories"]][[category]]
     recruits <- biology[["recruitment"]][["rzero"]]
+    if (length(transitions) > 0) {
+      biology[["categories"]][[category]][["unfished_numbers"]] <- recruits *
+        biology[["per_recruit"]][[category]]
+      next
+    }
     if (!is.null(by_category[["recruitment_proportion"]])) {
       recruits <- recruits * by_category[["recruitment_proportion"]]
     }
@@ -382,14 +412,16 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
 #' Recruitment is for the whole population, so its parameters have 1 set.
 #' Unfished spawning output per recruit (phi_0) sums each category's share
 #' of it, from first-year biology at the first year's spawning fraction.
+#' With transitions, it sums every category's spawning output from the
+#' numbers per recruit that include the transitions (`biology$per_recruit`).
 #' @noRd
 recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
   recruitment_parameters <- module_parameters[["Recruitment"]]
   recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
   spawning_fraction <- schedule[["spawning_fraction"]][1]
-  per_category <- lapply(schedule[["recruits_enter"]], function(category) {
-    by_category <- biology[["categories"]][[category]]
+  # Spawning output of 1 fish at age, at the first year's spawning fraction.
+  spawning_at_age <- function(by_category) {
     mortality_M <- by_category[["mortality_M"]][1, ]
     fecundity <- if (is.null(by_category[["fecundity_at_age"]])) {
       by_category[["weight_at_age"]][1, ]
@@ -400,13 +432,26 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     if (spawning_fraction > 0) {
       fecundity <- fecundity * exp(-mortality_M * spawning_fraction)
     }
-    per_recruit <- spawning_biomass_per_recruit(
-      mortality_M, by_category[["proportion_female"]],
-      by_category[["proportion_mature_at_age"]][1, ], fecundity
-    )
-    share <- by_category[["recruitment_proportion"]]
-    if (is.null(share)) per_recruit else share * per_recruit
-  })
+    fecundity
+  }
+  per_category <- if (utils::hasName(biology, "per_recruit")) {
+    Map(function(by_category, numbers) {
+      sum(numbers * by_category[["proportion_female"]] *
+        by_category[["proportion_mature_at_age"]][1, ] *
+        spawning_at_age(by_category))
+    }, biology[["categories"]], biology[["per_recruit"]])
+  } else {
+    lapply(schedule[["recruits_enter"]], function(category) {
+      by_category <- biology[["categories"]][[category]]
+      per_recruit <- spawning_biomass_per_recruit(
+        by_category[["mortality_M"]][1, ], by_category[["proportion_female"]],
+        by_category[["proportion_mature_at_age"]][1, ],
+        spawning_at_age(by_category)
+      )
+      share <- by_category[["recruitment_proportion"]]
+      if (is.null(share)) per_recruit else share * per_recruit
+    })
+  }
   list(
     type = population_data[["module_types"]][["recruitment"]],
     process = recruitment_process,

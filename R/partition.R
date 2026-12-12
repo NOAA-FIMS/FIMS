@@ -372,8 +372,13 @@ check_parameter_axes <- function(parameters, categories) {
     return(problems)
   }
   parameters <- add_process_columns(parameters)
-  # A process's or prior's own rows are read with its target.
+  # A process's or prior's own rows are read with its target. A transition's
+  # rows are flows, not values by category, and transition_flows() checks
+  # them.
   module_rows <- dplyr::filter(parameters, is.na(.data[["target_label"]]))
+  if ("to" %in% names(module_rows)) {
+    module_rows <- dplyr::filter(module_rows, is.na(.data[["to"]]))
+  }
   coverage <- row_coverage(module_rows, categories)
   names <- paste(module_rows[["module_name"]], module_rows[["fleet"]],
     module_rows[["label"]],

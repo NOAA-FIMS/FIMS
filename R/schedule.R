@@ -110,14 +110,16 @@ read_schedule_inputs <- function(parameters, years) {
 #'   name made in 1 year ends in the year, in brackets.
 #' @param fleet The fleet of a survey or catch event.
 #' @param boundary TRUE for an event at the year boundary.
+#' @param flows The printed flows of a transition, such as "west -> east".
 #' @noRd
 schedule_event <- function(fraction, kind, name, run, phase, categories,
                            needs = character(0), makes = character(0),
-                           fleet = NA_character_, boundary = FALSE) {
+                           fleet = NA_character_, boundary = FALSE,
+                           flows = character(0)) {
   list(
     fraction = fraction, order = NA_integer_, kind = kind, name = name,
     run = run, phase = phase, categories = categories, needs = needs,
-    makes = makes, fleet = fleet, boundary = boundary
+    makes = makes, fleet = fleet, boundary = boundary, flows = flows
   )
 }
 
@@ -232,10 +234,12 @@ recruitment_categories <- function(parameters, categories) {
 #' @param reach The categories each fleet fishes (fleet_reach()).
 #' @param recruits_enter The categories recruits enter.
 #' @param n_categories The number of categories.
+#' @param transitions The transitions (transition_flows()).
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
 build_schedule <- function(n_years, inputs, components, fleet_names, reach,
-                           recruits_enter, n_categories) {
+                           recruits_enter, n_categories,
+                           transitions = list()) {
   all_categories <- seq_len(n_categories)
   reads <- survey_reads(components, fleet_names)
   # Every fleet with fishing mortality takes catch, as in the catch-at-age
@@ -270,6 +274,16 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
         reach[[fleet]],
         needs = paste0("rates[", year, "]"), makes = catch_name(fleet, year),
         fleet = fleet
+      )
+    }
+    # Each transition is 1 event, in the order of their first rows.
+    for (transition in transitions) {
+      flows <- transition[["flows"]]
+      events[[length(events) + 1]] <- schedule_event(
+        1, "change", transition[["name"]], "transition", "transition",
+        sort(unique(c(flows[["from"]], flows[["to"]]))),
+        needs = "numbers", makes = "numbers", boundary = TRUE,
+        flows = unique(flows[["label"]])
       )
     }
     events <- c(events, list(
@@ -427,7 +441,9 @@ schedule_table <- function(schedule, categories, years) {
       kind = vapply(shown, `[[`, character(1), "kind"),
       name = vapply(shown, `[[`, character(1), "name"),
       categories = vapply(shown, function(event) {
-        if (length(event[["categories"]]) == length(labels)) {
+        if (length(event[["flows"]]) > 0) {
+          paste(event[["flows"]], collapse = ", ")
+        } else if (length(event[["categories"]]) == length(labels)) {
           "all"
         } else {
           paste(labels[event[["categories"]]], collapse = ", ")
@@ -460,8 +476,8 @@ year_ranges <- function(years) {
 #' @param data A FIMSFrame.
 #' @return A list with the `categories`, `axes`, `years`, schedule `inputs`,
 #'   data `components`, `reach` by fleet, the categories recruits enter, the
-#'   `events` of each year, and the `parameters` without Partition and
-#'   schedule-input rows.
+#'   `transitions`, the `events` of each year, and the `parameters` without
+#'   Partition and schedule-input rows.
 #' @noRd
 schedule_build <- function(parameters, data) {
   years <- get_start_year(data):get_end_year(data)
@@ -474,16 +490,17 @@ schedule_build <- function(parameters, data) {
   components <- observation_components(data, categories, fleet_names)
   reach <- fleet_reach(parameters, categories, fleet_names)
   recruits_enter <- recruitment_categories(parameters, categories)
+  transitions <- transition_flows(parameters, categories)
   events <- build_schedule(
     length(years), inputs, components, fleet_names, reach, recruits_enter,
-    nrow(categories)
+    nrow(categories), transitions
   )
   check_schedule(events, components)
   list(
     categories = categories, axes = partition[["axes"]], years = years,
     inputs = inputs[c("spawning_fraction", "recruitment_lag")],
     components = components, reach = reach, recruits_enter = recruits_enter,
-    events = events, parameters = parameters
+    transitions = transitions, events = events, parameters = parameters
   )
 }
 
@@ -528,7 +545,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @param data A FIMSFrame.
 #' @return The `schedule` element of the model data: the categories, the
 #'   events of each year, the schedule inputs, each fleet's reach, the
-#'   categories recruits enter, the survey reads, the parameter sets
+#'   categories recruits enter, the survey reads, the transitions with the
+#'   positions of their values (transition_positions()), the parameter sets
 #'   (parameter_sets()), fecundity at age by category and the data
 #'   components.
 #' @noRd
@@ -582,6 +600,9 @@ schedule_model_inputs <- function(build, parameter_table, data) {
       )
     }))
   ))
+  transition_names <- unlist(lapply(build[["transitions"]], function(transition) {
+    paste(transition[["name"]], transition_forms[[transition[["form"]]]], sep = ".")
+  }))
   list(
     categories = categories,
     n_categories = nrow(categories),
@@ -595,7 +616,14 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     reach = build[["reach"]],
     recruits_enter = build[["recruits_enter"]],
     survey_reads = reads,
-    sets = parameter_sets(parameter_table, categories),
+    transitions = transition_positions(
+      build[["transitions"]], parameter_table, build[["axes"]]
+    ),
+    # Transition rows are flows, read by transition_positions().
+    sets = parameter_sets(
+      parameter_table[!parameter_table[["name"]] %in% transition_names, ],
+      categories
+    ),
     fecundity_at_age = read_fecundity(data, categories),
     components = components,
     fleet_groups = fleet_groups
