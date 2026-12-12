@@ -9,6 +9,7 @@ add_process(
   formula,
   module_name,
   fleet = NA_character_,
+  transition_name = NA_character_,
   estimation_type = "random_effects",
   estimation_status = NULL,
   sd = list(value = 1, estimation_type = "fixed_effects"),
@@ -22,6 +23,9 @@ add_process(
 forms.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
+
+\item{transition_name}{The transition the target belongs to, when
+\code{module_name} is \code{"Transition"}.}
 
 \item{estimation_type, estimation_status}{Estimation type of the target's
 per-year rows when there is a random term.}
@@ -43,7 +47,12 @@ Rules:
 \code{timing}) and \code{age}.
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the random effects
-vary around, and each row is its own random effect.
+vary around, and each row is its own random effect. With axes, the
+random term can group rows more coarsely than they are, such as 1
+deviation per year shared by both sexes. The deviations are then rows
+of their own (\code{deviation}), and each value of the target is its
+\code{expected_mean} plus the deviation of its group, so the target's rows
+are \code{derived}.
 \item \code{estimation_type} of the per-year rows: "random_effects" (integrated,
 the default with a random term) or "fixed_effects" (penalized).
 \item \code{sd} and \code{rho} are lists with \code{value} and \code{estimation_type}.
@@ -66,6 +75,20 @@ process around 2 block means.
 age and year.
 \item \code{log_q ~ rw(1 | year)}: a random walk.
 }
+
+With a partition, the axes are variables too:
+\itemize{
+\item \code{log_M ~ sex}: 1 M per sex.
+\item \code{inflection_point ~ sex + (1 | year)}: 1 inflection point per sex, and 1
+deviation per year shared by both sexes, so the gap between them is the
+same every year. \code{(1 | sex:year)} gives each sex its own deviations.
+\item \code{logit_probability ~ from + (1 | from:year)} on a transition: 1 mean per
+level fish move from, and 1 deviation per from level and year. \code{from} and
+\code{to} are the levels of the transition's flows.
+}
+
+A random term shared across levels is iid, or an AR1 process by year
+alone. Random walks and AR1 processes by level are a later stage.
 
 These breaks fit data with years 1 to 30, as in \code{data_big}. When the data
 use calendar years, \code{year} is a calendar year, e.g.,

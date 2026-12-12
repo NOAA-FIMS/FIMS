@@ -901,7 +901,7 @@ test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` correctly returns an error on an unknown estimation_type.
   expect_error(
     initialize_fims(parameters = parameters_wrong_type, data = data),
-    "The `estimation_type` must be one of: constant, fixed_effects, and random_effects."
+    "The `estimation_type` must be one of: constant, fixed_effects, random_effects, and derived."
   )
 
   #' @description Test that `initialize_fims()` errors for a `value` column that is not numeric.

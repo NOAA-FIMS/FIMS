@@ -208,9 +208,10 @@ fleet_reach <- function(parameters, categories, fleet_names) {
       return(all_categories)
     }
     is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
-    covered <- row_coverage(rows, categories)
-    fished <- unique(unlist(covered[!is_zero]))
-    sort(intersect(all_categories, fished))
+    read <- category_rows(rows, categories, value_keys(rows))[["rows"]]
+    which(vapply(read, function(category_rows) {
+      any(!is_zero[category_rows])
+    }, logical(1)))
   })
 }
 
@@ -222,7 +223,10 @@ recruitment_categories <- function(parameters, categories) {
     return(seq_len(nrow(categories)))
   }
   is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
-  sort(unique(unlist(row_coverage(rows, categories)[!is_zero])))
+  read <- category_rows(rows, categories, value_keys(rows))[["rows"]]
+  which(vapply(read, function(category_rows) {
+    any(!is_zero[category_rows])
+  }, logical(1)))
 }
 
 #' Build the schedule: 1 list of events per model year
@@ -601,7 +605,9 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     }))
   ))
   transition_names <- unlist(lapply(build[["transitions"]], function(transition) {
-    paste(transition[["name"]], transition_forms[[transition[["form"]]]], sep = ".")
+    transition_parameter_name(
+      transition[["name"]], transition_forms[[transition[["form"]]]]
+    )
   }))
   list(
     categories = categories,

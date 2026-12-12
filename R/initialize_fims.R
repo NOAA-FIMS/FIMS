@@ -76,6 +76,12 @@ initialize_fims <- function(parameters, data) {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
+  # Only a model with derived values has them, so the inputs of other models,
+  # such as the packaged fits, do not change.
+  derived_parameters <- derived_parameter_specs(parameter_table, axes)
+  if (length(derived_parameters) > 0) {
+    model_data[["derived_parameters"]] <- derived_parameters
+  }
   parameter_names <- unique(parameter_table[["name"]])
   density_specs <- c(
     initialize_densities(parameter_table),
@@ -94,12 +100,14 @@ initialize_fims <- function(parameters, data) {
     parameter_names
   ))
   check_density_parameters(density_specs, parameter_table)
-  # A parameter is used if a density reads it, or if a prior scores it.
+  # A parameter is used if a density reads it, if a prior scores it, or if it
+  # is the mean of derived values.
   model_data[["used_parameter_names"]] <- as.character(unique(c(
     model_data[["density_parameter_names"]],
     unlist(lapply(density_specs, function(spec) {
       if (spec[["distribution_type"]] == "prior") spec[["target"]]
-    }))
+    })),
+    unlist(lapply(derived_parameters, `[[`, "mean"))
   )))
   # Rows with a target_label belong to a prior or process, not a module. This
   # includes a process removed from its target, whose rows
@@ -411,7 +419,11 @@ check_random_effect_densities <- function(random, densities) {
 #' @inheritParams initialize_fims
 #' @noRd
 check_initialize_inputs <- function(parameters, data) {
-  valid_estimation_types <- c("constant", "fixed_effects", "random_effects")
+  # Derived values are computed from a process's mean and deviations
+  # (add_process()).
+  valid_estimation_types <- c(
+    "constant", "fixed_effects", "random_effects", "derived"
+  )
   invalid_estimation_types <- parameters |>
     dplyr::filter(!.data[["estimation_type"]] %in% valid_estimation_types) |>
     dplyr::pull(.data[["estimation_type"]]) |>

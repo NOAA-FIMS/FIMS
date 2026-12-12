@@ -11,7 +11,8 @@
 
 #' The sets of each parameter: the rows each category reads
 #'
-#' A category reads the rows whose levels cover it (NA covers every level).
+#' A category reads the rows whose levels cover it (NA covers every level),
+#' and where 2 rows overlap, the more specific one (category_rows()).
 #' Categories that read the same rows share 1 set.
 #'
 #' @param parameter_table The parameter table from initialize_parameters(),
@@ -26,10 +27,9 @@ parameter_sets <- function(parameter_table, categories) {
   names <- unique(parameter_table[["name"]])
   lapply(stats::setNames(names, names), function(name) {
     rows <- parameter_table[parameter_table[["name"]] == name, ]
-    covered <- row_coverage(rows, categories)
-    rows_of_category <- lapply(seq_len(nrow(categories)), function(category) {
-      which(vapply(covered, function(x) category %in% x, logical(1)))
-    })
+    rows_of_category <- category_rows(
+      rows, categories, value_keys(rows)
+    )[["rows"]]
     keys <- vapply(rows_of_category, paste, character(1), collapse = ",")
     set <- match(keys, unique(keys))
     first_category <- match(unique(keys), keys)

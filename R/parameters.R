@@ -3,10 +3,13 @@
 # RTMB needs a flat list of parameters. initialize_parameters() names each
 # parameter "module.fleet.label" (or "module.label" when there is no fleet),
 # builds the map (which values are fixed or shared) and the list of random
-# effects. Inside the model, group_parameters() undoes the naming, so module
-# code reads module_parameters$Selectivity$fleet1$slope.
+# effects. A transition's rows are named by their transition_name in place
+# of a fleet, "Transition.Movement.logit_probability". Inside the model,
+# group_parameters() undoes the naming, so module code reads
+# module_parameters$Selectivity$fleet1$slope.
 # assemble_split_parameters() rejoins parameters that initialize_parameters()
-# split into random and fixed parts.
+# split into random and fixed parts, and derive_parameters() computes the
+# values of a process whose random effects are shared across rows.
 
 #' Turn the parameter tibble into a flat RTMB parameter list
 #'
@@ -37,16 +40,19 @@
 #'   row).
 #' @noRd
 initialize_parameters <- function(parameters, axes = character(0)) {
-  # Parameter names are split on "." to group them by module and fleet.
-  dotted_fleets <- unique(stats::na.omit(
-    parameters[["fleet"]][grepl(".", parameters[["fleet"]], fixed = TRUE)]
+  # Parameter names are split on "." to group them by module and fleet, or
+  # by module and transition.
+  owner <- parameter_owner(parameters)
+  dotted_owners <- unique(stats::na.omit(
+    owner[grepl(".", owner, fixed = TRUE)]
   ))
-  if (length(dotted_fleets) > 0) {
+  if (length(dotted_owners) > 0) {
     cli::cli_abort(c(
-      "x" = "Fleet names cannot contain {.val .}: {.val {dotted_fleets}}.",
+      "x" = "Fleet and transition names cannot contain {.val .}:
+      {.val {dotted_owners}}.",
       "i" = "Parameter names are split on {.val .} to find the module and
-      fleet.",
-      "i" = "Rename the fleets in the data and the parameter tibble. List them
+      fleet or transition.",
+      "i" = "Rename them in the data and the parameter tibble. List them
       with {.code unique(parameters[[\"fleet\"]])}."
     ))
   }
@@ -71,16 +77,17 @@ initialize_parameters <- function(parameters, axes = character(0)) {
   parameter_table[["axis_key"]] <- axis_key(
     parameter_table, c(axes, intersect("to", names(parameter_table)))
   )
-  parameter_table <- parameter_table |>
-    dplyr::mutate(
-      name = dplyr::if_else(
-        is.na(.data[["fleet"]]),
-        paste(.data[["module_name"]], .data[["flat_label"]], sep = "."),
-        paste(.data[["module_name"]], .data[["fleet"]], .data[["flat_label"]],
-          sep = "."
-        )
-      )
+  owner <- parameter_owner(parameter_table)
+  parameter_table[["name"]] <- dplyr::if_else(
+    is.na(owner),
+    paste(parameter_table[["module_name"]], parameter_table[["flat_label"]],
+      sep = "."
+    ),
+    paste(parameter_table[["module_name"]], owner,
+      parameter_table[["flat_label"]],
+      sep = "."
     )
+  )
   check_unique_rows(parameter_table)
   # Each value goes with its own year and age, whatever the row order of the
   # tibble.
@@ -102,6 +109,11 @@ initialize_parameters <- function(parameters, axes = character(0)) {
   for (name in unique(parameter_table[["name"]])) {
     row_index <- which(parameter_table[["name"]] == name)
     rows <- dplyr::slice(parameter_table, row_index)
+    # Derived values are computed from their process's mean and deviations
+    # (derive_parameters()), so they are not RTMB parameters.
+    if (all(rows[["estimation_type"]] == "derived")) {
+      next
+    }
     value <- shape_parameter(rows)
     # Position of each row in as.vector(value), which is how RTMB reads a
     # parameter and its map (by column).
@@ -165,6 +177,19 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     parameters = model_parameters, map = map, random = random,
     splits = splits, parameter_table = parameter_table
   )
+}
+
+#' Each row's owner within its module: its fleet, or its transition
+#'
+#' A selectivity row belongs to a fleet, and a transition row to its
+#' transition, so their flat names are "Selectivity.fleet1.slope" and
+#' "Transition.Movement.logit_probability".
+#' @noRd
+parameter_owner <- function(parameters) {
+  if (!"transition_name" %in% names(parameters)) {
+    return(parameters[["fleet"]])
+  }
+  dplyr::coalesce(parameters[["fleet"]], parameters[["transition_name"]])
 }
 
 #' Each row's label in the model
@@ -427,6 +452,7 @@ levels_from_map <- function(input) {
   # RTMB holds a value with no level at its starting value and integrates
   # out the parameters named in `random`.
   parameter_table[["estimation_type"]] <- dplyr::case_when(
+    parameter_table[["estimation_type"]] %in% "derived" ~ "derived",
     is.na(parameter_table[["rtmb_level"]]) ~ "constant",
     parameter_table[["rtmb_name"]] %in% input[["random"]] ~ "random_effects",
     .default = "fixed_effects"
@@ -538,6 +564,106 @@ assemble_split_parameters <- function(parameters, splits) {
     }
     parameters[[paste0(name, "|random")]] <- NULL
     parameters[[paste0(name, "|fixed")]] <- NULL
+    parameters[[name]] <- whole
+  }
+  parameters
+}
+
+#' Where the values of each derived parameter come from
+#'
+#' A process whose random effects are shared across rows (add_process())
+#' makes its target's rows derived. Each is the expected_mean row with the
+#' same year, age and levels, plus the deviation row whose year, age and
+#' levels it has. A deviation with NA on an axis or on `to` covers every
+#' level of it, so 1 deviation by year is shared by every category.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param axes The axes of the partition.
+#' @return A list by derived parameter name. Each has the flat names of its
+#'   `mean` and `deviation`, the positions of each value's mean and
+#'   deviation in them, and the derived parameter's `positions`, `length`
+#'   and `dim` (NULL for a vector).
+#' @noRd
+derived_parameter_specs <- function(parameter_table, axes) {
+  owner <- parameter_owner(parameter_table)
+  is_derived <- parameter_table[["estimation_type"]] %in% "derived"
+  names <- unique(parameter_table[["name"]][is_derived])
+  key_columns <- c(
+    "timing", "age", axes, intersect("to", names(parameter_table))
+  )
+  lapply(stats::setNames(names, names), function(name) {
+    rows <- parameter_table[parameter_table[["name"]] == name, ]
+    process_rows <- function(label) {
+      parameter_table[
+        parameter_table[["original_label"]] %in% label &
+          parameter_table[["target_label"]] %in% rows[["original_label"]][1] &
+          parameter_table[["module_name"]] == rows[["module_name"]][1] &
+          owner %in% parameter_owner(rows)[1],
+      ]
+    }
+    means <- process_rows("expected_mean")
+    deviations <- process_rows("deviation")
+    row_keys <- function(table) do.call(paste, unname(as.list(table[key_columns])))
+    mean_of <- match(row_keys(rows), row_keys(means))
+    deviation_of <- vapply(seq_len(nrow(rows)), function(row) {
+      is_match <- rep(TRUE, nrow(deviations))
+      for (column in key_columns) {
+        is_match <- is_match & (is.na(deviations[[column]]) |
+          deviations[[column]] %in% rows[[column]][row])
+      }
+      if (sum(is_match) != 1) NA_integer_ else which(is_match)
+    }, integer(1))
+    if (length(unique(means[["name"]])) != 1 ||
+      length(unique(deviations[["name"]])) != 1 ||
+      anyNA(mean_of) || anyNA(deviation_of)) {
+      cli::cli_abort(c(
+        "x" = "The derived values of {.val {name}} do not each have 1
+        {.val expected_mean} row and 1 {.val deviation} row.",
+        "i" = "Each derived value is its mean plus the deviation of its
+        group. {.fn add_process} writes these rows. Check rows edited after
+        it."
+      ))
+    }
+    value <- shape_parameter(rows)
+    list(
+      mean = means[["name"]][1],
+      mean_positions = value_position(means, shape_parameter(means))[mean_of],
+      deviation = deviations[["name"]][1],
+      deviation_positions = value_position(
+        deviations, shape_parameter(deviations)
+      )[deviation_of],
+      positions = value_position(rows, value),
+      length = nrow(rows),
+      dim = dim(value)
+    )
+  })
+}
+
+#' Compute the values of each derived parameter: its mean plus deviation
+#'
+#' @param parameters The flat parameter list, with split parameters put
+#'   back together.
+#' @param model_data The model data. Its `derived_parameters`
+#'   (derived_parameter_specs()) are there only when the model has derived
+#'   values.
+#' @return The parameter list with the derived parameters added.
+#' @noRd
+derive_parameters <- function(parameters, model_data) {
+  if (!utils::hasName(model_data, "derived_parameters")) {
+    return(parameters)
+  }
+  derived <- model_data[["derived_parameters"]]
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector.
+  "[<-" <- RTMB::ADoverload("[<-")
+  for (name in names(derived)) {
+    spec <- derived[[name]]
+    whole <- numeric(spec[["length"]])
+    whole[spec[["positions"]]] <-
+      parameters[[spec[["mean"]]]][spec[["mean_positions"]]] +
+      parameters[[spec[["deviation"]]]][spec[["deviation_positions"]]]
+    if (!is.null(spec[["dim"]])) {
+      whole <- RTMB::matrix(whole, spec[["dim"]][1], spec[["dim"]][2])
+    }
     parameters[[name]] <- whole
   }
   parameters

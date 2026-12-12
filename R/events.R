@@ -189,15 +189,25 @@ event_recruitment <- function(state, event, biology) {
 #' the flows of 1 transition act at once (R/transitions.R). Numbers are
 #' moved, not lost: the fish a flow takes from 1 category are added to
 #' another.
+#'
+#' The event runs at the end of year y, as the fish enter year y + 1, and
+#' get_schedule() shows it at the start of year y + 1. Its proportions are
+#' those of the year the fish enter, as recruits take the recruitment
+#' process value of the year they enter. After the last year, and for a
+#' transition constant over years, they are the last proportions.
 #' @noRd
 event_transition <- function(state, event, biology) {
   transition <- biology[["transitions"]][[event[["name"]]]]
   flows <- transition[["flows"]]
+  entering <- state[["year"]] + 1
+  proportions <- transition[["proportions"]][[
+    min(entering, length(transition[["proportions"]]))
+  ]]
   numbers <- state[["numbers"]]
   for (flow in seq_len(nrow(flows))) {
     from <- flows[["from"]][flow]
     to <- flows[["to"]][flow]
-    moved <- transition[["proportions"]][[flow]] * numbers[[from]]
+    moved <- proportions[[flow]] * numbers[[from]]
     state[["numbers"]][[from]] <- state[["numbers"]][[from]] - moved
     state[["numbers"]][[to]] <- state[["numbers"]][[to]] + moved
   }

@@ -298,11 +298,14 @@ schedule_biology <- function(module_parameters, model_data) {
       }
     )
   })
-  # The proportion of each flow by age, from each transition's form.
+  # The proportion of each flow by age, from each transition's form, by year
+  # when a process or formula varies the transition by year, else 1 set.
   transitions <- lapply(schedule[["transitions"]], function(transition) {
-    transition[["proportions"]] <- transition_proportions(
-      transition, module_parameters[[transition[["name"]]]], ages
-    )
+    values <- module_parameters[["Transition"]][[transition[["name"]]]]
+    n_value_years <- max(vapply(transition[["positions"]], nrow, integer(1)))
+    transition[["proportions"]] <- lapply(seq_len(n_value_years), function(year) {
+      transition_proportions(transition, values, ages, year)
+    })
     transition
   })
   biology <- list(
@@ -323,9 +326,15 @@ schedule_biology <- function(module_parameters, model_data) {
         0
       }
     })
+    # Unfished numbers are the equilibrium of the first year, so they use
+    # its transitions, as they use its M.
+    first_year_transitions <- lapply(transitions, function(transition) {
+      transition[["proportions"]] <- transition[["proportions"]][[1]]
+      transition
+    })
     biology[["per_recruit"]] <- numbers_per_recruit_by_category(
       lapply(categories, function(by_category) by_category[["mortality_M"]][1, ]),
-      shares, transitions
+      shares, first_year_transitions
     )
   }
   biology[["recruitment"]] <- recruitment_inputs(

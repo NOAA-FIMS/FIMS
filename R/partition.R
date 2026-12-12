@@ -24,7 +24,7 @@ partition_reserved_names <- c(
   "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
   "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
   "gradient", "axis_key", "category", "year", "season", "population",
-  "joint", "from", "to", "fraction"
+  "joint", "from", "to", "fraction", "transition_name"
 )
 
 # The data columns FIMS reads. Any other data column that is not an axis is
@@ -387,29 +387,19 @@ check_parameter_axes <- function(parameters, categories) {
   for (name in unique(names)) {
     rows <- which(names == name)
     label <- module_rows[["label"]][rows[1]]
-    # Each category reads 1 value per timing and age, from 1 row.
-    keys <- paste(module_rows[["timing"]][rows], module_rows[["age"]][rows])
-    for (category in seq_len(nrow(categories))) {
-      covering <- rows[vapply(coverage[rows], function(covered) {
-        category %in% covered
-      }, logical(1))]
-      covering_keys <- keys[match(covering, rows)]
-      if (length(covering) == 0) {
-        problems <- c(problems, cli::format_inline(
-          "{.val {name}} has no row for the category
-          {.val {category_labels(categories)[category]}}."
-        ))
-        break
-      }
-      if (anyDuplicated(covering_keys) > 0) {
-        problems <- c(problems, cli::format_inline(
-          "{.val {name}} has more than 1 row for the category
-          {.val {category_labels(categories)[category]}} at the same timing
-          and age. Rows that overlap are not allowed."
-        ))
-        break
-      }
+    # Each category reads 1 value per timing and age. Where rows overlap, it
+    # reads the more specific one (category_rows()).
+    read <- category_rows(
+      module_rows[rows, ], categories, value_keys(module_rows[rows, ])
+    )
+    missing <- which(lengths(read[["rows"]]) == 0)
+    if (length(missing) > 0) {
+      problems <- c(problems, cli::format_inline(
+        "{.val {name}} has no row for the category
+        {.val {category_labels(categories)[missing[1]]}}."
+      ))
     }
+    problems <- c(problems, read[["problems"]])
     if (label %in% by_category_labels && any(lengths(coverage[rows]) > 1)) {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has rows that cover more than 1 category. With axes,
@@ -447,6 +437,64 @@ row_coverage <- function(rows, categories) {
   lapply(seq_len(nrow(rows)), function(row) {
     categories_covered(categories, rows[row, names(categories)])
   })
+}
+
+#' The key of the value each row gives: its timing and age
+#'
+#' Rows with different keys give different values of 1 parameter, such as 2
+#' years, so they never overlap.
+#' @noRd
+value_keys <- function(rows) {
+  paste(rows[["timing"]], rows[["age"]])
+}
+
+#' The rows each category reads, the more specific row winning
+#'
+#' A row covers the categories with its levels, and NA covers every level.
+#' When 2 rows with the same key cover a category, the category reads the
+#' more specific one: the row whose categories are all covered by the other
+#' too. So a row with `sex = NA` sets every category but the males in the
+#' east, who read their own row, as main's weight at age reads a fleet's own
+#' rows in place of the rows with `fleet = NA`. 2 rows with the same levels,
+#' or 2 rows of which neither is more specific, such as 1 for males and 1 for
+#' the east, are a problem, since nothing says which a category reads.
+#'
+#' @param rows The rows of 1 parameter, with axis columns.
+#' @param categories The category table.
+#' @param keys The key of each row's value (value_keys()).
+#' @return A list with `rows`, by category the rows it reads (1 per key), and
+#'   `problems`, a character vector with 1 message per problem.
+#' @noRd
+category_rows <- function(rows, categories, keys = rep("", nrow(rows))) {
+  coverage <- row_coverage(rows, categories)
+  labels <- category_labels(categories)
+  problems <- character(0)
+  read <- lapply(seq_len(nrow(categories)), function(category) {
+    covering <- which(vapply(coverage, function(covered) {
+      category %in% covered
+    }, logical(1)))
+    winners <- integer(0)
+    for (key in unique(keys[covering])) {
+      candidates <- covering[keys[covering] == key]
+      is_most_specific <- vapply(candidates, function(row) {
+        all(vapply(candidates, function(other) {
+          all(coverage[[row]] %in% coverage[[other]])
+        }, logical(1)))
+      }, logical(1))
+      if (sum(is_most_specific) != 1) {
+        problems <<- c(problems, cli::format_inline(
+          "{.val {unique(rows[['label']])}} has {length(candidates)} rows for
+          the category {.val {labels[category]}} at the same timing and age,
+          and none is more specific than the others. Give the category its
+          own row, or remove a row."
+        ))
+        is_most_specific <- seq_along(candidates) == 1
+      }
+      winners <- c(winners, candidates[is_most_specific])
+    }
+    sort(winners)
+  })
+  list(rows = read, problems = unique(problems))
 }
 
 #' Problems when a label has no rows with axes

@@ -31,7 +31,8 @@ fims_model <- function(parameters, model_data) {
 model_predictions <- function(parameters, model_data) {
   parameters <- assemble_split_parameters(
     parameters, model_data[["split_parameters"]]
-  )
+  ) |>
+    derive_parameters(model_data)
   # Prior, process and likelihood parameters are read by their densities,
   # by flat name, so they are not passed to the modules.
   module_parameters <- group_parameters(

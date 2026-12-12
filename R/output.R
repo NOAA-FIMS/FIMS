@@ -30,7 +30,8 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
   )
   values <- assemble_split_parameters(
     parameter_list, input[["model_data"]][["split_parameters"]]
-  )
+  ) |>
+    derive_parameters(input[["model_data"]])
   model <- model_predictions(parameter_list, input[["model_data"]])
   fleets <- names(input[["model_data"]][["fleets"]])
   dplyr::bind_rows(
@@ -65,7 +66,9 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
 #'
 #' The schedule core adds a `population` column, with 1 population in
 #' stage 1, and 1 column per axis after `fleet`. A row with `NA` on an axis
-#' is summed over its levels.
+#' is summed over its levels. With transitions, `transition_name` and `to`
+#' follow the axes, so each flow's rows say which transition and flow they
+#' belong to, with the from level in the axis column.
 #' @noRd
 schedule_columns <- function(estimates, model_data) {
   if (!utils::hasName(model_data, "schedule")) {
@@ -73,12 +76,15 @@ schedule_columns <- function(estimates, model_data) {
   }
   schedule <- model_data[["schedule"]]
   axes <- names(schedule[["categories"]])
+  flow_columns <- if (length(schedule[["transitions"]]) > 0) {
+    c("transition_name", "to")
+  }
   estimates[["population"]] <- schedule[["population"]]
-  for (axis in setdiff(axes, names(estimates))) {
-    estimates[[axis]] <- NA_character_
+  for (column in setdiff(c(axes, flow_columns), names(estimates))) {
+    estimates[[column]] <- NA_character_
   }
   columns <- append(
-    estimate_columns, c("population", axes),
+    estimate_columns, c("population", axes, flow_columns),
     after = match("fleet", estimate_columns)
   )
   dplyr::select(estimates, dplyr::all_of(columns))

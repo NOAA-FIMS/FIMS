@@ -22,7 +22,12 @@
 #'    `timing`) and `age`.
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the random effects
-#'    vary around, and each row is its own random effect.
+#'    vary around, and each row is its own random effect. With axes, the
+#'    random term can group rows more coarsely than they are, such as 1
+#'    deviation per year shared by both sexes. The deviations are then rows
+#'    of their own (`deviation`), and each value of the target is its
+#'    `expected_mean` plus the deviation of its group, so the target's rows
+#'    are `derived`.
 #' 5. `estimation_type` of the per-year rows: "random_effects" (integrated,
 #'    the default with a random term) or "fixed_effects" (penalized).
 #' 6. `sd` and `rho` are lists with `value` and `estimation_type`.
@@ -43,6 +48,18 @@
 #'   age and year.
 #' - `log_q ~ rw(1 | year)`: a random walk.
 #'
+#' With a partition, the axes are variables too:
+#' - `log_M ~ sex`: 1 M per sex.
+#' - `inflection_point ~ sex + (1 | year)`: 1 inflection point per sex, and 1
+#'   deviation per year shared by both sexes, so the gap between them is the
+#'   same every year. `(1 | sex:year)` gives each sex its own deviations.
+#' - `logit_probability ~ from + (1 | from:year)` on a transition: 1 mean per
+#'   level fish move from, and 1 deviation per from level and year. `from` and
+#'   `to` are the levels of the transition's flows.
+#'
+#' A random term shared across levels is iid, or an AR1 process by year
+#' alone. Random walks and AR1 processes by level are a later stage.
+#'
 #' These breaks fit data with years 1 to 30, as in `data_big`. When the data
 #' use calendar years, `year` is a calendar year, e.g.,
 #' `cut(year, c(-Inf, 2000, Inf))`.
@@ -51,6 +68,8 @@
 #' @param formula `target ~ fixed term + random term`. See Details for the
 #'   forms.
 #' @param module_name,fleet Which module the target belongs to.
+#' @param transition_name The transition the target belongs to, when
+#'   `module_name` is `"Transition"`.
 #' @param estimation_type,estimation_status Estimation type of the target's
 #'   per-year rows when there is a random term.
 #' @param sd,rho Starting value and estimation type of the process SD (on the
@@ -77,6 +96,7 @@ add_process <- function(parameters,
                         formula,
                         module_name,
                         fleet = NA_character_,
+                        transition_name = NA_character_,
                         estimation_type = "random_effects",
                         estimation_status = NULL,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
@@ -89,7 +109,8 @@ add_process <- function(parameters,
   rho[["estimation_type"]] <- hyperparameter_estimation_type(rho)
   parameters <- add_process_columns(parameters)
   process <- check_process(
-    parameters, formula, module_name, fleet, estimation_type, sd, rho
+    parameters, formula, module_name, fleet, estimation_type, sd, rho,
+    transition_name
   )
   write_process(parameters, process, estimation_type, sd, rho)
 }
@@ -107,7 +128,8 @@ add_process <- function(parameters,
 #'   row.
 #' @noRd
 check_process <- function(parameters, formula, module_name, fleet,
-                          estimation_type, sd, rho) {
+                          estimation_type, sd, rho,
+                          transition_name = NA_character_) {
   formula_terms <- parse_process_formula(formula)
   # The sd is written as log(sd) and rho as logit_rho, which are finite only
   # for an sd above 0 and a rho between -1 and 1. They are checked only when
@@ -131,7 +153,9 @@ check_process <- function(parameters, formula, module_name, fleet,
     ))
   }
   target <- formula_terms[["target"]]
-  is_target <- target_rows(parameters, target, module_name, fleet)
+  is_target <- target_rows(
+    parameters, target, module_name, fleet, transition_name
+  )
   old_rows <- dplyr::filter(parameters, is_target)
   check_new_target(old_rows, target)
 
@@ -155,31 +179,35 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
   uses_age <- "age" %in% variables
-  # Axes of the partition are variables too, beside year and age.
+  # Axes of the partition are variables too, beside year and age. On a
+  # transition, so are `from` and `to`, the levels of each flow.
   categories <- category_table(parameters)
   used_axes <- intersect(variables, names(categories))
-  if (length(used_axes) > 0 && !is.null(random_term)) {
+  is_transition <- any(!is.na(old_rows[["to"]]))
+  flow_variables <- intersect(variables, c("from", "to"))
+  if (length(flow_variables) > 0 && !is_transition) {
     cli::cli_abort(c(
-      "x" = "The formula for {.val {target}} has axes ({.val {used_axes}})
-      and a random term.",
-      "i" = "A random effect shared across levels needs a design matrix,
-      which is a later stage. Use axes in a fixed term only, such as
-      {.code {target} ~ {used_axes[1]}}."
+      "x" = "The formula for {.val {target}} uses {.val {flow_variables}}.",
+      "i" = "{.code from} and {.code to} are the levels of a transition's
+      flows, so only transition parameters can use them."
     ))
+  }
+  # Rows by category or by flow, or a formula by axis, give each value a set
+  # of levels. A random term on them can then group values more coarsely
+  # than the rows, so its deviations are rows of their own.
+  key_columns <- c(names(categories), if (is_transition) "to")
+  has_levels <- length(used_axes) > 0 || is_transition ||
+    any(!is.na(as.matrix(old_rows[intersect(key_columns, names(old_rows))])))
+  is_deviation <- !is.null(random_term) && has_levels
+  if (is_deviation) {
+    check_shared_random_term(
+      random_term, target, c(names(categories), if (is_transition) c("from", "to"))
+    )
   }
   # A formula in age only (e.g., age blocks on log_init_naa) keeps the rows
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
   if ("year" %in% variables) {
-    # The model reads 1 value per flow, so a transition is constant over
-    # years. Expanding its rows by year would also keep only the first flow.
-    if (any(!is.na(old_rows[["to"]]))) {
-      cli::cli_abort(c(
-        "x" = "{.val {target}} is a transition parameter, and the formula
-        varies it by year.",
-        "i" = "Transitions are constant over years in this version."
-      ))
-    }
     if (!can_vary_by_year(target, module_name)) {
       cli::cli_abort(c(
         "x" = "{.val {target}} is not indexed by year in the model.",
@@ -187,14 +215,18 @@ check_process <- function(parameters, formula, module_name, fleet,
         {.code {target} ~ cut(age, c(-Inf, 5, Inf))}."
       ))
     }
-    rows <- expand_by_year(old_rows, all_years(parameters), keep_age = uses_age)
+    rows <- expand_by_year(
+      old_rows, all_years(parameters),
+      keep_age = uses_age, key_columns = intersect(key_columns, names(old_rows))
+    )
   }
   if (length(used_axes) > 0) {
     rows <- expand_by_axes(rows, categories, used_axes, target)
   }
+  flow_levels <- if (is_transition) flow_level_values(rows, categories)
   group <- evaluate_fixed_term(
     formula_terms[["fixed"]], rows, environment(formula), used_axes,
-    categories
+    categories, flow_levels
   )
   if (!uses_age && all(!is.na(rows[["age"]])) && length(unique(group)) > 1) {
     cli::cli_inform(c(
@@ -205,13 +237,21 @@ check_process <- function(parameters, formula, module_name, fleet,
 
   process <- list(
     target = target, is_target = is_target, formula_terms = formula_terms,
-    rows = rows, group = group
+    rows = rows, group = group, is_deviation = is_deviation,
+    flow_axis = if (is_transition) unique(flow_levels[["axis"]])
   )
   if (is.null(formula_terms[["random"]])) {
     return(process)
   }
   process_structure <- formula_terms[["random"]][["structure"]]
   random_grouping <- formula_terms[["random"]][["grouping"]]
+  if (!is_deviation && !random_grouping %in% c("year", "age:year")) {
+    cli::cli_abort(c(
+      "x" = "The random term groups by {.val {random_grouping}}.",
+      "i" = "Random terms group by {.val year} or {.val age:year}. Other
+      groupings are by axis level, for a model with a partition."
+    ))
+  }
   has_age <- all(!is.na(rows[["age"]]))
   if (random_grouping == "year" && has_age) {
     cli::cli_abort(c(
@@ -220,7 +260,7 @@ check_process <- function(parameters, formula, module_name, fleet,
       "i" = "Use {.code (1 | age:year)}."
     ))
   }
-  if (random_grouping == "age:year" && !has_age) {
+  if ("age" %in% strsplit(random_grouping, ":")[[1]] && !has_age) {
     cli::cli_abort(c(
       "x" = "{.val {target}} does not vary by age.",
       "i" = "Use {.code (1 | year)}."
@@ -270,6 +310,11 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   }
 
   process_structure <- process[["formula_terms"]][["random"]][["structure"]]
+  if (process[["is_deviation"]]) {
+    return(write_deviation_process(
+      parameters, process, estimation_type, sd, rho, block_mean
+    ))
+  }
   rows[["estimation_type"]] <- estimation_type
   rows[["map_group"]] <- NA_integer_
   rows[["distribution_type"]] <- "process"
@@ -280,13 +325,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
     rows[["estimation_type"]][first_year] <- "fixed_effects"
   }
 
-  template <- dplyr::slice(rows, 1) |>
-    dplyr::mutate(
-      age = NA, timing = NA, estimation_type = "fixed_effects",
-      map_group = NA_integer_, re_structure = NA_character_,
-      target_label = target, distribution_type = "process",
-      distribution = "Dnorm"
-    )
+  template <- process_template(rows, target, names(category_table(parameters)))
   hyperparameters <- list(
     dplyr::mutate(template,
       label = "log_sd", value = log(sd[["value"]]),
@@ -312,6 +351,86 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   replace_rows(
     parameters, process[["is_target"]],
     dplyr::bind_rows(rows, hyperparameters)
+  )
+}
+
+#' The row a process's own parameters (log_sd, logit_rho) start from
+#'
+#' 1 value for the whole process, so no year, age, axis level or flow.
+#' @noRd
+process_template <- function(rows, target, axes) {
+  template <- dplyr::slice(rows, 1) |>
+    dplyr::mutate(
+      age = NA, timing = NA, estimation_type = "fixed_effects",
+      map_group = NA_integer_, re_structure = NA_character_,
+      target_label = target, distribution_type = "process",
+      distribution = "Dnorm"
+    )
+  level_columns <- intersect(c(axes, "to"), names(template))
+  template[level_columns] <- NA
+  template
+}
+
+#' Write a process whose deviations are shared across rows
+#'
+#' The target's rows become derived: each value is its expected_mean plus
+#' the deviation of its group (derive_parameters()). The deviations are 1
+#' row per group of the random term, such as 1 per year, with NA on the axes
+#' the group does not split, so a deviation covers every level of them. The
+#' deviations have mean 0, and log_sd (and logit_rho for an AR1) are the
+#' process's own rows, as for any process.
+#' @noRd
+write_deviation_process <- function(parameters, process, estimation_type,
+                                    sd, rho, block_mean) {
+  target <- process[["target"]]
+  rows <- process[["rows"]]
+  random <- process[["formula_terms"]][["random"]]
+  means <- dplyr::mutate(rows,
+    label = "expected_mean", value = block_mean,
+    estimation_type = "fixed_effects",
+    map_group = shared_groups(process[["group"]]),
+    re_structure = NA_character_, target_label = target,
+    distribution_type = "process", distribution = "Dnorm"
+  )
+  rows <- dplyr::mutate(rows,
+    value = block_mean, estimation_type = "derived",
+    map_group = NA_integer_, re_structure = NA_character_,
+    distribution_type = NA_character_, distribution = NA_character_
+  )
+  # Each grouping variable is a column of the rows: year is timing, and from
+  # is the axis the transition moves along.
+  grouping <- strsplit(random[["grouping"]], ":")[[1]]
+  grouping_columns <- grouping
+  grouping_columns[grouping == "year"] <- "timing"
+  grouping_columns[grouping == "from"] <- process[["flow_axis"]]
+  groups <- dplyr::distinct(rows[grouping_columns])
+  template <- process_template(
+    rows, target, names(category_table(parameters))
+  )
+  deviations <- template[rep(1, nrow(groups)), ]
+  deviations[grouping_columns] <- groups
+  deviations <- dplyr::mutate(deviations,
+    label = "deviation", value = 0,
+    estimation_type = .env[["estimation_type"]],
+    re_structure = random[["structure"]]
+  )
+  hyperparameters <- list(
+    means,
+    deviations,
+    dplyr::mutate(template,
+      label = "log_sd", value = log(sd[["value"]]),
+      estimation_type = sd[["estimation_type"]]
+    )
+  )
+  if (random[["structure"]] == "ar1") {
+    hyperparameters[[4]] <- dplyr::mutate(template,
+      label = "logit_rho", value = logit(-1, 1, rho[["value"]]),
+      estimation_type = rho[["estimation_type"]]
+    )
+  }
+  replace_rows(
+    parameters, process[["is_target"]],
+    dplyr::bind_rows(c(list(rows), hyperparameters))
   )
 }
 
@@ -426,6 +545,23 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     is_target <- growth_prior_target(parameters, target, in_module)
   }
   check_target_rows(parameters, is_target, target, module_name, fleet)
+  # A transition is found by its name, which add_priors() does not take yet.
+  if (module_name == "Transition") {
+    cli::cli_abort(c(
+      "x" = "Priors on transition parameters are a later stage.",
+      "i" = "Fix the transition's values, or estimate them with no prior."
+    ))
+  }
+  # Derived values are a mean plus a deviation, so a prior on them would
+  # score a sum of parameters. Put it on the mean instead.
+  if (any(parameters[["estimation_type"]][is_target] %in% "derived")) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} is derived from its process's mean and
+      deviations, so it cannot take a prior.",
+      "i" = "Put a prior on the process's parameters instead, e.g.,
+      {.code {target}_expected_mean ~ normal(...)}."
+    ))
+  }
   hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
   if (any(parameters[["distribution_type"]][is_target] %in% "process") &&
     !any(parameters[["label"]][is_target] %in% hyperparameter_labels)) {
@@ -565,31 +701,106 @@ parse_random_term <- function(formula_term) {
     ))
   }
   random_grouping <- paste(deparse(bar[[3]]), collapse = "")
-  if (!random_grouping %in% c("year", "age:year")) {
+  if (!"year" %in% strsplit(random_grouping, ":")[[1]]) {
     cli::cli_abort(c(
       "x" = "The random term groups by {.val {random_grouping}}.",
-      "i" = "Random terms group by {.val year} or {.val age:year}."
+      "i" = "Random terms group by year, alone or with age or axis levels,
+      such as {.val year}, {.val age:year} or {.val sex:year}."
     ))
   }
   if (process_structure != "iid" && random_grouping != "year") {
     cli::cli_abort(c(
       "x" = "{.code {process_structure}()} is by year only.",
-      "i" = "A 2D AR1 is not implemented. Use {.code (1 | age:year)} for an
-      iid process by age and year."
+      "i" = "A 2D AR1, or 1 series per level, is not implemented. Use
+      {.code (1 | {random_grouping})} for an iid process."
     ))
   }
   list(structure = process_structure, grouping = random_grouping)
 }
 
-#' The tibble rows of a process's target, by label, module and fleet
+#' The tibble rows of a process's target, by label, module and fleet or
+#' transition
 #' @noRd
-target_rows <- function(parameters, target, module_name, fleet) {
+target_rows <- function(parameters, target, module_name, fleet,
+                        transition_name = NA_character_) {
   is_target <- parameters[["label"]] == target &
     parameters[["module_name"]] == module_name &
     (is.na(fleet) | parameters[["fleet"]] %in% fleet) &
     is.na(parameters[["target_label"]])
+  if (module_name == "Transition") {
+    names <- unique(parameters[["transition_name"]][is_target])
+    if (is.na(transition_name) && length(names) > 1) {
+      cli::cli_abort(c(
+        "x" = "{.val {target}} is in more than 1 transition:
+        {.val {names}}.",
+        "i" = "Give {.arg transition_name}."
+      ))
+    }
+    is_target <- is_target & (is.na(transition_name) |
+      parameters[["transition_name"]] %in% transition_name)
+  }
   check_target_rows(parameters, is_target, target, module_name, fleet)
   is_target
+}
+
+#' Stop when a random term shared across levels is not one this version fits
+#'
+#' Its grouping variables must be year, age, axes of the partition, or the
+#' flow levels of a transition. Its deviations are iid, or an AR1 process by
+#' year alone (parse_random_term()), which is 1 series.
+#' @noRd
+check_shared_random_term <- function(random_term, target, level_variables) {
+  grouping <- strsplit(random_term[["grouping"]], ":")[[1]]
+  unknown <- setdiff(grouping, c("year", "age", level_variables))
+  if (length(unknown) > 0) {
+    cli::cli_abort(c(
+      "x" = "The random term on {.val {target}} groups by
+      {.val {unknown}}.",
+      "i" = "It can group by year, with age or {.val {level_variables}}."
+    ))
+  }
+  if (random_term[["structure"]] == "rw") {
+    cli::cli_abort(c(
+      "x" = "{.code rw()} on {.val {target}}, whose values have axis levels
+      or flows.",
+      "i" = "A random walk across levels is a later stage. Use
+      {.code (1 | year)} or {.code ar1(1 | year)}."
+    ))
+  }
+  invisible(grouping)
+}
+
+#' The flow levels of each transition row: the axis it moves along, and its
+#' `from` and `to` levels
+#'
+#' The axis is the one with a level on the row and the `to` level among its
+#' levels (transition_key_flows()).
+#' @noRd
+flow_level_values <- function(rows, categories) {
+  axes <- names(categories)
+  axis <- vapply(seq_len(nrow(rows)), function(row) {
+    match_axis <- axes[vapply(axes, function(axis) {
+      !is.na(rows[[axis]][row]) && rows[["to"]][row] %in% categories[[axis]]
+    }, logical(1))]
+    if (length(match_axis) != 1) {
+      cli::cli_abort(c(
+        "x" = "A transition row to {.val {rows[['to']][row]}} matches
+        {length(match_axis)} axes with a level on the row.",
+        "i" = "Each row needs its from level in the axis column of the axis it
+        moves along, and a {.var to} level of that axis."
+      ))
+    }
+    match_axis
+  }, character(1))
+  levels <- unique(categories[[axis[1]]])
+  list(
+    axis = axis,
+    from = factor(
+      vapply(seq_len(nrow(rows)), function(row) rows[[axis[row]]][row], character(1)),
+      levels = levels
+    ),
+    to = factor(rows[["to"]], levels = levels)
+  )
 }
 
 #' Stop when a target names no rows, or rows in more than 1 fleet when no
@@ -632,8 +843,11 @@ has_prior <- function(parameters, target, module_name, fleets) {
 #' Stop when a target already has a process, prior or blocks
 #' @noRd
 check_new_target <- function(rows, target) {
+  # Derived rows are the values of a process shared across rows, whose own
+  # rows (expected_mean, deviation) name the target.
   has_structure <- !is.na(rows[["distribution_type"]]) |
-    !is.na(rows[["map_group"]]) | !is.na(rows[["re_structure"]])
+    !is.na(rows[["map_group"]]) | !is.na(rows[["re_structure"]]) |
+    rows[["estimation_type"]] %in% "derived"
   if (any(has_structure)) {
     cli::cli_abort(c(
       "x" = "{.val {target}} already has a process, prior or blocks.",
@@ -650,13 +864,22 @@ all_years <- function(parameters) {
 }
 
 #' 1 row per year (and per age, when the formula uses age), keeping values
+#'
+#' Rows by category or by flow keep 1 row each, so each set of levels gets
+#' its own rows by year.
 #' @noRd
-expand_by_year <- function(rows, years, keep_age) {
+expand_by_year <- function(rows, years, keep_age, key_columns = character(0)) {
   if (all(!is.na(rows[["timing"]]))) {
     return(rows)
   }
   if (!keep_age || all(is.na(rows[["age"]]))) {
-    rows <- dplyr::slice(rows, 1)
+    rows <- if (length(key_columns) == 0) {
+      dplyr::slice(rows, 1)
+    } else {
+      dplyr::distinct(rows, dplyr::across(dplyr::all_of(key_columns)),
+        .keep_all = TRUE
+      )
+    }
   }
   # Rows vary fastest, so the result is in year order.
   expanded <- expand.grid(row = seq_len(nrow(rows)), timing = years)
@@ -689,14 +912,18 @@ expand_by_axes <- function(rows, categories, axes, target) {
 #' @noRd
 evaluate_fixed_term <- function(fixed, rows, formula_environment,
                                 axes = character(0),
-                                categories = tibble::tibble(.rows = 1)) {
+                                categories = tibble::tibble(.rows = 1),
+                                flow_levels = NULL) {
   if (identical(fixed, 1)) {
     return(rep(1L, nrow(rows)))
   }
   # A level that is not in the partition would match no row, so the formula
   # would give the same value to every level with no error.
-  if (length(axes) > 0) {
-    levels <- unlist(lapply(categories[axes], unique))
+  if (length(axes) > 0 || !is.null(flow_levels)) {
+    levels <- unique(c(
+      unlist(lapply(categories[axes], unique)),
+      levels(flow_levels[["from"]])
+    ))
     unknown <- setdiff(formula_text_constants(fixed), levels)
     if (length(unknown) > 0) {
       cli::cli_abort(c(
@@ -715,7 +942,10 @@ evaluate_fixed_term <- function(fixed, rows, formula_environment,
   })
   groups <- eval(
     fixed,
-    c(list(year = rows[["timing"]], age = rows[["age"]]), axis_values),
+    c(
+      list(year = rows[["timing"]], age = rows[["age"]]), axis_values,
+      flow_levels[c("from", "to")]
+    ),
     formula_environment
   )
   if (anyNA(groups)) {

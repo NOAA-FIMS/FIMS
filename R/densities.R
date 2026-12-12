@@ -144,6 +144,11 @@ prior_family <- function(rows, target) {
 #' mean of the density is the expected_mean parameter if there is one.
 #' Otherwise it is the population quantity recruitment_process_means names
 #' for log_r, or 0 (log_devs, other deviations, random walks).
+#'
+#' A process whose random effects are shared across rows (add_process())
+#' scores its `deviation` rows, with mean 0. Its expected_mean rows are not
+#' the mean of the density but part of the target's values
+#' (derive_parameters()).
 #' @noRd
 process_densities <- function(parameter_table) {
   hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
@@ -153,9 +158,12 @@ process_densities <- function(parameter_table) {
     is_process & !.data[["label"]] %in% hyperparameter_labels
   )
   densities <- list()
+  owner <- parameter_owner(parameter_table)
   for (target in unique(targets[["name"]])) {
     rows <- dplyr::filter(targets, .data[["name"]] == target)
-    label <- rows[["label"]][1]
+    is_deviation <- rows[["label"]][1] == "deviation"
+    label <- if (is_deviation) rows[["target_label"]][1] else rows[["label"]][1]
+    target_owner <- parameter_owner(rows)[1]
     check_estimated_process(rows, target)
     distribution <- unique(stats::na.omit(rows[["distribution"]]))
     if (length(distribution) > 0 && !distribution %in% "Dnorm") {
@@ -190,9 +198,11 @@ process_densities <- function(parameter_table) {
     # setup_default_parameters(), whose log_sd row has no target_label and
     # belongs to log_devs or log_r.
     is_hyperparameter <- is_process &
-      parameter_table[["label"]] %in% hyperparameter_labels &
+      parameter_table[["label"]] %in% setdiff(
+        hyperparameter_labels, if (is_deviation) "expected_mean"
+      ) &
       parameter_table[["module_name"]] == rows[["module_name"]][1] &
-      parameter_table[["fleet"]] %in% rows[["fleet"]][1] &
+      owner %in% target_owner &
       (parameter_table[["target_label"]] %in% label |
         (is.na(parameter_table[["target_label"]]) &
           parameter_table[["module_name"]] == "Recruitment" &

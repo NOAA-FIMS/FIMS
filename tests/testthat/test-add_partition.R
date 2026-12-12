@@ -127,6 +127,76 @@ test_that("add_process() takes axes as formula variables", {
   )
 })
 
+test_that("a category reads the more specific of 2 rows that cover it", {
+  males_own <- dplyr::bind_rows(
+    two_sex,
+    dplyr::filter(two_sex, label == "log_q", fleet == "survey1") |>
+      dplyr::mutate(sex = "male", value = log(2))
+  )
+  #' @description Test that initialize_partition() takes a row for males beside a row for both sexes, as the more specific row wins.
+  expect_no_error(
+    object = input_rows <- FIMS:::initialize_partition(males_own, data_two_sex)[["parameters"]]
+  )
+  table <- FIMS:::initialize_parameters(input_rows, axes = "sex")[["parameter_table"]]
+  sets <- FIMS:::parameter_sets(table, FIMS:::category_table(two_sex))[["Fleet.survey1.log_q"]]
+  log_q <- dplyr::filter(table, name == "Fleet.survey1.log_q")
+  #' @description Test that females read the row for both sexes and males their own row.
+  expect_equal(
+    object = log_q[["sex"]][unlist(sets[["positions"]])[sets[["set"]]]],
+    expected = c(NA, "male")
+  )
+})
+
+test_that("add_process() shares random effects across levels", {
+  withr::local_options(fims.core = "schedule")
+  n_deviations <- function(formula) {
+    add_process(two_sex, formula, module_name = "Selectivity", fleet = "fleet1") |>
+      dplyr::filter(label == "deviation") |>
+      dplyr::count(sex, estimation_type)
+  }
+  #' @description Test that (1 | year) on a parameter by sex writes 1 random deviation per year, with NA on sex, so both sexes share it.
+  expect_equal(
+    object = n_deviations(inflection_point ~ sex + (1 | year)),
+    expected = tibble::tibble(sex = NA_character_, estimation_type = "random_effects", n = n_years)
+  )
+  #' @description Test that (1 | sex:year) writes 1 random deviation per sex and year.
+  expect_equal(
+    object = n_deviations(inflection_point ~ sex + (1 | sex:year)),
+    expected = tibble::tibble(
+      sex = c("female", "male"), estimation_type = "random_effects", n = n_years
+    )
+  )
+
+  shared <- add_process(
+    two_sex, inflection_point ~ sex + (1 | year),
+    module_name = "Selectivity", fleet = "fleet1"
+  )
+  input <- initialize_fims(shared, data_two_sex)
+  values <- input[["parameters"]]
+  name <- "Selectivity.fleet1.inflection_point"
+  deviations <- seq(-0.5, 0.5, length.out = n_years)
+  values[[paste0(name, "_deviation")]][] <- deviations
+  values[[paste0(name, "_expected_mean")]][] <- rep(c(2, 4), each = n_years)
+  derived <- FIMS:::model_predictions(values, input[["model_data"]])[["parameters"]][[name]]
+  #' @description Test that each sex's inflection point is its own mean plus the deviation of the year, so the gap between the sexes is the same every year.
+  expect_equal(
+    object = derived,
+    expected = c(2 + deviations, 4 + deviations),
+    tolerance = 1e-12
+  )
+  #' @description Test that the derived values are not RTMB parameters, so only the means and deviations are estimated.
+  expect_false(object = name %in% names(input[["parameters"]]))
+  #' @description Test that the taped objective and gradient of a model with deviations shared by both sexes match the model in plain R.
+  comparison <- compare_tape_with_plain_r(
+    shared, data_two_sex,
+    n_points = 2, n_gradient_points = 1
+  )
+  expect_equal(
+    object = c(comparison[["value_failures"]], comparison[["gradient_failures"]]),
+    expected = character(0)
+  )
+})
+
 ## Edge handling ----
 test_that("initialize_partition() takes data whose axis column is all NA", {
   #' @description Test that initialize_partition() accepts data whose axis column is all NA, so every observation sums over the axis.
@@ -175,10 +245,26 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(two_sex, log_M ~ I(sex == "mal"), module_name = "Population"),
     regexp = "not a level"
   )
-  #' @description Test that add_process() refuses an axis in a formula with a random term.
+  #' @description Test that add_process() refuses a random walk on a parameter by axis level.
   expect_error(
-    object = add_process(two_sex, inflection_point ~ sex + (1 | year), module_name = "Selectivity", fleet = "fleet1"),
-    regexp = "random term"
+    object = add_process(two_sex, inflection_point ~ sex + rw(1 | year), module_name = "Selectivity", fleet = "fleet1"),
+    regexp = "random walk across levels"
+  )
+  #' @description Test that add_process() refuses a random term grouped by a variable that is not year, age or an axis.
+  expect_error(
+    object = add_process(two_sex, inflection_point ~ sex + (1 | area:year), module_name = "Selectivity", fleet = "fleet1"),
+    regexp = "groups by"
+  )
+  shared <- add_process(two_sex, inflection_point ~ sex + (1 | year), module_name = "Selectivity", fleet = "fleet1")
+  #' @description Test that add_process() refuses a second process on derived values, whose first process's rows would be left behind.
+  expect_error(
+    object = add_process(shared, inflection_point ~ sex, module_name = "Selectivity", fleet = "fleet1"),
+    regexp = "1 call per target"
+  )
+  #' @description Test that add_priors() refuses a prior on derived values, which are a mean plus a deviation.
+  expect_error(
+    object = add_priors(shared, inflection_point ~ normal(6, 1), module_name = "Selectivity", fleet = "fleet1"),
+    regexp = "derived"
   )
 })
 
@@ -220,15 +306,14 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(shared_init, data_two_sex),
     regexp = "log_init_naa.*cover more than 1 category"
   )
-  overlap <- dplyr::bind_rows(
+  repeated <- dplyr::bind_rows(
     two_sex,
-    dplyr::filter(two_sex, label == "log_q", fleet == "survey1") |>
-      dplyr::mutate(sex = "male")
+    dplyr::filter(two_sex, label == "log_q", fleet == "survey1")
   )
-  #' @description Test that initialize_partition() stops for 2 rows of a parameter that cover the same category.
+  #' @description Test that initialize_partition() stops for 2 rows of a parameter with the same levels, as neither is more specific.
   expect_error(
-    object = FIMS:::initialize_partition(overlap, data_two_sex),
-    regexp = "more than 1 row for the category"
+    object = FIMS:::initialize_partition(repeated, data_two_sex),
+    regexp = "none is more specific"
   )
   growth_by_sex <- setup_default_parameters(
     data = FIMSFrame(dplyr::filter(data_big, type != "weight_at_age"))
