@@ -173,6 +173,24 @@ test_that("an even split gives the catch-at-age model in each configuration", {
       tolerance = 1e-10,
       label = paste(name, "gradient")
     )
+    # Spawning biomass, biomass and catch weight are reported but not all
+    # read by the likelihood, so a recycle in them would not change the
+    # objective. The schedule core reports each quantity pooled over the
+    # categories first.
+    schedule_report <- schedule[["report"]](schedule_at_move)
+    pooled_report <- pooled[["report"]](pooled_at_move)
+    for (quantity in c(
+      "spawning_biomass", "biomass", "total_catch_numbers",
+      "total_catch_weight", "spawning_biomass_ratio"
+    )) {
+      #' @description Test that the schedule core, split evenly where it can be, reports the spawning biomass, biomass, catch and spawning biomass ratio of the catch-at-age model in each configuration, pooled over categories.
+      expect_equal(
+        object = schedule_report[[quantity]][[1]],
+        expected = pooled_report[[quantity]][[1]],
+        tolerance = 1e-12,
+        label = paste(name, quantity)
+      )
+    }
   }
 })
 
