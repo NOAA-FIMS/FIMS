@@ -248,10 +248,11 @@ fmort_multipliers <- function(parameters, fleet, categories) {
 #' @param categories The category table.
 #' @param reach The categories each fleet fishes (fleet_reach()).
 #' @param years The model years.
+#' @param data_columns The columns of the data.
 #' @return A character vector with 1 message per problem.
 #' @noRd
 check_fishing_rows <- function(parameters, components, categories, reach,
-                               years) {
+                               years, data_columns) {
   labels <- category_labels(categories)
   problems <- character(0)
   multiplier_rows <- dplyr::filter(
@@ -316,9 +317,9 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     # come from a data column that splits the catch. The fleet's other
     # checks would read only 1 of them, so they are skipped.
     if (length(found[["ties"]]) > 0) {
-      problems <- c(
-        problems, tied_fishing_rows(rows, found[["ties"]], categories, fleet)
-      )
+      problems <- c(problems, tied_fishing_rows(
+        rows, found[["ties"]], categories, fleet, data_columns
+      ))
       next
     }
     read <- found[["rows"]]
@@ -366,18 +367,19 @@ check_fishing_rows <- function(parameters, components, categories, reach,
 
 #' The problem of log_Fmort rows that tie for a category
 #'
-#' setup_default_parameters() writes 1 log_Fmort for each year and set of
-#' levels in a fleet's catch rows, and reads every data column FIMS does
-#' not read as an axis. So a column such as the source of the catch gives 2
+#' setup_default_parameters() writes 1 log_Fmort row per year for each set
+#' of levels in a fleet's catch rows, and treats every data column FIMS does
+#' not use as an axis. So a column such as the source of the catch gives 2
 #' rows in a year for the same categories.
 #'
 #' @param rows The fleet's log_Fmort rows.
 #' @param ties The `ties` of category_rows() for the rows.
 #' @param categories The category table.
 #' @param fleet The fleet.
+#' @param data_columns The columns of the data.
 #' @return 1 message.
 #' @noRd
-tied_fishing_rows <- function(rows, ties, categories, fleet) {
+tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
   category <- ties[[1]][["category"]]
   of_category <- Filter(function(tie) tie[["category"]] == category, ties)
   tied <- rows[ties[[1]][["rows"]], ]
@@ -391,22 +393,40 @@ tied_fishing_rows <- function(rows, ties, categories, fleet) {
   } else {
     ""
   }
+  # The columns whose values differ among the tied rows, as in
+  # check_data_axes().
   columns <- Filter(function(column) {
-    any(!is.na(tied[[column]]))
+    dplyr::n_distinct(tied[[column]]) > 1
   }, setdiff(names(tied), c(partition_reserved_names, names(categories))))
-  cli::format_inline(
+  in_data <- intersect(columns, data_columns)
+  in_parameters <- setdiff(columns, data_columns)
+  sentences <- c(
     "Fleet {.val {fleet}} has {nrow(tied)} {.val log_Fmort} rows a
     year{for_category} in {cli::qty(length(years))}year{?s}
     {year_ranges(years)}, and none is more specific than the others.",
-    if (length(columns) > 0) {
-      " They differ in {.val {columns}}. {.fn setup_default_parameters} gives
-      a fleet 1 {.val log_Fmort} for each year and set of levels in its catch
-      rows, and reads every data column FIMS does not read as an axis. Remove
-      the column from the data if it is not one."
-    } else {
-      " Remove a row, or give each row its own levels."
+    if (length(columns) > 0) "They differ in {.val {columns}}.",
+    if (length(in_data) > 0) {
+      "{.fn setup_default_parameters} writes 1 {.val log_Fmort} row per year
+      for each set of levels in a fleet's catch rows, and treats every data
+      column FIMS does not use as an axis. Remove the
+      {cli::qty(length(in_data))}column{?s} {.val {in_data}} from the data
+      and rerun {.fn setup_default_parameters}."
+    },
+    if (length(in_parameters) > 0) {
+      "Remove the {cli::qty(length(in_parameters))}column{?s}
+      {.val {in_parameters}} from the parameters, and keep 1 of the tied
+      rows."
+    },
+    # With no axes, the rows have no levels to give.
+    if (length(columns) == 0) {
+      if (ncol(categories) > 0) {
+        "Remove a row, or give each row its own levels."
+      } else {
+        "Remove a row."
+      }
     }
   )
+  cli::format_inline(paste(sentences, collapse = " "))
 }
 
 #' Warn when a fleet's F is finer than its catch
@@ -731,7 +751,7 @@ schedule_build <- function(parameters, data) {
   components <- observation_components(data, categories, fleet_names)
   reach <- fleet_reach(parameters, components, categories, fleet_names)
   problems <- check_fishing_rows(
-    parameters, components, categories, reach, years
+    parameters, components, categories, reach, years, names(get_data(data))
   )
   if (length(problems) > 0) {
     cli::cli_abort(c(

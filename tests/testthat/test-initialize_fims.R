@@ -1220,14 +1220,15 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
     dplyr::filter(type == "catch") |>
     tidyr::crossing(source = c("logbook", "observer")) |>
     dplyr::mutate(observed = observed / 2) |>
-    dplyr::bind_rows(dplyr::filter(data_big, type != "catch"))
+    dplyr::bind_rows(dplyr::filter(data_big, type != "catch")) |>
+    dplyr::mutate(note = "checked")
   frame <- suppressWarnings(FIMSFrame(source_data))
-  #' @description Test that the schedule core with no axes stops for 2 log_Fmort rows a year and names the data column that splits them, after a warning that says what FIMS reads.
+  #' @description Test that the schedule core with no axes stops for 2 log_Fmort rows a year, names the data column that splits them but not a column with 1 value, and says to remove it and rerun setup_default_parameters(), after a warning that says what FIMS reads.
   expect_warning(
     expect_error(
       object = setup_default_parameters(frame) |>
         initialize_fims(data = frame),
-      regexp = "2\\s+\"log_Fmort\"\\s+rows\\s+a\\s+year(.|\n)*source"
+      regexp = "2\\s+\"log_Fmort\"\\s+rows\\s+a\\s+year(.|\n)*differ\\s+in\\s+\"source\"\\.(.|\n)*Remove\\s+the\\s+column\\s+\"source\"\\s+from\\s+the\\s+data\\s+and\\s+rerun"
     ),
     regexp = "A\\s+column\\s+becomes\\s+an\\s+axis\\s+through"
   )
@@ -1246,13 +1247,23 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
     two_sex[["fleet"]] %in% "fleet1"
   by_gear <- dplyr::bind_rows(
     two_sex[!is_fleet1_f, ],
-    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "trawl"),
-    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "longline")
+    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "trawl", note = "checked"),
+    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "longline", note = "checked")
   )
-  #' @description Test that the schedule core with an axis stops for 2 log_Fmort rows a year by a parameter column that is not an axis, and names the category and the column.
+  #' @description Test that the schedule core with an axis stops for 2 log_Fmort rows a year by a parameter column that is not an axis, names the category and the column but not a column with 1 value, and says to remove it from the parameters.
   expect_error(
     object = initialize_fims(by_gear, data = FIMSFrame(data_with_axis())),
-    regexp = "rows\\s+a\\s+year\\s+for\\s+\"female\"(.|\n)*\"gear\""
+    regexp = "rows\\s+a\\s+year\\s+for\\s+\"female\"(.|\n)*differ\\s+in\\s+\"gear\"\\.(.|\n)*column\\s+\"gear\"\\s+from\\s+the\\s+parameters"
+  )
+  is_fleet1_f <- default_parameters[["label"]] == "log_Fmort" &
+    default_parameters[["fleet"]] %in% "fleet1"
+  f_twice <- dplyr::bind_rows(
+    default_parameters, default_parameters[is_fleet1_f, ]
+  )
+  #' @description Test that the schedule core with no axes stops for 2 copies of each log_Fmort row and says to remove a row, with no levels to give.
+  expect_error(
+    object = initialize_fims(f_twice, data = data),
+    regexp = "more\\s+specific\\s+than\\s+the\\s+others\\.\\s+Remove\\s+a\\s+row\\.\n"
   )
 })
 
