@@ -318,7 +318,7 @@ schedule_biology <- function(module_parameters, model_data) {
   initial_numbers <- lapply(seq_len(n_categories), function(category) {
     exp(initial[["values"]][[initial[["set"]][category]]][["log_init_naa"]])
   })
-  # 1 value or 1 per age (check_population_parameter_sizes()).
+  # 1 value or 1 per age (check_rows_by_age()).
   proportion_female <- lapply(categories, function(by_category) {
     rep(by_category[["proportion_female"]], length.out = length(ages))
   })

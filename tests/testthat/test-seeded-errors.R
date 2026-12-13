@@ -161,7 +161,39 @@ test_that("2 initial numbers at age for 12 ages stop the model", {
       default_parameters[-rows[-(1:2)], ],
       data = data_4_model
     ),
-    regexp = "log_init_naa\" has a size mismatch"
+    regexp = "log_init_naa\"\\s+has\\s+rows\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
+  )
+})
+
+test_that("initial numbers at an age the model does not have stop the model", {
+  # 12 rows, as many as the model's ages, with age 40 in place of age 12.
+  # Read in order of age, the value for age 40 would be the plus group's.
+  age_40 <- default_parameters |>
+    dplyr::mutate(age = dplyr::if_else(
+      label %in% "log_init_naa" & age %in% 12, 40, age
+    ))
+  for (core in c("catch_at_age", "schedule")) {
+    #' @description Test that initialize_fims() stops when log_init_naa has 1 row per age but at ages 1 to 11 and 40, in each model core.
+    expect_error(
+      object = withr::with_options(
+        list(fims.core = core),
+        initialize_fims(age_40, data = data_4_model)
+      ),
+      regexp = "log_init_naa\"\\s+has\\s+rows\\s+at\\s+the\\s+ages(.|\n)*11,\\s+and\\s+40",
+      label = core
+    )
+  }
+})
+
+test_that("M with no age stops the model", {
+  log_M <- dplyr::filter(default_parameters, label == "log_M")
+  no_age <- default_parameters |>
+    dplyr::filter(label != "log_M") |>
+    dplyr::bind_rows(dplyr::mutate(dplyr::filter(log_M, age == 1), age = NA))
+  #' @description Test that initialize_fims() stops when log_M has 1 row a year with no age, which the model would read as 1 value for 12 ages.
+  expect_error(
+    object = initialize_fims(no_age, data = data_4_model),
+    regexp = "\"Population.log_M\"\\s+has\\s+1\\s+row\\s+with\\s+no\\s+age\\s+in\\s+year\\s+1"
   )
 })
 
@@ -193,7 +225,7 @@ test_that("2 values of proportion female for 12 ages stop the model", {
         ),
       data = data_4_model
     ),
-    regexp = "proportion_female\" has a size mismatch"
+    regexp = "proportion_female\"\\s+has\\s+rows\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
   )
 })
 

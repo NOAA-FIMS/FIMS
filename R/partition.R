@@ -389,10 +389,7 @@ check_parameter_axes <- function(parameters, categories, ages) {
     module_rows <- dplyr::filter(module_rows, is.na(.data[["to"]]))
   }
   coverage <- row_coverage(module_rows, categories)
-  names <- paste(module_rows[["module_name"]], module_rows[["fleet"]],
-    module_rows[["label"]],
-    sep = "."
-  )
+  names <- parameter_row_names(module_rows)
   for (name in unique(names)) {
     rows <- which(names == name)
     label <- module_rows[["label"]][rows[1]]
@@ -411,29 +408,16 @@ check_parameter_axes <- function(parameters, categories, ages) {
       ))
     }
     problems <- c(problems, read[["problems"]])
-    # Every category of a population has the model's ages, so a category's
-    # values by age need each of them in each year. Values for other ages
-    # would be read against the wrong ages, or recycled with no error. Rows
-    # with no age give 1 value for every age.
-    name_rows <- module_rows[rows, ]
-    wrong_ages <- lapply(read[["rows"]], function(category_rows) {
-      by_year <- split(
-        name_rows[["age"]][category_rows],
-        paste(name_rows[["timing"]][category_rows])
+    # The first category whose rows do not have the model's ages.
+    for (category in seq_along(read[["rows"]])) {
+      problem <- check_rows_by_age(
+        module_rows[rows[read[["rows"]][[category]]], ], ages, name,
+        category_labels(categories)[category]
       )
-      Find(function(category_ages) {
-        !all(is.na(category_ages)) && !setequal(category_ages, ages)
-      }, by_year)
-    })
-    category <- match(FALSE, vapply(wrong_ages, is.null, logical(1)))
-    if (!is.na(category)) {
-      problems <- c(problems, cli::format_inline(
-        "{.val {name}} has rows for the category
-        {.val {category_labels(categories)[category]}} at the ages
-        {.val {sort(wrong_ages[[category]])}}. Every category has the
-        model's ages, {.val {ages}}, so a value by age needs 1 row for each
-        of them."
-      ))
+      if (!is.null(problem)) {
+        problems <- c(problems, paste(problem, collapse = " "))
+        break
+      }
     }
     if (label %in% by_category_labels && any(lengths(coverage[rows]) > 1)) {
       problems <- c(problems, cli::format_inline(

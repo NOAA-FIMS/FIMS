@@ -72,8 +72,12 @@ initialize_fims <- function(parameters, data) {
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(parameters, length(years), axes)
   check_parameters_not_by_year(parameters)
-  check_population_parameter_sizes(parameters, get_n_ages(data), axes)
   check_parameter_years(parameters, years, axes)
+  # With axes, check_parameter_axes() checked the ages of each category's
+  # rows when it read the partition.
+  if (length(axes) == 0) {
+    check_parameter_ages(parameters, get_ages(data))
+  }
   model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
   if (is.null(build)) {
@@ -315,48 +319,128 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
   invisible(TRUE)
 }
 
-#' Check the number of initial numbers and proportion female values
+# Labels the model reads with 1 value per age, in each year for those by
+# year. proportion_female can instead have 1 value for every age.
+labels_by_age <- c("log_M", "log_init_naa", "logit_sel_at_age")
+
+#' The name of each parameter row in messages
 #'
-#' The model reads log_init_naa as 1 value per age and proportion_female as
-#' 1 value or 1 per age, in each category. Any other count would be recycled
-#' against the ages, with no error.
+#' @param rows Parameter rows.
+#' @return The module, the fleet if the row has one, and the label, such as
+#'   "Population.log_M" or "Selectivity.fleet1.logit_sel_at_age".
+#' @noRd
+parameter_row_names <- function(rows) {
+  dplyr::if_else(
+    is.na(rows[["fleet"]]),
+    paste(rows[["module_name"]], rows[["label"]], sep = "."),
+    paste(rows[["module_name"]], rows[["fleet"]], rows[["label"]], sep = ".")
+  )
+}
+
+#' The problem with the ages of the rows 1 category reads of 1 parameter
+#'
+#' Every category has the model's ages. The model reads values by age in
+#' order of age, so a value by age needs 1 row for each of the model's ages
+#' in each year. Rows at other ages would be read against the wrong ages, or
+#' recycled with no error. A row with no age gives 1 value for every age,
+#' which only proportion_female can have, and not mixed with rows by age. 2
+#' rows at the same age and year are left to check_unique_rows() with no
+#' axes, and to category_rows() with axes.
+#'
+#' @param rows The rows of 1 parameter that 1 category reads.
+#' @param ages The ages of the model.
+#' @param name The parameter's name (parameter_row_names()).
+#' @param category The category's label, or NULL with no axes.
+#' @return NULL, or the problem and what the parameter needs, as 2 strings.
+#' @noRd
+check_rows_by_age <- function(rows, ages, name, category = NULL) {
+  label <- rows[["label"]][1]
+  is_by_age <- label %in% labels_by_age
+  if (!is_by_age && !label %in% "proportion_female" &&
+    all(is.na(rows[["age"]]))) {
+    return(NULL)
+  }
+  of_category <- if (is.null(category)) {
+    ""
+  } else {
+    cli::format_inline(" for the category {.val {category}}")
+  }
+  in_each_year <- if (any(!is.na(rows[["timing"]]))) " in each year" else ""
+  needs <- if (label %in% "proportion_female") {
+    cli::format_inline(
+      "The model's ages are {.val {ages}}. {.val {label}} needs 1 row with
+      no age, or 1 row for each of them."
+    )
+  } else {
+    cli::format_inline(
+      "The model's ages are {.val {ages}}. {.val {label}} needs 1 row for
+      each of them{in_each_year}."
+    )
+  }
+  for (timing in unique(rows[["timing"]])) {
+    year_ages <- rows[["age"]][rows[["timing"]] %in% timing]
+    in_year <- if (is.na(timing)) {
+      ""
+    } else {
+      cli::format_inline(" in year {.val {timing}}")
+    }
+    n_rows <- length(year_ages)
+    problem <- if (anyNA(year_ages) && !all(is.na(year_ages))) {
+      cli::format_inline(
+        "{.val {name}} has rows with no age and rows by
+        age{of_category}{in_year}."
+      )
+    } else if (all(is.na(year_ages))) {
+      if (is_by_age) {
+        cli::format_inline(
+          "{.val {name}} has {n_rows} row{?s} with no
+          age{of_category}{in_year}."
+        )
+      }
+    } else if (!setequal(year_ages, ages)) {
+      found <- sort(unique(year_ages))
+      cli::format_inline(
+        "{.val {name}} has rows{of_category} at the
+        {cli::qty(length(found))}age{?s} {.val {found}}{in_year}."
+      )
+    }
+    if (!is.null(problem)) {
+      return(c(problem, needs))
+    }
+  }
+  NULL
+}
+
+#' Check the ages of the values by age, with no axes
+#'
+#' With axes, check_parameter_axes() checks the rows each category reads.
 #'
 #' @inheritParams initialize_fims
-#' @param n_ages Number of ages.
-#' @param axes The axes of the partition. Each set of levels has its own
-#'   values.
+#' @param ages The ages of the model.
 #' @noRd
-check_population_parameter_sizes <- function(parameters, n_ages,
-                                             axes = character(0)) {
+check_parameter_ages <- function(parameters, ages) {
   parameters <- add_process_columns(parameters)
-  keys <- axis_key(parameters, axes)
-  sizes <- list(log_init_naa = n_ages, proportion_female = c(1, n_ages))
-  needs <- c(
-    log_init_naa = "1 value per age",
-    proportion_female = "1 value, or 1 per age,"
+  # A process's own rows (with a target_label) are not values by age.
+  by_age <- dplyr::filter(
+    parameters,
+    .data[["label"]] %in% c(labels_by_age, "proportion_female"),
+    is.na(.data[["target_label"]])
   )
-  in_each_category <- if (length(axes) > 0) " in each category" else ""
-  count_columns <- paste(c("module_name", "label", axes), collapse = ", ")
-  for (label in names(sizes)) {
-    # A process's own rows (with a target_label) are not values by age.
-    is_label <- parameters[["module_name"]] %in% "Population" &
-      parameters[["label"]] %in% label & is.na(parameters[["target_label"]])
-    counts <- table(keys[is_label], useNA = "ifany")
-    wrong <- which(!as.vector(counts) %in% sizes[[label]])
-    if (length(wrong) > 0) {
-      n_values <- as.vector(counts)[wrong[1]]
-      category <- if (length(axes) > 0) {
-        paste0(" for ", names(counts)[wrong[1]])
-      } else {
+  names <- parameter_row_names(by_age)
+  for (name in unique(names)) {
+    rows <- by_age[names == name, ]
+    problem <- check_rows_by_age(rows, ages, name)
+    if (!is.null(problem)) {
+      fleet <- if (is.na(rows[["fleet"]][1])) {
         ""
+      } else {
+        paste0(", fleet == \"", rows[["fleet"]][1], "\"")
       }
       cli::cli_abort(c(
-        "x" = "{.val {label}} has a size mismatch: {.val {n_values}}
-        value{?s}{category}.",
-        "i" = "{.val {label}} needs {needs[[label]]} for the
-        {.val {n_ages}} ages{in_each_category}.",
-        "i" = "Count the rows with {.code dplyr::count(parameters,
-        {count_columns})}."
+        "x" = problem[1],
+        "i" = problem[2],
+        "i" = "Find the rows with {.code dplyr::filter(parameters,
+        label == \"{rows[['label']][1]}\"{fleet})}."
       ))
     }
   }

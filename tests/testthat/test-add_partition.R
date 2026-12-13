@@ -404,7 +404,25 @@ test_that("initialize_partition() returns correct error messages", {
   #' @description Test that initialize_partition() stops when 1 category has M at an age the model does not have.
   expect_error(
     object = FIMS:::initialize_partition(male_extra_age, data_two_sex),
-    regexp = "Every category has the\\s+model's ages"
+    regexp = "13\\s+in\\s+year\\s+1(.|\n)*model's\\s+ages\\s+are"
+  )
+  male_no_age <- dplyr::bind_rows(
+    two_sex,
+    dplyr::mutate(dplyr::filter(log_M, age == 1), sex = "male", age = NA)
+  )
+  #' @description Test that initialize_partition() stops when 1 category reads rows with no age and rows by age in a year, and names the year.
+  expect_error(
+    object = FIMS:::initialize_partition(male_no_age, data_two_sex),
+    regexp = "\"Population.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+and\\s+rows\\s+by\\s+age\\s+for\\s+the\\s+category\\s+\"male\"\\s+in\\s+year\\s+1"
+  )
+  no_age <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::mutate(dplyr::filter(log_M, age == 1), age = NA)
+  )
+  #' @description Test that initialize_partition() stops when M has 1 row a year with no age, which only proportion_female can have.
+  expect_error(
+    object = FIMS:::initialize_partition(no_age, data_two_sex),
+    regexp = "1\\s+row\\s+with\\s+no\\s+age\\s+for\\s+the\\s+category\\s+\"female\"\\s+in\\s+year\\s+1"
   )
   no_fecundity <- data_with_axis() |> dplyr::filter(type != "fecundity_at_age")
   #' @description Test that initialize_partition() stops when a model with axes has no fecundity at age.
