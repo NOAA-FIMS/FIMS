@@ -336,6 +336,7 @@ initialize_partition <- function(parameters, data) {
   # parameter tibble cover it.
   problems <- c(
     if (length(axes) > 0) check_parameter_axes(parameters, categories),
+    check_recruitment_shares(parameters),
     check_data_axes(get_data(data), categories)
   )
   if (length(problems) > 0) {
@@ -514,6 +515,57 @@ check_by_category_rows <- function(parameters, categories, module_name,
   cli::format_inline(
     "The model has axes but no {.val {label}} rows. {hint}"
   )
+}
+
+#' Problems with the recruitment shares
+#'
+#' The model reads 1 share per category and splits each year's recruits by
+#' them. The shares must be constant, from 0 to 1, and sum to 1, as nothing
+#' keeps estimated shares summing to 1.
+#'
+#' @param parameters The parameter tibble, without Partition rows.
+#' @return A character vector with 1 message per problem.
+#' @noRd
+check_recruitment_shares <- function(parameters) {
+  shares <- dplyr::filter(
+    add_process_columns(parameters),
+    .data[["label"]] %in% "recruitment_proportion",
+    is.na(.data[["target_label"]])
+  )
+  if (nrow(shares) == 0) {
+    return(character(0))
+  }
+  # A row with no estimation_type is a constant (initialize_parameters()).
+  if (!all(shares[["estimation_type"]] %in% c("constant", NA))) {
+    return(cli::format_inline(
+      "{.val recruitment_proportion} rows are estimated. Give them the
+      {.var estimation_type} {.val constant}, as nothing keeps estimated
+      shares summing to 1."
+    ))
+  }
+  if (any(!is.na(shares[["timing"]]) | !is.na(shares[["age"]]))) {
+    return(cli::format_inline(
+      "{.val recruitment_proportion} rows have a {.var timing} or {.var age}.
+      The model reads 1 share per category. Give them a {.var timing} and
+      {.var age} of {.code NA}."
+    ))
+  }
+  values <- shares[["value"]]
+  if (anyNA(values) || any(values < 0 | values > 1)) {
+    return(cli::format_inline(
+      "{.val recruitment_proportion} rows have the values
+      {.val {unique(values[is.na(values) | values < 0 | values > 1])}}. Give
+      each a share from 0 to 1."
+    ))
+  }
+  total <- sum(values)
+  if (abs(total - 1) > 1e-10) {
+    return(cli::format_inline(
+      "The {.val recruitment_proportion} rows sum to {.val {total}}. Give
+      values that sum to 1, as each year's recruits are split by them."
+    ))
+  }
+  character(0)
 }
 
 #' Problems with the axis columns of the data

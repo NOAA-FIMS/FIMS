@@ -218,6 +218,17 @@ test_that("initialize_partition() takes data whose axis column is all NA", {
   expect_false(object = any(partition[["parameters"]][["module_name"]] == "Partition"))
 })
 
+test_that("initialize_partition() takes recruitment shares written with no estimation_type", {
+  shares_by_hand <- two_sex |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label %in% "recruitment_proportion", NA_character_, estimation_type
+    ))
+  #' @description Test that recruitment shares with no estimation_type, which the model reads as constants, pass the share checks.
+  expect_no_error(
+    object = FIMS:::initialize_partition(shares_by_hand, data_two_sex)
+  )
+})
+
 ## Error handling ----
 test_that("add_partition() and add_recruitment_split() return correct error messages", {
   #' @description Test that add_partition() refuses a reserved name as an axis.
@@ -316,6 +327,45 @@ test_that("initialize_partition() returns correct error messages", {
   expect_error(
     object = FIMS:::initialize_partition(shared_init, data_two_sex),
     regexp = "log_init_naa.*cover more than 1 category"
+  )
+  is_share <- two_sex[["label"]] %in% "recruitment_proportion"
+  #' @description Test that initialize_partition() stops for recruitment shares of 0.6 and 0.6, which do not sum to 1.
+  expect_error(
+    object = FIMS:::initialize_partition(
+      dplyr::mutate(two_sex, value = dplyr::if_else(is_share, 0.6, value)),
+      data_two_sex
+    ),
+    regexp = "rows sum to 1.2"
+  )
+  #' @description Test that initialize_partition() stops for recruitment shares of 1.2 and -0.2, which sum to 1 but give negative recruits.
+  expect_error(
+    object = FIMS:::initialize_partition(
+      dplyr::mutate(two_sex, value = dplyr::case_when(
+        is_share & sex %in% "female" ~ 1.2,
+        is_share ~ -0.2,
+        .default = value
+      )),
+      data_two_sex
+    ),
+    regexp = "Give\\s+each a share from 0 to 1"
+  )
+  #' @description Test that initialize_partition() stops for estimated recruitment shares, which nothing keeps summing to 1.
+  expect_error(
+    object = FIMS:::initialize_partition(
+      dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
+        is_share, "fixed_effects", estimation_type
+      )),
+      data_two_sex
+    ),
+    regexp = "rows are estimated"
+  )
+  #' @description Test that initialize_partition() stops for recruitment shares by year, as the model reads 1 share per category.
+  expect_error(
+    object = FIMS:::initialize_partition(
+      dplyr::mutate(two_sex, timing = dplyr::if_else(is_share, 1, timing)),
+      data_two_sex
+    ),
+    regexp = "rows have a `timing` or `age`"
   )
   repeated <- dplyr::bind_rows(
     two_sex,

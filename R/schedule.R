@@ -401,7 +401,7 @@ recruitment_categories <- function(parameters, categories) {
   if (nrow(rows) == 0) {
     return(seq_len(nrow(categories)))
   }
-  is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
+  is_zero <- rows[["value"]] == 0
   read <- category_rows(rows, categories, value_keys(rows))[["rows"]]
   which(vapply(read, function(category_rows) {
     any(!is_zero[category_rows])
