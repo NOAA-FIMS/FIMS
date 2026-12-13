@@ -211,12 +211,16 @@ test_that("step_year() returns correct error messages", {
     ),
     regexp = "Recruitment rows have axis levels"
   )
-  #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error.
+  #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error, and names the values and their rows.
   expect_error(
     object = FIMS:::category_age_matrix(
       list(rep(1, n_ages), rep(1, n_ages / 2)), c("female", "male"),
-      get_ages(data_4_model)
+      get_ages(data_4_model), "mortality_M",
+      'dplyr::filter(parameters, label == "log_M")'
     ),
-    regexp = "category\\s+\"male\"\\s+has\\s+6\\s+values"
+    regexp = paste0(
+      "\"mortality_M\"\\s+has\\s+6\\s+values\\s+by\\s+age\\s+for\\s+the\\s+",
+      "category\\s+\"male\"(.|\n)*label\\s+==\\s+\"log_M\""
+    )
   )
 })
