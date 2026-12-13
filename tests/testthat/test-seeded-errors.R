@@ -161,7 +161,7 @@ test_that("2 initial numbers at age for 12 ages stop the model", {
       default_parameters[-rows[-(1:2)], ],
       data = data_4_model
     ),
-    regexp = "log_init_naa\"\\s+has\\s+rows\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
+    regexp = "log_init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+ages\\s+3-12"
   )
 })
 
@@ -179,10 +179,23 @@ test_that("initial numbers at an age the model does not have stop the model", {
         list(fims.core = core),
         initialize_fims(age_40, data = data_4_model)
       ),
-      regexp = "log_init_naa\"\\s+has\\s+rows\\s+at\\s+the\\s+ages(.|\n)*11,\\s+and\\s+40",
+      regexp = "log_init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+age\\s+12\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,",
       label = core
     )
   }
+})
+
+test_that("a missing age among more than 20 ages is named", {
+  # cli shortens a list of more than 20 values, which would hide age 22.
+  init_30 <- tibble::tibble(
+    module_name = "Population", fleet = NA_character_, label = "log_init_naa",
+    timing = NA_real_, age = c(setdiff(1:30, 22), 40), value = 0
+  )
+  #' @description Test that the age check names the 1 missing age and the 1 extra age of a model with 30 ages.
+  expect_error(
+    object = FIMS:::check_parameter_ages(init_30, ages = 1:30),
+    regexp = "no\\s+row\\s+at\\s+the\\s+age\\s+22\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,(.|\n)*ages\\s+are\\s+1-30\\."
+  )
 })
 
 test_that("M with no age stops the model", {
@@ -207,7 +220,7 @@ test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
       female_two_ages,
       data = FIMSFrame(data_with_axis())
     ),
-    regexp = "category\\s+\"female\"\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
+    regexp = "category\\s+\"female\"\\s+at\\s+the\\s+ages\\s+3-12"
   )
 })
 
@@ -225,7 +238,7 @@ test_that("2 values of proportion female for 12 ages stop the model", {
         ),
       data = data_4_model
     ),
-    regexp = "proportion_female\"\\s+has\\s+rows\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
+    regexp = "proportion_female\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+ages\\s+3-12"
   )
 })
 

@@ -401,10 +401,10 @@ test_that("initialize_partition() returns correct error messages", {
     dplyr::mutate(log_M, sex = "female"),
     dplyr::mutate(dplyr::filter(log_M, age <= 6), sex = "male")
   )
-  #' @description Test that initialize_partition() stops when 1 category has M for 6 of the 12 ages, which would be recycled against the ages with no error.
+  #' @description Test that initialize_partition() stops when 1 category has M for 6 of the 12 ages, which would be recycled against the ages with no error, and names the missing ages, what M needs and how to find the rows in their own bullets.
   expect_error(
     object = FIMS:::initialize_partition(male_young_ages, data_two_sex),
-    regexp = "category\\s+\"male\"\\s+at\\s+the\\s+ages\\s+1,\\s+2,\\s+3,\\s+4,\\s+5,\\s+and\\s+6"
+    regexp = "no\\s+row\\s+for\\s+the\\s+category\\s+\"male\"\\s+at\\s+the\\s+ages\\s+7-12\\s+in\\s+year\\s+1\\.\n\\S+\\s+The\\s+model's\\s+ages\\s+are\\s+1-12(.|\n)*Find\\s+the\\s+rows\\s+with"
   )
   male_extra_age <- dplyr::bind_rows(
     two_sex,

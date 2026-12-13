@@ -351,7 +351,8 @@ parameter_row_names <- function(rows) {
 #' @param ages The ages of the model.
 #' @param name The parameter's name (parameter_row_names()).
 #' @param category The category's label, or NULL with no axes.
-#' @return NULL, or the problem and what the parameter needs, as 2 strings.
+#' @return NULL, or the bullets of a cli message: the problem ("x"), what the
+#'   parameter needs ("i"), and how to find its rows ("i").
 #' @noRd
 check_rows_by_age <- function(rows, ages, name, category = NULL) {
   label <- rows[["label"]][1]
@@ -366,17 +367,27 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     cli::format_inline(" for the category {.val {category}}")
   }
   in_each_year <- if (any(!is.na(rows[["timing"]]))) " in each year" else ""
+  # Ages as ranges, as a list of more than 20 ages is cut short in a message.
   needs <- if (label %in% "proportion_female") {
     cli::format_inline(
-      "The model's ages are {.val {ages}}. {.val {label}} needs 1 row with
-      no age, or 1 row for each of them."
+      "The model's ages are {year_ranges(ages)}. {.val {label}} needs 1 row
+      with no age, or 1 row for each of them."
     )
   } else {
     cli::format_inline(
-      "The model's ages are {.val {ages}}. {.val {label}} needs 1 row for
-      each of them{in_each_year}."
+      "The model's ages are {year_ranges(ages)}. {.val {label}} needs 1 row
+      for each of them{in_each_year}."
     )
   }
+  fleet <- if (is.na(rows[["fleet"]][1])) {
+    ""
+  } else {
+    paste0(", fleet == \"", rows[["fleet"]][1], "\"")
+  }
+  find_rows <- cli::format_inline(
+    "Find the rows with {.code dplyr::filter(parameters,
+    label == \"{label}\"{fleet})}."
+  )
   for (timing in unique(rows[["timing"]])) {
     year_ages <- rows[["age"]][rows[["timing"]] %in% timing]
     in_year <- if (is.na(timing)) {
@@ -398,14 +409,35 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
         )
       }
     } else if (!setequal(year_ages, ages)) {
-      found <- sort(unique(year_ages))
-      cli::format_inline(
-        "{.val {name}} has rows{of_category} at the
-        {cli::qty(length(found))}age{?s} {.val {found}}{in_year}."
-      )
+      missing <- setdiff(ages, year_ages)
+      extra <- sort(setdiff(year_ages, ages))
+      at_extra <- if (length(extra) > 0) {
+        cli::format_inline(
+          "at the {cli::qty(length(extra))}age{?s} {year_ranges(extra)}"
+        )
+      }
+      if (length(missing) == 0) {
+        cli::format_inline(
+          "{.val {name}} has rows{of_category} {at_extra}{in_year}, which the
+          model does not have."
+        )
+      } else {
+        paste(c(
+          cli::format_inline(
+            "{.val {name}} has no row{of_category} at the
+            {cli::qty(length(missing))}age{?s}
+            {year_ranges(missing)}{in_year}."
+          ),
+          if (length(extra) > 0) {
+            cli::format_inline(
+              "It also has rows {at_extra}, which the model does not have."
+            )
+          }
+        ), collapse = " ")
+      }
     }
     if (!is.null(problem)) {
-      return(c(problem, needs))
+      return(c("x" = problem, "i" = needs, "i" = find_rows))
     }
   }
   NULL
@@ -431,17 +463,7 @@ check_parameter_ages <- function(parameters, ages) {
     rows <- by_age[names == name, ]
     problem <- check_rows_by_age(rows, ages, name)
     if (!is.null(problem)) {
-      fleet <- if (is.na(rows[["fleet"]][1])) {
-        ""
-      } else {
-        paste0(", fleet == \"", rows[["fleet"]][1], "\"")
-      }
-      cli::cli_abort(c(
-        "x" = problem[1],
-        "i" = problem[2],
-        "i" = "Find the rows with {.code dplyr::filter(parameters,
-        label == \"{rows[['label']][1]}\"{fleet})}."
-      ))
+      cli::cli_abort(problem)
     }
   }
   invisible(TRUE)

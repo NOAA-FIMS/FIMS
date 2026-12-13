@@ -696,7 +696,7 @@ schedule_table <- function(schedule, categories, years) {
   dplyr::bind_rows(rows)
 }
 
-#' Years as ranges, such as "2-29, 31"
+#' Whole numbers, such as years or ages, as ranges, such as "2-29, 31"
 #' @noRd
 year_ranges <- function(years) {
   breaks <- c(0, which(diff(years) != 1), length(years))

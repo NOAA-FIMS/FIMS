@@ -348,8 +348,10 @@ initialize_partition <- function(parameters, data) {
     check_data_axes(data_rows, categories)
   )
   if (length(problems) > 0) {
+    # A problem from check_rows_by_age() comes with its own "i" bullets.
+    bullets <- rlang::names2(problems)
     cli::cli_abort(c(
-      stats::setNames(problems, rep("x", length(problems))),
+      stats::setNames(problems, dplyr::if_else(bullets == "", "x", bullets)),
       "i" = "The axes are {.val {axes}}. {.code NA} on an axis covers every
       level of it."
     ))
@@ -430,7 +432,7 @@ check_parameter_axes <- function(parameters, categories, ages,
         category_labels(categories)[category]
       )
       if (!is.null(problem)) {
-        problems <- c(problems, paste(problem, collapse = " "))
+        problems <- c(problems, problem)
         break
       }
     }
