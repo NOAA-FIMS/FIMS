@@ -44,7 +44,8 @@ Fish move from each \code{from} level to the \code{to} level at the same positio
 once a year after ageing and before recruitment. Each pair is 1 flow, and
 it applies to every category with the \code{from} level, such as both sexes in
 the west. All flows of 1 transition act at once, on the numbers before any
-fish move.
+fish move. 2 transitions cannot act on the same category, as the result
+would depend on which runs first.
 }
 \details{
 The forms:

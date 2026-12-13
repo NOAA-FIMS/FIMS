@@ -355,6 +355,7 @@ estimates |>
 
 * Weight at age, growth, ageing error and length bins by category. The build refuses them, so a 2-sex model cannot yet have weight at age by sex.
 * Seasons, fishing over part of the year, and transitions at times other than the year boundary.
+* 2 transitions on the same category, such as changing sex and moving between areas. The build refuses them, as the result depends on which runs first.
 * Recruitment parameters by category, and more than 1 population.
 * An estimated ratio of F between levels, such as `log_Fmort ~ factor(year) + sex`, which needs linear predictors (#1943).
 

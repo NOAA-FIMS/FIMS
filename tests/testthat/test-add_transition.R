@@ -353,6 +353,33 @@ test_that("add_transition() returns correct outputs for edge cases", {
     object = by_category(numbers, "numbers_at_age", 2)[-1, 1],
     expected = rep(0, get_n_years(data_4_model))
   )
+  # A sex change in each area: the 2 transitions act on separate categories.
+  by_area <- default_parameters |>
+    FIMS:::add_process_columns() |>
+    add_partition(sex = c("female", "male"), area = c("west", "east")) |>
+    add_transition(
+      "SexChangeWest", "sex",
+      from = "female", to = "male", "Logistic",
+      inflection_point = 6, slope = 1
+    ) |>
+    add_transition(
+      "SexChangeEast", "sex",
+      from = "female", to = "male", "Logistic",
+      inflection_point = 8, slope = 1
+    ) |>
+    dplyr::mutate(area = dplyr::case_when(
+      transition_name %in% "SexChangeWest" ~ "west",
+      transition_name %in% "SexChangeEast" ~ "east",
+      .default = area
+    ))
+  #' @description Test that the build takes 2 transitions on separate categories, a sex change in each area.
+  expect_equal(
+    object = names(FIMS:::transition_flows(
+      dplyr::filter(by_area, module_name != "Partition"),
+      FIMS:::category_table(by_area)
+    )),
+    expected = c("SexChangeWest", "SexChangeEast")
+  )
 })
 
 ## Error handling ----
@@ -423,6 +450,23 @@ test_that("add_transition() returns correct error messages", {
       FIMS:::category_table(two_out)
     ),
     regexp = "AdditiveLogistic"
+  )
+  moving_and_changing <- default_parameters |>
+    FIMS:::add_process_columns() |>
+    add_partition(sex = c("female", "male"), area = c("west", "east")) |>
+    add_transition("Movement", "area", module_type = "AdditiveLogistic") |>
+    add_transition(
+      "SexChange", "sex",
+      from = "female", to = "male", "Logistic",
+      inflection_point = 6, slope = 1
+    )
+  #' @description Test that the build refuses 2 transitions on a shared category, whose result would depend on which runs first.
+  expect_error(
+    object = FIMS:::transition_flows(
+      dplyr::filter(moving_and_changing, module_name != "Partition"),
+      FIMS:::category_table(moving_and_changing)
+    ),
+    regexp = "\"Movement\" and \"SexChange\" both act on"
   )
 })
 

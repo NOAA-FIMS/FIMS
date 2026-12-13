@@ -82,7 +82,8 @@ transition_starting_values <- function(module_type, ages) {
 #' once a year after ageing and before recruitment. Each pair is 1 flow, and
 #' it applies to every category with the `from` level, such as both sexes in
 #' the west. All flows of 1 transition act at once, on the numbers before any
-#' fish move.
+#' fish move. 2 transitions cannot act on the same category, as the result
+#' would depend on which runs first.
 #'
 #' The forms:
 #' * `"Logistic"`, a flow form: each flow moves p(a) = 1 / (1 + exp(-slope
@@ -267,7 +268,7 @@ transition_flows <- function(parameters, categories) {
     ))
   }
   names <- unique(rows[["transition_name"]])
-  lapply(stats::setNames(names, names), function(name) {
+  transitions <- lapply(stats::setNames(names, names), function(name) {
     module_rows <- rows[rows[["transition_name"]] == name, ]
     form <- unique(module_rows[["module_type"]])
     if (length(form) != 1 || !form %in% names(transition_forms)) {
@@ -318,6 +319,32 @@ transition_flows <- function(parameters, categories) {
     }
     list(name = name, form = form, keys = keys, flows = flows)
   })
+  # Every transition runs at the year boundary. 2 that act on a shared
+  # category give a different result in each order, and the order must not
+  # come from the order of the rows. 2 on separate categories give the same
+  # result in either order.
+  acted_on <- lapply(transitions, function(transition) {
+    unique(c(transition[["flows"]][["from"]], transition[["flows"]][["to"]]))
+  })
+  for (second in seq_along(acted_on)) {
+    for (first in seq_len(second - 1)) {
+      shared <- intersect(acted_on[[first]], acted_on[[second]])
+      if (length(shared) > 0) {
+        flow_columns <- paste(c("transition_name", axes, "to"), collapse = ", ")
+        cli::cli_abort(c(
+          "x" = "The transitions {.val {names[c(first, second)]}} both act on
+          {.val {category_labels(categories)[shared]}}.",
+          "i" = "Both run at the year boundary, and FIMS does not order 2
+          transitions on the same category, as the result depends on the
+          order. Give each transition its own categories, or keep 1 of
+          them.",
+          "i" = "Check the flows with {.code dplyr::filter(parameters,
+          module_name == \"Transition\") |> dplyr::count({flow_columns})}."
+        ))
+      }
+    }
+  }
+  transitions
 }
 
 #' The flows of 1 flow key

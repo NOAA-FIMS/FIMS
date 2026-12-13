@@ -126,8 +126,9 @@ schedule_event <- function(fraction, kind, name, run, phase, categories,
 #' Sort a year's events and number them
 #'
 #' By fraction, then events at the year boundary last, then phase
-#' (`event_phase_order`), then the order the build made them in, which does
-#' not depend on the order of rows the user wrote.
+#' (`event_phase_order`), then the order the build made them in. Events still
+#' tied after these keys give the same result in any order, such as 2
+#' observations or 2 transitions on separate categories.
 #' @noRd
 sort_events <- function(events) {
   fraction <- vapply(events, `[[`, numeric(1), "fraction")
@@ -460,7 +461,8 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
         fleet = fleet
       )
     }
-    # Each transition is 1 event, in the order of their first rows.
+    # Each transition is 1 event. transition_flows() refuses 2 on a shared
+    # category, so their order does not change the result.
     for (transition in transitions) {
       flows <- transition[["flows"]]
       events[[length(events) + 1]] <- schedule_event(
