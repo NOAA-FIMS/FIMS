@@ -87,7 +87,24 @@ observation_components <- function(data, categories, fleet_names) {
         component <- new_component(
           rows, key, fleet, data_type, has_catch, categories, years
         )
-        components[[component[["name"]]]] <- component
+        # A name is the levels without their axes, so 2 data sets can share
+        # it, and the second would replace the first.
+        name <- component[["name"]]
+        if (name %in% names(components)) {
+          axis_columns <- paste(axes, collapse = ", ")
+          cli::cli_abort(c(
+            "x" = "Fleet {.val {fleet}} has 2 {.val {data_type}} data sets
+            named {.val {name}}, with the levels
+            {.val {axis_key(components[[name]][['key']], axes)}} and
+            {.val {axis_key(key, axes)}}.",
+            "i" = "A data set is named by its levels, without the axis names.
+            Give levels on different axes different names, such as
+            {.val area_1} and {.val pattern_1}.",
+            "i" = "Check the levels with {.code dplyr::distinct(get_data(data),
+            fleet, type, {axis_columns})}."
+          ))
+        }
+        components[[name]] <- component
       }
     }
   }

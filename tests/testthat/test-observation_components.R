@@ -160,4 +160,27 @@ test_that("observation_components() returns correct error messages", {
     object = initialize_fims(default_parameters, at_fraction("age_comp", 0.5)),
     regexp = "is read at fraction 0.5, while its fleet's"
   )
+  # The survey index by area "1" and by pattern "1": both data sets would be
+  # named survey1_index_1.
+  two_axes <- add_partition(
+    default_parameters,
+    area = c("1", "2"), pattern = c("1", "2")
+  ) |>
+    FIMS:::category_table()
+  survey1_index <- dplyr::filter(data_big, type == "index", fleet == "survey1")
+  index_by_axis <- data_big |>
+    dplyr::filter(!(type == "index" & fleet == "survey1")) |>
+    dplyr::mutate(area = NA_character_, pattern = NA_character_) |>
+    dplyr::bind_rows(
+      dplyr::mutate(survey1_index, area = "1"),
+      dplyr::mutate(survey1_index, pattern = "1")
+    ) |>
+    FIMSFrame()
+  #' @description Test that observation_components() refuses 2 data sets whose levels on different axes give them the same name.
+  expect_error(
+    object = FIMS:::observation_components(
+      index_by_axis, two_axes, c("fleet1", "survey1")
+    ),
+    regexp = "data sets\\s+named \"survey1_index_1\""
+  )
 })
