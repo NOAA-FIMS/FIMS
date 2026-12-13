@@ -99,6 +99,52 @@ test_that("step_year() works with correct inputs", {
   )
 })
 
+test_that("step_year() takes each category's catch from its own numbers", {
+  # 2 areas that differ: M in the east is 1.2 times M in the west. fleet1
+  # fishes only the east, the 2nd row of the numbers, through an
+  # Fmort_multiplier of 0 in the west. Every event but the catch is at the
+  # start of the year, so the catch is the Baranov catch of 1 interval of 1
+  # year, F / Z * N * (1 - exp(-Z)), with N at the start of the year.
+  areas <- default_parameters |>
+    uniform_partition(axis = "area", levels = c("west", "east")) |>
+    split_population_rows("log_M", "area", \(value, level) {
+      value + log(c(west = 1, east = 1.2)[[level]])
+    }) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+      area = "west", value = 0, estimation_type = "constant"
+    ))
+  report <- objective_with_core(
+    areas,
+    FIMSFrame(data_with_axis(
+      axis = "area", fecundity = list(west = 1, east = 1)
+    )),
+    "schedule"
+  )[["report"]]
+  # Population quantities are pooled, then by category in the order of the
+  # category table, each by year and then age.
+  east <- 3
+  by_year <- function(values) matrix(values, ncol = n_ages, byrow = TRUE)
+  mortality_F <- by_year(report[["mortality_F"]][[east]])
+  mortality_Z <- by_year(report[["mortality_Z"]][[east]])
+  numbers <- by_year(report[["numbers_at_age"]][[east]])[
+    seq_len(nrow(mortality_Z)), ,
+    drop = FALSE
+  ]
+  #' @description Test that the catch of a fleet that fishes only the 2nd of 2 categories that differ is the Baranov catch from that category's own F, Z and numbers at age.
+  expect_equal(
+    object = by_year(report[["catch_numbers_at_age"]][[1]]),
+    expected = mortality_F / mortality_Z * numbers * (1 - exp(-mortality_Z)),
+    tolerance = 1e-12
+  )
+  #' @description Test that a category the fleet does not fish adds no catch to the total over categories.
+  expect_equal(
+    object = report[["total_catch_numbers"]][[1]],
+    expected = report[["total_catch_numbers"]][[east]],
+    tolerance = 1e-12
+  )
+})
+
 ## Edge handling ----
 test_that("step_year() returns correct outputs for edge cases", {
   #' @description Test that a survey read in the middle of a fished interval leaves the numbers, spawning biomass and catch as they are without it.
