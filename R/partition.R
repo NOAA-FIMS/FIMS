@@ -335,7 +335,9 @@ initialize_partition <- function(parameters, data) {
   # With no axes, the model has 1 category and the existing checks of the
   # parameter tibble cover it.
   problems <- c(
-    if (length(axes) > 0) check_parameter_axes(parameters, categories),
+    if (length(axes) > 0) {
+      check_parameter_axes(parameters, categories, get_ages(data))
+    },
     check_recruitment_shares(parameters),
     check_data_axes(get_data(data), categories)
   )
@@ -360,9 +362,10 @@ by_category_labels <- c(
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param categories The category table.
+#' @param ages The ages of the model.
 #' @return A character vector with 1 message per problem.
 #' @noRd
-check_parameter_axes <- function(parameters, categories) {
+check_parameter_axes <- function(parameters, categories, ages) {
   axes <- names(categories)
   problems <- character(0)
   for (axis in axes) {
@@ -408,6 +411,30 @@ check_parameter_axes <- function(parameters, categories) {
       ))
     }
     problems <- c(problems, read[["problems"]])
+    # Every category of a population has the model's ages, so a category's
+    # values by age need each of them in each year. Values for other ages
+    # would be read against the wrong ages, or recycled with no error. Rows
+    # with no age give 1 value for every age.
+    name_rows <- module_rows[rows, ]
+    wrong_ages <- lapply(read[["rows"]], function(category_rows) {
+      by_year <- split(
+        name_rows[["age"]][category_rows],
+        paste(name_rows[["timing"]][category_rows])
+      )
+      Find(function(category_ages) {
+        !all(is.na(category_ages)) && !setequal(category_ages, ages)
+      }, by_year)
+    })
+    category <- match(FALSE, vapply(wrong_ages, is.null, logical(1)))
+    if (!is.na(category)) {
+      problems <- c(problems, cli::format_inline(
+        "{.val {name}} has rows for the category
+        {.val {category_labels(categories)[category]}} at the ages
+        {.val {sort(wrong_ages[[category]])}}. Every category has the
+        model's ages, {.val {ages}}, so a value by age needs 1 row for each
+        of them."
+      ))
+    }
     if (label %in% by_category_labels && any(lengths(coverage[rows]) > 1)) {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has rows that cover more than 1 category. With axes,

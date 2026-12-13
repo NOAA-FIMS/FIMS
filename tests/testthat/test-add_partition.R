@@ -386,6 +386,26 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(growth_by_sex, data_two_sex),
     regexp = "\"Growth\" rows have axis levels"
   )
+  log_M <- dplyr::filter(two_sex, label == "log_M")
+  male_young_ages <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::mutate(log_M, sex = "female"),
+    dplyr::mutate(dplyr::filter(log_M, age <= 6), sex = "male")
+  )
+  #' @description Test that initialize_partition() stops when 1 category has M for 6 of the 12 ages, which would be recycled against the ages with no error.
+  expect_error(
+    object = FIMS:::initialize_partition(male_young_ages, data_two_sex),
+    regexp = "category\\s+\"male\"\\s+at\\s+the\\s+ages\\s+1,\\s+2,\\s+3,\\s+4,\\s+5,\\s+and\\s+6"
+  )
+  male_extra_age <- dplyr::bind_rows(
+    two_sex,
+    dplyr::mutate(dplyr::filter(log_M, age == 12), sex = "male", age = 13)
+  )
+  #' @description Test that initialize_partition() stops when 1 category has M at an age the model does not have.
+  expect_error(
+    object = FIMS:::initialize_partition(male_extra_age, data_two_sex),
+    regexp = "Every category has the\\s+model's ages"
+  )
   no_fecundity <- data_with_axis() |> dplyr::filter(type != "fecundity_at_age")
   #' @description Test that initialize_partition() stops when a model with axes has no fecundity at age.
   expect_error(

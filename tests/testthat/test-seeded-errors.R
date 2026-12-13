@@ -175,7 +175,7 @@ test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
       female_two_ages,
       data = FIMSFrame(data_with_axis())
     ),
-    regexp = "size mismatch: 2\\s+values\\s+for\\s+sex=female"
+    regexp = "category\\s+\"female\"\\s+at\\s+the\\s+ages\\s+1\\s+and\\s+2"
   )
 })
 
