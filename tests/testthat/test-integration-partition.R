@@ -12,7 +12,8 @@
 # The stage 1 acceptance tests of the backend scope (section 9): a model
 # with a partition, run by the schedule core, against the catch-at-age model
 # with no partition. data_with_axis(), uniform_partition() and
-# split_population_rows() are in helper-partition.R. The seeded errors (an
+# split_population_rows() are in helper-partition.R, and the model
+# configurations in helper-core-configurations.R. The seeded errors (an
 # unknown level in a formula, a missing axis column in the data,
 # Fmort_multiplier rows that leave a category out and 2 rows for 1
 # category) are in test-add_partition.R.
@@ -92,6 +93,87 @@ test_that("a partition with the same biology in every category gives the pooled 
     expected = joint_at_move(one_sex_obj),
     tolerance = 1e-12
   )
+})
+
+test_that("an even split gives the catch-at-age model in each configuration", {
+  # The numbers at age of the schedule core are a [category, age] matrix. A
+  # vector by age times that matrix is recycled down its columns with no
+  # error, which mixes the ages of 2 categories. With 1 category the result
+  # is still right, so each configuration with weight at age data is split
+  # into 2 sexes with the same biology and an even split. Fecundity by sex is
+  # data, so it cannot stand in for weight at age from von Bertalanffy
+  # growth, and those configurations run with no axes.
+  # core_configurations() is in helper-core-configurations.R. By default the
+  # configurations below run, which vary M, selectivity and q by age or
+  # year and read ages through a conditional age-at-length key. All 26 run
+  # with RUN_SLOW_TESTS=true.
+  configurations <- core_configurations()
+  if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
+    configurations <- configurations[c(
+      "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
+      "selectivity_AgeSpecific", "caal_key_from_data", "von_bertalanffy"
+    )]
+  }
+  objective <- function(parameters, data, core) {
+    withr::local_options(fims.core = core)
+    # FIMSFrame() warns that conditional_age_at_length is not among its
+    # listed data types, but the model reads it.
+    frame <- suppressWarnings(FIMSFrame(data))
+    get_obj(fit_fims(initialize_fims(parameters, frame), optimize = FALSE))
+  }
+  # The models can order their parameters differently, so each value is
+  # matched by its name and its position among the values of that name.
+  value_keys <- function(obj) {
+    value_names <- names(obj[["env"]][["par"]])
+    paste(
+      value_names,
+      stats::ave(seq_along(value_names), value_names, FUN = seq_along)
+    )
+  }
+  for (name in names(configurations)) {
+    parameters <- configurations[[name]][["parameters"]]
+    data <- configurations[[name]][["data"]]
+    pooled <- objective(parameters, data, "catch_at_age")
+    schedule <- if ("weight_at_age" %in% data[["type"]]) {
+      objective(
+        uniform_partition(parameters),
+        data_with_axis(fecundity = list(female = 1, male = 1), data = data),
+        "schedule"
+      )
+    } else {
+      objective(parameters, data, "schedule")
+    }
+    pooled_keys <- value_keys(pooled)
+    schedule_keys <- value_keys(schedule)
+    #' @description Test that the schedule core, split evenly where it can be, has the parameters of the catch-at-age model in each configuration.
+    expect_equal(
+      object = sort(schedule_keys),
+      expected = sort(pooled_keys),
+      label = paste(name, "parameters")
+    )
+    pooled_move <- withr::with_seed(
+      1, stats::runif(length(pooled_keys), -0.1, 0.1)
+    )
+    schedule_move <- pooled_move[match(schedule_keys, pooled_keys)]
+    pooled_at_move <- pooled[["env"]][["par"]] + pooled_move
+    schedule_at_move <- schedule[["env"]][["par"]] + schedule_move
+    #' @description Test that the schedule core, split evenly where it can be, gives the joint negative log-likelihood of the catch-at-age model in each configuration, away from the starting values.
+    expect_equal(
+      object = schedule[["env"]][["f"]](schedule_at_move),
+      expected = pooled[["env"]][["f"]](pooled_at_move),
+      tolerance = 1e-12,
+      label = paste(name, "joint negative log-likelihood")
+    )
+    #' @description Test that the schedule core, split evenly where it can be, gives the gradient of the catch-at-age model in each configuration.
+    expect_equal(
+      object = as.vector(
+        schedule[["env"]][["f"]](schedule_at_move, order = 1)
+      )[match(pooled_keys, schedule_keys)],
+      expected = as.vector(pooled[["env"]][["f"]](pooled_at_move, order = 1)),
+      tolerance = 1e-10,
+      label = paste(name, "gradient")
+    )
+  }
 })
 
 test_that("female fecundity with an even split gives the spawning output of the pooled model", {

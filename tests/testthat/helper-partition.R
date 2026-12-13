@@ -3,7 +3,7 @@
 # The tests run the schedule core with
 # withr::local_options(fims.core = "schedule").
 
-#' data_big with an axis column, all NA, and fecundity at age by category
+#' Data with an axis column, all NA, and fecundity at age by category
 #'
 #' Observations are pooled over the axis (NA), so a model with the axis fits
 #' the same data as the model without it.
@@ -11,10 +11,11 @@
 #' @param axis The axis name.
 #' @param fecundity A named list with 1 multiplier of weight at age per level:
 #'   fecundity at age is weight at age times the multiplier.
+#' @param data A data frame for FIMSFrame() with weight at age.
 #' @return A data frame for FIMSFrame().
 data_with_axis <- function(axis = "sex",
-                           fecundity = list(female = 1, male = 0)) {
-  data <- data_big
+                           fecundity = list(female = 1, male = 0),
+                           data = data_big) {
   data[[axis]] <- NA_character_
   weight_rows <- dplyr::filter(data, type == "weight_at_age")
   fecundity_rows <- purrr::imap(fecundity, \(multiplier, level) {
