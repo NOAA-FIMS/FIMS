@@ -460,8 +460,8 @@ value_keys <- function(rows) {
 #' When 2 rows with the same key cover a category, the category reads the
 #' more specific one: the row whose categories are all covered by the other
 #' too. So a row with `sex = NA` sets every category but the males in the
-#' east, who read their own row, as main's weight at age reads a fleet's own
-#' rows in place of the rows with `fleet = NA`. 2 rows with the same levels,
+#' east, who read their own row, as weight at age reads a fleet's own rows in
+#' place of the rows with `fleet = NA`. 2 rows with the same levels,
 #' or 2 rows of which neither is more specific, such as 1 for males and 1 for
 #' the east, are a problem, since nothing says which a category reads.
 #'
