@@ -275,7 +275,13 @@ schedule_biology <- function(module_parameters, model_data) {
     fishing <- lapply(fleets_reaching, function(fleet) {
       fleets[[fleet]][["fishing_mortality_at_age"]][[category]]
     })
-    mortality_F <- Reduce(`+`, fishing)
+    # A category no fleet fishes, such as females when only males are
+    # caught, has F of 0.
+    mortality_F <- if (length(fishing) > 0) {
+      Reduce(`+`, fishing)
+    } else {
+      array(0, dim(mortality_M_category))
+    }
     list(
       mortality_M = mortality_M_category,
       mortality_F = mortality_F,

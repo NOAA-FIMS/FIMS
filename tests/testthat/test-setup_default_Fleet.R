@@ -27,6 +27,59 @@ test_that("`setup_default_Fleet()` works with correct inputs", {
   #' @description Test that yearly Fmort rows match the number of years in data.
   expect_equal(sum(result[["label"]] == "log_Fmort"), get_n_years(data))
 
+  #' @description Test that a fleet with catch gets 1 constant Fmort_multiplier of 1 and a survey gets none.
+  expect_equal(
+    object = dplyr::filter(result, label == "Fmort_multiplier")[
+      c("value", "estimation_type", "timing")
+    ],
+    expected = tibble::tibble(
+      value = 1, estimation_type = "constant", timing = NA_integer_
+    )
+  )
+  expect_false(
+    "Fmort_multiplier" %in% setup_default_Fleet(data, "survey1")[["label"]]
+  )
+
+  clear()
+})
+
+test_that("`setup_default_Fleet()` writes 1 log_Fmort per catch cell", {
+  # Catch summed over areas in years 1-10 and by area in years 11-30. Year
+  # 30 also has the sum, and the west catch is 0 in year 12.
+  catch <- dplyr::filter(data_big, type == "catch")
+  by_area <- catch |>
+    dplyr::filter(timing > 10) |>
+    tidyr::crossing(area = c("west", "east")) |>
+    dplyr::mutate(observed = dplyr::case_when(
+      area == "west" & timing == 12 ~ 0,
+      area == "west" ~ 0.7 * observed,
+      .default = 0.3 * observed
+    ))
+  area_data <- data_big |>
+    dplyr::mutate(area = NA_character_) |>
+    dplyr::filter(!(type == "catch" & timing %in% 11:29)) |>
+    dplyr::bind_rows(by_area) |>
+    FIMSFrame()
+  mortality <- setup_default_Fleet(data = area_data, fleet = "fleet1") |>
+    dplyr::filter(label == "log_Fmort") |>
+    dplyr::arrange(timing, area)
+
+  #' @description Test that setup_default_Fleet() gives 1 F per year for catch summed over areas, 1 F per year and area for catch by area, and no F for a sum in a year that has catch by area.
+  expect_equal(
+    object = mortality[c("timing", "area")],
+    expected = tibble::tibble(
+      timing = c(1:10, rep(11:30, each = 2)),
+      area = c(rep(NA, 10), rep(c("east", "west"), 20))
+    )
+  )
+  #' @description Test that setup_default_Fleet() fixes F at -200 only in the area and year with a catch of 0.
+  expect_equal(
+    object = dplyr::filter(mortality, estimation_type == "constant")[
+      c("timing", "area", "value")
+    ],
+    expected = tibble::tibble(timing = 12L, area = "west", value = -200)
+  )
+
   clear()
 })
 

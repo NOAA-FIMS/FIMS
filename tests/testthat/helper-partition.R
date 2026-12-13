@@ -28,21 +28,6 @@ data_with_axis <- function(axis = "sex",
   dplyr::bind_rows(data, fecundity_rows)
 }
 
-#' Rows that give every fleet a multiplier of 1 in every category
-#'
-#' @param parameters The parameter tibble, with a partition.
-#' @return The parameter tibble with 1 Fmort_multiplier row per fleet, NA on
-#'   every axis.
-add_fmort_multipliers <- function(parameters) {
-  fleets <- unique(stats::na.omit(
-    parameters[["fleet"]][parameters[["label"]] %in% "log_Fmort"]
-  ))
-  dplyr::bind_rows(parameters, tibble::tibble(
-    module_name = "Fleet", fleet = fleets, label = "Fmort_multiplier",
-    value = 1, estimation_type = "constant"
-  ))
-}
-
 #' Rows of a Population parameter by category, from its rows with no axes
 #'
 #' @param parameters The parameter tibble, with a partition.
@@ -82,7 +67,6 @@ uniform_partition <- function(parameters, axis = "sex",
   parameters |>
     FIMS:::add_process_columns() |>
     add_partition(!!axis := levels) |>
-    add_fmort_multipliers() |>
     add_recruitment_split(!!axis := shares) |>
     split_population_rows("log_init_naa", axis, \(value, level) value + log(0.5)) |>
     dplyr::mutate(map_group = dplyr::if_else(

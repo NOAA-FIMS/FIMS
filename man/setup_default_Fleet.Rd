@@ -25,6 +25,16 @@ have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
 Fleets without catch data, including composition-only fleets, have log_Fmort
 set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
 to "constant" at -200, so fishing mortality is effectively 0 that year.
+
+log_Fmort follows the catch rows. Every data column that FIMS does not
+read itself, such as \code{area}, is taken as an axis, so remove a column that
+is not one. A fleet gets 1 log_Fmort for each year and set of levels in
+that year's catch rows, in a column of the same name. A catch of 0 sets
+only the log_Fmort of its year and levels to -200. A year with catch by
+area and a sum over areas gets log_Fmort by area only. \code{\link[=add_partition]{add_partition()}} keeps these levels. A fleet
+with catch data also gets 1 \code{Fmort_multiplier} row, fixed at 1 with \code{NA} on
+every axis: the fleet fishes every category its catch rows cover at its
+full F until more specific rows set 0 or a fraction.
 }
 \details{
 The function builds module-specific defaults by calling helper

@@ -181,38 +181,217 @@ survey_reads <- function(components, fleet_names) {
 
 #' The categories each fleet fishes
 #'
-#' A fleet with log_Fmort fishes every category whose Fmort_multiplier is
-#' not fixed at 0.
-#' Pairs fixed at 0 are left out of the model, so no catch is computed for
-#' them on the tape or in the report. With no Fmort_multiplier rows, which a
-#' model with no axes allows, a fleet fishes every category.
+#' A fleet fishes the categories that its catch rows with a value, 0
+#' included, cover in some year, and of those the ones whose Fmort_multiplier
+#' is not 0. A missing catch (-999) says nothing about where a fleet fishes,
+#' as in other models, where the user names a fleet's area or categories.
+#' Fleets without catch, such as surveys, fish no category. Categories a
+#' fleet does not fish are left out of the model, so no F or catch is
+#' computed for them on the tape or in the report. With no Fmort_multiplier
+#' rows, a fleet fishes every category its catch rows cover.
 #'
 #' @param parameters The parameter tibble.
+#' @param components The data components (observation_components()).
 #' @param categories The category table.
 #' @param fleet_names The fleets of the model.
 #' @return A named list of category rows by fleet.
 #' @noRd
-fleet_reach <- function(parameters, categories, fleet_names) {
-  all_categories <- seq_len(nrow(categories))
+fleet_reach <- function(parameters, components, categories, fleet_names) {
   lapply(stats::setNames(fleet_names, fleet_names), function(fleet) {
-    if (!any(parameters[["fleet"]] %in% fleet &
-      parameters[["label"]] %in% "log_Fmort")) {
-      return(integer(0))
+    covered <- sort(unique(as.integer(unlist(lapply(
+      catch_components(components, fleet), `[[`, "categories"
+    )))))
+    multipliers <- fmort_multipliers(parameters, fleet, categories)
+    covered[multipliers[covered] != 0]
+  })
+}
+
+#' A fleet's catch components with at least 1 catch that is not missing
+#' @noRd
+catch_components <- function(components, fleet) {
+  Filter(function(component) {
+    component[["fleet"]] == fleet && component[["data_type"]] == "catch" &&
+      any(component[["rows"]][["observed"]] != -999)
+  }, components)
+}
+
+#' A fleet's Fmort_multiplier in each category
+#'
+#' Each category reads its most specific row (category_rows()). A category
+#' with no row reads 1, so a fleet with no rows fishes at its full F
+#' everywhere.
+#' @noRd
+fmort_multipliers <- function(parameters, fleet, categories) {
+  rows <- dplyr::filter(
+    parameters,
+    .data[["fleet"]] %in% .env[["fleet"]],
+    .data[["label"]] == "Fmort_multiplier"
+  )
+  read <- category_rows(rows, categories)[["rows"]]
+  vapply(read, function(category_rows) {
+    if (length(category_rows) == 0) 1 else rows[["value"]][category_rows[1]]
+  }, numeric(1))
+}
+
+#' Problems with a model's F rows
+#'
+#' F follows the catch rows (setup_default_Fleet()), and Fmort_multiplier is
+#' a fixed number from 0 to 1 that scales F in a category. Each value of
+#' log_Fmort needs a multiplier of 1 in at least 1 category that reads it, so
+#' log_Fmort is always F where the fleet fishes hardest. An estimated ratio
+#' between levels goes in log_Fmort instead, where an estimated multiplier
+#' would be a 2nd parameter for the same ratio.
+#'
+#' @param parameters The parameter tibble, without Partition rows.
+#' @param components The data components.
+#' @param categories The category table.
+#' @param reach The categories each fleet fishes (fleet_reach()).
+#' @param years The model years.
+#' @return A character vector with 1 message per problem.
+#' @noRd
+check_fishing_rows <- function(parameters, components, categories, reach,
+                               years) {
+  labels <- category_labels(categories)
+  problems <- character(0)
+  multiplier_rows <- dplyr::filter(
+    parameters, .data[["label"]] %in% "Fmort_multiplier"
+  )
+  fishing_fleets <- unique(vapply(Filter(function(component) {
+    component[["data_type"]] == "catch"
+  }, components), `[[`, character(1), "fleet"))
+  no_catch <- setdiff(multiplier_rows[["fleet"]], fishing_fleets)
+  if (length(no_catch) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "{.val Fmort_multiplier} rows were given for {.val {no_catch}}, which
+      {?has/have} no catch data. A fleet without catch fishes no category."
+    ))
+  }
+  is_estimated <- !multiplier_rows[["estimation_type"]] %in% "constant"
+  if (any(is_estimated)) {
+    problems <- c(problems, cli::format_inline(
+      "{.val Fmort_multiplier} is estimated for
+      {.val {unique(multiplier_rows[['fleet']][is_estimated])}}. It is a fixed
+      number. For F that differs by level, give {.val log_Fmort} rows by
+      level, such as with {.code add_process(log_Fmort ~ factor(year):area,
+      module_name = \"Fleet\", fleet = ...)}."
+    ))
+  }
+  has_timing <- !is.na(multiplier_rows[["timing"]])
+  if (any(has_timing)) {
+    problems <- c(problems, cli::format_inline(
+      "{.val Fmort_multiplier} rows of
+      {.val {unique(multiplier_rows[['fleet']][has_timing])}} have a timing.
+      In this version a multiplier is the same in every year."
+    ))
+  }
+  is_in_range <- multiplier_rows[["value"]] >= 0 &
+    multiplier_rows[["value"]] <= 1
+  if (!all(is_in_range %in% TRUE)) {
+    problems <- c(problems, cli::format_inline(
+      "{.val Fmort_multiplier} values must be from 0 to 1, not
+      {.val {multiplier_rows[['value']][!is_in_range %in% TRUE]}}."
+    ))
+  }
+  for (fleet in intersect(names(reach), fishing_fleets)) {
+    fished <- reach[[fleet]]
+    # A catch of 0 where the fleet does not fish agrees with the model.
+    for (component in catch_components(components, fleet)) {
+      if (any(component[["rows"]][["observed"]] > 0) &&
+        length(intersect(component[["categories"]], fished)) == 0) {
+        problems <- c(problems, cli::format_inline(
+          "Fleet {.val {fleet}} has catch for {.val
+          {labels[component[['categories']]]}}, but its
+          {.val Fmort_multiplier} is 0 there, so it catches nothing."
+        ))
+      }
     }
     rows <- dplyr::filter(
       parameters,
       .data[["fleet"]] %in% .env[["fleet"]],
-      .data[["label"]] == "Fmort_multiplier"
+      .data[["label"]] == "log_Fmort"
     )
-    if (nrow(rows) == 0) {
-      return(all_categories)
-    }
-    is_zero <- rows[["estimation_type"]] == "constant" & rows[["value"]] == 0
     read <- category_rows(rows, categories, value_keys(rows))[["rows"]]
-    which(vapply(read, function(category_rows) {
-      any(!is_zero[category_rows])
-    }, logical(1)))
-  })
+    for (category in fished) {
+      missing_years <- setdiff(years, rows[["timing"]][read[[category]]])
+      if (length(missing_years) > 0) {
+        problems <- c(problems, cli::format_inline(
+          "Fleet {.val {fleet}} has no {.val log_Fmort} row for
+          {.val {labels[category]}} in {year_ranges(missing_years)}, where it
+          fishes. Add a row, or a catch row for it (-999 if missing) and
+          rerun {.fn setup_default_parameters}."
+        ))
+      }
+    }
+    multipliers <- fmort_multipliers(parameters, fleet, categories)
+    for (row in seq_len(nrow(rows))) {
+      covers <- Filter(
+        function(category) row %in% read[[category]], seq_along(read)
+      )
+      readers <- intersect(covers, fished)
+      is_estimated <- rows[["estimation_type"]][row] != "constant"
+      if (length(readers) == 0 && is_estimated) {
+        problems <- c(problems, cli::format_inline(
+          "Fleet {.val {fleet}} has an estimated {.val log_Fmort} value in
+          {.val {rows[['timing']][row]}} for {.val {labels[covers]}}, where it
+          does not fish. A fleet fishes only where its catch rows have a
+          value other than -999 and its {.val Fmort_multiplier} is above 0.
+          Remove the row if the fleet does not fish there."
+        ))
+        break
+      }
+      if (length(readers) > 0 && max(multipliers[readers]) != 1) {
+        problems <- c(problems, cli::format_inline(
+          "Fleet {.val {fleet}} has a {.val log_Fmort} value in
+          {.val {rows[['timing']][row]}} with no category at a
+          {.val Fmort_multiplier} of 1. Set the largest multiplier of the
+          categories it covers to 1."
+        ))
+        break
+      }
+    }
+  }
+  unique(problems)
+}
+
+#' Warn when a fleet's F is finer than its catch
+#'
+#' An estimated log_Fmort row needs a catch row, in some year, for its
+#' categories alone. F by area with catch only as a total, for example, rests
+#' on compositions or indices by area.
+#' @noRd
+check_f_finer_than_catch <- function(parameters, components, categories,
+                                     reach) {
+  for (fleet in names(Filter(length, reach))) {
+    fished <- reach[[fleet]]
+    catch_sets <- lapply(catch_components(components, fleet), function(component) {
+      intersect(component[["categories"]], fished)
+    })
+    rows <- dplyr::filter(
+      parameters,
+      .data[["fleet"]] %in% .env[["fleet"]],
+      .data[["label"]] == "log_Fmort",
+      .data[["estimation_type"]] != "constant"
+    )
+    coverage <- lapply(row_coverage(rows, categories), intersect, fished)
+    is_finer <- vapply(coverage, function(f_categories) {
+      length(f_categories) > 0 && !any(vapply(catch_sets, function(catch_set) {
+        length(catch_set) > 0 && all(catch_set %in% f_categories)
+      }, logical(1)))
+    }, logical(1))
+    if (any(is_finer)) {
+      finer <- unique(category_labels(categories)[unlist(coverage[is_finer])])
+      cli::cli_warn(c(
+        "!" = "Fleet {.val {fleet}} has {.val log_Fmort} values for
+        {.val {finer}} that no catch row gives on their own.",
+        "i" = "Those F values rest on other data, such as compositions or
+        indices, for those categories.",
+        "i" = "Compare the catch rows, {.code dplyr::filter(get_data(data),
+        type == \"catch\", fleet == \"{fleet}\")}, with the fleet's
+        {.val log_Fmort} rows."
+      ))
+    }
+  }
+  invisible(TRUE)
 }
 
 #' The categories recruits enter: those with a share not fixed at 0
@@ -246,8 +425,9 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
                            transitions = list()) {
   all_categories <- seq_len(n_categories)
   reads <- survey_reads(components, fleet_names)
-  # Every fleet with fishing mortality takes catch, as in the catch-at-age
-  # model, where a survey's log_Fmort is fixed at -200.
+  # Every fleet that fishes a category takes catch. A fleet without catch
+  # data fishes none (fleet_reach()), where the catch-at-age model gives it a
+  # log_Fmort of -200, an F too small to change Z.
   fishing_fleets <- names(Filter(length, reach))
   lag <- inputs[["recruitment_lag"]]
   lapply(seq_len(n_years), function(year) {
@@ -492,7 +672,20 @@ schedule_build <- function(parameters, data) {
   categories <- partition[["categories"]]
   fleet_names <- as.character(stats::na.omit(unique(parameters[["fleet"]])))
   components <- observation_components(data, categories, fleet_names)
-  reach <- fleet_reach(parameters, categories, fleet_names)
+  reach <- fleet_reach(parameters, components, categories, fleet_names)
+  problems <- check_fishing_rows(
+    parameters, components, categories, reach, years
+  )
+  if (length(problems) > 0) {
+    cli::cli_abort(c(
+      stats::setNames(problems, rep("x", length(problems))),
+      "i" = "F follows the catch rows, and {.val Fmort_multiplier} scales it
+      by category with a fixed number from 0 to 1.",
+      "i" = "Check the rows with {.code dplyr::filter(parameters, label %in%
+      c(\"log_Fmort\", \"Fmort_multiplier\"))}."
+    ))
+  }
+  check_f_finer_than_catch(parameters, components, categories, reach)
   recruits_enter <- recruitment_categories(parameters, categories)
   transitions <- transition_flows(parameters, categories)
   events <- build_schedule(

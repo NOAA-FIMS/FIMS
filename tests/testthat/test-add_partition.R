@@ -291,15 +291,15 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(two_sex, FIMSFrame(data_repeated)),
     regexp = "share"
   )
-  no_multiplier <- dplyr::filter(two_sex, !(label == "Fmort_multiplier" & fleet == "fleet1"))
-  #' @description Test that initialize_partition() stops when a fleet has no Fmort_multiplier row for a category.
+  male_multiplier_only <- two_sex |>
+    dplyr::mutate(sex = dplyr::if_else(label %in% "Fmort_multiplier", "male", sex))
+  #' @description Test that initialize_partition() stops when a fleet's Fmort_multiplier rows leave a category out.
   expect_error(
-    object = FIMS:::initialize_partition(no_multiplier, data_two_sex),
-    regexp = "no \"Fmort_multiplier\" row"
+    object = FIMS:::initialize_partition(male_multiplier_only, data_two_sex),
+    regexp = "Fmort_multiplier\" has no row for the category \"female\""
   )
   shared_init <- default_parameters |>
     add_partition(sex = c("female", "male")) |>
-    add_fmort_multipliers() |>
     add_recruitment_split(sex = c(female = 0.5, male = 0.5))
   #' @description Test that initialize_partition() stops for initial numbers shared by every category, which would double the population.
   expect_error(
@@ -333,7 +333,7 @@ test_that("initialize_partition() returns correct error messages", {
   )
   #' @description Test that initialize_partition() reports every failed check in 1 error.
   expect_error(
-    object = FIMS:::initialize_partition(no_multiplier, FIMSFrame(no_fecundity)),
+    object = FIMS:::initialize_partition(male_multiplier_only, FIMSFrame(no_fecundity)),
     regexp = "Fmort_multiplier.*fecundity_at_age"
   )
   data_extra_column <- data_with_axis() |> dplyr::mutate(Sex = NA_character_)

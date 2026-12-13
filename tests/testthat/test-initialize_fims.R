@@ -1170,6 +1170,23 @@ test_that("`initialize_fims()` errors for a catch unit it cannot map", {
   )
 })
 
+test_that("`initialize_fims()` errors for log_Fmort rows by a data column the catch-at-age model has no axis for", {
+  # Each year's catch is split by a column FIMS does not read, so
+  # setup_default_parameters() writes 1 log_Fmort per source and year.
+  source_data <- data_big |>
+    dplyr::filter(type == "catch") |>
+    tidyr::crossing(source = c("logbook", "observer")) |>
+    dplyr::mutate(observed = observed / 2) |>
+    dplyr::bind_rows(dplyr::filter(data_big, type != "catch"))
+  frame <- FIMSFrame(source_data)
+  #' @description Test that the catch-at-age model stops and names the column, rather than reporting a log_Fmort size mismatch.
+  expect_error(
+    object = setup_default_parameters(frame) |>
+      initialize_fims(data = frame),
+    regexp = "rows by source"
+  )
+})
+
 test_that("`initialize_fims()` returns correct errors and warnings for population length bins", {
   bins_frame <- FIMSFrame(dplyr::bind_rows(
     data_big,

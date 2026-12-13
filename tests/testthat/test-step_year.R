@@ -64,12 +64,28 @@ test_that("step_year() works with correct inputs", {
     expected = old_core[["obj"]][["gr"]](point),
     tolerance = 1e-10
   )
-  #' @description Test that the schedule core reports the catch-at-age model's quantities with no axes and no schedule inputs.
+  # The catch-at-age model gives survey1 (fleet 2) an F of exp(-200) and a
+  # catch below 1e-80. The schedule core gives a fleet without catch data no
+  # F, so its catch is 0 and the log of it -Inf.
+  survey_catch <- c(
+    "catch_numbers_at_age", "catch_weight_at_age", "catch_numbers",
+    "catch_weight", "catch_expected", "log_catch_expected"
+  )
+  without_survey_catch <- function(report) {
+    for (name in survey_catch) {
+      report[[name]][[2]] <- NULL
+    }
+    report
+  }
+  #' @description Test that the schedule core reports the catch-at-age model's quantities with no axes and no schedule inputs, apart from the survey's catch.
   expect_equal(
-    object = new_core[["report"]],
-    expected = old_core[["report"]],
+    object = without_survey_catch(new_core[["report"]]),
+    expected = without_survey_catch(old_core[["report"]]),
     tolerance = 1e-12
   )
+  #' @description Test that a survey, which fishes no category, has a catch of exactly 0 in the schedule core and below 1e-80 in the catch-at-age model.
+  expect_true(all(new_core[["report"]][["catch_expected"]][[2]] == 0))
+  expect_true(all(old_core[["report"]][["catch_expected"]][[2]] < 1e-80))
 
   survey_index <- function(model) {
     model[["report"]][["index_numbers_at_age"]][[2]]

@@ -34,27 +34,27 @@ two_sex_data <- data_with_axis() |>
 test_that("get_schedule() works with correct inputs", {
   schedule <- get_schedule(default_parameters, data_4_model) |>
     expect_output()
-  # Every fleet with log_Fmort has a catch, as in the catch-at-age model,
-  # where a survey's F is exp(-200).
+  # Only a fleet with catch data takes catch. The catch-at-age model gives a
+  # survey an F of exp(-200), too small to change Z.
   #' @description Test that get_schedule() gives the catch-at-age model's order with no schedule inputs: rates, then spawning and the index at the start of the year, then the catch.
   expect_equal(
     object = dplyr::filter(schedule, year == 1)[["name"]],
     expected = c(
-      "mortality", "spawning_output", "fleet1", "survey1", "fleet1", "survey1"
+      "mortality", "spawning_output", "fleet1", "survey1", "fleet1"
     )
   )
   #' @description Test that get_schedule() prints ageing and recruitment from the year before at fraction 0 in every year after the first.
   expect_equal(
     object = dplyr::filter(schedule, year == 2)[c("fraction", "kind", "run")],
     expected = tibble::tibble(
-      fraction = c(0, 0, 0, 0, 0, 0, 1, 1),
+      fraction = c(0, 0, 0, 0, 0, 0, 1),
       kind = c(
         "change", "change", "rates", "observe", "observe", "observe",
-        "observe", "observe"
+        "observe"
       ),
       run = c(
         "ageing", "recruitment", "mortality", "spawning_output", "survey",
-        "survey", "catch", "catch"
+        "survey", "catch"
       )
     )
   )

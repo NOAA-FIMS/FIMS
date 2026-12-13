@@ -47,6 +47,9 @@ data_columns <- c(
 #' value for a parameter and a sum for an observation. The data need the same
 #' columns, and parameters that differ by category get rows with levels in
 #' them, such as from `add_process(log_M ~ sex, module_name = "Population")`.
+#' A column the parameter tibble already has keeps its levels, such as the
+#' `log_Fmort` rows by area that [setup_default_parameters()] writes for catch
+#' by area.
 #'
 #' @param parameters The parameter tibble.
 #' @param ... Axes as named character vectors of levels, such as
@@ -108,7 +111,9 @@ add_partition <- function(parameters, ..., exclude = NULL) {
     crossed
   }
   check_category_table(categories)
-  for (axis in names(categories)) {
+  # setup_default_parameters() writes axis columns for the log_Fmort rows of
+  # a fleet with catch by level, and those levels stay.
+  for (axis in setdiff(names(categories), names(parameters))) {
     parameters[[axis]] <- NA_character_
   }
   partition_rows <- dplyr::mutate(
@@ -392,8 +397,10 @@ check_parameter_axes <- function(parameters, categories) {
     read <- category_rows(
       module_rows[rows, ], categories, value_keys(module_rows[rows, ])
     )
+    # log_Fmort rows follow the catch rows, so only the categories a fleet
+    # fishes need them, which check_fishing_rows() checks year by year.
     missing <- which(lengths(read[["rows"]]) == 0)
-    if (length(missing) > 0) {
+    if (length(missing) > 0 && label != "log_Fmort") {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has no row for the category
         {.val {category_labels(categories)[missing[1]]}}."
@@ -422,8 +429,7 @@ check_parameter_axes <- function(parameters, categories) {
     check_by_category_rows(parameters, categories, "Population",
       "recruitment_proportion",
       hint = "Write them with {.fn add_recruitment_split} or by category."
-    ),
-    check_fmort_multipliers(module_rows, categories)
+    )
   )
 }
 
@@ -508,37 +514,6 @@ check_by_category_rows <- function(parameters, categories, module_name,
   cli::format_inline(
     "The model has axes but no {.val {label}} rows. {hint}"
   )
-}
-
-#' Problems with the Fmort_multiplier rows when the model has axes
-#'
-#' Every fleet with fishing mortality needs a multiplier for every category,
-#' with no default, since a missing row would fish a category the fleet does
-#' not reach. A row with NA on an axis covers every level.
-#' @noRd
-check_fmort_multipliers <- function(module_rows, categories) {
-  fleets <- unique(stats::na.omit(
-    module_rows[["fleet"]][module_rows[["label"]] %in% "log_Fmort"]
-  ))
-  problems <- character(0)
-  for (fleet in fleets) {
-    rows <- dplyr::filter(
-      module_rows,
-      .data[["fleet"]] %in% .env[["fleet"]],
-      .data[["label"]] == "Fmort_multiplier"
-    )
-    covered <- unique(unlist(row_coverage(rows, categories)))
-    missing <- setdiff(seq_len(nrow(categories)), covered)
-    if (length(missing) > 0) {
-      problems <- c(problems, cli::format_inline(
-        "Fleet {.val {fleet}} has no {.val Fmort_multiplier} row for
-        {.val {category_labels(categories)[missing]}}. With axes, every fleet
-        needs a multiplier for every category: 1 where it fishes, 0 where it
-        does not."
-      ))
-    }
-  }
-  problems
 }
 
 #' Problems with the axis columns of the data

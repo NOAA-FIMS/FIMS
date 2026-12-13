@@ -736,6 +736,16 @@ setup_default_Selectivity <- function(
 #' set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
 #' to "constant" at -200, so fishing mortality is effectively 0 that year.
 #'
+#' log_Fmort follows the catch rows. Every data column that FIMS does not
+#' read itself, such as `area`, is taken as an axis, so remove a column that
+#' is not one. A fleet gets 1 log_Fmort for each year and set of levels in
+#' that year's catch rows, in a column of the same name. A catch of 0 sets
+#' only the log_Fmort of its year and levels to -200. A year with catch by
+#' area and a sum over areas gets log_Fmort by area only. [add_partition()] keeps these levels. A fleet
+#' with catch data also gets 1 `Fmort_multiplier` row, fixed at 1 with `NA` on
+#' every axis: the fleet fishes every category its catch rows cover at its
+#' full F until more specific rows set 0 or a fraction.
+#'
 #' @param fleet A character. Name of the fleet.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default fleet parameters. See \code{\link{setup_default_parameters}}
@@ -760,10 +770,9 @@ setup_default_Fleet <- function(
   assert_presence_of_fleet(data, fleet)
 
   # Extract fleet's type
-  fleet_types <- get_data(data) |>
-    dplyr::filter(.data$fleet == .env$fleet) |>
-    dplyr::pull(.data$type) |>
-    unique()
+  fleet_rows <- get_data(data) |>
+    dplyr::filter(.data$fleet == .env$fleet)
+  fleet_types <- unique(fleet_rows[["type"]])
 
   # Evaluate conditions upfront
   has_catch <- "catch" %in% fleet_types
@@ -779,43 +788,99 @@ setup_default_Fleet <- function(
       estimation_type = if (has_index) "fixed_effects" else "constant"
     )
 
-  # Set up default parameters for fishing mortality
+  # Set up default parameters for fishing mortality: 1 per year for a fleet
+  # without catch, and 1 per catch cell for a fleet with catch
+  # (fishing_cells()).
+  cells <- if (has_catch) {
+    fishing_cells(dplyr::filter(fleet_rows, .data$type == "catch"))
+  } else {
+    tibble::tibble(
+      timing = get_start_year(data):get_end_year(data), is_zero = FALSE
+    )
+  }
   log_Fmort_default <- setup_default_parameters_template(
-    n_parameters = get_n_years(data)
+    n_parameters = nrow(cells)
   ) |>
     dplyr::mutate(
       module_name = "Fleet",
       fleet = .env$fleet,
       label = "log_Fmort",
-      timing = get_start_year(data):get_end_year(data),
+      # The data store years as doubles, and the parameter tibble as
+      # integers.
+      timing = as.integer(cells[["timing"]]),
       value = if (has_catch) -3 else -200,
       estimation_type = if (has_catch) "fixed_effects" else "constant"
-    )
+    ) |>
+    dplyr::bind_cols(dplyr::select(cells, -dplyr::any_of(c("timing", "is_zero"))))
 
   # A catch of 0 means the fleet did not fish that year. Nothing in the data
   # informs F then, so F is fixed at effectively 0 with the same -200 used for
   # fleets without catch, rather than estimated.
-  zero_catch_years <- get_data(data) |>
-    dplyr::filter(
-      .data$fleet == .env$fleet,
-      .data$type == "catch",
-      .data$observed == 0
-    ) |>
-    dplyr::pull(.data$timing)
   log_Fmort_default <- log_Fmort_default |>
     dplyr::mutate(
-      value = dplyr::if_else(
-        .data$timing %in% zero_catch_years, -200, .data$value
-      ),
+      value = dplyr::if_else(cells[["is_zero"]], -200, .data$value),
       estimation_type = dplyr::if_else(
-        .data$timing %in% zero_catch_years, "constant", .data$estimation_type
+        cells[["is_zero"]], "constant", .data$estimation_type
       )
     )
+
+  # A fleet with catch fishes each category its catch rows cover at its full
+  # F. Rows with axis levels, added after add_partition(), override this row
+  # for their categories: 0 where the fleet does not fish and a fraction where
+  # it fishes less. Surveys fish no category, so they have no row.
+  multiplier_default <- if (has_catch) {
+    setup_default_parameters_template(n_parameters = 1) |>
+      dplyr::mutate(
+        module_name = "Fleet",
+        fleet = .env$fleet,
+        label = "Fmort_multiplier",
+        value = 1,
+        estimation_type = "constant"
+      )
+  }
   # Compile all default parameters into a single list
   default <- dplyr::bind_rows(
     q_default,
-    log_Fmort_default
+    log_Fmort_default,
+    multiplier_default
   )
+}
+
+#' The catch cells of 1 fleet: 1 fishing mortality per cell
+#'
+#' F follows the catch rows. A cell is a year and the axis levels of that
+#' year's catch rows, so catch by area gives the fleet its own F in each area
+#' that year. FIMSFrame() gives every year a catch row, with -999 and NA on
+#' every axis for a missing year, so a year with no catch keeps 1 F over the
+#' categories the fleet fishes. In a year with a total and rows by area, only
+#' the rows by area are cells, and the total is their sum, so a year has no
+#' cell that a more specific one splits. The axes are the data columns that
+#' FIMS does not read itself and that have a level in the catch rows.
+#'
+#' @param catch_rows The catch rows of 1 fleet.
+#' @return A tibble with 1 row per cell: `timing`, 1 column per axis with
+#'   levels, and `is_zero`, whether every catch of the cell is 0.
+#' @noRd
+fishing_cells <- function(catch_rows) {
+  axes <- Filter(function(column) {
+    any(!is.na(catch_rows[[column]]))
+  }, setdiff(names(catch_rows), data_columns))
+  cells <- catch_rows |>
+    dplyr::summarize(
+      is_zero = all(.data[["observed"]] == 0),
+      .by = dplyr::all_of(c("timing", axes))
+    ) |>
+    dplyr::arrange(.data[["timing"]])
+  levels <- as.matrix(cells[axes])
+  # A cell is split when another cell of its year has its levels and more.
+  is_split <- vapply(seq_len(nrow(cells)), function(cell) {
+    given <- !is.na(levels[cell, ])
+    others <- setdiff(which(cells[["timing"]] == cells[["timing"]][cell]), cell)
+    any(vapply(others, function(other) {
+      identical(levels[other, given], levels[cell, given])
+    }, logical(1)))
+  }, logical(1))
+  cells[!is_split, c("timing", axes, "is_zero")]
 }
 
 #' Set up default maturity parameters

@@ -29,14 +29,20 @@ tolerance <- 1e-10
 
 ## IO correctness ----
 test_that("setup_default_parameters() gives the C++ FIMS defaults", {
-  #' @description Test that the default parameters for data_big equal those C++ FIMS was given.
+  # C++ FIMS has no Fmort_multiplier. The default of 1 changes no F.
+  without_multiplier <- function(parameters) {
+    dplyr::filter(parameters, label != "Fmort_multiplier")
+  }
+  #' @description Test that the default parameters for data_big equal those C++ FIMS was given, apart from the Fmort_multiplier of 1.
   expect_equal(
-    object = setup_default_parameters(data = data_4_model),
+    object = without_multiplier(setup_default_parameters(data = data_4_model)),
     expected = cpp_reference[["default"]][["parameters"]]
   )
-  #' @description Test that the default parameters without weight-at-age data equal those C++ FIMS was given.
+  #' @description Test that the default parameters without weight-at-age data equal those C++ FIMS was given, apart from the Fmort_multiplier of 1.
   expect_equal(
-    object = setup_default_parameters(data = data_von_bertalanffy),
+    object = without_multiplier(
+      setup_default_parameters(data = data_von_bertalanffy)
+    ),
     expected = cpp_reference[["von_bertalanffy"]][["parameters"]]
   )
 })

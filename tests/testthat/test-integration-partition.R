@@ -13,9 +13,9 @@
 # with a partition, run by the schedule core, against the catch-at-age model
 # with no partition. data_with_axis(), uniform_partition() and
 # split_population_rows() are in helper-partition.R. The seeded errors (an
-# unknown level in a formula, a missing axis column in the data, a fleet
-# with no Fmort_multiplier row for a category and 2 rows for 1 category)
-# are in test-add_partition.R.
+# unknown level in a formula, a missing axis column in the data,
+# Fmort_multiplier rows that leave a category out and 2 rows for 1
+# category) are in test-add_partition.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
 one_sex_input <- withr::with_options(

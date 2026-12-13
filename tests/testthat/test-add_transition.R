@@ -10,8 +10,7 @@
 # add_transition ----
 ## Setup ----
 # The transitions run in the schedule core. data_with_axis(),
-# uniform_partition(), add_fmort_multipliers() and split_population_rows()
-# are in helper-partition.R.
+# uniform_partition() and split_population_rows() are in helper-partition.R.
 withr::local_options(fims.core = "schedule")
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
@@ -27,7 +26,6 @@ ages <- get_ages(data_4_model)
 three_area_base <- default_parameters |>
   FIMS:::add_process_columns() |>
   add_partition(area = c("north", "west", "east")) |>
-  add_fmort_multipliers() |>
   add_recruitment_split(area = c(north = 0.2, west = 0.5, east = 0.3)) |>
   split_population_rows("log_init_naa", "area", \(value, level) value + log(1 / 3)) |>
   dplyr::mutate(map_group = dplyr::if_else(

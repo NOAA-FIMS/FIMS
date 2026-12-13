@@ -32,6 +32,9 @@ Partition row per category. \code{NA} on an axis means every level: a shared
 value for a parameter and a sum for an observation. The data need the same
 columns, and parameters that differ by category get rows with levels in
 them, such as from \code{add_process(log_M ~ sex, module_name = "Population")}.
+A column the parameter tibble already has keeps its levels, such as the
+\code{log_Fmort} rows by area that \code{\link[=setup_default_parameters]{setup_default_parameters()}} writes for catch
+by area.
 }
 \examples{
 \dontrun{

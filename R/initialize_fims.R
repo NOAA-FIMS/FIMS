@@ -62,6 +62,11 @@ initialize_fims <- function(parameters, data) {
     axes <- build[["axes"]]
   } else {
     check_catch_at_age_inputs(parameters, data)
+    # The default Fmort_multiplier of 1 is F at its full value, as the
+    # catch-at-age model has it.
+    parameters <- dplyr::filter(
+      parameters, !.data[["label"]] %in% "Fmort_multiplier"
+    )
   }
   check_initialize_inputs(parameters, data)
   years <- get_start_year(data):get_end_year(data)
@@ -174,9 +179,23 @@ check_catch_at_age_inputs <- function(parameters, data) {
   schedule_labels <- c(
     names(schedule_inputs), "recruitment_proportion", "Fmort_multiplier"
   )
+  # setup_default_parameters() gives every fleet with catch a multiplier of
+  # 1, which the catch-at-age model has too.
+  is_default_multiplier <- parameters[["label"]] %in% "Fmort_multiplier" &
+    parameters[["value"]] %in% 1 &
+    parameters[["estimation_type"]] %in% "constant" &
+    is.na(parameters[["timing"]])
+  # Without a partition, setup_default_parameters() still writes log_Fmort by
+  # each data column FIMS does not read itself, which the catch-at-age model
+  # has no axis for.
+  has_partition <- any(parameters[["module_name"]] %in% "Partition")
+  axis_columns <- Filter(function(column) {
+    !has_partition && any(!is.na(parameters[[column]]))
+  }, setdiff(names(parameters), partition_reserved_names))
   found <- c(
-    if (any(parameters[["module_name"]] %in% "Partition")) "a partition",
-    intersect(schedule_labels, parameters[["label"]]),
+    if (has_partition) "a partition",
+    if (length(axis_columns) > 0) paste("rows by", axis_columns),
+    intersect(schedule_labels, parameters[["label"]][!is_default_multiplier]),
     if (any(get_data(data)[["type"]] %in% "fecundity_at_age")) {
       "fecundity_at_age data"
     },
@@ -187,7 +206,12 @@ check_catch_at_age_inputs <- function(parameters, data) {
       "x" = "The inputs have {.val {found}}, which the catch-at-age model
       does not read.",
       "i" = "The schedule core reads them. Build it with
-      {.code options(fims.core = \"schedule\")}."
+      {.code options(fims.core = \"schedule\")}.",
+      "i" = if (length(axis_columns) > 0) {
+        "{.fn setup_default_parameters} reads every data column FIMS does not
+        use, such as {.val {axis_columns}}, as an axis. Remove the column from
+        the data if it is not one."
+      }
     ))
   }
   invisible(TRUE)
@@ -262,8 +286,11 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         fleet, label)}."
       ))
     }
+    # With axes, log_Fmort follows the catch rows, which can differ by year,
+    # and check_fishing_rows() checks that each category the fleet fishes
+    # has 1 value per year.
     n_log_fmort <- count("log_Fmort")
-    if (any(n_log_fmort != n_years)) {
+    if (length(axes) == 0 && any(n_log_fmort != n_years)) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a log_Fmort size mismatch:
         {.val {n_log_fmort}} log_Fmort value{?s}.",
@@ -357,9 +384,12 @@ check_parameter_years <- function(parameters, years, axes = character(0)) {
       target %in% c("log_devs", "log_r", "expected_mean", "log_sd", "logit_rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
       target %in% c("log_devs", "log_r")
-    # 1 value, with or without a timing, is the same in every year.
-    if (!is_deviation_value &&
-      (all(is.na(rows[["timing"]])) || nrow(rows) == 1)) {
+    # 1 value, with or without a timing, is the same in every year. With
+    # axes, log_Fmort rows of 1 set of levels cover only the years with catch
+    # by those levels (check_fishing_rows()).
+    is_fmort_by_level <- length(axes) > 0 && rows[["label"]][1] == "log_Fmort"
+    if (is_fmort_by_level || (!is_deviation_value &&
+      (all(is.na(rows[["timing"]])) || nrow(rows) == 1))) {
       next
     }
     expected_years <- if (is_deviation) years[-1] else years
@@ -439,16 +469,23 @@ check_initialize_inputs <- function(parameters, data) {
   }
 
   # A catch of 0 is left out of the likelihood (initialize_catch()), so an
-  # estimated F in that year has nothing in the data to inform it.
+  # estimated F in that year has nothing in the data to inform it. With
+  # catch by level, the F of each level matches its own catch.
   zero_catch <- get_data(data) |>
-    dplyr::filter(.data[["type"]] == "catch", .data[["observed"]] == 0) |>
-    dplyr::select(dplyr::all_of(c("fleet", "timing")))
+    dplyr::filter(.data[["type"]] == "catch", .data[["observed"]] == 0)
+  join_columns <- c(
+    "fleet", "timing",
+    intersect(setdiff(names(zero_catch), data_columns), names(parameters))
+  )
   estimated_zero_catch_fmort <- parameters |>
     dplyr::filter(
       .data[["label"]] == "log_Fmort",
       .data[["estimation_type"]] != "constant"
     ) |>
-    dplyr::semi_join(zero_catch, by = c("fleet", "timing"))
+    dplyr::semi_join(
+      dplyr::select(zero_catch, dplyr::all_of(join_columns)),
+      by = join_columns
+    )
   if (NROW(estimated_zero_catch_fmort) > 0) {
     zero_catch_labels <- paste(
       estimated_zero_catch_fmort[["fleet"]],
