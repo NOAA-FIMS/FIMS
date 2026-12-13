@@ -376,6 +376,15 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(repeated, data_two_sex),
     regexp = "none is more specific"
   )
+  survey_f_twice <- dplyr::bind_rows(
+    two_sex,
+    dplyr::filter(two_sex, label == "log_Fmort", fleet == "survey1")
+  )
+  #' @description Test that initialize_partition() stops for 2 log_Fmort rows of a fleet with no catch at the same levels, as the checks of F read only fleets with catch.
+  expect_error(
+    object = FIMS:::initialize_partition(survey_f_twice, data_two_sex),
+    regexp = "\"log_Fmort\"\\s+has\\s+2\\s+rows\\s+for\\s+the\\s+category\\s+\"female\""
+  )
   growth_by_sex <- setup_default_parameters(
     data = FIMSFrame(dplyr::filter(data_big, type != "weight_at_age"))
   ) |>

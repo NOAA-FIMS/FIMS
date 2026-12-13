@@ -332,14 +332,20 @@ initialize_partition <- function(parameters, data) {
   parameters <- dplyr::filter(
     parameters, !.data[["module_name"]] %in% "Partition"
   )
+  data_rows <- get_data(data)
+  catch_fleets <- unique(
+    data_rows[["fleet"]][data_rows[["type"]] %in% "catch"]
+  )
   # With no axes, the model has 1 category and the existing checks of the
   # parameter tibble cover it.
   problems <- c(
     if (length(axes) > 0) {
-      check_parameter_axes(parameters, categories, get_ages(data))
+      check_parameter_axes(
+        parameters, categories, get_ages(data), catch_fleets
+      )
     },
     check_recruitment_shares(parameters),
-    check_data_axes(get_data(data), categories)
+    check_data_axes(data_rows, categories)
   )
   if (length(problems) > 0) {
     cli::cli_abort(c(
@@ -363,9 +369,11 @@ by_category_labels <- c(
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param categories The category table.
 #' @param ages The ages of the model.
+#' @param catch_fleets The fleets with catch rows in the data.
 #' @return A character vector with 1 message per problem.
 #' @noRd
-check_parameter_axes <- function(parameters, categories, ages) {
+check_parameter_axes <- function(parameters, categories, ages,
+                                 catch_fleets) {
   axes <- names(categories)
   problems <- character(0)
   for (axis in axes) {
@@ -407,9 +415,12 @@ check_parameter_axes <- function(parameters, categories, ages) {
         {.val {category_labels(categories)[missing[1]]}}."
       ))
     }
-    # 2 log_Fmort rows for 1 category and year often come from a data column
-    # that splits the catch, which check_fishing_rows() names.
-    if (label != "log_Fmort") {
+    # For a fleet with catch, check_fishing_rows() reports 2 log_Fmort rows
+    # for 1 category and year, and names the column that splits them. It
+    # does not read fleets without catch, such as a survey.
+    is_fishing_fmort <- label == "log_Fmort" &&
+      module_rows[["fleet"]][rows[1]] %in% catch_fleets
+    if (!is_fishing_fmort) {
       problems <- c(problems, read[["problems"]])
     }
     # The first category whose rows do not have the model's ages.
