@@ -154,7 +154,6 @@ test_that("a module that returns 6 values for 12 ages stops the model", {
 })
 
 test_that("2 initial numbers at age for 12 ages stop the model", {
-  skip("known gap: 2 log_init_naa rows for 12 ages are recycled with no error.")
   rows <- which(default_parameters[["label"]] == "log_init_naa")
   #' @description Test that initialize_fims() stops when log_init_naa has 2 rows for 12 ages.
   expect_error(
@@ -162,12 +161,25 @@ test_that("2 initial numbers at age for 12 ages stop the model", {
       default_parameters[-rows[-(1:2)], ],
       data = data_4_model
     ),
-    regexp = "log_init_naa"
+    regexp = "log_init_naa\" has a size mismatch"
+  )
+})
+
+test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
+  withr::local_options(fims.core = "schedule")
+  female_two_ages <- uniform_partition(default_parameters) |>
+    dplyr::filter(!(label %in% "log_init_naa" & sex %in% "female" & age > 2))
+  #' @description Test that initialize_fims() stops when 1 of 2 categories has 2 log_init_naa rows for 12 ages.
+  expect_error(
+    object = initialize_fims(
+      female_two_ages,
+      data = FIMSFrame(data_with_axis())
+    ),
+    regexp = "size mismatch: 2\\s+values\\s+for\\s+sex=female"
   )
 })
 
 test_that("2 values of proportion female for 12 ages stop the model", {
-  skip("known gap: 2 proportion_female rows for 12 ages are recycled with no error.")
   proportion_female <- default_parameters |>
     dplyr::filter(label == "proportion_female")
   #' @description Test that initialize_fims() stops when proportion_female has 2 rows, ages 1 and 2, for 12 ages.
@@ -181,7 +193,7 @@ test_that("2 values of proportion female for 12 ages stop the model", {
         ),
       data = data_4_model
     ),
-    regexp = "proportion_female"
+    regexp = "proportion_female\" has a size mismatch"
   )
 })
 

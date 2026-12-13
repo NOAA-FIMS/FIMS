@@ -72,6 +72,7 @@ initialize_fims <- function(parameters, data) {
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(parameters, length(years), axes)
   check_parameters_not_by_year(parameters)
+  check_population_parameter_sizes(parameters, get_n_ages(data), axes)
   check_parameter_years(parameters, years, axes)
   model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
@@ -308,6 +309,54 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         },
         "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
         fleet, label)}."
+      ))
+    }
+  }
+  invisible(TRUE)
+}
+
+#' Check the number of initial numbers and proportion female values
+#'
+#' The model reads log_init_naa as 1 value per age and proportion_female as
+#' 1 value or 1 per age, in each category. Any other count would be recycled
+#' against the ages, with no error.
+#'
+#' @inheritParams initialize_fims
+#' @param n_ages Number of ages.
+#' @param axes The axes of the partition. Each set of levels has its own
+#'   values.
+#' @noRd
+check_population_parameter_sizes <- function(parameters, n_ages,
+                                             axes = character(0)) {
+  parameters <- add_process_columns(parameters)
+  keys <- axis_key(parameters, axes)
+  sizes <- list(log_init_naa = n_ages, proportion_female = c(1, n_ages))
+  needs <- c(
+    log_init_naa = "1 value per age",
+    proportion_female = "1 value, or 1 per age,"
+  )
+  in_each_category <- if (length(axes) > 0) " in each category" else ""
+  count_columns <- paste(c("module_name", "label", axes), collapse = ", ")
+  for (label in names(sizes)) {
+    # A process's own rows (with a target_label) are not values by age.
+    is_label <- parameters[["module_name"]] %in% "Population" &
+      parameters[["label"]] %in% label & is.na(parameters[["target_label"]])
+    counts <- table(keys[is_label], useNA = "ifany")
+    wrong <- which(!as.vector(counts) %in% sizes[[label]])
+    if (length(wrong) > 0) {
+      n_values <- as.vector(counts)[wrong[1]]
+      category <- if (length(axes) > 0) {
+        paste0(" for ", names(counts)[wrong[1]])
+      } else {
+        ""
+      }
+      cli::cli_abort(c(
+        "x" = "{.val {label}} has a size mismatch: {.val {n_values}}
+        value{?s}{category}.",
+        "i" = "{.val {label}} needs {needs[[label]]} for the
+        {.val {n_ages}} ages{in_each_category}.",
+        "i" = "Count the rows with {.code dplyr::count(parameters,
+        {count_columns})}."
       ))
     }
   }
