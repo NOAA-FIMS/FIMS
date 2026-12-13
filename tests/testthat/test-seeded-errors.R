@@ -210,6 +210,40 @@ test_that("M with no age stops the model", {
   )
 })
 
+test_that("M by age with no year stops the model", {
+  log_M <- dplyr::filter(default_parameters, label == "log_M")
+  no_year <- default_parameters |>
+    dplyr::filter(label != "log_M") |>
+    dplyr::bind_rows(dplyr::mutate(dplyr::filter(log_M, timing == 1), timing = NA))
+  for (core in c("catch_at_age", "schedule")) {
+    #' @description Test that initialize_fims() stops when log_M has 1 row per age with no year, as both cores read it as a years-by-ages matrix.
+    expect_error(
+      object = withr::with_options(
+        list(fims.core = core),
+        initialize_fims(no_year, data = data_4_model)
+      ),
+      regexp = "\"Population.log_M\"\\s+has\\s+12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing",
+      label = core
+    )
+  }
+  two_sex <- uniform_partition(default_parameters)
+  two_sex_log_M <- dplyr::filter(two_sex, label == "log_M")
+  male_by_year <- two_sex |>
+    dplyr::filter(label != "log_M") |>
+    dplyr::bind_rows(
+      dplyr::mutate(dplyr::filter(two_sex_log_M, timing == 1), timing = NA),
+      dplyr::mutate(two_sex_log_M, sex = "male")
+    )
+  #' @description Test that initialize_fims() stops for log_M rows with no year for every sex and rows by year for males, as the females would read no year.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(male_by_year, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = "12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing`?\\s+for\\s+the\\s+category\\s+\"female\""
+  )
+})
+
 test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
   withr::local_options(fims.core = "schedule")
   female_two_ages <- uniform_partition(default_parameters) |>

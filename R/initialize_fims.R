@@ -342,10 +342,11 @@ parameter_row_names <- function(rows) {
 #' Every category has the model's ages. The model reads values by age in
 #' order of age, so a value by age needs 1 row for each of the model's ages
 #' in each year. Rows at other ages would be read against the wrong ages, or
-#' recycled with no error. A row with no age gives 1 value for every age,
-#' which only proportion_female can have, and not mixed with rows by age. 2
-#' rows at the same age and year are left to check_unique_rows() with no
-#' axes, and to category_rows() with axes.
+#' recycled with no error. Both cores read log_M as a years-by-ages matrix,
+#' so each of its rows also needs a year. A row with no age gives 1 value for
+#' every age, which only proportion_female can have, and not mixed with rows
+#' by age. 2 rows at the same age and year are left to check_unique_rows()
+#' with no axes, and to category_rows() with axes.
 #'
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
@@ -366,7 +367,12 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   } else {
     cli::format_inline(" for the category {.val {category}}")
   }
-  in_each_year <- if (any(!is.na(rows[["timing"]]))) " in each year" else ""
+  needs_year <- label %in% "log_M"
+  in_each_year <- if (needs_year || any(!is.na(rows[["timing"]]))) {
+    " in each year"
+  } else {
+    ""
+  }
   # Ages as ranges, as a list of more than 20 ages is cut short in a message.
   needs <- if (label %in% "proportion_female") {
     cli::format_inline(
@@ -388,6 +394,17 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     "Find the rows with {.code dplyr::filter(parameters,
     label == \"{label}\"{fleet})}."
   )
+  if (needs_year && anyNA(rows[["timing"]])) {
+    n_rows <- sum(is.na(rows[["timing"]]))
+    return(c(
+      "x" = cli::format_inline(
+        "{.val {name}} has {n_rows} row{?s} with no year in
+        {.var timing}{of_category}."
+      ),
+      "i" = needs,
+      "i" = find_rows
+    ))
+  }
   for (timing in unique(rows[["timing"]])) {
     year_ages <- rows[["age"]][rows[["timing"]] %in% timing]
     in_year <- if (is.na(timing)) {

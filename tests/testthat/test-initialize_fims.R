@@ -1065,7 +1065,7 @@ test_that("`initialize_fims()` returns correct error messages", {
         dplyr::bind_rows(log_m_by_age),
       data = data
     ),
-    "more than 1 row with\\s+the\\s+same"
+    "\"Population.log_M\"\\s+has\\s+360\\s+rows\\s+with\\s+no\\s+year"
   )
 
   # Age-specific selectivity copied into every year without setting timing
