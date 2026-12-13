@@ -127,6 +127,17 @@ test_that("add_process() takes axes as formula variables", {
   )
 })
 
+test_that("add_priors() covers every level of a target by category", {
+  prior_rows <- add_process(two_sex, log_M ~ sex, module_name = "Population") |>
+    add_priors(
+      log_M ~ normal(mean = log(0.2), sd = 0.1),
+      module_name = "Population"
+    ) |>
+    dplyr::filter(distribution_type %in% "prior")
+  #' @description Test that add_priors() writes its rows with NA on every axis, as the prior scores the values of every category.
+  expect_equal(object = prior_rows[["sex"]], expected = rep(NA_character_, 2))
+})
+
 test_that("a category reads the more specific of 2 rows that cover it", {
   males_own <- dplyr::bind_rows(
     two_sex,

@@ -438,11 +438,12 @@ write_deviation_process <- function(parameters, process, estimation_type,
 #'
 #' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The mean and sd are written as
 #' constant expected_mean and log_sd rows whose `target_label` is the
-#' parameter's name in the model. A prior on a parameter with 1 value per year
-#' or age applies to each value. Values that share 1 estimate, such as a time
-#' block, are scored once, so the prior's weight does not depend on how many
-#' years share the estimate. Constant values are scored too, which adds a
-#' constant to the objective but does not change the estimates.
+#' parameter's name in the model. A prior on a parameter with 1 value per year,
+#' age or category applies to each value, and its rows have `NA` on every axis.
+#' Values that share 1 estimate, such as a time block, are scored once, so the
+#' prior's weight does not depend on how many years share the estimate.
+#' Constant values are scored too, which adds a constant to the objective but
+#' does not change the estimates.
 #'
 #' Any parameter can take a prior, named as the model names it:
 #' - A module parameter by its tibble label, such as `logit_steep` or
@@ -523,6 +524,9 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_) 
       target_label = target, distribution_type = "prior",
       distribution = "Dnorm"
     )
+  # The prior scores every value of its target, so its rows have NA on every
+  # axis, which covers every level.
+  template[partition_axes(parameters)] <- NA
   dplyr::bind_rows(
     parameters,
     dplyr::mutate(template, label = "expected_mean", value = prior_mean),
