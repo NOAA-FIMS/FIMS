@@ -868,6 +868,33 @@ test_that("`initialize_fims()` treats a catch of 0 as a year with no fishing", {
   )
 })
 
+test_that("`initialize_fims()` reads log_Fmort rows by a data column with 1 catch row per year", {
+  # A column FIMS does not read, with 1 level on each catch row, so
+  # setup_default_parameters() writes 1 log_Fmort per year with that level.
+  comment_frame <- data_big |>
+    dplyr::mutate(
+      comment = dplyr::if_else(type == "catch", "checked", NA_character_)
+    ) |>
+    FIMSFrame()
+  frame <- FIMSFrame(data_big)
+  #' @description Test that the catch-at-age model builds with a data column it does not read and gives the objective of the same data without it.
+  expect_equal(
+    object = rtmb_objective(
+      setup_default_parameters(comment_frame), comment_frame
+    )[["obj"]][["fn"]](),
+    expected = rtmb_objective(
+      setup_default_parameters(frame), frame
+    )[["obj"]][["fn"]]()
+  )
+  with_prior <- setup_default_parameters(comment_frame) |>
+    add_priors(
+      log_Fmort ~ normal(mean = -1, sd = 1),
+      module_name = "Fleet", fleet = "fleet1"
+    )
+  #' @description Test that a prior on log_Fmort, whose rows copy the column's level, builds in the catch-at-age model too.
+  expect_no_error(object = initialize_fims(with_prior, comment_frame))
+})
+
 ## Error handling ----
 test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` handles missing parameters input correctly.
@@ -1179,11 +1206,11 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
     dplyr::mutate(observed = observed / 2) |>
     dplyr::bind_rows(dplyr::filter(data_big, type != "catch"))
   frame <- FIMSFrame(source_data)
-  #' @description Test that the catch-at-age model stops and names the column, rather than reporting a log_Fmort size mismatch.
+  #' @description Test that the catch-at-age model stops for 2 log_Fmort values in a year and names the column that splits them.
   expect_error(
     object = setup_default_parameters(frame) |>
       initialize_fims(data = frame),
-    regexp = "rows by source"
+    regexp = "log_Fmort size mismatch(.|\n)*source"
   )
 })
 

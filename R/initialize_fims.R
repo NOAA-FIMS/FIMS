@@ -185,12 +185,16 @@ check_catch_at_age_inputs <- function(parameters, data) {
     parameters[["value"]] %in% 1 &
     parameters[["estimation_type"]] %in% "constant" &
     is.na(parameters[["timing"]])
-  # Without a partition, setup_default_parameters() still writes log_Fmort by
-  # each data column FIMS does not read itself, which the catch-at-age model
-  # has no axis for.
+  # setup_default_parameters() writes log_Fmort rows with the levels of each
+  # data column FIMS does not read itself, and a process or prior on log_Fmort
+  # copies them. With 1 catch row per fleet and year, the catch-at-age model
+  # reads these rows as they are, and check_fleet_parameter_sizes() stops
+  # when a column splits a year.
   has_partition <- any(parameters[["module_name"]] %in% "Partition")
+  is_log_fmort <- parameters[["label"]] %in% "log_Fmort" |
+    add_process_columns(parameters)[["target_label"]] %in% "log_Fmort"
   axis_columns <- Filter(function(column) {
-    !has_partition && any(!is.na(parameters[[column]]))
+    !has_partition && any(!is.na(parameters[[column]][!is_log_fmort]))
   }, setdiff(names(parameters), partition_reserved_names))
   found <- c(
     if (has_partition) "a partition",
@@ -206,12 +210,7 @@ check_catch_at_age_inputs <- function(parameters, data) {
       "x" = "The inputs have {.val {found}}, which the catch-at-age model
       does not read.",
       "i" = "The schedule core reads them. Build it with
-      {.code options(fims.core = \"schedule\")}.",
-      "i" = if (length(axis_columns) > 0) {
-        "{.fn setup_default_parameters} reads every data column FIMS does not
-        use, such as {.val {axis_columns}}, as an axis. Remove the column from
-        the data if it is not one."
-      }
+      {.code options(fims.core = \"schedule\")}."
     ))
   }
   invisible(TRUE)
@@ -291,10 +290,22 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
     # has 1 value per year.
     n_log_fmort <- count("log_Fmort")
     if (length(axes) == 0 && any(n_log_fmort != n_years)) {
+      is_log_fmort <- parameters[["fleet"]] %in% fleet &
+        parameters[["label"]] == "log_Fmort" &
+        parameters[["module_name"]] == "Fleet"
+      level_columns <- Filter(function(column) {
+        any(!is.na(parameters[[column]][is_log_fmort]))
+      }, setdiff(names(parameters), partition_reserved_names))
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a log_Fmort size mismatch:
         {.val {n_log_fmort}} log_Fmort value{?s}.",
         "i" = "log_Fmort needs 1 value per year ({.val {n_years}}).",
+        "i" = if (length(level_columns) > 0) {
+          "{.fn setup_default_parameters} gives a fleet 1 log_Fmort for each
+          year and set of levels in its catch rows, and reads every data
+          column FIMS does not read, such as {.val {level_columns}}, as an
+          axis. Remove the column from the data if it is not one."
+        },
         "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
         fleet, label)}."
       ))
