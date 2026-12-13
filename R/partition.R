@@ -407,7 +407,11 @@ check_parameter_axes <- function(parameters, categories, ages) {
         {.val {category_labels(categories)[missing[1]]}}."
       ))
     }
-    problems <- c(problems, read[["problems"]])
+    # 2 log_Fmort rows for 1 category and year often come from a data column
+    # that splits the catch, which check_fishing_rows() names.
+    if (label != "log_Fmort") {
+      problems <- c(problems, read[["problems"]])
+    }
     # The first category whose rows do not have the model's ages.
     for (category in seq_along(read[["rows"]])) {
       problem <- check_rows_by_age(
@@ -480,13 +484,15 @@ value_keys <- function(rows) {
 #' @param rows The rows of 1 parameter, with axis columns.
 #' @param categories The category table.
 #' @param keys The key of each row's value (value_keys()).
-#' @return A list with `rows`, by category the rows it reads (1 per key), and
-#'   `problems`, a character vector with 1 message per problem.
+#' @return A list with `rows`, by category the rows it reads (1 per key),
+#'   `problems`, a character vector with 1 message per problem, and `ties`,
+#'   1 element per problem with the `category` and the `rows` that tie.
 #' @noRd
 category_rows <- function(rows, categories, keys = rep("", nrow(rows))) {
   coverage <- row_coverage(rows, categories)
   labels <- category_labels(categories)
   problems <- character(0)
+  ties <- list()
   read <- lapply(seq_len(nrow(categories)), function(category) {
     covering <- which(vapply(coverage, function(covered) {
       category %in% covered
@@ -506,13 +512,16 @@ category_rows <- function(rows, categories, keys = rep("", nrow(rows))) {
           and none is more specific than the others. Give the category its
           own row, or remove a row."
         ))
+        ties[[length(ties) + 1]] <<- list(
+          category = category, rows = candidates
+        )
         is_most_specific <- seq_along(candidates) == 1
       }
       winners <- c(winners, candidates[is_most_specific])
     }
     sort(winners)
   })
-  list(rows = read, problems = unique(problems))
+  list(rows = read, problems = unique(problems), ties = ties)
 }
 
 #' Problems when a label has no rows with axes
@@ -591,8 +600,13 @@ check_data_axes <- function(data_rows, categories) {
   if (length(ignored) > 0) {
     cli::cli_warn(c(
       "!" = "The data columns {.val {ignored}} are ignored.",
-      "i" = "FIMS reads {.val {data_columns}} and the axes of the partition
-      ({.val {axes}}). A column for an axis needs the axis's name."
+      "i" = if (length(axes) > 0) {
+        "FIMS reads {.val {data_columns}} and the axes of the partition
+        ({.val {axes}}). A column for an axis needs the axis's name."
+      } else {
+        "FIMS reads {.val {data_columns}}. A column becomes an axis through
+        {.fn add_partition}."
+      }
     ))
   }
   problems <- character(0)
@@ -627,11 +641,24 @@ check_data_axes <- function(data_rows, categories) {
     )))) |>
     dplyr::filter(.data[["n"]] > 1)
   if (nrow(repeated) > 0) {
+    # The ignored columns whose values differ among the first repeated rows.
+    first_rows <- dplyr::semi_join(
+      observation_rows, repeated[1, ],
+      by = setdiff(names(repeated), "n")
+    )
+    splitting <- Filter(function(column) {
+      dplyr::n_distinct(first_rows[[column]]) > 1
+    }, ignored)
     problems <- c(problems, cli::format_inline(
       "{.val {nrow(repeated)}} catch, index or composition row{?s} share
       type, fleet, timing, age, length and every axis level with another
       row, such as {.val {repeated[['fleet']][1]}} {.val
-      {repeated[['type']][1]}} in {.val {repeated[['timing']][1]}}."
+      {repeated[['type']][1]}} in {.val {repeated[['timing']][1]}}.",
+      if (length(splitting) > 0) {
+        " They differ in {.val {splitting}}, which FIMS does not read. Remove
+        the column from the data if it is not an axis, or add it as one with
+        {.fn add_partition}."
+      }
     ))
   }
   by_category_data <- dplyr::filter(

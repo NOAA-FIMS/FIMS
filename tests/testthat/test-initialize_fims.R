@@ -1214,6 +1214,48 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
   )
 })
 
+test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedule core has no axis for", {
+  withr::local_options(fims.core = "schedule")
+  source_data <- data_big |>
+    dplyr::filter(type == "catch") |>
+    tidyr::crossing(source = c("logbook", "observer")) |>
+    dplyr::mutate(observed = observed / 2) |>
+    dplyr::bind_rows(dplyr::filter(data_big, type != "catch"))
+  frame <- suppressWarnings(FIMSFrame(source_data))
+  #' @description Test that the schedule core with no axes stops for 2 log_Fmort rows a year and names the data column that splits them, after a warning that says what FIMS reads.
+  expect_warning(
+    expect_error(
+      object = setup_default_parameters(frame) |>
+        initialize_fims(data = frame),
+      regexp = "2\\s+\"log_Fmort\"\\s+rows\\s+a\\s+year(.|\n)*source"
+    ),
+    regexp = "A\\s+column\\s+becomes\\s+an\\s+axis\\s+through"
+  )
+  axis_frame <- suppressWarnings(FIMSFrame(data_with_axis(data = source_data)))
+  #' @description Test that the schedule core with an axis stops for catch rows that share every axis level and names the data column that splits them.
+  expect_error(
+    object = suppressWarnings(
+      setup_default_parameters(axis_frame) |>
+        uniform_partition() |>
+        initialize_fims(data = axis_frame)
+    ),
+    regexp = "share\\s+type(.|\n)*differ\\s+in\\s+\"source\""
+  )
+  two_sex <- uniform_partition(default_parameters)
+  is_fleet1_f <- two_sex[["label"]] == "log_Fmort" &
+    two_sex[["fleet"]] %in% "fleet1"
+  by_gear <- dplyr::bind_rows(
+    two_sex[!is_fleet1_f, ],
+    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "trawl"),
+    dplyr::mutate(two_sex[is_fleet1_f, ], gear = "longline")
+  )
+  #' @description Test that the schedule core with an axis stops for 2 log_Fmort rows a year by a parameter column that is not an axis, and names the category and the column.
+  expect_error(
+    object = initialize_fims(by_gear, data = FIMSFrame(data_with_axis())),
+    regexp = "rows\\s+a\\s+year\\s+for\\s+\"female\"(.|\n)*\"gear\""
+  )
+})
+
 test_that("`initialize_fims()` returns correct errors and warnings for population length bins", {
   bins_frame <- FIMSFrame(dplyr::bind_rows(
     data_big,
