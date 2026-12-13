@@ -207,7 +207,7 @@ event_transition <- function(state, event, biology) {
   for (flow in seq_len(nrow(flows))) {
     from <- flows[["from"]][flow]
     to <- flows[["to"]][flow]
-    moved <- proportions[[flow]] * numbers[[from]]
+    moved <- proportions[flow, ] * numbers[[from]]
     state[["numbers"]][[from]] <- state[["numbers"]][[from]] - moved
     state[["numbers"]][[to]] <- state[["numbers"]][[to]] + moved
   }

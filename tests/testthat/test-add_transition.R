@@ -130,8 +130,8 @@ test_that("add_transition() works with correct inputs", {
   for (flow in seq_len(nrow(transition[["flows"]]))) {
     from <- transition[["flows"]][["from"]][flow]
     to <- transition[["flows"]][["to"]][flow]
-    matrix_p[from, from] <- matrix_p[from, from] - proportions[[flow]][1]
-    matrix_p[to, from] <- matrix_p[to, from] + proportions[[flow]][1]
+    matrix_p[from, from] <- matrix_p[from, from] - proportions[flow, 1]
+    matrix_p[to, from] <- matrix_p[to, from] + proportions[flow, 1]
   }
   # Columns are from north, west and east, and rows are to them.
   #' @description Test that the flows of an additive logistic transition give P[to, from] with the proportions set, an asymmetric P that checks direction.

@@ -446,7 +446,8 @@ transition_parameter_name <- function(transition_name, label) {
 #' @param ages The ages.
 #' @param year The row of the transition's positions: the year, or 1 when
 #'   its values are constant over years.
-#' @return A list with 1 vector of proportions by age per flow.
+#' @return A matrix of proportions, `[flow, age]`, with 1 row per flow in the
+#'   order of the transition's flows.
 #' @noRd
 transition_proportions <- function(transition, values, ages, year = 1) {
   flows <- transition[["flows"]]
@@ -460,20 +461,22 @@ transition_proportions <- function(transition, values, ages, year = 1) {
         ages, value_of("inflection_point", key), value_of("slope", key)
       )
     })
-    return(by_key[flows[["key"]]])
+    by_flow <- by_key[flows[["key"]]]
+  } else {
+    # The flows out of 1 category share 1 call, and categories with the same
+    # flow keys share it too.
+    out_keys <- lapply(split(flows[["key"]], flows[["from"]]), sort)
+    key_sets <- unique(out_keys)
+    by_set <- lapply(key_sets, function(keys) {
+      additive_logistic_transition(value_of("logit_probability", keys))
+    })
+    by_flow <- lapply(seq_len(nrow(flows)), function(flow) {
+      keys <- out_keys[[as.character(flows[["from"]][flow])]]
+      set <- match(list(keys), key_sets)
+      by_set[[set]][match(flows[["key"]][flow], keys)] * rep(1, length(ages))
+    })
   }
-  # The flows out of 1 category share 1 call, and categories with the same
-  # flow keys share it too.
-  out_keys <- lapply(split(flows[["key"]], flows[["from"]]), sort)
-  key_sets <- unique(out_keys)
-  by_set <- lapply(key_sets, function(keys) {
-    additive_logistic_transition(value_of("logit_probability", keys))
-  })
-  lapply(seq_len(nrow(flows)), function(flow) {
-    keys <- out_keys[[as.character(flows[["from"]][flow])]]
-    set <- match(list(keys), key_sets)
-    by_set[[set]][match(flows[["key"]][flow], keys)] * rep(1, length(ages))
-  })
+  do.call(rbind, by_flow)
 }
 
 #' Unfished numbers at age per recruit by category, with the transitions
@@ -491,7 +494,8 @@ transition_proportions <- function(transition, values, ages, year = 1) {
 #' @param shares A list with the share of recruits of each category, 0
 #'   where recruits do not enter.
 #' @param transitions A list of transitions, each with its `flows` and the
-#'   `proportions` of each flow by age in the year the equilibrium is for.
+#'   `proportions` of each flow by age, `[flow, age]`, in the year the
+#'   equilibrium is for.
 #' @return A list by category of numbers at age per recruit.
 #' @noRd
 numbers_per_recruit_by_category <- function(mortality_M, shares,
@@ -515,7 +519,7 @@ numbers_per_recruit_by_category <- function(mortality_M, shares,
       for (flow in seq_len(nrow(flows))) {
         from <- flows[["from"]][flow]
         to <- flows[["to"]][flow]
-        proportion <- transition[["proportions"]][[flow]][age]
+        proportion <- transition[["proportions"]][flow, age]
         step[from, from] <- step[from, from] - proportion
         step[to, from] <- step[to, from] + proportion
       }
