@@ -490,27 +490,23 @@ transition_proportions <- function(transition, values, ages, year = 1) {
 #' transitions, P is the identity, and each category is numbers_per_recruit()
 #' times its share.
 #'
-#' @param mortality_M A list by category of natural mortality at age.
+#' @param mortality_M Natural mortality, `[category, age]`.
 #' @param shares A list with the share of recruits of each category, 0
 #'   where recruits do not enter.
 #' @param transitions A list of transitions, each with its `flows` and the
 #'   `proportions` of each flow by age, `[flow, age]`, in the year the
 #'   equilibrium is for.
-#' @return A list by category of numbers at age per recruit.
+#' @return Numbers per recruit, `[category, age]`, with the dimnames of
+#'   `mortality_M`.
 #' @noRd
 numbers_per_recruit_by_category <- function(mortality_M, shares,
                                             transitions) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
-  n_categories <- length(mortality_M)
-  n_ages <- length(mortality_M[[1]])
-  survival_at <- function(age) {
-    survival <- numeric(n_categories)
-    for (category in seq_len(n_categories)) {
-      survival[category] <- exp(-mortality_M[[category]][age])
-    }
-    survival
-  }
+  n_categories <- nrow(mortality_M)
+  n_ages <- ncol(mortality_M)
+  # Survival over 1 year, [category, age].
+  survival <- exp(-mortality_M)
   transition_matrix <- function(age) {
     product <- diag(n_categories)
     for (transition in transitions) {
@@ -534,16 +530,16 @@ numbers_per_recruit_by_category <- function(mortality_M, shares,
     numbers[[1]][category] <- shares[[category]]
   }
   for (age in seq_len(n_ages)[-1]) {
-    survivors <- survival_at(age - 1) * numbers[[age - 1]]
+    survivors <- survival[, age - 1, drop = FALSE] * numbers[[age - 1]]
     moved <- transition_matrix(age)
     if (age < n_ages) {
       numbers[[age]] <- moved %*% survivors
     } else {
       # P_A S_A: column j of P_A times the survival of category j.
-      survival <- survival_at(age)
       moved_and_survived <- moved
       for (category in seq_len(n_categories)) {
-        moved_and_survived[, category] <- moved[, category] * survival[category]
+        moved_and_survived[, category] <- moved[, category] *
+          survival[category, age]
       }
       # RTMB::solve() records the solve on the tape. base::solve() would
       # not.
@@ -552,11 +548,8 @@ numbers_per_recruit_by_category <- function(mortality_M, shares,
       )
     }
   }
-  lapply(seq_len(n_categories), function(category) {
-    at_age <- numeric(n_ages)
-    for (age in seq_len(n_ages)) {
-      at_age[age] <- numbers[[age]][category]
-    }
-    at_age
-  })
+  # 1 column per age.
+  per_recruit <- do.call(cbind, numbers)
+  dimnames(per_recruit) <- dimnames(mortality_M)
+  per_recruit
 }

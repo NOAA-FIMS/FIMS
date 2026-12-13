@@ -6,9 +6,12 @@
 # name. Every event function takes the state of the population, the event
 # and the biology by category (schedule_biology()), and returns the state.
 #
-# The state holds numbers at age by category at the current time, this
-# year's rates, the catch taken so far this year, and the records of each
-# year, which the model reports and the likelihood reads.
+# The state holds numbers at age at the current time, 1 [category, age]
+# matrix, this year's rates, the catch taken so far this year, and the
+# records of each year by category, which the model reports and the
+# likelihood reads. An event acts on the rows of its categories, and reads
+# its by-age inputs as [category, age] matrices of the year
+# (year_step_inputs() in R/step_year.R).
 #
 # Where to find each process:
 # - Natural and fishing mortality: event_mortality() reads M and F by
@@ -19,27 +22,24 @@
 # - Transitions between categories: event_transition(), from the forms in
 #   R/transitions.R.
 
-#' Set the year's rates: Z by category, and F by fleet and category
+#' Set the year's rates: Z, and F by fleet
 #'
 #' Rates are constant within the year. The year after the last model year
 #' uses the last year's rates. With no fishing (the unfished history), Z is
-#' M.
+#' M. The schedule sets the rates of every category at once
+#' (build_schedule()), so Z is the whole [category, age] matrix, and each
+#' fleet's F has 1 row per category it fishes.
 #' @noRd
 event_mortality <- function(state, event, biology) {
-  row <- min(state[["year"]], biology[["n_years"]])
-  for (category in event[["categories"]]) {
-    by_category <- biology[["categories"]][[category]]
-    if (state[["unfished"]]) {
-      state[["Z"]][[category]] <- by_category[["mortality_M"]][row, ]
-    } else {
-      state[["Z"]][[category]] <- by_category[["mortality_Z"]][row, ]
-      for (fleet in by_category[["fleets"]]) {
-        state[["F"]][[fleet]][[category]] <-
-          biology[["fleets"]][[fleet]][["fishing_mortality_at_age"]][[category]][row, ]
-        state[["catch"]][[fleet]][[category]] <- 0
-      }
-    }
+  rates <- biology[["by_year"]][[state[["year"]]]]
+  if (state[["unfished"]]) {
+    state[["Z"]] <- rates[["mortality_M"]]
+    return(state)
   }
+  state[["Z"]] <- rates[["mortality_Z"]]
+  state[["F"]] <- rates[["fishing_mortality_at_age"]]
+  # Each fleet's catch of the year, which decline() adds to.
+  state[["catch"]] <- lapply(state[["F"]], function(mortality_F) 0)
   state
 }
 
@@ -53,28 +53,25 @@ event_spawning_output <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   year <- state[["year"]]
-  biomass <- list()
-  output <- list()
-  for (category in event[["categories"]]) {
-    by_category <- biology[["categories"]][[category]]
-    mature_females <- by_category[["proportion_female"]] *
-      state[["numbers"]][[category]] *
-      by_category[["proportion_mature_at_age"]][year, ]
-    biomass[[category]] <- sum(
-      mature_females * by_category[["weight_at_age"]][year, ]
-    )
-    output[[category]] <- if (is.null(by_category[["fecundity_at_age"]])) {
-      biomass[[category]]
-    } else {
-      sum(mature_females * by_category[["fecundity_at_age"]][year, ])
-    }
-    state[["records"]][["spawning_biomass_by_category"]][[category]][year] <-
-      biomass[[category]]
+  rows <- event[["categories"]]
+  at_age <- biology[["by_year"]][[year]]
+  in_rows <- function(values) values[rows, , drop = FALSE]
+  mature_females <- in_rows(biology[["proportion_female"]]) *
+    in_rows(state[["numbers"]]) *
+    in_rows(at_age[["proportion_mature_at_age"]])
+  # By category.
+  biomass <- RTMB::rowSums(mature_females * in_rows(at_age[["weight_at_age"]]))
+  output <- if (is.null(at_age[["fecundity_at_age"]])) {
+    biomass
+  } else {
+    RTMB::rowSums(mature_females * in_rows(at_age[["fecundity_at_age"]]))
   }
-  state[["records"]][["spawning_biomass"]][year] <-
-    Reduce(`+`, biomass[event[["categories"]]])
-  state[["records"]][["spawning_output"]][year] <-
-    Reduce(`+`, output[event[["categories"]]])
+  for (row in seq_along(rows)) {
+    state[["records"]][["spawning_biomass_by_category"]][[rows[row]]][year] <-
+      biomass[row]
+  }
+  state[["records"]][["spawning_biomass"]][year] <- sum(biomass)
+  state[["records"]][["spawning_output"]][year] <- sum(output)
   state
 }
 
@@ -88,13 +85,15 @@ event_survey <- function(state, event, biology) {
   "[<-" <- RTMB::ADoverload("[<-")
   year <- state[["year"]]
   fleet <- event[["fleet"]]
-  fleet_biology <- biology[["fleets"]][[fleet]]
+  rows <- event[["categories"]]
+  at_age <- biology[["by_year"]][[year]]
   read <- survey_read_label(fleet, event[["fraction"]])
-  for (category in event[["categories"]]) {
-    state[["records"]][["survey"]][[read]][[category]][year, ] <-
-      fleet_biology[["catchability"]][[category]][year] *
-        fleet_biology[["selectivity"]][[category]][year, ] *
-        state[["numbers"]][[category]]
+  surveyed <- at_age[["catchability"]][[fleet]][rows, , drop = FALSE] *
+    at_age[["selectivity"]][[fleet]][rows, , drop = FALSE] *
+    state[["numbers"]][rows, , drop = FALSE]
+  for (row in seq_along(rows)) {
+    state[["records"]][["survey"]][[read]][[rows[row]]][year, ] <-
+      surveyed[row, , drop = FALSE]
   }
   state
 }
@@ -102,16 +101,20 @@ event_survey <- function(state, event, biology) {
 #' A fleet's catch numbers at age over the year
 #'
 #' The catch is taken over each interval between events (decline() in
-#' R/step_year.R), so this event at the end of the year records it.
+#' R/step_year.R), so this event at the end of the year records it. The
+#' catch has 1 row per category the fleet fishes (`reach`).
 #' @noRd
 event_catch <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   year <- state[["year"]]
   fleet <- event[["fleet"]]
-  for (category in event[["categories"]]) {
+  rows <- event[["categories"]]
+  catch_rows <- match(rows, biology[["fleets"]][[fleet]][["reach"]])
+  for (row in seq_along(rows)) {
+    category <- rows[row]
     state[["records"]][["catch_numbers_at_age"]][[fleet]][[category]][year, ] <-
-      state[["catch"]][[fleet]][[category]]
+      state[["catch"]][[fleet]][catch_rows[row], , drop = FALSE]
   }
   state
 }
@@ -122,16 +125,17 @@ event_catch <- function(state, event, biology) {
 #' own survivors. The youngest age is empty until recruitment.
 #' @noRd
 event_ageing <- function(state, event, biology) {
-  # RTMB: lets c(0, value) and `x[i] <- value` keep AD values.
-  "c" <- RTMB::ADoverload("c")
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   n_ages <- biology[["n_ages"]]
-  for (category in event[["categories"]]) {
-    survivors <- state[["numbers"]][[category]]
-    aged <- c(0, survivors[-n_ages])
-    aged[n_ages] <- aged[n_ages] + survivors[n_ages]
-    state[["numbers"]][[category]] <- aged
-  }
+  rows <- event[["categories"]]
+  survivors <- state[["numbers"]][rows, , drop = FALSE]
+  aged <- survivors
+  aged[, -1] <- survivors[, -n_ages, drop = FALSE]
+  aged[, 1] <- 0
+  aged[, n_ages] <- aged[, n_ages, drop = FALSE] +
+    survivors[, n_ages, drop = FALSE]
+  state[["numbers"]][rows, ] <- aged
   state
 }
 
@@ -174,7 +178,7 @@ event_recruitment <- function(state, event, biology) {
   state[["records"]][["expected_recruitment"]][entering] <- recruits
   for (category in event[["categories"]]) {
     share <- biology[["categories"]][[category]][["recruitment_proportion"]]
-    state[["numbers"]][[category]][1] <- if (is.null(share)) {
+    state[["numbers"]][category, 1] <- if (is.null(share)) {
       recruits
     } else {
       recruits * share
@@ -197,19 +201,26 @@ event_recruitment <- function(state, event, biology) {
 #' transition constant over years, they are the last proportions.
 #' @noRd
 event_transition <- function(state, event, biology) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   transition <- biology[["transitions"]][[event[["name"]]]]
   flows <- transition[["flows"]]
   entering <- state[["year"]] + 1
+  # [flow, age]
   proportions <- transition[["proportions"]][[
     min(entering, length(transition[["proportions"]]))
   ]]
+  # Every flow reads the numbers before any fish move, so the result does not
+  # depend on the order of the flows.
   numbers <- state[["numbers"]]
   for (flow in seq_len(nrow(flows))) {
     from <- flows[["from"]][flow]
     to <- flows[["to"]][flow]
-    moved <- proportions[flow, ] * numbers[[from]]
-    state[["numbers"]][[from]] <- state[["numbers"]][[from]] - moved
-    state[["numbers"]][[to]] <- state[["numbers"]][[to]] + moved
+    moved <- proportions[flow, , drop = FALSE] *
+      numbers[from, , drop = FALSE]
+    state[["numbers"]][from, ] <- state[["numbers"]][from, , drop = FALSE] -
+      moved
+    state[["numbers"]][to, ] <- state[["numbers"]][to, , drop = FALSE] + moved
   }
   state
 }
