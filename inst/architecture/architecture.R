@@ -118,7 +118,7 @@ draw <- function() {
   band(55.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
     3, 33, 68.5, 79.5, "Checks",
-    "Every axis is a column with declared levels only. No duplicate rows. Ignored columns are listed. F rows follow the catch rows.",
+    "Axes are declared columns. No repeated rows or data set names. Values sized by age. Recruit shares sum to 1. F follows the catch rows.",
     bands[["build"]]
   )
   box(
@@ -133,7 +133,7 @@ draw <- function() {
   )
   box(
     3, 48, 57, 66.5, "Schedule",
-    "Events sorted by fraction of the year, ties by a fixed phase order. Kinds: rates, change, observe. get_schedule() prints it.",
+    "Events sorted by fraction of the year, ties by a fixed phase order. 2 transitions cannot share a category. Kinds: rates, change, observe. get_schedule() prints it.",
     bands[["build"]]
   )
   box(
