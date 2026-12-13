@@ -148,7 +148,7 @@ draw <- function() {
   band(18.5, 52.5, "3  Run, every evaluation, on the RTMB tape", bands[["run"]])
   box(
     3, 25, 36.5, 49.5, "State",
-    "Per population: numbers at age as 1 vector per category, with Z, F and catch. Records are [year, age] by category.",
+    "Per population: N[category, age], with Z, F and catch. Records are [year, age] by category.",
     bands[["run"]]
   )
   box(

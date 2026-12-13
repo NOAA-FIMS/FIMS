@@ -27,6 +27,8 @@ This vignette shows how to set up a model with sexes, areas and movement in the 
 
 The core splits a population into categories. An axis is 1 way to split it, such as sex or area. A level is a value on an axis, such as `"female"`. A category is 1 combination of levels, such as females in the west. Each year runs a schedule of events that `get_schedule()` prints. A transition moves fish between categories once a year, after ageing and before recruitment.
 
+Inside the core, the numbers at age of a population are 1 matrix, with 1 row per category, in the order `get_schedule()` lists them, and 1 column per age. M, F, selectivity, maturity and the other values by age are matrices of the same shape, made before the first year. So every category has the model's ages, and the build stops if a category's values by age do not cover them. The report still gives each category on its own.
+
 A figure of how the core builds, runs and reports a model is at `system.file("architecture", "fims-architecture.pdf", package = "FIMS")`.
 
 The core is a draft. It runs beside the catch-at-age model, which stays the default. Turn it on with `options(fims.core = "schedule")`. The catch-at-age model refuses partition rows, with a message that names the option.
