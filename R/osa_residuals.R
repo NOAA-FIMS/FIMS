@@ -20,8 +20,9 @@
 #' @param method Passed to RTMB::oneStepPredict(). "fullGaussian" assumes the
 #'   data and random effects are jointly normal. With no random effects, that
 #'   holds exactly for data that are normal on the marked scale.
-#' @return A tibble with 1 row per marked observation: fleet, type, year,
-#'   observed (on the natural scale) and residual.
+#' @return A tibble with 1 row per marked observation: fleet, 1 column per
+#'   axis in a model with a partition, type, year, observed (on the natural
+#'   scale) and residual.
 #' @noRd
 osa_residuals <- function(fit, method = "fullGaussian") {
   model_data <- get_input(fit)[["model_data"]]
@@ -61,6 +62,12 @@ osa_residuals <- function(fit, method = "fullGaussian") {
       the model."
     ))
   }
+  # With axes, 1 fleet can have several index or catch data sets, such as an
+  # index by sex. Each data set's levels tell its rows apart, as in
+  # get_estimates().
+  components <- if (utils::hasName(model_data, "schedule")) {
+    model_data[["schedule"]][["components"]]
+  }
   # Index and catch observations have 1 value per model year.
   observation_rows <- lapply(seq_along(likelihoods), function(i) {
     if (is.null(osa[["positions"]][[i]])) {
@@ -68,11 +75,19 @@ osa_residuals <- function(fit, method = "fullGaussian") {
     }
     component <- likelihoods[[i]]
     is_observed <- !is.na(component[["observed"]])
-    tibble::tibble(
-      fleet = component[["fleet"]],
-      type = component[["data_type"]],
-      year = model_data[["start_year"]] + which(is_observed) - 1L,
-      observed = component[["observed"]][is_observed]
+    n_observed <- sum(is_observed)
+    axis_levels <- if (!is.null(components)) {
+      key <- components[[names(likelihoods)[i]]][["key"]]
+      key[rep(1, n_observed), , drop = FALSE]
+    }
+    dplyr::bind_cols(
+      tibble::tibble(fleet = component[["fleet"]], .rows = n_observed),
+      axis_levels,
+      tibble::tibble(
+        type = component[["data_type"]],
+        year = model_data[["start_year"]] + which(is_observed) - 1L,
+        observed = component[["observed"]][is_observed]
+      )
     )
   })
   # oneStepPredict() tapes the model again. As in fit_fims(), atomic matrix

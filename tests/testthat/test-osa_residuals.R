@@ -78,6 +78,60 @@ test_that("`osa_residuals()` works with correct inputs", {
   )
 })
 
+test_that("`osa_residuals()` gives the levels of each data set in a model with axes", {
+  # 2 sexes with the same biology (uniform_partition() and data_with_axis()
+  # in helper-partition.R), with the survey index given by sex and the catch
+  # summed over sexes. The recruitment deviations are fixed effects, so the
+  # residuals have the known values of the model with no axes above.
+  withr::local_options(fims.core = "schedule")
+  pooled_data <- data_with_axis()
+  survey_index <- dplyr::filter(pooled_data, type == "index", fleet == "survey1")
+  data_by_sex <- dplyr::bind_rows(
+    dplyr::filter(pooled_data, !(type == "index" & fleet == "survey1")),
+    dplyr::mutate(survey_index, sex = "female", observed = observed / 2),
+    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+  ) |>
+    FIMSFrame()
+  fit_by_sex <- setup_default_parameters(data = FIMSFrame(data_big)) |>
+    uniform_partition() |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      estimation_type %in% "random_effects", "fixed_effects", estimation_type
+    )) |>
+    initialize_fims(data = data_by_sex) |>
+    fit_fims(optimize = FALSE)
+  table_by_sex <- FIMS:::osa_residuals(fit_by_sex)
+  #' @description Test that `osa_residuals()` gives 1 row per fleet, sex, type and year in a model with a sex axis, with the sex after the fleet as in `get_estimates()`.
+  expect_equal(
+    object = dplyr::count(table_by_sex, fleet, sex, type),
+    expected = tibble::tibble(
+      fleet = c("fleet1", "survey1", "survey1"),
+      sex = c(NA, "female", "male"),
+      type = c("catch", "index", "index"),
+      n = 30L
+    )
+  )
+  known_by_sex <- get_estimates(fit_by_sex) |>
+    dplyr::filter(
+      label %in% c("index_expected", "catch_expected"),
+      !is.na(observed)
+    ) |>
+    dplyr::transmute(
+      fleet, sex,
+      type = sub("_expected", "", label),
+      year,
+      known_residual = (log(observed) - expected) / exp(log_sd)
+    )
+  residuals_by_sex <- dplyr::left_join(
+    table_by_sex, known_by_sex,
+    by = c("fleet", "sex", "type", "year")
+  )
+  #' @description Test that `osa_residuals()` gives (log(observed) - log_expected) / sd for each observation of an index by sex, matched by its sex.
+  expect_equal(
+    object = residuals_by_sex[["residual"]],
+    expected = residuals_by_sex[["known_residual"]]
+  )
+})
+
 ## Edge handling ----
 test_that("`osa_residuals()` returns correct outputs for edge cases", {
   index_years <- osa_table[["year"]][osa_table[["type"]] == "index"]
