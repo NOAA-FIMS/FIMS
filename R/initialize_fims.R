@@ -54,6 +54,7 @@ initialize_fims <- function(parameters, data) {
   tibble <- parameters
   # Before the build, whose F checks read the estimation types.
   check_estimation_types(parameters)
+  check_prior_rows(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -785,6 +786,43 @@ check_estimation_types <- function(parameters) {
     ))
   }
   invisible(TRUE)
+}
+
+#' Stop when a prior's own rows are not constant
+#'
+#' A prior's mean and sd are fixed numbers that score its target
+#' (prior_densities()). Estimated with the target, the sd would shrink
+#' toward 0 and the objective would have no minimum. A process's own
+#' parameters (expected_mean, log_sd, logit_rho) can be estimated.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_prior_rows <- function(parameters) {
+  parameters <- add_process_columns(parameters)
+  is_not_constant <- parameters[["distribution_type"]] %in% "prior" &
+    !is.na(parameters[["target_label"]]) &
+    !parameters[["estimation_type"]] %in% c("constant", NA)
+  if (!any(is_not_constant)) {
+    return(invisible(TRUE))
+  }
+  rows <- parameters[is_not_constant, ]
+  # The names in the model, as in the parameter table.
+  prior_names <- unique(dplyr::if_else(
+    is.na(rows[["fleet"]]),
+    paste(rows[["module_name"]], flat_label(rows), sep = "."),
+    paste(rows[["module_name"]], rows[["fleet"]], flat_label(rows), sep = ".")
+  ))
+  cli::cli_abort(c(
+    "x" = "The prior {cli::qty(length(prior_names))}row{?s}
+    {.val {prior_names}} {?is/are} not constant:
+    {.var estimation_type} {.val {unique(rows[['estimation_type']])}}.",
+    "i" = "A prior's mean and sd are fixed numbers. Estimated with its target,
+    the sd would shrink toward 0, and the objective would have no minimum. To
+    estimate a mean and sd shared by many values, use {.fn add_process}.",
+    "i" = "Find the rows with {.code dplyr::filter(parameters,
+    distribution_type == \"prior\", !estimation_type %in% c(\"constant\",
+    NA))}."
+  ))
 }
 
 #' Check the parameter tibble and data before the model is built

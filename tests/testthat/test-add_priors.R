@@ -404,3 +404,42 @@ test_that("`add_priors()` returns correct error messages", {
     regexp = "must\\s+be\\s+1\\s+number\\s+>\\s+0"
   )
 })
+
+test_that("`initialize_fims()` errors for a prior's own rows that are not constant", {
+  data <- FIMSFrame(data_big)
+  log_q_prior <- setup_default_parameters(data) |>
+    add_priors(
+      log_q ~ normal(mean = 0, sd = 1),
+      module_name = "Fleet",
+      fleet = "survey1"
+    )
+  estimated_prior_sd <- dplyr::mutate(
+    log_q_prior,
+    estimation_type = dplyr::if_else(
+      distribution_type %in% "prior" & label == "log_sd",
+      "fixed_effects", estimation_type
+    )
+  )
+  #' @description Test that the catch-at-age model stops for an estimated prior sd, which would shrink toward 0, and names the row.
+  expect_error(
+    object = initialize_fims(estimated_prior_sd, data),
+    regexp = "\"Fleet.survey1.log_q_prior_log_sd\"\\s+is\\s+not\\s+constant"
+  )
+  random_prior <- dplyr::mutate(
+    log_q_prior,
+    estimation_type = dplyr::if_else(
+      distribution_type %in% "prior", "random_effects", estimation_type
+    )
+  )
+  #' @description Test that the schedule core stops for prior rows that are random effects and names both rows.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(random_prior, data)
+    ),
+    regexp = paste0(
+      "\"Fleet.survey1.log_q_prior_expected_mean\"\\s+and\\s+",
+      "\"Fleet.survey1.log_q_prior_log_sd\"\\s+are\\s+not\\s+constant"
+    )
+  )
+})
