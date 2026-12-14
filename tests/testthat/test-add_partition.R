@@ -197,6 +197,25 @@ test_that("add_process() shares random effects across levels", {
   )
   #' @description Test that the derived values are not RTMB parameters, so only the means and deviations are estimated.
   expect_false(object = name %in% names(input[["parameters"]]))
+  derived_rows <- dplyr::filter(shared, estimation_type == "derived")
+  #' @description Test that add_process() writes NA as the value of each derived row, as the model computes it from the mean and deviation.
+  expect_equal(
+    object = c(nrow(derived_rows), sum(is.na(derived_rows[["value"]]))),
+    expected = rep(2 * n_years, 2)
+  )
+  derived_estimates <- get_estimates(fit_fims(input, optimize = FALSE)) |>
+    dplyr::filter(
+      module_name == "Selectivity", fleet == "fleet1",
+      label == "inflection_point"
+    )
+  #' @description Test that get_estimates() shows NA as the input of each derived value and its mean plus deviation as the estimate.
+  expect_equal(
+    object = c(
+      sum(is.na(derived_estimates[["input"]])),
+      sum(is.finite(derived_estimates[["estimated"]]))
+    ),
+    expected = rep(2 * n_years, 2)
+  )
   #' @description Test that the taped objective and gradient of a model with deviations shared by both sexes match the model in plain R.
   comparison <- compare_tape_with_plain_r(
     shared, data_two_sex,
@@ -348,6 +367,26 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       initialize_fims(no_type, data_two_sex)
     ),
     regexp = "a\\s+row\\s+is\\s+NA,\\s+not\\s+\"derived\":\\s+\"timing\\s+7,\\s+sex\\s+male\""
+  )
+  # The female inflection point of year 5 given a start value of 6, which the
+  # model would not read.
+  valued <- shared |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "inflection_point" & fleet %in% "fleet1" &
+        sex %in% "female" & timing %in% 5,
+      6, value
+    ))
+  #' @description Test that initialize_fims() stops for a derived row with a number as its value, which the model would ignore, and names the parameter and the row.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(valued, data_two_sex)
+    ),
+    regexp = paste0(
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "(.|\n)*1\\s+derived\\s+row\\s+has\\s+a\\s+number\\s+as\\s+its\\s+value:",
+      "\\s+\"timing\\s+5,\\s+sex\\s+female\"(.|\n)*expected_mean"
+    )
   )
 })
 

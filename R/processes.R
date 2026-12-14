@@ -27,7 +27,10 @@
 #'    deviation per year shared by both sexes. The deviations are then rows
 #'    of their own (`deviation`), and each value of the target is its
 #'    `expected_mean` plus the deviation of its group, so the target's rows
-#'    are `derived`.
+#'    are `derived`. The model computes each derived value, so its `value`
+#'    is `NA`. [initialize_fims()] stops if a derived row has a number or
+#'    another estimation type. Set start values on the `expected_mean` and
+#'    `deviation` rows instead.
 #' 5. `estimation_type` of the per-year rows: "random_effects" (integrated,
 #'    the default with a random term) or "fixed_effects" (penalized).
 #' 6. `sd` and `rho` are lists with `value` and `estimation_type`.
@@ -374,7 +377,9 @@ process_template <- function(rows, target, axes) {
 #' Write a process whose deviations are shared across rows
 #'
 #' The target's rows become derived: each value is its expected_mean plus
-#' the deviation of its group (derive_parameters()). The deviations are 1
+#' the deviation of its group (derive_parameters()). The model computes each
+#' derived value, so its row's value is NA, and a number there would be
+#' ignored (check_derived_rows()). The deviations are 1
 #' row per group of the random term, such as 1 per year, with NA on the axes
 #' the group does not split, so a deviation covers every level of them. The
 #' deviations have mean 0, and log_sd (and logit_rho for an AR1) are the
@@ -393,7 +398,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
     distribution_type = "process", distribution = "Dnorm"
   )
   rows <- dplyr::mutate(rows,
-    value = block_mean, estimation_type = "derived",
+    value = NA_real_, estimation_type = "derived",
     map_group = NA_integer_, re_structure = NA_character_,
     distribution_type = NA_character_, distribution = NA_character_
   )

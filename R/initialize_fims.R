@@ -87,6 +87,10 @@ initialize_fims <- function(parameters, data) {
   if (length(axes) == 0) {
     check_parameter_ages(parameters, get_ages(data))
   }
+  # The tibble keeps the estimation types as given, where the parameter table
+  # reads NA as constant. A row edited from derived still holds NA, so this
+  # runs before the finite-value check of initialize_parameters().
+  check_derived_rows(parameters, axes)
   model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
   if (is.null(build)) {
@@ -95,9 +99,6 @@ initialize_fims <- function(parameters, data) {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
-  # The tibble keeps the estimation types as given, where the parameter table
-  # reads NA as constant.
-  check_derived_rows(parameters, axes)
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
   derived_parameters <- derived_parameter_specs(parameter_table, axes)

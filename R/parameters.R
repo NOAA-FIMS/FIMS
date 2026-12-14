@@ -306,10 +306,15 @@ map_levels <- function(is_estimated, map_group) {
 #' Refuse values that are not finite
 #'
 #' The model reads every value, estimated or constant, so 1 that is not
-#' finite would make the objective NaN.
+#' finite would make the objective NaN. A derived value is computed from its
+#' process's mean and deviation, so its row holds NA (add_process()).
 #' @noRd
 check_finite_values <- function(parameter_table) {
-  not_finite <- dplyr::filter(parameter_table, !is.finite(.data[["value"]]))
+  not_finite <- dplyr::filter(
+    parameter_table,
+    !is.finite(.data[["value"]]),
+    !.data[["estimation_type"]] %in% "derived"
+  )
   if (nrow(not_finite) > 0) {
     labels <- dplyr::if_else(
       is.na(not_finite[["fleet"]]),
@@ -325,7 +330,8 @@ check_finite_values <- function(parameter_table) {
       "i" = "Every value the model reads, estimated or constant, must be a
       finite number.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
-      !is.finite(value), label != \"weight_at_age\")}."
+      !is.finite(value), label != \"weight_at_age\",
+      !estimation_type %in% \"derived\")}."
     ))
   }
   invisible(parameter_table)
@@ -578,6 +584,8 @@ assemble_split_parameters <- function(parameters, splits) {
 #' was edited afterward. The model would replace its value, or, when no row
 #' is derived, leave the process's deviations with nothing that reads them.
 #' So the check starts from the deviation rows, not from the derived rows.
+#' A derived row holds NA, as the model computes its value. A number there
+#' would be ignored, so it stops too.
 #'
 #' @param parameters The parameter tibble, with the estimation types as
 #'   given.
@@ -604,14 +612,20 @@ check_derived_rows <- function(parameters, axes) {
         is.na(parameters[["target_label"]]),
     ]
     edited <- rows[!rows[["estimation_type"]] %in% "derived", ]
-    if (nrow(edited) == 0) {
+    valued <- rows[
+      rows[["estimation_type"]] %in% "derived" & !is.na(rows[["value"]]),
+    ]
+    if (nrow(edited) == 0 && nrow(valued) == 0) {
       next
     }
-    edited_rows <- vapply(seq_len(nrow(edited)), function(row) {
-      values <- unlist(lapply(edited[row, key_columns], as.character))
-      given <- values[!is.na(values)]
-      paste(names(given), given, collapse = ", ")
-    }, character(1))
+    # Each row by its year, age and levels, such as "timing 5, sex female".
+    row_names <- function(table) {
+      vapply(seq_len(nrow(table)), function(row) {
+        values <- unlist(lapply(table[row, key_columns], as.character))
+        given <- values[!is.na(values)]
+        paste(names(given), given, collapse = ", ")
+      }, character(1))
+    }
     # A transition's rows have its transition_name and no fleet.
     owner_name <- processes[["owner"]][process]
     owner_filter <- if (!is.na(rows[["fleet"]][1])) {
@@ -624,19 +638,33 @@ check_derived_rows <- function(parameters, axes) {
     name <- paste(c(module_name, stats::na.omit(owner_name), target),
       collapse = "."
     )
+    if (nrow(edited) > 0) {
+      cli::cli_abort(c(
+        "x" = "{.val {name}} has a random term shared across rows by axis
+        level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
+        {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
+        {.val {row_names(edited)}}.",
+        "i" = "{.fn add_process} sets these rows. Each value of a shared
+        random term is its mean plus a deviation, so a value edited
+        afterward would not keep its value. Constant values under a shared
+        random term are not implemented.",
+        "i" = "Count the rows by estimation type with
+        {.code dplyr::count(dplyr::filter(parameters, module_name ==
+        \"{module_name}\"{owner_filter}, label == \"{target}\"),
+        estimation_type)}."
+      ))
+    }
     cli::cli_abort(c(
       "x" = "{.val {name}} has a random term shared across rows by axis
-      level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
-      {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
-      {.val {edited_rows}}.",
-      "i" = "{.fn add_process} sets these rows. Each value of a shared
-      random term is its mean plus a deviation, so a value edited
-      afterward would not keep its value. Constant values under a shared
-      random term are not implemented.",
-      "i" = "Count the rows by estimation type with
-      {.code dplyr::count(dplyr::filter(parameters, module_name ==
-      \"{module_name}\"{owner_filter}, label == \"{target}\"),
-      estimation_type)}."
+      level or flow, and {nrow(valued)} derived row{?s} {?has/have} a
+      number as {?its/their} value: {.val {row_names(valued)}}.",
+      "i" = "Each derived value is its mean plus a deviation, computed in
+      the model, so {.fn add_process} writes {.val NA} as the value of a
+      derived row. A number there would be ignored. Set start values on the
+      {.val expected_mean} or {.val deviation} rows instead.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      == \"{module_name}\"{owner_filter}, label == \"{target}\",
+      !is.na(value))}."
     ))
   }
   invisible(TRUE)

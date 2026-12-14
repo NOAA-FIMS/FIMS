@@ -129,7 +129,7 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 
 ### The schedule
 
-`get_schedule()` prints the categories and the order of events in each year. It runs only the partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` also checks fecundity, recruitment levels and data fractions. It checks that every fleet has `log_Fmort` rows, and that the rows `add_process()` makes `derived` keep that estimation type. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
+`get_schedule()` prints the categories and the order of events in each year. It runs only the partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` also checks fecundity, recruitment levels and data fractions. It checks that every fleet has `log_Fmort` rows, and that the rows `add_process()` makes `derived` keep that estimation type and a `value` of `NA`. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
 
 ```{r two-sex-schedule}
 get_schedule(two_sex, data_two_sex)
@@ -324,7 +324,7 @@ add_process(
   dplyr::count(label, sex, area, estimation_type)
 ```
 
-The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year alone. Derived values are listed in `get_estimates()` but have no standard error yet.
+The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. So its `value` is `NA`, and the build stops if it is a number. Start values go on the `expected_mean` and `deviation` rows. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year alone. Derived values are listed in `get_estimates()`, with an `input` of `NA`, but have no standard error yet.
 
 ## What get_estimates() returns
 

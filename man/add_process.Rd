@@ -52,7 +52,10 @@ random term can group rows more coarsely than they are, such as 1
 deviation per year shared by both sexes. The deviations are then rows
 of their own (\code{deviation}), and each value of the target is its
 \code{expected_mean} plus the deviation of its group, so the target's rows
-are \code{derived}.
+are \code{derived}. The model computes each derived value, so its \code{value}
+is \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} stops if a derived row has a number or
+another estimation type. Set start values on the \code{expected_mean} and
+\code{deviation} rows instead.
 \item \code{estimation_type} of the per-year rows: "random_effects" (integrated,
 the default with a random term) or "fixed_effects" (penalized).
 \item \code{sd} and \code{rho} are lists with \code{value} and \code{estimation_type}.
