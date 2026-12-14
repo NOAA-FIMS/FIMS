@@ -560,6 +560,22 @@ test_that("`FIMSFrame()` returns correct error messages", {
     regexp = "units that FIMS does not\\s+use: \"Proportion\""
   )
 
+  # A notes column with a value for each row splits each age composition into
+  # compositions of 1 row, which do not sum to 1. The bullets of each
+  # composition are messages.
+  #' @description Test that `FIMSFrame()` names a data column it does not use that splits a composition of proportions, and says to remove it if it is not an axis.
+  expect_error(
+    suppressMessages(FIMSFrame(dplyr::mutate(
+      data_big,
+      notes = paste("row", dplyr::row_number())
+    ))),
+    regexp = paste0(
+      "found\\s+in\\s+your\\s+age_comp(.|\n)*differ\\s+in\\s+\"notes\"",
+      "(.|\n)*treats\\s+every\\s+data\\s+column\\s+it\\s+does\\s+not\\s+use\\s+",
+      "as\\s+an\\s+axis(.|\n)*not\\s+an\\s+axis,\\s+remove\\s+it\\s+from\\s+the\\s+data"
+    )
+  )
+
   #' @description Test that `FIMSFrame()` returns an error when an index of 0 is fit with dlnorm.
   expect_error(
     FIMSFrame(dplyr::mutate(

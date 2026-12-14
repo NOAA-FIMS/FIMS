@@ -786,9 +786,26 @@ methods::setValidity(
           validate_composition_data(.x)
         })
       if (sum(unlist(test)) > 0) {
-        cli::cli_abort(
-          "The above errors were found in your {present_type}."
+        # A column that is not an axis, such as notes with a value for each
+        # row, splits the composition of 1 fleet and year into parts that do
+        # not each sum to 1, so the columns that split it are named.
+        type_rows <- dplyr::filter(
+          object@data,
+          .data$type == present_type, .data$observed != -999
         )
+        fleet_year <- paste(type_rows[["fleet"]], type_rows[["timing"]])
+        split_columns <- Filter(function(column) {
+          any(tapply(type_rows[[column]], fleet_year, dplyr::n_distinct) > 1)
+        }, setdiff(composition_columns, c("fleet", "timing")))
+        cli::cli_abort(c(
+          "x" = "The above errors were found in your {present_type}.",
+          "i" = if (length(split_columns) > 0) {
+            "The rows of 1 fleet and year differ in {.val {split_columns}},
+            so they form more than 1 composition. FIMS treats every data
+            column it does not use as an axis, with 1 composition per level.
+            If 1 of these columns is not an axis, remove it from the data."
+          }
+        ))
       }
     }
     if (length(errors) > 0) {
