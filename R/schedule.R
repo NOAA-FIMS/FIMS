@@ -908,8 +908,11 @@ schedule_model_inputs <- function(build, parameter_table, data) {
 
 #' Fecundity at age by category, from the data
 #'
-#' 1 row per year, for the model years and the year after the last. With
-#' rows for the model years only, the last year is repeated.
+#' Each category needs 1 row for each model year and age, and can have 1 for
+#' each age in the year after the last. Without rows for that year, the last
+#' model year is repeated. Values are read by their timing and age, not by
+#' the order of the rows. So a repeated, missing or extra row stops the
+#' build.
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.
@@ -919,7 +922,8 @@ schedule_model_inputs <- function(build, parameter_table, data) {
 #' @noRd
 read_fecundity <- function(data, categories) {
   rows <- dplyr::filter(get_data(data), .data[["type"]] == "fecundity_at_age")
-  n_years <- get_n_years(data)
+  model_years <- get_start_year(data):get_end_year(data)
+  n_years <- length(model_years)
   ages <- get_ages(data)
   coverage <- row_coverage(rows, categories)
   lapply(seq_len(nrow(categories)), function(category) {
@@ -929,21 +933,52 @@ read_fecundity <- function(data, categories) {
     if (nrow(category_rows) == 0) {
       return(NULL)
     }
-    category_rows <- dplyr::arrange(
-      category_rows, .data[["timing"]], match(.data[["age"]], ages)
-    )
-    values <- category_rows[["observed"]]
-    if (!length(values) %in% (c(n_years, n_years + 1) * length(ages)) ||
-      !setequal(category_rows[["age"]], ages)) {
+    years <- model_years
+    if (any(category_rows[["timing"]] %in% (max(model_years) + 1))) {
+      years <- c(model_years, max(model_years) + 1)
+    }
+    # The timing and age of each value the model reads, by year then age.
+    timings <- rep(years, each = length(ages))
+    keys <- paste(timings, rep(ages, times = length(years)))
+    row_keys <- paste(category_rows[["timing"]], category_rows[["age"]])
+    repeated <- category_rows[["timing"]][duplicated(row_keys)]
+    missing <- timings[!keys %in% row_keys]
+    extra <- category_rows[["timing"]][!row_keys %in% keys]
+    if (length(c(repeated, missing, extra)) > 0) {
+      # Years as ranges, such as "2-29, 31", and NA for rows with no timing.
+      in_years <- function(timing) {
+        given <- sort(unique(stats::na.omit(timing)))
+        paste(
+          c(if (length(given) > 0) year_ranges(given), if (anyNA(timing)) "NA"),
+          collapse = ", "
+        )
+      }
+      label <- category_labels(categories)[category]
+      count_columns <- paste(c(names(categories), "timing"), collapse = ", ")
       cli::cli_abort(c(
-        "x" = "Fecundity at age for {.val {category_labels(categories)[category]}}
-        has {.val {length(values)}} values.",
-        "i" = "Give 1 value for each of the {.val {length(ages)}} ages in each
-        model year, and in the year after the last if it differs.",
-        "i" = "Count the rows with {.code dplyr::count(get_data(data), type,
-        timing)}."
+        "x" = if (length(repeated) > 0) {
+          "Fecundity at age for {.val {label}} has more than 1 row for an age
+          in {cli::qty(length(unique(repeated)))}year{?s}
+          {in_years(repeated)}."
+        },
+        "x" = if (length(missing) > 0) {
+          "Fecundity at age for {.val {label}} has no row for some ages in
+          {cli::qty(length(unique(missing)))}year{?s} {in_years(missing)}."
+        },
+        "x" = if (length(extra) > 0) {
+          "Fecundity at age for {.val {label}} has rows for a timing or age the
+          model does not have, in {cli::qty(length(unique(extra)))}year{?s}
+          {in_years(extra)}."
+        },
+        "i" = "Give 1 row for each of the {.val {length(ages)}} ages in each
+        model year ({year_ranges(model_years)}), and in the year after the
+        last ({max(model_years) + 1}) if it differs.",
+        "i" = "Count the rows with
+        {.code dplyr::count(dplyr::filter(get_data(data), type ==
+        \"fecundity_at_age\"), {count_columns})}."
       ))
     }
+    values <- category_rows[["observed"]][match(keys, row_keys)]
     fecundity <- matrix(values, ncol = length(ages), byrow = TRUE)
     if (nrow(fecundity) == n_years) {
       fecundity <- rbind(fecundity, fecundity[n_years, ])

@@ -115,34 +115,34 @@ draw <- function() {
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
 
   # 2. Build
-  band(55.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
+  band(54.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
-    3, 33, 68.5, 79.5, "Checks",
-    "Axes are declared columns. No repeated rows or data set names. Values sized by age. Recruit shares sum to 1. F follows the catch rows.",
+    3, 33, 66.5, 79.5, "Checks",
+    "Axes are declared columns. No repeated rows or data set names. Values sized by age and year. Recruit shares sum to 1. F follows the catch rows.",
     bands[["build"]]
   )
   box(
-    35, 65, 68.5, 79.5, "Keys to categories",
+    35, 65, 66.5, 79.5, "Keys to categories",
     "Each row maps to rows of the category table. NA means shared (parameters) or summed (data).",
     bands[["build"]]
   )
   box(
-    67, 97, 68.5, 79.5, "Transitions",
+    67, 97, 66.5, 79.5, "Transitions",
     "Each transition is its allowed (from, to) flows and the share that moves. P[to, from] is the documented view.",
     bands[["build"]]
   )
   box(
-    3, 48, 57, 66.5, "Schedule",
+    3, 48, 55.5, 65, "Schedule",
     "Events sorted by fraction of the year, ties by a fixed phase order. 2 transitions cannot share a category. Kinds: rates, change, observe. get_schedule() prints it.",
     bands[["build"]]
   )
   box(
-    52, 97, 57, 66.5, "Check pass",
+    52, 97, 55.5, 65, "Check pass",
     "Each event's inputs come from a module or an earlier event. Each data set has an event to read in every year. Stops and lists what is missing.",
     bands[["build"]]
   )
-  arrow_h(48.2, 51.8, 61.75)
-  arrow_v(50, 55.4, 52.6, "built schedule, flows, category table")
+  arrow_h(48.2, 51.8, 60.25)
+  arrow_v(50, 54.4, 52.6, "built schedule, flows, category table")
 
   # 3. Run
   band(18.5, 52.5, "3  Run, every evaluation, on the RTMB tape", bands[["run"]])
