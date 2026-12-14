@@ -715,6 +715,9 @@ get_schedule <- function(x, data = NULL) {
     if (!methods::is(data, "FIMSFrame")) {
       data <- FIMSFrame(data)
     }
+    # Before the build, whose F checks read the estimation types, as in
+    # initialize_fims().
+    check_estimation_types(x)
     schedule_build(dplyr::ungroup(x), data)
   } else if (utils::hasName(x, "model_data") &&
     utils::hasName(x[["model_data"]], "schedule")) {
