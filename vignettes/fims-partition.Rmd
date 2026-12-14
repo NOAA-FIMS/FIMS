@@ -129,7 +129,7 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 
 ### The schedule
 
-`get_schedule()` prints the categories and the order of events in each year. It runs the partition and schedule checks of `initialize_fims()`, so it is a quick way to see whether the rows and data are complete. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
+`get_schedule()` prints the categories and the order of events in each year. It runs only the partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` also checks fecundity, recruitment levels and data fractions, so a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
 
 ```{r two-sex-schedule}
 get_schedule(two_sex, data_two_sex)
@@ -360,6 +360,7 @@ estimates |>
 * 2 transitions on the same category, such as changing sex and moving between areas. The build refuses them, as the result depends on which runs first.
 * Recruitment parameters by category, and more than 1 population.
 * An estimated ratio of F between levels, such as `log_Fmort ~ factor(year) + sex`, which needs linear predictors (#1943).
+* Priors on transition parameters. `add_priors()` refuses them.
 
 To go back to the catch-at-age model:
 
