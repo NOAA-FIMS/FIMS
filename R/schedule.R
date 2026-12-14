@@ -40,11 +40,19 @@ read_schedule_inputs <- function(parameters, years) {
   is_input <- parameters[["label"]] %in% names(schedule_inputs) &
     parameters[["module_name"]] %in% schedule_inputs[parameters[["label"]]]
   inputs <- parameters[is_input, ]
-  if (any(inputs[["estimation_type"]] %in% c("fixed_effects", "random_effects"))) {
+  # A row with no estimation_type is constant (initialize_parameters()). A
+  # derived row would be read as a fixed value too.
+  not_constant <- inputs[!inputs[["estimation_type"]] %in% c("constant", NA), ]
+  if (nrow(not_constant) > 0) {
     cli::cli_abort(c(
-      "x" = "{.val {unique(inputs[['label']])}} {?is/are} estimated.",
+      "x" = "{.val {unique(not_constant[['label']])}} {?is/are} not constant:
+      {.var estimation_type}
+      {.val {unique(not_constant[['estimation_type']])}}.",
       "i" = "Schedule inputs place events in the year when the model is
-      built, so they are constant."
+      built, so they are constant.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, label ==
+      \"{not_constant[['label']][1]}\", !estimation_type %in%
+      c(\"constant\", NA))}."
     ))
   }
   axes_used <- setdiff(names(inputs), partition_reserved_names)

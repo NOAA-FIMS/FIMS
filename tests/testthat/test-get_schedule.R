@@ -199,7 +199,23 @@ test_that("get_schedule() returns correct error messages", {
       ),
       data_4_model
     ),
-    regexp = "is estimated"
+    regexp = "is\\s+not\\s+constant"
+  )
+  #' @description Test that get_schedule() refuses a derived schedule input, which the build would read as a fixed value, and names the input and its estimation type.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        default_parameters,
+        schedule_input("Population", "spawning_fraction", 0.5),
+        schedule_input("Recruitment", "recruitment_lag", 1) |>
+          dplyr::mutate(estimation_type = "derived")
+      ),
+      data_4_model
+    ),
+    regexp = paste0(
+      "\"recruitment_lag\"\\s+is\\s+not\\s+constant:\\s+`estimation_type`\\s+",
+      "\"derived\""
+    )
   )
   #' @description Test that get_schedule() refuses a spawning fraction for some years only.
   expect_error(

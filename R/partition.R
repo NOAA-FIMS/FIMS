@@ -329,9 +329,14 @@ add_recruitment_split <- function(parameters, ...) {
 initialize_partition <- function(parameters, data) {
   categories <- category_table(parameters)
   axes <- names(categories)
-  parameters <- dplyr::filter(
-    parameters, !.data[["module_name"]] %in% "Partition"
-  )
+  # Partition rows name the categories, and the model reads no value from
+  # them, so another estimation type than constant would do nothing. A row
+  # with no estimation_type is constant (initialize_parameters()).
+  is_partition <- parameters[["module_name"]] %in% "Partition"
+  not_constant <- parameters[
+    is_partition & !parameters[["estimation_type"]] %in% c("constant", NA),
+  ]
+  parameters <- dplyr::filter(parameters, !is_partition)
   data_rows <- get_data(data)
   catch_fleets <- unique(
     data_rows[["fleet"]][data_rows[["type"]] %in% "catch"]
@@ -339,6 +344,14 @@ initialize_partition <- function(parameters, data) {
   # With no axes, the model has 1 category and the existing checks of the
   # parameter tibble cover it.
   problems <- c(
+    if (nrow(not_constant) > 0) {
+      cli::format_inline(
+        "{.val Partition} rows of {.val {category_labels(not_constant[axes])}}
+        have the {.var estimation_type}
+        {.val {unique(not_constant[['estimation_type']])}}. They name the
+        categories, so they are constant."
+      )
+    },
     if (length(axes) > 0) {
       check_parameter_axes(
         parameters, categories, get_ages(data), catch_fleets

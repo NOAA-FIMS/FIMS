@@ -458,6 +458,18 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(two_sex, data_4_model),
     regexp = "no \"sex\" column"
   )
+  derived_male <- two_sex |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      module_name == "Partition" & sex %in% "male", "derived", estimation_type
+    ))
+  #' @description Test that initialize_partition() stops for a Partition row that is not constant, as the row names a category and the model reads no value from it, and names the category.
+  expect_error(
+    object = FIMS:::initialize_partition(derived_male, data_two_sex),
+    regexp = paste0(
+      "\"Partition\"\\s+rows\\s+of\\s+\"male\"\\s+have\\s+the\\s+",
+      "`estimation_type`\\s+\"derived\""
+    )
+  )
   data_unknown_level <- data_with_axis() |>
     dplyr::mutate(sex = dplyr::if_else(type == "index", "unknown", sex))
   #' @description Test that initialize_partition() stops for a data level that is not in the partition.
