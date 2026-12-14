@@ -1244,6 +1244,35 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
   )
 })
 
+test_that("`initialize_fims()` errors for more than 1 catch row a year with no partition", {
+  # fleet1 has its total catch in every year and, in year 5, 1 more row for
+  # the source "A". setup_default_parameters() writes 1 log_Fmort row in year
+  # 5, for "A", so the fleet still has 1 log_Fmort row a year.
+  with_source <- dplyr::mutate(data_big, source = NA_character_)
+  source_a <- with_source |>
+    dplyr::filter(type == "catch", fleet == "fleet1", timing == 5) |>
+    dplyr::mutate(source = "A", observed = 0.6 * observed)
+  frame <- FIMSFrame(dplyr::bind_rows(with_source, source_a))
+  parameters <- setup_default_parameters(frame)
+  total_and_a <- paste0(
+    "Fleet\\s+\"fleet1\"\\s+has\\s+more\\s+than\\s+1\\s+catch\\s+row\\s+in\\s+",
+    "year\\s+5\\.(.|\n)*differ\\s+in\\s+\"source\""
+  )
+  #' @description Test that the catch-at-age model stops for a year with a total catch and 1 catch row by a data column, and names the fleet, the year and the column.
+  expect_error(
+    object = initialize_fims(parameters, frame),
+    regexp = total_and_a
+  )
+  #' @description Test that the schedule core with no axes stops for a year with a total catch and 1 catch row by a data column, as the catch-at-age model does.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      suppressWarnings(initialize_fims(parameters, frame))
+    ),
+    regexp = total_and_a
+  )
+})
+
 test_that("`initialize_fims()` errors for a fleet with no log_Fmort rows", {
   no_survey_f <- dplyr::filter(
     default_parameters,
