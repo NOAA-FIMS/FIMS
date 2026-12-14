@@ -129,7 +129,7 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 
 ### The schedule
 
-`get_schedule()` prints the categories and the order of events in each year. It runs only the partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` also checks fecundity, recruitment levels and data fractions. It checks that every fleet has `log_Fmort` rows, and that the rows `add_process()` makes `derived` keep that estimation type and a `value` of `NA`. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
+`get_schedule()` prints the categories and the order of events in each year. It runs only the estimation type, partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` runs more checks, such as those of fecundity and of recruitment levels, and that the data of a fleet with no axis levels are read at 1 fraction of the year. It also checks that every fleet has `log_Fmort` rows, that a model with no partition has 1 catch row per fleet and year, and that the rows `add_process()` makes `derived` keep that estimation type and a `value` of `NA`. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
 
 ```{r two-sex-schedule}
 get_schedule(two_sex, data_two_sex)
