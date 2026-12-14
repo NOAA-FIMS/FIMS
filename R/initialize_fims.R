@@ -64,6 +64,7 @@ initialize_fims <- function(parameters, data) {
     axes <- build[["axes"]]
   } else {
     check_catch_at_age_inputs(parameters, data)
+    check_missing_catch(parameters, data)
     # The default Fmort_multiplier of 1 is F at its full value, as the
     # catch-at-age model has it.
     parameters <- dplyr::filter(
@@ -234,6 +235,51 @@ check_catch_at_age_inputs <- function(parameters, data) {
     ))
   }
   invisible(TRUE)
+}
+
+#' Stop when F is estimated for a fleet whose catch is -999 in every year
+#'
+#' The catch-at-age model fishes every fleet at its F in every year. With
+#' every catch -999, no catch data inform an estimated F, and a survey given
+#' catch rows of -999 would be fished as a fishery. A constant F,
+#' as in a model with no data that samples from the priors, is the user's
+#' choice. The schedule core stops for such a fleet whatever its F, as it
+#' fishes no category (check_fishing_rows()).
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_missing_catch <- function(parameters, data) {
+  estimated_fleets <- parameters |>
+    dplyr::filter(
+      .data[["label"]] %in% "log_Fmort",
+      !.data[["estimation_type"]] %in% c("constant", NA)
+    ) |>
+    dplyr::pull("fleet")
+  missing_catch <- get_data(data) |>
+    dplyr::filter(.data[["type"]] == "catch") |>
+    dplyr::summarize(
+      is_missing = all(.data[["observed"]] == -999),
+      .by = "fleet"
+    ) |>
+    dplyr::filter(
+      .data[["is_missing"]], .data[["fleet"]] %in% estimated_fleets
+    ) |>
+    dplyr::pull("fleet")
+  if (length(missing_catch) == 0) {
+    return(invisible(TRUE))
+  }
+  # The hints are those of the schedule core (check_fishing_rows()).
+  cli::cli_abort(c(
+    "x" = "Every catch value of {cli::qty(length(missing_catch))}fleet{?s}
+    {.val {missing_catch}} is -999, and {?its/their} {.val log_Fmort} is
+    estimated with no catch data to inform it.",
+    "i" = "For a fishery, give known catch, or 0, in at least 1 year. If the
+    fleet does not fish, such as a survey, remove its catch rows and rerun
+    {.fn setup_default_parameters}.",
+    "i" = "Count the missing catch values of each fleet with
+    {.code dplyr::count(dplyr::filter(get_data(data), type == \"catch\"),
+    fleet, observed == -999)}."
+  ))
 }
 
 #' Hold a process's own parameters constant when no process uses them

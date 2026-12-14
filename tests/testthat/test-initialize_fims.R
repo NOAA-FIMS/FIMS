@@ -1308,6 +1308,54 @@ test_that("`initialize_fims()` errors for a fleet with no log_Fmort rows", {
   )
 })
 
+test_that("`initialize_fims()` errors for an estimated F with catch of -999 in every year", {
+  # survey1 has catch rows, all -999, beside its index and age composition.
+  # setup_default_parameters() estimates log_Fmort for a fleet with catch.
+  survey_catch_rows <- data_big |>
+    dplyr::filter(type == "catch", fleet == "fleet1") |>
+    dplyr::mutate(fleet = "survey1", observed = -999)
+  survey_catch_data <- FIMSFrame(dplyr::bind_rows(data_big, survey_catch_rows))
+  survey_catch <- setup_default_parameters(survey_catch_data)
+  #' @description Test that the catch-at-age model stops for a survey whose catch is -999 in every year and whose log_Fmort is estimated, which would fish the survey with no catch data, and gives the hints of the schedule core.
+  expect_error(
+    object = initialize_fims(survey_catch, survey_catch_data),
+    regexp = paste0(
+      "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999",
+      "(.|\n)*give\\s+known\\s+catch,\\s+or\\s+0,\\s+in\\s+at\\s+least\\s+1\\s+",
+      "year(.|\n)*If\\s+the\\s+fleet\\s+does\\s+not\\s+fish,\\s+such\\s+as\\s+",
+      "a\\s+survey,\\s+remove\\s+its\\s+catch\\s+rows\\s+and\\s+rerun\\s+",
+      "`setup_default_parameters\\(\\)`"
+    )
+  )
+  # A constant F needs no catch data, as in a model with no data that
+  # samples from the priors.
+  constant_survey_f <- dplyr::mutate(
+    survey_catch,
+    estimation_type = dplyr::if_else(
+      label %in% "log_Fmort" & fleet %in% "survey1",
+      "constant", estimation_type
+    )
+  )
+  #' @description Test that the catch-at-age model builds a fleet whose catch is -999 in every year when its log_Fmort is constant.
+  expect_no_error(
+    object = initialize_fims(constant_survey_f, survey_catch_data)
+  )
+  # fleet1 has catch of -999 in years 3 to 5 only.
+  some_missing_data <- dplyr::mutate(
+    data_big,
+    observed = dplyr::if_else(
+      type == "catch" & fleet == "fleet1" & timing %in% 3:5, -999, observed
+    )
+  ) |>
+    FIMSFrame()
+  #' @description Test that the catch-at-age model builds a fleet with an estimated log_Fmort whose catch is -999 in some years only.
+  expect_no_error(
+    object = initialize_fims(
+      setup_default_parameters(some_missing_data), some_missing_data
+    )
+  )
+})
+
 test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedule core has no axis for", {
   withr::local_options(fims.core = "schedule")
   source_data <- data_big |>
