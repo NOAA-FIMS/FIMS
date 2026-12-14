@@ -338,19 +338,26 @@ test_that("every density has a tape that matches plain R", {
       hyperparameters = list(log_sd = log(0.5), logit_rho = log(3))
     )
   )
+  # Steps are NULL when the values are 1 step apart (process_steps()). When
+  # a constant year is left out, the step across it is 2. An AR1 process
+  # then uses rho^2 and the conditional sd across 2 steps, and a random walk
+  # uses sd * sqrt(2). Steps are constants, so they are not taped.
+  step_cases <- list("steps of 1" = NULL, "a step of 2" = c(1, 2, 1, 1))
   for (density_name in names(FIMS:::density_functions)) {
     lpdf <- FIMS:::density_functions[[density_name]][["lpdf"]]
     input_type <- if (density_name %in% data_families) "data" else "process"
     inputs <- test_inputs[[input_type]]
+    has_steps <- isTRUE(FIMS:::density_functions[[density_name]][["steps"]])
     # model_likelihood() passes the values and expected values by position,
     # then the density's own parameters by name. process_densities() passes
-    # only log_sd and logit_rho to a process. `osa_observed` is not a
-    # parameter of the density: it defaults to the non-missing observations,
-    # and model_likelihood() passes them marked for OSA residuals.
+    # only log_sd and logit_rho to a process, and steps to an entry with
+    # `steps`. `osa_observed` is not a parameter of the density: it defaults
+    # to the non-missing observations, and model_likelihood() passes them
+    # marked for OSA residuals.
     hyperparameter_names <- setdiff(
-      names(formals(lpdf))[-(1:2)], "osa_observed"
+      names(formals(lpdf))[-(1:2)], c("osa_observed", if (has_steps) "steps")
     )
-    #' @description Test that every parameter of each density has a test value here, and that a process density takes only the log_sd and logit_rho that process_densities() passes.
+    #' @description Test that every parameter of each density has a test value here, and that a process density takes only the log_sd and logit_rho that process_densities() passes, and steps when its entry has them.
     expect_equal(
       object = setdiff(
         hyperparameter_names, names(inputs[["hyperparameters"]])
@@ -360,14 +367,18 @@ test_that("every density has a tape that matches plain R", {
     )
     hyperparameters <- inputs[["hyperparameters"]][hyperparameter_names]
     # A prior or process scores parameters, so its values are on the tape.
-    evaluate <- function(taped) {
-      do.call(lpdf, c(unname(taped[1:2]), taped[-(1:2)]))
+    density_step_cases <- if (has_steps) step_cases else step_cases[1]
+    for (step_case in names(density_step_cases)) {
+      steps <- if (has_steps) list(steps = step_cases[[step_case]])
+      evaluate <- function(taped) {
+        do.call(lpdf, c(unname(taped[1:2]), taped[-(1:2)], steps))
+      }
+      expect_tape_matches_r(
+        evaluate,
+        c(inputs[c("observed", "expected")], hyperparameters),
+        if (has_steps) paste(density_name, "with", step_case) else density_name
+      )
     }
-    expect_tape_matches_r(
-      evaluate,
-      c(inputs[c("observed", "expected")], hyperparameters),
-      density_name
-    )
     if (input_type == "process") {
       next
     }
