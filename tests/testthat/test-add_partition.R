@@ -227,6 +227,68 @@ test_that("add_process() shares random effects across levels", {
   )
 })
 
+test_that("add_process() shares year deviations across pooled and by-area log_Fmort", {
+  withr::local_options(fims.core = "schedule")
+  # fleet1's catch is summed over areas through year 10 and given by area
+  # from year 11, so its log_Fmort rows are pooled, then by area.
+  area_data <- data_with_axis(
+    axis = "area", fecundity = list(west = 1, east = 1)
+  )
+  catch_by_area <- area_data |>
+    dplyr::filter(type == "catch", timing > 10) |>
+    dplyr::select(-area) |>
+    tidyr::crossing(area = c("west", "east")) |>
+    dplyr::mutate(observed = observed / 2)
+  area_frame <- FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(area_data, !(type == "catch" & timing > 10)),
+    catch_by_area
+  ))
+  shared_f <- setup_default_parameters(area_frame) |>
+    uniform_partition(axis = "area", levels = c("west", "east")) |>
+    add_process(
+      log_Fmort ~ 1 + (1 | year),
+      module_name = "Fleet", fleet = "fleet1"
+    )
+  #' @description Test that initialize_fims() builds a process with 1 mean and 1 deviation per year on log_Fmort rows that are pooled over areas in some years and by area in others.
+  expect_no_error(object = input <- initialize_fims(shared_f, area_frame))
+  name <- "Fleet.fleet1.log_Fmort"
+  #' @description Test that the pooled and by-area log_Fmort rows share 1 estimated mean.
+  expect_equal(
+    object = nlevels(input[["map"]][[paste0(name, "_expected_mean")]]),
+    expected = 1
+  )
+  values <- input[["parameters"]]
+  deviations <- seq(-0.3, 0.3, length.out = n_years)
+  values[[paste0(name, "_deviation")]][] <- deviations
+  values[[paste0(name, "_expected_mean")]][] <- -2
+  values[[paste0(name, "_log_sd")]][] <- log(0.5)
+  model <- FIMS:::model_predictions(values, input[["model_data"]])
+  log_fmort_rows <- dplyr::filter(
+    input[["parameter_table"]],
+    name == .env[["name"]]
+  )
+  #' @description Test that each log_Fmort value, pooled or by area, is the mean plus the deviation of its year, so both areas share the year effect.
+  expect_equal(
+    object = as.vector(model[["parameters"]][[name]]),
+    expected = -2 + deviations[log_fmort_rows[["timing"]]],
+    tolerance = 1e-12
+  )
+  likelihood <- FIMS:::model_likelihood(
+    model[["parameters"]], input[["model_data"]], model
+  )
+  density_labels <- vapply(
+    input[["model_data"]][["densities"]], `[[`, character(1), "nll_label"
+  )
+  #' @description Test that the process scores each year's deviation once, as a normal with mean 0 and sd 0.5, computed by hand.
+  expect_equal(
+    object = likelihood[["nll_components"]][
+      density_labels == paste0(name, "_deviation")
+    ],
+    expected = -sum(stats::dnorm(deviations, 0, 0.5, log = TRUE)),
+    tolerance = 1e-12
+  )
+})
+
 ## Edge handling ----
 test_that("initialize_partition() takes data whose axis column is all NA", {
   #' @description Test that initialize_partition() accepts data whose axis column is all NA, so every observation sums over the axis.

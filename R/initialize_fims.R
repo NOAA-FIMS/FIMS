@@ -653,8 +653,10 @@ check_parameter_years <- function(parameters, years, axes = character(0)) {
       target %in% c("log_devs", "log_r")
     # 1 value, with or without a timing, is the same in every year. With
     # axes, log_Fmort rows of 1 set of levels cover only the years with catch
-    # by those levels (check_fishing_rows()).
-    is_fmort_by_level <- length(axes) > 0 && rows[["label"]][1] == "log_Fmort"
+    # by those levels (check_fishing_rows()). So do the rows of a process on
+    # them, which are matched to the log_Fmort rows when the process is read
+    # (check_density_parameter_rows(), derived_parameter_specs()).
+    is_fmort_by_level <- length(axes) > 0 && target == "log_Fmort"
     if (is_fmort_by_level || (!is_deviation_value &&
       (all(is.na(rows[["timing"]])) || nrow(rows) == 1))) {
       next
