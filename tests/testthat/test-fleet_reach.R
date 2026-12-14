@@ -378,8 +378,25 @@ test_that("fleet_reach() returns correct error messages", {
     object = get_schedule(missing_catch, missing_catch_data),
     regexp = paste0(
       "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"fleet2\"\\s+is\\s+-999",
-      "(.|\n)*Give\\s+known\\s+catch,\\s+or\\s+0,\\s+in\\s+at\\s+least\\s+1\\s+",
+      "(.|\n)*give\\s+known\\s+catch,\\s+or\\s+0,\\s+in\\s+at\\s+least\\s+1\\s+",
       "year"
+    )
+  )
+  # survey1 has catch rows, all -999, beside its index and compositions.
+  survey_catch_rows <- two_sex_data |>
+    dplyr::filter(type == "catch", fleet == "fleet1") |>
+    dplyr::mutate(fleet = "survey1", observed = -999)
+  survey_catch_data <- FIMSFrame(
+    dplyr::bind_rows(two_sex_data, survey_catch_rows)
+  )
+  survey_catch <- uniform_partition(setup_default_parameters(survey_catch_data))
+  #' @description Test that the schedule core stops for a survey whose catch is -999 in every year and says to remove the catch rows of a fleet that does not fish, not to give it catch.
+  expect_error(
+    object = get_schedule(survey_catch, survey_catch_data),
+    regexp = paste0(
+      "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999",
+      "(.|\n)*If\\s+the\\s+fleet\\s+does\\s+not\\s+fish,\\s+such\\s+as\\s+a\\s+",
+      "survey,\\s+remove\\s+its\\s+catch\\s+rows"
     )
   )
 

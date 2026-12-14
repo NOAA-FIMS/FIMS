@@ -276,7 +276,9 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       {.val {missing_catch}} is -999, so the schedule core fishes no category
       for {?it/them}.",
       "i" = "A fleet fishes the categories its catch rows cover with a value
-      other than -999. Give known catch, or 0, in at least 1 year.",
+      other than -999. For a fishery, give known catch, or 0, in at least 1
+      year. If the fleet does not fish, such as a survey, remove its catch
+      rows.",
       "i" = "Count the missing catch values of each fleet with
       {.code dplyr::count(dplyr::filter(get_data(data), type == \"catch\"),
       fleet, observed == -999)}."
