@@ -116,8 +116,9 @@ run_modified_pars_fims <- function(
 #' The new end year is the end year of `data`, from [get_end_year()], minus
 #' `years_to_remove`. All data after the new end year, including catch, are
 #' removed. Weight at age for the year after the new end year is kept, because
-#' biomass is also calculated at the start of that year. A data stream that
-#' started after the new end year is removed.
+#' biomass is also calculated at the start of that year. Fecundity at age for
+#' that year is kept the same way. A data stream that started after the new
+#' end year is removed.
 #'
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
@@ -158,12 +159,13 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     last_year <- FIMS::get_end_year(data) - years_to_remove
     # Rows without a timing, e.g., length_bin rows, apply to every year.
     # Biomass is also calculated at the start of the year after the last year,
-    # which needs the weight at age in that year.
+    # which needs the weight at age in that year. Fecundity at age can have
+    # rows for that year too, so it is kept the same way.
     data_mod <- data_to_use |>
       dplyr::filter(
         is.na(.data[["timing"]]) |
           .data[["timing"]] <= last_year |
-          (.data[["type"]] == "weight_at_age" &
+          (.data[["type"]] %in% c("weight_at_age", "fecundity_at_age") &
             .data[["timing"]] == last_year + 1)
       )
     # A data type of a fleet with only -999 rows left, e.g., age compositions

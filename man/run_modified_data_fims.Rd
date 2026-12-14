@@ -25,8 +25,9 @@ This function is called by run_fims_retrospective()
 The new end year is the end year of \code{data}, from \code{\link[=get_end_year]{get_end_year()}}, minus
 \code{years_to_remove}. All data after the new end year, including catch, are
 removed. Weight at age for the year after the new end year is kept, because
-biomass is also calculated at the start of that year. A data stream that
-started after the new end year is removed.
+biomass is also calculated at the start of that year. Fecundity at age for
+that year is kept the same way. A data stream that started after the new
+end year is removed.
 }
 \examples{
 \dontrun{
