@@ -63,10 +63,49 @@ age_specific_selectivity <- function(age, logit_sel_at_age) {
   inv_logit(0, 1, logit_sel_at_age)
 }
 
-# Module types, by the `module_type` in the parameter tibble. To add a type,
-# write its function above and add 1 line here.
-selectivity_functions <- list(
-  Logistic = logistic_selectivity,
-  DoubleLogistic = double_logistic_selectivity,
-  AgeSpecific = age_specific_selectivity
+# Forms, by the `module_type` in the parameter tibble: each form's function
+# and its default parameter rows. To add a form, write its function above and
+# add 1 entry here.
+selectivity_forms <- list(
+  Logistic = fims_form(
+    evaluate = logistic_selectivity,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c("inflection_point", "slope"),
+        value = c(2, 1),
+        estimation_type = "fixed_effects"
+      )
+    }
+  ),
+  DoubleLogistic = fims_form(
+    evaluate = double_logistic_selectivity,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c(
+          "inflection_point_asc", "slope_asc", "inflection_point_desc",
+          "slope_desc"
+        ),
+        # TODO: Determine if inflection_point_desc should really be 4?
+        value = c(2, 1, 4, 1),
+        estimation_type = "fixed_effects"
+      )
+    }
+  ),
+  # The logit of a logistic curve with inflection point 2 and slope 1, so
+  # selectivity at ages 10 and older is effectively 1. Following recommended
+  # practice for age-specific selectivity, the oldest age is constant.
+  AgeSpecific = fims_form(
+    evaluate = age_specific_selectivity,
+    parameters = function(data) {
+      ages <- get_ages(data)
+      tibble::tibble(
+        label = "logit_sel_at_age",
+        age = ages,
+        # Written directly, because plogis() rounds to 1 above age 38, which
+        # qlogis() turns into Inf.
+        value = ages - 2,
+        estimation_type = c(rep("fixed_effects", length(ages) - 1), "constant")
+      )
+    }
+  )
 )

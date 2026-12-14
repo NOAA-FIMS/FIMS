@@ -20,6 +20,9 @@ test_that("`setup_default_Maturity()` works with correct inputs", {
   expect_true(all(result[["module_name"]] == "Maturity"))
   expect_true(all(result[["module_type"]] == "Logistic"))
   expect_true(all(result[["estimation_type"]] == "constant"))
+  #' @description Test that default logistic maturity has its labels and starting values.
+  expect_equal(result[["label"]], c("inflection_point", "slope"))
+  expect_equal(result[["value"]], c(2, 1))
 
   clear()
 })

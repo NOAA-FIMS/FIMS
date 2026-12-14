@@ -84,7 +84,7 @@ test_that("the default model's tape matches plain R", {
 })
 
 test_that("each selectivity type's tape matches plain R", {
-  for (selectivity_type in names(FIMS:::selectivity_functions)) {
+  for (selectivity_type in names(FIMS:::selectivity_forms)) {
     selectivity <- purrr::map(
       get_fleets(data_4_model),
       \(fleet) setup_default_Selectivity(data_4_model, fleet, selectivity_type)
@@ -99,7 +99,7 @@ test_that("each selectivity type's tape matches plain R", {
 })
 
 test_that("each maturity type's tape matches plain R", {
-  for (maturity_type in names(FIMS:::maturity_functions)) {
+  for (maturity_type in names(FIMS:::maturity_forms)) {
     maturity <- setup_default_Maturity(data_4_model, maturity_type) |>
       dplyr::mutate(estimation_type = "fixed_effects")
     #' @description Test that the tape with each maturity type, its parameters estimated, matches plain R near its starting values.

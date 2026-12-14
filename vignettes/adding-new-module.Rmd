@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 
 # Overview
 
-The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 line to a lookup table.
+The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 entry to a lookup table.
 
 This guide is for anyone adding a selectivity, maturity, recruitment or growth type, a density (for data, priors or processes), or a model type.
 
@@ -28,10 +28,11 @@ This guide is for anyone adding a selectivity, maturity, recruitment or growth t
 |---|---|
 | `R/model.R` | `fims_model()`: the objective RTMB tapes. It calls the model's predictions, then the likelihood of priors, processes and data, then the report. |
 | `R/catch_at_age.R` | `catch_at_age()`: biology, population dynamics and fleet predictions. |
-| `R/selectivity.R`, `R/maturity.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. |
+| `R/selectivity.R`, `R/maturity.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. The selectivity and maturity tables hold forms: each form's function and its default parameter rows. |
+| `R/forms.R` | `fims_form()`, which makes each entry of the selectivity and maturity tables and checks its function. |
 | `R/age_to_length_conversion.R`, `R/compositions.R` | The age-to-length key and the expected compositions. These have no lookup table. |
 | `R/modules.R` | `call_module()` and `evaluate_by_year()`, which call a module by its `module_type`. |
-| `R/setup_default_parameters.R` | `setup_default_<ModuleType>()`: the default parameter rows for each module type. |
+| `R/setup_default_parameters.R` | `setup_default_<ModuleType>()`: the default parameter rows for each module type. Selectivity and maturity read theirs from their forms. |
 
 # Reading parameters and data
 
@@ -86,23 +87,34 @@ The function works on ordinary numbers, so it can be checked at the console:
 FIMS:::logistic_selectivity(age = 1:12, inflection_point = 4, slope = 1)
 ```
 
-## Step 2: add it to the lookup table
+## Step 2: add it to the table, with its default rows
 
-At the bottom of the same file, add 1 line to the family's table. The name is the `module_type` in the parameter tibble.
+At the bottom of the same file, add 1 entry to the family's table of forms. The name is the `module_type` in the parameter tibble. `fims_form()` takes the function and a function of the data that returns the form's default parameter rows: its labels, starting values and estimation types.
 
 ```{r, eval = FALSE}
-selectivity_functions <- list(
-  Logistic = logistic_selectivity,
-  DoubleLogistic = double_logistic_selectivity,
-  AgeSpecific = age_specific_selectivity
+selectivity_forms <- list(
+  Logistic = fims_form(
+    evaluate = logistic_selectivity,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c("inflection_point", "slope"),
+        value = c(2, 1),
+        estimation_type = "fixed_effects"
+      )
+    }
+  ),
+  DoubleLogistic = fims_form(...),
+  AgeSpecific = fims_form(...)
 )
 ```
 
-## Step 3: give it default parameter rows
+A label with 1 value per age has 1 row per age, with an `age` column, as for `AgeSpecific`. `fims_form()` checks the function when the package is built: its first argument is `age`, and it has no default values and no `...`.
 
-The parameter tibble holds each module's parameters, starting values and estimation types. Add a `setup_default_<ModuleType>()` function in `R/setup_default_parameters.R`, as for `setup_default_Logistic()`. Then add the type to the `module_type` choices and the `switch()` in the family's function, `setup_default_Selectivity()` for selectivity, so that `setup_default_parameters()` can write its rows. `initialize_fims()` then reads the new rows from the tibble, and `catch_at_age()` calls the function through the lookup table.
+`setup_default_Selectivity()` writes the form's rows, so `setup_default_parameters()` gives the new form with no other edit. `initialize_fims()` then reads the rows from the tibble. `catch_at_age()` calls the function through the table.
 
-## Step 4: test it
+Recruitment has no table of forms. Write a new recruitment form's default rows in a `setup_default_<ModuleType>()` function in `R/setup_default_parameters.R`, as for `setup_default_BevertonHoltRecruitment()`, and add the form to the `module_type` choices and the `switch()` in `setup_default_Recruitment()`.
+
+## Step 3: test it
 
 Create a test file with `FIMS:::use_testthat_template("logistic_selectivity")`, which writes `tests/testthat/test-logistic_selectivity.R`, and test known values, such as 0.5 at the inflection point.
 

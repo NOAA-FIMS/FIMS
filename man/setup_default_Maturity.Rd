@@ -4,7 +4,7 @@
 \alias{setup_default_Maturity}
 \title{Set up default maturity parameters}
 \usage{
-setup_default_Maturity(data, module_type = c("Logistic"))
+setup_default_Maturity(data, module_type = "Logistic")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on

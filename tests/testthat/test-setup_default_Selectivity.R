@@ -25,6 +25,14 @@ test_that("`setup_default_Selectivity()` works with correct inputs", {
   expect_s3_class(result, "tbl_df")
   expect_equal(nrow(result), 2)
   expect_true(all(result[["module_name"]] == "Selectivity"))
+  #' @description Test that default logistic selectivity has its labels and starting values.
+  expect_equal(result[["label"]], c("inflection_point", "slope"))
+  expect_equal(result[["value"]], c(2, 1))
+  #' @description Test that the rows have every column of the parameter tibble, in its order.
+  expect_named(
+    object = result,
+    expected = names(FIMS:::setup_default_parameters_template())
+  )
 
   clear()
 })
@@ -39,6 +47,12 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
 
   #' @description Test that DoubleLogistic returns four selectivity parameters.
   expect_equal(nrow(result), 4)
+  #' @description Test that DoubleLogistic has its labels and starting values.
+  expect_equal(
+    result[["label"]],
+    c("inflection_point_asc", "slope_asc", "inflection_point_desc", "slope_desc")
+  )
+  expect_equal(result[["value"]], c(2, 1, 4, 1))
 
   clear()
 })
@@ -52,8 +66,44 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
 
   #' @description Test that AgeSpecific returns n_ages selectivity parameters.
   expect_equal(nrow(result), n_ages)
+  #' @description Test that AgeSpecific starts at the logit of a logistic curve with inflection point 2 and slope 1, with the oldest age constant.
+  expect_equal(result[["label"]], rep("logit_sel_at_age", n_ages))
+  expect_equal(result[["age"]], get_ages(data))
+  expect_equal(result[["value"]], get_ages(data) - 2)
+  expect_equal(
+    result[["estimation_type"]],
+    c(rep("fixed_effects", n_ages - 1), "constant")
+  )
 
   clear()
+})
+
+test_that("`setup_default_Selectivity()` gives finite AgeSpecific values at old ages", {
+  # 40 ages: data_big without length data, with ages 13 to 40 copied from
+  # age 12 (0 in the age compositions).
+  age_12 <- dplyr::filter(
+    data_big, type %in% c("age_comp", "weight_at_age"), age == 12
+  )
+  older_ages <- purrr::map(13:40, \(age) {
+    dplyr::mutate(
+      age_12,
+      age = .env[["age"]],
+      observed = dplyr::if_else(type == "age_comp", 0, observed)
+    )
+  }) |>
+    dplyr::bind_rows()
+  data_40_ages <- suppressWarnings(FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(
+      data_big, !type %in% c("length_comp", "age_to_length_conversion")
+    ),
+    older_ages
+  )))
+  #' @description Test that AgeSpecific gives finite values at old ages, where the logit of a rounded logistic curve would be Inf.
+  expect_true(all(is.finite(
+    setup_default_Selectivity(
+      data = data_40_ages, fleet = fleet, module_type = "AgeSpecific"
+    )[["value"]]
+  )))
 })
 
 ## Error handling ----
@@ -62,6 +112,13 @@ test_that("`setup_default_Selectivity()` returns correct error messages", {
   expect_error(
     object = setup_default_Selectivity(data = data, fleet = "not_a_fleet"),
     regexp = "Available fleet names"
+  )
+  #' @description Test that a form FIMS does not have returns an error that lists the forms.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = data, fleet = fleet, module_type = "DomeNormal"
+    ),
+    regexp = "Logistic.*DoubleLogistic.*AgeSpecific"
   )
 
   clear()

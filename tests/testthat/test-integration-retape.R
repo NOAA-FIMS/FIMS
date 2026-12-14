@@ -143,7 +143,7 @@ test_that("the default model's tape is valid away from the starting values", {
 
 test_that("each selectivity type's tape is valid away from the start", {
   # Every fleet takes the type, so it is checked for a fishery and a survey.
-  for (selectivity_type in names(FIMS:::selectivity_functions)) {
+  for (selectivity_type in names(FIMS:::selectivity_forms)) {
     selectivity <- purrr::map(
       get_fleets(data_4_model),
       \(fleet) setup_default_Selectivity(data_4_model, fleet, selectivity_type)
@@ -169,7 +169,7 @@ test_that("each selectivity type's tape is valid away from the start", {
 test_that("each maturity type's tape is valid away from the start", {
   # Maturity is constant by default, because there are no maturity data.
   # Here it is estimated so its parameters are on the tape.
-  for (maturity_type in names(FIMS:::maturity_functions)) {
+  for (maturity_type in names(FIMS:::maturity_forms)) {
     maturity <- setup_default_Maturity(data_4_model, maturity_type) |>
       dplyr::mutate(estimation_type = "fixed_effects")
     retape <- default_parameters |>

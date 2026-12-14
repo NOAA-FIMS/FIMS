@@ -573,107 +573,6 @@ setup_default_Population <- function(
     )
 }
 
-#' Set up default logistic parameters
-#'
-#' @description
-#' This function sets up default parameters for a logistic function. There are
-#' two specified parameters, the inflection point and slope.
-#' @return
-#' A tibble containing the default logistic parameters, with inflection_point
-#' and slope values and their estimation type. See \code{\link{setup_default_parameters}}
-#' for full column descriptions.
-#' @noRd
-#' @seealso
-#' * [setup_default_parameters()]
-#' @examples
-#' \dontrun{
-#' default_logistic_parameters <- FIMS:::setup_default_Logistic()
-#' }
-setup_default_Logistic <- function() {
-  # Create a template for default parameters
-  default <- setup_default_parameters_template(n_parameters = 2) |>
-    # Add the module type, label, value, and estimation type
-    dplyr::mutate(
-      module_type = "Logistic",
-      label = c("inflection_point", "slope"),
-      value = c(2, 1),
-      estimation_type = "fixed_effects"
-    )
-}
-
-#' Set up default double logistic parameters
-#'
-#' @description
-#' This function sets up default parameters for a double logistic function.
-#' There are four specified parameters, two for the ascending and two for the
-#' descending inflection points and slopes.
-#' @return
-#' A tibble containing the default double logistic parameters,
-#' inflection_point_asc, slope_asc, inflection_point_desc, and slope_desc
-#' values and their estimation type. See \code{\link{setup_default_parameters}}
-#' for full column descriptions.
-#' @seealso
-#' * [setup_default_parameters()]
-#' @noRd
-#' @examples
-#' \dontrun{
-#' default_double_logistic_parameters <- FIMS:::setup_default_DoubleLogistic()
-#' }
-setup_default_DoubleLogistic <- function() {
-  default <- setup_default_parameters_template(n_parameters = 4) |>
-    dplyr::mutate(
-      module_type = "DoubleLogistic",
-      label = c(
-        "inflection_point_asc",
-        "slope_asc",
-        "inflection_point_desc",
-        "slope_desc"
-      ),
-      # TODO: Determine if inflection_point_desc should really be 4?
-      value = c(2, 1, 4, 1),
-      estimation_type = "fixed_effects"
-    )
-}
-
-#' Create default age-specific selectivity parameters
-#'
-#' @description
-#' This function sets up default parameters for age-specific selectivity.
-#' Defaults based on what would be realized for a logistic curve with
-#' inflection point=2 and slope=1.
-#' Following recommended practices for age-specific selectivity, default
-#' realized selectivity at ages >= 10 is functionally equal to 1.
-#' The default estimation type for the max age selectivity parameter
-#' is also set to "constant".
-#' @return
-#' A tibble containing the default age-specific parameters on the logit scale.
-#' Number of parameters is equal to the number of age classes
-#' @seealso
-#' * [setup_default_parameters()]
-#' @noRd
-#' @examples
-#' \dontrun{
-#' default_age_specific_parameters <- FIMS:::setup_default_AgeSpecific()
-#' }
-setup_default_AgeSpecific <- function(
-  data
-) {
-  default <- setup_default_parameters_template(n_parameters = get_n_ages(data)) |>
-    dplyr::mutate(
-      module_type = "AgeSpecific",
-      label = "logit_sel_at_age",
-      age = get_ages(data),
-      # The logit of a logistic curve with inflection point 2 and slope 1.
-      # Written directly, because plogis() rounds to 1 above age 38, which
-      # qlogis() turns into Inf.
-      value = get_ages(data) - 2,
-      estimation_type = c(
-        rep("fixed_effects", length(get_ages(data)) - 1),
-        "constant"
-      )
-    )
-}
-
 #' Set up default selectivity parameters
 #'
 #' @description
@@ -681,9 +580,8 @@ setup_default_AgeSpecific <- function(
 #' @param fleet A string specifying the name of the fleet for which selectivity
 #'   parameters are being created.
 #' @param module_type A string specifying the desired form of selectivity. Allowable
-#'   forms include `r toString(eval(formals(setup_default_Selectivity)[["module_type"]]))`
-#'   and the default is
-#'   `r toString(eval(formals(setup_default_Selectivity)[["module_type"]])[1])`.
+#'   forms include `r toString(names(selectivity_forms))` and the default is
+#'   `r formals(setup_default_Selectivity)[["module_type"]]`.
 #' See \code{\link{setup_default_parameters}} for full column descriptions.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}
@@ -703,21 +601,16 @@ setup_default_AgeSpecific <- function(
 setup_default_Selectivity <- function(
   data,
   fleet,
-  module_type = c("Logistic", "DoubleLogistic", "AgeSpecific")
+  module_type = "Logistic"
 ) {
   # Input checks
   is.FIMSFrame(data)
   assert_presence_of_fleet(data, fleet)
 
-  module_type <- rlang::arg_match(module_type)
-  # NOTE: All new forms of selectivity must be placed in the vector of default
-  # arguments for `form` and their methods but be placed below in the call to
-  # `switch`
-  default <- switch(module_type,
-    "Logistic" = setup_default_Logistic(),
-    "DoubleLogistic" = setup_default_DoubleLogistic(),
-    "AgeSpecific" = setup_default_AgeSpecific(data)
-  ) |>
+  # The forms and their default rows are in selectivity_forms in
+  # R/selectivity.R.
+  module_type <- rlang::arg_match(module_type, names(selectivity_forms))
+  default <- form_rows(selectivity_forms, module_type, data) |>
     dplyr::mutate(
       module_name = "Selectivity",
       fleet = .env$fleet
@@ -888,7 +781,7 @@ fishing_cells <- function(catch_rows) {
 #' @description
 #' This function sets up default parameters for a maturity module.
 #' @param module_type A string specifying the type of maturity module. The
-#'   available options are `r toString(eval(formals(setup_default_Maturity)[["module_type"]]))`.
+#'   available options are `r toString(names(maturity_forms))`.
 #' @inherit setup_default_parameters
 #' @return
 #' A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}
@@ -906,18 +799,13 @@ fishing_cells <- function(catch_rows) {
 #' }
 setup_default_Maturity <- function(
   data,
-  module_type = c("Logistic")
+  module_type = "Logistic"
 ) {
   # Input checks
   is.FIMSFrame(data)
-  module_type <- rlang::arg_match(module_type)
-
-  # Developer note: All new module_type of maturity must be placed in the vector of default
-  # arguments for `module_type` and their methods but be placed below in the call to
-  # `switch`
-  default <- switch(module_type,
-    "Logistic" = setup_default_Logistic()
-  ) |>
+  # The forms and their default rows are in maturity_forms in R/maturity.R.
+  module_type <- rlang::arg_match(module_type, names(maturity_forms))
+  default <- form_rows(maturity_forms, module_type, data) |>
     # We don't have an option to input maturity data into FIMS, so the maturity
     # parameters aren't really estimable. The parameters should be constant for
     # now. See more details from

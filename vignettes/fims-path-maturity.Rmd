@@ -22,7 +22,7 @@ The path is:
 
 1. The parameter tibble holds the maturity module type and its parameters.
 2. `initialize_fims()` turns the tibble into RTMB parameters and model data.
-3. `fims_model()`, the function RTMB tapes, calls the maturity function through a lookup table.
+3. `fims_model()`, the function RTMB tapes, calls the maturity function through its table of forms.
 4. `logistic_maturity()` gives the proportion mature at age.
 5. The proportion mature is used for spawning biomass, then reported.
 
@@ -78,16 +78,16 @@ input[["model_data"]][["populations"]][[1]][["module_types"]][["maturity"]]
 
 ```r
 maturity <- evaluate_by_year(
-  maturity_functions, module_types[["maturity"]], ages,
+  maturity_forms, module_types[["maturity"]], ages,
   module_parameters[["Maturity"]], n_years
 )
 proportion_mature_at_age <- rbind(maturity, maturity[n_years, ])
 ```
 
-`maturity_functions` is the lookup table at the bottom of `R/maturity.R`. It maps each `module_type` to its function:
+`maturity_forms` is the table of forms at the bottom of `R/maturity.R`. It maps each `module_type` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
 
-```{r maturity-functions}
-FIMS:::maturity_functions
+```{r maturity-forms}
+names(FIMS:::maturity_forms)
 ```
 
 `evaluate_by_year()` calls the function once if no parameter varies by year, or once per year with that year's values if one does. `rbind()` repeats the last year for the year after the last model year, which is needed for spawning biomass at the start of the year after the last model year.
@@ -116,12 +116,12 @@ get_estimates(fit) |>
 
 | Step | File |
 |---|---|
-| Default rows | `setup_default_Maturity()` in `R/setup_default_parameters.R` |
+| Default rows | `maturity_forms` in `R/maturity.R`, written by `setup_default_Maturity()` in `R/setup_default_parameters.R` |
 | Flat parameter names and `map` | `initialize_parameters()` in `R/parameters.R` |
 | Module types and data | `initialize_model_data()` in `R/model_data.R` |
 | The objective | `fims_model()` in `R/model.R` |
 | Biology, including maturity | `population_biology()` in `R/catch_at_age.R` |
-| The function and its lookup table | `R/maturity.R` |
+| The function and its table of forms | `R/maturity.R` |
 | Calling a module by type | `evaluate_by_year()` in `R/modules.R` |
 | Reporting | `report_model()` in `R/report.R` |
 | Tests | `tests/testthat/test-logistic_maturity.R` |

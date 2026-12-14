@@ -11,11 +11,16 @@
 ## Setup ----
 # Logistic selectivity over 12 ages, with its 2 parameters by label.
 logistic_parameters <- list(inflection_point = 4, slope = 1)
+# call_module() reads a table of functions. Selectivity and maturity keep a
+# table of forms, so their functions are taken from the forms, as
+# evaluate_by_year() does.
+selectivity_functions <- lapply(FIMS:::selectivity_forms, `[[`, "evaluate")
+maturity_functions <- lapply(FIMS:::maturity_forms, `[[`, "evaluate")
 
 # Every lookup table, for the tests that loop over all of them.
 lookup_tables <- list(
-  selectivity_functions = FIMS:::selectivity_functions,
-  maturity_functions = FIMS:::maturity_functions,
+  selectivity_forms = FIMS:::selectivity_forms,
+  maturity_forms = FIMS:::maturity_forms,
   recruitment_functions = FIMS:::recruitment_functions,
   recruitment_process_functions = FIMS:::recruitment_process_functions,
   growth_modules = FIMS:::growth_modules,
@@ -29,7 +34,7 @@ test_that("`call_module()` works with correct inputs", {
   #' @description Test that `call_module()` calls the function for the module type with its parameters by label.
   expect_equal(
     object = FIMS:::call_module(
-      FIMS:::selectivity_functions, "Logistic",
+      selectivity_functions, "Logistic",
       age = 1:12, parameters = logistic_parameters
     ),
     expected = FIMS:::logistic_selectivity(1:12, 4, 1)
@@ -37,7 +42,7 @@ test_that("`call_module()` works with correct inputs", {
   #' @description Test that `call_module()` gives logistic selectivity of 0.5 at the inflection point.
   expect_equal(
     object = FIMS:::call_module(
-      FIMS:::selectivity_functions, "Logistic",
+      selectivity_functions, "Logistic",
       age = 4, parameters = logistic_parameters
     ),
     expected = 0.5
@@ -52,7 +57,7 @@ test_that("`call_module()` returns correct error messages", {
   #' @description Test that `call_module()` errors for a module type that has no function.
   expect_error(
     object = FIMS:::call_module(
-      FIMS:::selectivity_functions, "Gompertz",
+      selectivity_functions, "Gompertz",
       age = 1:12, parameters = logistic_parameters
     ),
     regexp = "no function for module type"
@@ -60,7 +65,7 @@ test_that("`call_module()` returns correct error messages", {
   #' @description Test that `call_module()` names the parameters when one has no rows, here the slope.
   expect_error(
     object = FIMS:::call_module(
-      FIMS:::selectivity_functions, "Logistic",
+      selectivity_functions, "Logistic",
       age = 1:12, parameters = logistic_parameters["inflection_point"]
     ),
     regexp = "has the parameters"
@@ -68,7 +73,7 @@ test_that("`call_module()` returns correct error messages", {
   #' @description Test that `call_module()` names the parameters when the rows are for another module type.
   expect_error(
     object = FIMS:::call_module(
-      FIMS:::selectivity_functions, "DoubleLogistic",
+      selectivity_functions, "DoubleLogistic",
       age = 1:12, parameters = logistic_parameters
     ),
     regexp = "inflection_point_asc"
@@ -151,7 +156,7 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # they are taped with the parameters. `n_values` is the length of the output.
 module_tables <- list(
   Selectivity = list(
-    functions = FIMS:::selectivity_functions,
+    functions = selectivity_functions,
     default_rows = function(module_type) {
       setup_default_Selectivity(
         data_4_model, get_fleets(data_4_model)[1], module_type
@@ -162,7 +167,7 @@ module_tables <- list(
     n_values = length(ages)
   ),
   Maturity = list(
-    functions = FIMS:::maturity_functions,
+    functions = maturity_functions,
     default_rows = function(module_type) {
       setup_default_Maturity(data_4_model, module_type)
     },
@@ -435,7 +440,8 @@ test_that("no module function, or package function it calls, changes state outsi
     "sys.function", "globalenv", ".GlobalEnv", "environment", "options"
   )
   # The function each module type runs in the model: the table entry itself,
-  # or its `evaluate` (growth) or `lpdf` (likelihoods and processes).
+  # or its `evaluate` (growth, and the forms of selectivity and maturity) or
+  # `lpdf` (likelihoods and processes).
   module_function <- function(entry) {
     if (is.function(entry)) {
       entry

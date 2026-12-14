@@ -73,7 +73,7 @@ population_biology <- function(module_parameters, model_data, population_data) {
   # the last year, because maturity parameters are given for model years
   # only.
   maturity <- evaluate_by_year(
-    maturity_functions, module_types[["maturity"]], ages,
+    maturity_forms, module_types[["maturity"]], ages,
     module_parameters[["Maturity"]], n_years
   )
   proportion_mature_at_age <- rbind(maturity, maturity[n_years, ])
@@ -102,7 +102,7 @@ population_biology <- function(module_parameters, model_data, population_data) {
   fishing_mortality_at_age <- list()
   for (fleet in names(model_data[["fleets"]])) {
     selectivity[[fleet]] <- evaluate_by_year(
-      selectivity_functions,
+      selectivity_forms,
       model_data[["fleets"]][[fleet]][["module_types"]][["selectivity"]], ages,
       module_parameters[["Selectivity"]][[fleet]], n_years
     )

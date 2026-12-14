@@ -15,7 +15,18 @@ logistic_maturity <- function(age, inflection_point, slope) {
   logistic(inflection_point, slope, age)
 }
 
-# Module types, by the `module_type` in the parameter tibble.
-maturity_functions <- list(
-  Logistic = logistic_maturity
+# Forms, by the `module_type` in the parameter tibble: each form's function
+# and its default parameter rows. setup_default_Maturity() makes every
+# maturity parameter constant.
+maturity_forms <- list(
+  Logistic = fims_form(
+    evaluate = logistic_maturity,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c("inflection_point", "slope"),
+        value = c(2, 1),
+        estimation_type = "fixed_effects"
+      )
+    }
+  )
 )

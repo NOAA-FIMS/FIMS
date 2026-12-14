@@ -23,7 +23,7 @@ data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
 default_input <- initialize_fims(default_parameters, data = data_4_model)
 ages <- get_ages(data_4_model)
-original_selectivity_functions <- FIMS:::selectivity_functions
+original_selectivity_forms <- FIMS:::selectivity_forms
 original_population_biology <- FIMS:::population_biology
 original_group_parameters <- FIMS:::group_parameters
 original_population_quantities <- FIMS:::population_quantities
@@ -35,14 +35,14 @@ record_model <- function(input) {
   fit_fims(input, optimize = FALSE, get_sd = FALSE)
 }
 
-#' The selectivity lookup table with 1 module function replaced
+#' The selectivity forms with the function of 1 form replaced
 #'
 #' @param module_type The module type, e.g., "Logistic".
 #' @param module_function The function to use for it.
 with_selectivity_function <- function(module_type, module_function) {
-  functions <- original_selectivity_functions
-  functions[[module_type]] <- module_function
-  functions
+  forms <- original_selectivity_forms
+  forms[[module_type]][["evaluate"]] <- module_function
+  forms
 }
 
 #' population_biology() with a change to its output
@@ -139,7 +139,7 @@ test_that("a module that returns 6 values for 12 ages stops the model", {
   # Logistic selectivity at the first 6 ages only, which R would recycle
   # twice across the 12 ages.
   local_mocked_bindings(
-    selectivity_functions = with_selectivity_function(
+    selectivity_forms = with_selectivity_function(
       "Logistic",
       function(age, inflection_point, slope) {
         FIMS:::logistic(inflection_point, slope, age[1:6])
@@ -347,7 +347,7 @@ test_that("a misspelled name in a list passed between model steps stops the mode
 test_that("if() on an estimated value stops the model", {
   local({
     local_mocked_bindings(
-      selectivity_functions = with_selectivity_function(
+      selectivity_forms = with_selectivity_function(
         "Logistic",
         function(age, inflection_point, slope) {
           if (slope > 2) {
@@ -390,7 +390,7 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
   # message it gives for that warning.
   local({
     local_mocked_bindings(
-      selectivity_functions = with_selectivity_function(
+      selectivity_forms = with_selectivity_function(
         "DoubleLogistic",
         function(age, inflection_point_asc, slope_asc, inflection_point_desc,
                  slope_desc) {

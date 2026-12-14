@@ -236,7 +236,7 @@ schedule_biology <- function(module_parameters, model_data) {
   maturity <- by_set(module_parameters[["Maturity"]], "Maturity")
   proportion_mature <- lapply(maturity[["values"]], function(values) {
     at_age <- evaluate_by_year(
-      maturity_functions, module_types[["maturity"]], ages, values, n_years
+      maturity_forms, module_types[["maturity"]], ages, values, n_years
     )
     rbind(at_age, at_age[n_years, ])
   })
@@ -533,7 +533,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     paste("Selectivity", fleet, sep = ".")
   )
   selectivity_by_set <- lapply(selectivity_sets[["values"]], function(values) {
-    evaluate_by_year(selectivity_functions, selectivity_type, ages, values, n_years)
+    evaluate_by_year(selectivity_forms, selectivity_type, ages, values, n_years)
   })
   annual_f <- by_set(fleet_parameters["log_Fmort"], prefix)
   catchability <- by_set(fleet_parameters["log_q"], prefix)

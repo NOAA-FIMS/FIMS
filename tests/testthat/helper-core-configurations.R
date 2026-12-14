@@ -271,7 +271,7 @@ core_configurations <- function() {
     missing_data = with_default_parameters(data_missing),
     age_comp_only = with_default_parameters(data_age_only)
   )
-  for (selectivity_type in names(FIMS:::selectivity_functions)) {
+  for (selectivity_type in names(FIMS:::selectivity_forms)) {
     selectivity <- get_fleets(data_4_model) |>
       purrr::map(\(fleet) {
         setup_default_Selectivity(data_4_model, fleet, selectivity_type)
