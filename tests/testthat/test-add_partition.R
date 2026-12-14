@@ -288,6 +288,27 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_priors(shared, inflection_point ~ normal(6, 1), module_name = "Selectivity", fleet = "fleet1"),
     regexp = "derived"
   )
+  # The female inflection point of year 5 held at 99 after add_process().
+  held <- shared |>
+    dplyr::mutate(
+      is_held = label == "inflection_point" & fleet %in% "fleet1" &
+        sex %in% "female" & timing %in% 5,
+      estimation_type = dplyr::if_else(is_held, "constant", estimation_type),
+      value = dplyr::if_else(is_held, 99, value)
+    ) |>
+    dplyr::select(-is_held)
+  #' @description Test that initialize_fims() stops for a row under a random term shared across levels that was edited to constant after add_process(), whose value the model would replace with its mean plus deviation, and names the parameter and the row.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(held, data_two_sex)
+    ),
+    regexp = paste0(
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "(.|\n)*\"constant\",\\s+not\\s+\"derived\":\\s+\"timing\\s+5,\\s+sex\\s+",
+      "female\""
+    )
+  )
 })
 
 test_that("initialize_partition() returns correct error messages", {

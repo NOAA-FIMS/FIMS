@@ -575,7 +575,9 @@ assemble_split_parameters <- function(parameters, splits) {
 #' makes its target's rows derived. Each is the expected_mean row with the
 #' same year, age and levels, plus the deviation row whose year, age and
 #' levels it has. A deviation with NA on an axis or on `to` covers every
-#' level of it, so 1 deviation by year is shared by every category.
+#' level of it, so 1 deviation by year is shared by every category. It stops
+#' when a row of a derived parameter has another estimation type, as the
+#' model would replace its value.
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param axes The axes of the partition.
@@ -593,6 +595,31 @@ derived_parameter_specs <- function(parameter_table, axes) {
   )
   lapply(stats::setNames(names, names), function(name) {
     rows <- parameter_table[parameter_table[["name"]] == name, ]
+    # add_process() makes every row of the target derived, so a row with
+    # another estimation type was edited afterward. The model would replace
+    # its value with the mean plus the deviation.
+    edited <- rows[!rows[["estimation_type"]] %in% "derived", ]
+    if (nrow(edited) > 0) {
+      edited_rows <- vapply(seq_len(nrow(edited)), function(row) {
+        values <- unlist(lapply(edited[row, key_columns], as.character))
+        given <- values[!is.na(values)]
+        paste(names(given), given, collapse = ", ")
+      }, character(1))
+      target <- rows[["original_label"]][1]
+      cli::cli_abort(c(
+        "x" = "{.val {name}} has a random term shared across rows by axis
+        level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
+        {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
+        {.val {edited_rows}}.",
+        "i" = "{.fn add_process} sets these rows. Each value of a shared
+        random term is its mean plus a deviation, so a value edited
+        afterward would not keep its value. Constant values under a shared
+        random term are not implemented.",
+        "i" = "Count the rows by estimation type with
+        {.code dplyr::count(dplyr::filter(parameters, label == \"{target}\"),
+        module_name, fleet, estimation_type)}."
+      ))
+    }
     process_rows <- function(label) {
       parameter_table[
         parameter_table[["original_label"]] %in% label &
