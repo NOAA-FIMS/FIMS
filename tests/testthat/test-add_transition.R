@@ -111,6 +111,7 @@ test_that("add_transition() works with correct inputs", {
     )
   )
 
+  #' @description Test that get_schedule() prints each flow of the transition as from -> to.
   schedule <- get_schedule(three_area_input) |>
     expect_output(
       "north -> west, north -> east, west -> north, west -> east, east -> north, east -> west"
@@ -245,7 +246,9 @@ test_that("a transition varies by year with a process by from level and year", {
     object = dplyr::count(deviations, area, to, estimation_type)[["n"]],
     expected = rep(n_years, 3)
   )
+  #' @description Test that each deviation of (1 | from:year) has NA in to, so it covers every flow out of its from level.
   expect_true(all(is.na(deviations[["to"]])))
+  #' @description Test that the deviations of (1 | from:year) are random effects.
   expect_true(all(deviations[["estimation_type"]] == "random_effects"))
   #' @description Test that the transition's values become derived, 1 per flow and year, from 1 expected_mean per from level.
   expect_equal(

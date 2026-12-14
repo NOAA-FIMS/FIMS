@@ -73,6 +73,7 @@ test_that("get_schedule() works with correct inputs", {
       value = rep(c(0, 0.25), each = n_years / 2),
       timing = seq_len(n_years)
     ))
+  #' @description Test that get_schedule() prints years with the same schedule once, here years 16-30 with a spawning fraction of 0.25.
   schedule <- get_schedule(by_year, data_4_model) |>
     expect_output("Schedule, years 16-30")
   #' @description Test that get_schedule() reads a spawning fraction for each year.

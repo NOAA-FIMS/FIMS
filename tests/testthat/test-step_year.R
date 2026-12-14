@@ -83,8 +83,9 @@ test_that("step_year() works with correct inputs", {
     expected = without_survey_catch(old_core[["report"]]),
     tolerance = 1e-12
   )
-  #' @description Test that a survey, which fishes no category, has a catch of exactly 0 in the schedule core and below 1e-80 in the catch-at-age model.
+  #' @description Test that a survey, which fishes no category, has a catch of exactly 0 in the schedule core.
   expect_true(all(new_core[["report"]][["catch_expected"]][[2]] == 0))
+  #' @description Test that the catch-at-age model gives a survey a catch below 1e-80, from its log_Fmort of -200.
   expect_true(all(old_core[["report"]][["catch_expected"]][[2]] < 1e-80))
 
   survey_index <- function(model) {
