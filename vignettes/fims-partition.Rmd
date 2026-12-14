@@ -135,6 +135,8 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 get_schedule(two_sex, data_two_sex)
 ```
 
+2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later, as in the catch-at-age model. The build reads both rows as fixed inputs, so their `estimation_type` is `"constant"` and they have `NA` on every axis.
+
 ### Spawning output
 
 Both sexes have the same biology here, and each gets half of the recruits and half of the initial numbers. Females spawn by their fecundity, so recruitment reads the spawning output of the model with no axes, and the objective is the same.
