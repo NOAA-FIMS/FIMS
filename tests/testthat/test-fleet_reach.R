@@ -192,6 +192,36 @@ test_that("fleet_reach() returns correct error messages", {
     object = get_schedule(survey_rows, data),
     regexp = "\"survey1\", which has no catch data"
   )
+  survey_f <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
+    label == "log_Fmort" & fleet %in% "survey1", "fixed_effects",
+    estimation_type
+  ))
+  #' @description Test that the schedule core stops for an estimated log_Fmort of a survey, which fishes no category, so nothing reads its F.
+  expect_error(
+    object = get_schedule(survey_f, data),
+    regexp = paste0(
+      "\"log_Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\",\\s+which\\s+",
+      "has\\s+no\\s+catch\\s+data(.|\n)*Keep\\s+its\\s+\"log_Fmort\"\\s+rows\\s+",
+      "constant"
+    )
+  )
+  no_axes_data <- FIMSFrame(data_big)
+  survey_process <- add_process(
+    setup_default_parameters(no_axes_data), log_Fmort ~ 1 + (1 | year),
+    module_name = "Fleet", fleet = "survey1"
+  )
+  #' @description Test that the schedule core with no axes stops for a process on the log_Fmort of a survey, whose random effects nothing reads.
+  expect_error(
+    object = get_schedule(survey_process, no_axes_data),
+    regexp = "\"log_Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\""
+  )
+  #' @description Test that the catch-at-age model still takes a process on the log_Fmort of a survey, which it reads as the survey's F.
+  expect_no_error(
+    object = withr::with_options(
+      list(fims.core = "catch_at_age"),
+      initialize_fims(survey_process, no_axes_data)
+    )
+  )
 
   male_catch <- uniform_partition(
     setup_default_parameters(FIMSFrame(male_catch_data))

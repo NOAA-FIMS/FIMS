@@ -241,7 +241,8 @@ fmort_multipliers <- function(parameters, fleet, categories) {
 #' log_Fmort needs a multiplier of 1 in at least 1 category that reads it, so
 #' log_Fmort is always F where the fleet fishes hardest. An estimated ratio
 #' between levels goes in log_Fmort instead, where an estimated multiplier
-#' would be a 2nd parameter for the same ratio.
+#' would be a 2nd parameter for the same ratio. A fleet without catch fishes
+#' no category, so its log_Fmort rows must be constant.
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param components The data components.
@@ -266,6 +267,25 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     problems <- c(problems, cli::format_inline(
       "{.val Fmort_multiplier} rows were given for {.val {no_catch}}, which
       {?has/have} no catch data. A fleet without catch fishes no category."
+    ))
+  }
+  # Nothing reads the F of a fleet without catch, so an estimated log_Fmort
+  # would have a gradient of 0 and make the Hessian singular. The loop below
+  # checks the fleets with catch. A row with no estimation_type is constant.
+  unused_f_rows <- dplyr::filter(
+    parameters,
+    .data[["label"]] %in% "log_Fmort",
+    !.data[["fleet"]] %in% fishing_fleets,
+    !.data[["estimation_type"]] %in% c("constant", NA)
+  )
+  if (nrow(unused_f_rows) > 0) {
+    unused_f_fleets <- unique(unused_f_rows[["fleet"]])
+    problems <- c(problems, cli::format_inline(
+      "{.val log_Fmort} is estimated for {.val {unused_f_fleets}}, which
+      {?has/have} no catch data. A fleet without catch fishes no category, so
+      nothing reads its F. Keep
+      {cli::qty(length(unused_f_fleets))}{?its/their} {.val log_Fmort} rows
+      constant, as {.fn setup_default_parameters} writes them."
     ))
   }
   is_estimated <- !multiplier_rows[["estimation_type"]] %in% "constant"
