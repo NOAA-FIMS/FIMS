@@ -347,3 +347,41 @@ check_module_declarations <- function(declarations = module_declarations()) {
   }
   invisible(TRUE)
 }
+
+#' Check that each fleet, and the population, has rows for its module types
+#'
+#' The model reads each module of a fleet or of the population by name.
+#' Without this check, a model with a fleet that has no Selectivity rows, or
+#' with no Maturity rows, stops later with an error that names neither the
+#' module type nor the fleet.
+#'
+#' @param parameters The parameter tibble.
+#' @noRd
+check_module_rows <- function(parameters) {
+  check_rows <- "Check the module types with {.code dplyr::distinct(parameters,
+    module_name, fleet)}."
+  for (module_name in module_names_owned_by("population")) {
+    if (!module_name %in% parameters[["module_name"]]) {
+      cli::cli_abort(c(
+        "x" = "{.var parameters} has no {module_name} rows.",
+        "i" = "Every model needs them. Add the default rows with
+        {.code setup_default_{module_name}(data)}.",
+        "i" = check_rows
+      ))
+    }
+  }
+  fleets <- stats::na.omit(unique(parameters[["fleet"]]))
+  for (module_name in module_names_owned_by("fleet")) {
+    rows <- parameters[parameters[["module_name"]] %in% module_name, ]
+    missing_fleets <- setdiff(fleets, rows[["fleet"]])
+    if (length(missing_fleets) > 0) {
+      cli::cli_abort(c(
+        "x" = "{cli::qty(missing_fleets)}Fleet{?s} {.val {missing_fleets}}
+        {?has/have} no {module_name} rows.",
+        "i" = "Each fleet needs them. Add the default rows with
+        {.code setup_default_{module_name}(data, fleet)}.",
+        "i" = check_rows
+      ))
+    }
+  }
+}

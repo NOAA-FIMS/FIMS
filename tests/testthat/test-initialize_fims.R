@@ -1285,6 +1285,13 @@ test_that("`initialize_fims()` returns correct error messages", {
     initialize_fims(parameters = parameters_unknown_maturity, data = data),
     "\"Empirical\" is not a form of Maturity"
   )
+  parameters_no_growth <- default_parameters |>
+    dplyr::filter(module_name != "Growth")
+  #' @description Test that `initialize_fims()` stops on a model with no Growth rows before it builds the model data.
+  expect_error(
+    initialize_fims(parameters = parameters_no_growth, data = data),
+    "has no Growth rows"
+  )
 
   parameters_wrong_type <- default_parameters |>
     dplyr::mutate(
