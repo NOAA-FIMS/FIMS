@@ -326,7 +326,7 @@ add_process(
   dplyr::count(label, sex, area, estimation_type)
 ```
 
-The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. So its `value` is `NA`, and the build stops if it is a number. Start values go on the `expected_mean` and `deviation` rows. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year alone. Derived values are listed in `get_estimates()`, with an `input` of `NA`, but have no standard error yet.
+The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. So its `value` is `NA`, and the build stops if it is a number. Start values go on the `expected_mean` and `deviation` rows. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year or by age alone. Derived values are listed in `get_estimates()`, with an `input` of `NA`, but have no standard error yet.
 
 ## What get_estimates() returns
 

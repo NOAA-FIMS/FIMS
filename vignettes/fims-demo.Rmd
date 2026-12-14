@@ -491,7 +491,7 @@ low_slope_fit <- parameters_low_slope |>
 
 #### Age-specific selectivity
 
-One could also change the default selectivity configuration for the survey, update default parameterization, and evaluate the ability to estimate a small number of age-specific parameter values.
+One could also change the default selectivity configuration for the survey, update default parameterization, and evaluate the ability to estimate a small number of age-specific parameter values. `add_process()` can smooth these values across ages with `logit_sel_at_age ~ rw(1 | age)` (see `?add_process`).
 
 ```{r age-specific-selectivity}
 # Update "survey1" selectivity from "Logistic" to "AgeSpecificSelectivity"

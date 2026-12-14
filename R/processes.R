@@ -1,6 +1,6 @@
-# add_process() and add_priors(): time-varying parameters, time blocks,
-# processes and priors, written into the parameter tibble. The formula forms
-# are listed in the add_process() help page.
+# add_process() and add_priors(): blocks, processes by year or age, and
+# priors, written into the parameter tibble. The formula forms are listed in
+# the add_process() help page.
 #
 # The helpers only write rows. initialize_fims() builds the map and the
 # densities from the tibble, so a hand-edited tibble works the same way.
@@ -19,7 +19,8 @@
 #'    `module_name` and `fleet`.
 #' 2. 1 call per target. A second call is an error.
 #' 3. Formula variables are the target's index columns: `year` (from
-#'    `timing`) and `age`.
+#'    `timing`) and `age`. A random term groups by `year`, `age` or
+#'    `age:year`.
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the process values
 #'    vary around, and each estimated row is its own process value. With
@@ -35,25 +36,26 @@
 #'    some are constant: "random_effects" (integrated, the default with a
 #'    random term) or "fixed_effects" (penalized).
 #' 6. `sd` and `rho` are lists with `value` and `estimation_type`.
-#' 7. For `rw()`, the first estimated row (usually the first year) is a fixed
-#'    effect and there is no `expected_mean`. That row has no density term,
-#'    so `initialize_fims()` stops when it is a random effect. Set constant
-#'    rows before `add_process()`, not after.
+#' 7. For `rw()`, the first estimated row (usually the first year or the
+#'    first age) is a fixed effect and there is no `expected_mean`. That row
+#'    has no density term, so `initialize_fims()` stops when it is a random
+#'    effect. Set constant rows before `add_process()`, not after.
 #' 8. Rows that share 1 estimate start from the mean of their values. With a
 #'    random term, each `expected_mean` starts from the mean of the estimated
 #'    values in its block, and the process values keep their own starting
 #'    values.
-#' 9. A constant row, such as `log_Fmort` at -200 in a year with no catch, is
-#'    not part of the process. The process keeps it constant and leaves it out
-#'    of its density, whatever its `distribution_type`. Blocks with no random
-#'    term, and a random term shared across rows by axis level or flow,
-#'    cannot mix constant and estimated rows.
+#' 9. A constant row, such as `log_Fmort` at -200 in a year with no catch,
+#'    or the oldest age of `AgeSpecific` selectivity, is not part of the
+#'    process. The process keeps it constant and leaves it out of its
+#'    density, whatever its `distribution_type`. Blocks with no random term,
+#'    and a random term shared across rows by axis level or flow, cannot mix
+#'    constant and estimated rows.
 #' 10. An AR1 process or random walk steps across constant rows. Across k
-#'    years the random walk SD is sd * sqrt(k), and the AR1 correlation is
+#'    steps the random walk SD is sd * sqrt(k), and the AR1 correlation is
 #'    rho^k with conditional SD sd * sqrt((1 - rho^(2k)) / (1 - rho^2)). k is
-#'    the difference of the years. `initialize_fims()` warns when a process
-#'    with constant rows estimates its mean, sd or rho, because the constant
-#'    rows do not inform them.
+#'    the difference of the years or ages. `initialize_fims()` warns when a
+#'    process with constant rows estimates its mean, sd or rho, because the
+#'    constant rows do not inform them.
 #' 11. A process with only 1 estimated value must hold its mean, sd and rho
 #'    constant. An iid or AR1 process is then a penalty on that value. A
 #'    random walk on 1 value has no density term. A process that estimates its
@@ -76,6 +78,9 @@
 #' - `log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
 #'   age and year.
 #' - `log_q ~ rw(1 | year)`: a random walk.
+#' - `logit_sel_at_age ~ rw(1 | age)`: a random walk from each age to the next,
+#'   for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)` give iid
+#'   and AR1 processes by age.
 #'
 #' With a partition, the axes are variables too:
 #' - `log_M ~ sex`: 1 M per sex.
@@ -85,13 +90,41 @@
 #' - `logit_probability ~ from + (1 | from:year)` on a transition: 1 mean per
 #'   level fish move from, and 1 deviation per from level and year. `from` and
 #'   `to` are the levels of the transition's flows.
+#' - `log_init_naa ~ 1 + ar1(1 | age)` on initial numbers by sex: 1 deviation
+#'   per age shared by both sexes, so both have 1 shape by age.
 #'
-#' A random term shared across levels is iid, or an AR1 process by year
-#' alone. Random walks and AR1 processes by level are a later stage.
+#' A random term shared across levels is iid, or an AR1 process by year or
+#' by age alone. Random walks and AR1 processes by level are a later stage.
 #'
 #' These breaks fit data with years 1 to 30, as in `data_big`. When the data
 #' use calendar years, `year` is a calendar year, e.g.,
 #' `cut(year, c(-Inf, 2000, Inf))`.
+#'
+#' A process by age is for a target with 1 row per age and no years, such as
+#' `logit_sel_at_age` or `log_init_naa`. The model reads `log_M` by year and
+#' age, so it cannot take one. Use `(1 | age:year)` for an iid process by age
+#' and year. With `estimation_type = "fixed_effects"` and a constant SD, a
+#' random walk by age is a smoothness penalty on the differences between
+#' neighboring ages. A penalty with weight w, `w * sum(diff(x)^2) / 2`, equals
+#' the negative log density of a random walk with SD 1 / sqrt(w), up to a
+#' constant.
+#'
+#' On `logit_sel_at_age` the process is on the logit scale.
+#' [GMACS](https://github.com/GMACS-project/GMACS_Assessment_code), the
+#' size-structured model used for Alaska crab assessments, penalizes
+#' differences in log selectivity instead. The 2 are close where selectivity
+#' is small. Near 1, a small change in selectivity is a large logit
+#' difference but almost no log difference, so the logit penalty is much
+#' stronger there.
+#'
+#' On `log_init_naa` the plus group is part of the process, so the step from
+#' the age before it into the plus group is penalized like any other step. A
+#' small SD pulls the numbers at those 2 ages toward each other.
+#'
+#' An estimated process SD on `logit_sel_at_age` needs selectivity that is
+#' not near 1 at most ages. Near 1, the data hardly inform the logit values,
+#' so the SD and those values can drift together. For such a curve, hold the
+#' SD constant with `sd = list(value = 0.5, estimation_type = "constant")`.
 #'
 #' @param parameters The parameter tibble.
 #' @param formula `target ~ fixed term + random term`. See Details for the
@@ -120,6 +153,22 @@
 #' parameters |>
 #'   add_process(log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
 #'     module_name = "Fleet", fleet = "fleet1"
+#'   )
+#' # Smooth age-specific survey selectivity: a penalized random walk by age.
+#' # The oldest age stays constant and is left out of the random walk. The
+#' # other ages can settle below it, and log_q then takes up the scale.
+#' parameters |>
+#'   dplyr::filter(!(module_name == "Selectivity" & fleet == "survey1")) |>
+#'   dplyr::bind_rows(
+#'     setup_default_Selectivity(
+#'       data = FIMSFrame(data_big), fleet = "survey1",
+#'       module_type = "AgeSpecific"
+#'     )
+#'   ) |>
+#'   add_process(logit_sel_at_age ~ rw(1 | age),
+#'     module_name = "Selectivity", fleet = "survey1",
+#'     estimation_type = "fixed_effects",
+#'     sd = list(value = 0.5, estimation_type = "constant")
 #'   )
 #' }
 add_process <- function(parameters,
