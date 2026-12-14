@@ -251,6 +251,28 @@ test_that("step_year() returns correct error messages", {
       "101-131\\."
     )
   )
+  # Male fecundity at age 3 of -999 in year 5, NA in year 7 and below 0 in
+  # year 9.
+  is_male_age_3 <- fecundity_data[["type"]] == "fecundity_at_age" &
+    fecundity_data[["sex"]] %in% "male" & fecundity_data[["age"]] %in% 3
+  invalid_values <- fecundity_data |>
+    dplyr::mutate(observed = dplyr::case_when(
+      is_male_age_3 & timing == 5 ~ -999,
+      is_male_age_3 & timing == 7 ~ NA_real_,
+      is_male_age_3 & timing == 9 ~ -0.1,
+      .default = observed
+    ))
+  #' @description Test that the schedule core refuses fecundity at age that is missing (-999 or NA) or negative, which it would use as a number, and names the category and the years.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(two_sex, FIMSFrame(invalid_values))
+    ),
+    regexp = paste0(
+      "\"male\"\\s+has\\s+missing\\s+or\\s+negative\\s+values\\s+in\\s+years\\s+",
+      "5,\\s+7,\\s+9"
+    )
+  )
   #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error, and names the values and their rows.
   expect_error(
     object = FIMS:::category_age_matrix(

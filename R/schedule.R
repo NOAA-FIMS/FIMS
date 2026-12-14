@@ -957,7 +957,8 @@ schedule_model_inputs <- function(build, parameter_table, data) {
 #' each age in the year after the last. Without rows for that year, the last
 #' model year is repeated. Values are read by their timing and age, not by
 #' the order of the rows. So a repeated, missing or extra row stops the
-#' build.
+#' build. Fecundity is the spawning output of 1 fish, so a value that is
+#' missing (NA or -999) or negative stops the build too.
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.
@@ -1024,6 +1025,23 @@ read_fecundity <- function(data, categories) {
       ))
     }
     values <- category_rows[["observed"]][match(keys, row_keys)]
+    # Fecundity is not fit to data, so -999 is not a missing observation. The
+    # model would use it as a number in spawning output.
+    is_invalid <- is.na(values) | values < 0
+    if (any(is_invalid)) {
+      invalid_years <- sort(unique(timings[is_invalid]))
+      cli::cli_abort(c(
+        "x" = "Fecundity at age for {.val {category_labels(categories)[category]}}
+        has missing or negative values in
+        {cli::qty(length(invalid_years))}year{?s}
+        {year_ranges(invalid_years)}: {.val {unique(values[is_invalid])}}.",
+        "i" = "Fecundity at age is the spawning output of 1 fish at each age,
+        so every value must be 0 or more. Missing values, including -999, are
+        not allowed.",
+        "i" = "Find the rows with {.code dplyr::filter(get_data(data), type ==
+        \"fecundity_at_age\", is.na(observed) | observed < 0)}."
+      ))
+    }
     fecundity <- matrix(values, ncol = length(ages), byrow = TRUE)
     if (nrow(fecundity) == n_years) {
       fecundity <- rbind(fecundity, fecundity[n_years, ])
