@@ -141,48 +141,36 @@ test_that("the default model's tape is valid away from the starting values", {
   )
 })
 
-test_that("each selectivity type's tape is valid away from the start", {
-  # Every fleet takes the type, so it is checked for a fishery and a survey.
-  for (selectivity_type in names(FIMS:::selectivity_forms)) {
-    selectivity <- purrr::map(
-      get_fleets(data_4_model),
-      \(fleet) setup_default_Selectivity(data_4_model, fleet, selectivity_type)
-    ) |>
-      dplyr::bind_rows()
-    retape <- default_parameters |>
-      dplyr::filter(module_name != "Selectivity") |>
-      dplyr::bind_rows(selectivity) |>
-      retape_difference(data_4_model)
+test_that("each form's tape is valid away from the start", {
+  # with_form() is in helper-module-forms.R. A form of a fleet's module type
+  # is given to every fleet, so it is checked for a fishery and a survey.
+  forms <- FIMS:::declared_forms()
+  for (module_name in names(forms)) {
+    for (module_type in names(forms[[module_name]])) {
+      parameters <- with_form(
+        default_parameters, data_4_model, module_name, module_type
+      )
+      estimated <- dplyr::filter(
+        parameters,
+        module_name == .env$module_name,
+        estimation_type == "fixed_effects"
+      )
+      retape <- retape_difference(parameters, data_4_model)
 
-    #' @description Test that the tape with each selectivity type equals a new tape at a perturbed point, with its parameters estimated for each fleet.
-    expect_retape_matches(
-      retape,
-      nonzero_gradient = unique(paste(
-        "Selectivity", selectivity[["fleet"]], selectivity[["label"]],
-        sep = "."
-      )),
-      label = selectivity_type
-    )
-  }
-})
-
-test_that("each maturity type's tape is valid away from the start", {
-  # Maturity is constant by default, because there are no maturity data.
-  # Here it is estimated so its parameters are on the tape.
-  for (maturity_type in names(FIMS:::maturity_forms)) {
-    maturity <- setup_default_Maturity(data_4_model, maturity_type) |>
-      dplyr::mutate(estimation_type = "fixed_effects")
-    retape <- default_parameters |>
-      dplyr::filter(module_name != "Maturity") |>
-      dplyr::bind_rows(maturity) |>
-      retape_difference(data_4_model)
-
-    #' @description Test that the tape with each maturity type equals a new tape at a perturbed point, with its parameters estimated.
-    expect_retape_matches(
-      retape,
-      nonzero_gradient = paste("Maturity", maturity[["label"]], sep = "."),
-      label = maturity_type
-    )
+      #' @description Test that the tape with each form equals a new tape at a perturbed point, with the form's parameters estimated for each fleet or for the population.
+      expect_retape_matches(
+        retape,
+        nonzero_gradient = unique(dplyr::if_else(
+          is.na(estimated[["fleet"]]),
+          paste(module_name, estimated[["label"]], sep = "."),
+          paste(
+            module_name, estimated[["fleet"]], estimated[["label"]],
+            sep = "."
+          )
+        )),
+        label = paste(module_name, module_type)
+      )
+    }
   }
 })
 

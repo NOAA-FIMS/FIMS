@@ -477,6 +477,7 @@ growth_modules <- list(
 # The model reads every growth parameter as 1 value, so none varies by year.
 growth_declaration <- list(
   forms = NULL,
+  owner = "population",
   by_year = FALSE,
   labels = NULL
 )

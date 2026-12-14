@@ -9,9 +9,11 @@
 
 # check_module_declarations ----
 ## Setup ----
-# A module type with 1 label rule, as a developer would declare it.
+# A module type with 1 label rule, as a developer would declare it. It has no
+# owner, as for Population and Fleet, so it needs no setup function.
 retention_declaration <- list(
   forms = NULL,
+  owner = NULL,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
@@ -68,13 +70,31 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = FIMS:::label_rule(c("log_M", "slope"), "by_age"),
     expected = c("each", NA)
   )
+  owned <- c(
+    FIMS:::module_names_owned_by("fleet"),
+    FIMS:::module_names_owned_by("population")
+  )
+  #' @description Test that each fleet has a selectivity module, and the population a maturity, growth and recruitment module.
+  expect_contains(
+    object = FIMS:::module_names_owned_by("fleet"),
+    expected = "Selectivity"
+  )
+  expect_contains(
+    object = FIMS:::module_names_owned_by("population"),
+    expected = c("Maturity", "Growth", "Recruitment")
+  )
+  #' @description Test that Population and Fleet, whose rows are not modules, have no owner.
+  expect_false(any(c("Population", "Fleet") %in% owned))
 })
 
 ## Edge handling ----
 test_that("`check_module_declarations()` returns correct outputs for edge cases", {
   #' @description Test that a module type with no label rules passes the check.
   expect_true(FIMS:::check_module_declarations(
-    list(Maturity = list(forms = "maturity_forms", by_year = TRUE, labels = NULL))
+    list(Maturity = list(
+      forms = "maturity_forms", owner = "population", by_year = TRUE,
+      labels = NULL
+    ))
   ))
 })
 
@@ -83,16 +103,44 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `by_year` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(forms = NULL, labels = NULL))
+      list(Retention = list(forms = NULL, owner = NULL, labels = NULL))
     ),
     regexp = "is not TRUE or FALSE"
   )
   #' @description Test that a declaration with no `forms` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(by_year = TRUE, labels = NULL))
+      list(Retention = list(owner = NULL, by_year = TRUE, labels = NULL))
     ),
     regexp = "is not the name of a table of forms or NULL"
+  )
+  #' @description Test that a declaration with no `owner` returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Retention = list(forms = NULL, by_year = TRUE, labels = NULL))
+    ),
+    regexp = "`owner` is not"
+  )
+  #' @description Test that an owner other than a fleet or the population returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(list(Retention = list(
+      forms = NULL, owner = "stock", by_year = TRUE, labels = NULL
+    ))),
+    regexp = "`owner` is not"
+  )
+  #' @description Test that a module type with an owner and no setup function returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(list(NoSetup = list(
+      forms = NULL, owner = "fleet", by_year = TRUE, labels = NULL
+    ))),
+    regexp = "setup_default_NoSetup"
+  )
+  #' @description Test that a module type of each fleet whose setup function takes no fleet returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(list(Maturity = list(
+      forms = "maturity_forms", owner = "fleet", by_year = TRUE, labels = NULL
+    ))),
+    regexp = "with the first arguments"
   )
   missing_column <- retention_declaration
   missing_column[["labels"]][["is_input"]] <- NULL

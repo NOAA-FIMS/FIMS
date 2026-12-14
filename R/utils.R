@@ -35,6 +35,19 @@ snake_to_pascal <- function(snake_strings) {
   })
 }
 
+#' Convert PascalCase strings to snake_case
+#'
+#' The inverse of snake_to_pascal().
+#'
+#' @param pascal_strings A vector of strings in PascalCase format.
+#' @return A vector of strings in snake_case format.
+#' @examples
+#' pascal_to_snake(c("Selectivity", "NaturalMortality"))
+#' @noRd
+pascal_to_snake <- function(pascal_strings) {
+  tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", pascal_strings))
+}
+
 #' A list that stops on a missing name
 #'
 #' The model reads its parameters and data by name, and a plain list gives

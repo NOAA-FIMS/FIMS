@@ -129,6 +129,7 @@ recruitment_process_means <- list(
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
   forms = NULL,
+  owner = "population",
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

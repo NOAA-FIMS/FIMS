@@ -83,30 +83,17 @@ test_that("the default model's tape matches plain R", {
   expect_tape_matches_plain_r(default_parameters, data_4_model, "default model")
 })
 
-test_that("each selectivity type's tape matches plain R", {
-  for (selectivity_type in names(FIMS:::selectivity_forms)) {
-    selectivity <- purrr::map(
-      get_fleets(data_4_model),
-      \(fleet) setup_default_Selectivity(data_4_model, fleet, selectivity_type)
-    ) |>
-      dplyr::bind_rows()
-    #' @description Test that the tape with each selectivity type matches plain R near its starting values.
-    default_parameters |>
-      dplyr::filter(module_name != "Selectivity") |>
-      dplyr::bind_rows(selectivity) |>
-      expect_tape_matches_plain_r(data_4_model, selectivity_type)
-  }
-})
-
-test_that("each maturity type's tape matches plain R", {
-  for (maturity_type in names(FIMS:::maturity_forms)) {
-    maturity <- setup_default_Maturity(data_4_model, maturity_type) |>
-      dplyr::mutate(estimation_type = "fixed_effects")
-    #' @description Test that the tape with each maturity type, its parameters estimated, matches plain R near its starting values.
-    default_parameters |>
-      dplyr::filter(module_name != "Maturity") |>
-      dplyr::bind_rows(maturity) |>
-      expect_tape_matches_plain_r(data_4_model, maturity_type)
+test_that("each form's tape matches plain R", {
+  # with_form() is in helper-module-forms.R.
+  forms <- FIMS:::declared_forms()
+  for (module_name in names(forms)) {
+    for (module_type in names(forms[[module_name]])) {
+      #' @description Test that the tape with each form, its parameters estimated as the form gives them, matches plain R near its starting values.
+      with_form(default_parameters, data_4_model, module_name, module_type) |>
+        expect_tape_matches_plain_r(
+          data_4_model, paste(module_name, module_type)
+        )
+    }
   }
 })
 

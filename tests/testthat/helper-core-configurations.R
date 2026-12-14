@@ -1,14 +1,15 @@
 # Model configurations for the tests of the schedule core ----
 # Used by test-integration-partition.R, which runs each configuration with
 # the catch-at-age core and with the schedule core. Each configuration uses
-# 1 option of the model: a process, a prior, a likelihood, a growth or
-# selectivity form, or a data set. helper-ageing-error.R and
-# helper-integration-tests-setup-function.R give ageing_error_rows() and
-# with_delta_method_sd().
+# 1 option of the model: a process, a prior, a likelihood, a growth type, a
+# form of a module type with a table of forms, or a data set.
+# helper-ageing-error.R, helper-integration-tests-setup-function.R and
+# helper-module-forms.R give ageing_error_rows(), with_delta_method_sd() and
+# with_form().
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 26 configurations. Each is a list with
+#' @return A named list of 27 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -271,19 +272,17 @@ core_configurations <- function() {
     missing_data = with_default_parameters(data_missing),
     age_comp_only = with_default_parameters(data_age_only)
   )
-  for (selectivity_type in names(FIMS:::selectivity_forms)) {
-    selectivity <- get_fleets(data_4_model) |>
-      purrr::map(\(fleet) {
-        setup_default_Selectivity(data_4_model, fleet, selectivity_type)
-      }) |>
-      dplyr::bind_rows()
-    configurations[[paste0("selectivity_", selectivity_type)]] <- list(
-      parameters = dplyr::bind_rows(
-        dplyr::filter(default_parameters, module_name != "Selectivity"),
-        selectivity
-      ),
-      data = data_big
-    )
+  forms <- FIMS:::declared_forms()
+  for (module_name in names(forms)) {
+    for (module_type in names(forms[[module_name]])) {
+      name <- paste0(FIMS:::pascal_to_snake(module_name), "_", module_type)
+      configurations[[name]] <- list(
+        parameters = with_form(
+          default_parameters, data_4_model, module_name, module_type
+        ),
+        data = data_big
+      )
+    }
   }
   configurations
 }

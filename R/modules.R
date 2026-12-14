@@ -141,6 +141,13 @@ can_vary_by_year <- function(label, module_name) {
 # labels. A declaration has:
 # - forms: the name of the module type's table of forms, such as
 #   "selectivity_forms", or NULL when its forms are not fims_form() entries.
+# - owner: "fleet" when each fleet has 1 module of the module type, as for
+#   Selectivity, and "population" when the population has 1, as for
+#   Maturity. Every fleet, or the population, needs its rows, which come
+#   from setup_default_<module_name>(data, fleet, module_type) or
+#   setup_default_<module_name>(data, module_type). NULL for Population and
+#   Fleet, whose rows are parameters of the population and the fleets, not
+#   modules.
 # - by_year: FALSE when the model reads every parameter of the module type as
 #   1 value for all years, as for Growth. TRUE otherwise.
 # - labels: 1 row for each label of the module type, or of its forms, that
@@ -225,12 +232,26 @@ label_rule <- function(label, column) {
   rules[[column]][match(label, rules[["label"]])]
 }
 
+#' The module types that each fleet, or the population, has
+#'
+#' @param owner "fleet" or "population".
+#' @return The `module_name` of each module type with that owner.
+#' @noRd
+module_names_owned_by <- function(owner) {
+  declarations <- module_declarations()
+  is_owned <- vapply(declarations, function(declaration) {
+    identical(declaration[["owner"]], owner)
+  }, logical(1))
+  names(declarations)[is_owned]
+}
+
 #' Check the module declarations
 #'
-#' Each declaration needs `forms`, `by_year` and `labels`, and each label's rules
-#' need the columns and values described in "Module declarations" above. A
-#' label has rules in 1 module type only, because the checks read the rules
-#' by label.
+#' Each declaration needs `forms`, `owner`, `by_year` and `labels`, and each
+#' label's rules need the columns and values described in "Module
+#' declarations" above. A module type with an owner needs a setup function
+#' with the arguments described there. A label has rules in 1 module type
+#' only, because the checks read the rules by label.
 #'
 #' @param declarations A list of declarations named by module type.
 #' @noRd
@@ -255,6 +276,26 @@ check_module_declarations <- function(declarations = module_declarations()) {
         "{module_name}: {.var forms} is not the name of a table of forms or
         NULL."
       ))
+    }
+    owner <- declaration[["owner"]]
+    if (!utils::hasName(declaration, "owner") ||
+      !(is.null(owner) || rlang::is_string(owner, c("fleet", "population")))) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.var owner} is not {.val fleet}, {.val population} or
+        NULL."
+      ))
+    } else if (!is.null(owner)) {
+      setup <- paste0("setup_default_", module_name)
+      arguments <- c("data", if (owner == "fleet") "fleet", "module_type")
+      setup_arguments <- if (exists(setup, envir = asNamespace("FIMS"))) {
+        names(formals(get(setup, envir = asNamespace("FIMS"))))
+      }
+      if (!identical(setup_arguments[seq_along(arguments)], arguments)) {
+        problems <- c(problems, cli::format_inline(
+          "{module_name}: there is no {.fn {setup}} with the first arguments
+          {.arg {arguments}}."
+        ))
+      }
     }
     if (!rlang::is_bool(declaration[["by_year"]])) {
       problems <- c(problems, cli::format_inline(

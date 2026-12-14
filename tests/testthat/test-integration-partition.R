@@ -105,7 +105,7 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   # growth, and those configurations run with no axes.
   # core_configurations() is in helper-core-configurations.R. By default the
   # configurations below run, which vary M, selectivity and q by age or
-  # year and read ages through a conditional age-at-length key. All 26 run
+  # year and read ages through a conditional age-at-length key. All 27 run
   # with RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {

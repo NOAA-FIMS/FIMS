@@ -72,11 +72,10 @@ initialize_model_data <- function(parameters, data) {
     dplyr::pull(.data[["label"]])
 
   populations <- list(population = list(
-    module_types = list(
-      maturity = module_type(parameters, "Maturity"),
-      growth = growth_type,
-      recruitment = module_type(parameters, "Recruitment"),
-      recruitment_process = recruitment_process_type(recruitment_labels)
+    # The recruitment process is a choice of Recruitment, not a module type.
+    module_types = c(
+      owned_module_types(parameters, "population"),
+      list(recruitment_process = recruitment_process_type(recruitment_labels))
     ),
     growth_inputs = growth_modules[[growth_type]][["inputs"]](
       data, parameters, population_edges
@@ -127,6 +126,25 @@ module_type <- function(parameters, module_name, fleet = NA) {
   unique(stats::na.omit(rows[["module_type"]]))
 }
 
+#' The form of each module type of a fleet or of the population
+#'
+#' The module types are those the declarations give the owner (see "Module
+#' declarations" in R/modules.R).
+#'
+#' @param parameters The parameter tibble.
+#' @param owner "fleet" or "population".
+#' @param fleet The fleet, or NA for the population.
+#' @return A list of forms, such as "Logistic", named by `module_name` in
+#'   snake case, such as `selectivity`, as the model code reads them.
+#' @noRd
+owned_module_types <- function(parameters, owner, fleet = NA) {
+  module_names <- module_names_owned_by(owner)
+  module_types <- lapply(module_names, function(module_name) {
+    module_type(parameters, module_name, fleet)
+  })
+  stats::setNames(module_types, pascal_to_snake(module_names))
+}
+
 #' The recruitment process: log_devs or log_r
 #'
 #' When the tibble has both, the model uses log_devs and says so.
@@ -173,9 +191,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   data_types <- unique(fleet_rows[["type"]])
   check_composition_sizes(fleet_rows, fleet)
   fleet_data <- list(
-    module_types = list(
-      selectivity = module_type(parameters, "Selectivity", fleet)
-    ),
+    module_types = owned_module_types(parameters, "fleet", fleet),
     has_catch = "catch" %in% data_types,
     observed_catch_units = fleet_units(fleet_rows, "catch"),
     observed_index_units = fleet_units(fleet_rows, "index"),

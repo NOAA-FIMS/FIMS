@@ -35,6 +35,7 @@ maturity_forms <- list(
 # "Module declarations" in R/modules.R.
 maturity_declaration <- list(
   forms = "maturity_forms",
+  owner = "population",
   by_year = TRUE,
   labels = NULL
 )
