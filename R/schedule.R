@@ -471,13 +471,17 @@ tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
     year{for_category} in {cli::qty(length(years))}year{?s}
     {year_ranges(years)}, and none is more specific than the others.",
     if (length(columns) > 0) "They differ in {.val {columns}}.",
+    # The sentences are pasted together and dedented as 1 string, so these
+    # lines keep 2 more spaces than the first sentence's. A line that ends a
+    # sentence would show 2 spaces before the next one.
     if (length(in_data) > 0) {
       "For each fleet and year, {.fn setup_default_parameters} writes 1
-      {.val log_Fmort} row per set of axis levels in that year's catch rows.
-      In a year with a total and rows by level, it writes the rows by level
-      only. It treats every data column FIMS does not use as an axis. Remove
-      the {cli::qty(length(in_data))}column{?s} {.val {in_data}} from the
-      data and rerun {.fn setup_default_parameters}."
+      {.val log_Fmort} row per set of axis levels in that year's catch
+      rows. In a year with a total and rows by level, it writes the rows by
+      level only. It treats every data column FIMS does not use as an
+      axis. Remove the {cli::qty(length(in_data))}column{?s}
+      {.val {in_data}} from the data and rerun
+      {.fn setup_default_parameters}."
     },
     if (length(in_parameters) > 0) {
       "Remove the {cli::qty(length(in_parameters))}column{?s}

@@ -1326,6 +1326,17 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
     ),
     regexp = "A\\s+column\\s+becomes\\s+an\\s+axis\\s+through"
   )
+  tied_error <- tryCatch(
+    suppressWarnings(
+      initialize_fims(setup_default_parameters(frame), data = frame)
+    ),
+    error = function(error) error
+  )
+  #' @description Test that the stop for 2 log_Fmort rows a year by a data column has 1 space between its sentences.
+  expect_no_match(
+    object = conditionMessage(tied_error),
+    regexp = "[^ \n]  [^ ]"
+  )
   axis_frame <- suppressWarnings(FIMSFrame(data_with_axis(data = source_data)))
   #' @description Test that the schedule core with an axis stops for catch rows that share every axis level and names the data column that splits them.
   expect_error(
