@@ -344,6 +344,27 @@ test_that("fleet_reach() returns correct error messages", {
     regexp = "data\\s+set\\s+\"fleet1_length_comp_female\"\\s+for\\s+\"female\""
   )
 
+  # fleet2 has catch rows, all -999, and an age composition.
+  fleet2_data <- two_sex_data |>
+    dplyr::filter(type %in% c("catch", "age_comp"), fleet == "fleet1") |>
+    dplyr::mutate(
+      fleet = "fleet2",
+      observed = dplyr::if_else(type == "catch", -999, observed)
+    )
+  missing_catch_data <- FIMSFrame(dplyr::bind_rows(two_sex_data, fleet2_data))
+  missing_catch <- uniform_partition(
+    setup_default_parameters(missing_catch_data)
+  )
+  #' @description Test that the schedule core stops for a fleet whose catch is -999 in every year, which would fish no category, and says to give known catch or 0.
+  expect_error(
+    object = get_schedule(missing_catch, missing_catch_data),
+    regexp = paste0(
+      "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"fleet2\"\\s+is\\s+-999",
+      "(.|\n)*Give\\s+known\\s+catch,\\s+or\\s+0,\\s+in\\s+at\\s+least\\s+1\\s+",
+      "year"
+    )
+  )
+
   # F by sex each year, with catch only summed over sex.
   f_by_sex <- two_sex |>
     dplyr::filter(!(label %in% "log_Fmort" & fleet %in% "fleet1")) |>

@@ -243,7 +243,8 @@ fmort_multipliers <- function(parameters, fleet, categories) {
 #' between levels goes in log_Fmort instead, where an estimated multiplier
 #' would be a 2nd parameter for the same ratio. A fleet without catch fishes
 #' no category, so its log_Fmort rows must be constant. A composition of a
-#' fleet's catch needs a category the fleet fishes.
+#' fleet's catch needs a category the fleet fishes. A fleet whose catch is
+#' -999 in every year would fish no category, so it stops the build at once.
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param components The data components.
@@ -263,6 +264,24 @@ check_fishing_rows <- function(parameters, components, categories, reach,
   fishing_fleets <- unique(vapply(Filter(function(component) {
     component[["data_type"]] == "catch"
   }, components), `[[`, character(1), "fleet"))
+  # A fleet whose catch is all -999 fishes no category (fleet_reach()), so
+  # nothing reads its F, catch or compositions. Without catch rows, its
+  # compositions would be read as a survey's, which is another model.
+  missing_catch <- Filter(function(fleet) {
+    length(catch_components(components, fleet)) == 0
+  }, fishing_fleets)
+  if (length(missing_catch) > 0) {
+    cli::cli_abort(c(
+      "x" = "Every catch value of {cli::qty(length(missing_catch))}fleet{?s}
+      {.val {missing_catch}} is -999, so the schedule core fishes no category
+      for {?it/them}.",
+      "i" = "A fleet fishes the categories its catch rows cover with a value
+      other than -999. Give known catch, or 0, in at least 1 year.",
+      "i" = "Count the missing catch values of each fleet with
+      {.code dplyr::count(dplyr::filter(get_data(data), type == \"catch\"),
+      fleet, observed == -999)}."
+    ))
+  }
   no_catch <- setdiff(multiplier_rows[["fleet"]], fishing_fleets)
   if (length(no_catch) > 0) {
     problems <- c(problems, cli::format_inline(
