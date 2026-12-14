@@ -140,6 +140,51 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     object = reach_of(female_zero, female_zero_data)[["fleet1"]],
     expected = 2L
   )
+  # A survey's composition reads its numbers, not catch.
+  survey_comp <- dplyr::filter(
+    two_sex_data,
+    type == "age_comp", fleet == "survey1"
+  )
+  survey_comp_by_sex <- dplyr::bind_rows(
+    dplyr::filter(two_sex_data, !(type == "age_comp" & fleet == "survey1")),
+    dplyr::mutate(survey_comp, sex = "female"),
+    dplyr::mutate(survey_comp, sex = "male")
+  )
+  no_females <- with_multipliers(
+    two_sex,
+    sex = c(NA, "female"), value = c(1, 0)
+  )
+  #' @description Test that a survey's composition of a category no fleet fishes builds with no error, as a survey reads its numbers.
+  expect_no_error(
+    expect_output(get_schedule(no_females, FIMSFrame(survey_comp_by_sex)))
+  )
+  # fleet1 fishes only males, and its age composition of females is all
+  # missing.
+  male_catch <- uniform_partition(
+    setup_default_parameters(FIMSFrame(male_catch_data))
+  )
+  fleet1_comp <- dplyr::filter(
+    male_catch_data,
+    type == "age_comp", fleet == "fleet1"
+  )
+  male_comp_data <- dplyr::bind_rows(
+    dplyr::filter(male_catch_data, !(type == "age_comp" & fleet == "fleet1")),
+    dplyr::mutate(fleet1_comp, sex = "male")
+  )
+  missing_female_comp_data <- dplyr::bind_rows(
+    male_comp_data,
+    dplyr::mutate(fleet1_comp, sex = "female", observed = -999)
+  )
+  jnll_of <- function(data) {
+    fit <- initialize_fims(male_catch, FIMSFrame(data)) |>
+      fit_fims(optimize = FALSE)
+    get_report(fit)[["jnll"]]
+  }
+  #' @description Test that a composition of a fleet's catch with only missing values in a category the fleet does not fish adds nothing to the objective, as the model with no such data set.
+  expect_equal(
+    object = jnll_of(missing_female_comp_data),
+    expected = jnll_of(male_comp_data)
+  )
 
   catch_at_age_data <- FIMSFrame(data_big)
   half_f <- setup_default_parameters(catch_at_age_data) |>
@@ -262,6 +307,41 @@ test_that("fleet_reach() returns correct error messages", {
   expect_error(
     object = get_schedule(female_missing, FIMSFrame(female_missing_data)),
     regexp = "for \"female\", where it does not fish"
+  )
+
+  #' Split fleet1's data of 1 type by sex
+  #'
+  #' @param data A data frame for FIMSFrame().
+  #' @param data_type The type, such as "age_comp".
+  by_sex <- function(data, data_type) {
+    is_type <- data[["type"]] == data_type & data[["fleet"]] %in% "fleet1"
+    dplyr::bind_rows(
+      data[!is_type, ],
+      dplyr::mutate(data[is_type, ], sex = "female"),
+      dplyr::mutate(data[is_type, ], sex = "male")
+    )
+  }
+  no_females <- with_multipliers(
+    two_sex,
+    sex = c(NA, "female"), value = c(1, 0)
+  )
+  #' @description Test that the schedule core stops for a composition of a fleet's catch in a category its Fmort_multiplier leaves out, whose expected proportions would be 0 / 0, and names the data set.
+  expect_error(
+    object = get_schedule(
+      no_females, FIMSFrame(by_sex(two_sex_data, "age_comp"))
+    ),
+    regexp = paste0(
+      "\"fleet1\"\\s+has\\s+the\\s+data\\s+set\\s+",
+      "\"fleet1_age_comp_female\"\\s+for\\s+\"female\",\\s+where\\s+it\\s+",
+      "does\\s+not\\s+fish"
+    )
+  )
+  #' @description Test that the schedule core stops for a length composition of a fleet's catch in a category its catch rows do not cover.
+  expect_error(
+    object = get_schedule(
+      male_catch, FIMSFrame(by_sex(male_catch_data, "length_comp"))
+    ),
+    regexp = "data\\s+set\\s+\"fleet1_length_comp_female\"\\s+for\\s+\"female\""
   )
 
   # F by sex each year, with catch only summed over sex.

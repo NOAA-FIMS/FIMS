@@ -309,7 +309,7 @@ get_estimates(half_females_fit) |>
   dplyr::select(label, sex, area, year, age, estimated)
 ```
 
-Each `log_Fmort` value needs a multiplier of 1 in at least 1 category it covers, so `log_Fmort` is always the F where the fleet fishes hardest. A multiplier of 0 leaves the category out of the fleet. The build stops if a multiplier is estimated. A difference in F between levels belongs in `log_Fmort` instead, which for now means `log_Fmort` rows by level each year. If you write `log_Fmort` rows by level without catch by that level, the build warns, since those F values rest on the compositions and indices.
+Each `log_Fmort` value needs a multiplier of 1 in at least 1 category it covers, so `log_Fmort` is always the F where the fleet fishes hardest. A multiplier of 0 leaves the category out of the fleet. A composition of a fleet's catch only in categories the fleet does not fish would have expected proportions of 0 / 0, so the build stops. It also stops if a multiplier is estimated. A difference in F between levels belongs in `log_Fmort` instead, which for now means `log_Fmort` rows by level each year. If you write `log_Fmort` rows by level without catch by that level, the build warns, since those F values rest on the compositions and indices.
 
 ## A random effect shared across levels
 

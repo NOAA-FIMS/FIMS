@@ -242,7 +242,8 @@ fmort_multipliers <- function(parameters, fleet, categories) {
 #' log_Fmort is always F where the fleet fishes hardest. An estimated ratio
 #' between levels goes in log_Fmort instead, where an estimated multiplier
 #' would be a 2nd parameter for the same ratio. A fleet without catch fishes
-#' no category, so its log_Fmort rows must be constant.
+#' no category, so its log_Fmort rows must be constant. A composition of a
+#' fleet's catch needs a category the fleet fishes.
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param components The data components.
@@ -324,6 +325,28 @@ check_fishing_rows <- function(parameters, components, categories, reach,
           "Fleet {.val {fleet}} has catch for {.val
           {labels[component[['categories']]]}}, but its
           {.val Fmort_multiplier} is 0 there, so it catches nothing."
+        ))
+      }
+    }
+    # A composition of a fleet with catch comes from its catch in the
+    # composition's categories, which is 0 where the fleet does not fish, so
+    # the expected proportions would be 0 / 0. An index reads the fleet's
+    # survey numbers, which every category has. A composition with only
+    # missing values (-999) adds nothing to the likelihood, as for catch
+    # (catch_components()).
+    for (component in components) {
+      is_composition <- component[["fleet"]] == fleet &&
+        component[["source"]] == "catch" && component[["data_type"]] != "catch"
+      has_values <- any(component[["rows"]][["observed"]] != -999)
+      if (is_composition && has_values &&
+        length(intersect(component[["categories"]], fished)) == 0) {
+        problems <- c(problems, cli::format_inline(
+          "Fleet {.val {fleet}} has the data set {.val {component[['name']]}}
+          for {.val {labels[component[['categories']]]}}, where it does not
+          fish. The data set's expected proportions come from the fleet's
+          catch there, which is 0, so they are 0 / 0. Remove the data set, or
+          give the fleet catch other than -999 there and a
+          {.val Fmort_multiplier} above 0."
         ))
       }
     }
