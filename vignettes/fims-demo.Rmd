@@ -300,7 +300,7 @@ blocked_fit <- blocked_parameters |>
   fit_fims()
 ```
 
-Holding or sharing values does not remove their likelihood contributions. For example, fixing every recruitment deviation at zero while estimating its process variance can make the variance estimate degenerate. Fix the variance too if it is not informed by other data.
+Holding or sharing values does not remove their contributions to the data likelihood or to a prior. A process scores each shared value, but it leaves constant values out (rule 9 in `?add_process`). `initialize_fims()` stops when every value of a process is constant, such as every recruitment deviation fixed at 0, because the process sd would have nothing to inform it.
 
 `get_estimates()` keeps every parameter row and gives shared values the same estimate and standard error. Constant values have `NA` standard errors. Gradients are reported only on the first row of each shared value. Parameter counts refer to the values that are estimated. If all fixed effects are held constant, the random-effects model is evaluated without an outer optimizer. If every value is held constant, use `optimize = FALSE`.
 

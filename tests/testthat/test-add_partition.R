@@ -353,6 +353,21 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(two_sex, inflection_point ~ sex + rw(1 | year), module_name = "Selectivity", fleet = "fleet1"),
     regexp = "random walk across levels"
   )
+  # fleet1 has no catch in year 3, so its log_Fmort is constant that year.
+  no_catch_year <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
+    label == "log_Fmort" & fleet %in% "fleet1" & timing %in% 3,
+    "constant", estimation_type
+  ))
+  #' @description Test that add_process() refuses a constant value under a random term shared across levels, because each value would become its mean plus a deviation and lose its constant value.
+  expect_error(
+    object = add_process(no_catch_year, log_Fmort ~ sex + (1 | year), module_name = "Fleet", fleet = "fleet1"),
+    regexp = "shared\\s+across\\s+rows"
+  )
+  #' @description Test that add_process() refuses a constant value under a random term by level and year.
+  expect_error(
+    object = add_process(no_catch_year, log_Fmort ~ 1 + (1 | sex:year), module_name = "Fleet", fleet = "fleet1"),
+    regexp = "shared\\s+across\\s+rows"
+  )
   #' @description Test that add_process() refuses a random term grouped by a variable that is not year, age or an axis.
   expect_error(
     object = add_process(two_sex, inflection_point ~ sex + (1 | area:year), module_name = "Selectivity", fleet = "fleet1"),

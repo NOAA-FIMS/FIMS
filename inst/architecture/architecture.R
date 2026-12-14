@@ -158,7 +158,7 @@ draw <- function() {
   )
   box(
     75, 97, 36.5, 49.5, "Density registry",
-    "Priors, processes and data read values by name, found at build. Index and catch marked for OSA.",
+    "Priors, processes and data read values by name. Index and catch marked for OSA. Processes leave out constants.",
     bands[["run"]]
   )
   box(

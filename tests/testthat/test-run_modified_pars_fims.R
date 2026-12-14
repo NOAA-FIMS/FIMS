@@ -50,14 +50,7 @@ test_that("run_modified_pars_fims() works with correct inputs", {
 
 ## Edge handling ----
 test_that("run_modified_pars_fims() profiles a parameter that has a prior", {
-  # 10 years of data_big keep the fit fast. Weight at age has 1 more year,
-  # for the start of the year after the last model year.
-  data_10_years <- data_big |>
-    dplyr::filter(
-      is.na(timing) |
-        timing <= dplyr::if_else(type == "weight_at_age", 11, 10)
-    ) |>
-    FIMSFrame()
+  # `data_10_years` is in helper-data-10-years.R.
   # The recruitment log_sd and its prior both have a "log_sd" row in the
   # Recruitment module.
   parameters_with_prior <- setup_default_parameters(data_10_years) |>

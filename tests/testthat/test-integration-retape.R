@@ -300,6 +300,35 @@ test_that("each add_process() structure's tape is valid away from the start", {
       setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
     )
   )
+  # An AR1 process and a random walk that step across constant years 5, 6
+  # and 30, which their densities leave out. initialize_fims() warns that the
+  # constant years do not inform the estimated sd.
+  constant_year_cases <- list(
+    ar1 = log_q ~ 1 + ar1(1 | year),
+    rw = log_q ~ rw(1 | year)
+  )
+  for (case in names(constant_year_cases)) {
+    parameters <- default_parameters |>
+      add_process(
+        constant_year_cases[[case]],
+        module_name = "Fleet", fleet = "survey1"
+      ) |>
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
+        "constant", estimation_type
+      ))
+    #' @description Test that initialize_fims() warns for an AR1 process or random walk with constant years and an estimated sd.
+    expect_warning(
+      retape <- retape_difference(parameters, data_4_model),
+      regexp = "3\\s+of\\s+the\\s+30\\s+values"
+    )
+    #' @description Test that the tape of an AR1 process and a random walk with constant years equals a new tape at a perturbed point.
+    expect_retape_matches(
+      retape,
+      nonzero_gradient = paste0("Fleet.survey1.log_q", c("", "_log_sd")),
+      label = paste(case, "with constant years")
+    )
+  }
 })
 
 test_that("each growth option's tape is valid away from the start", {

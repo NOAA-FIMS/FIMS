@@ -2,7 +2,7 @@
 % Please edit documentation in R/processes.R
 \name{add_process}
 \alias{add_process}
-\title{Add a time-varying structure or process to 1 parameter}
+\title{Add blocks or a process to 1 parameter}
 \usage{
 add_process(
   parameters,
@@ -28,7 +28,8 @@ forms.}
 \code{module_name} is \code{"Transition"}.}
 
 \item{estimation_type, estimation_status}{Estimation type of the target's
-per-year rows when there is a random term.}
+rows when there is a random term, or of its estimated rows when some are
+constant.}
 
 \item{sd, rho}{Starting value and estimation type of the process SD (on the
 natural scale, > 0) and AR1 correlation (between -1 and 1).}
@@ -46,24 +47,49 @@ Rules:
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}.
 \item With no random term, the fixed term says which rows share 1 estimate.
-With a random term, it defines the \code{expected_mean} the random effects
-vary around, and each row is its own random effect. With axes, the
-random term can group rows more coarsely than they are, such as 1
-deviation per year shared by both sexes. The deviations are then rows
-of their own (\code{deviation}), and each value of the target is its
+With a random term, it defines the \code{expected_mean} the process values
+vary around, and each estimated row is its own process value. With
+axes, the random term can group rows more coarsely than they are, such
+as 1 deviation per year shared by both sexes. The deviations are then
+rows of their own (\code{deviation}), and each value of the target is its
 \code{expected_mean} plus the deviation of its group, so the target's rows
 are \code{derived}. The model computes each derived value, so its \code{value}
 is \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} stops if a derived row has a number or
 another estimation type. Set start values on the \code{expected_mean} and
 \code{deviation} rows instead.
-\item \code{estimation_type} of the per-year rows: "random_effects" (integrated,
-the default with a random term) or "fixed_effects" (penalized).
+\item \code{estimation_type} of the target's rows, or of its estimated rows when
+some are constant: "random_effects" (integrated, the default with a
+random term) or "fixed_effects" (penalized).
 \item \code{sd} and \code{rho} are lists with \code{value} and \code{estimation_type}.
-\item For \code{rw()}, the first year's row is a fixed effect and there is no
-\code{expected_mean}.
+\item For \code{rw()}, the first estimated row (usually the first year) is a fixed
+effect and there is no \code{expected_mean}. That row has no density term,
+so \code{initialize_fims()} stops when it is a random effect. Set constant
+rows before \code{add_process()}, not after.
 \item Rows that share 1 estimate start from the mean of their values. With a
-random term, each \code{expected_mean} starts from the mean of its block,
-and the random effects keep their own starting values.
+random term, each \code{expected_mean} starts from the mean of the estimated
+values in its block, and the process values keep their own starting
+values.
+\item A constant row, such as \code{log_Fmort} at -200 in a year with no catch, is
+not part of the process. The process keeps it constant and leaves it out
+of its density, whatever its \code{distribution_type}. Blocks with no random
+term, and a random term shared across rows by axis level or flow,
+cannot mix constant and estimated rows.
+\item An AR1 process or random walk steps across constant rows. Across k
+years the random walk SD is sd * sqrt(k), and the AR1 correlation is
+rho^k with conditional SD sd * sqrt((1 - rho^(2k)) / (1 - rho^2)). k is
+the difference of the years. \code{initialize_fims()} warns when a process
+with constant rows estimates its mean, sd or rho, because the constant
+rows do not inform them.
+\item A process with only 1 estimated value must hold its mean, sd and rho
+constant. An iid or AR1 process is then a penalty on that value. A
+random walk on 1 value has no density term. A process that estimates its
+sd or rho also needs a block with at least 2 estimated values, because
+a mean estimated for 1 value fits it exactly.
+\item A prior (\code{\link[=add_priors]{add_priors()}}) still scores a constant value, so a
+likelihood profile, which holds the profiled value constant, keeps the
+prior. A profile over a process value leaves that value out of the
+process. \code{input[["map"]]} cannot change which values of a process are
+constant. Change \code{estimation_type} in the parameter tibble instead.
 }
 }
 \details{

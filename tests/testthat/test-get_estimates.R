@@ -716,6 +716,45 @@ test_that("`get_estimates()` lists a process sd and conditional age-at-length", 
   )
 })
 
+test_that("`get_estimates()` leaves the process columns NA on constant process values", {
+  # `data_10_years` is in helper-data-10-years.R. The last recruitment
+  # deviation is constant, so the process leaves it out. The process
+  # estimates its sd, so initialize_fims() warns.
+  parameters <- setup_default_parameters(data_10_years) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_devs" & timing == 10, "constant", estimation_type
+    ))
+  is_log_devs <- parameters[["label"]] %in% "log_devs"
+  deviations <- seq(-0.5, 0.5, length.out = sum(is_log_devs))
+  parameters[["value"]][is_log_devs] <- deviations
+  recruitment_sd <- parameters |>
+    dplyr::filter(module_name == "Recruitment", label == "log_sd") |>
+    dplyr::pull(value) |>
+    exp()
+  input <- suppressWarnings(initialize_fims(parameters, data = data_10_years))
+  log_devs <- fit_fims(input, optimize = FALSE) |>
+    get_estimates() |>
+    dplyr::filter(label == "log_devs")
+  is_constant <- log_devs[["estimation_type"]] == "constant"
+  log_density <- stats::dnorm(deviations, 0, recruitment_sd, log = TRUE)
+  #' @description Test that `get_estimates()` gives each estimated recruitment deviation its Normal(0, sd) log density when another deviation is constant.
+  expect_equal(
+    object = log_devs[["likelihood"]][!is_constant],
+    expected = log_density[!is_constant]
+  )
+  #' @description Test that `get_estimates()` gives the estimated recruitment deviations the process total of their log densities as `lpdf`.
+  expect_equal(
+    object = unique(log_devs[["lpdf"]][!is_constant]),
+    expected = sum(log_density[!is_constant])
+  )
+  #' @description Test that `get_estimates()` leaves `expected`, `log_sd`, `likelihood` and `lpdf` NA on a constant recruitment deviation, which the process leaves out.
+  expect_true(
+    all(is.na(unlist(
+      log_devs[is_constant, c("expected", "log_sd", "likelihood", "lpdf")]
+    )))
+  )
+})
+
 test_that("`get_estimates()` returns correct outputs for edge cases", {
   #' @description Test that an error occurs if the input is not a valid model fit object.
   expect_error(

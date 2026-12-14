@@ -136,6 +136,60 @@ test_that("`density_inputs()` returns correct outputs for edge cases", {
   )
 })
 
+test_that("`density_inputs()` gives a process its estimated values and steps", {
+  # An AR1 process on 4 years of log_q with year 2 constant, so the process
+  # scores years 1, 3 and 4, and steps 2 years from year 1 to year 3.
+  process_entry <- list(
+    distribution_type = "process",
+    nll_label = "Fleet.survey1.log_q",
+    family = "ar1",
+    observed = list(
+      source_of("parameter", "Fleet.survey1.log_q", positions = c(1L, 3L, 4L))
+    ),
+    expected = list(
+      source_of("parameter", "Fleet.survey1.log_q_expected_mean")
+    ),
+    hyperparameters = list(
+      log_sd = list(source_of("parameter", "Fleet.survey1.log_q_log_sd")),
+      logit_rho = list(source_of("parameter", "Fleet.survey1.log_q_logit_rho")),
+      steps = list(source_of("constant", NA_character_, value = c(2, 1)))
+    )
+  )
+  parameters <- list(
+    Fleet.survey1.log_q = c(-0.1, 0, 0.2, 0.3),
+    Fleet.survey1.log_q_expected_mean = c(-0.2, -0.2, 0.1, 0.1),
+    Fleet.survey1.log_q_log_sd = log(0.3),
+    Fleet.survey1.log_q_logit_rho = log(3)
+  )
+  inputs <- FIMS:::density_inputs(
+    process_entry, parameters,
+    model = NULL, model_data = NULL
+  )
+  #' @description Test that `density_inputs()` gives a process only its values at its positions, the estimated values.
+  expect_equal(
+    object = inputs[["observed"]],
+    expected = c(-0.1, 0.2, 0.3)
+  )
+  #' @description Test that `density_inputs()` subsets a process mean with 1 value per target value at the same positions.
+  expect_equal(
+    object = inputs[["expected"]],
+    expected = c(-0.2, 0.1, 0.1)
+  )
+  #' @description Test that `density_inputs()` passes a process's steps as they are, 1 per step between the values it scores.
+  expect_equal(
+    object = inputs[["hyperparameters"]][["steps"]],
+    expected = c(2, 1)
+  )
+  #' @description Test that the AR1 density of the inputs steps 2 years from year 1 to year 3.
+  expect_equal(
+    object = FIMS:::evaluate_density(process_entry, inputs),
+    expected = FIMS:::ar1_process_lpdf(
+      c(-0.1, 0.2, 0.3), c(-0.2, 0.1, 0.1), log(0.3), log(3),
+      steps = c(2, 1)
+    )
+  )
+})
+
 ## Error handling ----
 test_that("`density_inputs()` returns correct error messages", {
   parameters <- list(

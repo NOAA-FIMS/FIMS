@@ -131,9 +131,11 @@ density_inputs <- function(density, parameters, model, model_data) {
     join(lapply(sources, value_of))
   })
   # A prior scores the values in `positions` (prior_densities()): values
-  # that share 1 estimate once, and each constant value. A mean or sd with 1
-  # value per target value is subset the same way, so each stays with its
-  # value. A process has no positions and scores every value.
+  # that share 1 estimate once, and each constant value. A process scores
+  # its estimated values (process_densities()). A mean or sd with 1 value per
+  # target value is subset the same way, so each stays with its value. A
+  # density with no positions scores every value. A process's steps have 1
+  # value per step, never 1 per target value, so they are not subset.
   if (length(target_values) == 1 && !is.null(positions[[1]])) {
     n_values <- length(target_values[[1]])
     if (length(expected) == n_values) {

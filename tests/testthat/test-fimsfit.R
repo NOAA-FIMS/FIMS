@@ -492,14 +492,7 @@ test_that("fit_fims() errors when optimization fails to converge", {
 
 # fit_fims ----
 ## Setup ----
-# 10 years of data_big keep the fits fast. Weight at age has 1 more year, for
-# the start of the year after the last model year.
-data_10_years <- FIMS::data_big |>
-  dplyr::filter(
-    is.na(timing) |
-      timing <= dplyr::if_else(type == "weight_at_age", 11, 10)
-  ) |>
-  FIMSFrame()
+# `data_10_years` is in helper-data-10-years.R.
 default_parameters <- setup_default_parameters(data_10_years)
 
 # fleet1's log_Fmort in 2 time blocks, years 1 to 2 and years 3 to 10, so 10
@@ -710,7 +703,7 @@ test_that("`fit_fims()` gives a process the same objective with values shared in
     obj <- get_obj(fit_fims(input, optimize = FALSE))
     obj[["fn"]](obj[["par"]])
   }
-  #' @description Test that `fit_fims()` gives the same objective for a process on years 1 and 2 shared in a map edited by name as shared with `map_group`, because a process scores every value.
+  #' @description Test that `fit_fims()` gives the same objective for a process on years 1 and 2 shared in a map edited by name as shared with `map_group`, because a process scores every estimated value, shared or not.
   expect_equal(
     object = starting_objective(hand_shared_input),
     expected = starting_objective(grouped_input)
@@ -959,6 +952,41 @@ test_that("`fit_fims()` returns correct error messages", {
   expect_error(
     object = fit_fims(prior_input, optimize = FALSE),
     regexp = "which\\s+has\\s+a\\s+prior"
+  )
+  # A process leaves out the values initialize_fims() set as constant, so a
+  # map edited by hand cannot estimate a constant value or hold an estimated
+  # one. Here year 2 of a penalized process on log_Fmort is constant, and
+  # initialize_fims() warns that it does not inform the estimated mean.
+  process_parameters <- default_parameters |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_Fmort" & fleet %in% "fleet1" & timing == 2,
+      "constant", estimation_type
+    )) |>
+    add_process(
+      log_Fmort ~ 1 + (1 | year),
+      module_name = "Fleet",
+      fleet = "fleet1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 1, estimation_type = "constant")
+    )
+  process_input <- suppressWarnings(
+    initialize_fims(process_parameters, data = data_10_years)
+  )
+  estimated_constant_input <- process_input
+  estimated_constant_input[["map"]][["Fleet.fleet1.log_Fmort"]] <- factor(1:10)
+  #' @description Test that `fit_fims()` errors when a map edited by name estimates a constant value of a process, which the process would not score.
+  expect_error(
+    object = fit_fims(estimated_constant_input, optimize = FALSE),
+    regexp = "which\\s+has\\s+a\\s+prior\\s+or\\s+process"
+  )
+  held_value_input <- process_input
+  held_value_input[["map"]][["Fleet.fleet1.log_Fmort"]] <- factor(
+    c(1, NA, NA, 4:10)
+  )
+  #' @description Test that `fit_fims()` errors when a map edited by name holds an estimated value of a process, which the process would still score.
+  expect_error(
+    object = fit_fims(held_value_input, optimize = FALSE),
+    regexp = "which\\s+has\\s+a\\s+prior\\s+or\\s+process"
   )
   #' @description Test that `fit_fims()` errors for an input that did not come from `initialize_fims()`.
   expect_error(

@@ -240,13 +240,18 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
 #' Only random effects get them. A fixed-effect (penalized) process is in the
 #' objective, but its rows are left NA. An AR1 process or random walk has no
 #' density for 1 value on its own (its log density is 1 total), so its rows
-#' are left NA too.
+#' are left NA too. Constant rows are not part of the process
+#' (process_densities()), so they are left NA.
 #' @noRd
 fill_process_columns <- function(estimates, input, values, model) {
   for (density in input[["model_data"]][["densities"]]) {
-    target <- which(estimates[["name"]] %in% density_targets(density))
-    if (density[["distribution_type"]] != "process" ||
-      !all(estimates[["estimation_type"]][target] == "random_effects")) {
+    target_name <- density_targets(density)
+    target <- which(estimates[["name"]] %in% target_name)
+    estimation_type <- estimates[["estimation_type"]][target]
+    is_random <- all(
+      estimation_type[estimation_type != "constant"] == "random_effects"
+    )
+    if (density[["distribution_type"]] != "process" || !is_random) {
       next
     }
     inputs <- density_inputs(density, values, model, input[["model_data"]])
@@ -263,13 +268,18 @@ fill_process_columns <- function(estimates, input, values, model) {
     log_sd <- rep_len(
       inputs[["hyperparameters"]][["log_sd"]], length(process_values)
     )
-    # Each row's position in the parameter's own order (by column).
-    position <- value_position(estimates[target, ], inputs[["observed"]])
-    estimates[["expected"]][target] <- process_mean[position]
-    estimates[["log_sd"]][target] <- log_sd[position]
-    estimates[["likelihood"]][target] <- log_density[position]
-    # lpdf is the process total, on every row of the process.
-    estimates[["lpdf"]][target] <- sum(log_density)
+    # Each row's position in the parameter's own order (by column), then its
+    # place among the scored values. A constant row has none, so it gets NA.
+    position <- value_position(estimates[target, ], values[[target_name]])
+    positions <- density[["observed"]][[1]][["positions"]]
+    scored <- if (is.null(positions)) position else match(position, positions)
+    estimates[["expected"]][target] <- process_mean[scored]
+    estimates[["log_sd"]][target] <- log_sd[scored]
+    estimates[["likelihood"]][target] <- log_density[scored]
+    # lpdf is the process total, on every scored row of the process.
+    estimates[["lpdf"]][target] <- dplyr::if_else(
+      is.na(scored), NA_real_, sum(log_density)
+    )
   }
   estimates
 }
