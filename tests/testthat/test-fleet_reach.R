@@ -186,6 +186,24 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     expected = jnll_of(male_comp_data)
   )
 
+  # Rows written without an estimation_type are constant.
+  half_females <- dplyr::bind_rows(two_sex, tibble::tibble(
+    module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+    sex = "female", value = 0.5
+  ))
+  #' @description Test that the schedule core takes an Fmort_multiplier row with no estimation_type, which is constant.
+  expect_no_error(
+    expect_output(get_schedule(half_females, FIMSFrame(two_sex_data)))
+  )
+  female_f <- dplyr::bind_rows(male_catch, tibble::tibble(
+    module_name = "Fleet", fleet = "fleet1", label = "log_Fmort",
+    sex = "female", timing = 1L, value = -200
+  ))
+  #' @description Test that the schedule core takes a log_Fmort row with no estimation_type where the fleet does not fish, as a constant row there is not read.
+  expect_no_error(
+    expect_output(get_schedule(female_f, FIMSFrame(male_catch_data)))
+  )
+
   catch_at_age_data <- FIMSFrame(data_big)
   half_f <- setup_default_parameters(catch_at_age_data) |>
     dplyr::mutate(value = dplyr::if_else(label == "Fmort_multiplier", 0.5, value))

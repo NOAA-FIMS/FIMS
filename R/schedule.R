@@ -308,7 +308,8 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       constant, as {.fn setup_default_parameters} writes them."
     ))
   }
-  is_estimated <- !multiplier_rows[["estimation_type"]] %in% "constant"
+  # A row with no estimation_type is constant (initialize_parameters()).
+  is_estimated <- !multiplier_rows[["estimation_type"]] %in% c("constant", NA)
   if (any(is_estimated)) {
     problems <- c(problems, cli::format_inline(
       "{.val Fmort_multiplier} is estimated for
@@ -402,7 +403,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
         function(category) row %in% read[[category]], seq_along(read)
       )
       readers <- intersect(covers, fished)
-      is_estimated <- rows[["estimation_type"]][row] != "constant"
+      is_estimated <- !rows[["estimation_type"]][row] %in% c("constant", NA)
       if (length(readers) == 0 && is_estimated) {
         problems <- c(problems, cli::format_inline(
           "Fleet {.val {fleet}} has an estimated {.val log_Fmort} value in
