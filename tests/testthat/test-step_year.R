@@ -270,8 +270,24 @@ test_that("step_year() returns correct error messages", {
       initialize_fims(two_sex, FIMSFrame(invalid_values))
     ),
     regexp = paste0(
-      "\"male\"\\s+has\\s+missing\\s+or\\s+negative\\s+values\\s+in\\s+years\\s+",
-      "5,\\s+7,\\s+9"
+      "\"male\"\\s+has\\s+missing,\\s+negative\\s+or\\s+not\\s+finite\\s+",
+      "values\\s+in\\s+years\\s+5,\\s+7,\\s+9"
+    )
+  )
+  # Female fecundity at age 3 of Inf in year 2.
+  infinite_value <- fecundity_data |>
+    dplyr::mutate(observed = dplyr::if_else(
+      is_female_fecundity & age %in% 3 & timing == 2, Inf, observed
+    ))
+  #' @description Test that the schedule core refuses fecundity at age that is not finite, which would make spawning output and the objective not a number, and names the category, the year and the value.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(two_sex, FIMSFrame(infinite_value))
+    ),
+    regexp = paste0(
+      "\"female\"\\s+has\\s+missing,\\s+negative\\s+or\\s+not\\s+finite\\s+",
+      "values\\s+in\\s+year\\s+2:\\s+Inf"
     )
   )
   #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error, and names the values and their rows.
