@@ -11,11 +11,10 @@
 ## Setup ----
 # Logistic selectivity over 12 ages, with its 2 parameters by label.
 logistic_parameters <- list(inflection_point = 4, slope = 1)
-# call_module() reads a table of functions. Selectivity and maturity keep a
-# table of forms, so their functions are taken from the forms, as
-# evaluate_by_year() does.
+# call_module() reads a table of functions. Selectivity keeps a table of
+# forms, so its functions are taken from the forms, as evaluate_by_year()
+# does.
 selectivity_functions <- lapply(FIMS:::selectivity_forms, `[[`, "evaluate")
-maturity_functions <- lapply(FIMS:::maturity_forms, `[[`, "evaluate")
 
 # Every lookup table, for the tests that loop over all of them.
 lookup_tables <- list(
@@ -154,27 +153,22 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # setup_default_*() writes for a module type. `data_inputs` are inputs that
 # are data in the model. `taped_inputs` depend on parameters in the model, so
 # they are taped with the parameters. `n_values` is the length of the output.
-module_tables <- list(
-  Selectivity = list(
-    functions = selectivity_functions,
+# Every module type that declares a table of forms is checked, so a new one
+# needs no entry here. Its forms take the ages and return 1 value per age.
+declared_forms <- FIMS:::declared_forms()
+form_tables <- Map(function(forms, module_name) {
+  list(
+    functions = lapply(forms, `[[`, "evaluate"),
     default_rows = function(module_type) {
-      setup_default_Selectivity(
-        data_4_model, get_fleets(data_4_model)[1], module_type
-      )
+      FIMS:::form_rows(forms, module_type, data_4_model) |>
+        dplyr::mutate(module_name = .env$module_name)
     },
     data_inputs = list(age = ages),
     taped_inputs = list(),
     n_values = length(ages)
-  ),
-  Maturity = list(
-    functions = maturity_functions,
-    default_rows = function(module_type) {
-      setup_default_Maturity(data_4_model, module_type)
-    },
-    data_inputs = list(age = ages),
-    taped_inputs = list(),
-    n_values = length(ages)
-  ),
+  )
+}, declared_forms, names(declared_forms))
+module_tables <- c(form_tables, list(
   # population_dynamics() passes the stock-recruit function every
   # Recruitment parameter except the process values and their log_sd.
   Recruitment = list(
@@ -200,7 +194,7 @@ module_tables <- list(
     taped_inputs = list(log_expected_recruitment = 13, process_value = 0.5),
     n_values = 1
   )
-)
+))
 
 ## IO correctness ----
 test_that("every module type in the `call_module()` tables runs, and its tape matches plain R", {

@@ -34,6 +34,7 @@ maturity_forms <- list(
 # The rules of the Maturity labels. No label has a rule of its own. See
 # "Module declarations" in R/modules.R.
 maturity_declaration <- list(
+  forms = "maturity_forms",
   by_year = TRUE,
   labels = NULL
 )

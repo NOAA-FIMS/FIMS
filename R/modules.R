@@ -139,6 +139,8 @@ can_vary_by_year <- function(label, module_name) {
 # file, such as selectivity_declaration in R/selectivity.R. Code that checks
 # parameters reads the rules through the functions below, rather than naming
 # labels. A declaration has:
+# - forms: the name of the module type's table of forms, such as
+#   "selectivity_forms", or NULL when its forms are not fims_form() entries.
 # - by_year: FALSE when the model reads every parameter of the module type as
 #   1 value for all years, as for Growth. TRUE otherwise.
 # - labels: 1 row for each label of the module type, or of its forms, that
@@ -171,6 +173,23 @@ module_declarations <- function() {
     Growth = growth_declaration,
     Recruitment = recruitment_declaration
   )
+}
+
+#' The tables of forms of the module types that declare one
+#'
+#' Each table is read by its name when this is called, so a table replaced
+#' in a test is found.
+#'
+#' @return A list of tables of forms, named by module type.
+#' @noRd
+declared_forms <- function() {
+  declarations <- Filter(
+    function(declaration) !is.null(declaration[["forms"]]),
+    module_declarations()
+  )
+  lapply(declarations, function(declaration) {
+    get(declaration[["forms"]], envir = asNamespace("FIMS"))
+  })
 }
 
 #' The rules of every label that has one
@@ -208,7 +227,7 @@ label_rule <- function(label, column) {
 
 #' Check the module declarations
 #'
-#' Each declaration needs `by_year` and `labels`, and each label's rules
+#' Each declaration needs `forms`, `by_year` and `labels`, and each label's rules
 #' need the columns and values described in "Module declarations" above. A
 #' label has rules in 1 module type only, because the checks read the rules
 #' by label.
@@ -229,6 +248,14 @@ check_module_declarations <- function(declarations = module_declarations()) {
   problems <- character(0)
   for (module_name in names(declarations)) {
     declaration <- declarations[[module_name]]
+    forms <- declaration[["forms"]]
+    if (!utils::hasName(declaration, "forms") ||
+      !(is.null(forms) || rlang::is_string(forms))) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.var forms} is not the name of a table of forms or
+        NULL."
+      ))
+    }
     if (!rlang::is_bool(declaration[["by_year"]])) {
       problems <- c(problems, cli::format_inline(
         "{module_name}: {.var by_year} is not TRUE or FALSE."

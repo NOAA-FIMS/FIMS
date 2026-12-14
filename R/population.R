@@ -17,6 +17,7 @@
 #   read, 1 value or 1 per year. 0 when not given, as in the catch-at-age
 #   model.
 population_declaration <- list(
+  forms = NULL,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

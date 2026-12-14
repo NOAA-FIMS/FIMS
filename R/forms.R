@@ -67,7 +67,7 @@ form_rows <- function(forms, module_type, data) {
     dplyr::mutate(module_type = .env$module_type)
 }
 
-#' Check that each Selectivity and Maturity row names a form
+#' Check that each row of a module type with a table of forms names a form
 #'
 #' Without this check, a model with a misspelled form builds, and stops only
 #' when fit_fims() calls the form.
@@ -75,7 +75,7 @@ form_rows <- function(forms, module_type, data) {
 #' @param parameters The parameter tibble.
 #' @noRd
 check_form_names <- function(parameters) {
-  forms <- list(Selectivity = selectivity_forms, Maturity = maturity_forms)
+  forms <- declared_forms()
   for (module_name in names(forms)) {
     rows <- parameters[parameters[["module_name"]] %in% module_name, ]
     form_names <- names(forms[[module_name]])

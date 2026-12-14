@@ -11,6 +11,7 @@
 ## Setup ----
 # A module type with 1 label rule, as a developer would declare it.
 retention_declaration <- list(
+  forms = NULL,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
@@ -50,6 +51,18 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = FIMS:::labels_with("is_input"),
     expected = c("spawning_fraction", "recruitment_lag")
   )
+  #' @description Test that each table of forms is the one its declaration names.
+  forms <- FIMS:::declared_forms()
+  expect_identical(
+    object = forms[["Selectivity"]],
+    expected = FIMS:::selectivity_forms
+  )
+  expect_identical(
+    object = forms[["Maturity"]],
+    expected = FIMS:::maturity_forms
+  )
+  #' @description Test that a module type without a table of forms is left out.
+  expect_false("Growth" %in% names(forms))
   #' @description Test that a label with no rule gives NA.
   expect_equal(
     object = FIMS:::label_rule(c("log_M", "slope"), "by_age"),
@@ -61,7 +74,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
 test_that("`check_module_declarations()` returns correct outputs for edge cases", {
   #' @description Test that a module type with no label rules passes the check.
   expect_true(FIMS:::check_module_declarations(
-    list(Maturity = list(by_year = TRUE, labels = NULL))
+    list(Maturity = list(forms = "maturity_forms", by_year = TRUE, labels = NULL))
   ))
 })
 
@@ -70,9 +83,16 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `by_year` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(labels = NULL))
+      list(Retention = list(forms = NULL, labels = NULL))
     ),
     regexp = "is not TRUE or FALSE"
+  )
+  #' @description Test that a declaration with no `forms` returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Retention = list(by_year = TRUE, labels = NULL))
+    ),
+    regexp = "is not the name of a table of forms or NULL"
   )
   missing_column <- retention_declaration
   missing_column[["labels"]][["is_input"]] <- NULL

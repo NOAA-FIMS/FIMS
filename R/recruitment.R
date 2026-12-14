@@ -128,6 +128,7 @@ recruitment_process_means <- list(
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
+  forms = NULL,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

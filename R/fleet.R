@@ -9,6 +9,7 @@
 # The rules of the Fleet labels. The columns are described in "Module
 # declarations" in R/modules.R.
 fleet_declaration <- list(
+  forms = NULL,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
