@@ -904,6 +904,7 @@ check_initialize_inputs <- function(parameters, data) {
   }
 
   check_recruitment_process(parameters)
+  check_form_names(parameters)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
   if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {

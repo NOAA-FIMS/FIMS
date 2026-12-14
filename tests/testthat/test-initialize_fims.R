@@ -1261,6 +1261,31 @@ test_that("`initialize_fims()` returns correct error messages", {
     "No fleets found in the provided `parameters`"
   )
 
+  parameters_unknown_form <- default_parameters |>
+    dplyr::mutate(
+      module_type = dplyr::if_else(
+        module_name == "Selectivity" & fleet == "fleet1",
+        "DomeNormal",
+        module_type
+      )
+    )
+  #' @description Test that `initialize_fims()` stops on a selectivity form FIMS does not have.
+  expect_error(
+    initialize_fims(parameters = parameters_unknown_form, data = data),
+    "\"DomeNormal\" is not a form of Selectivity"
+  )
+  parameters_unknown_maturity <- default_parameters |>
+    dplyr::mutate(
+      module_type = dplyr::if_else(
+        module_name == "Maturity", "Empirical", module_type
+      )
+    )
+  #' @description Test that `initialize_fims()` stops on a maturity form FIMS does not have.
+  expect_error(
+    initialize_fims(parameters = parameters_unknown_maturity, data = data),
+    "\"Empirical\" is not a form of Maturity"
+  )
+
   parameters_wrong_type <- default_parameters |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(

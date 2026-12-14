@@ -110,7 +110,7 @@ selectivity_forms <- list(
 
 A label with 1 value per age has 1 row per age, with an `age` column, as for `AgeSpecific`. `fims_form()` checks the function when the package is built: its first argument is `age`, and it has no default values and no `...`.
 
-`setup_default_Selectivity()` writes the form's rows, so `setup_default_parameters()` gives the new form with no other edit. `initialize_fims()` then reads the rows from the tibble. `catch_at_age()` calls the function through the table.
+`setup_default_Selectivity()` writes the form's rows, so `setup_default_parameters()` gives the new form with no other edit. `initialize_fims()` then reads the rows from the tibble, and stops if a `module_type` is not in the table. `catch_at_age()` calls the function through the table.
 
 Recruitment has no table of forms. Write a new recruitment form's default rows in a `setup_default_<ModuleType>()` function in `R/setup_default_parameters.R`, as for `setup_default_BevertonHoltRecruitment()`, and add the form to the `module_type` choices and the `switch()` in `setup_default_Recruitment()`.
 
