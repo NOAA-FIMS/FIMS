@@ -290,11 +290,11 @@ test_that("the declared quantity names are the ones the model makes", {
         "size = 50)"
       )
     )
-  data_growth <- suppressWarnings(FIMSFrame(
+  data_growth <- FIMSFrame(
     data_big |>
       dplyr::filter(type != "weight_at_age") |>
       dplyr::bind_rows(caal_rows)
-  ))
+  )
   models <- list(
     default = list(default_parameters, data_4_model),
     growth = list(setup_default_parameters(data = data_growth), data_growth)
