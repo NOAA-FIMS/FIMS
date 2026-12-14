@@ -29,6 +29,31 @@ read_schedule_inputs <- function(parameters, years) {
   rules <- dplyr::filter(label_rules(), .data[["is_input"]])
   is_input <- paste(parameters[["module_name"]], parameters[["label"]]) %in%
     paste(rules[["module_name"]], rules[["label"]])
+  # A row with an input label and another module name is read by nothing, so
+  # its value would be lost with no message.
+  is_misplaced <- parameters[["label"]] %in% rules[["label"]] & !is_input
+  if (any(is_misplaced)) {
+    misplaced <- dplyr::distinct(
+      parameters[is_misplaced, ], .data[["label"]], .data[["module_name"]]
+    )
+    needed <- rules[["module_name"]][
+      match(misplaced[["label"]], rules[["label"]])
+    ]
+    misplaced_message <- purrr::pmap_chr(
+      list(misplaced[["label"]], misplaced[["module_name"]], needed),
+      function(label, module_name, needed) {
+        cli::format_inline(
+          "{.val {label}} has the {.var module_name} {.val {module_name}},
+          not {.val {needed}}."
+        )
+      }
+    )
+    names(misplaced_message) <- rep("*", length(misplaced_message))
+    cli::cli_abort(c(
+      "x" = "Schedule input rows have the wrong {.var module_name}.",
+      misplaced_message
+    ))
+  }
   inputs <- parameters[is_input, ]
   # A row with no estimation_type is constant (initialize_parameters()). A
   # derived row would be read as a fixed value too.

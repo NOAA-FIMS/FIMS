@@ -217,6 +217,17 @@ test_that("get_schedule() returns correct error messages", {
       "\"derived\""
     )
   )
+  #' @description Test that get_schedule() refuses a spawning fraction with no module name, as the schedule would not read it.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        default_parameters,
+        schedule_input(NA_character_, "spawning_fraction", 0.5)
+      ),
+      data_4_model
+    ),
+    regexp = "module_name.*\"Population\""
+  )
   #' @description Test that get_schedule() refuses a spawning fraction for some years only.
   expect_error(
     object = get_schedule(
