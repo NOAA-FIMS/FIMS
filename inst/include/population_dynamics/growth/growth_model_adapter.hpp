@@ -75,25 +75,62 @@ class VonBertalanffySchnuteGrowthModelAdapter
   VonBertalanffySchnuteGrowthModelAdapter()
       : GrowthDerivedObservationBase<Type>() {}
 
-  // Stored parameter vectors on their working scales. Positive parameters
-  // use log scale, reference ages stay on the natural scale, and
-  // correlation terms use transformed working-scale values.
+  /// Young reference mean length on log scale, or bounded-logit scale
+  /// when use_bounded_young_length is true.
   fims::Vector<Type> mean_length_young_vector;
+
+  /// Old reference mean length on log scale, or log(old minus young)
+  /// when use_old_length_difference is true.
   fims::Vector<Type> mean_length_old_vector;
+
+  /// Growth coefficient on log scale.
   fims::Vector<Type> growth_coefficient_vector;
+
+  /// Reference age for the young mean length, on the natural age scale.
   fims::Vector<Type> reference_age_for_length_young_vector;
+
+  /// Reference age for the old mean length, on the natural age scale.
   fims::Vector<Type> reference_age_for_length_old_vector;
+
+  /// Allometric length-weight coefficient a on log scale.
   fims::Vector<Type> length_weight_a_vector;
+
+  /// Allometric length-weight exponent b on log scale.
   fims::Vector<Type> length_weight_b_vector;
+
+  /// Log of length-at-age SD at the young reference age for interpolation.
   fims::Vector<Type> length_at_age_sd_young_vector;
+
+  /// Log of length-at-age SD at the old reference age for interpolation.
   fims::Vector<Type> length_at_age_sd_old_vector;
+
+  /// Log of the SD of log young reference mean length for the delta method.
   fims::Vector<Type> log_sd_mean_length_young_vector;
+
+  /// Log of the SD of log old reference mean length for the delta method.
   fims::Vector<Type> log_sd_mean_length_old_vector;
+
+  /// Log of the SD of log growth coefficient for the delta method.
   fims::Vector<Type> log_sd_growth_coefficient_vector;
+
+  /// Working-scale correlation between log young and log old reference
+  /// mean lengths, mapped to [-1, 1] by the inverse-logit transformation.
   fims::Vector<Type> mean_length_young_mean_length_old_logit_corr_vector;
+
+  /// Working-scale correlation between log young reference mean length and
+  /// log growth coefficient, mapped to [-1, 1] by inverse-logit transformation.
   fims::Vector<Type> mean_length_young_growth_coefficient_logit_corr_vector;
+
+  /// Working-scale correlation between log old reference mean length and
+  /// log growth coefficient, mapped to [-1, 1] by inverse-logit transformation.
   fims::Vector<Type> mean_length_old_growth_coefficient_logit_corr_vector;
+
+  /// Interpret young reference length on a bounded-logit scale between
+  /// zero and the fixed old reference mean length.
   bool use_bounded_young_length = false;
+
+  /// Interpret old reference length storage as log(old minus young),
+  /// adding the positive difference to the young reference mean length.
   bool use_old_length_difference = false;
 
   /**
