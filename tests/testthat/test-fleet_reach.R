@@ -204,6 +204,51 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     expect_output(get_schedule(female_f, FIMSFrame(male_catch_data)))
   )
 
+  # fleet1 has its total catch in every year and, in year 5, catch by sex
+  # too. With a partition, the total is fit to the catch summed over sex, so
+  # 3 catch rows in 1 year are allowed. setup_default_parameters() writes the
+  # log_Fmort rows by sex in year 5.
+  year_5_catch <- dplyr::filter(
+    two_sex_data,
+    type == "catch", fleet == "fleet1", timing == 5
+  )
+  total_and_sexes_data <- FIMSFrame(dplyr::bind_rows(
+    two_sex_data,
+    dplyr::mutate(year_5_catch, sex = "female", observed = 0.4 * observed),
+    dplyr::mutate(year_5_catch, sex = "male", observed = 0.6 * observed)
+  ))
+  total_and_sexes <- uniform_partition(
+    setup_default_parameters(total_and_sexes_data)
+  )
+  #' @description Test that the schedule core builds a 2-sex model with a total catch and catch by sex in 1 year, as only a model with no partition stops for more than 1 catch row a year.
+  expect_no_error(
+    object = total_and_sexes_fit <- initialize_fims(
+      total_and_sexes, total_and_sexes_data
+    ) |>
+      fit_fims(optimize = FALSE)
+  )
+  total_and_sexes_obj <- get_obj(total_and_sexes_fit)
+  #' @description Test that the 2-sex model with a total catch and catch by sex in 1 year keeps its known joint negative log-likelihood and Laplace objective at the starting values.
+  expect_equal(
+    object = c(
+      get_report(total_and_sexes_fit)[["jnll"]],
+      total_and_sexes_obj[["fn"]](total_and_sexes_obj[["par"]])
+    ),
+    expected = c(194069.39295806587, 126368.37846183754)
+  )
+  year_5_expected <- get_estimates(total_and_sexes_fit) |>
+    dplyr::filter(
+      label == "catch_expected", fleet == "fleet1", year == 5,
+      !is.na(observed)
+    )
+  #' @description Test that the total catch fit in year 5 is the sum of the catches by sex fit in that year.
+  expect_equal(
+    object = year_5_expected[["estimated"]][is.na(year_5_expected[["sex"]])],
+    expected = sum(
+      year_5_expected[["estimated"]][!is.na(year_5_expected[["sex"]])]
+    )
+  )
+
   catch_at_age_data <- FIMSFrame(data_big)
   half_f <- setup_default_parameters(catch_at_age_data) |>
     dplyr::mutate(value = dplyr::if_else(label == "Fmort_multiplier", 0.5, value))
