@@ -759,6 +759,11 @@ population_by_category <- function(biology, by_category, records, model_data) {
   })
   total_catch <- function(name) {
     lapply(catch_by_category, function(by_fleet) {
+      # A category no fleet fishes catches 0, so the report has the same
+      # years for every category.
+      if (length(by_fleet) == 0) {
+        return(numeric(n_years))
+      }
       Reduce(`+`, lapply(by_fleet, function(catch) {
         RTMB::rowSums(catch[[name]])
       }))

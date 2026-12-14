@@ -118,6 +118,36 @@ test_that("population_by_category() returns correct outputs for edge cases", {
     ]),
     tolerance = 1e-12
   )
+
+  # fleet1's catch is all male, so no fleet fishes females.
+  male_catch_data <- data_with_axis() |>
+    dplyr::mutate(sex = dplyr::if_else(type == "catch", "male", sex))
+  male_catch_fit <- setup_default_parameters(FIMSFrame(male_catch_data)) |>
+    uniform_partition() |>
+    initialize_fims(FIMSFrame(male_catch_data)) |>
+    fit_fims(optimize = FALSE)
+  report <- get_report(male_catch_fit)
+  male_catch_estimates <- get_estimates(male_catch_fit)
+  n_years <- get_n_years(data_4_model)
+  for (catch_label in c("total_catch_numbers", "total_catch_weight")) {
+    # The report gives the pooled value, then females, then males.
+    #' @description Test that the report gives a category no fleet fishes a total catch of 0 in every year.
+    expect_equal(
+      object = report[[catch_label]][[2]],
+      expected = rep(0, n_years),
+      label = catch_label
+    )
+    female_catch <- dplyr::filter(
+      male_catch_estimates,
+      label == catch_label, sex %in% "female"
+    )
+    #' @description Test that get_estimates() has a row in each model year for a category no fleet fishes, with a total catch of 0.
+    expect_equal(
+      object = female_catch[["estimated"]],
+      expected = rep(0, n_years),
+      label = catch_label
+    )
+  }
 })
 
 ## Error handling ----
