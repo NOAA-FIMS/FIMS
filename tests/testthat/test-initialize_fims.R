@@ -1228,6 +1228,41 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
   )
 })
 
+test_that("`initialize_fims()` errors for a fleet with no log_Fmort rows", {
+  no_survey_f <- dplyr::filter(
+    default_parameters,
+    !(label == "log_Fmort" & fleet %in% "survey1")
+  )
+  #' @description Test that the catch-at-age model stops for a survey with no log_Fmort rows and says a survey keeps the constant rows that setup_default_parameters() writes.
+  expect_error(
+    object = initialize_fims(no_survey_f, data = data),
+    regexp = paste0(
+      "\"survey1\"\\s+has\\s+no\\s+log_Fmort\\s+rows(.|\n)*keeps\\s+the\\s+",
+      "constant\\s+log_Fmort\\s+rows"
+    )
+  )
+  #' @description Test that the schedule core with no axes stops for a survey with no log_Fmort rows, as the catch-at-age model does.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(no_survey_f, data = data)
+    ),
+    regexp = "\"survey1\"\\s+has\\s+no\\s+log_Fmort\\s+rows"
+  )
+  two_sex_no_survey_f <- dplyr::filter(
+    uniform_partition(default_parameters),
+    !(label == "log_Fmort" & fleet %in% "survey1")
+  )
+  #' @description Test that the schedule core with an axis stops for a survey with no log_Fmort rows, which the model reads by name when it runs.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(two_sex_no_survey_f, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = "\"survey1\"\\s+has\\s+no\\s+log_Fmort\\s+rows"
+  )
+})
+
 test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedule core has no axis for", {
   withr::local_options(fims.core = "schedule")
   source_data <- data_big |>

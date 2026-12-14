@@ -294,10 +294,22 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         fleet, label)}."
       ))
     }
+    n_log_fmort <- count("log_Fmort")
+    # Every fleet reads its log_Fmort rows, in both cores. With axes,
+    # check_fishing_rows() checks the rows of the fleets with catch only.
+    if (sum(n_log_fmort) == 0) {
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has no log_Fmort rows.",
+        "i" = "Every fleet needs log_Fmort rows. A fleet without catch, such
+        as a survey, keeps the constant log_Fmort rows that
+        {.fn setup_default_parameters} writes, 1 per year.",
+        "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
+        fleet, label)}."
+      ))
+    }
     # With axes, log_Fmort follows the catch rows, which can differ by year,
     # and check_fishing_rows() checks that each category the fleet fishes
     # has 1 value per year.
-    n_log_fmort <- count("log_Fmort")
     if (length(axes) == 0 && any(n_log_fmort != n_years)) {
       is_log_fmort <- parameters[["fleet"]] %in% fleet &
         parameters[["label"]] == "log_Fmort" &
