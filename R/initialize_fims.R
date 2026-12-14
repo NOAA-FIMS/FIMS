@@ -52,6 +52,8 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  # Before the build, whose F checks read the estimation types.
+  check_estimation_types(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -653,11 +655,13 @@ check_random_effect_densities <- function(random, densities) {
   invisible(TRUE)
 }
 
-#' Check the parameter tibble and data before the model is built
+#' Stop for an estimation type the model does not know
+#'
+#' A row with no estimation type is constant (initialize_parameters()).
 #'
 #' @inheritParams initialize_fims
 #' @noRd
-check_initialize_inputs <- function(parameters, data) {
+check_estimation_types <- function(parameters) {
   # Derived values are computed from a process's mean and deviations
   # (add_process()).
   valid_estimation_types <- c(
@@ -676,7 +680,14 @@ check_initialize_inputs <- function(parameters, data) {
       {.code dplyr::count(parameters, estimation_type)}."
     ))
   }
+  invisible(TRUE)
+}
 
+#' Check the parameter tibble and data before the model is built
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_initialize_inputs <- function(parameters, data) {
   # A catch of 0 is left out of the likelihood (initialize_catch()), so an
   # estimated F in that year has nothing in the data to inform it. With
   # catch by level, the F of each level matches its own catch.
