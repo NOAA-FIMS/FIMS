@@ -390,13 +390,14 @@ test_that("fleet_reach() returns correct error messages", {
     dplyr::bind_rows(two_sex_data, survey_catch_rows)
   )
   survey_catch <- uniform_partition(setup_default_parameters(survey_catch_data))
-  #' @description Test that the schedule core stops for a survey whose catch is -999 in every year and says to remove the catch rows of a fleet that does not fish, not to give it catch.
+  #' @description Test that the schedule core stops for a survey whose catch is -999 in every year and says to remove the catch rows of a fleet that does not fish and rerun setup_default_parameters(), whose rows from the old data would stop the build again.
   expect_error(
     object = get_schedule(survey_catch, survey_catch_data),
     regexp = paste0(
       "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999",
       "(.|\n)*If\\s+the\\s+fleet\\s+does\\s+not\\s+fish,\\s+such\\s+as\\s+a\\s+",
-      "survey,\\s+remove\\s+its\\s+catch\\s+rows"
+      "survey,\\s+remove\\s+its\\s+catch\\s+rows\\s+and\\s+rerun\\s+",
+      "`setup_default_parameters\\(\\)`"
     )
   )
 
