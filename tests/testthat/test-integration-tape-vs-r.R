@@ -162,11 +162,20 @@ test_that("each add_process() structure's tape matches plain R", {
     iid_by_age_and_year = list(
       formula = log_M ~ 1 + (1 | age:year),
       module_name = "Population", fleet = NA_character_
+    ),
+    rw_by_age = list(
+      formula = log_init_naa ~ rw(1 | age),
+      module_name = "Population", fleet = NA_character_
     )
   )
   structures <- character(0)
+  groupings <- character(0)
   for (case in names(process_cases)) {
     process_case <- process_cases[[case]]
+    random_term <- FIMS:::parse_process_formula(
+      process_case[["formula"]]
+    )[["random"]]
+    groupings <- c(groupings, random_term[["grouping"]])
     parameters <- default_parameters |>
       add_process(
         process_case[["formula"]],
@@ -184,6 +193,11 @@ test_that("each add_process() structure's tape matches plain R", {
       "iid",
       setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
     )
+  )
+  #' @description Test that the process cases that run use every random term grouping.
+  expect_contains(
+    object = groupings,
+    expected = c(names(FIMS:::process_index_columns), "age:year")
   )
   # An AR1 process and a random walk that step across constant years 5, 6
   # and 30, which their densities leave out.

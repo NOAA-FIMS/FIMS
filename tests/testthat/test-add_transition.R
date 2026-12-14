@@ -526,7 +526,7 @@ test_that("add_process() and add_priors() return correct error messages for tran
       three_areas, logit_probability ~ from + ar1(1 | from:year),
       module_name = "Transition", transition_name = "Movement"
     ),
-    regexp = "by\\s+year\\s+only"
+    regexp = "cannot\\s+group\\s+by"
   )
   #' @description Test that add_process() refuses a random walk on a transition, whose values have flows.
   expect_error(

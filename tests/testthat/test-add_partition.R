@@ -289,6 +289,41 @@ test_that("add_process() shares year deviations across pooled and by-area log_Fm
   )
 })
 
+test_that("add_process() shares a process by age across levels", {
+  withr::local_options(fims.core = "schedule")
+  # Initial numbers by sex and age, each value estimated on its own.
+  init_naa_by_sex <- dplyr::mutate(two_sex, map_group = dplyr::if_else(
+    label %in% "log_init_naa", NA_integer_, map_group
+  ))
+  shared <- add_process(
+    init_naa_by_sex, log_init_naa ~ 1 + ar1(1 | age),
+    module_name = "Population"
+  )
+  deviation_rows <- dplyr::filter(shared, label == "deviation")
+  #' @description Test that ar1(1 | age) on a parameter by sex writes 1 AR1 deviation per age, with NA on sex, so both sexes share it.
+  expect_equal(
+    object = dplyr::select(deviation_rows, sex, age, timing, re_structure),
+    expected = tibble::tibble(
+      sex = NA_character_, age = as.numeric(seq_len(n_ages)),
+      timing = NA_integer_, re_structure = "ar1"
+    ),
+    ignore_attr = TRUE
+  )
+  input <- initialize_fims(shared, data_two_sex)
+  values <- input[["parameters"]]
+  name <- "Population.log_init_naa"
+  deviations <- seq(-0.5, 0.5, length.out = n_ages)
+  values[[paste0(name, "_deviation")]][] <- deviations
+  values[[paste0(name, "_expected_mean")]][] <- rep(c(2, 4), each = n_ages)
+  derived <- FIMS:::model_predictions(values, input[["model_data"]])[["parameters"]][[name]]
+  #' @description Test that each sex's initial numbers at age are its own mean plus the deviation of the age, so the 2 sexes share 1 shape by age.
+  expect_equal(
+    object = derived,
+    expected = c(2 + deviations, 4 + deviations),
+    tolerance = 1e-12
+  )
+})
+
 ## Edge handling ----
 test_that("initialize_partition() takes data whose axis column is all NA", {
   #' @description Test that initialize_partition() accepts data whose axis column is all NA, so every observation sums over the axis.
@@ -352,6 +387,24 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   expect_error(
     object = add_process(two_sex, inflection_point ~ sex + rw(1 | year), module_name = "Selectivity", fleet = "fleet1"),
     regexp = "random walk across levels"
+  )
+  #' @description Test that add_process() refuses a random walk by age on a parameter by axis level, which would need 1 random walk per level.
+  expect_error(
+    object = add_process(
+      dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "log_init_naa", NA_integer_, map_group)),
+      log_init_naa ~ rw(1 | age),
+      module_name = "Population"
+    ),
+    regexp = "random walk across levels"
+  )
+  #' @description Test that add_process() refuses an AR1 process by sex and age, which is 1 AR1 series per sex.
+  expect_error(
+    object = add_process(
+      dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "log_init_naa", NA_integer_, map_group)),
+      log_init_naa ~ 1 + ar1(1 | sex:age),
+      module_name = "Population"
+    ),
+    regexp = "cannot\\s+group\\s+by"
   )
   # fleet1 has no catch in year 3, so its log_Fmort is constant that year.
   no_catch_year <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(

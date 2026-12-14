@@ -321,8 +321,8 @@ process_densities <- function(parameter_table) {
 #' Steps from each estimated value of an AR1 process or random walk to the
 #' next
 #'
-#' The differences of their years or ages, from the 1 index column that
-#' varies. A gap of constant values, or years 2 apart, counts as more than 1
+#' The differences of their years or ages, from the 1 index column
+#' (process_index_columns) that varies. A gap of constant values, or years 2 apart, counts as more than 1
 #' step.
 #'
 #' @param target_rows Every row of the target, in the parameter table's order
@@ -332,7 +332,7 @@ process_densities <- function(parameter_table) {
 #' @return The steps, or NULL when every step is 1.
 #' @noRd
 process_steps <- function(target_rows, is_estimated, target) {
-  index_columns <- c("timing", "age")
+  index_columns <- unname(process_index_columns)
   varies <- vapply(
     index_columns,
     function(column) dplyr::n_distinct(target_rows[[column]], na.rm = TRUE) > 1,

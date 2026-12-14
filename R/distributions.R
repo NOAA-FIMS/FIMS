@@ -235,9 +235,9 @@ multinomial_draw <- function(observed, prob) {
 #
 # An iid process is scored with normal_lpdf(), each value on its own. The
 # AR1 process and the random walk below take `values`, a
-# parameter that varies by year, and `expected_mean`, its mean with the same
-# shape (or 1 value). They go from each value to the next in the vector's
-# order, which is year order (initialize_parameters()). The SD is the SD of
+# parameter that varies by year or by age, and `expected_mean`, its mean with
+# the same shape (or 1 value). They go from each value to the next in the
+# vector's order, which is year or age order (initialize_parameters()). The SD is the SD of
 # 1 step (the innovation SD). Correlation rho is estimated as logit_rho, with
 # rho = 2 / (1 + exp(-logit_rho)) - 1. So rho is between -1 and 1, and
 # logit_rho = log(3) gives rho = 0.5.
@@ -249,7 +249,7 @@ multinomial_draw <- function(observed, prob) {
 #' Stop unless a process mean and sd have 1 value or 1 per process value
 #'
 #' Recycling a vector of another length would score a value with the mean or
-#' sd of another year, with no error.
+#' sd of another value, with no error.
 #' @noRd
 check_process_lengths <- function(n_values, ...) {
   input_lengths <- vapply(list(...), length, integer(1))
@@ -288,21 +288,22 @@ ar1_process_lpdf <- function(values, expected_mean, log_sd, logit_rho,
                              steps = NULL) {
   if (is.matrix(values) && ncol(values) > 1) {
     cli::cli_abort(c(
-      "x" = "An AR1 process is for parameters that vary by year only, but
-      this one has {.val {ncol(values)}} columns (ages).",
-      "i" = "Use an iid process, {.code (1 | age:year)}, for a parameter that
-      varies by age and year.",
+      "x" = "This parameter has {.val {ncol(values)}} columns (ages), so it
+      varies by year and by age.",
+      "i" = "An AR1 process varies by year or by age, not both. Use an iid
+      process, {.code (1 | age:year)}, for a parameter that varies by age and
+      year.",
       "i" = "Check the target rows with {.code dplyr::filter(parameters,
       re_structure == \"ar1\")}."
     ))
   }
-  # The first year comes from the stationary distribution, which needs the
-  # same sd and rho in every year.
+  # The first value comes from the stationary distribution, which needs the
+  # same sd and rho for every value.
   if (length(log_sd) != 1 || length(logit_rho) != 1) {
     cli::cli_abort(c(
       "x" = "An AR1 process has {.val {length(log_sd)}} sd value{?s} and
       {.val {length(logit_rho)}} rho value{?s}.",
-      "i" = "An AR1 process has 1 sd and 1 rho for every year. Give 1
+      "i" = "An AR1 process has 1 sd and 1 rho for all its values. Give 1
       {.val log_sd} row and 1 {.val logit_rho} row with no {.var timing},
       as {.fn add_process} does.",
       "i" = "Count the rows with {.code dplyr::filter(parameters,
@@ -345,16 +346,17 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
                                      steps = NULL) {
   if (is.matrix(values) && ncol(values) > 1) {
     cli::cli_abort(c(
-      "x" = "A random walk is for parameters that vary by year only, but
-      this one has {.val {ncol(values)}} columns (ages).",
-      "i" = "Use an iid process, {.code (1 | age:year)}, for a parameter that
-      varies by age and year.",
+      "x" = "This parameter has {.val {ncol(values)}} columns (ages), so it
+      varies by year and by age.",
+      "i" = "A random walk varies by year or by age, not both. Use an iid
+      process, {.code (1 | age:year)}, for a parameter that varies by age and
+      year.",
       "i" = "Check the target rows with {.code dplyr::filter(parameters,
       re_structure == \"rw\")}."
     ))
   }
-  # n years have n - 1 steps, so an sd by year would need a rule for which
-  # year each step belongs to.
+  # n values have n - 1 steps, so an sd for each value would need a rule for
+  # which value each step belongs to.
   if (length(log_sd) != 1) {
     cli::cli_abort(c(
       "x" = "A random walk has {.val {length(log_sd)}} sd values.",

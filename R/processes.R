@@ -215,6 +215,34 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
   uses_age <- "age" %in% variables
+  # Check a process by age before the rows are expanded by year and grouped,
+  # so the message names the first problem to fix.
+  random_variables <- formula_terms[["random_variables"]]
+  is_by_age <- "age" %in% random_variables && !"year" %in% random_variables
+  if ("age" %in% random_variables && any(is.na(old_rows[["age"]]))) {
+    year_grouping <- paste(
+      union(setdiff(random_variables, "age"), "year"),
+      collapse = ":"
+    )
+    year_term <- if (random_term[["structure"]] == "iid") {
+      paste0("(1 | ", year_grouping, ")")
+    } else {
+      paste0(random_term[["structure"]], "(1 | ", year_grouping, ")")
+    }
+    cli::cli_abort(c(
+      "x" = "{.val {target}} does not vary by age.",
+      "i" = "Use {.code {year_term}}."
+    ))
+  }
+  if (is_by_age && "year" %in% formula_terms[["fixed_variables"]]) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} has a process by age, so it cannot have a fixed
+      term in year.",
+      "i" = "A process by age is for a target with 1 row per age and no
+      years.",
+      "i" = "Use a fixed term in age, e.g., {.code cut(age, c(-Inf, 5, Inf))}."
+    ))
+  }
   # Axes of the partition are variables too, beside year and age. On a
   # transition, so are `from` and `to`, the levels of each flow.
   categories <- category_table(parameters)
@@ -293,11 +321,12 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   process_structure <- formula_terms[["random"]][["structure"]]
   random_grouping <- formula_terms[["random"]][["grouping"]]
-  if (!is_deviation && !random_grouping %in% c("year", "age:year")) {
+  groupings <- c(names(process_index_columns), "age:year")
+  if (!is_deviation && !random_grouping %in% groupings) {
     cli::cli_abort(c(
       "x" = "The random term groups by {.val {random_grouping}}.",
-      "i" = "Random terms group by {.val year} or {.val age:year}. Other
-      groupings are by axis level, for a model with a partition."
+      "i" = "Random terms group by {.or {.val {groupings}}}. Other groupings
+      are by axis level, for a model with a partition."
     ))
   }
   has_age <- all(!is.na(rows[["age"]]))
@@ -308,16 +337,35 @@ check_process <- function(parameters, formula, module_name, fleet,
       "i" = "Use {.code (1 | age:year)}."
     ))
   }
-  if ("age" %in% strsplit(random_grouping, ":")[[1]] && !has_age) {
+  # Rows by category or flow have 1 row per age within each set of levels.
+  age_key <- rows[intersect(c("age", key_columns), names(rows))]
+  if (is_by_age &&
+    (any(!is.na(rows[["timing"]])) || anyDuplicated(age_key) > 0)) {
+    # The model reads log_M as a years-by-ages matrix, so it always needs a
+    # timing.
+    can_drop_timing <- anyDuplicated(age_key) == 0 && target != "log_M"
     cli::cli_abort(c(
-      "x" = "{.val {target}} does not vary by age.",
-      "i" = "Use {.code (1 | year)}."
+      "x" = "{.val {target}} has a year in {.var timing} or more than 1 row
+      per age, so it cannot take a process by age.",
+      "i" = "A process by age needs 1 row per age and no years
+      ({.var timing} of {.code NA}).",
+      "i" = if (can_vary_by_year(target, module_name)) {
+        "Use {.code (1 | age:year)} for an iid process by age and year."
+      },
+      "i" = if (can_drop_timing) {
+        "It has 1 row per age. If it does not vary by year, set its
+        {.var timing} to {.code NA}."
+      },
+      "i" = "Count the rows by fleet, year and age with
+      {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+      label == \"{target}\") |> dplyr::count(fleet, timing, age)}."
     ))
   }
   if (process_structure == "rw" && length(unique(group)) > 1) {
     cli::cli_abort(c(
       "x" = "A random walk has no mean, so it cannot have fixed blocks.",
-      "i" = "Use {.code {target} ~ rw(1 | year)} or a mean with an AR1 or iid process."
+      "i" = "Use {.code {target} ~ rw(1 | {random_grouping})} or a mean with an
+      AR1 or iid process."
     ))
   }
   # The density leaves constant values out, so a block of only constant
@@ -374,6 +422,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   }
 
   process_structure <- process[["formula_terms"]][["random"]][["structure"]]
+  random_grouping <- process[["formula_terms"]][["random"]][["grouping"]]
   if (process[["is_deviation"]]) {
     return(write_deviation_process(
       parameters, process, estimation_type, sd, rho, block_mean
@@ -396,8 +445,8 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
     # term. As a random effect it would be improper, so it is a fixed effect.
     # A penalized walk (all fixed effects) is then a penalty on the
     # differences only, and the data determine the level.
-    years <- rows[["timing"]]
-    is_first <- !is_constant & years == min(years[!is_constant])
+    index <- rows[[process_index_columns[[random_grouping]]]]
+    is_first <- !is_constant & index == min(index[!is_constant])
     rows[["estimation_type"]][is_first] <- "fixed_effects"
   }
   # Each expected_mean starts from the mean of the estimated values in its
@@ -482,11 +531,12 @@ write_deviation_process <- function(parameters, process, estimation_type,
     map_group = NA_integer_, re_structure = NA_character_,
     distribution_type = NA_character_, distribution = NA_character_
   )
-  # Each grouping variable is a column of the rows: year is timing, and from
-  # is the axis the transition moves along.
+  # Each grouping variable is a column of the rows: year is timing
+  # (process_index_columns), and from is the axis the transition moves along.
   grouping <- strsplit(random[["grouping"]], ":")[[1]]
   grouping_columns <- grouping
-  grouping_columns[grouping == "year"] <- "timing"
+  is_index <- grouping %in% names(process_index_columns)
+  grouping_columns[is_index] <- process_index_columns[grouping[is_index]]
   grouping_columns[grouping == "from"] <- process[["flow_axis"]]
   groups <- dplyr::distinct(rows[grouping_columns])
   template <- process_template(
@@ -774,7 +824,12 @@ is_random_term <- function(formula_term) {
   as.character(formula_term[[1]]) %in% c("(", "ar1", "rw")
 }
 
-#' (1 | year) gives iid, ar1(1 | year) AR1, and rw(1 | year) a random walk
+# The tibble column that each grouping variable of a random term indexes.
+# `year` is the `timing` column. Any other variable is its own column.
+process_index_columns <- c(year = "timing", age = "age")
+
+#' (1 | year) gives iid, ar1(1 | year) AR1, and rw(1 | year) a random walk,
+#' and the same by age
 #' @noRd
 parse_random_term <- function(formula_term) {
   process_structure <- switch(as.character(formula_term[[1]]),
@@ -788,22 +843,29 @@ parse_random_term <- function(formula_term) {
     cli::cli_abort(c(
       "x" = "The random term {.code {deparse(formula_term)}} is not understood.",
       "i" = "Write random terms as {.code (1 | year)}, {.code ar1(1 | year)} or
-      {.code rw(1 | year)}."
+      {.code rw(1 | year)}, or the same by age, such as
+      {.code rw(1 | age)}."
     ))
   }
   random_grouping <- paste(deparse(bar[[3]]), collapse = "")
-  if (!"year" %in% strsplit(random_grouping, ":")[[1]]) {
+  if (!any(names(process_index_columns) %in%
+    strsplit(random_grouping, ":")[[1]])) {
     cli::cli_abort(c(
       "x" = "The random term groups by {.val {random_grouping}}.",
-      "i" = "Random terms group by year, alone or with age or axis levels,
-      such as {.val year}, {.val age:year} or {.val sex:year}."
+      "i" = "Random terms group by year or age, alone, together or with axis
+      levels, such as {.val year}, {.val age}, {.val age:year} or
+      {.val sex:year}."
     ))
   }
-  if (process_structure != "iid" && random_grouping != "year") {
+  if (process_structure != "iid" &&
+    !random_grouping %in% names(process_index_columns)) {
     cli::cli_abort(c(
-      "x" = "{.code {process_structure}()} is by year only.",
-      "i" = "A 2D AR1, or 1 series per level, is not implemented. Use
-      {.code (1 | {random_grouping})} for an iid process."
+      "x" = "{.code {process_structure}()} cannot group by
+      {.val {random_grouping}}.",
+      "i" = "An AR1 process or random walk is 1 series, by year or by age,
+      not both. A 2D AR1 process, or 1 series per level, is not
+      implemented.",
+      "i" = "Use {.code (1 | {random_grouping})} for an iid process."
     ))
   }
   list(structure = process_structure, grouping = random_grouping)
@@ -838,7 +900,7 @@ target_rows <- function(parameters, target, module_name, fleet,
 #'
 #' Its grouping variables must be year, age, axes of the partition, or the
 #' flow levels of a transition. Its deviations are iid, or an AR1 process by
-#' year alone (parse_random_term()), which is 1 series.
+#' year or by age alone (parse_random_term()), which is 1 series.
 #' @noRd
 check_shared_random_term <- function(random_term, target, level_variables) {
   grouping <- strsplit(random_term[["grouping"]], ":")[[1]]
@@ -847,7 +909,8 @@ check_shared_random_term <- function(random_term, target, level_variables) {
     cli::cli_abort(c(
       "x" = "The random term on {.val {target}} groups by
       {.val {unknown}}.",
-      "i" = "It can group by year, with age or {.val {level_variables}}."
+      "i" = "It can group by year or age, with each other or with
+      {.val {level_variables}}."
     ))
   }
   if (random_term[["structure"]] == "rw") {
@@ -855,7 +918,8 @@ check_shared_random_term <- function(random_term, target, level_variables) {
       "x" = "{.code rw()} on {.val {target}}, whose values have axis levels
       or flows.",
       "i" = "A random walk across levels is a later stage. Use
-      {.code (1 | year)} or {.code ar1(1 | year)}."
+      {.code (1 | {random_term[['grouping']]})} or
+      {.code ar1(1 | {random_term[['grouping']]})}."
     ))
   }
   invisible(grouping)
