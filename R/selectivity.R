@@ -109,3 +109,13 @@ selectivity_forms <- list(
     }
   )
 )
+
+# The rules of the Selectivity labels. The columns are described in "Module
+# declarations" in R/modules.R. AgeSpecific has 1 value per age.
+selectivity_declaration <- list(
+  by_year = TRUE,
+  labels = tibble::tribble(
+    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+    "logit_sel_at_age", "each", NA, FALSE, FALSE, FALSE
+  )
+)

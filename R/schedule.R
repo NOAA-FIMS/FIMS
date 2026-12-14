@@ -16,19 +16,6 @@
 # year: rates, then observations. Change this 1 line to change the rule.
 event_phase_order <- c("ageing", "transition", "recruitment", "rates", "observe")
 
-# Parameter rows the schedule reads when the model is built, by label, with
-# their module. They place events in the year, so they are inputs, not
-# parameters: the build reads them and leaves them out of the RTMB
-# parameters.
-# - spawning_fraction: the fraction of the year at which spawning output is
-#   read, 1 value or 1 per year. 0 when not given, as in the catch-at-age
-#   model.
-# - recruitment_lag: the years from spawning to the recruitment it gives. 1
-#   when not given, as in the catch-at-age model.
-schedule_inputs <- c(
-  spawning_fraction = "Population", recruitment_lag = "Recruitment"
-)
-
 #' Read the schedule inputs from the parameter tibble
 #'
 #' @param parameters The parameter tibble.
@@ -37,8 +24,11 @@ schedule_inputs <- c(
 #'   `recruitment_lag` and the `parameters` without the input rows.
 #' @noRd
 read_schedule_inputs <- function(parameters, years) {
-  is_input <- parameters[["label"]] %in% names(schedule_inputs) &
-    parameters[["module_name"]] %in% schedule_inputs[parameters[["label"]]]
+  # Rows declared `is_input` place events in the year, so the build reads
+  # them and leaves them out of the RTMB parameters.
+  rules <- dplyr::filter(label_rules(), .data[["is_input"]])
+  is_input <- paste(parameters[["module_name"]], parameters[["label"]]) %in%
+    paste(rules[["module_name"]], rules[["label"]])
   inputs <- parameters[is_input, ]
   # A row with no estimation_type is constant (initialize_parameters()). A
   # derived row would be read as a fixed value too.

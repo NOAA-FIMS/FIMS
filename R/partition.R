@@ -372,13 +372,6 @@ initialize_partition <- function(parameters, data) {
   list(categories = categories, axes = axes, parameters = parameters)
 }
 
-# Labels whose rows must each cover exactly 1 category when the model has
-# axes. A shared row would give every category the whole value, such as all
-# the initial numbers, so there is no default.
-by_category_labels <- c(
-  "log_init_naa", "recruitment_proportion", "proportion_female"
-)
-
 #' Problems with the axis columns of the parameter tibble
 #'
 #' @param parameters The parameter tibble, without Partition rows.
@@ -449,7 +442,8 @@ check_parameter_axes <- function(parameters, categories, ages,
         break
       }
     }
-    if (label %in% by_category_labels && any(lengths(coverage[rows]) > 1)) {
+    if (isTRUE(label_rule(label, "per_category")) &&
+      any(lengths(coverage[rows]) > 1)) {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has rows that cover more than 1 category. With axes,
         each of its rows needs a level on every axis, so no category gets a

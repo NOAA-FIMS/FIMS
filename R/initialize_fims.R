@@ -196,9 +196,7 @@ model_core <- function() {
 #' @inheritParams initialize_fims
 #' @noRd
 check_catch_at_age_inputs <- function(parameters, data) {
-  schedule_labels <- c(
-    names(schedule_inputs), "recruitment_proportion", "Fmort_multiplier"
-  )
+  schedule_labels <- labels_with("schedule_only")
   # setup_default_parameters() gives every fleet with catch a multiplier of
   # 1, which the catch-at-age model has too.
   is_default_multiplier <- parameters[["label"]] %in% "Fmort_multiplier" &
@@ -457,10 +455,6 @@ check_catch_and_index_rows_by_year <- function(data) {
   invisible(TRUE)
 }
 
-# Labels the model reads with 1 value per age, in each year for those by
-# year. proportion_female can instead have 1 value for every age.
-labels_by_age <- c("log_M", "log_init_naa", "logit_sel_at_age")
-
 #' The name of each parameter row in messages
 #'
 #' @param rows Parameter rows.
@@ -495,8 +489,10 @@ parameter_row_names <- function(rows) {
 #' @noRd
 check_rows_by_age <- function(rows, ages, name, category = NULL) {
   label <- rows[["label"]][1]
-  is_by_age <- label %in% labels_by_age
-  if (!is_by_age && !label %in% "proportion_female" &&
+  # The label's by_age rule: "each", "each_or_all" or NA.
+  by_age <- label_rule(label, "by_age")
+  is_by_age <- by_age %in% "each"
+  if (!is_by_age && !by_age %in% "each_or_all" &&
     all(is.na(rows[["age"]]))) {
     return(NULL)
   }
@@ -505,14 +501,14 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   } else {
     cli::format_inline(" for the category {.val {category}}")
   }
-  needs_year <- label %in% "log_M"
+  needs_year <- label_rule(label, "by_year") %in% "each"
   in_each_year <- if (needs_year || any(!is.na(rows[["timing"]]))) {
     " in each year"
   } else {
     ""
   }
   # Ages as ranges, as a list of more than 20 ages is cut short in a message.
-  needs <- if (label %in% "proportion_female") {
+  needs <- if (by_age %in% "each_or_all") {
     cli::format_inline(
       "The model's ages are {year_ranges(ages)}. {.val {label}} needs 1 row
       with no age, or 1 row for each of them."
@@ -610,7 +606,7 @@ check_parameter_ages <- function(parameters, ages) {
   # A process's own rows (with a target_label) are not values by age.
   by_age <- dplyr::filter(
     parameters,
-    .data[["label"]] %in% c(labels_by_age, "proportion_female"),
+    .data[["label"]] %in% labels_with("by_age", c("each", "each_or_all")),
     is.na(.data[["target_label"]])
   )
   names <- parameter_row_names(by_age)

@@ -118,17 +118,164 @@ per_year <- function(value, n_years) {
 #' Can the model take 1 value of this parameter per year?
 #'
 #' Module parameters evaluated with evaluate_by_year() or per_year() can.
-#' Growth and the stock-recruit parameters cannot, because the model reads
-#' them as 1 value. Initial numbers at age and proportion female cannot,
-#' because the model reads them by age only.
+#' A module type declared with `by_year = FALSE`, such as Growth, and a label
+#' declared with `by_year = "no"`, such as log_rzero, cannot, because the
+#' model reads them as 1 value or by age only.
 #'
 #' @param label The parameter labels.
 #' @param module_name The modules they belong to.
 #' @return TRUE or FALSE for each label.
 #' @noRd
 can_vary_by_year <- function(label, module_name) {
-  module_name != "Growth" &
-    !label %in% c(
-      "log_rzero", "logit_steep", "log_init_naa", "proportion_female"
-    )
+  declarations <- module_declarations()
+  is_fixed <- !vapply(declarations, `[[`, logical(1), "by_year")
+  !module_name %in% names(declarations)[is_fixed] &
+    !label %in% labels_with("by_year", "no")
+}
+
+# Module declarations ---------------------------------------------------------
+#
+# Each module type declares its rules in 1 list at the bottom of its own
+# file, such as selectivity_declaration in R/selectivity.R. Code that checks
+# parameters reads the rules through the functions below, rather than naming
+# labels. A declaration has:
+# - by_year: FALSE when the model reads every parameter of the module type as
+#   1 value for all years, as for Growth. TRUE otherwise.
+# - labels: 1 row for each label of the module type, or of its forms, that
+#   has a rule, or NULL. A label with no row follows the defaults (NA or
+#   FALSE).
+#   - by_age: "each" when the model reads 1 value per age, so each age needs
+#     a row. "each_or_all" when it takes 1 row per age or 1 row with no age
+#     for every age. NA otherwise.
+#   - by_year: "each" when every row needs a year, because the model reads a
+#     years-by-ages matrix. "no" when the model reads 1 value for all years.
+#     NA when the label may vary by year.
+#   - per_category: TRUE when each row must cover exactly 1 category in a
+#     model with axes. A shared row would give every category the whole
+#     value, such as all the initial numbers.
+#   - schedule_only: TRUE when only the schedule core reads the label.
+#   - is_input: TRUE when the schedule reads the label when the model is
+#     built, to place events in the year. It is then an input, not an RTMB
+#     parameter.
+
+#' The module declarations, by module type
+#'
+#' @return A list named by `module_name`.
+#' @noRd
+module_declarations <- function() {
+  list(
+    Population = population_declaration,
+    Fleet = fleet_declaration,
+    Selectivity = selectivity_declaration,
+    Maturity = maturity_declaration,
+    Growth = growth_declaration,
+    Recruitment = recruitment_declaration
+  )
+}
+
+#' The rules of every label that has one
+#'
+#' @return A tibble with `module_name` and the columns of the declarations'
+#'   `labels`, 1 row per label.
+#' @noRd
+label_rules <- function() {
+  # bind_rows() leaves out a module type with no label rules (NULL).
+  dplyr::bind_rows(
+    lapply(module_declarations(), `[[`, "labels"),
+    .id = "module_name"
+  )
+}
+
+#' The labels whose rule in `column` is in `values`
+#'
+#' @param column A column of the declarations' `labels`, such as "by_age".
+#' @param values The values of the rule, such as "each".
+#' @noRd
+labels_with <- function(column, values = TRUE) {
+  rules <- label_rules()
+  rules[["label"]][rules[[column]] %in% values]
+}
+
+#' The rule of each label in `column`, NA for a label with no rule
+#'
+#' @param label The parameter labels.
+#' @inheritParams labels_with
+#' @noRd
+label_rule <- function(label, column) {
+  rules <- label_rules()
+  rules[[column]][match(label, rules[["label"]])]
+}
+
+#' Check the module declarations
+#'
+#' Each declaration needs `by_year` and `labels`, and each label's rules
+#' need the columns and values described in "Module declarations" above. A
+#' label has rules in 1 module type only, because the checks read the rules
+#' by label.
+#'
+#' @param declarations A list of declarations named by module type.
+#' @noRd
+check_module_declarations <- function(declarations = module_declarations()) {
+  columns <- c(
+    "label", "by_age", "by_year", "per_category", "schedule_only", "is_input"
+  )
+  allowed <- list(
+    by_age = c("each", "each_or_all", NA),
+    by_year = c("each", "no", NA),
+    per_category = c(TRUE, FALSE),
+    schedule_only = c(TRUE, FALSE),
+    is_input = c(TRUE, FALSE)
+  )
+  problems <- character(0)
+  for (module_name in names(declarations)) {
+    declaration <- declarations[[module_name]]
+    if (!rlang::is_bool(declaration[["by_year"]])) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.var by_year} is not TRUE or FALSE."
+      ))
+    }
+    labels <- declaration[["labels"]]
+    if (is.null(labels)) {
+      next
+    }
+    if (!identical(names(labels), columns)) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.var labels} has the columns {.val {names(labels)}},
+        not {.val {columns}}."
+      ))
+      next
+    }
+    for (column in names(allowed)) {
+      wrong <- labels[["label"]][!labels[[column]] %in% allowed[[column]]]
+      if (length(wrong) > 0) {
+        problems <- c(problems, cli::format_inline(
+          "{module_name}: {.val {wrong}} {?has/have} a {.var {column}} that is
+          not {.val {allowed[[column]]}}."
+        ))
+      }
+    }
+    is_input_only <- labels[["is_input"]] & !labels[["schedule_only"]]
+    if (any(is_input_only)) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.val {labels[['label']][is_input_only]}} {?is an
+        input/are inputs} but not {.var schedule_only}."
+      ))
+    }
+  }
+  all_labels <- unlist(lapply(declarations, function(declaration) {
+    declaration[["labels"]][["label"]]
+  }))
+  repeated <- unique(all_labels[duplicated(all_labels)])
+  if (length(repeated) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "{.val {repeated}} {?has/have} rules in more than 1 module type."
+    ))
+  }
+  if (length(problems) > 0) {
+    cli::cli_abort(c(
+      stats::setNames(problems, rep("x", length(problems))),
+      "i" = "See \"Module declarations\" in {.file R/modules.R}."
+    ))
+  }
+  invisible(TRUE)
 }

@@ -121,3 +121,18 @@ recruitment_process_means <- list(
   log_devs = "zero",
   log_r = "log_expected_recruitment"
 )
+
+# The rules of the Recruitment labels. The columns are described in "Module
+# declarations" in R/modules.R.
+# - log_rzero and logit_steep: read as 1 value by the stock-recruit function.
+# - recruitment_lag: the years from spawning to the recruitment it gives. 1
+#   when not given, as in the catch-at-age model.
+recruitment_declaration <- list(
+  by_year = TRUE,
+  labels = tibble::tribble(
+    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+    "log_rzero", NA, "no", FALSE, FALSE, FALSE,
+    "logit_steep", NA, "no", FALSE, FALSE, FALSE,
+    "recruitment_lag", NA, NA, FALSE, TRUE, TRUE
+  )
+)

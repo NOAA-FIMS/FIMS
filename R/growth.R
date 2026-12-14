@@ -472,3 +472,10 @@ growth_modules <- list(
     working_scale = von_bertalanffy_schnute_working_scale
   )
 )
+
+# The rules of the Growth labels. See "Module declarations" in R/modules.R.
+# The model reads every growth parameter as 1 value, so none varies by year.
+growth_declaration <- list(
+  by_year = FALSE,
+  labels = NULL
+)
