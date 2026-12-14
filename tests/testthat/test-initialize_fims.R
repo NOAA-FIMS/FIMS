@@ -1212,6 +1212,20 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
       initialize_fims(data = frame),
     regexp = "log_Fmort size mismatch(.|\n)*source"
   )
+  # A year with no log_Fmort row, and a column only in the parameters.
+  missing_year <- default_parameters |>
+    dplyr::filter(!(label == "log_Fmort" & fleet %in% "fleet1" & timing == 3)) |>
+    dplyr::mutate(block = dplyr::if_else(label == "log_Fmort", "early", NA))
+  #' @description Test that the catch-at-age model stops for a fleet with no log_Fmort row in a year.
+  error <- expect_error(
+    object = initialize_fims(missing_year, data = data),
+    regexp = "log_Fmort size mismatch"
+  )
+  #' @description Test that the stop for a year with no log_Fmort row does not blame a column that is only in the parameters, or say to remove it from the data.
+  expect_no_match(
+    object = conditionMessage(error),
+    regexp = "block|from the data"
+  )
 })
 
 test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedule core has no axis for", {

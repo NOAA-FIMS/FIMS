@@ -70,7 +70,9 @@ initialize_fims <- function(parameters, data) {
   }
   check_initialize_inputs(parameters, data)
   years <- get_start_year(data):get_end_year(data)
-  check_fleet_parameter_sizes(parameters, length(years), axes)
+  check_fleet_parameter_sizes(
+    parameters, length(years), axes, names(get_data(data))
+  )
   check_parameters_not_by_year(parameters)
   check_parameter_years(parameters, years, axes)
   # With axes, check_parameter_axes() checked the ages of each category's
@@ -266,9 +268,11 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
 #' @param n_years Number of model years.
 #' @param axes The axes of the partition. Each set of levels has its own
 #'   values.
+#' @param data_columns The columns of the data.
 #' @noRd
 check_fleet_parameter_sizes <- function(parameters, n_years,
-                                        axes = character(0)) {
+                                        axes = character(0),
+                                        data_columns = character(0)) {
   # With axes, each set of levels has its own values.
   keys <- axis_key(parameters, axes)
   for (fleet in stats::na.omit(unique(parameters[["fleet"]]))) {
@@ -298,18 +302,28 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
       is_log_fmort <- parameters[["fleet"]] %in% fleet &
         parameters[["label"]] == "log_Fmort" &
         parameters[["module_name"]] == "Fleet"
-      level_columns <- Filter(function(column) {
-        any(!is.na(parameters[[column]][is_log_fmort]))
-      }, setdiff(names(parameters), partition_reserved_names))
+      # A data column gives a year more than 1 row through
+      # setup_default_parameters(), as in tied_fishing_rows(). A column only
+      # in the parameters did not come from the data.
+      fmort_rows <- parameters[is_log_fmort, ]
+      level_columns <- if (anyDuplicated(fmort_rows[["timing"]]) > 0) {
+        Filter(function(column) {
+          any(!is.na(fmort_rows[[column]]))
+        }, intersect(
+          setdiff(names(parameters), partition_reserved_names), data_columns
+        ))
+      }
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a log_Fmort size mismatch:
         {.val {n_log_fmort}} log_Fmort value{?s}.",
         "i" = "log_Fmort needs 1 value per year ({.val {n_years}}).",
         "i" = if (length(level_columns) > 0) {
-          "{.fn setup_default_parameters} gives a fleet 1 log_Fmort for each
-          year and set of levels in its catch rows, and reads every data
-          column FIMS does not read, such as {.val {level_columns}}, as an
-          axis. Remove the column from the data if it is not one."
+          "For each fleet and year, {.fn setup_default_parameters} writes 1
+          log_Fmort row per set of axis levels in that year's catch rows. In
+          a year with a total and rows by level, it writes the rows by level
+          only. It treats every data column FIMS does not use, such as
+          {.val {level_columns}}, as an axis. Remove the column from the data
+          if it is not one."
         },
         "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
         fleet, label)}."

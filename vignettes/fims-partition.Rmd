@@ -258,7 +258,7 @@ The same rule picks the row of a transition flow and of an `Fmort_multiplier`. `
 
 ## Where a fleet fishes
 
-F follows the catch rows. `setup_default_parameters()` gives a fleet 1 `log_Fmort` for each year and set of axis levels in that year's catch rows. Here `fleet1`'s catch is summed over areas through year 10 and given by area from year 11.
+F follows the catch rows. For each fleet and year, `setup_default_parameters()` writes 1 `log_Fmort` row per set of axis levels in that year's catch rows. In a year with a total and rows by level, it writes the rows by level only. Here `fleet1`'s catch is summed over areas through year 10 and given by area from year 11.
 
 ```{r catch-by-area}
 # From year 11, split the catch 70% west and 30% east, as the recruits are.
@@ -285,7 +285,7 @@ area_catch |>
   dplyr::select(label, fleet, sex, area, timing, value, estimation_type)
 ```
 
-`add_partition()` keeps the `log_Fmort` rows by area that `setup_default_parameters()` wrote. A year with catch by area and a total over areas gets F by area only, and the total is fit to the predicted catch summed over areas. A catch of 0 fixes `log_Fmort` for that year and those levels at -200. A year with no catch, which `FIMSFrame()` fills with -999 and `NA` on every axis, gets 1 estimated `log_Fmort` over the categories the fleet fishes. In a year with catch by area, each area the fleet fishes needs a row, with -999 if its catch is not known.
+`add_partition()` keeps the `log_Fmort` rows by area that `setup_default_parameters()` wrote. In a year with catch by area and a total over areas, the total is fit to the predicted catch summed over areas. A catch of 0 fixes `log_Fmort` for that year and those levels at -200. A year with no catch, which `FIMSFrame()` fills with -999 and `NA` on every axis, gets 1 estimated `log_Fmort` over the categories the fleet fishes. In a year with catch by area, each area the fleet fishes needs a row, with -999 if its catch is not known.
 
 A fleet fishes only the categories its catch rows cover with a value other than -999, in some year. A level whose catch is -999 in every year is not fished, and the build stops until its `log_Fmort` rows are removed. Whether a -999 should say where a fleet fishes is a question for the group. Fleets without catch, such as `survey1`, fish no category, and the build stops if their `log_Fmort` is estimated.
 

@@ -410,10 +410,11 @@ check_fishing_rows <- function(parameters, components, categories, reach,
 
 #' The problem of log_Fmort rows that tie for a category
 #'
-#' setup_default_parameters() writes 1 log_Fmort row per year for each set
-#' of levels in a fleet's catch rows, and treats every data column FIMS does
-#' not use as an axis. So a column such as the source of the catch gives 2
-#' rows in a year for the same categories.
+#' For each fleet and year, setup_default_parameters() writes 1 log_Fmort row
+#' per set of axis levels in that year's catch rows. In a year with a total
+#' and rows by level, it writes the rows by level only. It treats every data
+#' column FIMS does not use as an axis, so a column such as the source of the
+#' catch gives 2 rows in a year for the same categories.
 #'
 #' @param rows The fleet's log_Fmort rows.
 #' @param ties The `ties` of category_rows() for the rows.
@@ -449,11 +450,12 @@ tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
     {year_ranges(years)}, and none is more specific than the others.",
     if (length(columns) > 0) "They differ in {.val {columns}}.",
     if (length(in_data) > 0) {
-      "{.fn setup_default_parameters} writes 1 {.val log_Fmort} row per year
-      for each set of levels in a fleet's catch rows, and treats every data
-      column FIMS does not use as an axis. Remove the
-      {cli::qty(length(in_data))}column{?s} {.val {in_data}} from the data
-      and rerun {.fn setup_default_parameters}."
+      "For each fleet and year, {.fn setup_default_parameters} writes 1
+      {.val log_Fmort} row per set of axis levels in that year's catch rows.
+      In a year with a total and rows by level, it writes the rows by level
+      only. It treats every data column FIMS does not use as an axis. Remove
+      the {cli::qty(length(in_data))}column{?s} {.val {in_data}} from the
+      data and rerun {.fn setup_default_parameters}."
     },
     if (length(in_parameters) > 0) {
       "Remove the {cli::qty(length(in_parameters))}column{?s}
