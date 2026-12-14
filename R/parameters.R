@@ -569,15 +569,88 @@ assemble_split_parameters <- function(parameters, splits) {
   parameters
 }
 
+#' Stop when a row of a target with shared deviations is not derived
+#'
+#' A process whose random effects are shared across rows by axis level or
+#' flow (add_process()) writes its deviations as rows of their own, and
+#' makes every row of its target derived: its mean plus the deviation of its
+#' group (derive_parameters()). A target row with another estimation type
+#' was edited afterward. The model would replace its value, or, when no row
+#' is derived, leave the process's deviations with nothing that reads them.
+#' So the check starts from the deviation rows, not from the derived rows.
+#'
+#' @param parameters The parameter tibble, with the estimation types as
+#'   given.
+#' @param axes The axes of the partition.
+#' @noRd
+check_derived_rows <- function(parameters, axes) {
+  parameters <- add_process_columns(parameters)
+  owner <- parameter_owner(parameters)
+  is_deviation <- parameters[["label"]] %in% "deviation" &
+    !is.na(parameters[["target_label"]])
+  processes <- dplyr::distinct(tibble::tibble(
+    module_name = parameters[["module_name"]][is_deviation],
+    owner = owner[is_deviation],
+    target = parameters[["target_label"]][is_deviation]
+  ))
+  key_columns <- c("timing", "age", axes, intersect("to", names(parameters)))
+  for (process in seq_len(nrow(processes))) {
+    module_name <- processes[["module_name"]][process]
+    target <- processes[["target"]][process]
+    rows <- parameters[
+      parameters[["module_name"]] %in% module_name &
+        owner %in% processes[["owner"]][process] &
+        parameters[["label"]] %in% target &
+        is.na(parameters[["target_label"]]),
+    ]
+    edited <- rows[!rows[["estimation_type"]] %in% "derived", ]
+    if (nrow(edited) == 0) {
+      next
+    }
+    edited_rows <- vapply(seq_len(nrow(edited)), function(row) {
+      values <- unlist(lapply(edited[row, key_columns], as.character))
+      given <- values[!is.na(values)]
+      paste(names(given), given, collapse = ", ")
+    }, character(1))
+    # A transition's rows have its transition_name and no fleet.
+    owner_name <- processes[["owner"]][process]
+    owner_filter <- if (!is.na(rows[["fleet"]][1])) {
+      paste0(", fleet == \"", owner_name, "\"")
+    } else if (!is.na(owner_name)) {
+      paste0(", transition_name == \"", owner_name, "\"")
+    } else {
+      ""
+    }
+    name <- paste(c(module_name, stats::na.omit(owner_name), target),
+      collapse = "."
+    )
+    cli::cli_abort(c(
+      "x" = "{.val {name}} has a random term shared across rows by axis
+      level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
+      {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
+      {.val {edited_rows}}.",
+      "i" = "{.fn add_process} sets these rows. Each value of a shared
+      random term is its mean plus a deviation, so a value edited
+      afterward would not keep its value. Constant values under a shared
+      random term are not implemented.",
+      "i" = "Count the rows by estimation type with
+      {.code dplyr::count(dplyr::filter(parameters, module_name ==
+      \"{module_name}\"{owner_filter}, label == \"{target}\"),
+      estimation_type)}."
+    ))
+  }
+  invisible(TRUE)
+}
+
 #' Where the values of each derived parameter come from
 #'
 #' A process whose random effects are shared across rows (add_process())
 #' makes its target's rows derived. Each is the expected_mean row with the
 #' same year, age and levels, plus the deviation row whose year, age and
 #' levels it has. A deviation with NA on an axis or on `to` covers every
-#' level of it, so 1 deviation by year is shared by every category. It stops
-#' when a row of a derived parameter has another estimation type, as the
-#' model would replace its value.
+#' level of it, so 1 deviation by year is shared by every category.
+#' check_derived_rows() has checked that every row of such a target is
+#' derived.
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param axes The axes of the partition.
@@ -595,31 +668,6 @@ derived_parameter_specs <- function(parameter_table, axes) {
   )
   lapply(stats::setNames(names, names), function(name) {
     rows <- parameter_table[parameter_table[["name"]] == name, ]
-    # add_process() makes every row of the target derived, so a row with
-    # another estimation type was edited afterward. The model would replace
-    # its value with the mean plus the deviation.
-    edited <- rows[!rows[["estimation_type"]] %in% "derived", ]
-    if (nrow(edited) > 0) {
-      edited_rows <- vapply(seq_len(nrow(edited)), function(row) {
-        values <- unlist(lapply(edited[row, key_columns], as.character))
-        given <- values[!is.na(values)]
-        paste(names(given), given, collapse = ", ")
-      }, character(1))
-      target <- rows[["original_label"]][1]
-      cli::cli_abort(c(
-        "x" = "{.val {name}} has a random term shared across rows by axis
-        level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
-        {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
-        {.val {edited_rows}}.",
-        "i" = "{.fn add_process} sets these rows. Each value of a shared
-        random term is its mean plus a deviation, so a value edited
-        afterward would not keep its value. Constant values under a shared
-        random term are not implemented.",
-        "i" = "Count the rows by estimation type with
-        {.code dplyr::count(dplyr::filter(parameters, label == \"{target}\"),
-        module_name, fleet, estimation_type)}."
-      ))
-    }
     process_rows <- function(label) {
       parameter_table[
         parameter_table[["original_label"]] %in% label &

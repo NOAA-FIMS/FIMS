@@ -95,6 +95,9 @@ initialize_fims <- function(parameters, data) {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
+  # The tibble keeps the estimation types as given, where the parameter table
+  # reads NA as constant.
+  check_derived_rows(parameters, axes)
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
   derived_parameters <- derived_parameter_specs(parameter_table, axes)

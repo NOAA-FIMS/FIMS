@@ -564,4 +564,25 @@ test_that("add_process() and add_priors() return correct error messages for tran
     ),
     regexp = "later stage"
   )
+  # The flow from north to west in year 3 held constant after a process by
+  # from level and year.
+  held_flow <- three_areas |>
+    add_process(
+      logit_probability ~ from + (1 | from:year),
+      module_name = "Transition", transition_name = "Movement"
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "logit_probability" & area %in% "north" & to %in% "west" &
+        timing %in% 3,
+      "constant", estimation_type
+    ))
+  #' @description Test that initialize_fims() stops for a flow edited after add_process() with deviations shared by from level, and that its hint finds the transition's rows by transition_name, as they have no fleet.
+  expect_error(
+    object = initialize_fims(held_flow, FIMSFrame(three_area_data)),
+    regexp = paste0(
+      "\"Transition.Movement.logit_probability\"\\s+has\\s+a\\s+random(.|\n)*",
+      "module_name\\s+==\\s+\"Transition\",\\s+transition_name\\s+==\\s+",
+      "\"Movement\",\\s+label\\s+==\\s+\"logit_probability\""
+    )
+  )
 })

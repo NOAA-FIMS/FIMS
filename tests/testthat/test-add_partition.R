@@ -309,6 +309,46 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       "female\""
     )
   )
+  # Every selectivity inflection_point set to fixed_effects after
+  # add_process(), as a user would write to estimate them all, so no row of
+  # fleet1 is derived.
+  all_estimated <- dplyr::mutate(shared, estimation_type = dplyr::if_else(
+    label == "inflection_point" & module_name == "Selectivity",
+    "fixed_effects", estimation_type
+  ))
+  #' @description Test that initialize_fims() stops when every row of a target with deviations shared across levels was set to another estimation type after add_process(), which would leave the deviations with nothing that reads them.
+  error <- expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(all_estimated, data_two_sex)
+    ),
+    regexp = paste0(
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "(.|\n)*rows\\s+are\\s+\"fixed_effects\",\\s+not\\s+\"derived\""
+    )
+  )
+  #' @description Test that the stop for a target with shared deviations counts only the target's rows, filtered by its module and fleet, so the count does not mix in the same label of other modules or fleets.
+  expect_match(
+    object = conditionMessage(error),
+    regexp = paste0(
+      "module_name\\s+==\\s+\"Selectivity\",\\s+fleet\\s+==\\s+\"fleet1\",",
+      "\\s+label\\s+==\\s+\"inflection_point\"\\),\\s+estimation_type\\)"
+    )
+  )
+  no_type <- shared |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "inflection_point" & fleet %in% "fleet1" & sex %in% "male" &
+        timing %in% 7,
+      NA_character_, estimation_type
+    ))
+  #' @description Test that the stop for a derived row edited after add_process() shows an estimation type of NA as NA, as it is in the tibble, not as the constant the model reads it as.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(no_type, data_two_sex)
+    ),
+    regexp = "a\\s+row\\s+is\\s+NA,\\s+not\\s+\"derived\":\\s+\"timing\\s+7,\\s+sex\\s+male\""
+  )
 })
 
 test_that("initialize_partition() returns correct error messages", {
