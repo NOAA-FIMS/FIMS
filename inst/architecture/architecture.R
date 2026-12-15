@@ -118,7 +118,7 @@ draw <- function() {
   band(54.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
     3, 51, 65.1, 79.5, "Checks",
-    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q or Population log_M. A q that reads the index has no axis levels on its index data.",
+    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q, or Population log_M or log_init_naa. A q that reads the index has pooled index data.",
     bands[["build"]]
   )
   box(
