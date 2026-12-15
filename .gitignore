@@ -93,6 +93,7 @@ data-raw/*.rda
 *.log
 *.json
 !cspell.json
+!/.devin/wiki.json
 
 #TMB tmp.def file
 src/tmp.def
