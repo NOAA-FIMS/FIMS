@@ -37,3 +37,8 @@ the v0.3 simulated assessment. Its request is
 `reference-growth-length-data-marginal-likelihood.json`. Linf/k are estimated
 along with R0, recruitment SD and q. Scientific inspection of biological products
 requires explicit fitted growth coordinates; starting products are labeled.
+
+`reference-length-cv.json` is the v0.5 example with length CV, Linf/k, R0,
+recruitment SD and q estimated. Its request is
+`reference-length-cv-marginal-likelihood.json`. Observations are exactly the v0.4
+realization, allowing nested fixed/free-CV comparisons without changing data.

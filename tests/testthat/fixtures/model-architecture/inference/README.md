@@ -26,3 +26,7 @@ age schedules. The runner compares biological products in all cases.
 `--growth-data` exercises estimable Linf/k and normalized conditional length-at-age
 multinomials. C++ receives explicit biological working-slot maps and observed bin
 counts, recomputing all biological products and count factors independently.
+
+`--length-cv` exercises the v0.5 six-parameter case. The same independent C++
+coefficient-slot mapping already supports estimated CV; no special shared R
+biological products are introduced. The counts/observations match v0.4 exactly.

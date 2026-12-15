@@ -115,7 +115,7 @@
       list("biology.maturity.logistic", "fraction", "length", "m[l]=logistic(slope*(length[l]-l50))"),
       list("biology.integrate.products", "kg/fish", "age", "Wbar[a]=sum(P[a,l]*W[l]); reproductive[a]=sum(P[a,l]*W[l]*m[l])")
     )
-    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version == "0.4.0") "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
+    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version %in% c("0.4.0", "0.5.0")) "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
     biological_nodes[[2]]$depends_on <- "biology.growth.vb"
     biological_nodes[[5]]$depends_on <- c("biology.length.normal", "biology.weight.power", "biology.maturity.logistic")
     equations <- lapply(equations, function(e) {
@@ -191,7 +191,7 @@
 
 #' Compile an experimental scientific model graph
 #'
-#' The v0.1.0 through v0.4.0 graphs contain data only: normalized scientific inputs, registered
+#' The v0.1.0 through v0.5.0 graphs contain data only: normalized scientific inputs, registered
 #' equation versions, explicit year-lag edges, parameter identities/units/source
 #' paths, and one factor per observed sample or latent coordinate. It retains
 #' the normalized model to avoid duplicating biological arrays. It has no backend

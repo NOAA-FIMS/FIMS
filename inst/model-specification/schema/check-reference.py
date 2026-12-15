@@ -133,3 +133,11 @@ for schema_file, data_file in [
     Draft202012Validator.check_schema(new_schema)
     Draft202012Validator(new_schema).validate(json.loads((INST / data_file).read_text()))
 print('Version 0.4 model and request schemas passed.')
+
+for schema_file, data_file in [
+    ('model-specification/schema/model-spec-v0.5.schema.json', 'model-specification/examples/reference-length-cv.json'),
+    ('inference/targets/inference-request-v0.5.schema.json', 'inference/targets/reference-length-cv-marginal-likelihood.json')]:
+    new_schema = json.loads((INST / schema_file).read_text())
+    Draft202012Validator.check_schema(new_schema)
+    Draft202012Validator(new_schema).validate(json.loads((INST / data_file).read_text()))
+print('Version 0.5 model and request schemas passed.')

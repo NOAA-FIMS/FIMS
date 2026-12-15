@@ -101,3 +101,9 @@ The comparison command accepts `--growth-data`. Multiple starts, marginal
 curvature, independent gradients and matched C++ give local identification
 evidence for this reference design. This does not establish global identification
 or calibration for other data. See the v0.4 mathematical and validation reports.
+
+The v0.5 `reference-length-cv.json` and matching request estimate constant length
+CV, Linf/k, R0, recruitment SD and q. Biological products and derived covariance
+now include CV uncertainty. `--length-cv` runs the matched C++ comparison. Earlier
+fixed-CV models and archived cases remain supported. See the v0.5 scientific
+contract for nested likelihood and local identification checks.

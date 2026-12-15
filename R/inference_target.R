@@ -13,7 +13,7 @@
     integrate = list(type = "array", minItems = 1, maxItems = 1, items = object(list(
       process = text, coordinates = constant("native_normal_deviations"), method = constant("laplace")
     ))),
-    free_parameters = list(type = "array", minItems = 2, maxItems = if (version == "0.1.0") 2 else if (version == "0.4.0") 5 else 3, items = object(list(
+    free_parameters = list(type = "array", minItems = 2, maxItems = if (version == "0.1.0") 2 else if (version == "0.4.0") 5 else if (version == "0.5.0") 6 else 3, items = object(list(
       id = text, working_transform = constant("log")
     ))),
     include_priors = constant(FALSE), include_density_constants = constant(TRUE),
@@ -34,7 +34,7 @@
 
 #' Compile an experimental marginal-likelihood target
 #'
-#' Supports closed scientific graphs v0.1.0 through v0.4.0 with log-transformed positive
+#' Supports closed scientific graphs v0.1.0 through v0.5.0 with log-transformed positive
 #' parameters and native IID recruitment deviations integrated by Laplace.
 #' Fixing and sharing are resolved before assigning independent working slots.
 #' No optimization-coordinate Jacobian is added to this likelihood target.
@@ -48,7 +48,7 @@
 compile_inference_target <- function(graph, request, schema = NULL) {
   .fims_validate_scientific(graph, schema)
   version <- request$request_version
-  if (!is.character(version) || length(version) != 1L || is.na(version) || !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0")) .fims_spec_error("$request.request_version", "unsupported request version")
+  if (!is.character(version) || length(version) != 1L || is.na(version) || !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0")) .fims_spec_error("$request.request_version", "unsupported request version")
   if (version != graph$model$schema_version) .fims_spec_error("$request.request_version", "must match scientific specification version")
   request <- .fims_spec_walk(request, .fims_request_schema(version), "$request")
   if (request$model_id != graph$model_id) .fims_spec_error("$request.model_id", "does not match scientific graph")

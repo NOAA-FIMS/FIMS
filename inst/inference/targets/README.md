@@ -38,3 +38,8 @@ estimated in the scientific model. The request version must still match the
 specification. Conditional length-at-age factors add normalized likelihood terms,
 not latent coordinates or priors. The manifest records parameter-dependent
 biological evaluation and its numerical expression.
+
+V0.5 resolves up to six free positive coordinates, adding the biological CV
+coefficient to the v0.4 roles. The latent integration measure, constants and
+likelihood Jacobian conventions are unchanged. Model and request versions must
+still match, and t0/weight/maturity coefficients remain fixed.

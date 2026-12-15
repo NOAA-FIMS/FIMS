@@ -49,3 +49,8 @@ fixed coefficients from initial estimated coefficients; initial products never
 serve as the fitted cache. Conditional length-at-age factors record age, counts,
 counting measure, distribution version and sample source path. The factor uses
 the biological probability row; it does not apply fishing selection.
+
+V0.5 permits the growth-CV role to be estimated with the same axes, normal-bin
+probabilities and factors. The graph still labels initial products and the
+execution plan records on-tape biological evaluation. No additional latent
+coordinate or Jacobian is introduced by making the CV coefficient free.

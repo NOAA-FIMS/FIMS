@@ -36,3 +36,8 @@ normalized multinomial factors. `build-reference-growth-length-data.py` loads th
 independent v0.3 builder as trusted local code, adds the samples and checks only
 its own new v0.4 assets. It imports no FIMS/RTMB kernel and does not regenerate
 older assets. Its generating coordinates include Linf=80 and k=0.2.
+
+`reference-length-cv-v0.5.json` and `build-reference-length-cv.py` reuse the
+independent v0.4 realization unchanged, adding a free CV declaration and generating
+CV=0.1 coordinate. Default execution verifies the new assets; `--write` regenerates
+only the v0.5 model/request/reference files. Previous assets remain pinned.

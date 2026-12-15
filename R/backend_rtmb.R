@@ -179,8 +179,8 @@ fit_rtmb_model <- function(plan, control = list(), schema = NULL) {
   gradient <- obj$gr(fit$par)
   if (fit$convergence != 0 || any(!is.finite(c(fit$objective, gradient))) || max(abs(gradient)) > 1e-4) stop("fit: outer optimization or gradient check failed", call. = FALSE)
   H <- stats::optimHess(fit$par, obj$fn, obj$gr)
-  covariance <- tryCatch(chol2inv(chol(H)), error = function(e) stop("fit: marginal Hessian is not positive definite; check identification and process-SD boundary", call. = FALSE))
-  if (!is.finite(rcond(H)) || rcond(H) < plan$manifest$numerical_profile$acceptance$min_marginal_hessian_rcond) stop("fit: marginal Hessian is poorly conditioned; check identification and process-SD boundary", call. = FALSE)
+  covariance <- tryCatch(chol2inv(chol(H)), error = function(e) stop("fit: marginal Hessian is not positive definite; check identification and variance boundaries", call. = FALSE))
+  if (!is.finite(rcond(H)) || rcond(H) < plan$manifest$numerical_profile$acceptance$min_marginal_hessian_rcond) stop("fit: marginal Hessian is poorly conditioned; check identification and variance boundaries", call. = FALSE)
   objective <- as.numeric(obj$fn(fit$par))
   full <- obj$env$last.par
   latent <- obj$env$parList(par = full)$u

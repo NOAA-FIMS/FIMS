@@ -59,3 +59,10 @@ unselected sampling and integer bin counts. CV/t0/weight/maturity remain fixed.
 Counts must match the biological bins and have positive totals. Both growth
 unknowns require at least two sampled ages; curvature and fitting checks still
 assess local identification. V0.3 retains its fixed-growth contract.
+
+## Version 0.5.0 length variability
+
+`model-spec-v0.5.schema.json` permits estimated constant length-at-age CV in
+addition to Linf/k. The same conditional length counts are used; t0, weight and
+maturity remain fixed. The paired request can resolve up to six free positive
+coordinates. Earlier versions continue to reject estimated CV.

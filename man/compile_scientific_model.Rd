@@ -16,7 +16,7 @@ A `fims_scientific_model` list. Recompile after changing the model;
   editing compiled graph nodes directly is unsupported.
 }
 \description{
-The v0.1.0 through v0.4.0 graphs contain data only: normalized scientific inputs, registered
+The v0.1.0 through v0.5.0 graphs contain data only: normalized scientific inputs, registered
 equation versions, explicit year-lag edges, parameter identities/units/source
 paths, and one factor per observed sample or latent coordinate. It retains
 the normalized model to avoid duplicating biological arrays. It has no backend

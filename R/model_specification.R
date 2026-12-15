@@ -16,7 +16,7 @@
     if (!is.list(spec)) .fims_spec_error("$", "expected a named model object")
     version <- spec$schema_version
     if (!is.character(version) || length(version) != 1L || is.na(version) ||
-      !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0")) {
+      !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0")) {
       .fims_spec_error("$.schema_version", "unsupported specification version")
     }
     minor <- substr(version, 1, 3)
@@ -167,7 +167,7 @@
   for (path in names(refs)) check(refs[[path]] %in% names(s$parameters), path, "unknown parameter ID")
   check(setequal(unlist(refs), names(s$parameters)), "$.parameters", "contains unused parameter IDs")
   check(s$initialization$recruitment == s$recruitment$R0, "$.initialization.recruitment", "must reference the same R0 as recruitment")
-  estimated_sd <- s$schema_version %in% c("0.2.0", "0.3.0", "0.4.0") && s$parameters[[process$sd]]$role == "estimated"
+  estimated_sd <- s$schema_version %in% c("0.2.0", "0.3.0", "0.4.0", "0.5.0") && s$parameters[[process$sd]]$role == "estimated"
   fixed <- c(s$biology$natural_mortality, s$recruitment$steepness)
   if (!estimated_sd) fixed <- c(fixed, process$sd)
   free <- c(s$recruitment$R0, s$observations$index$catchability)
@@ -185,7 +185,8 @@
   if (length_biology) {
     for (path in names(biology_refs)) {
       p <- s$parameters[[biology_refs[[path]]]]
-      growth_unknown <- s$schema_version == "0.4.0" && path %in% c("$.biology.growth.linf", "$.biology.growth.k") && p$role == "estimated"
+      allowed_growth <- if (s$schema_version == "0.5.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv") else if (s$schema_version == "0.4.0") c("$.biology.growth.linf", "$.biology.growth.k") else character()
+      growth_unknown <- path %in% allowed_growth && p$role == "estimated"
       if (!growth_unknown) check(p$role == "fixed", path, "biological coefficients must be fixed in this version")
       if (path != "$.biology.growth.t0") check((if (growth_unknown) p$initial else p$value) > 0, path, "must reference a positive coefficient")
     }
@@ -237,7 +238,7 @@
 
 #' Validate and normalize an experimental model specification
 #'
-#' Supports annual age-structured v0.1.0 through v0.4.0 contracts. These functions do
+#' Supports annual age-structured v0.1.0 through v0.5.0 contracts. These functions do
 #' not compile a scientific graph or fit a model. No implicit defaults are added.
 #' @param spec A nested R list following the model specification schema.
 #' @param schema Optional schema path; NULL resolves the declared installed version.

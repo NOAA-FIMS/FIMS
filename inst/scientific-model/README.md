@@ -54,3 +54,9 @@ can be inspected with `scientific_biology_products(graph, parameters =
 fit$estimates[c("biology.k", "biology.linf")])`. See the
 [v0.4 contract](equations/reference-growth-length-data-v0.4.md) for sampling,
 identification evidence and the installed-RTMB vector-expm1 derivative regression.
+
+V0.5 extends the parameter-dependent biological subgraph to constant length CV.
+Use `scientific_biology_products(graph, parameters = fit$estimates[c(
+"biology.cv", "biology.k", "biology.linf")])` to inspect fitted biology.
+The [CV contract](equations/reference-length-cv-v0.5.md) distinguishes length
+variability from recruitment-process variation and records uncertainty scope.

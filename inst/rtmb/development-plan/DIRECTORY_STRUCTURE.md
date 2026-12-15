@@ -146,3 +146,8 @@ estimable Linf/k through the same graph and target path. Dynamic products remain
 on tape; fixed-growth versions keep their validated cache. Matched C++, numeric
 gradients and multiple-start curvature checks support the reference fit. CV/t0,
 weight/maturity estimation, richer sampling designs and full calibration remain open.
+
+The v0.5 example adds estimated constant length CV using the same independent
+length-at-age observations. It verifies six-parameter gradients, nested fixed-CV
+likelihoods and covariance propagation against C++. Other variability shapes,
+t0/weight/maturity estimation and full calibration remain open.

@@ -18,17 +18,18 @@ run_reference_comparison <- function() {
     sys.source(paste0("R/", file, ".R"), envir = environment())
   }
   args <- commandArgs(trailingOnly = TRUE)
-  growth_data <- "--growth-data" %in% args
+  length_cv <- "--length-cv" %in% args
+  growth_data <- "--growth-data" %in% args || length_cv
   vb <- "--vb-biology" %in% args || growth_data
   estimated <- "--estimated-sd" %in% args
   if (vb && estimated) stop("choose one reference case")
-  args <- setdiff(args, c("--estimated-sd", "--vb-biology", "--growth-data"))
+  args <- setdiff(args, c("--estimated-sd", "--vb-biology", "--growth-data", "--length-cv"))
   if (length(args) > 1L) stop("usage: Rscript inst/inference/check-rtmb-cpp.R [--estimated-sd] [output.csv]")
-  version <- if (growth_data) "0.4" else if (vb) "0.3" else if (estimated) "0.2" else "0.1"
-  stem <- if (growth_data) "reference-growth-length-data" else if (vb) "reference-vb-biology" else if (estimated) "reference-estimated-sd" else "reference-catch-at-age"
+  version <- if (length_cv) "0.5" else if (growth_data) "0.4" else if (vb) "0.3" else if (estimated) "0.2" else "0.1"
+  stem <- if (length_cv) "reference-length-cv" else if (growth_data) "reference-growth-length-data" else if (vb) "reference-vb-biology" else if (estimated) "reference-estimated-sd" else "reference-catch-at-age"
   schema <- paste0("inst/model-specification/schema/model-spec-v", version, ".schema.json")
   graph <- compile_scientific_model(read_model_specification(
-    if (growth_data) "inst/model-specification/examples/reference-growth-length-data.json" else if (vb) "inst/model-specification/examples/reference-vb-biology.json" else if (estimated) "inst/model-specification/examples/reference-estimated-sd.json" else "inst/model-specification/examples/reference-catch-at-age-iid.json", schema
+    if (length_cv) "inst/model-specification/examples/reference-length-cv.json" else if (growth_data) "inst/model-specification/examples/reference-growth-length-data.json" else if (vb) "inst/model-specification/examples/reference-vb-biology.json" else if (estimated) "inst/model-specification/examples/reference-estimated-sd.json" else "inst/model-specification/examples/reference-catch-at-age-iid.json", schema
   ), schema)
   request <- jsonlite::fromJSON(paste0("inst/inference/targets/", stem, "-marginal-likelihood.json"), simplifyVector = FALSE)
   plan <- compile_inference_target(graph, request, schema)
