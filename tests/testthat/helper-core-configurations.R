@@ -9,7 +9,7 @@
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 27 configurations. Each is a list with
+#' @return A named list of 29 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -110,7 +110,7 @@ core_configurations <- function() {
   priors_parameters <- von_bertalanffy_parameters |>
     add_process(
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     ) |>
     add_process(
       log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
@@ -126,7 +126,7 @@ core_configurations <- function() {
     ) |>
     add_priors(
       log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     ) |>
     add_priors(
       log_sd ~ normal(mean = log(0.4), sd = 0.2),
@@ -191,7 +191,7 @@ core_configurations <- function() {
     ar1_log_q_blocks = list(
       parameters = add_process(
         default_parameters, log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-        module_name = "Fleet", fleet = "survey1"
+        module_name = "Catchability", fleet = "survey1"
       ),
       data = data_big
     ),
@@ -212,7 +212,7 @@ core_configurations <- function() {
     penalized_log_q = list(
       parameters = add_process(
         default_parameters, log_q ~ 1 + (1 | year),
-        module_name = "Fleet", fleet = "survey1",
+        module_name = "Catchability", fleet = "survey1",
         estimation_type = "fixed_effects",
         sd = list(value = 0.3, estimation_type = "constant")
       ),
@@ -284,5 +284,18 @@ core_configurations <- function() {
       )
     }
   }
+  # power starts at 0 and is constant, which makes Power catchability the
+  # Linear form. With power estimated from 0.1, the expected index without q
+  # is on the tape.
+  configurations[["catchability_Power"]][["parameters"]] <-
+    configurations[["catchability_Power"]][["parameters"]] |>
+    dplyr::mutate(
+      is_power = module_name %in% "Catchability" & label %in% "power",
+      value = dplyr::if_else(is_power, 0.1, value),
+      estimation_type = dplyr::if_else(
+        is_power, "fixed_effects", estimation_type
+      )
+    ) |>
+    dplyr::select(-"is_power")
   configurations
 }

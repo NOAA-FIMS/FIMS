@@ -20,9 +20,10 @@ fleet <- get_data(data) |>
 test_that("`setup_default_Fleet()` works with correct inputs", {
   result <- setup_default_Fleet(data = data, fleet = fleet)
 
-  #' @description Test that fleet defaults include both q and yearly Fmort labels.
+  #' @description Test that fleet defaults include yearly Fmort labels and no q, which is a Catchability module.
   expect_s3_class(result, "tbl_df")
-  expect_true(all(c("log_q", "log_Fmort") %in% result[["label"]]))
+  expect_true("log_Fmort" %in% result[["label"]])
+  expect_false("log_q" %in% result[["label"]])
 
   #' @description Test that yearly Fmort rows match the number of years in data.
   expect_equal(sum(result[["label"]] == "log_Fmort"), get_n_years(data))
@@ -108,7 +109,7 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
       ) |>
       FIMSFrame()
     result <- setup_default_Fleet(data = frame, fleet = "fleet1")
-    catchability <- dplyr::filter(result, .data[["label"]] == "log_q")
+    catchability <- setup_default_Catchability(data = frame, fleet = "fleet1")
     mortality <- dplyr::filter(result, .data[["label"]] == "log_Fmort")
 
     #' @description Test that q is estimated only when the fleet has an index, regardless of catch.

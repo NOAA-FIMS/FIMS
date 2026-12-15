@@ -2,9 +2,9 @@
 #
 # Each module family keeps a lookup table at the bottom of its own file
 # (recruitment_functions in R/recruitment.R, and so on). A table maps the
-# `module_type` in the parameter tibble to the R function for it. Selectivity
-# and maturity keep a table of forms instead (selectivity_forms in
-# R/selectivity.R), whose entries hold the function and its default rows
+# `module_type` in the parameter tibble to the R function for it. Selectivity,
+# catchability and maturity keep a table of forms instead (selectivity_forms
+# in R/selectivity.R), whose entries hold the function and its default rows
 # (fims_form() in R/forms.R). The function's arguments are named after the
 # parameter labels, so the model can call it with that module's parameters.
 # The helpers here call a module, and evaluate an at-age form in every year.
@@ -176,6 +176,7 @@ module_declarations <- function() {
     Population = population_declaration,
     Fleet = fleet_declaration,
     Selectivity = selectivity_declaration,
+    Catchability = catchability_declaration,
     Maturity = maturity_declaration,
     Growth = growth_declaration,
     Recruitment = recruitment_declaration

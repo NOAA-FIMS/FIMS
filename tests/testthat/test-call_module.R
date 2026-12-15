@@ -19,6 +19,7 @@ selectivity_functions <- lapply(FIMS:::selectivity_forms, `[[`, "evaluate")
 # Every lookup table, for the tests that loop over all of them.
 lookup_tables <- list(
   selectivity_forms = FIMS:::selectivity_forms,
+  catchability_forms = FIMS:::catchability_forms,
   maturity_forms = FIMS:::maturity_forms,
   recruitment_functions = FIMS:::recruitment_functions,
   recruitment_process_functions = FIMS:::recruitment_process_functions,
@@ -152,22 +153,35 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # 1 entry per table that call_module() reads. `default_rows` gives the rows
 # setup_default_*() writes for a module type. `data_inputs` are inputs that
 # are data in the model. `taped_inputs` depend on parameters in the model, so
-# they are taped with the parameters. `n_values` is the length of the output.
-# Every module type that declares a table of forms is checked, so a new one
-# needs no entry here. Its forms take the ages and return 1 value per age.
+# they are taped with the parameters. Each module type gets the inputs its
+# function has, and returns 1 value per element of its first input, or 1
+# with no inputs. Every module type that declares a table of forms is
+# checked, so a new one needs no entry here. Its forms take the inputs they
+# name, from `form_inputs`.
+# 5 years of an index: the expected index without q is taped, as it depends
+# on parameters.
+form_inputs <- list(
+  age = ages,
+  index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2)
+)
+taped_form_inputs <- "index_without_q"
 declared_forms <- FIMS:::declared_forms()
 form_tables <- Map(function(forms, module_name) {
+  input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))
   list(
     functions = lapply(forms, `[[`, "evaluate"),
     default_rows = function(module_type) {
       FIMS:::form_rows(forms, module_type, data_4_model) |>
         dplyr::mutate(module_name = .env$module_name)
     },
-    data_inputs = list(age = ages),
-    taped_inputs = list(),
-    n_values = length(ages)
+    data_inputs = form_inputs[setdiff(input_names, taped_form_inputs)],
+    taped_inputs = form_inputs[intersect(input_names, taped_form_inputs)]
   )
 }, declared_forms, names(declared_forms))
+# The inputs of a module function, in the order of its arguments.
+inputs_of <- function(module_function, inputs) {
+  inputs[intersect(names(formals(module_function)), names(inputs))]
+}
 module_tables <- c(form_tables, list(
   # population_dynamics() passes the stock-recruit function every
   # Recruitment parameter except the process values and their log_sd.
@@ -180,8 +194,7 @@ module_tables <- c(form_tables, list(
         ))
     },
     data_inputs = list(),
-    taped_inputs = list(spawning_biomass = 5e4, phi_0 = 0.1),
-    n_values = 1
+    taped_inputs = list(spawning_biomass = 5e4, phi_0 = 0.1)
   ),
   # A process gets 1 year's value as `process_value`, not by its label. So a
   # process function has no parameters by label.
@@ -191,8 +204,7 @@ module_tables <- c(form_tables, list(
       FIMS:::setup_default_parameters_template(n_parameters = 0)
     },
     data_inputs = list(),
-    taped_inputs = list(log_expected_recruitment = 13, process_value = 0.5),
-    n_values = 1
+    taped_inputs = list(log_expected_recruitment = 13, process_value = 0.5)
   )
 ))
 
@@ -200,10 +212,12 @@ module_tables <- c(form_tables, list(
 test_that("every module type in the `call_module()` tables runs, and its tape matches plain R", {
   for (module_family in names(module_tables)) {
     module_table <- module_tables[[module_family]]
-    inputs <- c(module_table[["data_inputs"]], module_table[["taped_inputs"]])
     for (module_type in names(module_table[["functions"]])) {
       module <- paste(module_family, module_type)
       module_function <- module_table[["functions"]][[module_type]]
+      data_inputs <- inputs_of(module_function, module_table[["data_inputs"]])
+      taped_inputs <- inputs_of(module_function, module_table[["taped_inputs"]])
+      inputs <- inputs_of(module_function, c(data_inputs, taped_inputs))
       parameters <- module_table[["default_rows"]](module_type) |>
         parameters_by_label()
       #' @description Test that the arguments of each module function, other than its inputs, are the labels setup_default_*() writes for its module type.
@@ -220,19 +234,18 @@ test_that("every module type in the `call_module()` tables runs, and its tape ma
           list(parameters = parameters)
         )
       )
-      #' @description Test that each module type returns finite values with its default parameters, 1 per age for selectivity and maturity, and 1 for recruitment.
+      n_values <- if (length(inputs) > 0) length(inputs[[1]]) else 1
+      #' @description Test that each module type returns finite values with its default parameters, 1 per element of its first input (1 per age for selectivity and maturity, 1 per year for catchability that reads the index), and 1 for recruitment.
       expect_equal(
-        object = is.finite(output),
-        expected = rep(TRUE, module_table[["n_values"]]),
+        object = as.vector(is.finite(output)),
+        expected = rep(TRUE, n_values),
         label = paste(module, "is.finite(output)")
       )
 
       evaluate <- function(taped) {
-        do.call(module_function, c(module_table[["data_inputs"]], taped))
+        do.call(module_function, c(data_inputs, taped))
       }
-      expect_tape_matches_r(
-        evaluate, c(module_table[["taped_inputs"]], parameters), module
-      )
+      expect_tape_matches_r(evaluate, c(taped_inputs, parameters), module)
     }
   }
 })

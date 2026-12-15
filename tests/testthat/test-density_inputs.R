@@ -141,25 +141,25 @@ test_that("`density_inputs()` gives a process its estimated values and steps", {
   # scores years 1, 3 and 4, and steps 2 years from year 1 to year 3.
   process_entry <- list(
     distribution_type = "process",
-    nll_label = "Fleet.survey1.log_q",
+    nll_label = "Catchability.survey1.log_q",
     family = "ar1",
     observed = list(
-      source_of("parameter", "Fleet.survey1.log_q", positions = c(1L, 3L, 4L))
+      source_of("parameter", "Catchability.survey1.log_q", positions = c(1L, 3L, 4L))
     ),
     expected = list(
-      source_of("parameter", "Fleet.survey1.log_q_expected_mean")
+      source_of("parameter", "Catchability.survey1.log_q_expected_mean")
     ),
     hyperparameters = list(
-      log_sd = list(source_of("parameter", "Fleet.survey1.log_q_log_sd")),
-      logit_rho = list(source_of("parameter", "Fleet.survey1.log_q_logit_rho")),
+      log_sd = list(source_of("parameter", "Catchability.survey1.log_q_log_sd")),
+      logit_rho = list(source_of("parameter", "Catchability.survey1.log_q_logit_rho")),
       steps = list(source_of("constant", NA_character_, value = c(2, 1)))
     )
   )
   parameters <- list(
-    Fleet.survey1.log_q = c(-0.1, 0, 0.2, 0.3),
-    Fleet.survey1.log_q_expected_mean = c(-0.2, -0.2, 0.1, 0.1),
-    Fleet.survey1.log_q_log_sd = log(0.3),
-    Fleet.survey1.log_q_logit_rho = log(3)
+    Catchability.survey1.log_q = c(-0.1, 0, 0.2, 0.3),
+    Catchability.survey1.log_q_expected_mean = c(-0.2, -0.2, 0.1, 0.1),
+    Catchability.survey1.log_q_log_sd = log(0.3),
+    Catchability.survey1.log_q_logit_rho = log(3)
   )
   inputs <- FIMS:::density_inputs(
     process_entry, parameters,

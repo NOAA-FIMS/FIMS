@@ -149,8 +149,8 @@ test_that("a category reads the more specific of 2 rows that cover it", {
     object = input_rows <- FIMS:::initialize_partition(males_own, data_two_sex)[["parameters"]]
   )
   table <- FIMS:::initialize_parameters(input_rows, axes = "sex")[["parameter_table"]]
-  sets <- FIMS:::parameter_sets(table, FIMS:::category_table(two_sex))[["Fleet.survey1.log_q"]]
-  log_q <- dplyr::filter(table, name == "Fleet.survey1.log_q")
+  sets <- FIMS:::parameter_sets(table, FIMS:::category_table(two_sex))[["Catchability.survey1.log_q"]]
+  log_q <- dplyr::filter(table, name == "Catchability.survey1.log_q")
   #' @description Test that females read the row for both sexes and males their own row.
   expect_equal(
     object = log_q[["sex"]][unlist(sets[["positions"]])[sets[["set"]]]],

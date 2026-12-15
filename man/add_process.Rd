@@ -163,7 +163,7 @@ parameters <- setup_default_parameters(FIMSFrame(data_big))
 # An AR1 process on survey catchability
 parameters |>
   add_process(log_q ~ 1 + ar1(1 | year),
-    module_name = "Fleet", fleet = "survey1"
+    module_name = "Catchability", fleet = "survey1"
   )
 # Fishing mortality in 2 time blocks
 parameters |>

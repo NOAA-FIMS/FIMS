@@ -73,7 +73,7 @@ test_that("inputs repeated in every year match the inputs given once", {
     "Maturity", "slope", NA,
     "Selectivity", "inflection_point", "fleet1",
     "Selectivity", "slope", "fleet1",
-    "Fleet", "log_q", "survey1"
+    "Catchability", "log_q", "survey1"
   )
   # The dplyr joins match a missing fleet to a missing fleet, as %in% does
   # below.

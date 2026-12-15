@@ -11,10 +11,12 @@
 ## Setup ----
 # Values from the C++ build of FIMS, made by
 # data-raw/integration_cpp_reference.R. Each configuration keeps the parameter
-# tibble C++ FIMS was given, so both models start from the same input.
+# tibble C++ FIMS was given, so both models start from the same input, with
+# the Fleet log_q rows as Catchability rows (with_catchability_module()).
 cpp_reference <- readRDS(
   testthat::test_path("fixtures", "integration_cpp_reference.RDS")
-)
+) |>
+  with_catchability_module()
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
 data_von_bertalanffy <- data_big |>

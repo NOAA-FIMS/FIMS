@@ -105,13 +105,15 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   # growth, and those configurations run with no axes.
   # core_configurations() is in helper-core-configurations.R. By default the
   # configurations below run, which vary M, selectivity and q by age or
-  # year and read ages through a conditional age-at-length key. All 27 run
-  # with RUN_SLOW_TESTS=true.
+  # year, compute q from the index after the year steps, and read ages
+  # through a conditional age-at-length key. All 29 run with
+  # RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
     configurations <- configurations[c(
       "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
-      "selectivity_AgeSpecific", "caal_key_from_data", "von_bertalanffy"
+      "selectivity_AgeSpecific", "catchability_Power", "caal_key_from_data",
+      "von_bertalanffy"
     )]
   }
   objective <- function(parameters, data, core) {

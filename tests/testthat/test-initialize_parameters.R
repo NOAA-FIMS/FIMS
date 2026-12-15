@@ -16,7 +16,7 @@ test_that("`initialize_parameters()` works with correct inputs", {
   parameters <- small_parameters |>
     add_priors(
       log_q ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     )
   parameter_table <- FIMS:::initialize_parameters(
@@ -28,8 +28,8 @@ test_that("`initialize_parameters()` works with correct inputs", {
       parameter_table[["distribution_type"]] %in% "prior"
     ],
     expected = c(
-      "Fleet.survey1.log_q_prior_expected_mean",
-      "Fleet.survey1.log_q_prior_log_sd"
+      "Catchability.survey1.log_q_prior_expected_mean",
+      "Catchability.survey1.log_q_prior_log_sd"
     )
   )
 })

@@ -17,10 +17,9 @@ A tibble containing the default fleet parameters. See \code{\link{setup_default_
 for full column descriptions.
 }
 \description{
-This function sets up default parameters for a fleet module, including natural log of
-catchability coefficients (log_q) and fishing mortality (log_Fmort) for fleets.
-Fleets with index data have log_q set to "fixed_effects"; otherwise, log_q is
-set to "constant". The default value of log_q is 0. Fleets with catch data
+This function sets up default parameters for a fleet module, including
+fishing mortality (log_Fmort) for fleets. Catchability is a module of its
+own (see \code{\link[=setup_default_Catchability]{setup_default_Catchability()}}). Fleets with catch data
 have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
 Fleets without catch data, including composition-only fleets, have log_Fmort
 set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
@@ -38,8 +37,9 @@ full F until more specific rows set 0 or a fraction.
 }
 \details{
 The function builds module-specific defaults by calling helper
-functions for data, fleet, selectivity, recruitment, maturity, growth, and
-population components, then combines those defaults into one tibble.
+functions for data, catchability, fleet, selectivity, recruitment,
+maturity, growth, and population components, then combines those defaults
+into one tibble.
 You can modify the returned tibble before fitting a model (for example,
 updating maturity and selectivity parameter values).
 

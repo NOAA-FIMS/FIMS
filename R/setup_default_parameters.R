@@ -18,8 +18,9 @@
 #'
 #' @details
 #' The function builds module-specific defaults by calling helper
-#' functions for data, fleet, selectivity, recruitment, maturity, growth, and
-#' population components, then combines those defaults into one tibble.
+#' functions for data, catchability, fleet, selectivity, recruitment,
+#' maturity, growth, and population components, then combines those defaults
+#' into one tibble.
 #' You can modify the returned tibble before fitting a model (for example,
 #' updating maturity and selectivity parameter values).
 #'
@@ -103,13 +104,20 @@ setup_default_parameters <- function(data) {
 
   fleets <- get_fleets(data)
 
-  # Create fleet parameters
+  # Create catchability and fleet parameters, each fleet's catchability
+  # rows before its fleet rows
   fleet_defaults <- purrr::map_df(
     fleets,
     function(fleet_i) {
-      setup_default_Fleet(
-        data = data,
-        fleet = fleet_i
+      dplyr::bind_rows(
+        setup_default_Catchability(
+          data = data,
+          fleet = fleet_i
+        ),
+        setup_default_Fleet(
+          data = data,
+          fleet = fleet_i
+        )
       )
     }
   )
@@ -617,13 +625,77 @@ setup_default_Selectivity <- function(
     )
 }
 
+#' Set up default catchability parameters
+#'
+#' @description
+#' This function sets up default parameters for the catchability module of a
+#' fleet. Catchability (q) scales the fleet's expected index. Let E be the
+#' expected index without q, in the units of the fleet's index data. The
+#' forms are:
+#' * `"Linear"`: the expected index is `exp(log_q) * E`. `log_q` starts at 0
+#'   and can vary by year or by axis level, for example with [add_process()],
+#'   and can have a prior ([add_priors()]).
+#' * `"Power"`: the expected index is `exp(log_q) * E^(1 + power)`, the power
+#'   link of Stock Synthesis. `power < 0` means the index changes more slowly
+#'   than the population (hyperstability), and `power > 0` faster
+#'   (hyperdepletion). `power` starts at 0 and is constant, so the form
+#'   starts as `"Linear"`. Set its `estimation_type` to `"fixed_effects"` to
+#'   estimate it.
+#'
+#' A fleet with no index data has every catchability row constant, as its q
+#' scales no data.
+#'
+#' @param fleet A character. Name of the fleet.
+#' @param module_type A string specifying the form of catchability. Allowable
+#'   forms include `r toString(names(catchability_forms))` and the default is
+#'   `r formals(setup_default_Catchability)[["module_type"]]`.
+#' @inherit setup_default_parameters
+#' @return A tibble containing the default catchability parameters. See
+#'   \code{\link{setup_default_parameters}} for full column descriptions.
+#' @export
+#' @seealso
+#' * [setup_default_parameters()]
+#' @keywords setup_default_parameters
+#' @examples
+#' \dontrun{
+#' default_catchability_parameters <- setup_default_Catchability(
+#'   data = FIMSFrame(data_big),
+#'   fleet = "survey1",
+#'   module_type = "Power"
+#' )
+#' }
+setup_default_Catchability <- function(
+  data,
+  fleet,
+  module_type = "Linear"
+) {
+  # Input checks
+  is.FIMSFrame(data)
+  assert_presence_of_fleet(data, fleet)
+
+  # The forms and their default rows are in catchability_forms in
+  # R/index_catchability.R.
+  module_type <- rlang::arg_match(module_type, names(catchability_forms))
+  default <- form_rows(catchability_forms, module_type, data) |>
+    dplyr::mutate(
+      module_name = "Catchability",
+      fleet = .env$fleet
+    )
+  fleet_rows <- get_data(data) |>
+    dplyr::filter(.data$fleet == .env$fleet)
+  fleet_types <- unique(fleet_rows[["type"]])
+  if ("index" %in% fleet_types) {
+    return(default)
+  }
+  dplyr::mutate(default, estimation_type = "constant")
+}
+
 #' Set up default fleet parameters
 #'
 #' @description
-#' This function sets up default parameters for a fleet module, including natural log of
-#' catchability coefficients (log_q) and fishing mortality (log_Fmort) for fleets.
-#' Fleets with index data have log_q set to "fixed_effects"; otherwise, log_q is
-#' set to "constant". The default value of log_q is 0. Fleets with catch data
+#' This function sets up default parameters for a fleet module, including
+#' fishing mortality (log_Fmort) for fleets. Catchability is a module of its
+#' own (see [setup_default_Catchability()]). Fleets with catch data
 #' have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
 #' Fleets without catch data, including composition-only fleets, have log_Fmort
 #' set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
@@ -669,17 +741,6 @@ setup_default_Fleet <- function(
 
   # Evaluate conditions upfront
   has_catch <- "catch" %in% fleet_types
-  has_index <- "index" %in% fleet_types
-
-  # Set up default parameters for catchability
-  q_default <- setup_default_parameters_template(n_parameters = 1) |>
-    dplyr::mutate(
-      module_name = "Fleet",
-      fleet = .env$fleet,
-      label = "log_q",
-      value = 0,
-      estimation_type = if (has_index) "fixed_effects" else "constant"
-    )
 
   # Set up default parameters for fishing mortality: 1 per year for a fleet
   # without catch, and 1 per catch cell for a fleet with catch
@@ -733,7 +794,6 @@ setup_default_Fleet <- function(
   }
   # Compile all default parameters into a single list
   default <- dplyr::bind_rows(
-    q_default,
     log_Fmort_default,
     multiplier_default
   )

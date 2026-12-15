@@ -194,7 +194,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
   # `data_10_years` is in helper-data-10-years.R.
   process_sd <- 0.4
   rho <- 0.5
-  target <- "Fleet.survey1.log_q"
+  target <- "Catchability.survey1.log_q"
   # 400 redraws of a process on survey log_q with years 5 (middle) and 10
   # (end) constant: 1 row per draw and 1 column per year, and the values
   # they were drawn from. The AR1 process estimates its mean, so
@@ -203,7 +203,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
     parameters <- setup_default_parameters(data_10_years) |>
       add_process(
         formula,
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1",
         sd = list(value = process_sd, estimation_type = "constant"),
         rho = list(value = rho, estimation_type = "constant")

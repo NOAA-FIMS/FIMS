@@ -14,31 +14,42 @@
 
 #' Make a form of a module type
 #'
-#' @param evaluate The form's function. Its first argument is `age`, the ages
-#'   in years, and its other arguments are named after the labels of its
-#'   parameter rows. It returns 1 value per age. It has no default values and
-#'   no `...`, so a label with no rows stops the model rather than taking a
-#'   value the user cannot see.
+#' @param evaluate The form's function. Its first arguments are its
+#'   `inputs`, and its other arguments are named after the labels of its
+#'   parameter rows. It returns 1 value per element of its first input, such
+#'   as 1 value per age, or, with no inputs, 1 value per value of its
+#'   parameters. It has no default values and no `...`, so a label with no
+#'   rows stops the model rather than taking a value the user cannot see.
 #' @param parameters A function of `data`, a FIMSFrame, that returns the
 #'   form's default parameter rows: `label`, `value` and `estimation_type`,
 #'   and `age` for a label with 1 value per age.
-#' @return A list with `evaluate` and `parameters`.
+#' @param inputs The names of the arguments that are not parameters, in
+#'   order: `age`, the ages in years, for an at-age form such as a
+#'   selectivity curve. The model passes these by name.
+#' @return A list with `evaluate`, `parameters` and `inputs`.
 #' @noRd
-fims_form <- function(evaluate, parameters) {
+fims_form <- function(evaluate, parameters, inputs = "age") {
   # A short name for the function, such as logistic_selectivity, so an error
   # when the package is built says which form it is about.
   function_name <- rlang::as_label(rlang::enexpr(evaluate))
   arguments <- names(formals(evaluate))
   # An argument with no default value is "" here.
   has_default <- nzchar(as.character(formals(evaluate)))
-  if (!identical(arguments[1], "age") || "..." %in% arguments ||
-    any(has_default)) {
+  if (!identical(arguments[seq_along(inputs)], inputs) ||
+    "..." %in% arguments || any(has_default)) {
+    needs <- if (length(inputs) > 0) {
+      cli::format_inline(
+        "Its first {cli::qty(length(inputs))}argument{?s} need{?s/} to be
+        {.arg {inputs}}, and the others need"
+      )
+    } else {
+      "Its arguments need"
+    }
     cli::cli_abort(c(
       "x" = "The form function {.code {function_name}} has the arguments
       {.val {arguments}}.",
-      "i" = "Its first argument needs to be {.arg age}, and the others need
-      to be the labels of its parameter rows, with no default values and no
-      {.code ...}."
+      "i" = "{needs} to be the labels of its parameter rows, with no default
+      values and no {.code ...}."
     ))
   }
   if (!identical(names(formals(parameters)), "data")) {
@@ -49,7 +60,7 @@ fims_form <- function(evaluate, parameters) {
       the rows, even if the rows do not depend on the data."
     ))
   }
-  list(evaluate = evaluate, parameters = parameters)
+  list(evaluate = evaluate, parameters = parameters, inputs = inputs)
 }
 
 #' The default parameter rows of a form

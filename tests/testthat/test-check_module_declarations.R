@@ -60,6 +60,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     expected = FIMS:::selectivity_forms
   )
   expect_identical(
+    object = forms[["Catchability"]],
+    expected = FIMS:::catchability_forms
+  )
+  expect_identical(
     object = forms[["Maturity"]],
     expected = FIMS:::maturity_forms
   )
@@ -74,10 +78,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     FIMS:::module_names_owned_by("fleet"),
     FIMS:::module_names_owned_by("population")
   )
-  #' @description Test that each fleet has a selectivity module, and the population a maturity, growth and recruitment module.
+  #' @description Test that each fleet has a selectivity and a catchability module, and the population a maturity, growth and recruitment module.
   expect_contains(
     object = FIMS:::module_names_owned_by("fleet"),
-    expected = "Selectivity"
+    expected = c("Selectivity", "Catchability")
   )
   expect_contains(
     object = FIMS:::module_names_owned_by("population"),

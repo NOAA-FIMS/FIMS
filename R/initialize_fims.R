@@ -55,6 +55,7 @@ initialize_fims <- function(parameters, data) {
   # Before the build, whose F checks read the estimation types.
   check_estimation_types(parameters)
   check_prior_rows(parameters)
+  check_fleet_log_q_rows(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -73,6 +74,7 @@ initialize_fims <- function(parameters, data) {
     )
   }
   check_initialize_inputs(parameters, data)
+  check_catchability_rows(parameters, axes)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
@@ -99,6 +101,7 @@ initialize_fims <- function(parameters, data) {
     model_data <- initialize_model_data(parameters, data)
   } else {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
+    check_index_catchability_components(model_data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # Only a model with derived values has them, so the inputs of other models,
@@ -318,9 +321,10 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   list(map = map, parameter_table = parameter_table)
 }
 
-#' Check the number of log_q and log_Fmort values of each fleet
+#' Check the number of Catchability and log_Fmort values of each fleet
 #'
-#' log_q has 1 value or 1 per year. log_Fmort has 1 per year.
+#' Each Catchability parameter, such as log_q, has 1 value or 1 per year.
+#' log_Fmort has 1 per year.
 #'
 #' @inheritParams initialize_fims
 #' @param n_years Number of model years.
@@ -333,24 +337,33 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
                                         data_columns = character(0)) {
   # With axes, each set of levels has its own values.
   keys <- axis_key(parameters, axes)
+  # A process's or prior's own rows (with a target_label) are not values of
+  # the module.
+  is_value <- is.na(add_process_columns(parameters)[["target_label"]])
   for (fleet in stats::na.omit(unique(parameters[["fleet"]]))) {
-    count <- function(label) {
-      is_label <- parameters[["fleet"]] %in% fleet &
-        parameters[["label"]] == label & parameters[["module_name"]] == "Fleet"
+    count <- function(label, module_name = "Fleet") {
+      is_label <- parameters[["fleet"]] %in% fleet & is_value &
+        parameters[["label"]] == label &
+        parameters[["module_name"]] == module_name
       if (!any(is_label)) {
         return(0L)
       }
       as.vector(table(keys[is_label], useNA = "ifany"))
     }
-    n_log_q <- count("log_q")
-    if (!all(n_log_q %in% c(1, n_years))) {
-      cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has a log_q size mismatch:
-        {.val {n_log_q}} log_q value{?s}.",
-        "i" = "log_q needs 1 value, or 1 value per year ({.val {n_years}}).",
-        "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
-        fleet, label)}."
-      ))
+    is_catchability <- parameters[["fleet"]] %in% fleet & is_value &
+      parameters[["module_name"]] %in% "Catchability"
+    for (label in unique(parameters[["label"]][is_catchability])) {
+      n_values <- count(label, "Catchability")
+      if (!all(n_values %in% c(1, n_years))) {
+        cli::cli_abort(c(
+          "x" = "Fleet {.val {fleet}} has a {label} size mismatch:
+          {.val {n_values}} Catchability {label} value{?s}.",
+          "i" = "{label} needs 1 value, or 1 value per year
+          ({.val {n_years}}).",
+          "i" = "Count the rows with {.code dplyr::count(parameters,
+          module_name, fleet, label)}."
+        ))
+      }
     }
     n_log_fmort <- count("log_Fmort")
     # Every fleet reads its log_Fmort rows, in both cores. With axes,

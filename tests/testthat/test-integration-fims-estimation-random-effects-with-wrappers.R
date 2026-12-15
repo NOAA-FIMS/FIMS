@@ -39,7 +39,7 @@ test_that("1. estimation test with recruitment re on log_r", {
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1",
         label = "log_q",
         value = log(om_output[["survey_q"]][["survey1"]])
@@ -113,7 +113,7 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1",
         label = "log_q",
         value = log(om_output[["survey_q"]][["survey1"]])

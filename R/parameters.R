@@ -16,8 +16,8 @@
 #' Every row with a value becomes a parameter value. A process or prior
 #' hyperparameter row (expected_mean, log_sd, logit_rho) with a
 #' `target_label` is named after its target, e.g.,
-#' "Fleet.survey1.log_q_log_sd". Constant values are parameters too, but
-#' fixed with `map`, so the model reads all values the same way.
+#' "Catchability.survey1.log_q_log_sd". Constant values are parameters too,
+#' but fixed with `map`, so the model reads all values the same way.
 #'
 #' Shapes: a parameter with rows by year (timing) is a matrix with 1 row per
 #' year (1 column, or 1 column per age). By age only, it is a vector by age.

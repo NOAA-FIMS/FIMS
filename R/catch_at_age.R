@@ -24,8 +24,9 @@
 # - Rows are model years 1 to n_years. Numbers at age and biomass have 1 more
 #   row, the start of the year after the last model year.
 # - The index and spawning biomass are at the start of the year (index =
-#   q * S * N, with no mortality within the year). Catch is over the whole
-#   year (Baranov).
+#   q * S * N, with no mortality within the year). q comes from each fleet's
+#   Catchability form (R/index_catchability.R). Catch is over the whole year
+#   (Baranov).
 # - Recruitment in year y comes from spawning biomass in year y - 1.
 # - Catch and index are computed for model years only.
 # - Annual F is the fully selected F only when selectivity reaches 1 (see
@@ -50,10 +51,13 @@ catch_at_age <- function(module_parameters, model_data) {
   population <- population_dynamics(
     module_parameters, model_data, population_data, biology
   )
+  catchability <- catch_at_age_catchability(
+    module_parameters, model_data, biology, population
+  )
   list(
     biology = biology,
     population = population,
-    fleets = fleet_predictions(module_parameters, model_data, biology, population)
+    fleets = fleet_predictions(catchability, model_data, biology, population)
   )
 }
 
@@ -241,20 +245,67 @@ population_dynamics <- function(module_parameters, model_data, population_data,
 
 # Fleet predictions ----------------------------------------------------------
 
+#' q of each fleet in each year
+#'
+#' A form that reads the expected index without q, E, such as Power, gets E
+#' in the units of the fleet's index data: the sum over ages of selectivity
+#' * numbers at age, times weight at age for an index in weight.
+#'
+#' @return A list by fleet of q, 1 value per model year.
+#' @noRd
+catch_at_age_catchability <- function(module_parameters, model_data, biology,
+                                      population) {
+  n_years <- model_data[["n_years"]]
+  numbers_at_age <- population[["numbers_at_age"]][seq_len(n_years), ]
+  catchability <- list()
+  for (fleet in names(model_data[["fleets"]])) {
+    fleet_data <- model_data[["fleets"]][[fleet]]
+    module_type <- fleet_data[["module_types"]][["catchability"]]
+    index_without_q <- NULL
+    if (catchability_reads_index(module_type)) {
+      selected <- biology[["selectivity"]][[fleet]] * numbers_at_age
+      index_without_q <- if (fleet_data[["observed_index_units"]] == "number") {
+        RTMB::rowSums(selected)
+      } else {
+        weight_at_age <- fleet_weight_at_age(fleet_data, biology, n_years)
+        RTMB::rowSums(selected * weight_at_age)
+      }
+    }
+    catchability[[fleet]] <- fleet_catchability(
+      fleet_data, module_parameters[["Catchability"]][[fleet]], n_years,
+      index_without_q
+    )
+  }
+  catchability
+}
+
+#' The weight at age of 1 fleet in the model years
+#'
+#' The fleet's own weight at age if it has one, otherwise the population's.
+#' @noRd
+fleet_weight_at_age <- function(fleet_data, biology, n_years) {
+  if (utils::hasName(fleet_data, "weight_at_age")) {
+    fleet_data[["weight_at_age"]]
+  } else {
+    biology[["weight_at_age"]][seq_len(n_years), ]
+  }
+}
+
 #' Catch, index and compositions by fleet (model years only)
 #'
+#' @param catchability q by fleet (catch_at_age_catchability()).
 #' @return A list by fleet of predicted quantities, named as in the report.
 #'   Their order is the order of the report.
 #' @noRd
-fleet_predictions <- function(module_parameters, model_data, biology,
-                              population) {
+fleet_predictions <- function(catchability, model_data, biology, population) {
   n_years <- model_data[["n_years"]]
   numbers_at_age <- population[["numbers_at_age"]][seq_len(n_years), ]
   predictions <- list()
   for (fleet in names(model_data[["fleets"]])) {
     fleet_data <- model_data[["fleets"]][[fleet]]
     catch_and_index <- catch_and_index_predictions(
-      fleet, fleet_data, module_parameters, biology, numbers_at_age, n_years
+      fleet, fleet_data, catchability[[fleet]], biology, numbers_at_age,
+      n_years
     )
     # Compositions come from the catch numbers if the fleet has catch data,
     # otherwise from the index numbers.
@@ -289,27 +340,20 @@ fleet_predictions <- function(module_parameters, model_data, biology,
 #'
 #' @param fleet The fleet name.
 #' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
+#' @param catchability The fleet's q, 1 value per model year.
 #' @param numbers_at_age Numbers at age in the model years.
 #' @return A list of catch and index quantities, by year or by year and age.
 #' @noRd
-catch_and_index_predictions <- function(fleet, fleet_data, module_parameters,
+catch_and_index_predictions <- function(fleet, fleet_data, catchability,
                                         biology, numbers_at_age, n_years) {
   mortality_Z <- biology[["mortality_Z"]]
-  # The fleet's own weight at age if it has one, otherwise the population's.
-  fleet_weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
-    fleet_data[["weight_at_age"]]
-  } else {
-    biology[["weight_at_age"]][seq_len(n_years), ]
-  }
+  fleet_weight <- fleet_weight_at_age(fleet_data, biology, n_years)
 
   # Baranov catch equation.
   catch_numbers_at_age <- biology[["fishing_mortality_at_age"]][[fleet]] /
     mortality_Z * numbers_at_age * (1 - exp(-mortality_Z))
 
   # Index at the start of the year. q can vary by year.
-  catchability <- per_year(
-    exp(module_parameters[["Fleet"]][[fleet]][["log_q"]]), n_years
-  )
   index_numbers_at_age <- catchability * biology[["selectivity"]][[fleet]] *
     numbers_at_age
 

@@ -62,7 +62,7 @@ survey_selectivity <- stats::plogis(
 
 ## IO correctness ----
 test_that("expected survey index is q times selected biomass in each year", {
-  catchability <- exp(pull_input(parameters, "Fleet", "log_q", "survey1"))
+  catchability <- exp(pull_input(parameters, "Catchability", "log_q", "survey1"))
   # The survey samples numbers at the start of the year. The data_big survey
   # index is in mt, so the expected index is in weight.
   selected_numbers <- sweep(
@@ -103,7 +103,7 @@ test_that("expected survey index uses the q of each year", {
 
   #' @description Test that the setup gives survey1 a log_q for each year.
   expect_length(
-    pull_input(q_by_year_parameters, "Fleet", "log_q", "survey1"),
+    pull_input(q_by_year_parameters, "Catchability", "log_q", "survey1"),
     n_years
   )
   #' @description Test that the expected survey index with q by year is the q of that year times the sum over ages of numbers, selectivity, and weight.

@@ -308,7 +308,7 @@ evaluate_density <- function(density, inputs) {
 #' names.
 #'
 #' @param parameters The flat parameter list. Densities name their parameters
-#'   by flat name ("Fleet.survey1.log_q").
+#'   by flat name ("Catchability.survey1.log_q").
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param model Output of model_predictions().
 #' @return A list with `jnll`, `nll_components` (1 per density) and

@@ -3,7 +3,7 @@
 "2","Selectivity","fleet1","Logistic","slope",NA,NA,NA,1,"fixed_effects",NA,NA
 "3","Selectivity","survey1","Logistic","inflection_point",NA,NA,NA,2,"fixed_effects",NA,NA
 "4","Selectivity","survey1","Logistic","slope",NA,NA,NA,1,"fixed_effects",NA,NA
-"5","Fleet","fleet1",NA,"log_q",NA,NA,NA,0,"constant",NA,NA
+"5","Catchability","fleet1","Linear","log_q",NA,NA,NA,0,"constant",NA,NA
 "6","Fleet","fleet1",NA,"log_Fmort",NA,NA,1,-3,"fixed_effects",NA,NA
 "7","Fleet","fleet1",NA,"log_Fmort",NA,NA,2,-3,"fixed_effects",NA,NA
 "8","Fleet","fleet1",NA,"log_Fmort",NA,NA,3,-3,"fixed_effects",NA,NA
@@ -35,7 +35,7 @@
 "34","Fleet","fleet1",NA,"log_Fmort",NA,NA,29,-3,"fixed_effects",NA,NA
 "35","Fleet","fleet1",NA,"log_Fmort",NA,NA,30,-3,"fixed_effects",NA,NA
 "36","Fleet","fleet1",NA,"Fmort_multiplier",NA,NA,NA,1,"constant",NA,NA
-"37","Fleet","survey1",NA,"log_q",NA,NA,NA,0,"fixed_effects",NA,NA
+"37","Catchability","survey1","Linear","log_q",NA,NA,NA,0,"fixed_effects",NA,NA
 "38","Fleet","survey1",NA,"log_Fmort",NA,NA,1,-200,"constant",NA,NA
 "39","Fleet","survey1",NA,"log_Fmort",NA,NA,2,-200,"constant",NA,NA
 "40","Fleet","survey1",NA,"log_Fmort",NA,NA,3,-200,"constant",NA,NA

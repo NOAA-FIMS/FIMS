@@ -500,7 +500,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
             rep(by_year[rate_year], length(ages))
           }),
           labels, ages, "catchability",
-          of_fleet(name, ', label == "log_q"')
+          of_fleet(name, ', module_name == "Catchability"')
         )
       }, fleets, names(fleets)),
       selectivity = Map(function(fleet, name) {
@@ -518,14 +518,16 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
 #'
 #' F at age = annual F * the category's multiplier * selectivity at age, for
 #' the categories the fleet fishes (`reach`). With no Fmort_multiplier rows,
-#' the multiplier is 1.
+#' the multiplier is 1. A catchability form that reads the expected index
+#' without q, such as Power, has q = 1 here, and its q is applied after the
+#' year loop (apply_index_catchability()).
 #' @noRd
 fleet_biology <- function(fleet, module_parameters, model_data, by_set,
                           n_categories) {
   n_years <- model_data[["n_years"]]
   ages <- model_data[["ages"]]
-  selectivity_type <-
-    model_data[["fleets"]][[fleet]][["module_types"]][["selectivity"]]
+  fleet_data <- model_data[["fleets"]][[fleet]]
+  selectivity_type <- fleet_data[["module_types"]][["selectivity"]]
   fleet_parameters <- module_parameters[["Fleet"]][[fleet]]
   prefix <- paste("Fleet", fleet, sep = ".")
   selectivity_sets <- by_set(
@@ -536,7 +538,15 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     evaluate_by_year(selectivity_forms, selectivity_type, ages, values, n_years)
   })
   annual_f <- by_set(fleet_parameters["log_Fmort"], prefix)
-  catchability <- by_set(fleet_parameters["log_q"], prefix)
+  reads_index <- catchability_reads_index(
+    fleet_data[["module_types"]][["catchability"]]
+  )
+  catchability <- if (!reads_index) {
+    by_set(
+      module_parameters[["Catchability"]][[fleet]],
+      paste("Catchability", fleet, sep = ".")
+    )
+  }
   multiplier <- if (utils::hasName(fleet_parameters, "Fmort_multiplier")) {
     by_set(fleet_parameters["Fmort_multiplier"], prefix)
   }
@@ -561,8 +571,13 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     selectivity = selectivity,
     fishing_mortality_at_age = fishing_mortality_at_age,
     catchability = lapply(seq_len(n_categories), function(category) {
-      log_q <- catchability[["values"]][[catchability[["set"]][category]]][["log_q"]]
-      per_year(exp(log_q), n_years)
+      if (reads_index) {
+        return(rep(1, n_years))
+      }
+      fleet_catchability(
+        fleet_data,
+        catchability[["values"]][[catchability[["set"]][category]]], n_years
+      )
     })
   )
 }
@@ -649,7 +664,10 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
 schedule_model <- function(module_parameters, model_data) {
   schedule <- model_data[["schedule"]]
   biology <- schedule_biology(module_parameters, model_data)
-  fished <- run_history(biology, schedule, unfished = FALSE)[["records"]]
+  fished <- apply_index_catchability(
+    module_parameters, model_data, biology,
+    run_history(biology, schedule, unfished = FALSE)[["records"]]
+  )
   unfished <- run_history(biology, schedule, unfished = TRUE)[["records"]]
   categories <- biology[["categories"]]
   weight_at_age <- lapply(categories, `[[`, "weight_at_age")
@@ -867,16 +885,10 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
   fished <- intersect(categories, biology[["fleets"]][[fleet]][["reach"]])
   catch_by_category <- records[["catch_numbers_at_age"]][[fleet]][fished]
   index_by_category <- records[["survey"]][[read]][categories]
-  # The fleet's own weight at age if it has one, otherwise each category's.
   in_weight <- function(numbers_by_category, category_rows) {
-    Reduce(`+`, Map(function(numbers, category) {
-      weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
-        fleet_data[["weight_at_age"]]
-      } else {
-        by_category[[category]][["weight_at_age"]][seq_len(n_years), ]
-      }
-      numbers * weight
-    }, numbers_by_category, category_rows))
+    in_fleet_weight(
+      numbers_by_category, category_rows, fleet_data, by_category, n_years
+    )
   }
   # A fleet that fishes none of the categories catches 0.
   no_catch <- matrix(0, n_years, biology[["n_ages"]])
@@ -915,6 +927,88 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     compositions[["length"]],
     age_to_length[["conditional_age_at_length"]]
   )
+}
+
+#' Numbers at age by category, in weight, summed over the categories
+#'
+#' Each category's numbers times the fleet's own weight at age if it has
+#' one, otherwise the category's.
+#'
+#' @param numbers_by_category A list of year by age matrices, 1 per category
+#'   in `category_rows`.
+#' @param category_rows The categories of the matrices.
+#' @param fleet_data The fleet's data and settings (initialize_fleet()).
+#' @param by_category The biology by category (schedule_biology()).
+#' @param n_years The number of model years.
+#' @return A year by age matrix.
+#' @noRd
+in_fleet_weight <- function(numbers_by_category, category_rows, fleet_data,
+                            by_category, n_years) {
+  Reduce(`+`, Map(function(numbers, category) {
+    weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
+      fleet_data[["weight_at_age"]]
+    } else {
+      by_category[[category]][["weight_at_age"]][seq_len(n_years), ]
+    }
+    numbers * weight
+  }, numbers_by_category, category_rows))
+}
+
+#' Apply q to the surveys of the fleets whose q reads their expected index
+#'
+#' The year step records q * selectivity * numbers at each survey. A form
+#' that reads the expected index without q, E, such as Power, cannot give q
+#' until the year loop has made E. So the year step records these fleets with
+#' q = 1 (fleet_biology()), and their q is applied here, after the year loop.
+#' E sums the categories of the fleet's primary read, in the units of its
+#' index data, as in the catch-at-age model. check_catchability_rows() and
+#' check_index_catchability_components() have checked that the fleet's rows
+#' and index data have no axis levels, so q is the same in every category.
+#' q scales every survey read of the fleet. It is the same in every age and
+#' category of a year, so it does not change the fleet's compositions.
+#'
+#' @param module_parameters Parameters grouped by module (group_parameters()).
+#' @param model_data The `model_data` element of initialize_fims().
+#' @param biology The output of schedule_biology().
+#' @param records The records of the history.
+#' @return The `records`, with the surveys of these fleets scaled by q.
+#' @noRd
+apply_index_catchability <- function(module_parameters, model_data, biology,
+                                     records) {
+  reads <- model_data[["schedule"]][["survey_reads"]]
+  n_years <- model_data[["n_years"]]
+  categories <- seq_along(biology[["categories"]])
+  for (fleet in names(model_data[["fleets"]])) {
+    fleet_data <- model_data[["fleets"]][[fleet]]
+    module_type <- fleet_data[["module_types"]][["catchability"]]
+    if (!catchability_reads_index(module_type)) {
+      next
+    }
+    fleet_reads <- reads[reads[["fleet"]] == fleet, ]
+    primary <- survey_read_label(
+      fleet, fleet_reads[["fraction"]][fleet_reads[["primary"]]]
+    )
+    selected <- records[["survey"]][[primary]]
+    index_without_q <- if (fleet_data[["observed_index_units"]] == "number") {
+      RTMB::rowSums(Reduce(`+`, selected))
+    } else {
+      RTMB::rowSums(in_fleet_weight(
+        selected, categories, fleet_data, biology[["categories"]], n_years
+      ))
+    }
+    q <- fleet_catchability(
+      fleet_data, module_parameters[["Catchability"]][[fleet]], n_years,
+      index_without_q
+    )
+    for (read in survey_read_label(fleet, fleet_reads[["fraction"]])) {
+      # q has 1 value per year, so it scales each row of the [year, age]
+      # records.
+      records[["survey"]][[read]] <- lapply(
+        records[["survey"]][[read]], function(numbers) q * numbers
+      )
+    }
+  }
+  records
 }
 
 #' A fleet's catch and index by year, in its data's units

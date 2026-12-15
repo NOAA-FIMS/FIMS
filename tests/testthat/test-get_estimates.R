@@ -656,7 +656,7 @@ test_that("`get_estimates()` lists a process sd and conditional age-at-length", 
   process_fit <- setup_default_parameters(data_4_model) |>
     add_process(
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     initialize_fims(data = data_4_model) |>

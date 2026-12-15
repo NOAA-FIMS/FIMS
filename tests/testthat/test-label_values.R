@@ -12,7 +12,7 @@
 parameter_names <- c(
   "Recruitment.1.log_rzero.1",
   "Selectivity.2.slope.47",
-  "Fleet.1.log_q.3"
+  "Catchability.1.log_q.3"
 )
 
 ## IO correctness ----

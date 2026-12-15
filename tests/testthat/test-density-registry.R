@@ -107,7 +107,7 @@ test_that("a density added only in a test scores a data set and a prior", {
   parameters <- default_parameters |>
     add_priors(
       log_q ~ normal(mean = -14, sd = 2),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     ) |>
     dplyr::mutate(distribution = dplyr::if_else(
       distribution_type %in% "prior", "Dstudent_t", distribution
@@ -137,9 +137,9 @@ test_that("a density added only in a test scores a data set and a prior", {
   )
   #' @description Test that a t density added only in a test scores a prior, here on survey1's log_q with its df from its own row, as plain R does.
   expect_equal(
-    object = nll_components[["Fleet.survey1.log_q"]],
+    object = nll_components[["Catchability.survey1.log_q"]],
     expected = -(stats::dt(
-      (values[["Fleet.survey1.log_q"]] + 14) / 2,
+      (values[["Catchability.survey1.log_q"]] + 14) / 2,
       df = 4, log = TRUE
     ) - log(2))
   )
@@ -160,7 +160,7 @@ test_that("a density added only in a test scores a data set and a prior", {
   #' @description Test that initialize_fims() stops on a t prior with no df row, naming the prior and df.
   error <- expect_error(
     object = initialize_fims(without_df, data = data_student_t),
-    regexp = "Fleet.survey1.log_q.*leaves out.*df"
+    regexp = "Catchability.survey1.log_q.*leaves out.*df"
   )
   #' @description Test that the stop for a t prior with no df row does not also say that the prior gives the density a parameter it does not take.
   expect_no_match(
@@ -231,7 +231,7 @@ test_that("a data set can be compared with a population quantity", {
 test_that("a multivariate normal prior on 2 parameters from different modules fits and matches plain R", {
   covariance <- matrix(c(0.25, 0.05, 0.05, 1), 2)
   prior_mean <- c(1.5, -14)
-  targets <- c("Selectivity.fleet1.slope", "Fleet.survey1.log_q")
+  targets <- c("Selectivity.fleet1.slope", "Catchability.survey1.log_q")
   # A prior is written by name, as initialize_densities() writes priors from
   # the parameter tibble. Its mean and covariance are constants.
   multivariate_prior <- list(
@@ -369,7 +369,7 @@ test_that("a misspelled name in any density stops, naming it", {
   with_prior <- default_parameters |>
     add_priors(
       log_q ~ normal(mean = -14, sd = 2),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     )
   #' @description Test that initialize_fims() stops on a misspelled density in a prior's distribution column, naming the prior and the value.
   expect_error(
@@ -378,33 +378,33 @@ test_that("a misspelled name in any density stops, naming it", {
         distribution_type %in% "prior", "Dnrom", distribution
       )) |>
       initialize_fims(data = data_4_model),
-    regexp = "Fleet.survey1.log_q.*Dnrom"
+    regexp = "Catchability.survey1.log_q.*Dnrom"
   )
   #' @description Test that initialize_fims() stops on a misspelled process structure, such as "AR1" for "ar1", naming the process and "AR1".
   expect_error(
     object = default_parameters |>
       add_process(
         log_q ~ 1 + ar1(1 | year),
-        module_name = "Fleet", fleet = "survey1"
+        module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(
         re_structure %in% "ar1", "AR1", re_structure
       )) |>
       initialize_fims(data = data_4_model),
-    regexp = "Fleet.survey1.log_q.*AR1.*not a FIMS process structure"
+    regexp = "Catchability.survey1.log_q.*AR1.*not a FIMS process structure"
   )
   #' @description Test that initialize_fims() stops on a data density, such as "dlnorm", as a process structure, so an iid process stays normal.
   expect_error(
     object = default_parameters |>
       add_process(
         log_q ~ 1 + (1 | year),
-        module_name = "Fleet", fleet = "survey1"
+        module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(
         re_structure %in% "iid", "dlnorm", re_structure
       )) |>
       initialize_fims(data = data_4_model),
-    regexp = "Fleet.survey1.log_q.*dlnorm.*not a FIMS process structure"
+    regexp = "Catchability.survey1.log_q.*dlnorm.*not a FIMS process structure"
   )
   #' @description Test that initialize_fims() stops on a misspelled parameter label of a prior, naming the prior and the label.
   expect_error(
@@ -413,7 +413,7 @@ test_that("a misspelled name in any density stops, naming it", {
         distribution_type %in% "prior" & label == "log_sd", "log_sdd", label
       )) |>
       initialize_fims(data = data_4_model),
-    regexp = "Fleet.survey1.log_q.*log_sdd"
+    regexp = "Catchability.survey1.log_q.*log_sdd"
   )
 
   original_initialize_densities <- FIMS:::initialize_densities
@@ -527,14 +527,14 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
     object = initialize_fims(
       default_parameters,
       data = with_formula(
-        "index", "~ dnorm(mean = Fleet.survey1.log_q, sd = 1)"
+        "index", "~ dnorm(mean = Catchability.survey1.log_q, sd = 1)"
       )
     ),
-    regexp = "survey1_index.*Fleet.survey1.log_q.*module"
+    regexp = "survey1_index.*Catchability.survey1.log_q.*module"
   )
 
   repeated_names <- FIMS:::density_name_table(
-    "Fleet.survey1.log_q", "CatchAtAge",
+    "Catchability.survey1.log_q", "CatchAtAge",
     fleets = character(0), data_sets = c("survey.1_index", "survey.1_index")
   )
   data_spec <- list(

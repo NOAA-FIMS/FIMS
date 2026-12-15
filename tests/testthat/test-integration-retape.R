@@ -134,7 +134,7 @@ test_that("the default model's tape is valid away from the starting values", {
     retape,
     nonzero_gradient = c(
       "Population.log_init_naa", "Recruitment.log_rzero",
-      "Fleet.fleet1.log_Fmort", "Fleet.survey1.log_q",
+      "Fleet.fleet1.log_Fmort", "Catchability.survey1.log_q",
       "Selectivity.fleet1.inflection_point", "Selectivity.survey1.slope"
     ),
     label = "default model"
@@ -143,7 +143,8 @@ test_that("the default model's tape is valid away from the starting values", {
 
 test_that("each form's tape is valid away from the start", {
   # with_form() is in helper-module-forms.R. A form of a fleet's module type
-  # is given to every fleet, so it is checked for a fishery and a survey.
+  # is given to every fleet with an estimated value of it, so a selectivity
+  # form is checked for a fishery and a survey.
   forms <- FIMS:::declared_forms()
   for (module_name in names(forms)) {
     for (module_type in names(forms[[module_name]])) {
@@ -243,7 +244,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     ),
     ar1 = list(
       formula = log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     ),
     rw = list(
       formula = slope ~ rw(1 | year),
@@ -314,7 +315,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     parameters <- default_parameters |>
       add_process(
         constant_year_cases[[case]],
-        module_name = "Fleet", fleet = "survey1"
+        module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
@@ -328,7 +329,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     #' @description Test that the tape of an AR1 process and a random walk with constant years equals a new tape at a perturbed point.
     expect_retape_matches(
       retape,
-      nonzero_gradient = paste0("Fleet.survey1.log_q", c("", "_log_sd")),
+      nonzero_gradient = paste0("Catchability.survey1.log_q", c("", "_log_sd")),
       label = paste(case, "with constant years")
     )
   }
@@ -522,7 +523,7 @@ test_that("the tape with priors is valid away from the start", {
   retape <- von_bertalanffy_parameters |>
     add_process(
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
@@ -542,7 +543,7 @@ test_that("the tape with priors is valid away from the start", {
     ) |>
     add_priors(
       log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(
@@ -564,7 +565,7 @@ test_that("the tape with priors is valid away from the start", {
     retape,
     nonzero_gradient = c(
       "Selectivity.fleet1.slope", "Fleet.fleet1.log_Fmort",
-      "Fleet.survey1.log_q_log_sd", "Recruitment.log_sd",
+      "Catchability.survey1.log_q_log_sd", "Recruitment.log_sd",
       "Growth.log_mean_length_young", "Growth.log_difference_mean_length_old"
     ),
     label = "priors"

@@ -155,16 +155,16 @@ test_that("check_sdreport_convergence() works with correct inputs", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Fleet.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
     ),
-    regexp = "1 fixed effect has NA standard error: \"Fleet.1.log_q.3\".",
+    regexp = "1 fixed effect has NA standard error: \"Catchability.1.log_q.3\".",
     fixed = TRUE
   )
   #' @description Test that `check_sdreport_convergence()` records NA standard errors as a failed check with the count and parameter name.
   standard_errors <- out[out[["check"]] == "standard_errors", ]
   expect_equal(standard_errors[["severity"]], "FAIL")
   expect_equal(standard_errors[["value"]], 1)
-  expect_equal(standard_errors[["parameter"]], "Fleet.1.log_q.3")
+  expect_equal(standard_errors[["parameter"]], "Catchability.1.log_q.3")
 
   #' @description Test that `check_sdreport_convergence()` names random effects with NA standard errors using the random-effect names.
   obj <- make_mock_obj(random = 1)
@@ -199,13 +199,13 @@ test_that("check_sdreport_convergence() works with correct inputs", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Fleet.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
     )
   ) |>
     conditionMessage()
   expect_match(warning_text, "Among fixed effects", fixed = TRUE)
   expect_match(warning_text, "1. \"Recruitment.1.log_rzero.1\"", fixed = TRUE)
-  expect_match(warning_text, "2. \"Fleet.1.log_q.3\"", fixed = TRUE)
+  expect_match(warning_text, "2. \"Catchability.1.log_q.3\"", fixed = TRUE)
   expect_no_match(warning_text, "report_", fixed = TRUE)
 
   #' @description Test that `check_sdreport_convergence()` ranks random effects, the block the Hessian covers, when there are random effects.
@@ -248,7 +248,7 @@ test_that("check_sdreport_convergence() flags large standard errors", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Fleet.1.log_q.1"),
+      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.1"),
       random_effects_names = c("Recruitment.1.log_devs.1", "Recruitment.1.log_devs.2")
     ),
     regexp = "standard error above"
@@ -260,7 +260,7 @@ test_that("check_sdreport_convergence() flags large standard errors", {
   expect_equal(large_row[["threshold"]], 1000)
   expect_equal(
     large_row[["parameter"]],
-    "Fleet.1.log_q.1, Recruitment.1.log_devs.1"
+    "Catchability.1.log_q.1, Recruitment.1.log_devs.1"
   )
 
   #' @description Test that `check_sdreport_convergence()` does not flag a standard error of exactly 1000.
@@ -396,19 +396,19 @@ test_that("check_sdreport_convergence() returns correct outputs for edge cases",
         obj,
         opt,
         sdreport,
-        parameter_names = c("a", "b", "Fleet.1.log_q.3")
+        parameter_names = c("a", "b", "Catchability.1.log_q.3")
       ),
       regexp = "sdreport convergence issues detected"
     ),
     regexp = "Large condition number"
   ) |>
     conditionMessage()
-  expect_match(warning_text, "1. \"Fleet.1.log_q.3\"", fixed = TRUE)
+  expect_match(warning_text, "1. \"Catchability.1.log_q.3\"", fixed = TRUE)
   #' @description Test that `check_sdreport_convergence()` records a large condition number as a WARN row naming the parameter with the largest standard error.
   condition_number <- out[out[["check"]] == "condition_number", ]
   expect_equal(condition_number[["severity"]], "WARN")
   expect_equal(condition_number[["threshold"]], 1e5)
-  expect_equal(condition_number[["parameter"]], "Fleet.1.log_q.3")
+  expect_equal(condition_number[["parameter"]], "Catchability.1.log_q.3")
   expect_no_match(warning_text, "NaN|\"a\"|\"b\"")
 
   #' @description Test that `check_sdreport_convergence()` does not rank when every standard error is NA.
@@ -526,7 +526,7 @@ test_that("check_sdreport_convergence() returns correct error messages", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Fleet.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
     )
   )
 })

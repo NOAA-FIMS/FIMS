@@ -3,6 +3,40 @@
 # (tests/testthat/fixtures/integration_cpp_reference.RDS, made by
 # data-raw/integration_cpp_reference.R).
 
+#' The C++ reference with q as a Catchability module
+#'
+#' C++ FIMS gives q as the Fleet parameter log_q. Here q is the Linear
+#' form of each fleet's Catchability module, with the same rows and values,
+#' so each Fleet log_q row and value of the fixture becomes a Catchability
+#' one. The fixture itself keeps what C++ FIMS was given.
+#'
+#' @param cpp_reference The C++ reference fixture.
+#' @return The fixture, with its `parameters` and `values` converted.
+with_catchability_module <- function(cpp_reference) {
+  convert <- function(table, has_module_type) {
+    is_log_q <- table[["module_name"]] %in% "Fleet" &
+      table[["label"]] %in% "log_q"
+    table[["module_name"]][is_log_q] <- "Catchability"
+    if (has_module_type) {
+      table[["module_type"]][is_log_q] <- "Linear"
+    }
+    table
+  }
+  lapply(cpp_reference, function(configuration) {
+    if (!is.list(configuration) || !utils::hasName(configuration, "values")) {
+      return(configuration)
+    }
+    configuration[["parameters"]] <- convert(configuration[["parameters"]], TRUE)
+    configuration[["values"]] <- convert(configuration[["values"]], FALSE)
+    if (utils::hasName(configuration, "laplace")) {
+      configuration[["laplace"]][["values"]] <- convert(
+        configuration[["laplace"]][["values"]], FALSE
+      )
+    }
+    configuration
+  })
+}
+
 #' Build the RTMB objective for a parameter tibble
 #'
 #' Uses fit_fims(optimize = FALSE), so the objective is the one fit_fims()

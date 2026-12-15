@@ -13,7 +13,7 @@
 parameters_with_prior <- small_parameters |>
   add_priors(
     log_q ~ normal(mean = log(0.5), sd = 0.2),
-    module_name = "Fleet",
+    module_name = "Catchability",
     fleet = "survey1"
   )
 # Recruitment with a log_devs process, a growth module, and a survey log_q
@@ -42,7 +42,7 @@ parameters_with_priors <- small_parameters |>
   dplyr::bind_rows(recruitment, growth) |>
   add_process(
     log_q ~ 1 + ar1(1 | year),
-    module_name = "Fleet",
+    module_name = "Catchability",
     fleet = "survey1",
     sd = list(value = 0.2, estimation_type = "fixed_effects"),
     rho = list(value = 0.5, estimation_type = "fixed_effects")
@@ -57,7 +57,7 @@ parameters_with_priors <- small_parameters |>
   ) |>
   add_priors(
     log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
-    module_name = "Fleet",
+    module_name = "Catchability",
     fleet = "survey1"
   ) |>
   add_priors(
@@ -89,7 +89,7 @@ test_that("`add_priors()` works with correct inputs", {
     object = small_parameters |>
       add_priors(
         log_q ~ normal(log(0.5), 0.2),
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1"
       ) |>
       dplyr::filter(target_label %in% "log_q") |>
@@ -101,7 +101,7 @@ test_that("`add_priors()` works with correct inputs", {
     object = small_parameters |>
       add_priors(
         log_q ~ normal(mean = prior_mean, sd = 0.2),
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1"
       ) |>
       dplyr::filter(target_label %in% "log_q") |>
@@ -146,7 +146,7 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
     object = purrr::map_chr(priors, "target"),
     expected = c(
       "Recruitment.logit_steep", "Recruitment.log_sd",
-      "Fleet.survey1.log_q_log_sd", "Growth.log_mean_length_young"
+      "Catchability.survey1.log_q_log_sd", "Growth.log_mean_length_young"
     )
   )
   #' @description Test that the prior sd of a prior on the recruitment log_sd is named apart from the log_sd it is a prior on.
@@ -199,7 +199,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   jnll_with_log_q_prior <- parameters |>
     add_priors(
       log_q ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     get_jnll()
@@ -233,7 +233,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   jnll_with_constant_log_q_prior <- constant_log_q |>
     add_priors(
       log_q ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     get_jnll()
@@ -314,7 +314,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       parameters_with_prior,
       log_q ~ normal(mean = 0, sd = 1),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "already has a prior"
@@ -351,7 +351,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log_q ~ uniform(min = -5, max = 0),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "priors\\s+are\\s+implemented"
@@ -365,12 +365,22 @@ test_that("`add_priors()` returns correct error messages", {
     ),
     regexp = "There are no"
   )
+  #' @description Test that `add_priors()` on a Fleet log_q says that log_q uses `module_name = "Catchability"`.
+  expect_error(
+    object = add_priors(
+      small_parameters,
+      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      module_name = "Fleet",
+      fleet = "survey1"
+    ),
+    regexp = "module_name\\s+=\\s+\"Catchability\""
+  )
   #' @description Test that `add_priors()` errors for a prior sd of 0, which has no log.
   expect_error(
     object = add_priors(
       small_parameters,
       log_q ~ normal(mean = log(0.5), sd = 0),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "must\\s+be\\s+1\\s+number\\s+>\\s+0"
@@ -380,7 +390,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log_q ~ normal(mean = NA, sd = 0.2),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "prior\\s+mean\\s+must\\s+be\\s+1\\s+number"
@@ -400,7 +410,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log_q ~ normal(mean = log(0.5)),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "must\\s+be\\s+1\\s+number\\s+>\\s+0"
@@ -412,7 +422,7 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
   log_q_prior <- setup_default_parameters(data) |>
     add_priors(
       log_q ~ normal(mean = 0, sd = 1),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     )
   estimated_prior_sd <- dplyr::mutate(
@@ -425,7 +435,7 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
   #' @description Test that the catch-at-age model stops for an estimated prior sd, which would shrink toward 0, and names the row.
   expect_error(
     object = initialize_fims(estimated_prior_sd, data),
-    regexp = "\"Fleet.survey1.log_q_prior_log_sd\"\\s+is\\s+not\\s+constant"
+    regexp = "\"Catchability.survey1.log_q_prior_log_sd\"\\s+is\\s+not\\s+constant"
   )
   random_prior <- dplyr::mutate(
     log_q_prior,
@@ -440,8 +450,8 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
       initialize_fims(random_prior, data)
     ),
     regexp = paste0(
-      "\"Fleet.survey1.log_q_prior_expected_mean\"\\s+and\\s+",
-      "\"Fleet.survey1.log_q_prior_log_sd\"\\s+are\\s+not\\s+constant"
+      "\"Catchability.survey1.log_q_prior_expected_mean\"\\s+and\\s+",
+      "\"Catchability.survey1.log_q_prior_log_sd\"\\s+are\\s+not\\s+constant"
     )
   )
 })

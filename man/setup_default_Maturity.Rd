@@ -22,8 +22,9 @@ This function sets up default parameters for a maturity module.
 }
 \details{
 The function builds module-specific defaults by calling helper
-functions for data, fleet, selectivity, recruitment, maturity, growth, and
-population components, then combines those defaults into one tibble.
+functions for data, catchability, fleet, selectivity, recruitment,
+maturity, growth, and population components, then combines those defaults
+into one tibble.
 You can modify the returned tibble before fitting a model (for example,
 updating maturity and selectivity parameter values).
 

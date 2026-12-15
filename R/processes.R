@@ -147,7 +147,7 @@
 #' # An AR1 process on survey catchability
 #' parameters |>
 #'   add_process(log_q ~ 1 + ar1(1 | year),
-#'     module_name = "Fleet", fleet = "survey1"
+#'     module_name = "Catchability", fleet = "survey1"
 #'   )
 #' # Fishing mortality in 2 time blocks
 #' parameters |>
@@ -1015,6 +1015,13 @@ check_target_rows <- function(parameters, is_target, target, module_name,
                               fleet) {
   if (!any(is_target)) {
     where <- if (is.na(fleet)) module_name else c(module_name, fleet)
+    if (module_name %in% "Fleet" && target %in% "log_q") {
+      cli::cli_abort(c(
+        "x" = "There are no {.val log_q} rows for {.val {where}}.",
+        "i" = "log_q is a parameter of each fleet's Catchability module. Use
+        {.code module_name = \"Catchability\"}."
+      ))
+    }
     cli::cli_abort(c(
       "x" = "There are no {.val {target}} rows for {.val {where}}.",
       "i" = "Check the label, {.arg module_name} and {.arg fleet}, e.g., with

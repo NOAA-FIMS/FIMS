@@ -8,11 +8,14 @@
 #' The parameter tibble with 1 form for every module of 1 module type
 #'
 #' The rows come from the module type's setup function,
-#' setup_default_<module_name>(), for each fleet when the module type's owner
-#' is a fleet and for the population otherwise. They replace the module
-#' type's rows in `parameters`. Each row of the form takes the estimation type
-#' the form gives it, so the parameters of a module type that its setup
-#' function makes constant, such as Maturity, are on the tape.
+#' setup_default_<module_name>(), for the population, or, when the module
+#' type's owner is a fleet, for each fleet whose module has an estimated value
+#' in `parameters`. The module of another fleet, such as the catchability of
+#' a fleet with no index data, does not affect the data, so an estimated
+#' value there would have a gradient of 0. The rows replace the module type's
+#' rows in `parameters` for those fleets. Each row of the form takes the
+#' estimation type the form gives it, so the parameters of a module type that
+#' its setup function makes constant, such as Maturity, are on the tape.
 #'
 #' @param parameters A parameter tibble.
 #' @param data A FIMSFrame.
@@ -24,12 +27,18 @@ with_form <- function(parameters, data, module_name, module_type) {
     paste0("setup_default_", module_name), "FIMS"
   )
   owner <- FIMS:::module_declarations()[[module_name]][["owner"]]
-  rows <- if (owner == "fleet") {
-    get_fleets(data) |>
+  is_module <- parameters[["module_name"]] == module_name
+  if (owner == "fleet") {
+    fleets <- parameters |>
+      dplyr::filter(is_module, estimation_type != "constant") |>
+      dplyr::pull("fleet") |>
+      unique()
+    is_module <- is_module & parameters[["fleet"]] %in% fleets
+    rows <- fleets |>
       purrr::map(\(fleet) setup(data, fleet, module_type)) |>
       dplyr::bind_rows()
   } else {
-    setup(data, module_type)
+    rows <- setup(data, module_type)
   }
   form_estimation_types <- FIMS:::form_rows(
     FIMS:::declared_forms()[[module_name]], module_type, data
@@ -42,6 +51,6 @@ with_form <- function(parameters, data, module_name, module_type) {
     ) |>
     dplyr::select(-"form_estimation_type")
   parameters |>
-    dplyr::filter(module_name != .env$module_name) |>
+    dplyr::filter(!is_module) |>
     dplyr::bind_rows(rows)
 }

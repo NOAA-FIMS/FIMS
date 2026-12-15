@@ -27,10 +27,27 @@ test_that("`fims_form()` works with correct inputs", {
   form <- FIMS:::fims_form(
     evaluate = dome_normal, parameters = dome_normal_rows
   )
-  #' @description Test that `fims_form()` returns the form's function and its default rows.
+  #' @description Test that `fims_form()` returns the form's function, its default rows and its input, the ages.
   expect_identical(
     object = form,
-    expected = list(evaluate = dome_normal, parameters = dome_normal_rows)
+    expected = list(
+      evaluate = dome_normal, parameters = dome_normal_rows, inputs = "age"
+    )
+  )
+  #' @description Test that `fims_form()` takes other inputs, or none, as the catchability forms do.
+  expect_identical(
+    object = FIMS:::fims_form(
+      FIMS:::power_catchability, dome_normal_rows,
+      inputs = "index_without_q"
+    )[["inputs"]],
+    expected = "index_without_q"
+  )
+  expect_identical(
+    object = FIMS:::fims_form(
+      FIMS:::linear_catchability, dome_normal_rows,
+      inputs = character(0)
+    )[["inputs"]],
+    expected = character(0)
   )
   rows <- FIMS:::form_rows(
     list(DomeNormal = form), "DomeNormal", FIMSFrame(data_big)
@@ -69,6 +86,19 @@ test_that("`fims_form()` returns correct error messages", {
       function(age, peak, log_width = 1) age, dome_normal_rows
     ),
     regexp = "has the arguments"
+  )
+  #' @description Test that `fims_form()` errors when the first arguments of the form's function are not its inputs.
+  expect_error(
+    object = FIMS:::fims_form(FIMS:::power_catchability, dome_normal_rows),
+    regexp = "has the arguments"
+  )
+  #' @description Test that `fims_form()` errors when a form with no inputs has a default value.
+  expect_error(
+    object = FIMS:::fims_form(
+      function(log_q = 0) exp(log_q), dome_normal_rows,
+      inputs = character(0)
+    ),
+    regexp = "Its arguments need to be the labels"
   )
   #' @description Test that `fims_form()` errors when the form's function has `...`.
   expect_error(

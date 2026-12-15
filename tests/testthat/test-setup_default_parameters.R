@@ -133,8 +133,8 @@ test_that("`setup_default_parameters()` configures an additional fleet", {
     dplyr::filter(.data$fleet == "fleet_mock") |>
     dplyr::pull(.data$module_name) |>
     unique()
-  #' @description Test that the added fleet has Fleet and Selectivity parameters.
-  expect_setequal(mock_fleet_modules, c("Fleet", "Selectivity"))
+  #' @description Test that the added fleet has Catchability, Fleet and Selectivity parameters.
+  expect_setequal(mock_fleet_modules, c("Catchability", "Fleet", "Selectivity"))
 
   clear()
 })
@@ -147,6 +147,11 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
     fleet = fleet1_name
   )
 
+  fleet1_catchability_defaults <- setup_default_Catchability(
+    data = data,
+    fleet = fleet1_name
+  )
+
   fleet1_fleet_defaults <- setup_default_Fleet(
     data = data,
     fleet = fleet1_name
@@ -155,6 +160,11 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
   survey1_name <- "survey1"
 
   survey1_selectivity_defaults <- setup_default_Selectivity(
+    data = data,
+    fleet = survey1_name
+  )
+
+  survey1_catchability_defaults <- setup_default_Catchability(
     data = data,
     fleet = survey1_name
   )
@@ -184,8 +194,10 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
 
   modular_result <- dplyr::bind_rows(
     fleet1_selectivity_defaults,
+    fleet1_catchability_defaults,
     fleet1_fleet_defaults,
     survey1_selectivity_defaults,
+    survey1_catchability_defaults,
     survey1_fleet_defaults,
     recruitment_defaults,
     maturity_defaults,
@@ -216,7 +228,10 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
   fleet_defaults <- purrr::map(
     fleets,
     function(fleet_i) {
-      setup_default_Fleet(data = data, fleet = fleet_i)
+      dplyr::bind_rows(
+        setup_default_Catchability(data = data, fleet = fleet_i),
+        setup_default_Fleet(data = data, fleet = fleet_i)
+      )
     }
   ) |>
     dplyr::bind_rows()

@@ -140,7 +140,7 @@ test_that("each add_process() structure's tape matches plain R", {
     ),
     ar1 = list(
       formula = log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-      module_name = "Fleet", fleet = "survey1"
+      module_name = "Catchability", fleet = "survey1"
     ),
     rw = list(
       formula = slope ~ rw(1 | year),
@@ -196,7 +196,7 @@ test_that("each add_process() structure's tape matches plain R", {
     parameters <- default_parameters |>
       add_process(
         constant_year_cases[[case]],
-        module_name = "Fleet", fleet = "survey1"
+        module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
@@ -321,7 +321,7 @@ test_that("the tape with priors matches plain R", {
   von_bertalanffy_parameters |>
     add_process(
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
@@ -341,7 +341,7 @@ test_that("the tape with priors matches plain R", {
     ) |>
     add_priors(
       log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(

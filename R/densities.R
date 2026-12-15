@@ -577,10 +577,10 @@ data_density_specs <- function(likelihoods, parameter_names) {
 
 #' Every name a density can read, and where it is
 #'
-#' Parameters by flat name ("Fleet.survey1.log_q"), the population quantities
-#' and fleet predictions the model type declares (model_quantities in
-#' R/model.R), and the data sets by name ("fleet1_catch"). A fleet prediction
-#' is named "<fleet>.<prediction>" ("survey1.log_index_expected").
+#' Parameters by flat name ("Catchability.survey1.log_q"), the population
+#' quantities and fleet predictions the model type declares (model_quantities
+#' in R/model.R), and the data sets by name ("fleet1_catch"). A fleet
+#' prediction is named "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
 #' @param parameter_names The flat parameter names.
 #' @param model_type The model type, e.g., "CatchAtAge".
@@ -740,7 +740,7 @@ abort_density_name <- function(name, role, spec, matches) {
       {.val {spec[['nll_label']]}} reads {.val {name}} as its {role}, which
       is not in the model.",
       "i" = "A name can be a parameter's flat name
-      ({.val Fleet.survey1.log_q}), a population quantity
+      ({.val Catchability.survey1.log_q}), a population quantity
       ({.val spawning_biomass}), a fleet prediction
       ({.val survey1.log_index_expected}, or {.val log_index_expected} in a
       survey1 data set) or a data set ({.val fleet1_catch}). The model's

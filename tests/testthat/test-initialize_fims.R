@@ -620,7 +620,7 @@ test_that("`initialize_fims()` scores a penalized random walk by year", {
   jnll_without_process <- default_parameters_10_years |>
     add_process(
       log_q ~ factor(year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     set_log_q() |>
@@ -628,7 +628,7 @@ test_that("`initialize_fims()` scores a penalized random walk by year", {
   jnll_with_process <- default_parameters_10_years |>
     add_process(
       log_q ~ rw(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       estimation_type = "fixed_effects",
       sd = list(value = process_sd, estimation_type = "constant")
@@ -1022,7 +1022,7 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
   parameters <- default_parameters |>
     add_process(
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     )
   parameters <- parameters |>
@@ -1046,10 +1046,10 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
     regexp = "not used by any process"
   )
   #' @description Test that `initialize_fims()` holds an unused process sd at its starting value, so it is not estimated.
-  expect_true(all(is.na(input[["map"]][["Fleet.survey1.log_q_log_sd"]])))
+  expect_true(all(is.na(input[["map"]][["Catchability.survey1.log_q_log_sd"]])))
   #' @description Test that `initialize_fims()` holds an unused process mean at its starting value, so it is not estimated.
   expect_true(all(is.na(
-    input[["map"]][["Fleet.survey1.log_q_expected_mean"]]
+    input[["map"]][["Catchability.survey1.log_q_expected_mean"]]
   )))
 
   # With no recruitment process, a prior on the recruitment log_sd is its
@@ -1215,7 +1215,7 @@ test_that("`initialize_fims()` steps a process by year when every row has the sa
   parameters <- setup_default_parameters(data_10_years) |>
     add_process(
       log_q ~ rw(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0.3, estimation_type = "constant")
     ) |>
@@ -1229,7 +1229,7 @@ test_that("`initialize_fims()` steps a process by year when every row has the sa
     dplyr::select(-"is_survey_log_q")
   input <- initialize_fims(parameters, data = data_10_years)
   log_q_density <- Filter(
-    function(density) density[["nll_label"]] == "Fleet.survey1.log_q",
+    function(density) density[["nll_label"]] == "Catchability.survey1.log_q",
     input[["model_data"]][["densities"]]
   )[[1]]
   #' @description Test that `initialize_fims()` steps a random walk by year across a constant year when every row has the same age.
@@ -1634,7 +1634,7 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     setup_default_parameters(data_10_years) |>
       add_process(
         log_q ~ cut(year, c(-Inf, 5, Inf)) + (1 | year),
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1",
         sd = list(value = 0.3, estimation_type = sd_estimation_type)
       ) |>
@@ -1713,7 +1713,7 @@ test_that("`initialize_fims()` warns about constant process values only when the
     setup_default_parameters(data_10_years) |>
       add_process(
         log_q ~ rw(1 | year),
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1",
         sd = list(value = 0.3, estimation_type = sd_estimation_type)
       ) |>
@@ -2096,5 +2096,48 @@ test_that("`initialize_fims()` errors when composition data do not match the exp
   expect_error(
     initialize_fims(parameters = default_parameters, data = bad_data),
     "not 1 per year and age"
+  )
+})
+
+test_that("`initialize_fims()` errors for a Fleet log_q row, or a process or prior on one", {
+  #' @description Test that `initialize_fims()` stops for a log_q row of the Fleet module and names setup_default_Catchability().
+  expect_error(
+    object = default_parameters |>
+      dplyr::mutate(module_name = dplyr::if_else(
+        label == "log_q", "Fleet", module_name
+      )) |>
+      initialize_fims(data),
+    regexp = "setup_default_Catchability"
+  )
+  # The log_q rows stay Catchability rows. Only the rows of the process or
+  # prior on survey1's log_q are given to the Fleet module.
+  to_fleet <- function(parameters) {
+    dplyr::mutate(parameters, module_name = dplyr::if_else(
+      target_label %in% "log_q", "Fleet", module_name
+    ))
+  }
+  #' @description Test that `initialize_fims()` stops for a process on log_q with module_name Fleet and names setup_default_Catchability().
+  expect_error(
+    object = default_parameters |>
+      add_process(
+        log_q ~ rw(1 | year),
+        module_name = "Catchability",
+        fleet = "survey1"
+      ) |>
+      to_fleet() |>
+      initialize_fims(data),
+    regexp = "setup_default_Catchability"
+  )
+  #' @description Test that `initialize_fims()` stops for a prior on log_q with module_name Fleet and names setup_default_Catchability().
+  expect_error(
+    object = default_parameters |>
+      add_priors(
+        log_q ~ normal(mean = -1, sd = 0.5),
+        module_name = "Catchability",
+        fleet = "survey1"
+      ) |>
+      to_fleet() |>
+      initialize_fims(data),
+    regexp = "setup_default_Catchability"
   )
 })

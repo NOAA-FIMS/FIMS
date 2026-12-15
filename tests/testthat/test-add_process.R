@@ -25,7 +25,7 @@ test_that("`add_process()` writes 1 row per year with a map_group for time block
   log_q_rows <- small_parameters |>
     add_process(
       log_q ~ cut(year, c(-Inf, 2, 4, Inf)),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ) |>
     dplyr::filter(label == "log_q")
@@ -52,7 +52,7 @@ test_that("`add_process()` writes 1 row per year with a map_group for time block
     object = small_parameters |>
       add_process(
         log_q ~ cut(year, block_breaks),
-        module_name = "Fleet",
+        module_name = "Catchability",
         fleet = "survey1"
       ) |>
       dplyr::filter(label == "log_q") |>
@@ -84,7 +84,7 @@ test_that("`add_process()` writes the rows of an AR1 process around time blocks"
   parameters <- small_parameters |>
     add_process(
       log_q ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0.1, estimation_type = "fixed_effects"),
       rho = list(value = 0.5, estimation_type = "fixed_effects")
@@ -120,7 +120,7 @@ test_that("`add_process()` makes the first year of a random walk a fixed effect"
   parameters <- small_parameters |>
     add_process(
       log_q ~ rw(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     )
   #' @description Test that `add_process()` makes the first year of a random walk a fixed effect and the other years random effects.
@@ -276,7 +276,7 @@ test_that("`add_process()` returns correct outputs for edge cases", {
   aliased <- small_parameters |>
     add_process(
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0.1, estimation_status = "constant"),
       rho = list(value = 0.5, estimation_type = "not_estimated")
@@ -352,7 +352,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       small_parameters,
       log_q ~ cut(year, c(-Inf, 3, Inf)) + rw(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "random walk"
@@ -360,7 +360,7 @@ test_that("`add_process()` returns correct error messages", {
   blocked <- add_process(
     small_parameters,
     log_q ~ cut(year, c(-Inf, 3, Inf)),
-    module_name = "Fleet",
+    module_name = "Catchability",
     fleet = "survey1"
   )
   #' @description Test that `add_process()` errors on a second call for the same target.
@@ -368,7 +368,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       blocked,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "1 call per target"
@@ -378,7 +378,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       small_parameters,
       log_q ~ cut(year, c(3, Inf)),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "NA"
@@ -388,7 +388,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       small_parameters,
       log_q ~ cut(year, c(-Inf, 3, Inf)) + factor(year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "design"
@@ -398,7 +398,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       estimation_type = "fixed_effects"
     ),
@@ -452,7 +452,7 @@ test_that("`add_process()` returns correct error messages", {
   with_prior <- small_parameters |>
     add_priors(
       log_q ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     )
   #' @description Test that `add_process()` errors for a target that already has a prior and points to priors on the process's parameters.
@@ -460,7 +460,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       with_prior,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "has a prior"
@@ -502,7 +502,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
     object = add_process(
       calendar_years,
       log_q ~ cut(year, c(-Inf, 10, 20, Inf)),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "same group"
@@ -541,6 +541,16 @@ test_that("`add_process()` returns correct error messages when finding the targe
     ),
     regexp = "There are no"
   )
+  #' @description Test that `add_process()` on a Fleet log_q says that log_q uses `module_name = "Catchability"`.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log_q ~ rw(1 | year),
+      module_name = "Fleet",
+      fleet = "survey1"
+    ),
+    regexp = "module_name\\s+=\\s+\"Catchability\""
+  )
 })
 
 test_that("`add_process()` returns correct error messages for the formula", {
@@ -559,7 +569,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     object = add_process(
       small_parameters,
       log_q ~ (1 | year) + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "2\\s+random\\s+terms"
@@ -569,7 +579,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (year | age),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "not\\s+understood"
@@ -579,7 +589,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | fleet),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "groups\\s+by"
@@ -589,7 +599,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + ar1(1 | age:year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "year\\s+or\\s+by\\s+age,\\s+not\\s+both"
@@ -599,7 +609,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | age:year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "does\\s+not\\s+vary\\s+by\\s+age"
@@ -722,7 +732,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       small_parameters,
       log_q ~ rw(1 | age),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "does\\s+not\\s+vary\\s+by\\s+age"
@@ -732,7 +742,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       small_parameters,
       log_q ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | age),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "does\\s+not\\s+vary\\s+by\\s+age"
@@ -742,7 +752,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       small_parameters,
       log_q ~ rw(1 | age),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "rw(1 | year)",
@@ -765,7 +775,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0, estimation_type = "fixed_effects")
     ),
@@ -776,7 +786,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = -0.5, estimation_type = "fixed_effects")
     ),
@@ -787,7 +797,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = 1, estimation_type = "fixed_effects")
     ),
@@ -798,7 +808,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = -1.5, estimation_type = "fixed_effects")
     ),
@@ -809,7 +819,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = 1, estimation_type = "fixed_effects")
     )
@@ -819,7 +829,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = add_process(
       small_parameters,
       log_q ~ cut(year, c(-Inf, 3, Inf)),
-      module_name = "Fleet",
+      module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0, estimation_type = "fixed_effects")
     )

@@ -2,7 +2,7 @@
 
     Code
       FIMS:::check_sdreport_convergence(obj, opt, sdreport, parameter_names = c(
-        "Recruitment.1.log_rzero.1", "Fleet.1.log_q.3"))
+        "Recruitment.1.log_rzero.1", "Catchability.1.log_q.3"))
     Condition
       Warning:
       x sdreport convergence issues detected:
@@ -13,6 +13,6 @@
       i This suggests the model is weakly identified and results may be unreliable.
       i Consider simplifying the model, improving data quality, or fixing poorly informed parameters.
       i Among fixed effects, the 1 largest standard error value is:
-      i 1. "Fleet.1.log_q.3": "9e+00"
+      i 1. "Catchability.1.log_q.3": "9e+00"
       i Standard errors and MLEs may be unreliable.
 
