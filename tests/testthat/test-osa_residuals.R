@@ -81,15 +81,17 @@ test_that("`osa_residuals()` works with correct inputs", {
 test_that("`osa_residuals()` gives the levels of each data set in a model with axes", {
   # 2 sexes with the same biology (uniform_partition() and data_with_axis()
   # in helper-partition.R), with the survey index given by sex and the catch
-  # summed over sexes. The recruitment deviations are fixed effects, so the
-  # residuals have the known values of the model with no axes above.
+  # summed over sexes. The index is split 0.4 and 0.6 between the sexes, so
+  # their residuals differ and swapped sex labels fail the last test. The
+  # recruitment deviations are fixed effects, so each residual has the known
+  # value (log(observed) - log_expected) / sd.
   withr::local_options(fims.core = "schedule")
   pooled_data <- data_with_axis()
   survey_index <- dplyr::filter(pooled_data, type == "index", fleet == "survey1")
   data_by_sex <- dplyr::bind_rows(
     dplyr::filter(pooled_data, !(type == "index" & fleet == "survey1")),
-    dplyr::mutate(survey_index, sex = "female", observed = observed / 2),
-    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+    dplyr::mutate(survey_index, sex = "female", observed = observed * 0.4),
+    dplyr::mutate(survey_index, sex = "male", observed = observed * 0.6)
   ) |>
     FIMSFrame()
   fit_by_sex <- setup_default_parameters(data = FIMSFrame(data_big)) |>
