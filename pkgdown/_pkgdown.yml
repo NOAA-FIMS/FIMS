@@ -99,6 +99,8 @@ navbar:
           href: articles/fims-demo-projections.html
         - text: Running a diagnostics on a FIMS model
           href: articles/fims-diagnostics.html
+        - text: Covariates and a structural equation model
+          href: articles/fims-sem.html
         - text: -------
         - text: Developer
         - text: Adding a New Module
