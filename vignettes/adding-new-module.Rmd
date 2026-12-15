@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 
 The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 entry to a lookup table.
 
-This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, recruitment or growth type, a density (for data, priors or processes), or a model type.
+This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, initial numbers, recruitment or growth type, a density (for data, priors or processes), or a model type.
 
 # Where things are
 
@@ -28,7 +28,7 @@ This guide is for anyone adding a selectivity, catchability, maturity, natural m
 |---|---|
 | `R/model.R` | `fims_model()`: the objective RTMB tapes. It calls the model's predictions, then the likelihood of priors, processes and data, then the report. |
 | `R/catch_at_age.R` | `catch_at_age()`: biology, population dynamics and fleet predictions. |
-| `R/selectivity.R`, `R/index_catchability.R`, `R/maturity.R`, `R/natural_mortality.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. Module types with forms keep a table of them: each form's function and its default parameter rows. |
+| `R/selectivity.R`, `R/index_catchability.R`, `R/maturity.R`, `R/natural_mortality.R`, `R/initial_numbers.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. Module types with forms keep a table of them: each form's function and its default parameter rows. |
 | `R/forms.R` | `fims_form()`, which makes each entry of a table of forms and checks its function. |
 | `R/age_to_length_conversion.R`, `R/compositions.R` | The age-to-length key and the expected compositions. These have no lookup table. |
 | `R/modules.R` | `call_module()` and `evaluate_by_year()`, which call a module by its `module_type`. |

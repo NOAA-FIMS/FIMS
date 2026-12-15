@@ -105,8 +105,9 @@ By just passing the data to `setup_default_parameters()`, the default values for
 - "BevertonHolt" for the recruitment module
 - "Dnorm" distribution for recruitment deviations (log_devs)
 - "EWAA" for the Growth module,
-- "Logistic" for Maturity module, and
-- "AgeSpecific" for the NaturalMortality module.
+- "Logistic" for the Maturity module,
+- "AgeSpecific" for the NaturalMortality module, and
+- "Free" for the InitialNumbers module.
 
 ```{r parameters, max.height='100px', attr.output='.numberLines'}
 # Set up default parameters based on data
@@ -217,7 +218,7 @@ parameters_4_model <- default_parameters |>
     ),
     by = c("module_name", "label")
   ) |>
-  # Update log_init_naa values in the Population module
+  # Update log_init_naa values in the InitialNumbers module
   dplyr::rows_update(
     tibble::tibble(
       label = "log_init_naa",
@@ -231,7 +232,7 @@ parameters_4_model <- default_parameters |>
   )
 ```
 
-If you are unsure of starting values to use for the initial numbers-at-age parameters you can use our internal helper function to calculate them based on natural mortality and unfished recruitment.
+The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form estimates `log_init_naa`, 1 value per age. If you are unsure of starting values to use for the initial numbers-at-age parameters you can use our internal helper function to calculate them based on natural mortality and unfished recruitment.
 ```{r initial-numbers-at-age}
 FIMS:::setup_default_log_init_naa(
   n_ages = n_ages,
