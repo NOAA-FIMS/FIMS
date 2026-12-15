@@ -4,43 +4,28 @@
 \alias{setup_default_Population}
 \title{Set up default population parameters}
 \usage{
-setup_default_Population(
-  data,
-  log_init_naa = NA_real_,
-  proportion_female = 0.5
-)
+setup_default_Population(data, proportion_female = 0.5)
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
-
-\item{log_init_naa}{A numeric value or vector (length equal to the number of
-ages) specifying the log initial numbers at age. Default is \code{NA_real_}, in
-which case \code{\link[=setup_default_parameters]{setup_default_parameters()}} fills it with the unfished
-equilibrium implied by unfished recruitment \eqn{R_0} and natural mortality
-\eqn{M}:
-\deqn{N_a = R_0 \exp\left(-\sum_{j < a} M_j\right)}
-for ages below the plus group, and for the plus group \eqn{A}, which
-accumulates survivors each year,
-\deqn{N_A = \frac{R_0 \exp\left(-\sum_{j < A} M_j\right)}{1 - \exp(-M_A)}.}}
 
 \item{proportion_female}{A numeric value or vector (length equal to the
 number of ages) between 0 and 1 specifying the proportion of each age that
 is female, which scales spawning biomass. Default is \code{0.5}.}
 }
 \value{
-A tibble of default population configurations, including initial numbers at
-age and proportion of females. See \code{\link{setup_default_parameters}}
-for full column descriptions.
+A tibble of default population configurations, the proportion of females.
+See \code{\link{setup_default_parameters}} for full column descriptions.
 }
 \description{
 This function sets up default parameters for a population module.
 }
 \details{
-The function creates a tibble of default population configurations, including
-log initial numbers at age and proportion of females. The function performs
-input checks to ensure that the provided arguments are valid. Natural
-mortality is a module of its own (see \code{\link[=setup_default_NaturalMortality]{setup_default_NaturalMortality()}}).
+The function creates a tibble of the default proportion of females, and
+checks that it is valid. Natural mortality and the initial numbers at age
+are modules of their own (see \code{\link[=setup_default_NaturalMortality]{setup_default_NaturalMortality()}} and
+\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
 }
 \examples{
 \dontrun{

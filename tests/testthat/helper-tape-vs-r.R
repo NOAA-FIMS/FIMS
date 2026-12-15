@@ -91,7 +91,7 @@ compare_tape_with_plain_r <- function(parameters, data, n_points = 20,
   plain_r <- model[["plain_r"]]
   start <- model[["obj"]][["env"]][["par"]]
   # RTMB repeats a parameter's name for each of its values, so each value is
-  # named by its position too, e.g., "Population.log_init_naa[3]".
+  # named by its position too, such as "InitialNumbers.log_init_naa[3]".
   value_names <- paste0(
     names(start), "[",
     stats::ave(seq_along(start), names(start), FUN = seq_along), "]"

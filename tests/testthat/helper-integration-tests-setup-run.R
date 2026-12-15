@@ -181,7 +181,7 @@ prepare_test_data <- function() {
       ),
       by = c("module_name", "label")
     ) |>
-    # Update log_init_naa values in the Population module
+    # Update log_init_naa values in the InitialNumbers module
     dplyr::rows_update(
       tibble::tibble(
         label = "log_init_naa",

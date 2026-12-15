@@ -73,7 +73,9 @@ uniform_partition <- function(parameters, axis = "sex",
     FIMS:::add_process_columns() |>
     add_partition(!!axis := levels) |>
     add_recruitment_split(!!axis := shares) |>
-    split_population_rows("log_init_naa", axis, \(value, level) value + log(0.5)) |>
+    split_population_rows("log_init_naa", axis, \(value, level) {
+      value + log(0.5)
+    }, module_name = "InitialNumbers") |>
     dplyr::mutate(map_group = dplyr::if_else(
       label %in% "log_init_naa", as.integer(age), map_group
     )) |>

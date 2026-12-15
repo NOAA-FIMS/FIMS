@@ -42,7 +42,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
         "proportion_female", "log_M", "inflection_point"
       ),
       module_name = c(
-        "Growth", "Recruitment", "Recruitment", "Population", "Population",
+        "Growth", "Recruitment", "Recruitment", "InitialNumbers", "Population",
         "NaturalMortality", "Selectivity"
       )
     ),
@@ -74,6 +74,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     expected = FIMS:::natural_mortality_forms
   )
   expect_identical(
+    object = forms[["InitialNumbers"]],
+    expected = FIMS:::initial_numbers_forms
+  )
+  expect_identical(
     object = forms[["Recruitment"]],
     expected = FIMS:::recruitment_forms
   )
@@ -88,14 +92,16 @@ test_that("`check_module_declarations()` works with correct inputs", {
     FIMS:::module_names_owned_by("fleet"),
     FIMS:::module_names_owned_by("population")
   )
-  #' @description Test that each fleet has a selectivity and a catchability module, and the population a maturity, growth and recruitment module.
+  #' @description Test that each fleet has a selectivity and a catchability module, and the population a natural mortality, initial numbers, maturity, growth and recruitment module.
   expect_contains(
     object = FIMS:::module_names_owned_by("fleet"),
     expected = c("Selectivity", "Catchability")
   )
   expect_contains(
     object = FIMS:::module_names_owned_by("population"),
-    expected = c("Maturity", "Growth", "Recruitment")
+    expected = c(
+      "NaturalMortality", "InitialNumbers", "Maturity", "Growth", "Recruitment"
+    )
   )
   #' @description Test that Population and Fleet, whose rows are not modules, have no owner.
   expect_false(any(c("Population", "Fleet") %in% owned))

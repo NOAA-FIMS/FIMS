@@ -73,7 +73,7 @@ test_that("1. estimation test with recruitment re on log_r", {
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Population",
+        module_name = "InitialNumbers",
         label = "log_init_naa",
         age = seq_along(om_output[["N.age"]][1, ]),
         value = log(om_output[["N.age"]][1, ])
@@ -147,7 +147,7 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Population",
+        module_name = "InitialNumbers",
         label = "log_init_naa",
         age = seq_along(om_output[["N.age"]][1, ]),
         value = log(om_output[["N.age"]][1, ])

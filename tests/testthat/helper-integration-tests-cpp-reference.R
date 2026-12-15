@@ -3,14 +3,14 @@
 # (tests/testthat/fixtures/integration_cpp_reference.RDS, made by
 # data-raw/integration_cpp_reference.R).
 
-#' The C++ reference with q and M as module types
+#' The C++ reference with q, M and the initial numbers as module types
 #'
-#' C++ FIMS gives q as the Fleet parameter log_q and M as the Population
-#' parameter log_M. Here q is the Linear form of each fleet's Catchability
-#' module and M the AgeSpecific form of the NaturalMortality module, with the
-#' same rows and values. So each Fleet log_q and Population log_M row and
-#' value of the fixture moves to its module. The fixture itself keeps what
-#' C++ FIMS was given.
+#' C++ FIMS gives q as the Fleet parameter log_q, and M and the initial
+#' numbers as the Population parameters log_M and log_init_naa. Here q is the
+#' Linear form of each fleet's Catchability module, M the AgeSpecific form of
+#' the NaturalMortality module and the initial numbers the Free form of the
+#' InitialNumbers module, with the same rows and values. The fixture itself
+#' keeps what C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
@@ -23,6 +23,10 @@ with_module_types <- function(cpp_reference) {
       list(
         from = "Population", label = "log_M", to = "NaturalMortality",
         form = "AgeSpecific"
+      ),
+      list(
+        from = "Population", label = "log_init_naa", to = "InitialNumbers",
+        form = "Free"
       )
     )
     for (move in moves) {

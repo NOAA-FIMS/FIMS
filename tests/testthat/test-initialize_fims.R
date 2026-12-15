@@ -1693,7 +1693,7 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   init_naa_walk <- setup_default_parameters(data_10_years) |>
     add_process(
       log_init_naa ~ rw(1 | age),
-      module_name = "Population",
+      module_name = "InitialNumbers",
       sd = list(value = 0.3, estimation_type = "constant")
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
@@ -2180,5 +2180,46 @@ test_that("`initialize_fims()` errors for a Population log_M row, or a process o
       to_population() |>
       initialize_fims(data),
     regexp = "setup_default_NaturalMortality"
+  )
+})
+
+test_that("`initialize_fims()` errors for a Population log_init_naa row, or a process or prior on one", {
+  #' @description Test that `initialize_fims()` stops for a log_init_naa row of the Population module and names setup_default_InitialNumbers().
+  expect_error(
+    object = default_parameters |>
+      dplyr::mutate(module_name = dplyr::if_else(
+        label == "log_init_naa", "Population", module_name
+      )) |>
+      initialize_fims(data),
+    regexp = "setup_default_InitialNumbers"
+  )
+  # The log_init_naa rows stay InitialNumbers rows. Only the rows of the
+  # process or prior on log_init_naa are given to the Population module.
+  to_population <- function(parameters) {
+    dplyr::mutate(parameters, module_name = dplyr::if_else(
+      target_label %in% "log_init_naa", "Population", module_name
+    ))
+  }
+  #' @description Test that `initialize_fims()` stops for a process on log_init_naa with module_name Population and names setup_default_InitialNumbers().
+  expect_error(
+    object = default_parameters |>
+      add_process(
+        log_init_naa ~ 1 + ar1(1 | age),
+        module_name = "InitialNumbers"
+      ) |>
+      to_population() |>
+      initialize_fims(data),
+    regexp = "setup_default_InitialNumbers"
+  )
+  #' @description Test that `initialize_fims()` stops for a prior on log_init_naa with module_name Population and names setup_default_InitialNumbers().
+  expect_error(
+    object = default_parameters |>
+      add_priors(
+        log_init_naa ~ normal(mean = 10, sd = 1),
+        module_name = "InitialNumbers"
+      ) |>
+      to_population() |>
+      initialize_fims(data),
+    regexp = "setup_default_InitialNumbers"
   )
 })

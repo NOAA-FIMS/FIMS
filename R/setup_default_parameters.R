@@ -19,8 +19,8 @@
 #' @details
 #' The function builds module-specific defaults by calling helper
 #' functions for data, catchability, fleet, selectivity, recruitment,
-#' maturity, growth, natural mortality, and population components, then
-#' combines those defaults into one tibble.
+#' maturity, growth, natural mortality, initial numbers, and population
+#' components, then combines those defaults into one tibble.
 #' You can modify the returned tibble before fitting a model (for example,
 #' updating maturity and selectivity parameter values).
 #'
@@ -28,10 +28,9 @@
 #' data default to `"EWAA"`. Models without empirical weight-at-age data but with
 #' length-composition data default to `"VonBertalanffySchnute"`.
 #'
-#' To create the default initial numbers at age, this function uses the defaults
-#' from `setup_default_NaturalMortality()` and `setup_default_Recruitment()`,
-#' which are passed to `setup_default_init_naa()` to calculate initial numbers
-#' at age.
+#' The default initial numbers at age, from
+#' [setup_default_InitialNumbers()], are the unfished numbers at age of the
+#' default unfished recruitment and first-year natural mortality.
 #'
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data.
@@ -152,50 +151,12 @@ setup_default_parameters <- function(data) {
   # Create natural mortality parameters
   natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
-  # Suppress the known informational alert about log_init_naa being NA here,
-  # because this function computes and sets log_init_naa immediately below.
-  population_defaults <- withCallingHandlers(
-    setup_default_Population(data = data),
-    message = function(message_condition) {
-      message_text <- conditionMessage(message_condition)
-      is_log_init_naa_message <-
-        grepl("log_init_naa", message_text, fixed = TRUE) &&
-          grepl("Please set the initial numbers at age", message_text, fixed = TRUE)
-
-      if (is_log_init_naa_message) {
-        invokeRestart("muffleMessage")
-      }
-    }
-  )
-
-  # Calculate initial numbers at age based on log_rzero and M_value
-  # Set natural mortality rate
-  log_M <- natural_mortality_defaults |>
-    dplyr::filter(
-      .data[["label"]] == "log_M",
-      .data[["timing"]] == get_start_year(data)
-    ) |>
-    dplyr::pull(.data[["value"]])
-
-  log_rzero <- recruitment_defaults |>
-    dplyr::filter(.data[["label"]] == "log_rzero") |>
-    dplyr::pull(.data[["value"]])
-  log_init_naa <- setup_default_log_init_naa(
-    n_ages = get_n_ages(data),
-    log_rzero = log_rzero,
-    log_M = log_M
-  )
+  # Create initial numbers at age, the unfished numbers at age of the
+  # default R0 and first-year M
+  initial_numbers_defaults <- setup_default_InitialNumbers(data = data)
 
   # Create population parameters
-  population_defaults <- population_defaults |>
-    dplyr::rows_update(
-      tibble::tibble(
-        label = "log_init_naa",
-        age = get_ages(data),
-        value = log_init_naa
-      ),
-      by = c("label", "age")
-    )
+  population_defaults <- setup_default_Population(data = data)
 
   # Compile defaults
   default_parameters <- dplyr::bind_rows(
@@ -205,6 +166,7 @@ setup_default_parameters <- function(data) {
     maturity_defaults,
     growth_defaults,
     natural_mortality_defaults,
+    initial_numbers_defaults,
     population_defaults
   )
 }
@@ -212,8 +174,9 @@ setup_default_parameters <- function(data) {
 #' Set up default initial numbers-at-age on the log scale
 #'
 #' @description
-#' Helper used by [setup_default_parameters()] to compute `log_init_naa` from
-#' recruitment defaults and a natural mortality value.
+#' Helper used by the `"Free"` form of initial numbers
+#' (`initial_numbers_forms` in R/initial_numbers.R) to compute `log_init_naa`
+#' from unfished recruitment and natural mortality.
 #' @param n_ages An integer specifying the number of ages in the population. Can be obtained from [get_n_ages()].
 #' @param log_rzero A scalar natural-log unfished recruitment value. Can be obtained from the recruitment defaults tibble.
 #' @param log_M A scalar natural-log mortality value or a vector of natural-log mortality values of length `n_ages`.
@@ -466,27 +429,17 @@ setup_default_Growth <- function(
 #' @description
 #' This function sets up default parameters for a population module.
 #' @details
-#' The function creates a tibble of default population configurations, including
-#' log initial numbers at age and proportion of females. The function performs
-#' input checks to ensure that the provided arguments are valid. Natural
-#' mortality is a module of its own (see [setup_default_NaturalMortality()]).
-#' @param log_init_naa A numeric value or vector (length equal to the number of
-#' ages) specifying the log initial numbers at age. Default is `NA_real_`, in
-#' which case [setup_default_parameters()] fills it with the unfished
-#' equilibrium implied by unfished recruitment \eqn{R_0} and natural mortality
-#' \eqn{M}:
-#' \deqn{N_a = R_0 \exp\left(-\sum_{j < a} M_j\right)}
-#' for ages below the plus group, and for the plus group \eqn{A}, which
-#' accumulates survivors each year,
-#' \deqn{N_A = \frac{R_0 \exp\left(-\sum_{j < A} M_j\right)}{1 - \exp(-M_A)}.}
+#' The function creates a tibble of the default proportion of females, and
+#' checks that it is valid. Natural mortality and the initial numbers at age
+#' are modules of their own (see [setup_default_NaturalMortality()] and
+#' [setup_default_InitialNumbers()]).
 #' @param proportion_female A numeric value or vector (length equal to the
 #' number of ages) between 0 and 1 specifying the proportion of each age that
 #' is female, which scales spawning biomass. Default is `0.5`.
 #' @inheritParams setup_default_parameters
 #' @return
-#' A tibble of default population configurations, including initial numbers at
-#' age and proportion of females. See \code{\link{setup_default_parameters}}
-#' for full column descriptions.
+#' A tibble of default population configurations, the proportion of females.
+#' See \code{\link{setup_default_parameters}} for full column descriptions.
 #' @export
 #' @seealso
 #' * [setup_default_parameters()]
@@ -497,7 +450,6 @@ setup_default_Growth <- function(
 #' }
 setup_default_Population <- function(
   data,
-  log_init_naa = NA_real_,
   proportion_female = 0.5
 ) {
   # Input checks
@@ -506,14 +458,6 @@ setup_default_Population <- function(
   # Extract necessary values from data
   n_ages <- get_n_ages(data)
   ages <- get_ages(data)
-
-  # Check log_init_naa is a scalar or a full age vector.
-  assert_numeric_length(
-    x = log_init_naa,
-    x_name = "log_init_naa",
-    valid_lengths = c(1, n_ages),
-    requirement = "a single numeric value or a vector of length equal to the number of ages"
-  )
 
   # Check proportion_female is a scalar or a full age vector between 0 and 1.
   assert_numeric_length(
@@ -534,32 +478,16 @@ setup_default_Population <- function(
     ))
   }
 
-  # If log_init_naa is NA, print a message to the user and advise them to set it
-  # using dplyr::rows_update() or dplyr::mutate() before running the model
-  if (any(is.na(log_init_naa))) {
-    cli::cli_alert_info(
-      "The {.var log_init_naa} parameter is set to {.val NA}.\nPlease set the initial numbers at age using {.code dplyr::rows_update()} or {.code dplyr::mutate()} before running the model."
-    )
-  }
-
   # Create a list of default parameters
   default <- setup_default_parameters_template(
-    n_parameters = n_ages
+    n_parameters = length(proportion_female)
   ) |>
     # Add the label, value, and estimation type
     dplyr::mutate(
-      label = "log_init_naa",
-      age = ages,
-      value = .env$log_init_naa,
-      estimation_type = "fixed_effects"
-    ) |>
-    dplyr::add_row(
       label = "proportion_female",
-      age = if (length(proportion_female) == 1) NA else ages,
+      age = if (length(proportion_female) == 1) NA_real_ else ages,
       value = .env$proportion_female,
-      estimation_type = "constant"
-    ) |>
-    dplyr::mutate(
+      estimation_type = "constant",
       module_name = "Population"
     )
 }
@@ -875,6 +803,51 @@ setup_default_NaturalMortality <- function(
     dplyr::mutate(module_name = "NaturalMortality")
 }
 
+#' Set up default initial numbers at age
+#'
+#' @description
+#' This function sets up default parameters for the initial numbers module
+#' of the population: the numbers at age in the first model year, including
+#' that year's recruits. The form is:
+#' * `"Free"`: `log_init_naa` has 1 estimated value per age. The values are
+#'   the unfished equilibrium of the default unfished recruitment \eqn{R_0}
+#'   ([setup_default_Recruitment()]) and natural mortality \eqn{M} in the
+#'   first year ([setup_default_NaturalMortality()]):
+#'   \deqn{N_a = R_0 \exp\left(-\sum_{j < a} M_j\right)}
+#'   for ages below the plus group, and for the plus group \eqn{A}, which
+#'   accumulates survivors each year,
+#'   \deqn{N_A = \frac{R_0 \exp\left(-\sum_{j < A} M_j\right)}{1 -
+#'   \exp(-M_A)}.}
+#'
+#' @param module_type A string specifying the form of the initial numbers.
+#'   Allowable forms include `r toString(names(initial_numbers_forms))` and
+#'   the default is `r formals(setup_default_InitialNumbers)[["module_type"]]`.
+#' @inherit setup_default_parameters
+#' @return A tibble containing the default initial numbers parameters. See
+#'   \code{\link{setup_default_parameters}} for full column descriptions.
+#' @export
+#' @seealso
+#' * [setup_default_parameters()]
+#' @keywords setup_default_parameters
+#' @examples
+#' \dontrun{
+#' default_initial_numbers_parameters <- setup_default_InitialNumbers(
+#'   data = FIMSFrame(data_big)
+#' )
+#' }
+setup_default_InitialNumbers <- function(
+  data,
+  module_type = "Free"
+) {
+  # Input checks
+  is.FIMSFrame(data)
+  # The forms and their default rows are in initial_numbers_forms in
+  # R/initial_numbers.R.
+  module_type <- rlang::arg_match(module_type, names(initial_numbers_forms))
+  form_rows(initial_numbers_forms, module_type, data) |>
+    dplyr::mutate(module_name = "InitialNumbers")
+}
+
 #' Set up default maturity parameters
 #'
 #' @description
@@ -1075,7 +1048,7 @@ setup_default_Recruitment <- function(
 
   stock_recruit_default <- form_rows(recruitment_forms, module_type, data)
   # 1 log deviation for each year after the first. The first year's numbers
-  # at age, including its recruits, are log_init_naa.
+  # at age, including its recruits, come from the InitialNumbers form.
   log_devs <- setup_default_parameters_template(
     n_parameters = get_n_years(data) - 1
   ) |>

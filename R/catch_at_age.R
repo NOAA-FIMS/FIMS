@@ -184,9 +184,12 @@ population_dynamics <- function(module_parameters, model_data, population_data,
 
   for (year in seq_len(n_years + 1)) {
     if (year == 1) {
-      # First year: numbers at age are parameters. Unfished numbers are the
-      # equilibrium age structure from R0 and first-year M.
-      numbers_at_age[1, ] <- exp(module_parameters[["Population"]][["log_init_naa"]])
+      # First year: numbers at age from the InitialNumbers form. Unfished
+      # numbers are the equilibrium age structure from R0 and first-year M.
+      numbers_at_age[1, ] <- initial_numbers_at_age(
+        module_types[["initial_numbers"]],
+        module_parameters[["InitialNumbers"]], model_data[["ages"]]
+      )
       unfished_numbers_at_age[1, ] <- rzero *
         numbers_per_recruit(mortality_M[1, ])
     } else {

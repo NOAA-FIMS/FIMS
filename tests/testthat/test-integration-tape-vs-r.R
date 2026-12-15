@@ -155,7 +155,7 @@ test_that("each add_process() structure's tape matches plain R", {
     ),
     rw_by_age = list(
       formula = log_init_naa ~ rw(1 | age),
-      module_name = "Population", fleet = NA_character_
+      module_name = "InitialNumbers", fleet = NA_character_
     )
   )
   structures <- character(0)

@@ -179,18 +179,8 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
   growth_defaults <- setup_default_Growth()
   natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
-  log_M <- log(0.2)
-  log_rzero <- recruitment_defaults |>
-    dplyr::filter(.data[["label"]] == "log_rzero") |>
-    dplyr::pull(.data[["value"]])
-  population_defaults <- setup_default_Population(
-    data = data,
-    log_init_naa = FIMS:::setup_default_log_init_naa(
-      n_ages = get_n_ages(data),
-      log_rzero = log_rzero,
-      log_M = log_M
-    )
-  )
+  initial_numbers_defaults <- setup_default_InitialNumbers(data = data)
+  population_defaults <- setup_default_Population(data = data)
 
   modular_result <- dplyr::bind_rows(
     fleet1_selectivity_defaults,
@@ -203,6 +193,7 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
     maturity_defaults,
     growth_defaults,
     natural_mortality_defaults,
+    initial_numbers_defaults,
     population_defaults
   )
 
@@ -250,31 +241,8 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
   growth_defaults <- setup_default_Growth()
   natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
-  log_M <- log(0.2)
-  log_rzero <- recruitment_defaults |>
-    dplyr::filter(.data[["label"]] == "log_rzero") |>
-    dplyr::pull(.data[["value"]])
-  log_init_naa <- FIMS:::setup_default_log_init_naa(
-    n_ages = get_n_ages(data),
-    log_rzero = log_rzero,
-    log_M = log_M
-  )
-
-  population_defaults <- setup_default_Population(
-    data = data,
-    log_init_naa = log_init_naa
-  )
-
-  # Explicitly update log_init_naa values to mirror downstream modular workflows.
-  population_defaults <- population_defaults |>
-    dplyr::rows_update(
-      tibble::tibble(
-        label = "log_init_naa",
-        age = get_ages(data),
-        value = log_init_naa
-      ),
-      by = c("label", "age")
-    )
+  initial_numbers_defaults <- setup_default_InitialNumbers(data = data)
+  population_defaults <- setup_default_Population(data = data)
 
   modular_result <- dplyr::bind_rows(
     selectivity_defaults,
@@ -283,6 +251,7 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
     maturity_defaults,
     growth_defaults,
     natural_mortality_defaults,
+    initial_numbers_defaults,
     population_defaults
   )
 

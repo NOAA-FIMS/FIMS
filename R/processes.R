@@ -1015,9 +1015,12 @@ check_target_rows <- function(parameters, is_target, target, module_name,
                               fleet) {
   if (!any(is_target)) {
     where <- if (is.na(fleet)) module_name else c(module_name, fleet)
-    # log_q and log_M are parameters of their own module types, not of the
-    # fleet or the population.
-    own_module <- c(log_q = "Catchability", log_M = "NaturalMortality")[target]
+    # log_q, log_M and log_init_naa are parameters of their own module types,
+    # not of the fleet or the population.
+    own_module <- c(
+      log_q = "Catchability", log_M = "NaturalMortality",
+      log_init_naa = "InitialNumbers"
+    )[target]
     if (module_name %in% c("Fleet", "Population") && !is.na(own_module)) {
       cli::cli_abort(c(
         "x" = "There are no {.val {target}} rows for {.val {where}}.",

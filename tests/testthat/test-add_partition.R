@@ -297,7 +297,7 @@ test_that("add_process() shares a process by age across levels", {
   ))
   shared <- add_process(
     init_naa_by_sex, log_init_naa ~ 1 + ar1(1 | age),
-    module_name = "Population"
+    module_name = "InitialNumbers"
   )
   deviation_rows <- dplyr::filter(shared, label == "deviation")
   #' @description Test that ar1(1 | age) on a parameter by sex writes 1 AR1 deviation per age, with NA on sex, so both sexes share it.
@@ -311,7 +311,7 @@ test_that("add_process() shares a process by age across levels", {
   )
   input <- initialize_fims(shared, data_two_sex)
   values <- input[["parameters"]]
-  name <- "Population.log_init_naa"
+  name <- "InitialNumbers.log_init_naa"
   deviations <- seq(-0.5, 0.5, length.out = n_ages)
   values[[paste0(name, "_deviation")]][] <- deviations
   values[[paste0(name, "_expected_mean")]][] <- rep(c(2, 4), each = n_ages)
@@ -393,7 +393,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(
       dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "log_init_naa", NA_integer_, map_group)),
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "random walk across levels"
   )
@@ -402,7 +402,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(
       dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "log_init_naa", NA_integer_, map_group)),
       log_init_naa ~ 1 + ar1(1 | sex:age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "cannot\\s+group\\s+by"
   )

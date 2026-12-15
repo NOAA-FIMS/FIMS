@@ -12,8 +12,9 @@
 # Values from the C++ build of FIMS, made by
 # data-raw/integration_cpp_reference.R. Each configuration keeps the parameter
 # tibble C++ FIMS was given, so both models start from the same input, with
-# the Fleet log_q rows as Catchability rows and the Population log_M rows as
-# NaturalMortality rows (with_module_types()).
+# the Fleet log_q rows as Catchability rows and the Population log_M and
+# log_init_naa rows as NaturalMortality and InitialNumbers rows
+# (with_module_types()).
 cpp_reference <- readRDS(
   testthat::test_path("fixtures", "integration_cpp_reference.RDS")
 ) |>

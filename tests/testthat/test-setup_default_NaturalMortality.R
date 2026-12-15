@@ -47,13 +47,15 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
       estimation_type = "constant"
     )
   )
-  #' @description Test that setup_default_parameters() writes the NaturalMortality rows just before the Population rows, and no Population log_M rows.
+  #' @description Test that setup_default_parameters() writes the NaturalMortality rows just before the InitialNumbers and Population rows, and no Population log_M rows.
   expect_equal(
     object = setup_default_parameters(data_4_model) |>
-      dplyr::filter(module_name %in% c("NaturalMortality", "Population")) |>
+      dplyr::filter(
+        module_name %in% c("NaturalMortality", "InitialNumbers", "Population")
+      ) |>
       dplyr::distinct(module_name, label),
     expected = tibble::tibble(
-      module_name = c("NaturalMortality", "Population", "Population"),
+      module_name = c("NaturalMortality", "InitialNumbers", "Population"),
       label = c("log_M", "log_init_naa", "proportion_female")
     )
   )

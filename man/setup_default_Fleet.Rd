@@ -38,8 +38,8 @@ full F until more specific rows set 0 or a fraction.
 \details{
 The function builds module-specific defaults by calling helper
 functions for data, catchability, fleet, selectivity, recruitment,
-maturity, growth, natural mortality, and population components, then
-combines those defaults into one tibble.
+maturity, growth, natural mortality, initial numbers, and population
+components, then combines those defaults into one tibble.
 You can modify the returned tibble before fitting a model (for example,
 updating maturity and selectivity parameter values).
 
@@ -47,10 +47,9 @@ Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
 
-To create the default initial numbers at age, this function uses the defaults
-from \code{setup_default_NaturalMortality()} and \code{setup_default_Recruitment()},
-which are passed to \code{setup_default_init_naa()} to calculate initial numbers
-at age.
+The default initial numbers at age, from
+\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}, are the unfished numbers at age of the
+default unfished recruitment and first-year natural mortality.
 }
 \examples{
 \dontrun{

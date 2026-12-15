@@ -15,26 +15,21 @@ data <- FIMS::FIMSFrame(data_big)
 test_that("`setup_default_Population()` works with correct inputs", {
   result <- setup_default_Population(data = data)
 
-  #' @description Test that output is a tibble with the initial numbers and the proportion female, and no natural mortality.
+  #' @description Test that output is a tibble with 1 proportion female row, and no natural mortality or initial numbers.
   expect_s3_class(result, "tbl_df")
-  expect_equal(unique(result[["label"]]), c("log_init_naa", "proportion_female"))
-
-  #' @description Test that row count is 1 per age plus 1 proportion female.
-  expect_equal(nrow(result), get_n_ages(data) + 1)
+  expect_equal(
+    object = result[c("module_name", "label", "age", "value")],
+    expected = tibble::tibble(
+      module_name = "Population", label = "proportion_female",
+      age = NA_real_, value = 0.5
+    )
+  )
 
   clear()
 })
 
 ## Edge handling ----
 test_that("`setup_default_Population()` works with edge cases", {
-  result <- setup_default_Population(
-    data = data,
-    log_init_naa = rep(log(1000), get_n_ages(data))
-  )
-
-  #' @description Test that vectorized log_init_naa is accepted.
-  expect_s3_class(result, "tbl_df")
-
   proportion_female_at_age <- seq(0.4, 0.6, length.out = get_n_ages(data))
   proportion_female_rows <- setup_default_Population(
     data = data,

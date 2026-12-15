@@ -186,6 +186,7 @@ module_declarations <- function() {
     Selectivity = selectivity_declaration,
     Catchability = catchability_declaration,
     NaturalMortality = natural_mortality_declaration,
+    InitialNumbers = initial_numbers_declaration,
     Maturity = maturity_declaration,
     Growth = growth_declaration,
     Recruitment = recruitment_declaration

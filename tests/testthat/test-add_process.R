@@ -13,7 +13,7 @@
 # A per-age target with no years.
 parameters_with_init_naa <- small_parameters |>
   dplyr::bind_rows(tibble::tibble(
-    module_name = "Population",
+    module_name = "InitialNumbers",
     label = "log_init_naa",
     age = 1:4,
     value = 10,
@@ -178,7 +178,7 @@ test_that("`add_process()` writes the rows of a process by age", {
   random_walk_rows <- parameters_with_init_naa |>
     add_process(
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ) |>
     dplyr::filter(label == "log_init_naa")
   #' @description Test that `add_process()` makes the first age of a random walk by age a fixed effect and the other ages random effects.
@@ -203,7 +203,7 @@ test_that("`add_process()` writes the rows of a process by age", {
   anchored_rows <- init_naa_with_constants |>
     add_process(
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ) |>
     dplyr::filter(label == "log_init_naa")
   #' @description Test that `add_process()` keeps constant ages constant in a random walk by age and makes the first estimated age the fixed effect.
@@ -214,7 +214,7 @@ test_that("`add_process()` writes the rows of a process by age", {
   ar1_with_constants <- init_naa_with_constants |>
     add_process(
       log_init_naa ~ 1 + ar1(1 | age),
-      module_name = "Population",
+      module_name = "InitialNumbers",
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
   #' @description Test that `add_process()` starts the expected_mean of an AR1 process by age from the mean of the estimated ages only.
@@ -229,7 +229,7 @@ test_that("`add_process()` writes the rows of a process by age", {
   parameters <- parameters_with_init_naa |>
     add_process(
       log_init_naa ~ cut(age, c(-Inf, 2, Inf)) + ar1(1 | age),
-      module_name = "Population",
+      module_name = "InitialNumbers",
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
   expected_mean_rows <- dplyr::filter(parameters, label == "expected_mean")
@@ -255,7 +255,7 @@ test_that("`add_process()` returns correct outputs for edge cases", {
   log_init_naa_rows <- parameters_with_init_naa |>
     add_process(
       log_init_naa ~ cut(age, c(-Inf, 2, Inf)),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ) |>
     dplyr::filter(label == "log_init_naa")
   #' @description Test that `add_process()` with age blocks on a target with no years keeps 1 row per age.
@@ -512,7 +512,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
     object = add_process(
       parameters_with_init_naa,
       log_init_naa ~ 1 + (1 | year),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "not indexed by year"
   )
@@ -559,6 +559,15 @@ test_that("`add_process()` returns correct error messages when finding the targe
       module_name = "Population"
     ),
     regexp = "module_name\\s+=\\s+\"NaturalMortality\""
+  )
+  #' @description Test that `add_process()` on a Population log_init_naa says that log_init_naa uses `module_name = "InitialNumbers"`.
+  expect_error(
+    object = add_process(
+      parameters_with_init_naa,
+      log_init_naa ~ rw(1 | age),
+      module_name = "Population"
+    ),
+    regexp = "module_name\\s+=\\s+\"InitialNumbers\""
   )
 })
 
@@ -695,7 +704,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       init_naa_with_timing,
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
   )
@@ -704,7 +713,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       init_naa_with_timing,
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "set\\s+its\\s+`timing`\\s+to\\s+`NA`"
   )
@@ -713,7 +722,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     add_process(
       init_naa_with_timing,
       log_init_naa ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     error = conditionMessage
   )
@@ -775,7 +784,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       parameters_with_init_naa,
       log_init_naa ~ rw(1 | length),
-      module_name = "Population"
+      module_name = "InitialNumbers"
     ),
     regexp = "groups\\s+by"
   )

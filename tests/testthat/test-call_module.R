@@ -22,6 +22,7 @@ lookup_tables <- list(
   catchability_forms = FIMS:::catchability_forms,
   maturity_forms = FIMS:::maturity_forms,
   natural_mortality_forms = FIMS:::natural_mortality_forms,
+  initial_numbers_forms = FIMS:::initial_numbers_forms,
   recruitment_forms = FIMS:::recruitment_forms,
   recruitment_process_functions = FIMS:::recruitment_process_functions,
   growth_modules = FIMS:::growth_modules,

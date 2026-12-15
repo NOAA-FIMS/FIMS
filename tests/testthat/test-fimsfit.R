@@ -454,7 +454,7 @@ test_that("fit_fims() errors when optimization fails to converge", {
   initialized_poor_model <- setup_default_parameters(data = data_4_model) |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Population",
+        module_name = "InitialNumbers",
         label = c("log_init_naa"),
         age = 1,
         value = 1000

@@ -188,7 +188,8 @@ test_that("initial numbers at an age the model does not have stop the model", {
 test_that("a missing age among more than 20 ages is named", {
   # cli shortens a list of more than 20 values, which would hide age 22.
   init_30 <- tibble::tibble(
-    module_name = "Population", fleet = NA_character_, label = "log_init_naa",
+    module_name = "InitialNumbers", fleet = NA_character_,
+    label = "log_init_naa",
     timing = NA_real_, age = c(setdiff(1:30, 22), 40), value = 0
   )
   #' @description Test that the age check names the 1 missing age and the 1 extra age of a model with 30 ages.

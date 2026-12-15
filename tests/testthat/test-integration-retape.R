@@ -133,7 +133,7 @@ test_that("the default model's tape is valid away from the starting values", {
   expect_retape_matches(
     retape,
     nonzero_gradient = c(
-      "Population.log_init_naa", "Recruitment.log_rzero",
+      "InitialNumbers.log_init_naa", "Recruitment.log_rzero",
       "Fleet.fleet1.log_Fmort", "Catchability.survey1.log_q",
       "Selectivity.fleet1.inflection_point", "Selectivity.survey1.slope"
     ),
@@ -257,7 +257,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     ),
     rw_by_age = list(
       formula = log_init_naa ~ rw(1 | age),
-      module_name = "Population", fleet = NA_character_
+      module_name = "InitialNumbers", fleet = NA_character_
     )
   )
   structures <- character(0)
@@ -365,7 +365,9 @@ test_that("each growth option's tape is valid away from the start", {
     ewaa = list(
       parameters = default_parameters,
       data = data_4_model,
-      nonzero_gradient = c("Population.log_init_naa", "Fleet.fleet1.log_Fmort")
+      nonzero_gradient = c(
+        "InitialNumbers.log_init_naa", "Fleet.fleet1.log_Fmort"
+      )
     ),
     von_bertalanffy_schnute = list(
       parameters = von_bertalanffy_parameters,

@@ -27,7 +27,9 @@ three_area_base <- default_parameters |>
   FIMS:::add_process_columns() |>
   add_partition(area = c("north", "west", "east")) |>
   add_recruitment_split(area = c(north = 0.2, west = 0.5, east = 0.3)) |>
-  split_population_rows("log_init_naa", "area", \(value, level) value + log(1 / 3)) |>
+  split_population_rows("log_init_naa", "area", \(value, level) {
+    value + log(1 / 3)
+  }, module_name = "InitialNumbers") |>
   dplyr::mutate(map_group = dplyr::if_else(
     label %in% "log_init_naa", as.integer(age), map_group
   )) |>

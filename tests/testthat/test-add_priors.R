@@ -384,6 +384,15 @@ test_that("`add_priors()` returns correct error messages", {
     ),
     regexp = "module_name\\s+=\\s+\"NaturalMortality\""
   )
+  #' @description Test that `add_priors()` on a Population log_init_naa says that log_init_naa uses `module_name = "InitialNumbers"`.
+  expect_error(
+    object = add_priors(
+      small_parameters,
+      log_init_naa ~ normal(mean = 10, sd = 1),
+      module_name = "Population"
+    ),
+    regexp = "module_name\\s+=\\s+\"InitialNumbers\""
+  )
   #' @description Test that `add_priors()` errors for a prior sd of 0, which has no log.
   expect_error(
     object = add_priors(
