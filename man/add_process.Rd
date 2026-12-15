@@ -46,7 +46,8 @@ Rules:
 \item 1 call per target. A second call is an error.
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}. A random term groups by \code{year}, \code{age} or
-\code{age:year}.
+\code{age:year}. With a partition, it can also group by axis levels, such as
+\code{(1 | area)} or \code{(1 | sex:year)} (see Details).
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the process values
 vary around, and each estimated row is its own process value. With
@@ -122,10 +123,21 @@ level fish move from, and 1 deviation per from level and year. \code{from} and
 \code{to} are the levels of the transition's flows.
 \item \code{log_init_naa ~ 1 + ar1(1 | age)} on initial numbers by sex: 1 deviation
 per age shared by both sexes, so both have 1 shape by age.
+\item \code{log_q ~ 1 + (1 | area)} on a survey in 2 areas: 1 log_q per area, a
+shared mean plus an iid deviation for each area, the same in every year.
+\code{(1 | sex:area)} gives each category its own deviation.
 }
 
 A random term shared across levels is iid, or an AR1 process by year or
-by age alone. Random walks and AR1 processes by level are a later stage.
+by age alone. Levels have no order, so a random term by levels alone can
+only be iid. Random walks across levels, and AR1 processes by level and
+year, are not implemented.
+
+With 2 or 3 levels, the data say little about the sd of their
+deviations, and an estimated sd can go to 0. Hold it constant, for
+example with \code{sd = list(value = 0.3, estimation_type = "constant")}. The
+process then acts much like a prior on how far the levels differ: a
+smaller sd pulls them closer together.
 
 These breaks fit data with years 1 to 30, as in \code{data_big}. When the data
 use calendar years, \code{year} is a calendar year, e.g.,
@@ -185,6 +197,15 @@ parameters |>
     module_name = "Selectivity", fleet = "survey1",
     estimation_type = "fixed_effects",
     sd = list(value = 0.5, estimation_type = "constant")
+  )
+# A survey in 2 areas: each area's log_q is a shared mean plus an area
+# deviation. The constant sd sets how far the 2 are expected to differ on
+# the log scale. The survey index needs rows by area.
+parameters |>
+  add_partition(area = c("west", "east")) |>
+  add_process(log_q ~ 1 + (1 | area),
+    module_name = "Catchability", fleet = "survey1",
+    sd = list(value = 0.3, estimation_type = "constant")
   )
 }
 }
