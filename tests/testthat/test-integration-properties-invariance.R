@@ -37,9 +37,9 @@ default_outputs <- main_outputs(default_report, default_parameters)
 
 ## IO correctness ----
 test_that("the order of data rows and fleets does not change the model", {
-  # FIMSFrame() sorts the data by fleet, type, timing, age, and length. The
-  # fleets keep the order they first appear in, so survey1 rows first put
-  # survey1 first in the parameters and the report.
+  # FIMSFrame() sorts the data by fleet, type, timing, age, and length, and
+  # orders the fleets slot to match. So survey1 rows first do not put survey1
+  # first in the parameters or the report.
   reordered_data <- withr::with_seed(
     1918,
     dplyr::slice_sample(data_big, prop = 1)
@@ -49,8 +49,11 @@ test_that("the order of data rows and fleets does not change the model", {
   parameters <- setup_default_parameters(data = reordered_frame)
   report <- run_deterministic(parameters, reordered_frame)
 
-  #' @description Test that the setup puts survey1 first in the parameters.
-  expect_equal(fleet_position(parameters, "survey1"), 1)
+  #' @description Test that shuffled data rows with survey1 first keep the fleet order of the sorted data in the parameters.
+  expect_equal(
+    object = fleet_position(parameters, "survey1"),
+    expected = fleet_position(default_parameters, "survey1")
+  )
   #' @description Test that shuffled data rows with survey1 first give the same joint negative log-likelihood, numbers at age, spawning biomass, and expected values.
   expect_equal(
     object = main_outputs(report, parameters),
