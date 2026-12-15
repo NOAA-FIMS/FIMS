@@ -392,6 +392,8 @@ The generated data use the standard parameter workflow. Because the generated da
 
 By default, the reference ages are set from the minimum and maximum ages in the `FIMSFrame`. This example overrides the second reference age to 12 so that the modeled ages beyond age 12 show the fitted curve approaching its implied asymptote.
 
+With 2 years, recruitment has 1 estimated deviation, which cannot inform an estimated sd, so `initialize_fims()` would stop. The example holds the recruitment `log_sd` at its default value.
+
 ```{r parameters}
 # Identify the three estimable VonBertalanffySchnute curve parameters used for
 # comparisons, plots, and checks throughout the generated-data example.
@@ -411,6 +413,14 @@ parameters <- default_parameters |>
     FIMS::setup_default_Growth(
       data = demo$frame,
       module_type = "VonBertalanffySchnute"
+    )
+  ) |>
+  # 1 estimated recruitment deviation cannot inform an estimated sd.
+  dplyr::mutate(
+    estimation_type = dplyr::if_else(
+      module_name == "Recruitment" & label == "log_sd",
+      "constant",
+      estimation_type
     )
   )
 ```
