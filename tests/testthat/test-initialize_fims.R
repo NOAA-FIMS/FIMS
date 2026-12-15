@@ -1273,6 +1273,34 @@ test_that("`initialize_fims()` errors for more than 1 catch row a year with no p
   )
 })
 
+test_that("`initialize_fims()` errors for more than 1 index row a year with no partition", {
+  # survey1 has 2 index rows in year 3 that differ only in a comment, so
+  # FIMSFrame() reads them as separate observations.
+  with_comment <- dplyr::mutate(data_big, comment = NA_character_)
+  second_survey <- with_comment |>
+    dplyr::filter(type == "index", fleet == "survey1", timing == 3) |>
+    dplyr::mutate(comment = "second survey")
+  frame <- FIMSFrame(dplyr::bind_rows(with_comment, second_survey))
+  parameters <- setup_default_parameters(frame)
+  repeated_index <- paste0(
+    "Fleet\\s+\"survey1\"\\s+has\\s+more\\s+than\\s+1\\s+index\\s+row\\s+in\\s+",
+    "year\\s+3\\.(.|\n)*differ\\s+in\\s+\"comment\""
+  )
+  #' @description Test that the catch-at-age model stops for 2 index rows of a fleet in 1 year that differ in a data column, and names the fleet, the year and the column.
+  expect_error(
+    object = initialize_fims(parameters, frame),
+    regexp = repeated_index
+  )
+  #' @description Test that the schedule core with no axes stops for 2 index rows of a fleet in 1 year, as the catch-at-age model does.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      suppressWarnings(initialize_fims(parameters, frame))
+    ),
+    regexp = repeated_index
+  )
+})
+
 test_that("`initialize_fims()` errors for a fleet with no log_Fmort rows", {
   no_survey_f <- dplyr::filter(
     default_parameters,

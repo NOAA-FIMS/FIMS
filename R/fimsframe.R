@@ -1713,26 +1713,37 @@ validate_catch_and_index_units <- function(data) {
   invisible(TRUE)
 }
 
-# model_catch() and model_index() return every row for a fleet, so a repeated
-# timing gives a fleet more observations than model years.
+# A repeated row gives a fleet more observations than the model predicts.
+# Rows that differ in a column FIMS does not read, such as catch by area for a
+# partition, are separate observations. So rows count as repeated when they
+# match in type, fleet, timing and every column FIMS does not read.
 validate_catch_and_index_duplicates <- function(data) {
+  key_columns <- c(
+    "type", "fleet", "timing", setdiff(names(data), data_columns)
+  )
   duplicated_rows <- data |>
     dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
-    dplyr::count(.data[["type"]], .data[["fleet"]], .data[["timing"]]) |>
-    dplyr::filter(.data[["n"]] > 1)
+    dplyr::count(
+      dplyr::across(dplyr::all_of(key_columns)),
+      name = "number_of_rows"
+    ) |>
+    dplyr::filter(.data[["number_of_rows"]] > 1)
   if (NROW(duplicated_rows) > 0) {
-    duplicated_labels <- paste(
-      duplicated_rows[["type"]],
-      duplicated_rows[["fleet"]],
-      duplicated_rows[["timing"]]
+    # Each label also has the levels of the other columns, such as "west".
+    duplicated_labels <- duplicated_rows |>
+      dplyr::select(dplyr::all_of(key_columns)) |>
+      purrr::pmap_chr(\(...) paste(stats::na.omit(c(...)), collapse = " "))
+    count_call <- paste0(
+      "dplyr::filter(dplyr::count(data, ", paste(key_columns, collapse = ", "),
+      "), type %in% c('catch', 'index'), n > 1)"
     )
     cli::cli_abort(c(
       "x" = "The following {.var type}, {.var fleet}, and {.var timing}
       combinations have more than 1 row: {.val {duplicated_labels}}.",
       "i" = "Each fleet can have only 1 catch row and 1 index row for each
-      {.var timing}.",
-      "i" = "Use {.code dplyr::filter(dplyr::count(data, type, fleet, timing),
-      type %in% c('catch', 'index'), n > 1)} to find the rows."
+      {.var timing}. With a partition, it can also have 1 for each level of
+      an axis, such as an area.",
+      "i" = "Use {.code {count_call}} to find the rows."
     ))
   }
   invisible(TRUE)

@@ -358,6 +358,15 @@ test_that("`FIMSFrame()` accepts population length bins that cover the fleet len
 
 ## Edge handling ----
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
+  # Catch by area, as a partition with an area axis reads it.
+  data_catch_by_area <- dplyr::bind_rows(
+    dplyr::filter(data_big, type != "catch"),
+    dplyr::filter(data_big, type == "catch") |>
+      tidyr::crossing(area = c("west", "east"))
+  )
+  #' @description Test that `FIMSFrame()` accepts 2 catch rows for a fleet and timing that differ in a column FIMS does not read, such as area.
+  expect_no_error(FIMSFrame(data_catch_by_area))
+
   #' @description Test that `get_data()` retrieves the data slot as a data frame when passed a data frame rather than a FIMSFrame object.
   expect_s3_class(get_data(data_big), "data.frame")
 
@@ -549,6 +558,32 @@ test_that("`FIMSFrame()` returns correct error messages", {
         dplyr::mutate(observed = observed / 2)
     )),
     regexp = "than 1 row:\\s+\"index survey1 3\"\\s+and\\s+\"index survey1 4\"\\."
+  )
+
+  # Catch by area, as a partition with an area axis reads it.
+  catch_by_area <- dplyr::filter(data_big, type == "catch") |>
+    tidyr::crossing(area = c("west", "east"))
+  data_catch_by_area <- dplyr::bind_rows(
+    dplyr::filter(data_big, type != "catch"),
+    catch_by_area
+  )
+  #' @description Test that `FIMSFrame()` returns an error when a catch row is repeated for a fleet, timing, and area, and names the area.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_catch_by_area,
+      dplyr::filter(catch_by_area, area == "west", timing == 3)
+    )),
+    regexp = "than 1 row:\\s+\"catch fleet1 3 west\"\\."
+  )
+
+  #' @description Test that `FIMSFrame()` returns an error for 2 index rows of a fleet and timing that differ only in `age`, a column FIMS reads.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::filter(data_big, type == "index", timing == 3) |>
+        dplyr::mutate(age = 1)
+    )),
+    regexp = "than 1 row:\\s+\"index survey1 3\"\\."
   )
 
   #' @description Test that `FIMSFrame()` returns an error for a composition unit other than "number" or "proportion", rather than reading it as a proportion.

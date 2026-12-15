@@ -77,10 +77,10 @@ initialize_fims <- function(parameters, data) {
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
   )
-  # With axes, a year can have a total and catch rows by level, and
+  # With axes, a year can have a total and catch or index rows by level, and
   # check_data_axes() checked the rows by level when it read the partition.
   if (length(axes) == 0) {
-    check_catch_rows_by_year(data)
+    check_catch_and_index_rows_by_year(data)
   }
   check_parameters_not_by_year(parameters)
   check_parameter_years(parameters, years, axes)
@@ -210,8 +210,8 @@ check_catch_at_age_inputs <- function(parameters, data) {
   # copies them. With 1 catch row per fleet and year, the catch-at-age model
   # reads these rows as they are. check_fleet_parameter_sizes() stops when a
   # column gives a year more than 1 log_Fmort row, and
-  # check_catch_rows_by_year() stops when a year has more than 1 catch row,
-  # such as a total and 1 row by the column.
+  # check_catch_and_index_rows_by_year() stops when a year has more than 1
+  # catch row, such as a total and 1 row by the column.
   has_partition <- any(parameters[["module_name"]] %in% "Partition")
   is_log_fmort <- parameters[["label"]] %in% "log_Fmort" |
     add_process_columns(parameters)[["target_label"]] %in% "log_Fmort"
@@ -405,49 +405,56 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
   invisible(TRUE)
 }
 
-#' Stop when a fleet has more than 1 catch row in a year, with no partition
+#' Stop when a fleet has more than 1 catch or index row in a year, with no
+#' partition
 #'
-#' With no partition, the model predicts 1 catch per fleet and year. A 2nd
-#' row in a year, such as a total and a row by a data column FIMS does not
-#' read, would give the catch data more observations than expected values.
-#' The size check of the log_Fmort rows can miss it. In a year with a total
-#' and 1 row by a column, setup_default_parameters() writes only the
-#' log_Fmort row by the column. With axes, a year can have a total and rows
-#' by level.
+#' With no partition, the model predicts 1 catch and 1 index per fleet and
+#' year. A 2nd row in a year, such as a total and a row by a data column FIMS
+#' does not read, would give the data more observations than expected values.
+#' FIMSFrame() lets such rows through, since with a partition they can be rows
+#' by level. A size check can miss them. In a year with a total and 1 catch
+#' row by a column, setup_default_parameters() writes only the log_Fmort row
+#' by the column. An index of spawning biomass, which has 1 more value than
+#' the model years, would be read against the wrong years. With axes, a year
+#' can have a total and rows by level.
 #'
 #' @param data A FIMSFrame.
 #' @noRd
-check_catch_rows_by_year <- function(data) {
-  catch_rows <- dplyr::filter(get_data(data), .data[["type"]] == "catch")
-  repeated <- catch_rows |>
-    dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
-    dplyr::filter(.data[["n"]] > 1)
-  if (nrow(repeated) == 0) {
-    return(invisible(TRUE))
+check_catch_and_index_rows_by_year <- function(data) {
+  for (data_type in c("catch", "index")) {
+    type_rows <- dplyr::filter(get_data(data), .data[["type"]] == data_type)
+    repeated <- type_rows |>
+      dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
+      dplyr::filter(.data[["n"]] > 1)
+    if (nrow(repeated) == 0) {
+      next
+    }
+    fleet <- repeated[["fleet"]][1]
+    years <- repeated[["timing"]][repeated[["fleet"]] == fleet]
+    rows <- dplyr::filter(
+      type_rows,
+      .data[["fleet"]] == .env[["fleet"]], .data[["timing"]] %in% years
+    )
+    # The data columns FIMS does not read whose values differ among the rows
+    # of a year, as in check_data_axes().
+    columns <- Filter(function(column) {
+      any(tapply(rows[[column]], rows[["timing"]], dplyr::n_distinct) > 1)
+    }, setdiff(names(rows), data_columns))
+    keep_hint <- if (data_type == "catch") ", such as the total" else ""
+    cli::cli_abort(c(
+      "x" = "Fleet {.val {fleet}} has more than 1 {data_type} row in
+      {cli::qty(length(years))}year{?s} {year_ranges(years)}.",
+      "i" = "With no partition, the model predicts 1 {data_type} per fleet and
+      year, so it reads 1 {data_type} row a year. Keep 1 row in each
+      year{keep_hint}.",
+      "i" = if (length(columns) > 0) {
+        "The rows differ in {.val {columns}}, which FIMS does not read."
+      },
+      "i" = "Count the rows with {.code dplyr::count(dplyr::filter(get_data(data),
+      type == \"{data_type}\"), fleet, timing) |> dplyr::filter(n > 1)}."
+    ))
   }
-  fleet <- repeated[["fleet"]][1]
-  years <- repeated[["timing"]][repeated[["fleet"]] == fleet]
-  rows <- dplyr::filter(
-    catch_rows,
-    .data[["fleet"]] == .env[["fleet"]], .data[["timing"]] %in% years
-  )
-  # The data columns FIMS does not read whose values differ among the rows
-  # of a year, as in check_data_axes().
-  columns <- Filter(function(column) {
-    any(tapply(rows[[column]], rows[["timing"]], dplyr::n_distinct) > 1)
-  }, setdiff(names(rows), data_columns))
-  cli::cli_abort(c(
-    "x" = "Fleet {.val {fleet}} has more than 1 catch row in
-    {cli::qty(length(years))}year{?s} {year_ranges(years)}.",
-    "i" = "With no partition, the model predicts 1 catch per fleet and year,
-    so it reads 1 catch row a year. Keep 1 row in each year, such as the
-    total.",
-    "i" = if (length(columns) > 0) {
-      "The rows differ in {.val {columns}}, which FIMS does not read."
-    },
-    "i" = "Count the rows with {.code dplyr::count(dplyr::filter(get_data(data),
-    type == \"catch\"), fleet, timing) |> dplyr::filter(n > 1)}."
-  ))
+  invisible(TRUE)
 }
 
 # Labels the model reads with 1 value per age, in each year for those by

@@ -477,15 +477,19 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(two_sex, FIMSFrame(data_unknown_level)),
     regexp = "not levels of the partition"
   )
-  data_repeated <- data_with_axis()
+  # FIMSFrame() stops on rows that match in every column, so the repeated row
+  # differs in a column that is not an axis.
+  data_repeated <- data_with_axis() |>
+    dplyr::mutate(vessel = "a")
   data_repeated <- dplyr::bind_rows(
     data_repeated,
-    dplyr::filter(data_repeated, type == "index", timing == 1)
+    dplyr::filter(data_repeated, type == "index", timing == 1) |>
+      dplyr::mutate(vessel = "b")
   )
-  #' @description Test that initialize_partition() stops for 2 index rows with the same fleet, timing and axis levels.
+  #' @description Test that initialize_partition() stops for 2 index rows with the same fleet, timing and axis levels, and names the column they differ in.
   expect_error(
     object = FIMS:::initialize_partition(two_sex, FIMSFrame(data_repeated)),
-    regexp = "share"
+    regexp = "They differ in \"vessel\""
   )
   male_multiplier_only <- two_sex |>
     dplyr::mutate(sex = dplyr::if_else(label %in% "Fmort_multiplier", "male", sex))
