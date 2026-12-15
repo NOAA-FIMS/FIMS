@@ -183,6 +183,60 @@ cpp_laplace_at_start <- function(parameters, data) {
   list(objective = objective, values = values)
 }
 
+# CI runners give 1 of 2 fixed-effect fits, which differ by up to about 6e-6
+# relative to the larger of each value and 1. Saving the fixture only when a
+# value moves by more than 1e-4 on that scale, the tolerance of the refit test
+# in test-integration-cpp-reference.R for estimates, keeps pull requests from
+# carrying floating-point noise. The objective must match to 1e-8, also as in
+# the refit test. Delete the fixture to force a save.
+values_changed <- function(new_values, saved_values, tolerance) {
+  # Relative difference above 1 and absolute difference below 1.
+  allowed_difference <- tolerance * pmax(abs(saved_values), 1)
+  !identical(is.na(new_values), is.na(saved_values)) ||
+    any(abs(new_values - saved_values) > allowed_difference, na.rm = TRUE)
+}
+
+reference_changed <- function(reference, file) {
+  if (!file.exists(file)) {
+    return(TRUE)
+  }
+  saved <- readRDS(file)
+  # Everything but the fit is the C++ commit and runs at the starting values,
+  # which do not use the optimizer and match across runners.
+  if (!isTRUE(all.equal(
+    reference[names(reference) != "fixed_effects_fit"],
+    saved[names(saved) != "fixed_effects_fit"],
+    tolerance = sqrt(.Machine[["double.eps"]])
+  ))) {
+    return(TRUE)
+  }
+  fit <- reference[["fixed_effects_fit"]]
+  saved_fit <- saved[["fixed_effects_fit"]]
+  if (!identical(names(fit), names(saved_fit)) ||
+    !identical(fit[["parameters"]], saved_fit[["parameters"]])) {
+    return(TRUE)
+  }
+  for (table in c("values", "derived")) {
+    new_table <- fit[[table]]
+    saved_table <- saved_fit[[table]]
+    if (!identical(names(new_table), names(saved_table))) {
+      return(TRUE)
+    }
+    is_value <- purrr::map_lgl(new_table, is.double)
+    if (!identical(new_table[!is_value], saved_table[!is_value])) {
+      return(TRUE)
+    }
+    for (column in names(new_table)[is_value]) {
+      if (values_changed(new_table[[column]], saved_table[[column]], 1e-4)) {
+        return(TRUE)
+      }
+    }
+  }
+  # max_gradient is near 0 at the optimum, so its difference between runners
+  # is large relative to its value and it is not compared.
+  values_changed(fit[["objective"]], saved_fit[["objective"]], 1e-8)
+}
+
 ###############################################################################
 # Configurations
 ###############################################################################
@@ -316,16 +370,9 @@ integration_cpp_reference <- list(
   fixed_effects_fit = fixed_effects_fit
 )
 
-# Saving only when a value changes keeps pull requests from carrying a fixture
-# that differs from the last one only by floating-point noise.
 fixture_file <- file.path(
   "tests", "testthat", "fixtures", "integration_cpp_reference.RDS"
 )
-if (!file.exists(fixture_file) ||
-  !isTRUE(all.equal(
-    integration_cpp_reference,
-    readRDS(fixture_file),
-    tolerance = sqrt(.Machine[["double.eps"]])
-  ))) {
+if (reference_changed(integration_cpp_reference, fixture_file)) {
   saveRDS(integration_cpp_reference, file = fixture_file)
 }
