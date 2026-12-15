@@ -9,8 +9,8 @@
 # 2. resolve_densities() looks up each name at setup, in the table from
 #    density_name_table(): a parameter, a population quantity, a fleet
 #    prediction or a data set. So fims_model() only reads values by name
-#    (density_inputs() in R/model.R), as C++ FIMS links each density to the
-#    fields of a module when the model is set up.
+#    (density_inputs() in R/model.R). Each density is linked to its values
+#    once, when the model is set up.
 #
 # Densities are in the order of nll_components: priors, processes, then data
 # sets.

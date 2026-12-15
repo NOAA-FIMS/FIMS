@@ -972,7 +972,7 @@ test_that("`FIMSFrame()` returns errors for invalid population length bins", {
     )),
     "no\\s+missing\\s+or\\s+infinite\\s+lengths"
   )
-  #' @description Test that `FIMSFrame()` errors when a population length bin has an infinite lower edge, which C++ cannot turn into bin edges.
+  #' @description Test that `FIMSFrame()` errors when a population length bin has an infinite lower edge, which gives an infinite or NaN upper edge.
   expect_error(
     FIMSFrame(with_population_bins(c(seq(0, 1150, by = 50), Inf))),
     "no\\s+missing\\s+or\\s+infinite\\s+lengths"

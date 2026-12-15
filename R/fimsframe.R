@@ -2019,9 +2019,8 @@ population_length_bins <- function(data) {
     sort()
 }
 
-# Adds the upper edge of the last bin to a vector of lower edges. As in C++
-# (SizeGridBuilder::BuildObservationEdgesFromLowerEdges()), the last bin is as
-# wide as the bin before it.
+# Adds the upper edge of the last bin to a vector of lower edges. The last bin
+# is as wide as the bin before it.
 length_bin_edges <- function(lower_edges) {
   n_bins <- length(lower_edges)
   c(
@@ -2032,9 +2031,9 @@ length_bin_edges <- function(lower_edges) {
 
 # Fish reach a fleet bin only through its overlap with the population length
 # bins. A fleet bin outside them gets an expected proportion near 0, so
-# observed fish there give a very large likelihood penalty. C++ also rejects a
-# population bin that is wider than a fleet bin it overlaps, and this check
-# gives the user a clearer message.
+# observed fish there give a very large likelihood penalty. A population bin
+# that is wider than a fleet bin it overlaps would spread its fish evenly, by
+# length, across the fleet bins inside it, so this check rejects it too.
 validate_population_length_bins <- function(data, fleet_length_bins) {
   population_rows <- dplyr::filter(
     data,
@@ -2058,8 +2057,8 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
   }
 
   lengths <- population_rows[["length"]]
-  # An infinite lower edge gives an infinite or NaN upper edge, which C++
-  # rejects. The last bin already holds all larger fish, so Inf is not needed.
+  # An infinite lower edge gives an infinite or NaN upper edge. The last bin
+  # already holds all larger fish, so Inf is not needed.
   if (!all(is.finite(lengths)) || anyDuplicated(lengths) > 0 ||
     length(lengths) < 2) {
     cli::cli_abort(c(
@@ -2103,9 +2102,10 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
     ))
   }
 
-  # Same rule and tolerance as EnforcePopulationGridNotCoarserThanFleetBins()
-  # in C++, which runs only with growth that gives length at age. R also checks
-  # with EWAA growth, so invalid bins are caught before they are ignored.
+  # The tolerance, 1e-12 times the bin width and at least 1e-12, allows for
+  # rounding error in the edges. The check also runs with EWAA growth, which
+  # does not use these bins, so invalid bins stop the setup instead of
+  # passing unnoticed.
   population_widths <- diff(population_edges)
   width_tolerance <- 1e-12 * pmax(population_widths, 1)
   coarser_fleets <- fleet_edges |>

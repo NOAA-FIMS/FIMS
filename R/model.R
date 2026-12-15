@@ -57,11 +57,10 @@ model_functions <- list(
 )
 
 # The quantities each model type makes, by name, so initialize_fims() can
-# find a density's names before the model runs (resolve_densities()), as C++
-# FIMS links a density to the fields a module declares. Every fleet is
-# declared with the same names, but makes only the ones its data need, such
-# as length compositions only with length bins. test-density-registry.R
-# checks these names against what the model makes.
+# find a density's names before the model runs (resolve_densities()). Every
+# fleet is declared with the same names, but makes only the ones its data
+# need, such as length compositions only with length bins.
+# test-density-registry.R checks these names against what the model makes.
 model_quantities <- list(
   CatchAtAge = list(
     # population_dynamics()
@@ -150,8 +149,8 @@ density_inputs <- function(density, parameters, model, model_data) {
   }, target_values, positions))
   # spawning_biomass and the other population quantities by year have 1 more
   # value than the model years, for the start of the year after the last. A
-  # data set by year is compared with the first n_years values, as in C++
-  # FIMS.
+  # data set by year is compared with the first n_years values, the model
+  # years.
   is_population_by_year <- density[["distribution_type"]] == "data" &&
     density[["expected"]][[1]][["kind"]] == "population" &&
     !is.matrix(expected) && !is.matrix(observed) &&
@@ -278,7 +277,7 @@ check_density_sizes <- function(density, observed, expected,
 
 #' The log density of the values a density scores
 #'
-#' As evaluate() of a C++ FIMS density. A prior's or process's mean can be 1
+#' A prior's or process's mean can be 1
 #' value, shared by every value it scores. The log densities take 1 expected
 #' value per value, as data need, so the shared mean is repeated here.
 #'

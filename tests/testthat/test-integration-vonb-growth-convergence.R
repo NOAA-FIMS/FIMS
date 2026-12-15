@@ -390,10 +390,9 @@ test_that("von bertalanffy automatic K derivative matches numerical differences"
     dplyr::pull(value)
   reference_span <- diff(reference_ages)
 
-  # The tape recorded at the start is used for every value of k. C++ FIMS
-  # switches to a series where k (a2 - a1) is below 1e-3. The RTMB model uses
-  # expm1() with no switch, so the values just below and above 1e-3 check its
-  # derivative where 1 - exp() would lose digits.
+  # The tape recorded at the start is used for every value of k. The model
+  # uses expm1(), so values of k at which k (a2 - a1) is just below and above
+  # 1e-3, where 1 - exp() starts to lose digits, check its derivative.
   for (growth_coefficient in c(
     exp(starting[k_index]),
     0.99e-3 / reference_span,
