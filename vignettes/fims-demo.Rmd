@@ -104,8 +104,9 @@ By just passing the data to `setup_default_parameters()`, the default values for
 
 - "BevertonHolt" for the recruitment module
 - "Dnorm" distribution for recruitment deviations (log_devs)
-- "EWAA" for the Growth module, and
-- "Logistic" for Maturity module.
+- "EWAA" for the Growth module,
+- "Logistic" for Maturity module, and
+- "AgeSpecific" for the NaturalMortality module.
 
 ```{r parameters, max.height='100px', attr.output='.numberLines'}
 # Set up default parameters based on data
@@ -282,6 +283,22 @@ parameters_power_q <- parameters_4_model |>
   )
 parameters_power_q |>
   dplyr::filter(module_name == "Catchability")
+```
+
+### Natural mortality
+
+Natural mortality is a module of the population, so its rows, and any process or prior on `log_M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default, gives M of `exp(log_M)` at each age in each year. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`).
+
+To change the form, replace the NaturalMortality rows:
+
+```{r natural-mortality-weight-based}
+parameters_weight_based_M <- parameters_4_model |>
+  dplyr::filter(module_name != "NaturalMortality") |>
+  dplyr::bind_rows(
+    setup_default_NaturalMortality(data_4_model, "WeightBased")
+  )
+parameters_weight_based_M |>
+  dplyr::filter(module_name == "NaturalMortality")
 ```
 
 ## Fit
