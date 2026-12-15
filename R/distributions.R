@@ -139,6 +139,18 @@ multinomial_lpmf <- function(observed, prob) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   check_density_lengths(length(observed), prob = prob)
+  # Each row of `prob` is read with the same row of `observed`, so a `prob`
+  # of the right length but another shape would give each year the wrong
+  # proportions with no error.
+  if (!identical(dim(prob), dim(observed))) {
+    cli::cli_abort(c(
+      "x" = "{.var prob} has {.val {NROW(prob)}} row{?s} and
+      {.val {NCOL(prob)}} column{?s} for {.val {nrow(observed)}} row{?s} and
+      {.val {ncol(observed)}} column{?s} of observed counts.",
+      "i" = "Expected proportions need the shape of the observed counts: 1
+      row per year (or length bin) and 1 column per bin."
+    ))
+  }
   log_probability <- matrix(0, nrow(observed), ncol(observed))
   for (row_index in seq_len(nrow(observed))) {
     counts <- observed[row_index, ]

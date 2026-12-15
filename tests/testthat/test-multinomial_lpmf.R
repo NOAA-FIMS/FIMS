@@ -76,4 +76,9 @@ test_that("`multinomial_lpmf()` returns correct error messages", {
     object = FIMS:::multinomial_lpmf(observed, matrix(1, nrow = 2, ncol = 1)),
     regexp = "prob.*has length.*2.*for.*6.*observations"
   )
+  #' @description Test that `multinomial_lpmf()` errors when the expected proportions have the right length but 3 rows and 2 columns for 2 years of 3 observed bins.
+  expect_error(
+    object = FIMS:::multinomial_lpmf(observed, t(expected_proportion)),
+    regexp = "prob.*has 3 rows and 2 columns for 2 rows and 3 columns"
+  )
 })
