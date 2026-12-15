@@ -131,7 +131,7 @@ shared mean plus an iid deviation for each area, the same in every year.
 A random term shared across levels is iid, or an AR1 process by year or
 by age alone. Levels have no order, so a random term by levels alone can
 only be iid. Random walks across levels, and AR1 processes by level and
-year, are not implemented.
+year, are not supported.
 
 With 2 or 3 levels, the data say little about the sd of their
 deviations, and an estimated sd can go to 0. Hold it constant, for

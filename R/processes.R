@@ -100,7 +100,7 @@
 #' A random term shared across levels is iid, or an AR1 process by year or
 #' by age alone. Levels have no order, so a random term by levels alone can
 #' only be iid. Random walks across levels, and AR1 processes by level and
-#' year, are not implemented.
+#' year, are not supported.
 #'
 #' With 2 or 3 levels, the data say little about the sd of their
 #' deviations, and an estimated sd can go to 0. Hold it constant, for
@@ -774,10 +774,10 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     is_target <- growth_prior_target(parameters, target, in_module)
   }
   check_target_rows(parameters, is_target, target, module_name, fleet)
-  # A transition is found by its name, which add_priors() does not take yet.
+  # A transition is found by its name, which add_priors() does not take.
   if (module_name == "Transition") {
     cli::cli_abort(c(
-      "x" = "Priors on transition parameters are a later stage.",
+      "x" = "Priors on transition parameters are not supported.",
       "i" = "Fix the transition's values, or estimate them with no prior."
     ))
   }
@@ -1014,7 +1014,7 @@ check_shared_random_term <- function(random_term, target, level_variables) {
     cli::cli_abort(c(
       "x" = "{.code rw()} on {.val {target}}, whose values have axis levels
       or flows.",
-      "i" = "A random walk across levels is not implemented. Use
+      "i" = "A random walk across levels is not supported. Use
       {.code (1 | {random_term[['grouping']]})} or
       {.code ar1(1 | {random_term[['grouping']]})}."
     ))

@@ -1,12 +1,12 @@
 ---
-title: "Categories and transitions in the draft schedule core"
+title: "Categories and transitions in the schedule core"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Categories and transitions in the draft schedule core}
+  %\VignetteIndexEntry{Categories and transitions in the schedule core}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "contributor"
-summary: "How to set up sexes, areas and movement in the draft schedule core, for review of the interface"
+summary: "How to set up sexes, areas and movement in the schedule core"
 ---
 
 ```{r setup, include = FALSE}
@@ -21,9 +21,9 @@ withr::local_options(list(
 ))
 ```
 
-## The draft core
+## The schedule core
 
-This vignette shows how to set up a model with sexes, areas and movement in the draft partition and timing core of FIMS. It is written for review of the interface, so each model is evaluated at its starting values and none is fit.
+This vignette shows how to set up a model with sexes, areas and movement in the schedule core of FIMS. To keep it short, each model is evaluated at its starting values and none is fit.
 
 The core splits a population into categories. An axis is 1 way to split it, such as sex or area. A level is a value on an axis, such as `"female"`. A category is 1 combination of levels, such as females in the west. Each year runs a schedule of events that `get_schedule()` prints. A transition moves fish between categories once a year, after ageing and before recruitment.
 
@@ -31,9 +31,9 @@ Inside the core, the numbers at age of a population are 1 matrix, with 1 row per
 
 A figure of how the core builds, runs and reports a model is at `system.file("architecture", "fims-architecture.pdf", package = "FIMS")`.
 
-The core is a draft. It runs beside the catch-at-age model, which stays the default. Turn it on with `options(fims.core = "schedule")`. The catch-at-age model refuses partition rows, with a message that names the option.
+The schedule core runs beside the catch-at-age model, which is the default. Turn it on with `options(fims.core = "schedule")`. The catch-at-age model refuses partition rows, with a message that names the option.
 
-With no axes, the draft core gives the catch-at-age model. Here is the default model of `data_big` in both cores, at its starting values.
+With no axes, the schedule core gives the catch-at-age model. Here is the default model of `data_big` in both cores, at its starting values.
 
 ```{r no-axes}
 library(FIMS)
@@ -100,7 +100,7 @@ two_sex |>
   dplyr::select(module_name, label, sex, value, estimation_type)
 ```
 
-The draft needs 1 more kind of row, and 2 with Free initial numbers. It has no verb for them yet:
+The core needs 1 more kind of row, and 2 with Free initial numbers, which no FIMS function writes:
 
 * `log_init_naa` of Free initial numbers, 1 row per category and age. A shared row would give every category all of the initial numbers. The default, Equilibrium initial numbers, has no `log_init_naa`: each category starts from its unfished numbers at age, from its share of R0 and its own M.
 * `proportion_female`, 1 row per category. Here it is 1 in both sexes, and fecundity says which sex spawns.
@@ -169,7 +169,7 @@ biomass_ratio <- pooled[["estimated"]][pooled[["model"]] == "two_sex"] /
   pooled[["estimated"]][pooled[["model"]] == "no_axes"]
 ```
 
-The pooled 2-sex spawning biomass is `r round(biomass_ratio, 2)` times the value with no axes. Setting `proportion_female` to 0 for males would give female spawning biomass. Spawning output, which recruitment reads, is not in `get_estimates()` yet. How FIMS should define spawning output and spawning biomass with a sex axis is not settled. It is an open decision for the group (#2004, #1854).
+The pooled 2-sex spawning biomass is `r round(biomass_ratio, 2)` times the value with no axes. Setting `proportion_female` to 0 for males would give female spawning biomass. Spawning output, which recruitment reads, is not in `get_estimates()`. How FIMS should define spawning output and spawning biomass with a sex axis is not settled. It is an open decision for the group (#2004, #1854).
 
 ## Sexes and areas, with movement
 
@@ -223,11 +223,11 @@ The schedule shows the movement after ageing and before recruitment, so new recr
 get_schedule(sex_area, data_sex_area)
 ```
 
-Which year's value a transition uses is a choice still to confirm. The draft applies the value of year y as fish enter year y, as recruitment uses the process value of the year recruits enter. The values of year 1 set the unfished equilibrium.
+The core applies the value of year y as fish enter year y, as recruitment uses the process value of the year recruits enter. The values of year 1 set the unfished equilibrium.
 
 ## Overlapping rows
 
-`NA` on an axis means every level, so 2 rows can cover 1 category. The draft follows option 2A of discussion #2045: the more specific row wins. Here every category reads the default `log_M` rows, except males in the east, who read their own.
+`NA` on an axis means every level, so 2 rows can cover 1 category. The more specific row wins (discussion #2045). Here every category reads the default `log_M` rows, except males in the east, who read their own.
 
 ```{r overlap}
 log_M_male_east <- sex_area |>
@@ -311,7 +311,7 @@ get_estimates(half_females_fit) |>
   dplyr::select(label, sex, area, year, age, estimated)
 ```
 
-Each `log_Fmort` value needs a multiplier of 1 in at least 1 category it covers, so `log_Fmort` is always the F where the fleet fishes hardest. A multiplier of 0 leaves the category out of the fleet. A composition of a fleet's catch only in categories the fleet does not fish would have expected proportions of 0 / 0, so the build stops. It also stops if a multiplier is estimated. A difference in F between levels belongs in `log_Fmort` instead, which for now means `log_Fmort` rows by level each year. If you write `log_Fmort` rows by level without catch by that level, the build warns, since those F values rest on the compositions and indices.
+Each `log_Fmort` value needs a multiplier of 1 in at least 1 category it covers, so `log_Fmort` is always the F where the fleet fishes hardest. A multiplier of 0 leaves the category out of the fleet. A composition of a fleet's catch only in categories the fleet does not fish would have expected proportions of 0 / 0, so the build stops. It also stops if a multiplier is estimated. A difference in F between levels belongs in `log_Fmort` instead, which means `log_Fmort` rows by level each year. If you write `log_Fmort` rows by level without catch by that level, the build warns, since those F values rest on the compositions and indices.
 
 ## A random effect shared across levels
 
@@ -326,7 +326,7 @@ add_process(
   dplyr::count(label, sex, area, estimation_type)
 ```
 
-The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. So its `value` is `NA`, and the build stops if it is a number. Start values go on the `expected_mean` and `deviation` rows. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year or by age alone. Derived values are listed in `get_estimates()`, with an `input` of `NA`, but have no standard error yet.
+The `expected_mean` rows of each sex share 1 estimate through `map_group`. The deviations are rows of their own, with `NA` on `sex`, so both sexes read them. Each `inflection_point` is `derived`: its sex's mean plus its year's deviation, computed in the model, with no design matrix. So its `value` is `NA`, and the build stops if it is a number. Start values go on the `expected_mean` and `deviation` rows. `(1 | sex:year)` would give each sex its own deviations, and `logit_probability ~ from + (1 | from:year)` varies a transition by from level and year. A random term shared across levels is iid, or AR1 by year or by age alone. Derived values are listed in `get_estimates()`, with an `input` of `NA`, but have no standard error.
 
 A random term can also group by levels alone. `log_q ~ 1 + (1 | area)` gives `survey1` its own `log_q` in each area: a shared mean plus an iid deviation for each area, the same in every year. With 2 areas, the data say little about the sd of the deviations, so the sd here is constant.
 
@@ -371,9 +371,9 @@ estimates |>
   dplyr::select(label, population, sex, area, year, estimated)
 ```
 
-## Not in the draft yet
+## Not supported
 
-* Weight at age, growth, ageing error and length bins by category. The build refuses them, so a 2-sex model cannot yet have weight at age by sex.
+* Weight at age, growth, ageing error and length bins by category. The build refuses them, so a 2-sex model cannot have weight at age by sex.
 * Seasons, fishing over part of the year, and transitions at times other than the year boundary.
 * 2 transitions on the same category, such as changing sex and moving between areas. The build refuses them, as the result depends on which runs first.
 * Recruitment parameters by category, and more than 1 population.

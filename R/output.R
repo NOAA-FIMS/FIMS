@@ -64,8 +64,8 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
 
 #' The columns of the get_estimates() table
 #'
-#' The schedule core adds a `population` column, with 1 population in
-#' stage 1, and 1 column per axis after `fleet`. A row with `NA` on an axis
+#' The schedule core adds a `population` column, for the model's 1
+#' population, and 1 column per axis after `fleet`. A row with `NA` on an axis
 #' is summed over its levels. With transitions, `transition_name` and `to`
 #' follow the axes, so each flow's rows say which transition and flow they
 #' belong to, with the from level in the axis column.

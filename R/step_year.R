@@ -168,7 +168,7 @@ run_history <- function(biology, schedule, unfished) {
   state <- new_state(biology, schedule, unfished)
   state[["records"]][["expected_recruitment"]][1] <-
     sum(state[["numbers"]][, 1, drop = FALSE])
-  # Stage 1 has 1 population.
+  # The model has 1 population.
   populations <- list(state)
   # The unfished history has no fleets.
   keep <- function(event) {

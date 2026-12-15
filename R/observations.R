@@ -158,7 +158,7 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
     cli::cli_abort(c(
       "x" = "Fleet {.val {fleet}} {.val {data_type}} data
       {.val {levels}} have the fractions {.val {fractions}}.",
-      "i" = "In this version each survey data set is read at 1 fraction of
+      "i" = "Each survey data set is read at 1 fraction of
       the year, from 0 up to but not including 1. Catch and compositions of
       catch are over the whole year and take no fraction.",
       "i" = "Check the rows with {.code dplyr::distinct(get_data(data),

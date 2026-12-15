@@ -299,7 +299,7 @@ draw <- function() {
   )
   box(
     67, 97, 1.5, 12.5, "Derived",
-    "Spawning biomass, unfished spawning biomass and their ratio, by category and pooled. Spawning output and phi_0 are not reported yet.",
+    "Spawning biomass, unfished spawning biomass and their ratio, by category and pooled. Spawning output and phi_0 are not reported.",
     bands[["report"]]
   )
   popViewport()

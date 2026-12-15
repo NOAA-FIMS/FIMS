@@ -592,13 +592,13 @@ test_that("add_process() and add_priors() return correct error messages for tran
     ),
     regexp = "more than 1 transition"
   )
-  #' @description Test that add_priors() refuses a prior on a transition parameter, a later stage.
+  #' @description Test that add_priors() refuses a prior on a transition parameter.
   expect_error(
     object = add_priors(
       three_areas, logit_probability ~ normal(0, 1),
       module_name = "Transition"
     ),
-    regexp = "later stage"
+    regexp = "Priors on transition parameters are not supported"
   )
   # The flow from north to west in year 3 held constant after a process by
   # from level and year.

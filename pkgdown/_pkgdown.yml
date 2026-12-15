@@ -109,7 +109,7 @@ navbar:
         - text: Research and Development
         - text: RE Sparsity
           href: articles/RD-re-sparsity.html
-        - text: Categories and transitions in the draft schedule core
+        - text: Categories and transitions in the schedule core
           href: articles/fims-partition.html
     website:
       text: fims website

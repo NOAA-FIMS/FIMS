@@ -14,7 +14,7 @@
 
 # Column names that cannot be axes: the parameter tibble's and the data's
 # own columns, the columns initialize_fims() and get_estimates() add, and
-# names proposed for later stages (#2045).
+# names reserved for proposed columns (#2045).
 partition_reserved_names <- c(
   "module_name", "module_type", "module_id", "label", "fleet", "timing",
   "age", "length", "value", "estimation_type", "estimation_status",
@@ -156,8 +156,7 @@ check_category_table <- function(categories) {
   if (length(reserved) > 0) {
     cli::cli_abort(c(
       "x" = "{.val {reserved}} cannot be {?an axis/axes}.",
-      "i" = "FIMS uses these names for its own columns, or reserves them for
-      later stages.",
+      "i" = "FIMS uses or reserves these names for its own columns.",
       "i" = "The reserved names are listed in
       {.code FIMS:::partition_reserved_names}."
     ))
@@ -457,7 +456,7 @@ check_parameter_axes <- function(parameters, categories, ages,
   if (any(!is.na(as.matrix(growth_rows)))) {
     problems <- c(problems, cli::format_inline(
       "{.val Growth} rows have axis levels. Growth is shared by every
-      category in this version."
+      category."
     ))
   }
   c(
@@ -691,7 +690,7 @@ check_data_axes <- function(data_rows, categories) {
   if (nrow(by_category_data) > 0) {
     problems <- c(problems, cli::format_inline(
       "{.val {unique(by_category_data[['type']])}} rows have axis levels.
-      These inputs are shared by every category in this version."
+      These inputs are shared by every category."
     ))
   }
   c(problems, check_fecundity_rows(data_rows, categories))

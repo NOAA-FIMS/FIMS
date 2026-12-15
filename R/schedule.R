@@ -349,7 +349,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     problems <- c(problems, cli::format_inline(
       "{.val Fmort_multiplier} rows of
       {.val {unique(multiplier_rows[['fleet']][has_timing])}} have a timing.
-      In this version a multiplier is the same in every year."
+      A multiplier is the same in every year."
     ))
   }
   is_in_range <- multiplier_rows[["value"]] >= 0 &
@@ -948,7 +948,7 @@ schedule_model_inputs <- function(build, parameter_table, data) {
         "x" = "The data set {.val {component[['name']]}} has no axis levels
         and is read at fraction {component[['fraction']]}, while its fleet's
         index is read at {primary}.",
-        "i" = "In this version, the data of a fleet with no axis levels are
+        "i" = "The data of a fleet with no axis levels are
         read at 1 fraction of the year, so their rows in
         {.fn get_estimates} are the fleet's own."
       ))
@@ -979,7 +979,7 @@ schedule_model_inputs <- function(build, parameter_table, data) {
   list(
     categories = categories,
     n_categories = nrow(categories),
-    # The output's population column. Stage 1 has 1 population, named as
+    # The output's population column. The model has 1 population, named as
     # in the model data's `populations`.
     population = "population",
     years = build[["years"]],
