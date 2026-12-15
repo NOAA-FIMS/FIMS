@@ -447,6 +447,21 @@ test_that("`FIMSFrame()` returns correct outputs for edge cases", {
     ) |>
       dplyr::select(-length)
   ))
+
+  # transition_at_age rows for the year after the last model year, as weight
+  # at age has.
+  transition_rows <- dplyr::filter(
+    data_big, type == "weight_at_age", timing == get_end_year(data_big) + 1
+  ) |>
+    dplyr::mutate(
+      type = "transition_at_age", unit = "proportion", observed = 0.1,
+      transition_name = "SexChange", sex = "female", to = "male"
+    )
+  #' @description Test that transition_at_age rows for the year after the last model year do not add a model year, as weight-at-age rows do not.
+  expect_equal(
+    object = get_end_year(FIMSFrame(dplyr::bind_rows(data_big, transition_rows))),
+    expected = get_end_year(data_big)
+  )
 })
 
 test_that("`FIMSFrame()` orders the fleets slot to match the sorted data", {
@@ -844,6 +859,48 @@ test_that("`FIMSFrame()` returns correct error messages", {
       )
     )),
     regexp = "missing or negative"
+  )
+
+  # 1 flow of a sex change, from female to male, at every age.
+  transition_rows <- dplyr::filter(data_big, type == "weight_at_age", timing == 1) |>
+    dplyr::mutate(
+      type = "transition_at_age", fleet = NA_character_, timing = NA_real_,
+      unit = "proportion", observed = 0.1, transition_name = "SexChange",
+      sex = "female", to = "male"
+    )
+  #' @description Test that `FIMSFrame()` returns an error when transition_at_age rows have no `to` column.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(data_big, dplyr::select(transition_rows, -to))),
+    regexp = "no\\s+\"to\"\\s+column"
+  )
+  #' @description Test that `FIMSFrame()` returns an error when a transition_at_age row has no transition name.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::mutate(transition_rows, transition_name = dplyr::if_else(
+        age == 3, NA_character_, transition_name
+      ))
+    )),
+    regexp = "1 `transition_at_age` row has\\s+no\\s+`transition_name`"
+  )
+  for (year in c(0, get_end_year(data_big) + 2)) {
+    #' @description Test that `FIMSFrame()` returns an error when transition_at_age rows have a timing before the first model year or after the year after the last.
+    expect_error(
+      FIMSFrame(dplyr::bind_rows(
+        data_big,
+        dplyr::mutate(transition_rows, timing = year)
+      )),
+      regexp = paste0("rows\\s+for\\s+year\\s+", year, ",\\s+outside"),
+      label = paste("timing", year)
+    )
+  }
+  #' @description Test that `FIMSFrame()` returns an error when a transition_at_age row has a unit other than proportion.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::mutate(transition_rows, unit = "number")
+    )),
+    regexp = "units\\s+other\\s+than\\s+\"proportion\":\\s+\"number\""
   )
 
   #' @description Test that `FIMSFrame` validators pick up on a missing age in age-composition data.

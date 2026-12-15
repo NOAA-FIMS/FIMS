@@ -21,29 +21,36 @@ one_area_input <- withr::with_options(
 one_area_obj <- get_obj(fit_fims(one_area_input, optimize = FALSE))
 ages <- get_ages(data_4_model)
 
-# 3 areas with the same biology and fleets. Recruits enter by area and move
-# between areas once a year.
-three_area_base <- default_parameters |>
-  FIMS:::add_process_columns() |>
-  add_partition(area = c("north", "west", "east")) |>
-  add_recruitment_split(area = c(north = 0.2, west = 0.5, east = 0.3)) |>
-  split_population_rows("log_init_naa", "area", \(value, level) value + log(1 / 3)) |>
-  dplyr::mutate(map_group = dplyr::if_else(
-    label %in% "log_init_naa", as.integer(age), map_group
-  )) |>
-  split_population_rows("proportion_female", "area", \(value, level) value)
-# The flows are north -> west, north -> east, west -> north, west -> east,
-# east -> north and east -> west. From the north, 0.25 move west and 0.15
-# east. From the west, 0.2 move north and 0.3 east. From the east, 0.05 move
+#' 3 areas with the same biology and fleets, whose recruits enter by area
+#'
+#' @param parameters The parameter tibble with no partition.
+three_area_partition <- function(parameters) {
+  parameters |>
+    FIMS:::add_process_columns() |>
+    add_partition(area = c("north", "west", "east")) |>
+    add_recruitment_split(area = c(north = 0.2, west = 0.5, east = 0.3)) |>
+    split_population_rows("log_init_naa", "area", \(value, level) value + log(1 / 3)) |>
+    dplyr::mutate(map_group = dplyr::if_else(
+      label %in% "log_init_naa", as.integer(age), map_group
+    )) |>
+    split_population_rows("proportion_female", "area", \(value, level) value)
+}
+three_area_base <- three_area_partition(default_parameters)
+# The fish move between areas once a year. The flows are north -> west,
+# north -> east, west -> north, west -> east, east -> north and east -> west.
+# From the north, 0.25 move west and 0.15 east. From the west, 0.2 move north and 0.3 east. From the east, 0.05 move
 # north and 0.1 west. Each value is the log of the ratio of the fish that
 # take the flow to the fish that stay.
+three_area_from <- c("north", "north", "west", "west", "east", "east")
+three_area_to <- c("west", "east", "north", "east", "north", "west")
+three_area_logits <- log(c(
+  0.25 / 0.6, 0.15 / 0.6, 0.2 / 0.5, 0.3 / 0.5, 0.05 / 0.85, 0.1 / 0.85
+))
 three_areas <- three_area_base |>
   add_transition(
     transition_name = "Movement", axis = "area",
     module_type = "AdditiveLogistic",
-    logit_probability = log(c(
-      0.25 / 0.6, 0.15 / 0.6, 0.2 / 0.5, 0.3 / 0.5, 0.05 / 0.85, 0.1 / 0.85
-    )),
+    logit_probability = three_area_logits,
     estimation_type = "constant"
   )
 three_area_data <- data_with_axis(
@@ -52,16 +59,23 @@ three_area_data <- data_with_axis(
 three_area_input <- initialize_fims(three_areas, FIMSFrame(three_area_data))
 three_area_obj <- get_obj(fit_fims(three_area_input, optimize = FALSE))
 
-# A protogynous species: recruits are female, and females change to male as
-# they grow older. Fecundity is weight at age for females and 0 for males,
-# and proportion female is 1 in both, so males spawn nothing.
-protogynous <- uniform_partition(default_parameters) |>
-  dplyr::mutate(value = dplyr::case_when(
-    label %in% "proportion_female" ~ 1,
-    label %in% "recruitment_proportion" & sex %in% "female" ~ 1,
-    label %in% "recruitment_proportion" & sex %in% "male" ~ 0,
-    .default = value
-  )) |>
+#' 2 sexes whose recruits are all female
+#'
+#' Fecundity is weight at age for females and 0 for males, and proportion
+#' female is 1 in both, so males spawn nothing.
+#'
+#' @param parameters The parameter tibble with no partition.
+protogynous_partition <- function(parameters) {
+  uniform_partition(parameters) |>
+    dplyr::mutate(value = dplyr::case_when(
+      label %in% "proportion_female" ~ 1,
+      label %in% "recruitment_proportion" & sex %in% "female" ~ 1,
+      label %in% "recruitment_proportion" & sex %in% "male" ~ 0,
+      .default = value
+    ))
+}
+# A protogynous species: females change to male as they grow older.
+protogynous <- protogynous_partition(default_parameters) |>
   add_transition(
     transition_name = "SexChange", axis = "sex", from = "female", to = "male",
     module_type = "Logistic", inflection_point = 6, slope = 1,
@@ -69,6 +83,94 @@ protogynous <- uniform_partition(default_parameters) |>
   )
 protogynous_input <- initialize_fims(protogynous, FIMSFrame(data_with_axis()))
 protogynous_obj <- get_obj(fit_fims(protogynous_input, optimize = FALSE))
+
+# Empirical transitions: the proportion of each flow by age is
+# transition_at_age data, and setup_default_parameters() writes the
+# transition's rows from those rows.
+#' transition_at_age rows of 1 transition, 1 per flow and age
+#'
+#' @param transition_name The transition.
+#' @param axis The axis the fish move along.
+#' @param from,to The from and to level of each flow.
+#' @param proportions The proportions, a matrix of flows by ages.
+#' @param timing The year of the rows, or NA for every year.
+transition_at_age_rows <- function(transition_name, axis, from, to,
+                                   proportions, timing = NA_real_) {
+  tibble::tibble(
+    type = "transition_at_age", transition_name = transition_name,
+    "{axis}" := rep(from, times = length(ages)),
+    to = rep(to, times = length(ages)),
+    age = rep(ages, each = length(from)),
+    timing = timing, unit = "proportion",
+    observed = as.vector(proportions)
+  )
+}
+
+# The AdditiveLogistic movement above as data. Each flow takes
+# p_k = exp(x_k) / (1 + sum_j exp(x_j)) of its from level at every age,
+# summed over the flows out of that level.
+three_area_proportions <- exp(three_area_logits) /
+  (1 + stats::ave(exp(three_area_logits), three_area_from, FUN = sum))
+three_area_movement <- transition_at_age_rows(
+  "Movement", "area", three_area_from, three_area_to,
+  matrix(three_area_proportions, length(three_area_from), length(ages))
+)
+empirical_three_area_frame <- FIMSFrame(
+  dplyr::bind_rows(three_area_data, three_area_movement)
+)
+empirical_three_area_defaults <- setup_default_parameters(
+  empirical_three_area_frame
+)
+empirical_three_areas <- three_area_partition(empirical_three_area_defaults)
+empirical_three_area_input <- initialize_fims(
+  empirical_three_areas, empirical_three_area_frame
+)
+empirical_three_area_obj <- get_obj(
+  fit_fims(empirical_three_area_input, optimize = FALSE)
+)
+
+# The Logistic sex change above as data: females change to males with
+# p(a) = 1 / (1 + exp(-(a - 6))), and no male changes to female.
+sex_change_rows <- transition_at_age_rows(
+  "SexChange", "sex", c("female", "male"), c("male", "female"),
+  rbind(1 / (1 + exp(-(ages - 6))), 0)
+)
+empirical_protogynous_frame <- FIMSFrame(
+  dplyr::bind_rows(data_with_axis(), sex_change_rows)
+)
+empirical_protogynous_input <- initialize_fims(
+  protogynous_partition(setup_default_parameters(empirical_protogynous_frame)),
+  empirical_protogynous_frame
+)
+empirical_protogynous_obj <- get_obj(
+  fit_fims(empirical_protogynous_input, optimize = FALSE)
+)
+
+# 2 areas with movement by age. From the west, 0.1 of the fish move east at
+# ages 1 to 3, and 0.3 at older ages. From the east, 0.05 move west at every
+# age. The parameters have both flows, and each model reads its own data.
+two_area_data <- data_with_axis(
+  axis = "area", fecundity = list(west = 1, east = 1)
+)
+two_area_movement <- transition_at_age_rows(
+  "Movement", "area", c("west", "east"), c("east", "west"),
+  rbind(dplyr::if_else(ages <= 3, 0.1, 0.3), rep(0.05, length(ages)))
+)
+two_area_parameters <- FIMSFrame(
+  dplyr::bind_rows(two_area_data, two_area_movement)
+) |>
+  setup_default_parameters() |>
+  uniform_partition(axis = "area", levels = c("west", "east"))
+
+#' The input of the 2-area model with its transition_at_age rows
+#'
+#' @param movement The transition_at_age rows.
+#' @param parameters The parameter tibble.
+two_area_input <- function(movement, parameters = two_area_parameters) {
+  initialize_fims(
+    parameters, FIMSFrame(dplyr::bind_rows(two_area_data, movement))
+  )
+}
 
 #' The model's predictions at the starting values, with random effects
 #'
@@ -188,6 +290,242 @@ test_that("add_transition() works with correct inputs", {
   )
   #' @description Test that the share of males grows with age when females change to males.
   expect_true(all(diff(male[1, ] / (female[1, ] + male[1, ])) > 0))
+})
+
+test_that("an Empirical transition reads its proportions from transition_at_age rows", {
+  empirical_rows <- dplyr::filter(
+    empirical_three_area_defaults, module_name == "Transition"
+  )
+  #' @description Test that setup_default_parameters() writes 1 Empirical row per flow in the transition_at_age rows, with no value, as it writes the EWAA growth row from weight at age.
+  expect_equal(
+    object = empirical_rows[c(
+      "transition_name", "module_type", "label", "area", "to", "value",
+      "estimation_type"
+    )],
+    expected = tibble::tibble(
+      transition_name = "Movement", module_type = "Empirical",
+      label = "transition_at_age", area = three_area_from, to = three_area_to,
+      value = NA_real_, estimation_type = NA_character_
+    )
+  )
+  #' @description Test that setup_default_parameters() writes the rows of the other modules as it does with no transition_at_age rows.
+  expect_equal(
+    object = dplyr::filter(
+      empirical_three_area_defaults, module_name != "Transition"
+    )[names(default_parameters)],
+    expected = default_parameters
+  )
+
+  # Numbers at age by area before the transition: rows are west and east.
+  numbers <- rbind(
+    seq(1000, 450, length.out = length(ages)),
+    seq(200, 750, length.out = length(ages))
+  )
+  moved <- FIMS:::event_transition(
+    list(numbers = numbers, year = 5), list(name = "Movement"),
+    list(transitions = two_area_input(
+      two_area_movement
+    )[["model_data"]][["schedule"]][["transitions"]])
+  )[["numbers"]]
+  is_young <- ages <= 3
+  # By hand: the west keeps 0.9 of its fish at ages 1 to 3 and 0.7 at older
+  # ages, and gains 0.05 of the east's. The east keeps 0.95 of its fish and
+  # gains 0.1 or 0.3 of the west's.
+  west <- numbers[1, ]
+  east <- numbers[2, ]
+  #' @description Test that the numbers after an Empirical transition between 2 areas, with proportions by age, equal a hand computation of the fish that move and stay.
+  expect_equal(
+    object = moved,
+    expected = rbind(
+      dplyr::if_else(is_young, 0.9 * west, 0.7 * west) + 0.05 * east,
+      0.95 * east + dplyr::if_else(is_young, 0.1 * west, 0.3 * west)
+    ),
+    tolerance = 1e-12
+  )
+
+  # Areas that differ in M, so that movement changes the objective.
+  by_area_M <- function(parameters) {
+    split_population_rows(parameters, "log_M", "area", \(value, level) {
+      value + log(c(north = 0.8, west = 1, east = 1.3)[[level]])
+    })
+  }
+  objective_of <- function(parameters, frame) {
+    get_obj(fit_fims(
+      initialize_fims(by_area_M(parameters), frame),
+      optimize = FALSE
+    ))
+  }
+  additive <- objective_of(three_areas, FIMSFrame(three_area_data))
+  empirical <- objective_of(empirical_three_areas, empirical_three_area_frame)
+  staying <- objective_of(three_area_base, FIMSFrame(three_area_data))
+  move <- withr::with_seed(
+    1, stats::runif(length(additive[["env"]][["par"]]), -0.1, 0.1)
+  )
+  joint_at_move <- function(obj) {
+    obj[["env"]][["f"]](obj[["env"]][["par"]] + move, order = 0)
+  }
+  #' @description Test that movement between areas that differ in M changes the joint negative log-likelihood, so the comparisons below can fail.
+  expect_false(isTRUE(all.equal(joint_at_move(staying), joint_at_move(additive))))
+  #' @description Test that an Empirical transition with p_k = exp(x_k) / (1 + sum_j exp(x_j)) at every age gives the joint negative log-likelihood of the AdditiveLogistic transition with logit_probability x.
+  expect_equal(
+    object = joint_at_move(empirical),
+    expected = joint_at_move(additive),
+    tolerance = 1e-12
+  )
+  #' @description Test that an Empirical transition with the AdditiveLogistic proportions gives the Laplace objective of the AdditiveLogistic transition.
+  expect_equal(
+    object = empirical[["fn"]](empirical[["par"]]),
+    expected = additive[["fn"]](additive[["par"]]),
+    tolerance = 1e-12
+  )
+  #' @description Test that an Empirical transition with the AdditiveLogistic proportions gives the report of the AdditiveLogistic transition.
+  expect_equal(
+    object = empirical[["report"]](empirical[["env"]][["par"]] + move),
+    expected = additive[["report"]](additive[["env"]][["par"]] + move),
+    tolerance = 1e-12
+  )
+
+  no_change <- get_obj(fit_fims(
+    initialize_fims(
+      protogynous_partition(default_parameters), FIMSFrame(data_with_axis())
+    ),
+    optimize = FALSE
+  ))
+  #' @description Test that a sex change changes the joint negative log-likelihood of a model whose males do not spawn, so the comparisons below can fail.
+  expect_false(isTRUE(all.equal(
+    joint_at_move(no_change), joint_at_move(protogynous_obj)
+  )))
+  #' @description Test that an Empirical sex change with p(a) = 1 / (1 + exp(-(a - 6))) from female to male and 0 from male to female gives the joint negative log-likelihood of the Logistic sex change.
+  expect_equal(
+    object = joint_at_move(empirical_protogynous_obj),
+    expected = joint_at_move(protogynous_obj),
+    tolerance = 1e-12
+  )
+  #' @description Test that an Empirical sex change with the Logistic proportions gives the Laplace objective of the Logistic sex change.
+  expect_equal(
+    object = empirical_protogynous_obj[["fn"]](empirical_protogynous_obj[["par"]]),
+    expected = protogynous_obj[["fn"]](protogynous_obj[["par"]]),
+    tolerance = 1e-12
+  )
+  #' @description Test that an Empirical sex change with the Logistic proportions gives the report of the Logistic sex change.
+  expect_equal(
+    object = empirical_protogynous_obj[["report"]](
+      empirical_protogynous_obj[["env"]][["par"]] + move
+    ),
+    expected = protogynous_obj[["report"]](protogynous_obj[["env"]][["par"]] + move),
+    tolerance = 1e-12
+  )
+})
+
+test_that("an Empirical transition uses the proportions of each year in that year", {
+  # In year 10 only, 0.6 of the fish in the west move east at every age.
+  year_10 <- dplyr::bind_rows(
+    two_area_movement,
+    transition_at_age_rows(
+      "Movement", "area", c("west", "east"), c("east", "west"),
+      rbind(rep(0.6, length(ages)), rep(0.05, length(ages))),
+      timing = 10
+    )
+  )
+  predict <- function(input) {
+    FIMS:::model_predictions(input[["parameters"]], input[["model_data"]])
+  }
+  by_default <- predict(two_area_input(two_area_movement))
+  with_year_10 <- predict(two_area_input(year_10))
+  n_years <- get_n_years(data_4_model)
+  differs_by_year <- vapply(seq_len(n_years), function(year) {
+    west <- function(predictions) by_category(predictions, "numbers_at_age", 1)
+    any(abs(west(with_year_10)[year, ] - west(by_default)[year, ]) > 1e-10)
+  }, logical(1))
+  #' @description Test that transition_at_age rows for year 10 move fish at the start of year 10 in place of the default rows, so numbers in the west differ from year 10 on and not before.
+  expect_equal(
+    object = differs_by_year,
+    expected = seq_len(n_years) >= 10
+  )
+  movement <- two_area_input(year_10)[["model_data"]][["schedule"]][[
+    "transitions"
+  ]][["Movement"]]
+  west_to_east <- which(movement[["flows"]][["label"]] == "west -> east")
+  year_10_index <- 10 - get_start_year(data_4_model) + 1
+  #' @description Test that the year 10 rows set the west to east proportions of year 10 only, and every other year, including the year after the last, reads the default rows.
+  expect_equal(
+    object = lapply(movement[["proportions"]], \(proportions) {
+      proportions[west_to_east, ]
+    }),
+    expected = lapply(seq_along(movement[["proportions"]]), \(year) {
+      if (year == year_10_index) {
+        rep(0.6, length(ages))
+      } else {
+        dplyr::if_else(ages <= 3, 0.1, 0.3)
+      }
+    })
+  )
+})
+
+test_that("1 model has an estimated transition on 1 axis and an input transition on another", {
+  # 2 sexes in 3 areas. Females change to males in the west, with an
+  # estimated Logistic form. Fish move between the east and the north with
+  # proportions from the data. The 2 transitions act on separate categories.
+  categories <- tidyr::expand_grid(
+    sex = c("female", "male"), area = c("north", "west", "east")
+  )
+  fecundity <- dplyr::filter(data_big, type == "weight_at_age") |>
+    dplyr::cross_join(categories) |>
+    dplyr::mutate(
+      type = "fecundity_at_age",
+      observed = dplyr::if_else(sex == "female", observed, 0)
+    )
+  frame <- data_big |>
+    dplyr::mutate(sex = NA_character_, area = NA_character_) |>
+    dplyr::bind_rows(
+      fecundity,
+      transition_at_age_rows(
+        "Movement", "area", c("east", "north"), c("north", "east"),
+        rbind(dplyr::if_else(ages <= 3, 0.1, 0.3), rep(0.2, length(ages)))
+      )
+    ) |>
+    FIMSFrame()
+  mixed <- setup_default_parameters(frame) |>
+    FIMS:::add_process_columns() |>
+    add_partition(sex = c("female", "male"), area = c("north", "west", "east")) |>
+    add_recruitment_split(
+      sex = c(female = 0.5, male = 0.5),
+      area = c(north = 0.2, west = 0.5, east = 0.3)
+    ) |>
+    split_population_rows("log_init_naa", "sex", \(value, level) value + log(0.5)) |>
+    split_population_rows("log_init_naa", "area", \(value, level) value + log(1 / 3)) |>
+    split_population_rows("proportion_female", "sex", \(value, level) value) |>
+    split_population_rows("proportion_female", "area", \(value, level) value) |>
+    add_transition(
+      "SexChange", "sex",
+      from = "female", to = "male", "Logistic",
+      inflection_point = 6, slope = 1
+    ) |>
+    dplyr::mutate(area = dplyr::if_else(
+      transition_name %in% "SexChange", "west", area
+    ))
+  schedule <- get_schedule(mixed, frame) |>
+    expect_output("Movement")
+  #' @description Test that a model with an estimated sex change in the west and an Empirical movement between the east and the north runs both at the year boundary.
+  expect_setequal(
+    object = dplyr::filter(schedule, year == 2, run == "transition")[["name"]],
+    expected = c("SexChange", "Movement")
+  )
+  # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+  comparison <- compare_tape_with_plain_r(
+    mixed, frame,
+    n_points = 5, n_gradient_points = 1
+  )
+  #' @description Test that the taped objective of a model with an estimated Logistic transition and an Empirical transition equals the model in plain R at 5 points near its starting values.
+  expect_equal(
+    object = comparison[["value_failures"]],
+    expected = character(0)
+  )
+  #' @description Test that the taped gradient of a model with an estimated Logistic transition and an Empirical transition matches central differences of the model in plain R, the Logistic parameters included.
+  expect_equal(
+    object = comparison[["gradient_failures"]],
+    expected = character(0)
+  )
 })
 
 test_that("add_transition() fills the flows of a matrix form and starts from default values", {
@@ -383,6 +721,36 @@ test_that("add_transition() returns correct outputs for edge cases", {
     )),
     expected = c("SexChangeWest", "SexChangeEast")
   )
+
+  predict <- function(input) {
+    FIMS:::model_predictions(
+      input[["parameters"]], input[["model_data"]]
+    )[["population_by_category"]][["numbers_at_age"]]
+  }
+  # The default rows given again for each model year and the year after the
+  # last, with no rows for every year.
+  years <- get_start_year(data_4_model):(get_end_year(data_4_model) + 1)
+  by_year <- purrr::map(years, \(year) {
+    dplyr::mutate(two_area_movement, timing = year)
+  }) |>
+    dplyr::bind_rows()
+  #' @description Test that transition_at_age rows for every year with the values of the default rows give the numbers of the default rows.
+  expect_equal(
+    object = predict(two_area_input(by_year)),
+    expected = predict(two_area_input(two_area_movement)),
+    tolerance = 1e-12
+  )
+  female_to_male <- dplyr::filter(sex_change_rows, sex == "female")
+  frame <- FIMSFrame(dplyr::bind_rows(data_with_axis(), female_to_male))
+  one_flow <- initialize_fims(
+    protogynous_partition(setup_default_parameters(frame)), frame
+  )
+  #' @description Test that an Empirical sex change with rows only from female to male gives the numbers of the change with a proportion of 0 from male to female, as fish that take no flow stay.
+  expect_equal(
+    object = predict(one_flow),
+    expected = predict(empirical_protogynous_input),
+    tolerance = 1e-12
+  )
 })
 
 ## Error handling ----
@@ -470,6 +838,120 @@ test_that("add_transition() returns correct error messages", {
       FIMS:::category_table(moving_and_changing)
     ),
     regexp = "\"Movement\" and \"SexChange\" both act on"
+  )
+})
+
+test_that("initialize_fims() returns correct error messages for transition_at_age rows", {
+  #' @description Test that add_transition() refuses the Empirical form and says that its rows come from the transition_at_age data.
+  expect_error(
+    object = add_transition(
+      three_area_base, "Movement", "area",
+      module_type = "Empirical"
+    ),
+    regexp = "transition_at_age"
+  )
+  estimated_movement <- two_area_parameters |>
+    dplyr::filter(!module_name %in% "Transition") |>
+    add_transition("Movement", "area", module_type = "AdditiveLogistic")
+  #' @description Test that initialize_fims() stops when transition_at_age rows name a transition that is estimated, not Empirical.
+  expect_error(
+    object = two_area_input(two_area_movement, estimated_movement),
+    regexp = "not Empirical in the parameters"
+  )
+  #' @description Test that initialize_fims() stops when an Empirical flow has no transition_at_age rows.
+  expect_error(
+    object = two_area_input(dplyr::filter(two_area_movement, area == "west")),
+    regexp = "no \"?transition_at_age\"? rows for the flow \"east -> west\""
+  )
+  west_to_east_only <- dplyr::filter(
+    two_area_parameters,
+    !(module_name %in% "Transition" & area %in% "east")
+  )
+  #' @description Test that initialize_fims() stops when the transition_at_age rows have a flow that the parameters do not have, as the model would not move those fish.
+  expect_error(
+    object = two_area_input(two_area_movement, west_to_east_only),
+    regexp = "do\\s+not\\s+have:\\s+\"?east -> west\"?"
+  )
+  #' @description Test that add_process() refuses a process on the proportions of an Empirical transition, which are data.
+  expect_error(
+    object = add_process(
+      two_area_parameters,
+      transition_at_age ~ 1 + (1 | year),
+      module_name = "Transition",
+      transition_name = "Movement"
+    ),
+    regexp = "input\\s+of\\s+an\\s+Empirical\\s+transition"
+  )
+  #' @description Test that initialize_fims() stops when a flow has 2 rows for 1 age.
+  expect_error(
+    object = two_area_input(
+      dplyr::bind_rows(two_area_movement, two_area_movement[1, ])
+    ),
+    regexp = "more than 1 row for\\s+an age"
+  )
+  # A row for year 5 at every age but age 3 of the flow from the west, which
+  # would otherwise take its default.
+  year_5 <- dplyr::filter(two_area_movement, area == "west", age != 3) |>
+    dplyr::mutate(timing = 5)
+  #' @description Test that initialize_fims() stops when a year with its own rows lacks an age, as rows are never filled from the default.
+  expect_error(
+    object = two_area_input(dplyr::bind_rows(two_area_movement, year_5)),
+    regexp = "no row for some ages\\s+in year 5"
+  )
+  #' @description Test that initialize_fims() stops for a row at an age the model does not have.
+  expect_error(
+    object = two_area_input(dplyr::bind_rows(
+      two_area_movement,
+      dplyr::mutate(two_area_movement[1, ], age = max(ages) + 1)
+    )),
+    regexp = "an age the\\s+model does not have"
+  )
+  model_years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  model_years_only <- purrr::map(model_years, \(year) {
+    dplyr::mutate(two_area_movement, timing = year)
+  }) |>
+    dplyr::bind_rows()
+  #' @description Test that initialize_fims() stops when rows by year, with no default, leave out the year after the last model year, as weight at age does.
+  expect_error(
+    object = two_area_input(model_years_only),
+    regexp = paste0("no row for some ages\\s+in year ", max(model_years) + 1)
+  )
+  for (value in c(-999, NA, 1.5)) {
+    invalid <- dplyr::mutate(
+      two_area_movement,
+      observed = dplyr::if_else(dplyr::row_number() == 1, value, observed)
+    )
+    #' @description Test that initialize_fims() stops for a proportion that is -999, NA or above 1, and names the default rows that hold it.
+    expect_error(
+      object = two_area_input(invalid),
+      regexp = "missing or\\s+outside 0 to 1 in\\s+year\\s+NA\\s+\\(the\\s+default\\s+rows\\)",
+      label = paste("value", value)
+    )
+  }
+  # From the north at age 4, 0.7 move west and 0.5 east.
+  too_many <- dplyr::mutate(three_area_movement, observed = dplyr::case_when(
+    area == "north" & to == "west" & age == 4 ~ 0.7,
+    area == "north" & to == "east" & age == 4 ~ 0.5,
+    .default = observed
+  ))
+  #' @description Test that initialize_fims() stops when the flows out of 1 level at 1 age sum to more than 1.
+  expect_error(
+    object = initialize_fims(
+      empirical_three_areas,
+      FIMSFrame(dplyr::bind_rows(three_area_data, too_many))
+    ),
+    regexp = "out of\\s+\"north\"\\s+sum to\\s+1\\.2"
+  )
+  #' @description Test that the catch-at-age model refuses transition_at_age data, which only the schedule core reads.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "catch_at_age"),
+      initialize_fims(
+        default_parameters,
+        FIMSFrame(dplyr::bind_rows(data_big, dplyr::select(two_area_movement, -area)))
+      )
+    ),
+    regexp = "transition_at_age data"
   )
 })
 

@@ -225,6 +225,50 @@ get_schedule(sex_area, data_sex_area)
 
 Which year's value a transition uses is a choice still to confirm. The draft applies the value of year y as fish enter year y, as recruitment uses the process value of the year recruits enter. The values of year 1 set the unfished equilibrium.
 
+### Movement as data
+
+A transition is either estimated, with the `Logistic` or `AdditiveLogistic` form, or input, with the `Empirical` form. The proportions of an `Empirical` transition are `transition_at_age` rows in the data, as weight at age is for empirical weight-at-age (EWAA) growth. Each row is the proportion of the fish in 1 level at 1 age that take 1 flow. The from level goes in the axis column, the to level in `to`, and the name of the transition in `transition_name`.
+
+`setup_default_parameters()` finds the rows and writes 1 `Empirical` row per flow, with no value, so the model needs no call to `add_transition()`. The rows follow the `timing` rules of weight at age (`vignette("fims-input-data", package = "FIMS")`). The proportions are not estimated and are not in the likelihood.
+
+A model can have an estimated transition and an input transition if they act on different categories, such as a sex change in the west and movement between the east and the north. 2 transitions cannot act on 1 category.
+
+Here, 0.1 of the fish in the west move east at ages 1 to 3, and 0.3 at older ages. 0.05 of the fish in the east move west at every age.
+
+```{r empirical-movement}
+movement_at_age <- tidyr::expand_grid(
+  area = c("west", "east"), age = get_ages(data_sex_area)
+) |>
+  dplyr::mutate(
+    type = "transition_at_age", transition_name = "Movement",
+    to = dplyr::if_else(area == "west", "east", "west"),
+    timing = NA_real_, unit = "proportion",
+    observed = dplyr::case_when(
+      area == "east" ~ 0.05,
+      age <= 3 ~ 0.1,
+      .default = 0.3
+    )
+  )
+data_movement_input <- data_big |>
+  dplyr::mutate(sex = NA_character_, area = NA_character_) |>
+  dplyr::bind_rows(fecundity_at_age, movement_at_age) |>
+  FIMSFrame()
+movement_input <- setup_default_parameters(data_movement_input) |>
+  add_partition(sex = c("female", "male"), area = c("west", "east")) |>
+  add_recruitment_split(
+    sex = c(female = 0.5, male = 0.5), area = c(west = 0.7, east = 0.3)
+  ) |>
+  write_category_rows(axes = c("sex", "area"))
+movement_input |>
+  dplyr::filter(module_name == "Transition") |>
+  dplyr::select(transition_name, module_type, label, sex, area, to, value)
+movement_input_fit <- initialize_fims(movement_input, data_movement_input) |>
+  fit_fims(optimize = FALSE)
+objectives(movement_input_fit)
+```
+
+The 2 areas have the same biology here, and no data are by area, so moving fish between them leaves the objective as it is with no axes.
+
 ## Overlapping rows
 
 `NA` on an axis means every level, so 2 rows can cover 1 category. The draft follows option 2A of discussion #2045: the more specific row wins. Here every category reads the default `log_M` rows, except males in the east, who read their own.
@@ -363,6 +407,7 @@ estimates |>
 * Recruitment parameters by category, and more than 1 population.
 * An estimated ratio of F between levels, such as `log_Fmort ~ factor(year) + sex`, which needs linear predictors (#1943).
 * Priors on transition parameters. `add_priors()` refuses them.
+* The proportions of an `Empirical` transition in `get_estimates()`. They are in the data.
 
 To go back to the catch-at-age model:
 

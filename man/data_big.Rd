@@ -9,7 +9,7 @@ A data frame with 2808 observations of 8
 variables:
 \describe{
 \item{type}{The type of input the row contains. Allowed types include
-age_comp, age_to_length_conversion, ageing_error, index, catch, conditional_age_at_length, fecundity_at_age, length_bin, length_comp, and weight_at_age.}
+age_comp, age_to_length_conversion, ageing_error, index, catch, conditional_age_at_length, fecundity_at_age, length_bin, length_comp, transition_at_age, and weight_at_age.}
 \item{fleet}{A character string providing the name of the information
 source that the input was collected from, e.g., \code{"Trawl fishery"} or
 \code{"age_zero_survey"}. Entries can be \code{NA} for information that is not
@@ -39,7 +39,8 @@ used for \code{weight_at_age} data. \code{number} or \code{proportion} are each 
 units for the composition data, where the former is the preferred unit
 of measurement. \code{proportion} is also used for \code{ageing_error} data, the
 probability that a fish of a given true age is read as the age in
-\code{age}.}
+\code{age}, and for \code{transition_at_age} data, the proportion of the fish in
+1 level that move to the level in \code{to}.}
 \item{uncertainty}{A character string with a right-handed formula
 specifying the distributional assumptions for the entry in \code{observed}.
 See \code{\link[=FIMSFrame]{FIMSFrame()}} for more information about this column. For

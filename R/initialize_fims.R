@@ -225,6 +225,9 @@ check_catch_at_age_inputs <- function(parameters, data) {
     if (any(get_data(data)[["type"]] %in% "fecundity_at_age")) {
       "fecundity_at_age data"
     },
+    if (any(get_data(data)[["type"]] %in% "transition_at_age")) {
+      "transition_at_age data"
+    },
     if (any(!is.na(get_data(data)[["fraction"]]))) "a data fraction"
   )
   if (length(found) > 0) {

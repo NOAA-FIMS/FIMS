@@ -57,12 +57,15 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     ))
   }
   parameter_table <- parameters |>
-    # The EWAA weight_at_age row is a placeholder: weights come from the
-    # data, whatever its estimation type. Any other row with no estimation
-    # type is a constant.
+    # The EWAA weight_at_age row and the transition_at_age rows of an
+    # Empirical transition are placeholders: weights and proportions come
+    # from the data, whatever their estimation type. Any other row with no
+    # estimation type is a constant.
     dplyr::filter(
       !(.data[["module_name"]] %in% "Growth" &
-        .data[["label"]] == "weight_at_age")
+        .data[["label"]] == "weight_at_age"),
+      !(.data[["module_name"]] %in% "Transition" &
+        .data[["label"]] %in% "transition_at_age")
     ) |>
     dplyr::mutate(estimation_type = dplyr::coalesce(
       .data[["estimation_type"]], "constant"
@@ -330,7 +333,8 @@ check_finite_values <- function(parameter_table) {
       "i" = "Every value the model reads, estimated or constant, must be a
       finite number.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
-      !is.finite(value), label != \"weight_at_age\",
+      !is.finite(value), !label %in% c(\"weight_at_age\",
+      \"transition_at_age\"),
       !estimation_type %in% \"derived\")}."
     ))
   }

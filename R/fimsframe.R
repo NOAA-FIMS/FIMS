@@ -1893,6 +1893,69 @@ validate_weight_at_age <- function(data, ages, years) {
   invisible(TRUE)
 }
 
+# Transition proportions are inputs, as weight at age is, for the model years
+# and the year after the last. A row before the first model year would be
+# dropped below with no message. The build reads the rows of each flow and
+# checks their ages and values (read_transition_at_age()).
+validate_transition_at_age <- function(data, years) {
+  transition_data <- dplyr::filter(data, .data[["type"]] == "transition_at_age")
+  if (NROW(transition_data) == 0) {
+    return(invisible(TRUE))
+  }
+  missing_columns <- setdiff(c("transition_name", "to", "age"), names(data))
+  if (length(missing_columns) > 0) {
+    cli::cli_abort(c(
+      "x" = "The data have {.var transition_at_age} rows but no
+      {.val {missing_columns}} column{?s}.",
+      "i" = "Each row is the proportion of the fish at 1 age that take 1
+      flow: the transition in {.var transition_name}, the from level in the
+      column of its axis and the to level in {.var to}."
+    ))
+  }
+  unnamed <- is.na(transition_data[["transition_name"]]) |
+    is.na(transition_data[["to"]])
+  if (any(unnamed)) {
+    cli::cli_abort(c(
+      "x" = "{sum(unnamed)} {.var transition_at_age} row{?s} {?has/have} no
+      {.var transition_name} or no {.var to} level.",
+      "i" = "Each row names its transition in {.var transition_name} and the
+      level its fish move to in {.var to}.",
+      "i" = "Use {.code dplyr::filter(data, type == 'transition_at_age',
+      is.na(transition_name) | is.na(to))} to find the rows."
+    ))
+  }
+  outside_timings <- setdiff(
+    stats::na.omit(unique(transition_data[["timing"]])),
+    years
+  )
+  if (length(outside_timings) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var transition_at_age} has rows for
+      {cli::qty(length(outside_timings))}year{?s} {.val {outside_timings}},
+      outside the model years and the year after the last
+      ({min(years)}-{max(years)}).",
+      "i" = "A {.var timing} gives the proportions of 1 of those years, and
+      {.code timing = NA} gives them for every year. Remove the other rows.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+      'transition_at_age'), timing)} to see the years with rows."
+    ))
+  }
+  invalid_units <- transition_data[["unit"]][
+    is.na(transition_data[["unit"]]) | transition_data[["unit"]] != "proportion"
+  ]
+  if (length(invalid_units) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var transition_at_age} has units other than {.val proportion}:
+      {.val {unique(invalid_units)}}.",
+      "i" = "Each value is the proportion of the fish in the from level that
+      take the flow, so every row needs {.code unit = \"proportion\"}.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+      'transition_at_age'), unit)} to see the units."
+    ))
+  }
+  invisible(TRUE)
+}
+
 # dlnorm takes the log of each observation, so a negative catch or an index of
 # 0 or less makes the objective NaN. A catch of 0 is allowed because it is
 # treated as a year with no fishing (see setup_default_Fleet()).
@@ -2251,7 +2314,7 @@ FIMSFrame <- function(data) {
     data,
     !.data$type %in% c(
       "age_to_length_conversion", "weight_at_age", "ageing_error",
-      "fecundity_at_age"
+      "fecundity_at_age", "transition_at_age"
     )
   ) |>
     dplyr::pull(.data$timing)
@@ -2357,6 +2420,7 @@ FIMSFrame <- function(data) {
     ages = ages,
     years = start_year:(end_year + 1)
   )
+  validate_transition_at_age(data, years = start_year:(end_year + 1))
   validate_ageing_error(data, ages = ages, years = years)
 
   # Work on filling in missing data with -999 and arrange in the correct

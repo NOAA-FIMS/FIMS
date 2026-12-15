@@ -323,8 +323,13 @@ schedule_biology <- function(module_parameters, model_data) {
     rep(by_category[["proportion_female"]], length.out = length(ages))
   })
   # The proportion of each flow by age, from each transition's form, by year
-  # when a process or formula varies the transition by year, else 1 set.
+  # when a process or formula varies the transition by year, else 1 set. An
+  # Empirical transition's proportions are data, read by year at the build
+  # (read_transition_at_age()), so they enter the tape as constants.
   transitions <- lapply(schedule[["transitions"]], function(transition) {
+    if (transition[["form"]] == "Empirical") {
+      return(transition)
+    }
     values <- module_parameters[["Transition"]][[transition[["name"]]]]
     n_value_years <- max(vapply(transition[["positions"]], nrow, integer(1)))
     transition[["proportions"]] <- lapply(seq_len(n_value_years), function(year) {

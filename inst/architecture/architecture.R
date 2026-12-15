@@ -128,7 +128,7 @@ draw <- function() {
   )
   box(
     71, 97, 66.5, 79.5, "Transitions",
-    "Each transition is its allowed (from, to) flows and the share that moves. P[to, from] is the documented view.",
+    "Allowed (from, to) flows and the share that moves. Estimated: Logistic, AdditiveLogistic. Input: Empirical. P[to, from] is the documented view.",
     bands[["build"]]
   )
   box(

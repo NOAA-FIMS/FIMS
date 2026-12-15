@@ -237,6 +237,18 @@ check_process <- function(parameters, formula, module_name, fleet,
   )
   old_rows <- dplyr::filter(parameters, is_target)
   check_new_target(old_rows, target)
+  # An Empirical transition's proportions are data, not parameters, so its
+  # rows have no estimation_type and nothing for a process to vary.
+  if (any(old_rows[["module_type"]] %in% "Empirical")) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} is the input of an Empirical transition, so it
+      cannot take a process.",
+      "i" = "Its proportions are {.val transition_at_age} data rows, not
+      parameters. To estimate the transition, remove its rows from the data
+      and add it with {.fn add_transition} and the Logistic or
+      AdditiveLogistic form."
+    ))
+  }
 
   # Some values constant and some estimated (e.g., log_Fmort in years with no
   # catch). Blocks would estimate the constant ones. A process keeps them

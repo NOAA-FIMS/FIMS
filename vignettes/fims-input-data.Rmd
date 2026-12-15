@@ -356,6 +356,31 @@ FIMS::data_big |>
   ggtitle("Weight-at-age by time step in data_big example data set")
 ```
 
+## Transition-at-age data (`type == "transition_at_age"`)
+
+Transition-at-age data are optional, and only models with a partition read them (see `vignette("fims-partition")`). Each row is the proportion of the fish in 1 level of an axis, at 1 age, that move to another level each year, such as females that change to males. The from level goes in the column of the axis, the to level in `to`, and the name of the transition in `transition_name`. The `unit` column should be `proportion` and the uncertainty should be `NA`. The proportions are inputs, so they are not in the likelihood. `setup_default_parameters()` makes each named transition `Empirical`, so its proportions come from these rows.
+
+Rows follow the `timing` rules of weight at age above, with 1 row for each model age and flow. The rows of year y move the fish as they enter year y, after ageing, so `age` is their age in year y.
+
+Each value must be from 0 to 1, and the flows out of 1 level at 1 age can sum to no more than 1. The fish that take no flow stay.
+
+`data_big` has no transition-at-age rows. Here are the first rows of a sex change from female to male, in which half of the females at age 6 change to male each year.
+
+```{r transition_at_age}
+tibble::tibble(
+  type = "transition_at_age",
+  transition_name = "SexChange",
+  sex = "female",
+  to = "male",
+  age = 1:12,
+  timing = NA_real_,
+  observed = 1 / (1 + exp(-(1:12 - 6))),
+  unit = "proportion",
+  uncertainty = NA_character_
+) |>
+  head(3)
+```
+
 ## Ageing error (`type == "ageing_error"`)
 
 Ageing error data are optional. Age readers do not always assign the true age, which spreads a strong year class across neighboring ages. With ageing error rows, each fleet's expected age composition is moved from true age to observed age before it is compared to the data. Length compositions, catch, and indices still use true age, and ageing error is not part of the likelihood.

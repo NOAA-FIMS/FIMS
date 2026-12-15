@@ -26,7 +26,8 @@ add_transition(
 a flow form such as Logistic. A matrix form such as AdditiveLogistic
 takes neither.}
 
-\item{module_type}{The form: \code{"Logistic"} or \code{"AdditiveLogistic"}.}
+\item{module_type}{The form of an estimated transition: \code{"Logistic"} or
+\code{"AdditiveLogistic"}.}
 
 \item{...}{The form's parameters, named, each with 1 value or 1 per flow.
 With none, each starts from a default: half the fish move at the middle
@@ -64,6 +65,27 @@ first level to each other level in turn, then from the second level, and
 so on, which is the order of values given in \code{...}.
 }
 
+A transition can also be input as data, with the form \code{"Empirical"}, as
+EWAA growth reads weight at age. Its proportions are \code{transition_at_age}
+rows of the data, and \code{\link[=setup_default_parameters]{setup_default_parameters()}} writes its rows from
+them, so it needs no call to \code{add_transition()}. Each data row is the
+proportion of the fish in the from level that take 1 flow at 1 age, on the
+natural scale, from 0 to 1. It names the transition in \code{transition_name},
+the from level in the axis column and the to level in \code{to}. Only the
+flows in the rows move fish, and the fish that take no flow stay. The
+rules for years are those of weight at age: rows with \code{timing = NA} are the
+default for every year, and rows with a \code{timing} replace it in that year.
+Each timing used needs 1 row for each model age. Without \code{timing = NA}
+rows, each model year and the year after the last need their own rows.
+The rows of year y move the fish as they enter year y, after ageing, so
+\code{age} is their age in year y. The rows of the first model year set only the
+unfished equilibrium. \code{\link[=initialize_fims]{initialize_fims()}} stops when a flow of the
+parameters has no rows, when the rows have a flow the parameters do not
+have, when a flow has missing, repeated or extra rows in a year, when a value is
+missing (\code{NA} or -999) or outside 0 to 1, when the flows out of 1 category
+at 1 age and year sum to more than 1, and when the rows name a transition
+that is not Empirical.
+
 The parameter tibble gains 1 row per flow and parameter, with
 \code{module_name} "Transition", the name in \code{transition_name}, the from level
 in the axis column and the to level in the \code{to} column. The rows can be
@@ -92,6 +114,31 @@ parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
     logit_probability ~ from + (1 | from:year),
     module_name = "Transition", transition_name = "Movement"
   )
+# Movement input as data: each year, 0.1 of the fish in the west move east
+# at ages 1 to 3, and 0.3 at older ages. 0.05 of the fish in the east move
+# west at every age. As a matrix with 1 column per from area and 1 row per
+# to area, west then east, that is rbind(c(0.9, 0.05), c(0.1, 0.95)) at
+# ages 1 to 3 and rbind(c(0.7, 0.05), c(0.3, 0.95)) at older ages.
+ages <- get_ages(FIMSFrame(data_big))
+movement <- tibble::tibble(
+  type = "transition_at_age", transition_name = "Movement",
+  area = rep(c("west", "east"), each = length(ages)),
+  to = rep(c("east", "west"), each = length(ages)),
+  age = rep(ages, times = 2), timing = NA_real_, unit = "proportion",
+  observed = c(dplyr::if_else(ages <= 3, 0.1, 0.3), rep(0.05, length(ages)))
+)
+# Fecundity at age for each area, which a model with axes needs.
+fecundity <- dplyr::filter(data_big, type == "weight_at_age") |>
+  tidyr::crossing(area = c("west", "east")) |>
+  dplyr::mutate(type = "fecundity_at_age")
+data_movement <- data_big |>
+  dplyr::mutate(area = NA_character_) |>
+  dplyr::bind_rows(movement, fecundity) |>
+  FIMSFrame()
+# setup_default_parameters() writes 1 Empirical row per flow.
+parameters <- setup_default_parameters(data_movement) |>
+  add_partition(area = c("west", "east"))
+dplyr::filter(parameters, module_name == "Transition")
 }
 }
 \keyword{setup_default_parameters}
