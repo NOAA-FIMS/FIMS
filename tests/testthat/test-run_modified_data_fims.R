@@ -72,3 +72,51 @@ test_that("run_modified_data_fims() peels the last years of a model with fecundi
     expected = index_years(base) - 2
   )
 })
+
+test_that("run_modified_data_fims() keeps the transition_at_age rows of the year after the last year", {
+  withr::local_options(fims.core = "schedule")
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  # A sex change from female to male with rows for each model year and the
+  # year after the last, and no rows for every year. Each year has its own
+  # proportion, so a peel that dropped its year after the last could not
+  # build.
+  frame <- FIMSFrame(two_sex_data)
+  ages <- get_ages(frame)
+  years <- get_start_year(frame):(get_end_year(frame) + 1)
+  sex_change <- tidyr::expand_grid(timing = years, age = ages) |>
+    dplyr::mutate(
+      type = "transition_at_age", transition_name = "SexChange",
+      sex = "female", to = "male", unit = "proportion",
+      observed = 0.01 * timing / max(years)
+    )
+  sex_change_data <- dplyr::bind_rows(two_sex_data, sex_change)
+  parameters <- uniform_partition(
+    suppressMessages(setup_default_parameters(FIMSFrame(sex_change_data)))
+  )
+  peel_1 <- suppressMessages(run_modified_data_fims(
+    years_to_remove = 1, data = sex_change_data, parameters = parameters
+  ))
+  year_after_peel <- max(years) - 1
+  rows_after_peel <- function(data) {
+    data |>
+      dplyr::filter(type == "transition_at_age", timing == year_after_peel) |>
+      dplyr::arrange(age) |>
+      dplyr::pull(observed)
+  }
+  #' @description Test that a 1-year peel keeps the transition_at_age rows of the year after its last year, with their values, as it keeps weight at age.
+  expect_equal(
+    object = rows_after_peel(get_data(get_input(peel_1)[["frame"]])),
+    expected = rows_after_peel(sex_change_data)
+  )
+  #' @description Test that a 1-year peel of a model with transition_at_age rows by year keeps no transition_at_age rows after the year after its new last year.
+  expect_equal(
+    object = get_data(get_input(peel_1)[["frame"]]) |>
+      dplyr::filter(type == "transition_at_age") |>
+      dplyr::pull(timing) |>
+      max(),
+    expected = year_after_peel
+  )
+})
