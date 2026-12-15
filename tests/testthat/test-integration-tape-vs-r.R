@@ -9,9 +9,6 @@
 
 # integration_tape_vs_r ----
 ## Setup ----
-# TODO: add the plain-R comparison to
-# retape_difference() in test-integration-retape.R, so each model is built
-# once, and remove this file.
 # Each model of test-integration-retape.R, recorded as fit_fims() records it,
 # is compared with fims_model() run in plain R at 20 points near its starting
 # values (compare_tape_with_plain_r() in helper-tape-vs-r.R). The retape test
