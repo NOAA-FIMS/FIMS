@@ -294,7 +294,8 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
   # the model. as.integer() in a selectivity module is tested in
   # test-fimsfit.R.
   # The module rescales a dome to peak at 1. On AD values, which.max() gives
-  # the last age rather than the peak at age 3.
+  # the last age rather than the peak at age 3 in R 4.5, with the same
+  # warning. In R 4.6 it stops, and fit_fims() gives the same message.
   local({
     local_mocked_bindings(
       selectivity_functions = with_selectivity_function(
@@ -316,7 +317,7 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
       dplyr::filter(module_name != "Selectivity") |>
       dplyr::bind_rows(double_logistic) |>
       initialize_fims(data = data_4_model)
-    #' @description Test that fit_fims() stops on R's coercion warning when a module function uses which.max() on an estimated value.
+    #' @description Test that fit_fims() stops with its own message when a module function uses which.max() on an estimated value.
     expect_error(
       object = record_model(double_logistic_input),
       regexp = "turned an estimated value into an ordinary number"

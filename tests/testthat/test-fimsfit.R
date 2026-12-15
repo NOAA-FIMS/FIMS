@@ -1050,15 +1050,16 @@ test_that("`fit_fims()` stops when the model turns a constant parameter into an 
 
 test_that("`fit_fims()` stops when an sdreport value differs from the plain-R report", {
   # This changes a quantity that has a standard error but is not in the
-  # objective. On the tape, which.min() picks by the order values were added
-  # to the tape, not the smallest value.
+  # objective, on the tape only. It stands in for code that gives another
+  # value on AD values than on ordinary numbers with no warning.
   original_population_quantities <- FIMS:::population_quantities
   local_mocked_bindings(
     population_quantities = function(...) {
       quantities <- original_population_quantities(...)
       ratio <- quantities[["spawning_biomass_ratio"]]
-      quantities[["spawning_biomass_ratio"]] <-
-        ratio / ratio[suppressWarnings(which.min(ratio))]
+      if (inherits(ratio, "advector")) {
+        quantities[["spawning_biomass_ratio"]] <- 2 * ratio
+      }
       quantities
     }
   )

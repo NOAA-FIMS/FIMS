@@ -799,13 +799,30 @@ fit_fims <- function(input,
   # RTMB records the model once, with parameters as AD values. Some base R
   # functions, such as as.integer(), turn an estimated value into an ordinary
   # number with only the warning below, and the tape keeps that number at
-  # every parameter value. gettext() gives the warning in the language R
-  # uses, so the match works when R is not in English.
+  # every parameter value. In R 4.6, which.max() and which.min() stop with
+  # the error below instead, which does not say which value was the cause.
+  # gettext() gives each message in the language R uses, so the match works
+  # when R is not in English.
   dropped_value_warning <- gettext(
     "imaginary parts discarded in coercion",
     domain = "R"
   )
+  unordered_value_error <- gettext("cannot xtfrm 'x'", domain = "R-base")
   fit_fims_env <- environment()
+  stop_on_ordinary_number <- function(condition, message) {
+    if (grepl(message, conditionMessage(condition), fixed = TRUE)) {
+      cli::cli_abort(c(
+        "x" = "A function turned an estimated value into an ordinary
+        number while RTMB recorded the model.",
+        "i" = "Use {.fn approx}, {.fn var}, {.fn as.integer},
+        {.fn which.max} and {.fn which.min} only on data, not on
+        parameters or values computed from them. See Step 1 in
+        {.file vignettes/adding-new-module.Rmd}.",
+        "i" = "Run {.code rlang::last_trace()} to see which function did
+        this."
+      ), call = fit_fims_env)
+    }
+  }
   obj <- withCallingHandlers(
     RTMB::MakeADFun(
       function(parameters) fims_model(parameters, model_data),
@@ -815,20 +832,10 @@ fit_fims <- function(input,
       silent = TRUE
     ),
     warning = function(condition) {
-      if (grepl(dropped_value_warning, conditionMessage(condition),
-        fixed = TRUE
-      )) {
-        cli::cli_abort(c(
-          "x" = "A function turned an estimated value into an ordinary
-          number while RTMB recorded the model.",
-          "i" = "Use {.fn approx}, {.fn var}, {.fn as.integer},
-          {.fn which.max} and {.fn which.min} only on data, not on
-          parameters or values computed from them. See Step 1 in
-          {.file vignettes/adding-new-module.Rmd}.",
-          "i" = "Run {.code rlang::last_trace()} to see which function did
-          this."
-        ), call = fit_fims_env)
-      }
+      stop_on_ordinary_number(condition, dropped_value_warning)
+    },
+    error = function(condition) {
+      stop_on_ordinary_number(condition, unordered_value_error)
     }
   )
   # get_obj() uses these to record the model again for a fit read from a

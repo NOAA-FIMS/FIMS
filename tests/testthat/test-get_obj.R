@@ -19,8 +19,8 @@ test_that("`get_obj()` works with correct inputs", {
   for (fit in list(fit_big_optimized, fit_big_unoptimized)) {
     #' @description Test that `get_obj()` records a packaged fit's model again with no warning, so the packaged fit matches the current model code.
     expect_no_warning(obj <- get_obj(fit))
-    #' @description Test that `get_obj()` preserves the current TMB object structure.
-    expect_named(obj, names(fit@obj))
+    #' @description Test that the obj `get_obj()` records again has every element of the saved obj. A newer RTMB can add elements.
+    expect_contains(names(obj), names(fit@obj))
     #' @description Test that the model `get_obj()` records again for a packaged fit gives a finite objective.
     expect_true(is.finite(obj[["fn"]](obj[["par"]])))
   }
