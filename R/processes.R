@@ -981,7 +981,7 @@ target_rows <- function(parameters, target, module_name, fleet,
   is_target
 }
 
-#' Stop when a random term shared across levels is not one this version fits
+#' Stop when a random term shared across levels is not one FIMS fits
 #'
 #' Its grouping variables must be year, age, axes of the partition, or the
 #' flow levels of a transition. Its deviations are iid, or an AR1 process by

@@ -238,7 +238,7 @@ parameters_projection <- setup_default_parameters(
   )
 ```
 
-The full projection approach, with a target for the projected `spawning_biomass_ratio`, needs a prior on a derived quantity, which FIMS does not have yet. It is not included here.  
+The full projection approach, with a target for the projected `spawning_biomass_ratio`, needs a prior on a derived quantity, which FIMS does not have. It is not included here.  
 
 ### Model fit
 

@@ -294,7 +294,7 @@ test_that("reference lengths survive initialization across estimation settings",
       info = case
     )
 
-    #' @description Backend length at the youngest reference age equals the supplied younger length.
+    #' @description The model's length at the youngest reference age equals the supplied younger length.
     expect_equal(
       as.numeric(FIMS::get_report(fit)[["growth_mean_LAA"]][[1]][1]),
       lengths$input[lengths$label == "mean_length_young"],
@@ -349,7 +349,7 @@ test_that("reference lengths survive initialization across estimation settings",
         info = case
       )
 
-      #' @description Backend length at the 2 reference ages equals the physical lengths from updated working values.
+      #' @description The model's length at the 2 reference ages equals the physical lengths from updated working values.
       expect_equal(
         as.numeric(
           FIMS::get_report(updated_fit)[["growth_mean_LAA"]][[1]]
@@ -489,7 +489,7 @@ test_that("von bertalanffy growth converges when L1 L2 and K are estimable", {
   )
 
   #' @description Test that the active growth-derived age-to-length conversion path does not also
-  #' report a legacy fixed age_to_length_conversion matrix.
+  #' report a fixed age_to_length_conversion matrix.
   expect_equal(length(report[["age_to_length_conversion"]][[1]]), 0)
 
   #' @description Test that both biological and fleet-mapped mean WAA remain finite on the dynamic von Bertalanffy--Schnute path.
@@ -710,7 +710,7 @@ test_that("von bertalanffy report defaults to lightweight derived age-to-length 
 
   reference_indices <- match(reference_ages, FIMS::get_ages(ctx$data))
 
-  #' @description Backend SD-at-age recovers the supplied SDs at the two reference ages.
+  #' @description The model's SD-at-age recovers the supplied SDs at the two reference ages.
   expect_equal(
     as.numeric(report[["growth_sd_LAA"]][[1]])[reference_indices],
     supplied_sd,
@@ -820,7 +820,7 @@ test_that("von bertalanffy keeps explicit length_bin geometry when fixed age-to-
   #' @description Test that the growth-derived age-to-length conversion path is still active when explicit fleet bins are present.
   expect_equal(report[["age_to_length_conversion_derived_used"]][[1]][1], 1)
 
-  #' @description Test that the growth-derived path does not fall back to a legacy fixed age-to-length matrix.
+  #' @description Test that the growth-derived path does not fall back to a fixed age-to-length matrix.
   expect_equal(length(report[["age_to_length_conversion"]][[1]]), 0)
 })
 

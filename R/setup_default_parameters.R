@@ -394,8 +394,8 @@ setup_default_Growth <- function(
   }
 
   # Use interpolation SD anchors as the default von Bertalanffy--Schnute variability path.
-  # The delta-method wiring is retained in the backend, but it is not used
-  # in the default setup until it is re-derived for the traditional Von
+  # The delta-method option (delta_method_length_sd()) is not used in the
+  # default setup, because it needs to be re-derived for the traditional von
   # Bertalanffy parameterization.
   default <- setup_default_parameters_template(n_parameters = 9) |>
     dplyr::mutate(

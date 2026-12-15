@@ -9,7 +9,7 @@
 
 # integration_tape_vs_r ----
 ## Setup ----
-# TODO: before this goes to NOAA-FIMS, add the plain-R comparison to
+# TODO: add the plain-R comparison to
 # retape_difference() in test-integration-retape.R, so each model is built
 # once, and remove this file.
 # Each model of test-integration-retape.R, recorded as fit_fims() records it,

@@ -705,7 +705,7 @@ check_schedule <- function(schedule, components) {
       stats::setNames(problems, rep("x", length(problems))),
       "i" = "Spawning output with a lag of 0 must come before the
       recruitment that reads it, and a lag longer than 1 year reads spawning
-      before the first model year, which this version does not have.",
+      before the first model year, which the model does not have.",
       "i" = "Print the schedule with {.fn get_schedule}."
     ))
   }
