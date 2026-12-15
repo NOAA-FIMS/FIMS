@@ -1658,50 +1658,27 @@ test_that("`initialize_fims()` returns correct error messages for a process with
       "fixed_effects", estimation_type
     )
   )
-  #' @description Test that `initialize_fims()` errors for a process with only 1 estimated value and an estimated sd, which has nothing to inform it.
-  expect_error(
-    object = suppressWarnings(initialize_fims(estimated_sd, data = data_10_years)),
-    regexp = "1\\s+estimated\\s+value\\s+and\\s+estimates"
-  )
-  constant_sd <- dplyr::mutate(
-    one_estimated_dev,
-    estimation_type = dplyr::if_else(
-      module_name == "Recruitment" & label == "log_sd",
-      "constant", estimation_type
-    )
-  )
-  #' @description Test that `initialize_fims()` accepts a process on 1 estimated value when its sd is constant, so the process is a penalty.
+  #' @description Test that `initialize_fims()` accepts a process with only 1 estimated value and an estimated sd.
   expect_no_error(
-    suppressWarnings(initialize_fims(constant_sd, data = data_10_years))
+    suppressWarnings(initialize_fims(estimated_sd, data = data_10_years))
   )
   # An iid process on survey log_q around 2 block means, years 1 to 5 and 6
   # to 10, with only years 1 and 6 estimated. Each block mean fits its 1
   # value exactly.
-  one_value_per_block <- function(sd_estimation_type) {
-    setup_default_parameters(data_10_years) |>
-      add_process(
-        log_q ~ cut(year, c(-Inf, 5, Inf)) + (1 | year),
-        module_name = "Catchability",
-        fleet = "survey1",
-        sd = list(value = 0.3, estimation_type = sd_estimation_type)
-      ) |>
-      dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "log_q" & fleet %in% "survey1" & !timing %in% c(1, 6),
-        "constant", estimation_type
-      ))
-  }
-  #' @description Test that `initialize_fims()` errors for a process that estimates its sd and a mean for each estimated value, which leaves the sd nothing to inform it.
-  expect_error(
-    object = suppressWarnings(
-      initialize_fims(one_value_per_block("fixed_effects"), data = data_10_years)
-    ),
-    regexp = "estimates\\s+a\\s+mean\\s+for\\s+each"
-  )
-  #' @description Test that `initialize_fims()` accepts block means with 1 estimated value each when the process sd is constant.
+  one_value_per_block <- setup_default_parameters(data_10_years) |>
+    add_process(
+      log_q ~ cut(year, c(-Inf, 5, Inf)) + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1",
+      sd = list(value = 0.3, estimation_type = "fixed_effects")
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_q" & fleet %in% "survey1" & !timing %in% c(1, 6),
+      "constant", estimation_type
+    ))
+  #' @description Test that `initialize_fims()` accepts a process that estimates its sd and a mean for each estimated value.
   expect_no_error(
-    suppressWarnings(
-      initialize_fims(one_value_per_block("constant"), data = data_10_years)
-    )
+    suppressWarnings(initialize_fims(one_value_per_block, data = data_10_years))
   )
   # A random walk on log_Fmort with year 1 constant, set before or after
   # add_process().

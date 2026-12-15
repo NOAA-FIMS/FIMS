@@ -57,11 +57,11 @@
 #'    the difference of the years or ages. `initialize_fims()` warns when a
 #'    process with constant rows estimates its mean, sd or rho, because the
 #'    constant rows do not inform them.
-#' 11. A process with only 1 estimated value must hold its mean, sd and rho
-#'    constant. An iid or AR1 process is then a penalty on that value. A
-#'    random walk on 1 value has no density term. A process that estimates its
-#'    sd or rho also needs a block with at least 2 estimated values, because
-#'    a mean estimated for 1 value fits it exactly.
+#' 11. A process on 1 estimated value, or with a mean for each estimated
+#'    value, such as `log_q ~ factor(year) + (1 | year)`, is allowed, but an
+#'    estimated sd can then go to 0. With its mean, sd and rho constant, an
+#'    iid or AR1 process on 1 value is a penalty on that value. A random walk
+#'    on 1 value has no density term.
 #' 12. A prior ([add_priors()]) still scores a constant value, so a
 #'    likelihood profile, which holds the profiled value constant, keeps the
 #'    prior. [run_fims_likelihood()] profiles only a parameter with 1 row,

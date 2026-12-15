@@ -375,16 +375,13 @@ process_steps <- function(target_rows, is_estimated, target) {
   steps
 }
 
-#' Check that a process has enough estimated values for what it estimates
+#' Check that a process has estimated values
 #'
 #' With every value constant, the process informs only its own
 #' hyperparameters. When the values equal the mean, e.g., deviations fixed at
-#' 0, an estimated sd goes to 0 and the objective is unbounded. With 1
-#' estimated value, an estimated mean fits it exactly and an estimated sd or
-#' rho has nothing to inform it, so the sd can go to 0. The same holds when
-#' each estimated value has its own estimated mean (blocks of 1 value). With
-#' its mean, sd and rho all constant, a process on 1 estimated value is
-#' allowed.
+#' 0, an estimated sd goes to 0 and the objective is unbounded. A process on
+#' 1 estimated value, or with an estimated mean for each estimated value, is
+#' allowed, as in glmmTMB, though an estimated sd can then go to 0.
 #'
 #' Constant values are left out of the process, so they do not inform its
 #' estimated mean, sd or rho, and it warns. With every hyperparameter
@@ -392,7 +389,7 @@ process_steps <- function(target_rows, is_estimated, target) {
 #' does not warn.
 #' @param rows Every row of the target.
 #' @param hyperparameter_rows The expected_mean, log_sd and logit_rho rows of
-#'   the process, in the order of `rows` when they have 1 row per value.
+#'   the process.
 #' @param target The target's flat name.
 #' @noRd
 check_estimated_process <- function(rows, hyperparameter_rows, target) {
@@ -416,45 +413,6 @@ check_estimated_process <- function(rows, hyperparameter_rows, target) {
       {.code dplyr::distinct(parameters, module_name, fleet, label,
       estimation_type)}."
     ))
-  }
-  if (n_estimated == 1 && length(estimated_hyperparameters) > 0) {
-    cli::cli_abort(c(
-      "x" = "The process on {.val {target}} has 1 estimated value and
-      estimates {.val {estimated_hyperparameters}}.",
-      "i" = "A process leaves constant values out of its density. With 1
-      estimated value, an estimated mean fits it exactly and an estimated sd
-      or rho has nothing to inform it, so the sd can go to 0.",
-      "i" = "Estimate at least 2 values, or hold
-      {.val {estimated_hyperparameters}} constant.",
-      "i" = count_process_rows
-    ))
-  }
-  # A mean with 1 row per value gives each value its block: values that
-  # share 1 estimated mean (the same rtmb_level). A constant mean is known,
-  # so its value informs the sd. check_density_parameter_rows() has checked
-  # that the mean rows are in the order of `rows`.
-  mean_rows <- dplyr::filter(
-    hyperparameter_rows, .data[["label"]] == "expected_mean"
-  )
-  estimated_spread <- intersect(
-    c("log_sd", "logit_rho"), estimated_hyperparameters
-  )
-  if (n_estimated > 1 && length(estimated_spread) > 0 &&
-    nrow(mean_rows) == nrow(rows)) {
-    has_estimated_mean <- mean_rows[["estimation_type"]] != "constant"
-    block <- mean_rows[["rtmb_level"]][is_estimated]
-    if (all(has_estimated_mean[is_estimated]) && !anyDuplicated(block)) {
-      cli::cli_abort(c(
-        "x" = "The process on {.val {target}} estimates a mean for each of
-        its {n_estimated} estimated values and estimates
-        {.val {estimated_spread}}.",
-        "i" = "Each estimated mean fits its 1 value exactly, so an estimated
-        sd or rho has nothing to inform it and the sd can go to 0.",
-        "i" = "Use blocks with at least 2 estimated values, or hold
-        {.val log_sd} and {.val logit_rho} constant.",
-        "i" = count_process_rows
-      ))
-    }
   }
   n_constant <- nrow(rows) - n_estimated
   if (n_constant > 0 && length(estimated_hyperparameters) > 0) {
