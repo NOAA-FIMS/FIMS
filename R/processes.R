@@ -126,6 +126,9 @@
 #' so the SD and those values can drift together. For such a curve, hold the
 #' SD constant with `sd = list(value = 0.5, estimation_type = "constant")`.
 #'
+#' A covariate ([add_covariate()]) is not a formula variable. Its effect on a
+#' parameter with a random term by year is a path, added with [add_sem()].
+#'
 #' @param parameters The parameter tibble.
 #' @param formula `target ~ fixed term + random term`. See Details for the
 #'   forms.
@@ -263,6 +266,22 @@ check_process <- function(parameters, formula, module_name, fleet,
     ))
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
+  # A covariate's effect on a process is a path of the SEM, which scores the
+  # covariate and the process together.
+  covariate_terms <- intersect(variables, covariate_names(parameters))
+  if (length(covariate_terms) > 0) {
+    node <- sem_node_name(target, parameter_owner(old_rows)[1])
+    path_name <- sem_path_label(covariate_terms[1], node, 0)
+    cli::cli_abort(c(
+      "x" = "The formula for {.val {target}} uses the
+      {cli::qty(covariate_terms)}covariate{?s}
+      {.val {covariate_terms}}.",
+      "i" = "A covariate's effect is a path of the SEM. Give {.val {target}}
+      a random term by year here, then add the path with {.fn add_sem}, such
+      as {.code add_sem(parameters, \"{covariate_terms[1]} -> {node}, 0,
+      {path_name}\")}."
+    ))
+  }
   uses_age <- "age" %in% variables
   # Check a process by age before the rows are expanded by year and grouped,
   # so the message names the first problem to fix.
@@ -742,6 +761,23 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
       "i" = "Fix the transition's values, or estimate them with no prior."
     ))
   }
+  # A prior is written for the owner of its target's rows, a fleet, a
+  # transition or neither (NA). In module SEM, the AR1 paths of nodes with
+  # the same label share 1 flat label, such as inflection_point_logit_rho
+  # for a fleet's selectivity, a transition and maturity. add_priors() does
+  # not take a transition, so with no fleet given the rows must have 1 owner.
+  target_owners <- unique(parameter_owner(parameters)[is_target])
+  if (is.na(fleet) && length(target_owners) > 1) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} is in rows that differ in fleet or transition:
+      {.val {target_owners}}.",
+      "i" = "Give {.arg fleet} to pick 1 fleet's rows. {.fn add_priors} does
+      not take a transition, so rows with no fleet take a prior only when no
+      other fleet or transition has the label.",
+      "i" = "List the rows with {.code dplyr::filter(parameters, module_name ==
+      \"{module_name}\")}."
+    ))
+  }
   # Derived values are a mean plus a deviation, so a prior on them would
   # score a sum of parameters. Put it on the mean instead.
   if (any(parameters[["estimation_type"]][is_target] %in% "derived")) {
@@ -753,11 +789,16 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     ))
   }
   hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
-  if (any(parameters[["distribution_type"]][is_target] %in% "process") &&
+  # The values of a process or of an SEM node already have a density, so a
+  # prior would count their variance twice. SEM paths are not values.
+  has_density <- parameters[["distribution_type"]][is_target] %in%
+    c("process", "sem") & !parameters[["module_name"]][is_target] %in% "SEM"
+  if (any(has_density) &&
     !any(parameters[["label"]][is_target] %in% hyperparameter_labels)) {
     cli::cli_abort(c(
-      "x" = "{.val {target}} has a process, so it cannot also take a prior.",
-      "i" = "Put a prior on the process's parameters instead, e.g.,
+      "x" = "{.val {target}} has a process or is a node of the SEM, so it
+      cannot also take a prior.",
+      "i" = "Put a prior on the process's parameters instead, such as
       {.code {target}_log_sd ~ normal(...)}."
     ))
   }
@@ -1014,8 +1055,21 @@ check_target_rows <- function(parameters, is_target, target, module_name,
                               fleet) {
   if (!any(is_target)) {
     where <- if (is.na(fleet)) module_name else c(module_name, fleet)
+    # The label may be in another module: an SEM path, such as the AR1 path
+    # log_q_logit_rho, is in module SEM, not in its node's module.
+    has_label <- flat_label(parameters) %in% target
+    other_modules <- setdiff(
+      unique(parameters[["module_name"]][has_label]), module_name
+    )
+    in_modules <- if (length(other_modules) > 0) {
+      cli::format_inline(
+        "{.val {target}} is in {cli::qty(other_modules)}module{?s}
+        {.val {other_modules}}."
+      )
+    }
     cli::cli_abort(c(
       "x" = "There are no {.val {target}} rows for {.val {where}}.",
+      "i" = in_modules,
       "i" = "Check the label, {.arg module_name} and {.arg fleet}, e.g., with
       {.code dplyr::distinct(parameters, module_name, fleet, label)}."
     ))

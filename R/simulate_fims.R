@@ -75,6 +75,17 @@ simulate_fims <- function(fit, number_of_simulations = 1,
 redraw_random_effects <- function(parameters, input) {
   splits <- input[["model_data"]][["split_parameters"]]
   whole <- assemble_split_parameters(parameters, splits)
+  is_sem <- vapply(input[["model_data"]][["densities"]], function(density) {
+    density[["distribution_type"]] == "sem"
+  }, logical(1))
+  if (any(is_sem)) {
+    cli::cli_abort(c(
+      "x" = "Cannot redraw the random effects of a model with an SEM.",
+      "i" = "The SEM's covariates and processes would need to be drawn
+      together, which is not implemented.",
+      "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
+    ))
+  }
   for (density in input[["model_data"]][["densities"]]) {
     if (density[["distribution_type"]] != "process") {
       next
@@ -177,6 +188,14 @@ write_simulated_data <- function(input, simulated) {
     is_row <- which(data[["fleet"]] %in% fleet & data[["type"]] == data_type)
     rows <- dplyr::slice(data, is_row)
     year <- rows[["timing"]] - start_year + 1
+    # A covariate is simulated on its standardized scale, and its data are
+    # in their own units (read_covariates()).
+    if (data_type == "covariate") {
+      new_values <- as.vector(values)[year] * component[["scale"]] +
+        component[["center"]]
+      data[["observed"]][is_row] <- dplyr::coalesce(new_values, rows[["observed"]])
+      next
+    }
     fleet_data <- input[["model_data"]][["fleets"]][[fleet]]
     length_bins <- fleet_data[["length_bins"]]
     if (data_type %in% c("catch", "index")) {

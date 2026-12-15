@@ -206,15 +206,19 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
       input[["model_data"]][["used_parameter_names"]]
   parameter_table <- dplyr::filter(parameter_table, !is_unused_hyperparameter)
   # Each process's log_sd row takes its density's `distribution`, "normal"
-  # for every process structure.
+  # for every process structure and for the nodes of the SEM.
   log_sd_distribution <- character(0)
   for (density in input[["model_data"]][["densities"]]) {
-    if (density[["distribution_type"]] != "process") {
+    if (!density[["distribution_type"]] %in% c("process", "sem")) {
       next
     }
     for (log_sd_source in density[["hyperparameters"]][["log_sd"]]) {
-      log_sd_distribution[[log_sd_source[["name"]]]] <-
+      log_sd_distribution[[log_sd_source[["name"]]]] <- if (
+        density[["distribution_type"]] == "sem") {
+        "normal"
+      } else {
         density_functions[[density[["family"]]]][["distribution"]]
+      }
     }
   }
   # Reference ages are data in the model. They are listed as constants, with

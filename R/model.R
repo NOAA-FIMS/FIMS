@@ -301,8 +301,8 @@ evaluate_density <- function(density, inputs) {
   do.call(density_functions[[density[["family"]]]][["lpdf"]], arguments)
 }
 
-#' Negative log-likelihood: priors, then processes (random effects), then
-#' data
+#' Negative log-likelihood: priors, then processes (random effects), the
+#' SEM, then data
 #'
 #' The order is the order of `nll_components`, which label_nll_components()
 #' names.
@@ -327,11 +327,20 @@ model_likelihood <- function(parameters, model_data, model) {
   osa <- osa_observations(model_data[["likelihoods"]])
   osa_observed <- osa[["values"]]
   osa_observed <- RTMB::OBS(osa_observed)
-  # Priors, processes, then data sets (initialize_fims() keeps this order).
+  # Priors, processes, the SEM, then data sets (initialize_fims() keeps this
+  # order).
   # Each data set is compared with the quantity named in the data's
   # `uncertainty` column. For example "~ dlnorm(meanlog = log_catch_expected,
   # sdlog = 0.01)" compares catch with log_catch_expected.
   for (density in model_data[["densities"]]) {
+    # The SEM scores all its nodes together, as 1 log density.
+    if (density[["distribution_type"]] == "sem") {
+      nll_components <- c(
+        nll_components,
+        -sem_log_density(density, parameters, model, model_data)
+      )
+      next
+    }
     inputs <- density_inputs(density, parameters, model, model_data)
     if (density[["distribution_type"]] == "data") {
       # A data density reads 1 data set, by name.

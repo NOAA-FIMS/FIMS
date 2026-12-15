@@ -667,6 +667,8 @@ methods::setMethod(
   f = "plot",
   signature = c(x = "FIMSFrame", y = "missing"),
   definition = function(x, y, ...) {
+    # The plot is by fleet, and a covariate is not a fleet.
+    x@data <- dplyr::filter(x@data, !.data[["type"]] %in% "covariate")
     stockplotr::plot_data_availability(x)
   }
 )
@@ -975,8 +977,9 @@ validate_fleets_have_observations <- function(data) {
   observed_fleets <- data |>
     dplyr::filter(.data[["type"]] %in% observation_types) |>
     dplyr::pull(.data[["fleet"]])
+  # A covariate's name is in the fleet column, but it is not a fleet.
   fleets_without_observations <- setdiff(
-    stats::na.omit(data[["fleet"]]),
+    stats::na.omit(data[["fleet"]][!data[["type"]] %in% "covariate"]),
     observed_fleets
   )
   if (length(fleets_without_observations) > 0) {
@@ -1945,7 +1948,10 @@ resolve_fleet_length_bins <- function(
     return(list())
   }
 
-  fleets <- sort(unique(stats::na.omit(data_tbl[["fleet"]])))
+  # A covariate's name is in the fleet column, but it has no length bins.
+  fleets <- sort(unique(stats::na.omit(
+    data_tbl[["fleet"]][!data_tbl[["type"]] %in% "covariate"]
+  )))
   if (length(fleets) == 0) {
     return(list())
   }
@@ -2154,6 +2160,11 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' age in the model. For example, you cannot bin fish into bins that span
 #' multiple years, you must have age-2, age-3, and age-4 not just age-2 and
 #' age-4 fish in your composition data.
+#' ### Covariates
+#' A covariate, such as sea surface temperature, has rows with
+#' `type = "covariate"` and its name in `fleet`. It is not a fleet, so it is
+#' not in [get_fleets()]. See [add_covariate()] for its rows and its
+#' measurement SD, which does not go in `uncertainty`.
 #' ### Uncertainty
 #' Uncertainty information for your data contains information for fitting the
 #' model and for creating bootstrapped data sets. Right-handed formulas are
@@ -2246,12 +2257,13 @@ FIMSFrame <- function(data) {
     cli::cli_abort("{.var timing} can only handle years right now.")
   }
 
-  # Get the earliest and latest year formatted as integers
+  # Get the earliest and latest year formatted as integers. Covariates
+  # (add_covariate()) are read for the model years, so they do not set them.
   data_to_use_4_timing <- dplyr::filter(
     data,
     !.data$type %in% c(
       "age_to_length_conversion", "weight_at_age", "ageing_error",
-      "fecundity_at_age"
+      "fecundity_at_age", "covariate"
     )
   ) |>
     dplyr::pull(.data$timing)
@@ -2265,6 +2277,10 @@ FIMSFrame <- function(data) {
   validate_catch_and_index_duplicates(data)
   validate_uncertainty(data)
   validate_lognormal_observations(data)
+
+  # A covariate's name is in the fleet column, but a covariate is not a fleet.
+  fleets <- unique(na.omit(data[["fleet"]][!data[["type"]] %in% "covariate"]))
+  validate_covariate_data(data, fleets, years)
 
   if ("age" %in% colnames(data)) {
     if (all(is.na(data[["age"]]))) {
@@ -2474,8 +2490,10 @@ FIMSFrame <- function(data) {
   ) |>
     dplyr::arrange(!!!rlang::parse_exprs(sort_order))
 
-  # Get the fleets represented in the sorted data
-  fleets <- unique(na.omit(complete_data[["fleet"]]))
+  # Get the fleets represented in the sorted data. A covariate is not a fleet.
+  fleets <- unique(na.omit(
+    complete_data[["fleet"]][!complete_data[["type"]] %in% "covariate"]
+  ))
 
   # Fill the empty data frames with data extracted from the data file
   methods::new("FIMSFrame",
