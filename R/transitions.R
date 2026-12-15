@@ -1,6 +1,6 @@
 # Transitions: fish that move between categories at the year boundary
 #
-# A transition is a set of flows (rule 7 of the backend scope). A flow moves
+# A transition is a set of flows. A flow moves
 # a proportion of the fish in 1 category to the category that differs from
 # it on 1 axis, such as females in the west to females in the east.
 # add_transition() writes 1 parameter row per flow and label, with

@@ -1,7 +1,7 @@
 # Module sets: each module is called once per distinct set of values
 #
-# Modules are written for 1 category and 1 year (rule 6 of the backend
-# scope). With a partition, the categories that read the same parameter rows
+# Modules are written for 1 category and 1 year, whatever the axes of the
+# model. With a partition, the categories that read the same parameter rows
 # share 1 set, and the module is called once for the set. So 2 sexes with 1
 # selectivity curve evaluate it once, and 2 curves evaluate it twice.
 #

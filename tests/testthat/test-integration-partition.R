@@ -9,7 +9,7 @@
 
 # integration_partition ----
 ## Setup ----
-# The stage 1 acceptance tests of the backend scope (section 9): a model
+# Tests of a model
 # with a partition, run by the schedule core, against the catch-at-age model
 # with no partition. data_with_axis(), uniform_partition() and
 # split_population_rows() are in helper-partition.R, and the model

@@ -30,9 +30,9 @@
 
 #' Run 1 year's events
 #'
-#' Each event runs for every population before the next event (rule 2 of
-#' the backend scope), so a later event could read several populations at
-#' the same time of year. Stage 1 has 1 population.
+#' Each event runs for every population before the next event, so a later
+#' event could read several populations at the same time of year. The model
+#' has 1 population.
 #'
 #' @param populations A list of population states (new_state()), at the
 #'   start of the year.
@@ -685,7 +685,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
 #' The model has 1 population. Its quantities are kept by category. The
 #' catch-at-age model's names hold the pooled values: sums over categories
 #' for numbers, biomass and catch, and means weighted by numbers at age for
-#' rates and proportions at age (rule 4 of the backend scope).
+#' rates and proportions at age.
 #'
 #' @param module_parameters Parameters grouped by module (group_parameters()).
 #' @param model_data The `model_data` element of initialize_fims().
@@ -758,7 +758,7 @@ schedule_model <- function(module_parameters, model_data) {
 #' model's names
 #'
 #' With 1 category these are its values. With more, each is the mean over
-#' categories weighted by numbers at age at the start of the year (rule 4).
+#' categories weighted by numbers at age at the start of the year.
 #' @noRd
 schedule_reported_biology <- function(biology, by_category) {
   categories <- biology[["categories"]]

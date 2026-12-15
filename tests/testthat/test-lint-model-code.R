@@ -61,8 +61,8 @@ calls_in_file <- function(path) {
   )
 }
 
-# Axes and levels come from the user's partition (rule 3 of the backend
-# scope), so the model code, the schedule and the data components work for
+# Axes and levels come from the user's partition, not from the model code.
+# So the model code, the schedule and the data components work for
 # any axis. A text constant that names a common axis or level is a sign of
 # code written for 1 partition.
 axis_literals <- c("sex", "female", "male", "area", "region", "stock")

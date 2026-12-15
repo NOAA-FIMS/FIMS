@@ -4,7 +4,7 @@
 # data type and 1 level on each axis (NA sums over the axis). With no axes
 # it is 1 fleet's data of 1 type, as in the catch-at-age model.
 #
-# observation_types (rule 8 of the backend scope) says, for each data type,
+# observation_types says, for each data type,
 # where in the year its expected values read the population and which
 # function computes them. A new data type is 1 entry here.
 
