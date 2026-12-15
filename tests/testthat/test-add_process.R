@@ -408,7 +408,7 @@ test_that("`add_process()` returns correct error messages", {
   # across ages, so each would be scored once per age.
   with_log_m <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Population",
+      module_name = "NaturalMortality",
       label = "log_M",
       age = 1:3,
       value = log(0.2),
@@ -419,7 +419,7 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(
       with_log_m,
       log_M ~ 1 + (1 | year),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "age:year"
   )
@@ -537,7 +537,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
     object = add_process(
       small_parameters,
       log_M ~ 1 + (1 | year),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "There are no"
   )
@@ -550,6 +550,15 @@ test_that("`add_process()` returns correct error messages when finding the targe
       fleet = "survey1"
     ),
     regexp = "module_name\\s+=\\s+\"Catchability\""
+  )
+  #' @description Test that `add_process()` on a Population log_M says that log_M uses `module_name = "NaturalMortality"`.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log_M ~ 1 + (1 | age:year),
+      module_name = "Population"
+    ),
+    regexp = "module_name\\s+=\\s+\"NaturalMortality\""
   )
 })
 
@@ -620,7 +629,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   # log_M by age in each year, as setup_default_parameters() writes it.
   log_m_by_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Population",
+      module_name = "NaturalMortality",
       label = "log_M",
       age = rep(1:3, times = 6),
       timing = rep(1:6, each = 3),
@@ -632,7 +641,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       log_m_by_year,
       log_M ~ rw(1 | age),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
   )
@@ -646,13 +655,13 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       log_m_no_timing,
       log_M ~ 1 + ar1(1 | age),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
   )
   log_m_by_age <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Population",
+      module_name = "NaturalMortality",
       label = "log_M",
       age = 1:3,
       value = log(0.2),
@@ -663,7 +672,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       log_m_by_age,
       log_M ~ cut(year, c(-Inf, 3, Inf)) + (1 | age),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "fixed\\s+term\\s+in\\s+year"
   )
@@ -672,7 +681,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     object = add_process(
       log_m_by_age,
       log_M ~ cut(year, c(-Inf, 2000, Inf)) + (1 | age),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "fixed\\s+term\\s+in\\s+year"
   )
@@ -713,7 +722,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   # year and age.
   log_m_one_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Population",
+      module_name = "NaturalMortality",
       label = "log_M",
       timing = 1L,
       age = 1:3,
@@ -722,7 +731,10 @@ test_that("`add_process()` returns correct error messages for a process by age",
     ))
   #' @description Test that `add_process()` points to `(1 | age:year)` and does not suggest setting `timing` to NA for `log_M`, which the model reads by year and age.
   error_text <- tryCatch(
-    add_process(log_m_one_year, log_M ~ rw(1 | age), module_name = "Population"),
+    add_process(
+      log_m_one_year, log_M ~ rw(1 | age),
+      module_name = "NaturalMortality"
+    ),
     error = conditionMessage
   )
   expect_match(error_text, "age:year", fixed = TRUE)

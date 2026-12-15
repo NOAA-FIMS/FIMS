@@ -43,7 +43,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
       ),
       module_name = c(
         "Growth", "Recruitment", "Recruitment", "Population", "Population",
-        "Population", "Selectivity"
+        "NaturalMortality", "Selectivity"
       )
     ),
     expected = c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE)
@@ -66,6 +66,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
   expect_identical(
     object = forms[["Maturity"]],
     expected = FIMS:::maturity_forms
+  )
+  expect_identical(
+    object = forms[["NaturalMortality"]],
+    expected = FIMS:::natural_mortality_forms
   )
   #' @description Test that a module type without a table of forms is left out.
   expect_false("Growth" %in% names(forms))

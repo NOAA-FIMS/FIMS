@@ -540,7 +540,7 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = add_process(
       three_areas, log_M ~ from,
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ),
     regexp = "only transition parameters"
   )

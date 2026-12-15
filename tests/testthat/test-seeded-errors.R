@@ -206,7 +206,7 @@ test_that("M with no age stops the model", {
   #' @description Test that initialize_fims() stops when log_M has 1 row a year with no age, which the model would read as 1 value for 12 ages.
   expect_error(
     object = initialize_fims(no_age, data = data_4_model),
-    regexp = "\"Population.log_M\"\\s+has\\s+1\\s+row\\s+with\\s+no\\s+age\\s+in\\s+year\\s+1"
+    regexp = "\"NaturalMortality.log_M\"\\s+has\\s+1\\s+row\\s+with\\s+no\\s+age\\s+in\\s+year\\s+1"
   )
 })
 
@@ -222,7 +222,7 @@ test_that("M by age with no year stops the model", {
         list(fims.core = core),
         initialize_fims(no_year, data = data_4_model)
       ),
-      regexp = "\"Population.log_M\"\\s+has\\s+12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing",
+      regexp = "\"NaturalMortality.log_M\"\\s+has\\s+12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing",
       label = core
     )
   }

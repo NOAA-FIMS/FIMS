@@ -252,7 +252,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     ),
     iid_by_age_and_year = list(
       formula = log_M ~ 1 + (1 | age:year),
-      module_name = "Population", fleet = NA_character_
+      module_name = "NaturalMortality", fleet = NA_character_
     ),
     rw_by_age = list(
       formula = log_init_naa ~ rw(1 | age),

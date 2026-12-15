@@ -226,11 +226,6 @@ schedule_biology <- function(module_parameters, model_data) {
     module_sets(values, prefix, sets, n_categories)
   }
 
-  # Natural mortality: log_M is a years-by-ages matrix.
-  mortality <- by_set(population["log_M"], "Population")
-  mortality_M <- lapply(mortality[["values"]], function(values) {
-    exp(values[["log_M"]])
-  })
   # Maturity in each model year. The year after the last model year repeats
   # the last year.
   maturity <- by_set(module_parameters[["Maturity"]], "Maturity")
@@ -265,6 +260,20 @@ schedule_biology <- function(module_parameters, model_data) {
       byrow = TRUE
     )
   })
+  # Natural mortality by category, from the NaturalMortality form with the
+  # category's set of values, and the weight at age of its growth set for a
+  # form that reads weight.
+  mortality <- by_set(
+    module_parameters[["NaturalMortality"]], "NaturalMortality"
+  )
+  mortality_M <- lapply(seq_len(n_categories), function(category) {
+    natural_mortality_at_age(
+      module_types[["natural_mortality"]],
+      mortality[["values"]][[mortality[["set"]][category]]], ages, n_years,
+      weight_at_age[[growth_parameters[["set"]][category]]],
+      population_data[["natural_mortality_inputs"]]
+    )
+  })
 
   fleets <- lapply(
     stats::setNames(names(model_data[["fleets"]]), names(model_data[["fleets"]])),
@@ -281,7 +290,7 @@ schedule_biology <- function(module_parameters, model_data) {
   }
 
   categories <- lapply(seq_len(n_categories), function(category) {
-    mortality_M_category <- mortality_M[[mortality[["set"]][category]]]
+    mortality_M_category <- mortality_M[[category]]
     fleets_reaching <- names(Filter(function(fleet) {
       category %in% fleet[["reach"]]
     }, fleets))
@@ -392,7 +401,7 @@ schedule_biology <- function(module_parameters, model_data) {
     })
     category_age_matrix(
       unfished_numbers, labels, ages, "unfished_numbers_at_age",
-      'dplyr::filter(parameters, label == "log_M")'
+      'dplyr::filter(parameters, module_name == "NaturalMortality")'
     )
   }
   biology
@@ -457,9 +466,12 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
   # Where the values of each input by category come from, for the message
   # of category_age_matrix().
   rows_of <- c(
-    mortality_M = 'dplyr::filter(parameters, label == "log_M")',
-    mortality_Z =
-      'dplyr::filter(parameters, label %in% c("log_M", "log_Fmort"))',
+    mortality_M =
+      'dplyr::filter(parameters, module_name == "NaturalMortality")',
+    mortality_Z = paste(
+      'dplyr::filter(parameters, module_name == "NaturalMortality" |',
+      'label == "log_Fmort")'
+    ),
     proportion_mature_at_age =
       'dplyr::filter(parameters, module_name == "Maturity")',
     weight_at_age = 'dplyr::filter(get_data(data), type == "weight_at_age")',

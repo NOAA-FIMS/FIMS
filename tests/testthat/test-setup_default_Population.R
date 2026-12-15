@@ -15,15 +15,12 @@ data <- FIMS::FIMSFrame(data_big)
 test_that("`setup_default_Population()` works with correct inputs", {
   result <- setup_default_Population(data = data)
 
-  #' @description Test that output is a tibble with expected population labels.
+  #' @description Test that output is a tibble with the initial numbers and the proportion female, and no natural mortality.
   expect_s3_class(result, "tbl_df")
-  expect_true(all(c("log_M", "log_init_naa", "proportion_female") %in% result[["label"]]))
+  expect_equal(unique(result[["label"]]), c("log_init_naa", "proportion_female"))
 
-  #' @description Test that row count matches years-by-ages plus extra rows.
-  expect_equal(
-    nrow(result),
-    get_n_years(data) * get_n_ages(data) + get_n_ages(data) + 1
-  )
+  #' @description Test that row count is 1 per age plus 1 proportion female.
+  expect_equal(nrow(result), get_n_ages(data) + 1)
 
   clear()
 })
@@ -32,11 +29,10 @@ test_that("`setup_default_Population()` works with correct inputs", {
 test_that("`setup_default_Population()` works with edge cases", {
   result <- setup_default_Population(
     data = data,
-    log_M = rep(log(0.2), get_n_years(data) * get_n_ages(data)),
     log_init_naa = rep(log(1000), get_n_ages(data))
   )
 
-  #' @description Test that vectorized log_M and log_init_naa are accepted.
+  #' @description Test that vectorized log_init_naa is accepted.
   expect_s3_class(result, "tbl_df")
 
   proportion_female_at_age <- seq(0.4, 0.6, length.out = get_n_ages(data))
@@ -64,12 +60,6 @@ test_that("`setup_default_Population()` returns correct error messages", {
   expect_error(
     object = setup_default_Population(data = data, proportion_female = c(0.4, 0.6)),
     regexp = "proportion_female"
-  )
-
-  #' @description Test that invalid log_M length returns expected error.
-  expect_error(
-    object = setup_default_Population(data = data, log_M = c(log(0.2), log(0.3), log(0.4))),
-    regexp = "log_M"
   )
 
   clear()

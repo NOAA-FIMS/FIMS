@@ -105,15 +105,15 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   # growth, and those configurations run with no axes.
   # core_configurations() is in helper-core-configurations.R. By default the
   # configurations below run, which vary M, selectivity and q by age or
-  # year, compute q from the index after the year steps, and read ages
-  # through a conditional age-at-length key. All 29 run with
-  # RUN_SLOW_TESTS=true.
+  # year, compute q from the index after the year steps, compute M from
+  # weight at age, and read ages through a conditional age-at-length key. All
+  # 31 run with RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
     configurations <- configurations[c(
       "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
-      "selectivity_AgeSpecific", "catchability_Power", "caal_key_from_data",
-      "von_bertalanffy"
+      "selectivity_AgeSpecific", "catchability_Power",
+      "natural_mortality_WeightBased", "caal_key_from_data", "von_bertalanffy"
     )]
   }
   objective <- function(parameters, data, core) {
@@ -232,7 +232,7 @@ test_that("the tape of a model with a partition matches plain R", {
   two_sex <- uniform_partition(default_parameters) |>
     split_population_rows("log_M", "sex", \(value, level) {
       value + log(c(female = 1, male = 1.2)[[level]])
-    })
+    }, module_name = "NaturalMortality")
   pooled_data <- data_with_axis()
   survey_index <- dplyr::filter(pooled_data, type == "index", fleet == "survey1")
   index_by_sex <- dplyr::bind_rows(

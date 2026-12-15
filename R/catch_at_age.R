@@ -70,9 +70,6 @@ population_biology <- function(module_parameters, model_data, population_data) {
   ages <- model_data[["ages"]]
   module_types <- population_data[["module_types"]]
 
-  # log_M is a years-by-ages matrix of log natural mortality.
-  mortality_M <- exp(module_parameters[["Population"]][["log_M"]])
-
   # Maturity in each model year. The year after the last model year repeats
   # the last year, because maturity parameters are given for model years
   # only.
@@ -99,6 +96,13 @@ population_biology <- function(module_parameters, model_data, population_data) {
     # The same in every year, including the year after the last model year.
     weight_at_age <- RTMB::matrix(weight_at_age, n_years + 1, length(ages), byrow = TRUE)
   }
+  # M at age in each model year, from the NaturalMortality form, which can
+  # read weight at age.
+  mortality_M <- natural_mortality_at_age(
+    module_types[["natural_mortality"]],
+    module_parameters[["NaturalMortality"]], ages, n_years, weight_at_age,
+    population_data[["natural_mortality_inputs"]]
+  )
 
   # F at age = annual fishing mortality * selectivity at age, by fleet. Every
   # fleet adds to Z. A survey has log_Fmort fixed at -200, so its F is about 0.

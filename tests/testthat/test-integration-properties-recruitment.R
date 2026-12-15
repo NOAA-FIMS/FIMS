@@ -21,7 +21,7 @@ weight_at_age <- weight_at_age_matrix(data_big)
 
 r0 <- exp(pull_input(default_parameters, "Recruitment", "log_rzero"))
 natural_mortality <- exp(unique(
-  pull_input(default_parameters, "Population", "log_M")
+  pull_input(default_parameters, "NaturalMortality", "log_M")
 ))
 # The FIMS logistic with slope s is the logistic distribution function with
 # scale 1 / s.

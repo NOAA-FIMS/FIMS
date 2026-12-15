@@ -43,9 +43,12 @@ with_form <- function(parameters, data, module_name, module_type) {
   form_estimation_types <- FIMS:::form_rows(
     FIMS:::declared_forms()[[module_name]], module_type, data
   ) |>
-    dplyr::select("label", "age", form_estimation_type = "estimation_type")
+    dplyr::select(
+      "label", "age", "timing",
+      form_estimation_type = "estimation_type"
+    )
   rows <- rows |>
-    dplyr::left_join(form_estimation_types, by = c("label", "age")) |>
+    dplyr::left_join(form_estimation_types, by = c("label", "age", "timing")) |>
     dplyr::mutate(
       estimation_type = dplyr::coalesce(form_estimation_type, estimation_type)
     ) |>

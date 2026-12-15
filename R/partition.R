@@ -46,10 +46,10 @@ data_columns <- c(
 #' Partition row per category. `NA` on an axis means every level: a shared
 #' value for a parameter and a sum for an observation. The data need the same
 #' columns, and parameters that differ by category get rows with levels in
-#' them, such as from `add_process(log_M ~ sex, module_name = "Population")`.
-#' A column the parameter tibble already has keeps its levels, such as the
-#' `log_Fmort` rows by area that [setup_default_parameters()] writes for catch
-#' by area.
+#' them, such as from
+#' `add_process(log_M ~ sex, module_name = "NaturalMortality")`. A column
+#' the parameter tibble already has keeps its levels, such as the `log_Fmort`
+#' rows by area that [setup_default_parameters()] writes for catch by area.
 #'
 #' @param parameters The parameter tibble.
 #' @param ... Axes as named character vectors of levels, such as

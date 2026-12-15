@@ -6,7 +6,6 @@
 \usage{
 setup_default_Population(
   data,
-  log_M = log(0.2),
   log_init_naa = NA_real_,
   proportion_female = 0.5
 )
@@ -14,9 +13,6 @@ setup_default_Population(
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
-
-\item{log_M}{A numeric value or vector (length equal to the number of ages *
-number of years) specifying the log natural mortality rate. Default is \code{log(0.2)}.}
 
 \item{log_init_naa}{A numeric value or vector (length equal to the number of
 ages) specifying the log initial numbers at age. Default is \code{NA_real_}, in
@@ -34,7 +30,7 @@ is female, which scales spawning biomass. Default is \code{0.5}.}
 }
 \value{
 A tibble of default population configurations, including initial numbers at
-age, natural mortality rate, and proportion of females. See \code{\link{setup_default_parameters}}
+age and proportion of females. See \code{\link{setup_default_parameters}}
 for full column descriptions.
 }
 \description{
@@ -42,9 +38,9 @@ This function sets up default parameters for a population module.
 }
 \details{
 The function creates a tibble of default population configurations, including
-log natural mortality rate, log initial numbers at age, and proportion of
-females. The function performs input checks to ensure that the provided
-arguments are valid.
+log initial numbers at age and proportion of females. The function performs
+input checks to ensure that the provided arguments are valid. Natural
+mortality is a module of its own (see \code{\link[=setup_default_NaturalMortality]{setup_default_NaturalMortality()}}).
 }
 \examples{
 \dontrun{

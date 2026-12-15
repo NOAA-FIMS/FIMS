@@ -64,6 +64,12 @@ initialize_parameters <- function(parameters, axes = character(0)) {
       !(.data[["module_name"]] %in% "Growth" &
         .data[["label"]] == "weight_at_age")
     ) |>
+    # The reference age of weight-based natural mortality picks an age, so it
+    # is an input, not a parameter (natural_mortality_inputs()).
+    dplyr::filter(
+      !(.data[["module_name"]] %in% "NaturalMortality" &
+        .data[["label"]] == "reference_age")
+    ) |>
     dplyr::mutate(estimation_type = dplyr::coalesce(
       .data[["estimation_type"]], "constant"
     ))

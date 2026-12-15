@@ -1457,7 +1457,7 @@ test_that("`initialize_fims()` returns correct error messages", {
         dplyr::bind_rows(log_m_by_age),
       data = data
     ),
-    "\"Population.log_M\"\\s+has\\s+360\\s+rows\\s+with\\s+no\\s+year"
+    "\"NaturalMortality.log_M\"\\s+has\\s+360\\s+rows\\s+with\\s+no\\s+year"
   )
 
   # Age-specific selectivity copied into every year without setting timing
@@ -1583,11 +1583,11 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   parameters <- setup_default_parameters(data_10_years) |>
     add_process(
       log_M ~ 1 + (1 | age:year),
-      module_name = "Population",
+      module_name = "NaturalMortality",
       sd = list(value = 0.3, estimation_type = "constant")
     ) |>
     dplyr::mutate(
-      is_log_m = label == "log_M" & module_name == "Population",
+      is_log_m = label == "log_M" & module_name == "NaturalMortality",
       re_structure = dplyr::if_else(is_log_m, "rw", re_structure),
       estimation_type = dplyr::if_else(
         is_log_m & timing == 1 & age == 1, "constant", estimation_type
@@ -2139,5 +2139,46 @@ test_that("`initialize_fims()` errors for a Fleet log_q row, or a process or pri
       to_fleet() |>
       initialize_fims(data),
     regexp = "setup_default_Catchability"
+  )
+})
+
+test_that("`initialize_fims()` errors for a Population log_M row, or a process or prior on one", {
+  #' @description Test that `initialize_fims()` stops for a log_M row of the Population module and names setup_default_NaturalMortality().
+  expect_error(
+    object = default_parameters |>
+      dplyr::mutate(module_name = dplyr::if_else(
+        label == "log_M", "Population", module_name
+      )) |>
+      initialize_fims(data),
+    regexp = "setup_default_NaturalMortality"
+  )
+  # The log_M rows stay NaturalMortality rows. Only the rows of the process
+  # or prior on log_M are given to the Population module.
+  to_population <- function(parameters) {
+    dplyr::mutate(parameters, module_name = dplyr::if_else(
+      target_label %in% "log_M", "Population", module_name
+    ))
+  }
+  #' @description Test that `initialize_fims()` stops for a process on log_M with module_name Population and names setup_default_NaturalMortality().
+  expect_error(
+    object = default_parameters |>
+      add_process(
+        log_M ~ 1 + (1 | age:year),
+        module_name = "NaturalMortality"
+      ) |>
+      to_population() |>
+      initialize_fims(data),
+    regexp = "setup_default_NaturalMortality"
+  )
+  #' @description Test that `initialize_fims()` stops for a prior on log_M with module_name Population and names setup_default_NaturalMortality().
+  expect_error(
+    object = default_parameters |>
+      add_priors(
+        log_M ~ normal(mean = log(0.2), sd = 0.1),
+        module_name = "NaturalMortality"
+      ) |>
+      to_population() |>
+      initialize_fims(data),
+    regexp = "setup_default_NaturalMortality"
   )
 })

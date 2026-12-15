@@ -3,22 +3,35 @@
 # (tests/testthat/fixtures/integration_cpp_reference.RDS, made by
 # data-raw/integration_cpp_reference.R).
 
-#' The C++ reference with q as a Catchability module
+#' The C++ reference with q and M as module types
 #'
-#' C++ FIMS gives q as the Fleet parameter log_q. Here q is the Linear
-#' form of each fleet's Catchability module, with the same rows and values,
-#' so each Fleet log_q row and value of the fixture becomes a Catchability
-#' one. The fixture itself keeps what C++ FIMS was given.
+#' C++ FIMS gives q as the Fleet parameter log_q and M as the Population
+#' parameter log_M. Here q is the Linear form of each fleet's Catchability
+#' module and M the AgeSpecific form of the NaturalMortality module, with the
+#' same rows and values. So each Fleet log_q and Population log_M row and
+#' value of the fixture moves to its module. The fixture itself keeps what
+#' C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
-with_catchability_module <- function(cpp_reference) {
+with_module_types <- function(cpp_reference) {
   convert <- function(table, has_module_type) {
-    is_log_q <- table[["module_name"]] %in% "Fleet" &
-      table[["label"]] %in% "log_q"
-    table[["module_name"]][is_log_q] <- "Catchability"
-    if (has_module_type) {
-      table[["module_type"]][is_log_q] <- "Linear"
+    moves <- list(
+      list(
+        from = "Fleet", label = "log_q", to = "Catchability", form = "Linear"
+      ),
+      list(
+        from = "Population", label = "log_M", to = "NaturalMortality",
+        form = "AgeSpecific"
+      )
+    )
+    for (move in moves) {
+      is_moved <- table[["module_name"]] %in% move[["from"]] &
+        table[["label"]] %in% move[["label"]]
+      table[["module_name"]][is_moved] <- move[["to"]]
+      if (has_module_type) {
+        table[["module_type"]][is_moved] <- move[["form"]]
+      }
     }
     table
   }

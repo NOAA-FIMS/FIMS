@@ -28,7 +28,7 @@ fleet_number <- stats::setNames(seq_along(fleet_names), fleet_names)
 # natural mortality and 1 set of weights at age, which the first test checks.
 r0 <- exp(pull_input(default_parameters, "Recruitment", "log_rzero"))
 natural_mortality <- exp(unique(
-  pull_input(default_parameters, "Population", "log_M")
+  pull_input(default_parameters, "NaturalMortality", "log_M")
 ))
 # The FIMS logistic with slope s is the logistic distribution function with
 # scale 1 / s.
@@ -140,7 +140,7 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
       outer(fishing_mortality_by_year, selectivity)
     }
   )
-  natural_mortality <- pull_input(parameters, "Population", "log_M") |>
+  natural_mortality <- pull_input(parameters, "NaturalMortality", "log_M") |>
     exp() |>
     matrix(ncol = n_ages, byrow = TRUE)
   total_mortality <- natural_mortality +

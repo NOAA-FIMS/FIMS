@@ -205,7 +205,7 @@ core_configurations <- function() {
     iid_log_M_age_year = list(
       parameters = add_process(
         default_parameters, log_M ~ 1 + (1 | age:year),
-        module_name = "Population"
+        module_name = "NaturalMortality"
       ),
       data = data_big
     ),
@@ -297,5 +297,15 @@ core_configurations <- function() {
       )
     ) |>
     dplyr::select(-"is_power")
+  # Every natural mortality row is constant by default. Here M at the
+  # reference age and the weight exponent are estimated, so weight at age is
+  # on the tape through M.
+  configurations[["natural_mortality_WeightBased"]][["parameters"]] <-
+    configurations[["natural_mortality_WeightBased"]][["parameters"]] |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      module_name %in% "NaturalMortality" &
+        label %in% c("log_M_ref", "weight_exponent"),
+      "fixed_effects", estimation_type
+    ))
   configurations
 }

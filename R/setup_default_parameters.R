@@ -19,8 +19,8 @@
 #' @details
 #' The function builds module-specific defaults by calling helper
 #' functions for data, catchability, fleet, selectivity, recruitment,
-#' maturity, growth, and population components, then combines those defaults
-#' into one tibble.
+#' maturity, growth, natural mortality, and population components, then
+#' combines those defaults into one tibble.
 #' You can modify the returned tibble before fitting a model (for example,
 #' updating maturity and selectivity parameter values).
 #'
@@ -29,8 +29,9 @@
 #' length-composition data default to `"VonBertalanffySchnute"`.
 #'
 #' To create the default initial numbers at age, this function uses the defaults
-#' from `setup_default_Population()` and `setup_default_Recruitment()`, which
-#' are passed to `setup_default_init_naa()` to calculate initial numbers at age.
+#' from `setup_default_NaturalMortality()` and `setup_default_Recruitment()`,
+#' which are passed to `setup_default_init_naa()` to calculate initial numbers
+#' at age.
 #'
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data.
@@ -148,6 +149,9 @@ setup_default_parameters <- function(data) {
     module_type = growth_module_type
   )
 
+  # Create natural mortality parameters
+  natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
+
   # Suppress the known informational alert about log_init_naa being NA here,
   # because this function computes and sets log_init_naa immediately below.
   population_defaults <- withCallingHandlers(
@@ -166,7 +170,7 @@ setup_default_parameters <- function(data) {
 
   # Calculate initial numbers at age based on log_rzero and M_value
   # Set natural mortality rate
-  log_M <- population_defaults |>
+  log_M <- natural_mortality_defaults |>
     dplyr::filter(
       .data[["label"]] == "log_M",
       .data[["timing"]] == get_start_year(data)
@@ -200,6 +204,7 @@ setup_default_parameters <- function(data) {
     recruitment_defaults,
     maturity_defaults,
     growth_defaults,
+    natural_mortality_defaults,
     population_defaults
   )
 }
@@ -462,11 +467,9 @@ setup_default_Growth <- function(
 #' This function sets up default parameters for a population module.
 #' @details
 #' The function creates a tibble of default population configurations, including
-#' log natural mortality rate, log initial numbers at age, and proportion of
-#' females. The function performs input checks to ensure that the provided
-#' arguments are valid.
-#' @param log_M A numeric value or vector (length equal to the number of ages *
-#' number of years) specifying the log natural mortality rate. Default is `log(0.2)`.
+#' log initial numbers at age and proportion of females. The function performs
+#' input checks to ensure that the provided arguments are valid. Natural
+#' mortality is a module of its own (see [setup_default_NaturalMortality()]).
 #' @param log_init_naa A numeric value or vector (length equal to the number of
 #' ages) specifying the log initial numbers at age. Default is `NA_real_`, in
 #' which case [setup_default_parameters()] fills it with the unfished
@@ -482,7 +485,7 @@ setup_default_Growth <- function(
 #' @inheritParams setup_default_parameters
 #' @return
 #' A tibble of default population configurations, including initial numbers at
-#' age, natural mortality rate, and proportion of females. See \code{\link{setup_default_parameters}}
+#' age and proportion of females. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
 #' @export
 #' @seealso
@@ -494,7 +497,6 @@ setup_default_Growth <- function(
 #' }
 setup_default_Population <- function(
   data,
-  log_M = log(0.2),
   log_init_naa = NA_real_,
   proportion_female = 0.5
 ) {
@@ -502,20 +504,8 @@ setup_default_Population <- function(
   is.FIMSFrame(data)
 
   # Extract necessary values from data
-  n_years <- get_n_years(data)
   n_ages <- get_n_ages(data)
-
-  # Define age and year vectors needed for the rep() calls ===
   ages <- get_ages(data)
-  years <- get_start_year(data):get_end_year(data)
-
-  # Check log_M is a scalar or a full age-year vector.
-  assert_numeric_length(
-    x = log_M,
-    x_name = "log_M",
-    valid_lengths = c(1, n_ages * n_years),
-    requirement = "a single numeric value or a vector of length equal to the number of ages * number of years"
-  )
 
   # Check log_init_naa is a scalar or a full age vector.
   assert_numeric_length(
@@ -554,19 +544,12 @@ setup_default_Population <- function(
 
   # Create a list of default parameters
   default <- setup_default_parameters_template(
-    n_parameters = n_years * n_ages
+    n_parameters = n_ages
   ) |>
-    # Add the module type, label, value, and estimation type
+    # Add the label, value, and estimation type
     dplyr::mutate(
-      label = "log_M",
-      value = .env$log_M,
-      age = rep(ages, n_years),
-      timing = rep(years, each = n_ages),
-      estimation_type = "constant"
-    ) |>
-    dplyr::add_row(
       label = "log_init_naa",
-      age = get_ages(data),
+      age = ages,
       value = .env$log_init_naa,
       estimation_type = "fixed_effects"
     ) |>
@@ -834,6 +817,62 @@ fishing_cells <- function(catch_rows) {
     }, logical(1)))
   }, logical(1))
   cells[!is_split, c("timing", axes, "is_zero")]
+}
+
+#' Set up default natural mortality parameters
+#'
+#' @description
+#' This function sets up default parameters for the natural mortality module
+#' of the population. M is the annual instantaneous rate, so the total
+#' mortality is M + F. The forms are:
+#' * `"AgeSpecific"`: `log_M` has 1 value per age in each year. Every value is
+#'   `log(0.2)`.
+#' * `"WeightBased"`: M is a power of weight at age relative to the weight at
+#'   a reference age:
+#'   `log(M(a)) = log_M_ref + weight_exponent * log(W(a) / W(reference_age))`,
+#'   where W is the weight at age of the population in each year, from the
+#'   weight-at-age data or from length-based growth. So M at `reference_age`
+#'   is `exp(log_M_ref)`, and a `weight_exponent` of 0 gives the same M at
+#'   every age. `log_M_ref` starts at `log(0.2)`, `weight_exponent` at -0.288
+#'   (Lorenzen 1996) and `reference_age` at the oldest age.
+#'
+#' Every row is constant. Set the `estimation_type` of `log_M`, `log_M_ref` or
+#' `weight_exponent` to `"fixed_effects"` to estimate it. `reference_age` is
+#' a whole age, so it is always constant.
+#'
+#' @param module_type A string specifying the form of natural mortality.
+#'   Allowable forms include `r toString(names(natural_mortality_forms))` and
+#'   the default is
+#'   `r formals(setup_default_NaturalMortality)[["module_type"]]`.
+#' @inherit setup_default_parameters
+#' @return A tibble containing the default natural mortality parameters. See
+#'   \code{\link{setup_default_parameters}} for full column descriptions.
+#' @references
+#' Lorenzen, K. 1996. The relationship between body weight and natural
+#' mortality in juvenile and adult fish: a comparison of natural ecosystems
+#' and aquaculture. Journal of Fish Biology 49: 627-647.
+#' @export
+#' @seealso
+#' * [setup_default_parameters()]
+#' @keywords setup_default_parameters
+#' @examples
+#' \dontrun{
+#' default_natural_mortality_parameters <- setup_default_NaturalMortality(
+#'   data = FIMSFrame(data_big),
+#'   module_type = "WeightBased"
+#' )
+#' }
+setup_default_NaturalMortality <- function(
+  data,
+  module_type = "AgeSpecific"
+) {
+  # Input checks
+  is.FIMSFrame(data)
+  # The forms and their default rows are in natural_mortality_forms in
+  # R/natural_mortality.R.
+  module_type <- rlang::arg_match(module_type, names(natural_mortality_forms))
+  form_rows(natural_mortality_forms, module_type, data) |>
+    dplyr::mutate(module_name = "NaturalMortality")
 }
 
 #' Set up default maturity parameters

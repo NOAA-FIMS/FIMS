@@ -71,14 +71,18 @@ initialize_model_data <- function(parameters, data) {
     dplyr::filter(.data[["module_name"]] == "Recruitment") |>
     dplyr::pull(.data[["label"]])
 
+  growth_inputs <- growth_modules[[growth_type]][["inputs"]](
+    data, parameters, population_edges
+  )
   populations <- list(population = list(
     # The recruitment process is a choice of Recruitment, not a module type.
     module_types = c(
       owned_module_types(parameters, "population"),
       list(recruitment_process = recruitment_process_type(recruitment_labels))
     ),
-    growth_inputs = growth_modules[[growth_type]][["inputs"]](
-      data, parameters, population_edges
+    growth_inputs = growth_inputs,
+    natural_mortality_inputs = natural_mortality_inputs(
+      parameters, get_ages(data), growth_inputs
     ),
     fleets = fleet_names
   ))

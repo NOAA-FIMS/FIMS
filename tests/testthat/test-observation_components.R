@@ -21,7 +21,7 @@ default_parameters <- setup_default_parameters(data = data_4_model)
 two_sex <- uniform_partition(default_parameters) |>
   split_population_rows("log_M", "sex", \(value, level) {
     value + log(c(female = 1, male = 1.2)[[level]])
-  })
+  }, module_name = "NaturalMortality")
 pooled_data <- data_with_axis()
 survey_index <- dplyr::filter(
   pooled_data,

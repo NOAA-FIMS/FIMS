@@ -56,6 +56,7 @@ initialize_fims <- function(parameters, data) {
   check_estimation_types(parameters)
   check_prior_rows(parameters)
   check_fleet_log_q_rows(parameters)
+  check_population_module_rows(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -472,7 +473,7 @@ check_catch_and_index_rows_by_year <- function(data) {
 #'
 #' @param rows Parameter rows.
 #' @return The module, the fleet if the row has one, and the label, such as
-#'   "Population.log_M" or "Selectivity.fleet1.logit_sel_at_age".
+#'   "NaturalMortality.log_M" or "Selectivity.fleet1.logit_sel_at_age".
 #' @noRd
 parameter_row_names <- function(rows) {
   dplyr::if_else(

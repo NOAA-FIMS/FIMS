@@ -28,8 +28,8 @@ This function sets up default parameters for a selectivity module.
 \details{
 The function builds module-specific defaults by calling helper
 functions for data, catchability, fleet, selectivity, recruitment,
-maturity, growth, and population components, then combines those defaults
-into one tibble.
+maturity, growth, natural mortality, and population components, then
+combines those defaults into one tibble.
 You can modify the returned tibble before fitting a model (for example,
 updating maturity and selectivity parameter values).
 
@@ -38,8 +38,9 @@ data default to \code{"EWAA"}. Models without empirical weight-at-age data but w
 length-composition data default to \code{"VonBertalanffySchnute"}.
 
 To create the default initial numbers at age, this function uses the defaults
-from \code{setup_default_Population()} and \code{setup_default_Recruitment()}, which
-are passed to \code{setup_default_init_naa()} to calculate initial numbers at age.
+from \code{setup_default_NaturalMortality()} and \code{setup_default_Recruitment()},
+which are passed to \code{setup_default_init_naa()} to calculate initial numbers
+at age.
 }
 \examples{
 \dontrun{

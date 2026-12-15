@@ -29,16 +29,19 @@ data_with_axis <- function(axis = "sex",
   dplyr::bind_rows(data, fecundity_rows)
 }
 
-#' Rows of a Population parameter by category, from its rows with no axes
+#' Rows of a population parameter by category, from its rows with no axes
 #'
 #' @param parameters The parameter tibble, with a partition.
-#' @param label The Population label, such as "log_init_naa".
+#' @param label The label, such as "log_init_naa".
 #' @param axis The axis.
 #' @param change A function of the rows' values and a level that gives the
 #'   level's values.
-split_population_rows <- function(parameters, label, axis, change) {
+#' @param module_name The module of the label, such as "NaturalMortality" for
+#'   "log_M".
+split_population_rows <- function(parameters, label, axis, change,
+                                  module_name = "Population") {
   rows <- dplyr::filter(
-    parameters, module_name == "Population", label == .env[["label"]]
+    parameters, module_name == .env[["module_name"]], label == .env[["label"]]
   )
   levels <- unique(stats::na.omit(
     parameters[[axis]][parameters[["module_name"]] %in% "Partition"]
@@ -48,7 +51,8 @@ split_population_rows <- function(parameters, label, axis, change) {
   }) |>
     dplyr::bind_rows()
   dplyr::filter(
-    parameters, !(module_name == "Population" & label == .env[["label"]])
+    parameters,
+    !(module_name == .env[["module_name"]] & label == .env[["label"]])
   ) |>
     dplyr::bind_rows(split_rows)
 }

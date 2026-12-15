@@ -21,6 +21,7 @@ lookup_tables <- list(
   selectivity_forms = FIMS:::selectivity_forms,
   catchability_forms = FIMS:::catchability_forms,
   maturity_forms = FIMS:::maturity_forms,
+  natural_mortality_forms = FIMS:::natural_mortality_forms,
   recruitment_functions = FIMS:::recruitment_functions,
   recruitment_process_functions = FIMS:::recruitment_process_functions,
   growth_modules = FIMS:::growth_modules,
@@ -159,10 +160,16 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # checked, so a new one needs no entry here. Its forms take the inputs they
 # name, from `form_inputs`.
 # 5 years of an index: the expected index without q is taped, as it depends
-# on parameters.
+# on parameters. Weight at age is data_big's in year 1, and the reference age
+# of WeightBased natural mortality is the oldest age.
 form_inputs <- list(
   age = ages,
-  index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2)
+  index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2),
+  weight_at_age = get_data(data_4_model) |>
+    dplyr::filter(type == "weight_at_age", timing == 1) |>
+    dplyr::arrange(age) |>
+    dplyr::pull(observed),
+  reference_age = max(ages)
 )
 taped_form_inputs <- "index_without_q"
 declared_forms <- FIMS:::declared_forms()
@@ -170,8 +177,11 @@ form_tables <- Map(function(forms, module_name) {
   input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))
   list(
     functions = lapply(forms, `[[`, "evaluate"),
+    # The model calls a form 1 year at a time (evaluate_by_year()), so a
+    # label by year, such as AgeSpecific log_M, gives its first year.
     default_rows = function(module_type) {
       FIMS:::form_rows(forms, module_type, data_4_model) |>
+        dplyr::filter(is.na(timing) | timing == get_start_year(data_4_model)) |>
         dplyr::mutate(module_name = .env$module_name)
     },
     data_inputs = form_inputs[setdiff(input_names, taped_form_inputs)],

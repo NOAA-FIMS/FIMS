@@ -177,6 +177,7 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
   recruitment_defaults <- setup_default_Recruitment(data = data)
   maturity_defaults <- setup_default_Maturity(data = data)
   growth_defaults <- setup_default_Growth()
+  natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
   log_M <- log(0.2)
   log_rzero <- recruitment_defaults |>
@@ -184,7 +185,6 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
     dplyr::pull(.data[["value"]])
   population_defaults <- setup_default_Population(
     data = data,
-    log_M = log_M,
     log_init_naa = FIMS:::setup_default_log_init_naa(
       n_ages = get_n_ages(data),
       log_rzero = log_rzero,
@@ -202,6 +202,7 @@ test_that("modular pipeline matches `setup_default_parameters()`", {
     recruitment_defaults,
     maturity_defaults,
     growth_defaults,
+    natural_mortality_defaults,
     population_defaults
   )
 
@@ -247,6 +248,7 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
   recruitment_defaults <- setup_default_Recruitment(data = data)
   maturity_defaults <- setup_default_Maturity(data = data)
   growth_defaults <- setup_default_Growth()
+  natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
   log_M <- log(0.2)
   log_rzero <- recruitment_defaults |>
@@ -260,7 +262,6 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
 
   population_defaults <- setup_default_Population(
     data = data,
-    log_M = log_M,
     log_init_naa = log_init_naa
   )
 
@@ -281,6 +282,7 @@ test_that("modular pipeline with `purrr` matches `setup_default_parameters()`", 
     recruitment_defaults,
     maturity_defaults,
     growth_defaults,
+    natural_mortality_defaults,
     population_defaults
   )
 

@@ -3,10 +3,11 @@
 # Each module family keeps a lookup table at the bottom of its own file
 # (recruitment_functions in R/recruitment.R, and so on). A table maps the
 # `module_type` in the parameter tibble to the R function for it. Selectivity,
-# catchability and maturity keep a table of forms instead (selectivity_forms
-# in R/selectivity.R), whose entries hold the function and its default rows
-# (fims_form() in R/forms.R). The function's arguments are named after the
-# parameter labels, so the model can call it with that module's parameters.
+# catchability, natural mortality and maturity keep a table of forms instead
+# (selectivity_forms in R/selectivity.R), whose entries hold the function and
+# its default rows (fims_form() in R/forms.R). The function's arguments are
+# named after the parameter labels, so the model can call it with that
+# module's parameters.
 # The helpers here call a module, and evaluate an at-age form in every year.
 
 #' Call a module function with its parameters
@@ -69,35 +70,42 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
 
 #' Evaluate an at-age form in every year
 #'
-#' Parameters that vary by year are matrices with 1 row per year
-#' (initialize_fims() stores them that way). Others have the same value in
-#' every year. If no parameter varies by year, the form is evaluated once.
+#' Parameters and inputs that vary by year are matrices with 1 row per year
+#' (initialize_fims() stores parameters that way). Others have the same value
+#' in every year. If nothing varies by year, the form is evaluated once.
 #'
 #' @inheritParams call_module
 #' @param forms A module type's table of forms, e.g., `selectivity_forms`.
 #' @param ages Ages in years.
 #' @param n_years Number of model years.
+#' @param inputs The form's inputs after `age`, by name, such as weight at
+#'   age for weight-based natural mortality.
 #' @return Matrix, years by ages.
 #' @noRd
-evaluate_by_year <- function(forms, module_type, ages, parameters, n_years) {
+evaluate_by_year <- function(forms, module_type, ages, parameters, n_years,
+                             inputs = list()) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   functions <- lapply(forms, function(form) form[["evaluate"]])
-  is_by_year <- vapply(parameters, is.matrix, logical(1))
+  is_by_year <- vapply(c(parameters, inputs), is.matrix, logical(1))
+  in_year <- function(values, year) {
+    lapply(values, function(value) {
+      if (is.matrix(value)) value[year, ] else value
+    })
+  }
+  call_in_year <- function(year) {
+    do.call(call_module, c(
+      list(functions, module_type, age = ages),
+      in_year(inputs, year),
+      list(parameters = in_year(parameters, year))
+    ))
+  }
   if (!any(is_by_year)) {
-    at_age <- call_module(functions, module_type,
-      age = ages, parameters = parameters
-    )
-    return(RTMB::matrix(at_age, n_years, length(ages), byrow = TRUE))
+    return(RTMB::matrix(call_in_year(1), n_years, length(ages), byrow = TRUE))
   }
   by_year <- matrix(0, n_years, length(ages))
   for (year in seq_len(n_years)) {
-    year_parameters <- lapply(parameters, function(value) {
-      if (is.matrix(value)) value[year, ] else value
-    })
-    by_year[year, ] <- call_module(functions, module_type,
-      age = ages, parameters = year_parameters
-    )
+    by_year[year, ] <- call_in_year(year)
   }
   by_year
 }
@@ -177,6 +185,7 @@ module_declarations <- function() {
     Fleet = fleet_declaration,
     Selectivity = selectivity_declaration,
     Catchability = catchability_declaration,
+    NaturalMortality = natural_mortality_declaration,
     Maturity = maturity_declaration,
     Growth = growth_declaration,
     Recruitment = recruitment_declaration

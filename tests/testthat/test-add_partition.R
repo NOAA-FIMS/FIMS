@@ -96,7 +96,7 @@ test_that("add_recruitment_split() multiplies shares by axis", {
 })
 
 test_that("add_process() takes axes as formula variables", {
-  parameters <- add_process(two_sex, log_M ~ sex, module_name = "Population")
+  parameters <- add_process(two_sex, log_M ~ sex, module_name = "NaturalMortality")
   log_M <- dplyr::filter(parameters, label == "log_M")
   #' @description Test that add_process(log_M ~ sex) writes the log_M rows for each sex.
   expect_equal(object = dplyr::count(log_M, sex)[["n"]], expected = rep(n_years * n_ages, 2))
@@ -117,7 +117,7 @@ test_that("add_process() takes axes as formula variables", {
   table <- FIMS:::initialize_parameters(input_rows, axes = "sex")
   #' @description Test that initialize_parameters() makes a parameter that differs by level 1 vector with 1 value per row.
   expect_equal(
-    object = length(table[["parameters"]][["Population.log_M"]]),
+    object = length(table[["parameters"]][["NaturalMortality.log_M"]]),
     expected = 2 * n_years * n_ages
   )
   #' @description Test that initialize_parameters() keeps a parameter with no levels in its shape by year and age.
@@ -128,10 +128,10 @@ test_that("add_process() takes axes as formula variables", {
 })
 
 test_that("add_priors() covers every level of a target by category", {
-  prior_rows <- add_process(two_sex, log_M ~ sex, module_name = "Population") |>
+  prior_rows <- add_process(two_sex, log_M ~ sex, module_name = "NaturalMortality") |>
     add_priors(
       log_M ~ normal(mean = log(0.2), sd = 0.1),
-      module_name = "Population"
+      module_name = "NaturalMortality"
     ) |>
     dplyr::filter(distribution_type %in% "prior")
   #' @description Test that add_priors() writes its rows with NA on every axis, as the prior scores the values of every category.
@@ -380,7 +380,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   )
   #' @description Test that add_process() refuses a level that is not in the partition, which would otherwise match no row.
   expect_error(
-    object = add_process(two_sex, log_M ~ I(sex == "mal"), module_name = "Population"),
+    object = add_process(two_sex, log_M ~ I(sex == "mal"), module_name = "NaturalMortality"),
     regexp = "not a level"
   )
   #' @description Test that add_process() refuses a random walk on a parameter by axis level.
@@ -668,7 +668,7 @@ test_that("initialize_partition() returns correct error messages", {
   #' @description Test that initialize_partition() stops when 1 category reads rows with no age and rows by age in a year, and names the year.
   expect_error(
     object = FIMS:::initialize_partition(male_no_age, data_two_sex),
-    regexp = "\"Population.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+and\\s+rows\\s+by\\s+age\\s+for\\s+the\\s+category\\s+\"male\"\\s+in\\s+year\\s+1"
+    regexp = "\"NaturalMortality.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+and\\s+rows\\s+by\\s+age\\s+for\\s+the\\s+category\\s+\"male\"\\s+in\\s+year\\s+1"
   )
   no_age <- dplyr::bind_rows(
     dplyr::filter(two_sex, label != "log_M"),
