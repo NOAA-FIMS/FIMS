@@ -117,17 +117,17 @@ draw <- function() {
   # 2. Build
   band(54.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
-    3, 49, 65.1, 79.5, "Checks",
-    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q. A q that reads the index has no axis levels on its index data.",
+    3, 51, 65.1, 79.5, "Checks",
+    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q or Population log_M. A q that reads the index has no axis levels on its index data.",
     bands[["build"]]
   )
   box(
-    51, 73, 65.1, 79.5, "Keys to categories",
+    53, 74, 65.1, 79.5, "Keys to categories",
     "Each row maps to rows of the category table. NA means shared (parameters) or summed (data).",
     bands[["build"]]
   )
   box(
-    75, 97, 65.1, 79.5, "Transitions",
+    76, 97, 65.1, 79.5, "Transitions",
     "Each transition is its allowed (from, to) flows and the share that moves. P[to, from] is the documented view.",
     bands[["build"]]
   )
