@@ -16,11 +16,18 @@ test_that("`get_obj()` works with correct inputs", {
   # The packaged fits are read from files, so get_obj() records each model
   # again. The saved obj of the unoptimized fit, which has random effects and
   # was saved before its first evaluation, crashes R.
+  # The names are those every obj from RTMB::MakeADFun() has, as in the
+  # FIMSFit validity method. A newer RTMB can add elements, so the test does
+  # not compare with the names of the saved obj.
+  make_adfun_names <- c(
+    "par", "fn", "gr", "he", "hessian", "method", "retape", "env", "report",
+    "simulate"
+  )
   for (fit in list(fit_big_optimized, fit_big_unoptimized)) {
     #' @description Test that `get_obj()` records a packaged fit's model again with no warning, so the packaged fit matches the current model code.
     expect_no_warning(obj <- get_obj(fit))
-    #' @description Test that the obj `get_obj()` records again has every element of the saved obj. A newer RTMB can add elements.
-    expect_contains(names(obj), names(fit@obj))
+    #' @description Test that the obj `get_obj()` records again has the elements of every obj from `RTMB::MakeADFun()`.
+    expect_contains(names(obj), make_adfun_names)
     #' @description Test that the model `get_obj()` records again for a packaged fit gives a finite objective.
     expect_true(is.finite(obj[["fn"]](obj[["par"]])))
   }
