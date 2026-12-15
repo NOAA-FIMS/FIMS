@@ -104,12 +104,12 @@ draw <- function() {
   )
   box(
     35, 65, 85.5, 96.5, "Parameters and transitions",
-    "add_process(), add_transition(), add_recruitment_split() and Fmort_multiplier rows, all with axis columns.",
+    "add_process(), add_transition(), add_recruitment_split(), add_covariate(), add_sem() and Fmort_multiplier rows.",
     bands[["user"]]
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Catch, index and comp rows, and inputs such as fecundity at age, with axis columns, timing and a fraction of the year for surveys.",
+    "Catch, index, comp and covariate rows, and inputs such as fecundity at age, with axis columns, timing and survey fractions of the year.",
     bands[["user"]]
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
@@ -158,12 +158,12 @@ draw <- function() {
   )
   box(
     75, 97, 36.5, 49.5, "Density registry",
-    "Priors, processes and data read values by name. Index and catch marked for OSA. Processes leave out constants.",
+    "Priors, processes, the SEM and data read values by name. OSA covers index and catch. Processes skip constants.",
     bands[["run"]]
   )
   box(
     75, 97, 20.5, 34, "RTMB",
-    "Negative log\u00adlikelihood, gradient, sdreport().",
+    "Negative log\u00adlikelihood, gradient, sdreport(). The SEM is 1 sparse GMRF, scored by dgmrf().",
     bands[["run"]]
   )
   arrow_v(86, 36.4, 34.1)
