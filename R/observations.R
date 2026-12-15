@@ -15,10 +15,11 @@
 #   takes over the year. "fleet" is "catch" for a fleet with catch data and
 #   "survey" otherwise, as in the catch-at-age model, where a fishery's
 #   compositions come from its catch.
-# - `expected`: the quantities its expected values come from, for
-#   documentation. Every component makes the catch, index and composition
-#   quantities of its fleet (fleet_totals() and composition_predictions()),
-#   and the data's uncertainty column names the one each density reads.
+# - `expected`: the quantities its expected values come from. Every
+#   component makes the catch, index and composition quantities of its fleet
+#   (fleet_totals() and composition_predictions()), and the data's
+#   uncertainty column names the one each density reads. FIMSFrame() checks
+#   the units of the "composition" types.
 # - `likelihood`: the default likelihood, for documentation. The data's
 #   uncertainty column names the one used.
 # - `reads_as`: the data type whose reader reads its rows (initialize_fleet()

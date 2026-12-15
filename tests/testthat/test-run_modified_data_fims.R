@@ -72,3 +72,37 @@ test_that("run_modified_data_fims() peels the last years of a model with fecundi
     expected = index_years(base) - 2
   )
 })
+
+test_that("run_modified_data_fims() removes conditional age-at-length data with only missing values left", {
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  # Conditional age-at-length data of fleet1 in the last year only, given as
+  # -999 in the other years, so a 1-year peel leaves only -999 rows.
+  last_year <- get_end_year(FIMSFrame(data_big))
+  ages <- get_ages(FIMSFrame(data_big))
+  caal_data <- tidyr::expand_grid(
+    timing = 1:last_year, length = c(300, 400), age = ages
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length", fleet = "fleet1",
+      observed = dplyr::if_else(timing == last_year, 1 / length(ages), -999),
+      unit = "proportion",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "size = 50)"
+      )
+    ) |>
+    dplyr::bind_rows(data_big)
+  peel <- suppressMessages(run_modified_data_fims(
+    years_to_remove = 1,
+    data = caal_data,
+    parameters = setup_default_parameters(FIMSFrame(caal_data))
+  ))
+  #' @description Test that a 1-year peel removes a fleet's conditional age-at-length rows when only -999 rows are left, as it does for the other data types the model fits.
+  expect_false(
+    object = "conditional_age_at_length" %in%
+      get_data(get_input(peel)[["frame"]])[["type"]]
+  )
+})

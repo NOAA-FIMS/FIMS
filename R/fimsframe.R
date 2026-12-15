@@ -750,10 +750,15 @@ methods::setValidity(
     }
 
     # Composition data are counts ("number") or proportions that are scaled by
-    # the sample size ("proportion"), so any other unit would be read as a
-    # proportion without a message.
+    # the sample size ("proportion"), so any other unit would be read as one
+    # of them without a message. The composition types are those whose
+    # expected values are compositions in observation_types.
+    composition_types <- names(Filter(
+      \(data_type) data_type[["expected"]] == "composition",
+      observation_types
+    ))
     comp_units <- object@data |>
-      dplyr::filter(.data$type %in% grep("_comp", present_types, value = TRUE)) |>
+      dplyr::filter(.data$type %in% composition_types) |>
       dplyr::pull(.data$unit) |>
       unique()
     unknown_comp_units <- setdiff(comp_units, c("number", "proportion"))
@@ -761,17 +766,20 @@ methods::setValidity(
       cli::cli_abort(c(
         "x" = "Composition data have the following units that FIMS does not
         use: {.val {unknown_comp_units}}.",
-        "i" = "The {.var unit} of age and length composition data must be
-        {.val number} for counts or {.val proportion} for proportions.",
-        "i" = "Use {.code dplyr::count(dplyr::filter(data, grepl('_comp',
-        type)), fleet, type, unit)} to find the rows with each unit."
+        "i" = "The {.var unit} of age composition, length composition and
+        conditional age-at-length data must be {.val number} for counts or
+        {.val proportion} for proportions.",
+        "i" = "Use {.code dplyr::count(data, fleet, type, unit)} to find the
+        rows with each unit."
       ))
     }
 
     # Ensure composition data sum to 1.0 per group if units are proportions.
     # A composition is the rows that share fleet, timing and every column FIMS
     # does not read itself, such as an axis of a partition (R/partition.R),
-    # so a female and a male composition each sum to 1.
+    # so a female and a male composition each sum to 1. Conditional
+    # age-at-length proportions sum to 1 within each length bin, so they are
+    # not checked here.
     composition_columns <- c(
       "fleet", "timing", setdiff(names(object@data), data_columns)
     )
@@ -840,16 +848,16 @@ validate_data_colnames <- function(data) {
   return(errors)
 }
 
-# The uncertainty column is optional. For catch, index, age-composition, and
-# length-composition rows it must hold the distribution formula that the data
-# are fit to. A numeric column is easy to create by accident and would
-# otherwise only fail when the model is initialized.
+# The uncertainty column is optional. For the rows of each data type the
+# model fits (observation_types in R/observations.R) it must hold the
+# distribution formula that the data are fit to. A numeric column is easy to
+# create by accident and would otherwise only fail when the model is
+# initialized.
 validate_uncertainty <- function(data) {
   if (!"uncertainty" %in% colnames(data)) {
     return(invisible(TRUE))
   }
-  distribution_rows <- data[["type"]] %in%
-    c("catch", "index", "age_comp", "length_comp")
+  distribution_rows <- data[["type"]] %in% names(observation_types)
   supplied <- data[["uncertainty"]][distribution_rows]
   supplied <- supplied[!is.na(supplied)]
   if (length(supplied) == 0) {
@@ -971,9 +979,8 @@ validate_dimension_of_conversion <- function(data, n_groups, n_timings) {
 # weight_at_age would be added to the model with default parameters, so every
 # fleet must have observations.
 validate_fleets_have_observations <- function(data) {
-  observation_types <- c("age_comp", "catch", "index", "length_comp")
   observed_fleets <- data |>
-    dplyr::filter(.data[["type"]] %in% observation_types) |>
+    dplyr::filter(.data[["type"]] %in% names(observation_types)) |>
     dplyr::pull(.data[["fleet"]])
   fleets_without_observations <- setdiff(
     stats::na.omit(data[["fleet"]]),

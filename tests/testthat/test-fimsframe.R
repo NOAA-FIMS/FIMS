@@ -374,6 +374,11 @@ test_that("`FIMSFrame()` accepts conditional age-at-length rows without a warnin
     )
   #' @description Test that `FIMSFrame()` lists conditional age-at-length among its input types, so it gives no warning for those rows.
   expect_no_warning(FIMSFrame(dplyr::bind_rows(data_big, caal_rows)))
+  #' @description Test that `FIMSFrame()` accepts a fleet whose only data are conditional age-at-length, as it accepts a fleet with only age compositions.
+  expect_no_error(FIMSFrame(dplyr::bind_rows(
+    data_big,
+    dplyr::mutate(caal_rows, fleet = "survey2")
+  )))
 })
 
 ## Edge handling ----
@@ -613,6 +618,38 @@ test_that("`FIMSFrame()` returns correct error messages", {
       unit = ifelse(type == "age_comp", "Proportion", unit)
     )),
     regexp = "units that FIMS does not\\s+use: \"Proportion\""
+  )
+
+  caal_rows <- tidyr::expand_grid(
+    timing = 1:2,
+    length = c(300, 400),
+    age = 1:12
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length",
+      fleet = "fleet1",
+      observed = 1 / 12,
+      unit = "proportion",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "size = 50)"
+      )
+    )
+  #' @description Test that `FIMSFrame()` returns an error for a conditional age-at-length unit other than "number" or "proportion", rather than reading it as counts.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::mutate(caal_rows, unit = "mt")
+    )),
+    regexp = "units that FIMS does not\\s+use: \"mt\""
+  )
+  #' @description Test that `FIMSFrame()` returns an error for a conditional age-at-length uncertainty that is not a FIMS distribution, as it does for the other data types the model fits.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::mutate(caal_rows, uncertainty = "~ dnotafamily(x = 1)")
+    )),
+    regexp = "not valid distribution\\s+formulas"
   )
 
   # A notes column with a value for each row splits each age composition into

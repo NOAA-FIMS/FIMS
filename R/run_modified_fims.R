@@ -174,10 +174,9 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     # be set up from -999 rows alone. Only observations have a likelihood, so
     # other rows, such as length_bin rows, are kept whatever their observed
     # value.
-    observation_types <- c("age_comp", "catch", "index", "length_comp")
     data_mod <- data_mod |>
       dplyr::filter(
-        !(.data[["type"]] %in% observation_types &
+        !(.data[["type"]] %in% names(observation_types) &
           all(.data[["observed"]] %in% -999)),
         .by = c("fleet", "type")
       )
