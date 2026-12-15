@@ -104,12 +104,12 @@ draw <- function() {
   )
   box(
     35, 65, 85.5, 96.5, "Parameters and transitions",
-    "add_process(), add_transition(), add_recruitment_split() and Fmort_multiplier rows, all with axis columns.",
+    "add_process(), add_transition(), add_recruitment_split(), add_covariate(), add_sem() and Fmort_multiplier rows.",
     bands[["user"]]
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Rows of each data type, read by its own file, and inputs such as maturity or fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
+    "Rows of each data type, each read by its own file, plus covariates and inputs such as maturity at age. Axis and key columns, timing, a survey's fraction of the year.",
     bands[["user"]]
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
@@ -163,7 +163,7 @@ draw <- function() {
   )
   box(
     75, 97, 20.5, 34.75, "RTMB",
-    "Negative log\u00adlikelihood, gradient, sdreport().",
+    "Negative log\u00adlikelihood, gradient, sdreport(). The SEM is 1 sparse GMRF, scored by dgmrf().",
     bands[["run"]]
   )
   arrow_v(86, 36.4, 34.85)
