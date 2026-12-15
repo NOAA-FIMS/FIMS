@@ -948,9 +948,8 @@ schedule_model_inputs <- function(build, parameter_table, data) {
         "x" = "The data set {.val {component[['name']]}} has no axis levels
         and is read at fraction {component[['fraction']]}, while its fleet's
         index is read at {primary}.",
-        "i" = "The data of a fleet with no axis levels are
-        read at 1 fraction of the year, so their rows in
-        {.fn get_estimates} are the fleet's own."
+        "i" = "The data of a fleet with no axis levels are read at 1 fraction
+        of the year, so their rows in {.fn get_estimates} are the fleet's own."
       ))
     }
     component

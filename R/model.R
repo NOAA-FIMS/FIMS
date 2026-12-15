@@ -277,9 +277,9 @@ check_density_sizes <- function(density, observed, expected,
 
 #' The log density of the values a density scores
 #'
-#' A prior's or process's mean can be 1
-#' value, shared by every value it scores. The log densities take 1 expected
-#' value per value, as data need, so the shared mean is repeated here.
+#' A prior's or process's mean can be 1 value, shared by every value it
+#' scores. The log densities take 1 expected value per value, as data need,
+#' so the shared mean is repeated here.
 #'
 #' @inheritParams density_inputs
 #' @param inputs The output of density_inputs().

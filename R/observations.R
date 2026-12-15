@@ -4,9 +4,9 @@
 # data type and 1 level on each axis (NA sums over the axis). With no axes
 # it is 1 fleet's data of 1 type, as in the catch-at-age model.
 #
-# observation_types says, for each data type,
-# where in the year its expected values read the population and which
-# function computes them. A new data type is 1 entry here.
+# observation_types says, for each data type, where in the year its expected
+# values read the population and which function computes them. A new data
+# type is 1 entry here.
 
 # Each data type's entry:
 # - `source`: where the expected values read numbers. "survey" is an observe
@@ -158,9 +158,9 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
     cli::cli_abort(c(
       "x" = "Fleet {.val {fleet}} {.val {data_type}} data
       {.val {levels}} have the fractions {.val {fractions}}.",
-      "i" = "Each survey data set is read at 1 fraction of
-      the year, from 0 up to but not including 1. Catch and compositions of
-      catch are over the whole year and take no fraction.",
+      "i" = "Each survey data set is read at 1 fraction of the year, from 0
+      up to but not including 1. Catch and compositions of catch are over the
+      whole year and take no fraction.",
       "i" = "Check the rows with {.code dplyr::distinct(get_data(data),
       fleet, type, fraction)}."
     ))

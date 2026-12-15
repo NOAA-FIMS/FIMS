@@ -183,8 +183,7 @@ initialize_fims <- function(parameters, data) {
 #'
 #' "catch_at_age" (the default) or "schedule", set with
 #' `options(fims.core = "schedule")`. The schedule core runs side by side
-#' with the catch-at-age model, which is the default, and this option is
-#' internal.
+#' with the catch-at-age model, and this option is internal.
 #' @noRd
 model_core <- function() {
   core <- getOption("fims.core", "catch_at_age")

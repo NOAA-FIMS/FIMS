@@ -9,10 +9,9 @@
 
 # integration_partition ----
 ## Setup ----
-# Tests of a model
-# with a partition, run by the schedule core, against the catch-at-age model
-# with no partition. data_with_axis(), uniform_partition() and
-# split_population_rows() are in helper-partition.R, and the model
+# Tests of a model with a partition, run by the schedule core, against the
+# catch-at-age model with no partition. data_with_axis(), uniform_partition()
+# and split_population_rows() are in helper-partition.R, and the model
 # configurations in helper-core-configurations.R. The seeded errors (an
 # unknown level in a formula, a missing axis column in the data,
 # Fmort_multiplier rows that leave a category out and 2 rows for 1
