@@ -307,6 +307,50 @@ test_that("a hand-written prior mean for each value is matched by year", {
   )
 })
 
+test_that("a hand-written prior on a transition's parameter scores that transition", {
+  # Transitions run in the schedule core. split_population_rows() and
+  # data_with_axis() are in helper-partition.R, and rtmb_objective() in
+  # helper-integration-tests-cpp-reference.R.
+  withr::local_options(fims.core = "schedule")
+  # 4 areas, with fish moving from a to b and from c to d, so the 2
+  # transitions act on separate categories.
+  two_moves <- setup_default_parameters(FIMSFrame(data_big)) |>
+    FIMS:::add_process_columns() |>
+    add_partition(area = c("a", "b", "c", "d")) |>
+    add_recruitment_split(area = c(a = 0.4, b = 0.1, c = 0.4, d = 0.1)) |>
+    split_population_rows("log_init_naa", "area", \(value, level) value + log(0.25)) |>
+    dplyr::mutate(map_group = dplyr::if_else(
+      label %in% "log_init_naa", as.integer(age), map_group
+    )) |>
+    split_population_rows("proportion_female", "area", \(value, level) value) |>
+    add_transition("MoveAB", "area",
+      from = "a", to = "b", "Logistic", inflection_point = 6, slope = 1
+    ) |>
+    add_transition("MoveCD", "area",
+      from = "c", to = "d", "Logistic", inflection_point = 9, slope = 0.5
+    )
+  # add_priors() does not take a transition, so the prior's rows name the
+  # transition by hand.
+  move_cd_prior <- tibble::tibble(
+    module_name = "Transition", transition_name = "MoveCD",
+    label = c("expected_mean", "log_sd"), target_label = "inflection_point",
+    value = c(8, log(0.5)), estimation_type = "constant",
+    distribution_type = "prior", distribution = "Dnorm"
+  )
+  area_frame <- FIMSFrame(data_with_axis(
+    axis = "area", fecundity = list(a = 1, b = 1, c = 1, d = 1)
+  ))
+  without_prior <- rtmb_objective(two_moves, area_frame)[["obj"]][["fn"]]()
+  with_prior <- rtmb_objective(
+    dplyr::bind_rows(two_moves, move_cd_prior), area_frame
+  )[["obj"]][["fn"]]()
+  #' @description Test that a hand-written prior on 1 of 2 transitions' inflection_point scores that transition's value, 9, not the other's, 6.
+  expect_equal(
+    object = with_prior - without_prior,
+    expected = -stats::dnorm(9, 8, 0.5, log = TRUE)
+  )
+})
+
 ## Error handling ----
 test_that("`add_priors()` returns correct error messages", {
   #' @description Test that `add_priors()` errors for a target that already has a prior.

@@ -23,7 +23,7 @@ model_files <- c(
   "maturity.R", "recruitment.R", "growth.R", "distributions.R",
   "age_to_length_conversion.R", "fims_math.R", "modules.R", "parameters.R",
   "report.R", "utils.R", "step_year.R", "events.R", "module_sets.R",
-  "transitions.R"
+  "transitions.R", "sem.R"
 )
 watched_calls <- c(
   "approx", "var", "as.integer", "which.max", "which.min", "ifelse"
