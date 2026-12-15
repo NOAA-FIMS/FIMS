@@ -390,9 +390,10 @@ check_process <- function(parameters, formula, module_name, fleet,
   age_key <- rows[intersect(c("age", key_columns), names(rows))]
   if (is_by_age &&
     (any(!is.na(rows[["timing"]])) || anyDuplicated(age_key) > 0)) {
-    # The model reads log_M as a years-by-ages matrix, so it always needs a
-    # timing.
-    can_drop_timing <- anyDuplicated(age_key) == 0 && target != "log_M"
+    # A label read as a years-by-ages matrix, such as log_M, always needs a
+    # timing (by_year "each" in its declaration).
+    can_drop_timing <- anyDuplicated(age_key) == 0 &&
+      !label_rule(target, "by_year") %in% "each"
     cli::cli_abort(c(
       "x" = "{.val {target}} has a year in {.var timing} or more than 1 row
       per age, so it cannot take a process by age.",
