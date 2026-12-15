@@ -106,3 +106,43 @@ Use [LAYER_CONTRACTS.md](LAYER_CONTRACTS.md) for the scientific/inference detail
 source-file migration and production-backend selection are subsequent reviewed
 implementation steps; this scaffold does not move existing kernels or flip the
 backend used by `fit_fims()`.
+
+## First contract assets supplied
+
+The v0.1.0 annual catch-at-age slice now has a
+[user schema](../../model-specification/schema/README.md),
+[complete synthetic example](../../model-specification/examples/README.md),
+[mathematical contract](../../scientific-model/equations/reference-catch-at-age-v0.1.md),
+[independent scalar case](../../scientific-model/reference-cases/README.md) and
+[separate inference request](../../inference/targets/README.md).
+Development checks validate schema/cross-field relationships and the saved
+numeric case. R validation/normalization is now implemented in `R/model_specification.R`,
+with exported experimental read/validate/normalize functions and field-path errors.
+The closed-variant scientific compiler, report and independent-checked double
+evaluator now live in `R/scientific_model.R`. The first
+request/target compiler and RTMB marginal-likelihood adapter now live in
+`R/inference_target.R` and `R/backend_rtmb.R`, with manifest and diagnostic checks.
+The independent C++ reference fixture now passes 56 matched comparisons,
+including fits and covariance; evidence is in `inst/inference/validation/`.
+General graph interchange, production FIMS C++ wiring and broader inference
+acceptance remain planned. These
+assets do not close a source requirement or change the package fitting backend.
+
+
+The v0.2 specification/request extension now supports estimated process SD and
+Laplace/delta uncertainty for derived quantities. Both fixed- and estimated-SD
+reference cases pass matched C++ objectives, modes, fits and derived covariance.
+The original fixed-SD saved reference remains pinned. Production FIMS wiring,
+calibration, broader biology and full source-requirement acceptance remain open.
+
+The v0.3 fixed biological subgraph lives in `R/scientific_biology.R`, with
+versioned schemas/examples, mathematical equations and an independent Python
+case. Empirical-age and fixed length-based biology share the population and
+inference path. Estimable biology, length-observation factors and additional
+SS variants remain open; the fixed module demonstration closes no requirement.
+
+The v0.4 specification and reference case add length-at-age multinomial data and
+estimable Linf/k through the same graph and target path. Dynamic products remain
+on tape; fixed-growth versions keep their validated cache. Matched C++, numeric
+gradients and multiple-start curvature checks support the reference fit. CV/t0,
+weight/maturity estimation, richer sampling designs and full calibration remain open.

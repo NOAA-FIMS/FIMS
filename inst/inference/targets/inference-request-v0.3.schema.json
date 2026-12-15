@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FIMS inference request v0.3.0 with fixed length-based biology",
+  "type": "object",
+  "properties": {
+    "request_version": {
+      "const": "0.3.0"
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "const": "marginal_likelihood"
+    },
+    "integrate": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "process": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coordinates": {
+            "const": "native_normal_deviations"
+          },
+          "method": {
+            "const": "laplace"
+          }
+        },
+        "required": [
+          "process",
+          "coordinates",
+          "method"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "free_parameters": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "working_transform": {
+            "const": "log"
+          }
+        },
+        "required": [
+          "id",
+          "working_transform"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "include_priors": {
+      "const": false
+    },
+    "include_density_constants": {
+      "const": true
+    },
+    "optimization_coordinate_density_jacobian": {
+      "const": false
+    },
+    "latent_integration_measure": {
+      "const": "Lebesgue on native recruitment deviations"
+    },
+    "optimizer": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "nlminb"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "additionalProperties": false
+    },
+    "status": {
+      "const": "experimental_execution"
+    }
+  },
+  "required": [
+    "request_version",
+    "model_id",
+    "model_file",
+    "target",
+    "integrate",
+    "free_parameters",
+    "include_priors",
+    "include_density_constants",
+    "optimization_coordinate_density_jacobian",
+    "latent_integration_measure",
+    "optimizer",
+    "status"
+  ],
+  "additionalProperties": false
+}

@@ -1,13 +1,103 @@
 # Computational and statistical inference assets
 
-This directory owns recorded statistical-target manifests and numerical profiles.
-Targets distinguish conditional/marginal likelihood, penalized likelihood and
-joint/marginal posterior, including parameter measures and latent integration.
-Profiles record numerical implementation choices without silently changing science.
+The first executable experimental vertical slice now connects a normalized
+specification and scientific graph to a recorded target and RTMB execution:
 
-- `targets/`: parameter maps, transforms/Jacobians and declared target contracts.
-- `numerical-profiles/`: backend versions, solver/AD policies and tolerances.
+```r
+spec <- FIMS::read_model_specification(system.file(
+  "model-specification/examples/reference-catch-at-age-iid.json", package = "FIMS"))
+graph <- FIMS::compile_scientific_model(spec)
+request <- jsonlite::fromJSON(system.file(
+  "inference/targets/reference-catch-at-age-marginal-likelihood.json",
+  package = "FIMS"), simplifyVector = FALSE)
+plan <- FIMS::compile_inference_target(graph, request)
+objective <- FIMS::make_rtmb_objective(plan)
+fit <- FIMS::fit_rtmb_model(plan)
+fit$estimates
+fit$covariance
+fit$derived_uncertainty$summary
+fit$diagnostics
+```
 
-Executable implementations will live in flat `R/inference_target*.R` and
-`R/backend_rtmb*.R` files. They are planned, not stubbed as completed functions.
-See the [directory contract](../rtmb/development-plan/DIRECTORY_STRUCTURE.md).
+Install this checkout before using these exported functions. RTMB >=1.7 is an
+optional dependency; this slice was checked with RTMB 1.7/TMB 1.9.20. No default
+FIMS backend or existing `fit_fims()` interface changes. The adapter implements
+the registered annual catch-at-age IID variant, not a general graph interpreter.
+
+The fit estimates R0 and q, integrating nine native recruitment deviations by
+Laplace with fixed process SD in the original v0.1 example. The new v0.2
+`reference-estimated-sd.json` / `reference-estimated-sd-marginal-likelihood.json`
+case estimates positive process SD with 59 native deviations over 60 years.
+Installed schema selection follows the specification version automatically. It includes normalized process and observation
+densities, no priors, and no optimization-coordinate density Jacobian. R0 is
+shared between initialization and recruitment through one independent coordinate.
+Unknown quantities use positive scientific units and log working coordinates.
+
+The manifest records model/request fingerprints, scientific equation versions,
+factor IDs, fixed/free coordinates, transforms, measure, and default numerical
+settings. Fingerprints use MD5 of R serialization version 2 for provenance; they
+are not security digests or a cross-language interchange format. Actual backend
+versions and optimizer controls are retained in fit results. Changing a graph or
+target requires recompilation. No AD tape or backend handle occurs in the plan.
+
+`make_rtmb_objective(plan, marginal = FALSE)` builds a **joint diagnostic** tape
+for comparison, with alpha followed by u. It does not change the requested
+marginal fitting target. Reports contain states, conditional-mode predictions,
+scientific parameter values, and per-factor joint contributions. The sum of these
+contributions is the joint density at the latent mode; the fitted objective also
+has the Laplace determinant and normalization terms.
+
+`fit_rtmb_model()` checks outer convergence/gradient, latent gradient, and positive
+definite marginal/latent Hessians. It checks the reciprocal condition number of marginal curvature as well, to
+reject poorly identified uncertainty near a variance boundary. It returns the full
+marginal covariance transformed by J Sigma J^T, preserving the cross-covariance. The marginal
+Hessian uses `stats::optimHess` on the Laplace AD gradient. `derived_uncertainty` now reports B0, spawning biomass, recruitment, catch and
+index with the full Laplace/delta covariance, including parameter uncertainty,
+conditional latent variation, and cross-year covariance. Observation noise and
+future process draws are excluded. Latent modes have no standalone unconditional
+SE attached. Predictions at conditional modes are not marginal predictive means.
+The [v0.2 mathematical contract](../scientific-model/equations/reference-estimated-sd-v0.2.md)
+states the covariance construction and boundary acceptance rules.
+
+The deterministic arithmetic-mean reference data give approximately R0=1006.74,
+q=0.0100879 and marginal NLL=81.53016. Exact recovery of generating values is not
+expected for this reference design. Joint states/factors, independent numerical
+latent optimization, Laplace reconstruction, AD/finite-difference gradients,
+fit diagnostics and covariance propagation are checked in
+`tests/testthat/test-inference-target.R`.
+
+The independent [matched C++ fixture](validation/README.md) now passes 62 comparisons in each of the fixed- and estimated-SD cases
+(124 total) of joint/marginal objectives, states/factors, modes, gradients,
+Hessians, fits and full covariance. This validates the reference model/target
+wiring across implementations; production FIMS C++ wiring remains untested.
+Estimated process SD and derived covariance now pass both reference cases.
+Additional model variants, variance-boundary profiles, simulation-based calibration,
+Laplace accuracy against exact integration and full assessment validation remain required. No
+workbook requirement is closed by this demonstration.
+
+The v0.3 `reference-vb-biology.json` model and matching request use the same fit
+workflow with fixed length-based biology. The adapter caches the validated fixed
+products; it does not estimate biological coefficients or claim their AD gradients.
+The matched C++ fixture independently calculates these products from coefficients.
+Use `Rscript inst/inference/check-rtmb-cpp.R --vb-biology output.csv` to check
+biology, states, targets, fits and derived covariance across implementations.
+Derived SEs remain conditional on the fixed biological parameters.
+
+The v0.4 `reference-growth-length-data.json` and matching request estimate Linf/k
+using independent conditional length-at-age counts. The same workflow now fits
+five log coordinates. CV, t0, weight and maturity coefficients remain fixed.
+Dynamic biological products are recalculated on tape and derived covariance
+includes growth uncertainty and all fitted cross-covariances. The manifest
+records cache policy and the explicit-exp numerical growth expression.
+
+Inspect the fitted biology with:
+
+```r
+bio <- FIMS::scientific_biology_products(
+  graph, parameters = fit$estimates[c("biology.k", "biology.linf")])
+```
+
+The comparison command accepts `--growth-data`. Multiple starts, marginal
+curvature, independent gradients and matched C++ give local identification
+evidence for this reference design. This does not establish global identification
+or calibration for other data. See the v0.4 mathematical and validation reports.

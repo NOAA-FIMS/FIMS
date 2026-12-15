@@ -1,0 +1,3 @@
+# Versioned model contracts and examples are source assets.
+!schema/*.json
+!examples/*.json

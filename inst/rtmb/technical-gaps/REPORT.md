@@ -211,3 +211,13 @@ compatibility. `timings.csv` contains medians and ranges; `provenance.R` and
 `compile-times.csv` may report cached builds rather than a new compile timing.
 The [CI workflow](../../../.github/workflows/compare-rtmb-tmb.yml) uploads equivalent
 raw artifacts.
+
+## Subsequent estimable-growth regression
+
+The later v0.4 model-architecture check found an incorrect k derivative in the
+installed RTMB 1.7 vector-expm1 growth path, although values agreed. The earlier
+matched probes did not establish correctness of this new composed path. The
+new AD growth implementation uses the equivalent explicit-exp expression, with
+an analytic derivative regression and matched C++/finite-difference checks.
+See the [v0.4 contract](../../scientific-model/equations/reference-growth-length-data-v0.4.md)
+for the reproducing values and scope. Original probe results remain unchanged.

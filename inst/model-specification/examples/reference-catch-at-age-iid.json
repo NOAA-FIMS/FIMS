@@ -1,0 +1,297 @@
+{
+  "schema_version": "0.1.0",
+  "model_id": "reference.catch_at_age.iid",
+  "dimensions": {
+    "years": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009
+    ],
+    "ages": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "area": "stock",
+    "sex": "combined"
+  },
+  "units": {
+    "time": "year",
+    "abundance": "fish",
+    "individual_weight": "kg/fish",
+    "biomass": "kg",
+    "index": "relative"
+  },
+  "parameters": {
+    "recruitment.R0": {
+      "role": "estimated",
+      "support": "positive",
+      "initial": 900
+    },
+    "recruitment.h": {
+      "role": "fixed",
+      "value": 0.75
+    },
+    "recruitment.sigma": {
+      "role": "fixed",
+      "value": 0.3
+    },
+    "biology.M": {
+      "role": "fixed",
+      "value": 0.2
+    },
+    "survey.q": {
+      "role": "estimated",
+      "support": "positive",
+      "initial": 0.012
+    }
+  },
+  "biology": {
+    "type": "empirical_age",
+    "weight": [
+      0.1,
+      0.25,
+      0.5,
+      0.8,
+      1.2,
+      1.6,
+      2,
+      2.4,
+      2.8,
+      3.2,
+      3.6
+    ],
+    "maturity": [
+      0,
+      0,
+      0.1,
+      0.5,
+      0.9,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "natural_mortality": "biology.M"
+  },
+  "initialization": {
+    "type": "unfished_equilibrium",
+    "recruitment": "recruitment.R0",
+    "terminal_age": "plus_group"
+  },
+  "recruitment": {
+    "type": "beverton_holt",
+    "R0": "recruitment.R0",
+    "steepness": "recruitment.h",
+    "parent_spawning": "previous_year",
+    "spawning_offset": 0,
+    "process": {
+      "id": "recruitment.dev",
+      "type": "iid_normal",
+      "sd": "recruitment.sigma",
+      "entry_years": [
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009
+      ],
+      "mean": 0,
+      "bias_adjustment": "full_lognormal_mean"
+    }
+  },
+  "fleet": {
+    "id": "fishery",
+    "type": "prescribed_f",
+    "annual_fishing_mortality": [
+      0.1,
+      0.12,
+      0.15,
+      0.18,
+      0.2,
+      0.18,
+      0.16,
+      0.14,
+      0.12,
+      0.1
+    ],
+    "selectivity": [
+      0,
+      0.1,
+      0.4,
+      0.8,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "retention": "full"
+  },
+  "timing": {
+    "spawning_fraction": 0.25,
+    "survey_fraction": 0.5,
+    "biology": "constant_within_year",
+    "recruitment_entry": "start_of_year",
+    "ageing": "end_of_year"
+  },
+  "observations": {
+    "catch": {
+      "distribution": "lognormal",
+      "mean": "arithmetic",
+      "sd_log": 0.15,
+      "samples": [
+        {
+          "sample_id": "catch.y2000",
+          "year": 2000,
+          "value": 571.7525447270201
+        },
+        {
+          "sample_id": "catch.y2001",
+          "year": 2001,
+          "value": 619.5810290672048
+        },
+        {
+          "sample_id": "catch.y2002",
+          "year": 2002,
+          "value": 688.6650733192089
+        },
+        {
+          "sample_id": "catch.y2003",
+          "year": 2003,
+          "value": 722.5506523687218
+        },
+        {
+          "sample_id": "catch.y2004",
+          "year": 2004,
+          "value": 695.6041557528849
+        },
+        {
+          "sample_id": "catch.y2005",
+          "year": 2005,
+          "value": 552.0818064544551
+        },
+        {
+          "sample_id": "catch.y2006",
+          "year": 2006,
+          "value": 449.88418354568074
+        },
+        {
+          "sample_id": "catch.y2007",
+          "year": 2007,
+          "value": 373.8970671144818
+        },
+        {
+          "sample_id": "catch.y2008",
+          "year": 2008,
+          "value": 313.7119729224379
+        },
+        {
+          "sample_id": "catch.y2009",
+          "year": 2009,
+          "value": 262.2570983236976
+        }
+      ]
+    },
+    "index": {
+      "distribution": "lognormal",
+      "mean": "arithmetic",
+      "sd_log": 0.2,
+      "catchability": "survey.q",
+      "selectivity": [
+        0,
+        0.1,
+        0.4,
+        0.8,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "sample_id": "index.y2000",
+          "year": 2000,
+          "value": 56.964836067016314
+        },
+        {
+          "sample_id": "index.y2001",
+          "year": 2001,
+          "value": 51.41633575916011
+        },
+        {
+          "sample_id": "index.y2002",
+          "year": 2002,
+          "value": 45.68307125268422
+        },
+        {
+          "sample_id": "index.y2003",
+          "year": 2003,
+          "value": 39.90809142982691
+        },
+        {
+          "sample_id": "index.y2004",
+          "year": 2004,
+          "value": 34.55711721107873
+        },
+        {
+          "sample_id": "index.y2005",
+          "year": 2005,
+          "value": 30.4940082305238
+        },
+        {
+          "sample_id": "index.y2006",
+          "year": 2006,
+          "value": 27.972041138331214
+        },
+        {
+          "sample_id": "index.y2007",
+          "year": 2007,
+          "value": 26.583320822211917
+        },
+        {
+          "sample_id": "index.y2008",
+          "year": 2008,
+          "value": 26.035167642172894
+        },
+        {
+          "sample_id": "index.y2009",
+          "year": 2009,
+          "value": 26.130536561974587
+        }
+      ]
+    }
+  },
+  "priors": [],
+  "provenance": {
+    "kind": "synthetic_design",
+    "description": "Deterministic synthetic observations at arithmetic predictions; generating R0=1000, q=0.01, recruitment deviations zero. This is a reference design, not a simulated random sample or an identifiability certification.",
+    "scientific_contract": "../../scientific-model/equations/reference-catch-at-age-v0.1.md"
+  }
+}

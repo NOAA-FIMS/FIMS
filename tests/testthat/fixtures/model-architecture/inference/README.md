@@ -1,8 +1,28 @@
-# Inference fixtures
+# Independent inference reference fixture
 
-Small parameter maps, target manifests and independent likelihood/uncertainty references.
+`reference_target.cpp` implements the annual catch-at-age scientific contract
+independently in C++/TMB. It is a comparison fixture, not a production FIMS DLL.
+It retains likelihood constants, native IID deviations, previous-year BH timing,
+the first-year equilibrium and the terminal plus group. Parameter roles are
+passed explicitly; no scientific parameter ID is hard-coded in the C++ source.
 
-Cover transforms/Jacobians, fixed/shared maps, latent integration, common-point gradients/covariances and failure cases. Keep compiled objects and machine-specific paths out of committed fixtures.
+`Rscript inst/inference/check-rtmb-cpp.R` compiles a temporary copy and compares
+it with the new RTMB target, including fits and covariance. See the archived
+[comparison evidence](../../../../../inst/inference/validation/README.md).
+The default testthat suite does not invoke the compiler; this is a separate
+validation command requiring TMB, RTMB and a C++ toolchain.
 
-This is an architecture scaffold; the schemas, cases and implementation are not
-yet supplied. See the [directory contract](../../../../../inst/rtmb/development-plan/DIRECTORY_STRUCTURE.md).
+The fixture now accepts fixed or estimated process SD explicitly and ADREPORTs
+B0, spawning biomass, recruitment, catch and index. Pass `--estimated-sd` to the
+runner for the v0.2 simulated assessment. Both cases compare derived standard
+errors and full covariance as well as targets, modes, gradients and fits.
+
+For `--vb-biology`, C++ independently computes normal length probabilities and
+biological products from eight fixed coefficients and the declared bins/snapshot.
+It receives zero placeholder age products for this case, so R-computed products
+cannot mask a C++ integration error. Empirical cases still receive their direct
+age schedules. The runner compares biological products in all cases.
+
+`--growth-data` exercises estimable Linf/k and normalized conditional length-at-age
+multinomials. C++ receives explicit biological working-slot maps and observed bin
+counts, recomputing all biological products and count factors independently.
