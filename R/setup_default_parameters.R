@@ -26,6 +26,8 @@
 #' Growth defaults are chosen from the data. Models with empirical weight-at-age
 #' data default to `"EWAA"`. Models without empirical weight-at-age data but with
 #' length-composition data default to `"VonBertalanffySchnute"`.
+#' Likewise, each flow in `transition_at_age` data gets 1 Transition row with
+#' the form `"Empirical"` and no value, as the data hold its proportions.
 #'
 #' To create the default initial numbers at age, this function uses the defaults
 #' from `setup_default_Population()` and `setup_default_Recruitment()`, which
@@ -192,7 +194,45 @@ setup_default_parameters <- function(data) {
     recruitment_defaults,
     maturity_defaults,
     growth_defaults,
-    population_defaults
+    population_defaults,
+    setup_default_Transition(data)
+  )
+}
+
+#' Set up the rows of the Empirical transitions in the data
+#'
+#' transition_at_age rows input a transition's proportions, as weight_at_age
+#' rows input EWAA growth. Each flow in them, a transition_name, from level
+#' and to level, gets 1 Transition row with module_type "Empirical", the
+#' label transition_at_age and no value, so the build and get_schedule() find
+#' the flow. The from level is in the column of its axis. As for the log_Fmort
+#' rows of catch by area (fishing_cells()), the axes are the data columns
+#' FIMS does not read itself that have a level in these rows, so the rows can
+#' be written before add_partition() names the axes.
+#'
+#' @param data A FIMSFrame.
+#' @return A tibble with 1 row per flow, or NULL with no transition_at_age
+#'   rows.
+#' @noRd
+setup_default_Transition <- function(data) {
+  rows <- dplyr::filter(get_data(data), .data[["type"]] == "transition_at_age")
+  if (nrow(rows) == 0) {
+    return(NULL)
+  }
+  axes <- Filter(function(column) {
+    any(!is.na(rows[[column]]))
+  }, setdiff(names(rows), data_columns))
+  flows <- dplyr::distinct(rows[c("transition_name", axes, "to")])
+  transition_names <- unique(flows[["transition_name"]])
+  cli::cli_inform(
+    "{.val transition_at_age} rows found. {cli::qty(transition_names)}The
+    transition{?s} {.val {transition_names}} {?is/are} {.val Empirical}."
+  )
+  dplyr::mutate(
+    flows,
+    module_name = "Transition", module_type = "Empirical",
+    label = "transition_at_age", value = NA_real_,
+    estimation_type = NA_character_, .before = 1
   )
 }
 

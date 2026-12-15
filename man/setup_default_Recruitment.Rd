@@ -39,6 +39,8 @@ updating maturity and selectivity parameter values).
 Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
+Likewise, each flow in \code{transition_at_age} data gets 1 Transition row with
+the form \code{"Empirical"} and no value, as the data hold its proportions.
 
 To create the default initial numbers at age, this function uses the defaults
 from \code{setup_default_Population()} and \code{setup_default_Recruitment()}, which

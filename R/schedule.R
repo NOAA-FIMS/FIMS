@@ -902,7 +902,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @return The `schedule` element of the model data: the categories, the
 #'   events of each year, the schedule inputs, each fleet's reach, the
 #'   categories recruits enter, the survey reads, the transitions with the
-#'   positions of their values (transition_positions()), the parameter sets
+#'   positions of their values (transition_positions()) or, for an Empirical
+#'   transition, its proportions (read_transition_at_age()), the parameter sets
 #'   (parameter_sets()), fecundity at age by category and the data
 #'   components.
 #' @noRd
@@ -974,8 +975,11 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     reach = build[["reach"]],
     recruits_enter = build[["recruits_enter"]],
     survey_reads = reads,
-    transitions = transition_positions(
-      build[["transitions"]], parameter_table, build[["axes"]]
+    transitions = read_transition_at_age(
+      transition_positions(
+        build[["transitions"]], parameter_table, build[["axes"]]
+      ),
+      data, categories
     ),
     # Transition rows are flows, read by transition_positions().
     sets = parameter_sets(
