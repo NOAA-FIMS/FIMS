@@ -117,43 +117,43 @@ draw <- function() {
   # 2. Build
   band(54.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
-    3, 43, 66.5, 79.5, "Checks",
-    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows.",
+    3, 49, 65.1, 79.5, "Checks",
+    "Declared axes and forms. Every module has rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q. A q that reads the index has no axis levels on its index data.",
     bands[["build"]]
   )
   box(
-    45, 71, 66.5, 79.5, "Keys to categories",
+    51, 73, 65.1, 79.5, "Keys to categories",
     "Each row maps to rows of the category table. NA means shared (parameters) or summed (data).",
     bands[["build"]]
   )
   box(
-    73, 97, 66.5, 79.5, "Transitions",
+    75, 97, 65.1, 79.5, "Transitions",
     "Each transition is its allowed (from, to) flows and the share that moves. P[to, from] is the documented view.",
     bands[["build"]]
   )
   box(
-    3, 48, 55.5, 65, "Schedule",
+    3, 48, 54.9, 64.4, "Schedule",
     "Events sorted by fraction of the year, ties by a fixed phase order. 2 transitions cannot share a category. Kinds: rates, change, observe. get_schedule() prints it.",
     bands[["build"]]
   )
   box(
-    52, 97, 55.5, 65, "Check pass",
+    52, 97, 54.9, 64.4, "Check pass",
     "Each event's inputs come from a module or an earlier event. Each data set has an event to read in every year. Stops and lists what is missing.",
     bands[["build"]]
   )
-  arrow_h(48.2, 51.8, 60.25)
+  arrow_h(48.2, 51.8, 59.65)
   arrow_v(50, 54.4, 52.6, "built schedule, flows, category table")
 
   # 3. Run
   band(18.5, 52.5, "3  Run, every evaluation, on the RTMB tape", bands[["run"]])
   box(
-    3, 25, 36.5, 49.5, "State",
+    3, 25, 37.5, 49.5, "State",
     "Per population: N[category, age], with Z, F and catch. Records are [year, age] by category.",
     bands[["run"]]
   )
   box(
-    3, 25, 20.5, 34, "Biology by category",
-    "M, q, maturity, fecundity, recruitment shares. F \u00d7 Fmort_multiplier \u00d7 selectivity where a fleet fishes.",
+    3, 25, 20.5, 36.5, "Biology by category",
+    "M, q (applied after the year loop if it reads the index), maturity, fecundity, recruitment shares. F \u00d7 Fmort_multiplier \u00d7 selectivity where a fleet fishes.",
     bands[["run"]]
   )
   box(
@@ -162,11 +162,11 @@ draw <- function() {
     bands[["run"]]
   )
   box(
-    75, 97, 20.5, 34, "RTMB",
+    75, 97, 20.5, 34.75, "RTMB",
     "Negative log\u00adlikelihood, gradient, sdreport().",
     bands[["run"]]
   )
-  arrow_v(86, 36.4, 34.1)
+  arrow_v(86, 36.4, 34.85)
 
   # Year loop with a timeline of 1 year: get_schedule() for 2 sexes and 2
   # areas with movement, spawning at 0.4 of the year and survey1 at 0.5.
