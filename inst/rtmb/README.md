@@ -38,6 +38,13 @@ fitted catch/index predictions. It also shows how to generate noisy observations
 Use `vignette("fims-rtmb-assessment", package = "FIMS")` in an installation built
 with vignettes, or see `vignettes/fims-rtmb-assessment.Rmd` in the source checkout.
 
+## Requirements-driven development plan
+
+The [development plan](development-plan/README.md) maps the supplied requirements
+workbook to delivery phases, 24 work packages and a source-traceable acceptance
+register, including all 53 explicitly targeted v1.0 rows. It distinguishes legacy
+status labels from verified RTMB behavior and preserves the broader catalog.
+
 ## Run
 
 From the repository root, with RTMB and testthat installed. Run all standalone
