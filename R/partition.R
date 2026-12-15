@@ -28,10 +28,11 @@ partition_reserved_names <- c(
 )
 
 # The data columns FIMS reads. Any other data column that is not an axis is
-# ignored, with a warning.
+# ignored, with a warning. transition_name and to name the transition and
+# the to level of a transition_at_age row, as in the parameter tibble.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
-  "uncertainty", "fraction"
+  "uncertainty", "fraction", "transition_name", "to"
 )
 
 #' Split the population into categories
