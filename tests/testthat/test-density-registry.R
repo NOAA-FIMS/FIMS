@@ -517,6 +517,19 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
     ),
     regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
   )
+  #' @description Test that initialize_fims() stops in the schedule core when a survey is compared with fleet1's expected catch, where fleet1's catch data read fleet1's rows through their data component.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(
+        default_parameters,
+        data = with_formula(
+          "index", "~ dlnorm(meanlog = fleet1.log_catch_expected, sdlog = 0.1)"
+        )
+      )
+    ),
+    regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
+  )
   #' @description Test that initialize_fims() stops when 2 data sets are compared with fleet1's expected catch on the log and natural scales, which share its rows in get_estimates().
   expect_error(
     object = initialize_fims(

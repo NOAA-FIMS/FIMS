@@ -184,4 +184,21 @@ test_that("observation_components() returns correct error messages", {
     ),
     regexp = "data sets\\s+named \"survey1_index_1\""
   )
+  # The female index compared with the male index's expected values, which
+  # the male index is also compared with.
+  female_on_male <- dplyr::bind_rows(
+    dplyr::filter(pooled_data, !(type == "index" & fleet == "survey1")),
+    dplyr::mutate(
+      survey_index,
+      sex = "female", observed = observed / 2,
+      uncertainty = "~ dlnorm(meanlog = survey1_index_male.log_index_expected, sdlog = 0.1)"
+    ),
+    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+  ) |>
+    FIMSFrame()
+  #' @description Test that initialize_fims() stops when 2 data sets are compared with the expected values of 1 data component with axis levels, which would share its rows in get_estimates().
+  expect_error(
+    object = initialize_fims(two_sex, female_on_male),
+    regexp = "survey1_index_female.*survey1_index_male.*survey1_index_male.index_expected"
+  )
 })

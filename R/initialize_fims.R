@@ -162,6 +162,9 @@ initialize_fims <- function(parameters, data) {
       components = if (!is.null(build)) model_data[["schedule"]][["components"]]
     )
   )
+  check_shared_expected_rows(
+    model_data[["densities"]], model_data[["schedule"]][["components"]]
+  )
   check_random_effect_densities(
     model_parameters[["random"]], model_data[["densities"]]
   )

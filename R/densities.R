@@ -683,7 +683,6 @@ resolve_densities <- function(specs, name_table) {
       )
     )
   })
-  check_shared_expected_rows(densities)
   densities
 }
 
@@ -841,24 +840,38 @@ check_density_arguments <- function(spec) {
 #' expected values. So 2 data sets cannot share them, such as a survey
 #' compared with fleet1.log_catch_expected and fleet1's own catch, or 2
 #' indices of spawning biomass.
+#'
+#' @param densities The densities, from resolve_densities().
+#' @param components The data components of the schedule core, or NULL.
 #' @noRd
-check_shared_expected_rows <- function(densities) {
+check_shared_expected_rows <- function(densities, components = NULL) {
   expected_rows <- unlist(lapply(densities, function(density) {
     expected <- density[["expected"]][[1]]
-    if (density[["distribution_type"]] == "data" &&
-      expected[["kind"]] %in% c("fleet", "population")) {
-      # The rows of a log-scale or proportion quantity are those of its
-      # natural-scale values (estimate_row_label() in R/output.R).
-      row_label <- estimate_row_label(expected[["name"]])
-      stats::setNames(
-        if (is.na(expected[["fleet"]])) {
-          row_label
-        } else {
-          paste(expected[["fleet"]], row_label, sep = ".")
-        },
-        density[["nll_label"]]
-      )
+    if (density[["distribution_type"]] != "data") {
+      return(NULL)
     }
+    # The rows are the fleet's, those of a data component with axis levels,
+    # or the population's, as in observation_report_group() in R/output.R.
+    # A fleet-level component's rows are its fleet's, so its data can share
+    # them with a data set that names the fleet's prediction.
+    owner <- switch(expected[["kind"]],
+      fleet = expected[["fleet"]],
+      observation = dplyr::if_else(
+        components[[expected[["component"]]]][["is_fleet_level"]],
+        expected[["fleet"]], expected[["component"]]
+      ),
+      population = NA_character_
+    )
+    if (is.null(owner)) {
+      return(NULL)
+    }
+    # The rows of a log-scale or proportion quantity are those of its
+    # natural-scale values (estimate_row_label() in R/output.R).
+    row_label <- estimate_row_label(expected[["name"]])
+    stats::setNames(
+      if (is.na(owner)) row_label else paste(owner, row_label, sep = "."),
+      density[["nll_label"]]
+    )
   }))
   repeated <- unique(expected_rows[duplicated(expected_rows)])
   if (length(repeated) > 0) {
