@@ -1,6 +1,6 @@
-# add_process() and add_priors(): blocks, processes by year or age, and
-# priors, written into the parameter tibble. The formula forms are listed in
-# the add_process() help page.
+# add_process() and add_priors(): blocks, processes by year, age or axis
+# level, and priors, written into the parameter tibble. The formula forms are
+# listed in the add_process() help page.
 #
 # The helpers only write rows. initialize_fims() builds the map and the
 # densities from the tibble, so a hand-edited tibble works the same way.
@@ -372,10 +372,27 @@ check_process <- function(parameters, formula, module_name, fleet,
   random_grouping <- formula_terms[["random"]][["grouping"]]
   groupings <- c(names(process_index_columns), "age:year")
   if (!is_deviation && !random_grouping %in% groupings) {
+    # An axis of the model in the grouping would have made the process
+    # shared across rows (is_deviation), so any variable other than year
+    # or age is not an axis of the model. Reserved names, such as fleet or
+    # length, cannot be axes, so the error does not suggest add_partition()
+    # for them.
+    not_axes <- setdiff(random_variables, names(process_index_columns))
+    can_be_axes <- !any(not_axes %in% partition_reserved_names)
     cli::cli_abort(c(
       "x" = "The random term groups by {.val {random_grouping}}.",
-      "i" = "Random terms group by {.or {.val {groupings}}}. Other groupings
-      are by axis level, for a model with a partition."
+      "i" = if (length(not_axes) > 0) {
+        "{.val {not_axes}} {?is/are} not year, age or an axis of the model."
+      },
+      "i" = if (length(not_axes) > 0 && ncol(categories) == 0 && can_be_axes) {
+        "The model has no axes. {.fn add_partition} adds them, and the
+        schedule core ({.code options(fims.core = \"schedule\")}) reads them."
+      } else if (length(not_axes) > 0 && ncol(categories) > 0) {
+        "The model's axes are {.val {names(categories)}}."
+      },
+      "i" = "A random term groups by {.or {.val {groupings}}}. With axes, it
+      can also group by levels, such as {.val area}, or by levels and year,
+      such as {.val sex:year}."
     ))
   }
   has_age <- all(!is.na(rows[["age"]]))
@@ -558,11 +575,11 @@ process_template <- function(rows, target, axes) {
 #' The target's rows become derived: each value is its expected_mean plus
 #' the deviation of its group (derive_parameters()). The model computes each
 #' derived value, so its row's value is NA, and a number there would be
-#' ignored (check_derived_rows()). The deviations are 1
-#' row per group of the random term, such as 1 per year, with NA on the axes
-#' the group does not split, so a deviation covers every level of them. The
-#' deviations have mean 0, and log_sd (and logit_rho for an AR1) are the
-#' process's own rows, as for any process.
+#' ignored (check_derived_rows()). The deviations are 1 row per group of the
+#' random term, such as 1 per year or 1 per area, with NA on the year, age
+#' and axes the group does not split, so a deviation covers every value of
+#' them. The deviations have mean 0, and log_sd (and logit_rho for an AR1)
+#' are the process's own rows, as for any process.
 #' @noRd
 write_deviation_process <- function(parameters, process, estimation_type,
                                     sd, rho, block_mean) {
@@ -879,7 +896,10 @@ is_random_term <- function(formula_term) {
 process_index_columns <- c(year = "timing", age = "age")
 
 #' (1 | year) gives iid, ar1(1 | year) AR1, and rw(1 | year) a random walk,
-#' and the same by age
+#' and the same by age. (1 | area) gives iid deviations by axis level.
+#'
+#' Whether a grouping's other variables are axes of the model is checked with
+#' the parameter tibble (check_process(), check_shared_random_term()).
 #' @noRd
 parse_random_term <- function(formula_term) {
   process_structure <- switch(as.character(formula_term[[1]]),
@@ -898,16 +918,10 @@ parse_random_term <- function(formula_term) {
     ))
   }
   random_grouping <- paste(deparse(bar[[3]]), collapse = "")
-  if (!any(names(process_index_columns) %in%
-    strsplit(random_grouping, ":")[[1]])) {
-    cli::cli_abort(c(
-      "x" = "The random term groups by {.val {random_grouping}}.",
-      "i" = "Random terms group by year or age, alone, together or with axis
-      levels, such as {.val year}, {.val age}, {.val age:year} or
-      {.val sex:year}."
-    ))
-  }
-  if (process_structure != "iid" &&
+  has_index <- any(
+    names(process_index_columns) %in% strsplit(random_grouping, ":")[[1]]
+  )
+  if (process_structure != "iid" && has_index &&
     !random_grouping %in% names(process_index_columns)) {
     cli::cli_abort(c(
       "x" = "{.code {process_structure}()} cannot group by
@@ -950,7 +964,8 @@ target_rows <- function(parameters, target, module_name, fleet,
 #'
 #' Its grouping variables must be year, age, axes of the partition, or the
 #' flow levels of a transition. Its deviations are iid, or an AR1 process by
-#' year or by age alone (parse_random_term()), which is 1 series.
+#' year or by age alone (parse_random_term()), which is 1 series. Levels
+#' have no order, so a grouping by levels alone can only be iid.
 #' @noRd
 check_shared_random_term <- function(random_term, target, level_variables) {
   grouping <- strsplit(random_term[["grouping"]], ":")[[1]]
@@ -959,15 +974,26 @@ check_shared_random_term <- function(random_term, target, level_variables) {
     cli::cli_abort(c(
       "x" = "The random term on {.val {target}} groups by
       {.val {unknown}}.",
-      "i" = "It can group by year or age, with each other or with
-      {.val {level_variables}}."
+      "i" = "It can group by year, age or {.val {level_variables}}, alone or
+      together."
+    ))
+  }
+  if (random_term[["structure"]] != "iid" &&
+    !any(grouping %in% names(process_index_columns))) {
+    cli::cli_abort(c(
+      "x" = "{.code {random_term[['structure']]}()} on {.val {target}} groups
+      by levels alone: {.val {random_term[['grouping']]}}.",
+      "i" = "Levels have no order, so an AR1 process or random walk cannot
+      step from 1 level to the next.",
+      "i" = "Use {.code (1 | {random_term[['grouping']]})} for iid deviations
+      by level."
     ))
   }
   if (random_term[["structure"]] == "rw") {
     cli::cli_abort(c(
       "x" = "{.code rw()} on {.val {target}}, whose values have axis levels
       or flows.",
-      "i" = "A random walk across levels is a later stage. Use
+      "i" = "A random walk across levels is not implemented. Use
       {.code (1 | {random_term[['grouping']]})} or
       {.code ar1(1 | {random_term[['grouping']]})}."
     ))

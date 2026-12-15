@@ -329,6 +329,238 @@ test_that("add_process() shares a process by age across levels", {
   )
 })
 
+test_that("add_process() gives each axis level its own iid deviation", {
+  withr::local_options(fims.core = "schedule")
+  sd_constant <- list(value = 0.3, estimation_type = "constant")
+  by_sex <- add_process(
+    two_sex, log_M ~ 1 + (1 | sex),
+    module_name = "NaturalMortality", sd = sd_constant
+  )
+  deviation_rows <- dplyr::filter(by_sex, label == "deviation")
+  #' @description Test that (1 | sex) writes 1 iid deviation per sex, as a random effect, with NA on year and age, so it covers every year and age of that sex.
+  expect_equal(
+    object = dplyr::select(deviation_rows, sex, timing, age, estimation_type, re_structure),
+    expected = tibble::tibble(
+      sex = c("female", "male"), timing = NA_integer_, age = NA_real_,
+      estimation_type = "random_effects", re_structure = "iid"
+    ),
+    ignore_attr = TRUE
+  )
+
+  input <- initialize_fims(by_sex, data_two_sex)
+  name <- "NaturalMortality.log_M"
+  table <- input[["parameter_table"]]
+  log_m_rows <- dplyr::filter(table, name == .env[["name"]])
+  deviation_sex <- dplyr::filter(table, name == paste0(.env[["name"]], "_deviation"))[["sex"]]
+  values <- input[["parameters"]]
+  deviations <- c(female = -0.1, male = 0.2)
+  values[[paste0(name, "_deviation")]][] <- deviations[deviation_sex]
+  values[[paste0(name, "_expected_mean")]][] <- log(0.25)
+  model <- FIMS:::model_predictions(values, input[["model_data"]])
+  #' @description Test that log_M in every year and age of a sex is the shared mean plus the deviation of that sex.
+  expect_equal(
+    object = as.vector(model[["parameters"]][[name]]),
+    expected = unname(log(0.25) + deviations[log_m_rows[["sex"]]]),
+    tolerance = 1e-12
+  )
+  likelihood <- FIMS:::model_likelihood(
+    model[["parameters"]], input[["model_data"]], model
+  )
+  density_labels <- vapply(
+    input[["model_data"]][["densities"]], `[[`, character(1), "nll_label"
+  )
+  #' @description Test that the process scores each sex's deviation once, as a normal with mean 0 and sd 0.3, computed by hand.
+  expect_equal(
+    object = likelihood[["nll_components"]][
+      density_labels == paste0(name, "_deviation")
+    ],
+    expected = -sum(stats::dnorm(deviations, 0, 0.3, log = TRUE)),
+    tolerance = 1e-12
+  )
+
+  # A higher male M. Only females spawn (fecundity is 0 for males) and
+  # recruits are split evenly, so female numbers do not depend on male M.
+  higher_male_m <- values
+  higher_male_m[[paste0(name, "_deviation")]][deviation_sex == "male"] <- 0.5
+  moved <- FIMS:::model_predictions(higher_male_m, input[["model_data"]])
+  is_male <- log_m_rows[["sex"]] == "male"
+  #' @description Test that moving the male deviation moves every male log_M to the mean plus the new deviation and leaves every female log_M as it was.
+  expect_equal(
+    object = list(
+      male = as.vector(moved[["parameters"]][[name]])[is_male],
+      female = as.vector(moved[["parameters"]][[name]])[!is_male]
+    ),
+    expected = list(
+      male = rep(log(0.25) + 0.5, sum(is_male)),
+      female = as.vector(model[["parameters"]][[name]])[!is_male]
+    ),
+    tolerance = 1e-12
+  )
+  numbers <- function(predictions, category) {
+    matrix(
+      predictions[["population_by_category"]][["numbers_at_age"]][[category]],
+      ncol = n_ages, byrow = TRUE
+    )
+  }
+  #' @description Test that a higher male M leaves female numbers at age as they were.
+  expect_identical(object = numbers(moved, 1), expected = numbers(model, 1))
+  #' @description Test that a higher male M lowers male numbers at every age above the age of recruitment in every year after the first.
+  expect_true(object = all(numbers(moved, 2)[-1, -1] < numbers(model, 2)[-1, -1]))
+
+  # The Laplace objective adds the log determinant of the Hessian of the
+  # random effects, which the model with no process does not have, so the 2
+  # are compared by the joint negative log-likelihood (obj$env$f()).
+  with_process <- get_obj(fit_fims(input, optimize = FALSE))
+  without_process <- get_obj(fit_fims(
+    initialize_fims(two_sex, data_two_sex),
+    optimize = FALSE
+  ))
+  #' @description Test that at the start values, with the deviations at 0, the joint negative log-likelihood is that of the model with no process plus the negative log normal density of 0 with sd 0.3 for each sex.
+  expect_equal(
+    object = with_process[["env"]][["f"]](with_process[["env"]][["par"]]) -
+      without_process[["env"]][["f"]](without_process[["env"]][["par"]]),
+    expected = -2 * stats::dnorm(0, 0, 0.3, log = TRUE),
+    tolerance = 1e-10
+  )
+})
+
+test_that("add_process() gives each category its own deviation with (1 | sex:area)", {
+  withr::local_options(fims.core = "schedule")
+  # 2 sexes in 2 areas with the same biology. Only females spawn.
+  sex_area <- default_parameters |>
+    FIMS:::add_process_columns() |>
+    add_partition(sex = c("female", "male"), area = c("west", "east")) |>
+    add_recruitment_split(
+      sex = c(female = 0.5, male = 0.5), area = c(west = 0.5, east = 0.5)
+    ) |>
+    split_population_rows("log_init_naa", "sex", \(value, level) value + log(0.5),
+      module_name = "InitialNumbers"
+    ) |>
+    split_population_rows("log_init_naa", "area", \(value, level) value + log(0.5),
+      module_name = "InitialNumbers"
+    ) |>
+    split_population_rows("proportion_female", "sex", \(value, level) value) |>
+    split_population_rows("proportion_female", "area", \(value, level) value)
+  pooled_data <- dplyr::mutate(data_big, sex = NA_character_, area = NA_character_)
+  fecundity_rows <- dplyr::filter(pooled_data, type == "weight_at_age") |>
+    dplyr::select(-sex, -area) |>
+    tidyr::crossing(
+      tibble::tibble(sex = c("female", "male"), multiplier = c(1, 0)),
+      area = c("west", "east")
+    ) |>
+    dplyr::mutate(type = "fecundity_at_age", observed = observed * multiplier) |>
+    dplyr::select(-multiplier)
+  sex_area_data <- FIMSFrame(dplyr::bind_rows(pooled_data, fecundity_rows))
+  crossed <- add_process(
+    sex_area, log_q ~ 1 + (1 | sex:area),
+    module_name = "Catchability", fleet = "survey1",
+    sd = list(value = 0.3, estimation_type = "constant")
+  )
+  #' @description Test that (1 | sex:area) writes 1 random deviation per category, with a level on both axes.
+  expect_equal(
+    object = dplyr::count(dplyr::filter(crossed, label == "deviation"), sex, area, estimation_type),
+    expected = tibble::tibble(
+      sex = rep(c("female", "male"), each = 2), area = rep(c("east", "west"), 2),
+      estimation_type = "random_effects", n = 1L
+    )
+  )
+  input <- initialize_fims(crossed, sex_area_data)
+  name <- "Catchability.survey1.log_q"
+  table <- input[["parameter_table"]]
+  category_key <- function(rows) paste(rows[["sex"]], rows[["area"]])
+  log_q_key <- category_key(dplyr::filter(table, name == .env[["name"]]))
+  deviation_key <- category_key(
+    dplyr::filter(table, name == paste0(.env[["name"]], "_deviation"))
+  )
+  deviations <- c(
+    "female west" = -0.2, "female east" = -0.1,
+    "male west" = 0.1, "male east" = 0.3
+  )
+  values <- input[["parameters"]]
+  values[[paste0(name, "_deviation")]][] <- deviations[deviation_key]
+  values[[paste0(name, "_expected_mean")]][] <- -0.5
+  derived <- FIMS:::model_predictions(values, input[["model_data"]])[["parameters"]][[name]]
+  #' @description Test that each category's log_q is the shared mean plus the deviation of that category.
+  expect_equal(
+    object = as.vector(derived),
+    expected = unname(-0.5 + deviations[log_q_key]),
+    tolerance = 1e-12
+  )
+})
+
+test_that("a smaller process sd pulls the log_q of the 2 sexes together", {
+  withr::local_options(fims.core = "schedule")
+  # Each year, 0.75 of the survey index is female and 0.25 male, and the 2
+  # sexes have the same survey biomass, so the data put log_q of females
+  # log(3) above males. Every other parameter is constant, so the model is
+  # linear and normal in log_q and the Laplace approximation is exact. With
+  # n years, index sdlog s and process sd sigma, the estimated difference is
+  # log(3) * n * sigma^2 / (n * sigma^2 + s^2).
+  survey_index <- dplyr::filter(data_with_axis(), type == "index", fleet == "survey1")
+  index_by_sex <- FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(data_with_axis(), !(type == "index" & fleet == "survey1")),
+    dplyr::mutate(survey_index, sex = "female", observed = observed * 0.75),
+    dplyr::mutate(survey_index, sex = "male", observed = observed * 0.25)
+  ))
+  # The uncertainty column reads, e.g., "~ dlnorm(meanlog = ..., sdlog = 0.2 )",
+  # with 1 sdlog for every year of data_big.
+  index_sdlog <- as.numeric(sub(
+    ".*sdlog = *([0-9.eE+-]+).*", "\\1", unique(survey_index[["uncertainty"]])
+  ))
+  held <- two_sex |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        module_name %in% "Partition", estimation_type, "constant"
+      ),
+      distribution_type = dplyr::if_else(
+        module_name %in% "Recruitment", NA_character_, distribution_type
+      ),
+      distribution = dplyr::if_else(
+        module_name %in% "Recruitment", NA_character_, distribution
+      )
+    )
+  log_q_by_sex <- function(sd) {
+    estimates <- held |>
+      add_process(
+        log_q ~ 1 + (1 | sex),
+        module_name = "Catchability", fleet = "survey1",
+        sd = list(value = sd, estimation_type = "constant")
+      ) |>
+      initialize_fims(index_by_sex) |>
+      fit_fims(optimize = TRUE) |>
+      get_estimates() |>
+      dplyr::filter(module_name == "Catchability", fleet %in% "survey1")
+    by_sex <- function(label) {
+      rows <- dplyr::filter(estimates, label == .env[["label"]])
+      rows[["estimated"]][match(c("female", "male"), rows[["sex"]])]
+    }
+    log_q <- by_sex("log_q")
+    list(
+      log_q = log_q,
+      mean_plus_deviation = by_sex("log_q_expected_mean") + by_sex("log_q_deviation"),
+      difference = log_q[1] - log_q[2]
+    )
+  }
+  narrow <- log_q_by_sex(0.05)
+  wide <- log_q_by_sex(1)
+  n_years_index <- nrow(survey_index)
+  expected_difference <- function(sigma) {
+    log(3) * n_years_index * sigma^2 / (n_years_index * sigma^2 + index_sdlog^2)
+  }
+  #' @description Test that get_estimates() gives each sex's log_q as its mean plus its deviation.
+  expect_equal(
+    object = c(narrow[["log_q"]], wide[["log_q"]]),
+    expected = c(narrow[["mean_plus_deviation"]], wide[["mean_plus_deviation"]]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the estimated difference in log_q between the sexes is log(3) times n * sigma^2 / (n * sigma^2 + s^2), so a process sd of 0.05 pulls the sexes closer together than a process sd of 1.
+  expect_equal(
+    object = c(narrow[["difference"]], wide[["difference"]]),
+    expected = c(expected_difference(0.05), expected_difference(1)),
+    tolerance = 1e-8
+  )
+})
+
 ## Edge handling ----
 test_that("initialize_partition() takes data whose axis column is all NA", {
   #' @description Test that initialize_partition() accepts data whose axis column is all NA, so every observation sums over the axis.
@@ -347,6 +579,29 @@ test_that("initialize_partition() takes recruitment shares written with no estim
   #' @description Test that recruitment shares with no estimation_type, which the model reads as constants, pass the share checks.
   expect_no_error(
     object = FIMS:::initialize_partition(shares_by_hand, data_two_sex)
+  )
+})
+
+test_that("initialize_fims() builds a mean and a deviation per level", {
+  withr::local_options(fims.core = "schedule")
+  by_sex <- add_process(
+    two_sex, log_q ~ sex + (1 | sex),
+    module_name = "Catchability", fleet = "survey1"
+  )
+  #' @description Test that log_q ~ sex + (1 | sex) writes 1 estimated mean and 1 random deviation for each sex.
+  expect_equal(
+    object = by_sex |>
+      dplyr::filter(label %in% c("expected_mean", "deviation")) |>
+      dplyr::select(label, sex, estimation_type),
+    expected = tibble::tibble(
+      label = rep(c("expected_mean", "deviation"), each = 2),
+      sex = rep(c("female", "male"), 2),
+      estimation_type = rep(c("fixed_effects", "random_effects"), each = 2)
+    )
+  )
+  #' @description Test that initialize_fims() builds a mean and a deviation per sex with an estimated sd.
+  expect_no_error(
+    object = initialize_fims(by_sex, data_two_sex)
   )
 })
 
@@ -401,6 +656,32 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       module_name = "InitialNumbers"
     ),
     regexp = "random walk across levels"
+  )
+  #' @description Test that add_process() refuses a random term by an axis the model does not have, and names the axes it has.
+  expect_error(
+    object = add_process(two_sex, log_q ~ 1 + (1 | area), module_name = "Catchability", fleet = "survey1"),
+    regexp = "\"area\"\\s+is\\s+not\\s+year,\\s+age\\s+or\\s+an\\s+axis(.|\n)*model.s\\s+axes\\s+are\\s+\"sex\""
+  )
+  #' @description Test that add_process() refuses a random term by axis level in a model with no axes, and says how to add them.
+  expect_error(
+    object = add_process(default_parameters, log_q ~ 1 + (1 | sex), module_name = "Catchability", fleet = "survey1"),
+    regexp = "model\\s+has\\s+no\\s+axes(.|\n)*add_partition"
+  )
+  #' @description Test that add_process() refuses a random term by fleet with no hint to add an axis, as fleet cannot be an axis.
+  error <- expect_error(
+    object = add_process(default_parameters, log_q ~ 1 + (1 | fleet), module_name = "Catchability", fleet = "survey1"),
+    regexp = "\"fleet\"\\s+is\\s+not\\s+year,\\s+age\\s+or\\s+an\\s+axis"
+  )
+  expect_no_match(object = conditionMessage(error), regexp = "add_partition")
+  #' @description Test that add_process() refuses an AR1 process by axis level alone, as levels have no order.
+  expect_error(
+    object = add_process(two_sex, log_q ~ 1 + ar1(1 | sex), module_name = "Catchability", fleet = "survey1"),
+    regexp = "Levels\\s+have\\s+no\\s+order(.|\n)*\\(1 \\| sex\\)"
+  )
+  #' @description Test that add_process() refuses a random walk by axis level alone, as levels have no order.
+  expect_error(
+    object = add_process(two_sex, log_q ~ rw(1 | sex), module_name = "Catchability", fleet = "survey1"),
+    regexp = "Levels\\s+have\\s+no\\s+order"
   )
   #' @description Test that add_process() refuses an AR1 process by sex and age, which is 1 AR1 series per sex.
   expect_error(

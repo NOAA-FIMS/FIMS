@@ -311,6 +311,40 @@ test_that("a transition varies by year with a process by from level and year", {
   )
 })
 
+test_that("a transition varies by from level with an iid process by from level", {
+  by_from <- add_process(
+    three_areas, logit_probability ~ 1 + (1 | from),
+    module_name = "Transition", transition_name = "Movement",
+    sd = list(value = 0.3, estimation_type = "constant")
+  )
+  deviations <- dplyr::filter(by_from, module_name == "Transition", label == "deviation")
+  #' @description Test that (1 | from) on a transition writes 1 random deviation per from level, with NA in to, timing and age, so it covers every flow out of that level in every year.
+  expect_equal(
+    object = dplyr::select(deviations, area, to, timing, age, estimation_type),
+    expected = tibble::tibble(
+      area = c("north", "west", "east"), to = NA_character_,
+      timing = NA_integer_, age = NA_real_, estimation_type = "random_effects"
+    ),
+    ignore_attr = TRUE
+  )
+  input <- initialize_fims(by_from, FIMSFrame(three_area_data))
+  name <- "Transition.Movement.logit_probability"
+  table <- input[["parameter_table"]]
+  deviation_area <- dplyr::filter(table, name == paste0(.env[["name"]], "_deviation"))[["area"]]
+  flow_area <- dplyr::filter(table, name == .env[["name"]])[["area"]]
+  shifts <- c(north = -0.2, west = 0.1, east = 0.4)
+  values <- input[["parameters"]]
+  values[[paste0(name, "_deviation")]][] <- shifts[deviation_area]
+  values[[paste0(name, "_expected_mean")]][] <- -1
+  derived <- FIMS:::model_predictions(values, input[["model_data"]])[["parameters"]][[name]]
+  #' @description Test that each flow is the shared mean plus the deviation of the level its fish move from.
+  expect_equal(
+    object = as.vector(derived),
+    expected = unname(-1 + shifts[flow_area]),
+    tolerance = 1e-12
+  )
+})
+
 test_that("the tape of a model with a transition matches plain R", {
   # The transition parameters are estimated, so their gradients are checked.
   estimate_transition <- function(parameters) {
