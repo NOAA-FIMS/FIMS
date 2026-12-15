@@ -270,6 +270,20 @@ parameters_time_varying_q |>
 
 In `data_big` the survey has index data in every year, so every `log_q` for `survey1` is estimated.
 
+### Catchability
+
+Catchability is a module of each fleet. Its rows, and any process or prior on `log_q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `exp(log_q)` times the expected index without q. `"Power"` gives `exp(log_q)` times that index raised to the power `1 + power`. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:
+
+```{r catchability-power}
+parameters_power_q <- parameters_4_model |>
+  dplyr::filter(!(module_name == "Catchability" & fleet == "survey1")) |>
+  dplyr::bind_rows(
+    setup_default_Catchability(data_4_model, "survey1", "Power")
+  )
+parameters_power_q |>
+  dplyr::filter(module_name == "Catchability")
+```
+
 ## Fit
 
 With data and parameters in place, we can now initialize modules using `initialize_fims()` and fit the model using `fit_fims()`.
