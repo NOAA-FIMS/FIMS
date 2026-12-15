@@ -182,10 +182,15 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
         .by = c("fleet", "type")
       )
     # Parameters with a timing, e.g., log_Fmort, log_devs, and log_M, keep
-    # only their values for the years of the peel
+    # only their values for the years of the peel. A covariate's
+    # standardization years are a setting, not values by year, so they are
+    # kept. A period inside the peeled years then stops initialize_fims(),
+    # rather than leaving the covariate unstandardized.
     parameters_mod <- parameters |>
       dplyr::filter(
-        is.na(.data[["timing"]]) | .data[["timing"]] <= last_year
+        is.na(.data[["timing"]]) | .data[["timing"]] <= last_year |
+          (.data[["module_name"]] %in% "Covariate" &
+            .data[["label"]] %in% "standardize")
       )
   }
   # convert to FIMSFrame format

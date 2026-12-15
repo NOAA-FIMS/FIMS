@@ -11,10 +11,10 @@
 #' densities, each name looked up at setup (resolve_densities()).
 #'
 #' @param parameters A tibble of parameters, as from setup_default_parameters(),
-#'   add_process() and add_priors(). The rows of a parameter with more than 1
-#'   value are used in order of `timing`, then `age`, not in the order they
-#'   appear in the tibble. So each row needs its own combination of `timing`
-#'   and `age`.
+#'   add_process(), add_priors(), add_covariate() and add_sem(). The rows of a
+#'   parameter with more than 1 value are used in order of `timing`, then
+#'   `age`, not in the order they appear in the tibble. So each row needs its
+#'   own combination of `timing` and `age`.
 #' @param data A FIMSFrame, or a data frame that FIMSFrame() accepts.
 #' @return A list with `parameters`, `map` and `random` for
 #'   RTMB::MakeADFun(), the model data (`model_data`, a list of class
@@ -52,6 +52,10 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  # The covariates' data set their values, and their settings rows are
+  # removed, before any check reads the rows.
+  covariates <- read_covariates(parameters, data)
+  parameters <- covariates[["parameters"]]
   # Before the build, whose F checks read the estimation types.
   check_estimation_types(parameters)
   check_prior_rows(parameters)
@@ -109,6 +113,10 @@ initialize_fims <- function(parameters, data) {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
     check_index_catchability_components(model_data)
   }
+  # A covariate measured with error is a data set, after the fleets' data.
+  model_data[["likelihoods"]] <- c(
+    model_data[["likelihoods"]], covariates[["likelihoods"]]
+  )
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
@@ -145,10 +153,14 @@ initialize_fims <- function(parameters, data) {
   )))
   # Rows with a target_label belong to a prior or process, not a module. This
   # includes a process removed from its target, whose rows
-  # hold_unused_process_parameters() holds constant.
+  # hold_unused_process_parameters() holds constant. Covariates and SEM
+  # paths are read only by the SEM.
   model_data[["not_module_parameter_names"]] <- unique(c(
     model_data[["density_parameter_names"]],
-    parameter_table[["name"]][!is.na(parameter_table[["target_label"]])]
+    parameter_table[["name"]][!is.na(parameter_table[["target_label"]])],
+    parameter_table[["name"]][
+      parameter_table[["module_name"]] %in% c("Covariate", "SEM")
+    ]
   ))
   held <- hold_unused_process_parameters(
     model_parameters[["map"]], parameter_table,
@@ -1192,10 +1204,11 @@ check_steep_max <- function(parameters) {
 check_recruitment_process <- function(parameters) {
   check_recruitment_rows <- "Check the Recruitment rows with
     {.code dplyr::filter(parameters, module_name == \"Recruitment\")}."
+  # A recruitment process in the SEM (add_sem()) is a process too.
   process_rows <- dplyr::filter(
     parameters,
     .data[["module_name"]] == "Recruitment",
-    .data[["distribution_type"]] %in% "process",
+    .data[["distribution_type"]] %in% c("process", "sem"),
     !is.na(.data[["distribution"]])
   )
   if (nrow(process_rows) == 0) {

@@ -84,6 +84,7 @@ Imports:
     ggplot2,
     glue,
     graphics,
+    Matrix,
     methods,
     purrr,
     rlang (>= 1.2.0),
