@@ -20,7 +20,9 @@ knitr::opts_chunk$set(
 
 The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 entry to a lookup table.
 
-This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, initial numbers, recruitment or growth type, a density (for data, priors or processes), a data type, or a model type.
+This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, initial numbers or recruitment form, a module type, a growth type, a density (for data, priors or processes), a data type, or a model type.
+
+A module type, such as Selectivity, has forms, such as Logistic. In the parameter tibble, `module_name` holds the module type and `module_type` holds the form.
 
 # Where things are
 
@@ -28,13 +30,13 @@ This guide is for anyone adding a selectivity, catchability, maturity, natural m
 |---|---|
 | `R/model.R` | `fims_model()`: the objective RTMB tapes. It calls the model's predictions, then the likelihood of priors, processes and data, then the report. |
 | `R/catch_at_age.R` | `catch_at_age()`: biology, population dynamics and fleet predictions. |
-| `R/selectivity.R`, `R/index_catchability.R`, `R/maturity.R`, `R/natural_mortality.R`, `R/initial_numbers.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. Module types with forms keep a table of them: each form's function and its default parameter rows. |
+| `R/selectivity.R`, `R/index_catchability.R`, `R/maturity.R`, `R/natural_mortality.R`, `R/initial_numbers.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per form, growth module or density, with the lookup table at the bottom of the file. Module types with forms keep a table of them: each form's function and its default parameter rows. |
 | `R/retention.R` | Retention, the share of a fleet's catch that it keeps. It uses the selectivity forms, and splits each fleet's catch into retained and discarded fish. |
 | `R/forms.R` | `fims_form()`, which makes each entry of a table of forms and checks its function. |
 | `R/observations.R`, `R/data_type_<type>.R` | `observation_types()` lists the data types the model fits. Each type's file holds the function that reads it and its entry. |
 | `R/age_to_length_conversion.R`, `R/compositions.R` | The age-to-length key and the expected compositions. These have no lookup table. |
-| `R/modules.R` | `call_module()` and `evaluate_by_year()`, which call a module by its `module_type`. |
-| `R/setup_default_parameters.R` | `setup_default_<ModuleType>()`: the default parameter rows for each module type. Module types with forms read theirs from their table of forms. |
+| `R/modules.R` | `call_module()` and `evaluate_by_year()`, which call a form by its `module_type`. |
+| `R/setup_default_parameters.R` | `setup_default_<module_name>()`: the default parameter rows for each module type. Module types with forms read theirs from their table of forms. |
 
 # Reading parameters and data
 
@@ -50,13 +52,13 @@ fleet_weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
 }
 ```
 
-# Adding a module type
+# Adding a form
 
 Logistic selectivity is the example.
 
 ## Step 1: write the function
 
-Write the function in the file for its family, here `R/selectivity.R`:
+Write the function in the file of its module type, here `R/selectivity.R`:
 
 ```{r, eval = FALSE}
 #' Logistic selectivity
@@ -91,7 +93,7 @@ FIMS:::logistic_selectivity(age = 1:12, inflection_point = 4, slope = 1)
 
 ## Step 2: add it to the table, with its default rows
 
-At the bottom of the same file, add 1 entry to the family's table of forms. The name is the `module_type` in the parameter tibble. `fims_form()` takes the function and a function of the data that returns the form's default parameter rows: its labels, starting values and estimation types.
+At the bottom of the same file, add 1 entry to the module type's table of forms. The name is the `module_type` in the parameter tibble. `fims_form()` takes the function and a function of the data that returns the form's default parameter rows: its labels, starting values and estimation types.
 
 ```{r, eval = FALSE}
 selectivity_forms <- list(
@@ -121,6 +123,16 @@ A stock-recruit form, such as `BevertonHolt`, `Ricker` or `Mean`, is an entry of
 Create a test file with `FIMS:::use_testthat_template("logistic_selectivity")`, which writes `tests/testthat/test-logistic_selectivity.R`, and test known values, such as 0.5 at the inflection point.
 
 `tests/testthat/test-call_module.R`, `tests/testthat/test-integration-retape.R` and `tests/testthat/test-integration-tape-vs-r.R` loop over the lookup tables, so a new entry is checked without editing them. The first checks that the function's arguments match its default labels, and that its values and gradient from the RTMB tape match plain R and numerical derivatives. The second builds a model with each form, and each stock-recruit form with every parameter estimated, through `initialize_fims()` and `fit_fims()`. It moves every value by 0.1 and checks that, at that point, the tape made at the starting values gives the same objective and gradient as a new tape made there. The third compares the tape of each of those models with plain R. A form is given to every fleet, or to the population, with its estimation types, through `with_form()` in `tests/testthat/helper-module-forms.R`.
+
+# Adding a module type
+
+A new module type, such as Retention in `R/retention.R`, needs:
+
+1. A declaration in its file, such as `retention_declaration`: its table of forms, its owner (each fleet or the population), whether every owner needs rows of it, whether its parameters can vary by year, and the rules of its labels. "Module declarations" in `R/modules.R` describes each field.
+2. 1 line in `module_declarations()` in `R/modules.R`, so the checks in `initialize_fims()` read its rules.
+3. A setup function, `setup_default_<module_name>(data, fleet, module_type)` for a fleet's module type or `setup_default_<module_name>(data, module_type)` for the population's, in `R/setup_default_parameters.R`. The test of `check_module_declarations()` fails without it. If every owner needs the module type, call it from `setup_default_parameters()`.
+4. Code in `R/catch_at_age.R` and `R/step_year.R` that reads its parameters, as `module_parameters[["Retention"]][[fleet]]`, and calls its form with `evaluate_by_year()` for a form by age, or with `call_module()`. A module type that not every owner needs is read only when the owner has its form, as `module_types_fleet[["retention"]]` is checked for Retention.
+5. Its new outputs, if any, in `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`. The tape tests run each of its forms through `with_form()` with no edit, unless its default values leave the form with no effect, as a discard mortality of 1 would for Retention.
 
 # Adding a density
 
@@ -187,7 +199,7 @@ The steps below change 7 files, or 6 when a density in FIMS fits the data.
 
     - `read`: `read_index()` reads any type with 1 value per data row, in the order of the data. A type by year and age, or by year and length bin, can use `read_age_comp()` or `read_length_comp()`. A type that none of these can read needs its own reader. It returns `observed`, its data `rows`, and `positions`: where each row's value falls in `c(t(observed))`, year by year. `simulate_fims()` and `get_estimates()` find each value's row with them.
     - `keys`: the columns a `"keyed"` type reads besides the usual ones, here `birth_year`. `FIMSFrame()` stops when a row of the type has no value in one. Rows of other types can hold `NA` in it, and it cannot be an axis.
-    - `expected`: it takes `data_set` (its rows, observed values and positions) and `state`, and returns a named list of the quantities in `quantities`. A quantity with the dimension `"observations"` has 1 value per value of `observed`, in the order of `c(t(observed))`. The other dimensions are in `quantity_dimensions` in `R/report.R`. The data name the quantity in their `uncertainty` formula, as `parent_offspring_probability` above. A type compared with a quantity the model already makes, such as `log_index_expected`, gives `expected = NULL` and `quantities = NULL`. The function runs on the RTMB tape, so follow the rules in Step 1 of "Adding a module type". `state` has the same names in both cores:
+    - `expected`: it takes `data_set` (its rows, observed values and positions) and `state`, and returns a named list of the quantities in `quantities`. A quantity with the dimension `"observations"` has 1 value per value of `observed`, in the order of `c(t(observed))`. The other dimensions are in `quantity_dimensions` in `R/report.R`. The data name the quantity in their `uncertainty` formula, as `parent_offspring_probability` above. A type compared with a quantity the model already makes, such as `log_index_expected`, gives `expected = NULL` and `quantities = NULL`. The function runs on the RTMB tape, so follow the rules in Step 1 of "Adding a form". `state` has the same names in both cores:
         - `years` and `ages`: the model years and ages. In the matrices below, rows are years and columns are ages.
         - `fleet`: `catch_numbers_at_age`, `catch_weight_at_age`, `index_numbers_at_age` and `index_weight_at_age` of the data set's fleet, in the model years.
         - `population`: `numbers_at_age`, `biomass` and `spawning_biomass`, with 1 more year, the start of the year after the last model year.
