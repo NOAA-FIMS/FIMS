@@ -109,7 +109,7 @@ draw <- function() {
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Catch, index and comp rows, and inputs such as fecundity at age, with axis columns, timing and a fraction of the year for surveys.",
+    "Rows of each data type, read by its own file, and inputs such as fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
     bands[["user"]]
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
@@ -118,7 +118,7 @@ draw <- function() {
   band(54.5, 82.5, "2  Build, once, before taping (plain R)", bands[["build"]])
   box(
     3, 51, 65.1, 79.5, "Checks",
-    "Declared axes and forms. Required modules have rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q, or Population log_M or log_init_naa. Retention discard_mortality constant, from 0 to 1. A q that reads the index has pooled index data.",
+    "Declared axes and forms. Required modules have rows. No repeated rows or data set names. Known estimation types. Values sized by age and year. Constant prior rows and schedule inputs. Recruit shares sum to 1. F follows the catch rows. No Fleet log_q, or Population log_M or log_init_naa. Retention discard_mortality constant, from 0 to 1. A q that reads the index has pooled survey data.",
     bands[["build"]]
   )
   box(
