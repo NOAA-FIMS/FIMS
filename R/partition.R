@@ -24,7 +24,7 @@ partition_reserved_names <- c(
   "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
   "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
   "gradient", "axis_key", "category", "year", "season", "population",
-  "joint", "from", "to", "fraction", "transition_name", "lag"
+  "joint", "from", "to", "fraction", "transition_name", "lag", "arrow"
 )
 
 # The data columns FIMS reads. Any other data column that is not an axis is

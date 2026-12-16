@@ -230,6 +230,159 @@ test_that("add_sem() works with correct inputs", {
   )
 })
 
+test_that("add_sem() works with covariances and constant_variance", {
+  iid_covariates <- default_parameters |>
+    add_covariate(SST ~ (1 | year)) |>
+    add_covariate(NGAO ~ (1 | year)) |>
+    set_value("Covariate", "log_sd", log(0.7), "SST") |>
+    set_value("Covariate", "expected_mean", 0.2, "SST") |>
+    set_value("Covariate", "log_sd", log(1.3), "NGAO") |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "SST" & timing %in% 5, 0.4, value
+    ))
+  covariance <- add_sem(iid_covariates, "NGAO <-> SST, 0, NGAO_with_SST") |>
+    set_value("SEM", "NGAO_with_SST", 0.4)
+  #' @description Test that add_sem() writes a covariance as an estimated row with its arrow.
+  expect_equal(
+    object = covariance |>
+      dplyr::filter(module_name == "SEM") |>
+      dplyr::select(label, from, to, lag, arrow, estimation_type),
+    expected = tibble::tibble(
+      label = "NGAO_with_SST", from = "NGAO", to = "SST", lag = 0,
+      arrow = "<->", estimation_type = "fixed_effects"
+    )
+  )
+  input <- initialize_fims(covariance, covariate_frame)
+  values <- FIMS:::assemble_split_parameters(
+    input[["parameters"]], input[["model_data"]][["split_parameters"]]
+  )
+  # Cells: SST in years 1 to 30, then NGAO. The innovations are t(G) u with
+  # the SDs on the diagonal of G and the covariance of NGAO <-> SST in the
+  # row of SST and the column of NGAO.
+  cells <- c(
+    as.vector(values[["Covariate.SST"]]) - 0.2,
+    as.vector(values[["Covariate.NGAO"]])
+  )
+  G <- diag(rep(c(0.7, 1.3), each = 30))
+  G[cbind(1:30, 31:60)] <- 0.4
+  #' @description Test that the SEM's negative log density with a covariance equals that of the dense multivariate normal with innovations t(G) u.
+  expect_equal(
+    object = sem_nll(input),
+    expected = dense_sem_nll(cells, matrix(0, 60, 60), G = G)
+  )
+  #' @description Test that the coefficient of a covariance changes the SEM's density.
+  expect_false(isTRUE(all.equal(
+    sem_nll(input),
+    dense_sem_nll(cells, matrix(0, 60, 60), rep(c(0.7, 1.3), each = 30))
+  )))
+
+  # With constant_variance "marginal" or "diagonal", the SD over all paths
+  # of every year of every node is its log_sd row, even the first year of
+  # an AR1 covariate and a year with an effect of NGAO.
+  ar1_path <- function(constant_variance) {
+    parameters <- default_parameters |>
+      add_covariate(SST ~ ar1(1 | year)) |>
+      add_covariate(NGAO ~ (1 | year)) |>
+      add_sem("NGAO -> SST, 0, NGAO_to_SST",
+        constant_variance = constant_variance
+      ) |>
+      set_value("SEM", "NGAO_to_SST", 0.2) |>
+      set_value("SEM", "logit_rho", logit(-1, 1, 0.6), "SST") |>
+      set_value("Covariate", "log_sd", log(0.7), "SST") |>
+      set_value("Covariate", "log_sd", log(1.3), "NGAO")
+    input <- initialize_fims(parameters, covariate_frame)
+    model_data <- input[["model_data"]]
+    density <- Filter(function(density) {
+      density[["distribution_type"]] == "sem"
+    }, model_data[["densities"]])[[1]]
+    precision <- FIMS:::sem_precision(
+      density,
+      FIMS:::assemble_split_parameters(
+        input[["parameters"]], model_data[["split_parameters"]]
+      ),
+      NULL, model_data
+    )
+    sqrt(diag(solve(as.matrix(precision[["Q"]]))))
+  }
+  #' @description Test that constant_variance "marginal" gives every cell its node's SD over all paths.
+  expect_equal(
+    object = ar1_path("marginal"), expected = rep(c(0.7, 1.3), each = 30)
+  )
+  #' @description Test that constant_variance "diagonal" gives every cell its node's SD over all paths.
+  expect_equal(
+    object = ar1_path("diagonal"), expected = rep(c(0.7, 1.3), each = 30)
+  )
+  #' @description Test that constant_variance "conditional" keeps each node's SD given its parents, so SST's SD over all paths is larger.
+  expect_true(all(ar1_path("conditional")[1:30] > 0.7 + 1e-3))
+
+  rescaled <- add_sem(iid_covariates, "NGAO -> SST, 0, NGAO_to_SST\nNGAO <-> SST, 0, NGAO_with_SST",
+    constant_variance = "marginal"
+  ) |>
+    set_value("SEM", "NGAO_to_SST", 0.2) |>
+    set_value("SEM", "NGAO_with_SST", 0.3)
+  comparison <- compare_tape_with_plain_r(
+    rescaled, covariate_frame,
+    n_points = 1, n_gradient_points = 1
+  )
+  #' @description Test that the taped objective of an SEM with a covariance and constant_variance "marginal" equals fims_model() in plain R.
+  expect_equal(object = comparison[["value_failures"]], expected = character(0))
+  #' @description Test that the taped gradient of an SEM with a covariance and constant_variance "marginal" matches central differences of fims_model() in plain R.
+  expect_equal(object = comparison[["gradient_failures"]], expected = character(0))
+
+  path_text <- "NGAO <-> SST, 0, NGAO_with_SST\nNGAO <-> log_devs, 0, NA, 0.1"
+  round_trip <- add_sem(iid_covariates, path_text, constant_variance = "diagonal")
+  utils::capture.output(text <- get_sem(round_trip))
+  #' @description Test that get_sem() prints covariances and a constant_variance other than "conditional" as a comment.
+  expect_equal(
+    object = text,
+    expected = paste0(path_text, "\n# constant_variance: diagonal")
+  )
+  #' @description Test that the text from get_sem() with covariances gives the same paths when read again by add_sem() with the same constant_variance.
+  expect_equal(
+    object = add_sem(iid_covariates, text, constant_variance = "diagonal"),
+    expected = round_trip
+  )
+  #' @description Test that add_sem() labels a fixed covariance with no name by its 2 nodes.
+  expect_equal(
+    object = add_sem(iid_covariates, "NGAO <-> SST, 0, NA, 0.1") |>
+      dplyr::filter(module_name == "SEM") |>
+      dplyr::pull(label),
+    expected = "NGAO_with_SST"
+  )
+})
+
+test_that("redraw_random_effects() redraws the random effects of an SEM together", {
+  parameters <- default_parameters |>
+    add_covariate(SST ~ ar1(1 | year)) |>
+    add_covariate(NGAO ~ (1 | year), family = gaussian()) |>
+    add_sem(sem_text) |>
+    set_value("SEM", "NGAO_to_SST", 0.3)
+  input <- initialize_fims(parameters, covariate_frame)
+  splits <- input[["model_data"]][["split_parameters"]]
+  before <- FIMS:::assemble_split_parameters(input[["parameters"]], splits)
+  redraw <- function() {
+    FIMS:::redraw_random_effects(input[["parameters"]], input) |>
+      FIMS:::assemble_split_parameters(splits)
+  }
+  after <- withr::with_seed(1, redraw())
+  #' @description Test that a redrawn fixed() covariate changes only in its missing year, a random effect, and keeps its years with data.
+  expect_equal(
+    object = which(as.vector(after[["Covariate.SST"]]) !=
+      as.vector(before[["Covariate.SST"]])),
+    expected = 5
+  )
+  #' @description Test that every year of a redrawn gaussian() covariate, all random effects, changes.
+  expect_true(all(as.vector(after[["Covariate.NGAO"]]) !=
+    as.vector(before[["Covariate.NGAO"]])))
+  #' @description Test that the recruitment deviations in the SEM are redrawn.
+  expect_true(all(as.vector(after[["Recruitment.log_devs"]]) !=
+    as.vector(before[["Recruitment.log_devs"]])))
+  #' @description Test that redraw_random_effects() keeps the SEM's fixed effects, e.g., its path coefficients.
+  expect_equal(object = after[["SEM.NGAO_to_SST"]], expected = before[["SEM.NGAO_to_SST"]])
+  #' @description Test that redraws of an SEM with the same seed are the same.
+  expect_equal(object = withr::with_seed(1, redraw()), expected = after)
+})
+
 ## Edge handling ----
 test_that("add_sem() returns correct outputs for edge cases", {
   # log_q of survey1 away from its mean, so the AR1 path changes the density.
@@ -911,9 +1064,9 @@ test_that("add_sem() returns correct error messages", {
     object = add_sem(covariates, "NGAO -> NGAO, 0, a"),
     regexp = "to itself"
   )
-  #' @description Test that add_sem() refuses a 2-headed arrow, as a node's variance is its SD.
+  #' @description Test that add_sem() refuses a left arrow, which dsem does not have.
   expect_error(
-    object = add_sem(covariates, "SST <-> NGAO, 0, a"),
+    object = add_sem(covariates, "SST <- NGAO, 0, a"),
     regexp = "not understood"
   )
   #' @description Test that add_sem() refuses a path with no name and no value.
@@ -958,10 +1111,33 @@ test_that("add_sem() returns correct error messages", {
     object = add_sem(by_age_and_year, "log_M"),
     regexp = "1 value per year"
   )
-  input <- initialize_fims(add_sem(covariates, sem_text), covariate_frame)
-  #' @description Test that simulate_fims() cannot redraw the random effects of a model with an SEM.
+  #' @description Test that add_sem() refuses a covariance of a node with itself, whose SD is its log_sd row.
   expect_error(
-    object = FIMS:::redraw_random_effects(input[["parameters"]], input),
-    regexp = "keep"
+    object = add_sem(covariates, "SST <-> SST, 0, SST_variance"),
+    regexp = "SST"
+  )
+  #' @description Test that add_sem() refuses a covariance with a lag.
+  expect_error(
+    object = add_sem(covariates, "NGAO <-> SST, 1, lagged_covariance"),
+    regexp = "lag"
+  )
+  #' @description Test that add_sem() refuses a covariance given twice, in either order.
+  expect_error(
+    object = add_sem(covariates, "NGAO <-> SST, 0, first\nSST <-> NGAO, 0, second"),
+    regexp = "once|more than"
+  )
+  #' @description Test that add_sem() refuses a constant_variance that dsem does not have.
+  expect_error(
+    object = add_sem(covariates, sem_text, constant_variance = "total"),
+    regexp = "conditional"
+  )
+  #' @description Test that the SEM refuses 2 constant_variance settings.
+  expect_error(
+    object = add_sem(covariates, sem_text, constant_variance = "marginal") |>
+      dplyr::mutate(module_type = dplyr::if_else(
+        label == "SST_to_recruitment", "diagonal", module_type
+      )) |>
+      initialize_fims(covariate_frame),
+    regexp = "constant_variance"
   )
 })

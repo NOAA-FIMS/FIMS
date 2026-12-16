@@ -92,7 +92,10 @@ Effects of other nodes are paths, added with `add_sem()`.
 The family says how the data relate to the values:
 
 * `fixed()`: the data are the exact values. Each year with data is a constant, and only the missing years are estimated.
-* `gaussian_fixed_sd(sd = )`: each value is measured with normal error of a known SD, in the units of the data. Every year is estimated, and the years with data add a normal likelihood.
+* `gaussian()`: each value is measured with normal error of an estimated SD, the `observation_log_sd` row, on the scale of the standardized data. Every year is estimated, and the years with data add a normal likelihood.
+* `gaussian_fixed_sd(sd = )`: as `gaussian()`, but the SD is known, in the units of the data.
+
+In every family, a year with no data is a random effect estimated by the SEM.
 
 ```{r add-covariate}
 parameters <- setup_default_parameters(data_4_model) |>
@@ -297,12 +300,13 @@ where $r$ is the node's first-year value minus its mean and the effects of its p
 | Data used as they are | `standardize = TRUE` by default. Use `standardize = FALSE` to match dsem. |
 | `family = list(SST = fixed())` | `family = fixed()` in `add_covariate()` |
 | `gaussian_fixed_sd(sd = 0.1)` | `gaussian_fixed_sd(sd = 0.1)`, in the units of the data. Only the identity link, the default. |
+| `gaussian()` | `gaussian()`, with the log SD estimated as `<name>_observation_log_sd`. Only the identity link. |
 | `from -> to, lag, name, start` | The same. An estimated path starts at 0, not 0.01. |
 | A negative lag | Refused. A lag is 0 or more. |
 | `NA` as the name, for a fixed path | The same. The label is `<from>_to_<to>_lag<lag>`, a constant. |
 | `B <- A` | Not read. Write `A -> B`. |
-| `A <-> A, 0, sd_A`, or `covs` | No `<->` lines. A node's SD is its `log_sd` row, on the log scale. |
-| `A <-> B`, a covariance | Not available |
+| `A <-> A, 0, sd_A`, or `covs` | Not read. A node's SD is its `log_sd` row, on the log scale. |
+| `A <-> B, 0, name`, a covariance | The same, with lag 0. The coefficient is in the row of `B` and the column of `A` of $\mathbf{G}$, as in dsem. A fixed covariance with no name is labeled `A_with_B`. |
 | A name used twice, an equality constraint | Refused. Each name is used once. An AR1 path is named by its node's label, so the paths of `log_q[survey1]` and `log_q[fleet1]` are both `log_q_logit_rho`, 2 parameters told apart by fleet. |
 | `X -> X, 1, rho`, with no bounds | An `ar1()` random term in `add_covariate()`. `get_sem()` prints it as `X -> X, 1, X_logit_rho`. Its rho is estimated as `logit_rho`, so it is between -1 and 1. For a process, write the same line in `add_sem()`. The first year has the stationary SD, as in an AR1 process. |
 | `X -> X, 1, NA, 1`, a random walk | An `rw()` random term in `add_covariate()`. The path `X_rho` is fixed at 1, and the first year is a fixed effect with no density. This differs from dsem, which scores the first year around its mean. |
@@ -310,7 +314,7 @@ where $r$ is the node's first-year value minus its mean and the effects of its p
 | `mu` for each column with data | The `expected_mean` row of each covariate, none for a random walk |
 | Every column of `tsdata` is a node | A covariate is a node. A process joins when a line names it. |
 | No lone-node line | A line with only a node puts it in the SEM with no path. |
-| `gmrf_parameterization = "gmrf_project"` by default | Always `"full"`, with `constant_variance = "conditional"` |
+| `gmrf_parameterization = "gmrf_project"` by default | Always `"full"`. `constant_variance` in `add_sem()` is `"conditional"` by default, or `"marginal"` or `"diagonal"`, as in dsem. With either, the first year of an AR1 node has the node's SD, as in dsem. |
 | `use_REML = TRUE` by default | No REML. Compare with `use_REML = FALSE`. |
 
 A dsem user can read a process node, such as `log_devs`, as a state with no direct measurement. The fishery data inform it through the population model.
@@ -354,10 +358,10 @@ setup_default_parameters(data_4_model) |>
 ## Not in the SEM
 
 * Nodes by age, or by level and year.
-* Covariances between nodes, and paths that share 1 coefficient.
-* Families other than `fixed()` and `gaussian_fixed_sd()`, such as a normal family with an estimated SD.
+* Paths that share 1 coefficient, and covariances with a lag.
+* Families other than `fixed()`, `gaussian()` and `gaussian_fixed_sd()`, such as Poisson or lognormal.
 * Bounds on path coefficients other than an AR1 path. A path from a node to itself with a lag of 2 or more can be outside -1 to 1.
-* Redrawing the random effects in `simulate_fims()`. `random_effects = "keep"` works. `simulate_fims()` then simulates data for `gaussian_fixed_sd()` covariates, in the units of the data.
+* Redrawing a node whose mean depends on the population, such as `log_r`. `simulate_fims(random_effects = "redraw")` draws the SEM's random effects together, given its constant years, such as the years with data of a `fixed()` covariate.
 
 ## References
 
