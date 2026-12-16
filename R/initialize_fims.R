@@ -661,9 +661,9 @@ check_parameters_not_by_year <- function(parameters) {
       "x" = "{.val {labels}} {?has/have} rows with a {.var timing}, but the
       model does not read {?it/them} by year.",
       "i" = "The model reads {.val log_init_naa} and
-      {.val proportion_female} by age only, and growth, {.val log_rzero} and
-      {.val logit_steep} as 1 value. Give their rows a {.var timing} of
-      {.code NA}.",
+      {.val proportion_female} by age only, and growth and the stock-recruit
+      parameters, such as {.val log_rzero}, as 1 value. Give their rows a
+      {.var timing} of {.code NA}.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       module_name == \"{by_year[['module_name']][1]}\",
       label == \"{by_year[['label']][1]}\", !is.na(timing))}."
@@ -914,6 +914,7 @@ check_initialize_inputs <- function(parameters, data) {
   }
 
   check_recruitment_process(parameters)
+  check_steep_max(parameters)
   check_form_names(parameters)
   check_module_rows(parameters)
 
@@ -1061,6 +1062,44 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       {.val {value('mean_length_old')}} (old).",
       "i" = "mean_length_old must be > mean_length_young.",
       "i" = check_growth_rows
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Check the upper bound of Ricker steepness
+#'
+#' steep_max is a bound the user sets, so it is constant. Estimated with
+#' logit_steep, 2 parameters would give 1 steepness. It must be above 0.2,
+#' the lower bound, or steepness is 0.2 or less and the curve lies on or
+#' below the replacement line. A missing value is left to the check of
+#' finite values, which names the row.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_steep_max <- function(parameters) {
+  rows <- parameters[
+    parameters[["module_name"]] %in% "Recruitment" &
+      parameters[["module_type"]] %in% "Ricker" &
+      parameters[["label"]] %in% "steep_max",
+  ]
+  find_rows <- "Find the row with {.code dplyr::filter(parameters,
+    module_name == \"Recruitment\", label == \"steep_max\")}."
+  if (any(!rows[["estimation_type"]] %in% c("constant", NA))) {
+    cli::cli_abort(c(
+      "x" = "The Recruitment {.val steep_max} is
+      {.val {rows[['estimation_type']]}}.",
+      "i" = "steep_max is the upper bound of Ricker steepness, so it cannot be
+      estimated. Set its {.var estimation_type} to {.val constant}, and
+      estimate steepness with {.val logit_steep}.",
+      "i" = find_rows
+    ))
+  }
+  if (any(rows[["value"]] <= 0.2, na.rm = TRUE)) {
+    cli::cli_abort(c(
+      "x" = "The Recruitment {.val steep_max} is {.val {rows[['value']]}}.",
+      "i" = "steep_max must be > 0.2, the lower bound of Ricker steepness.",
+      "i" = find_rows
     ))
   }
   invisible(TRUE)

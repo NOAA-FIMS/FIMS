@@ -1014,14 +1014,29 @@ setup_default_DlnormDistribution <- function(
 #' This function sets up default parameters for the recruitment module of the
 #' population: a stock-recruit form, named in `module_type`, and the
 #' recruitment process. The forms are:
-#' * `"BevertonHolt"`: the Beverton-Holt curve with steepness,
+#' * `"BevertonHolt"`, the default: the Beverton-Holt curve with steepness,
 #'   `R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))`. `log_rzero`, the
 #'   log of unfished recruitment, starts at `log(1e6)` and is estimated.
 #'   `logit_steep`, steepness on a logit scale bounded to (0.2, 1), starts at
 #'   steepness 0.75 and is constant.
+#' * `"Mean"`: recruitment of R0 in every year, with no stock-recruit
+#'   relationship. `log_rzero`, the mean of log recruitment, starts at
+#'   `log(1e6)` and is estimated.
+#' * `"Ricker"`: the Ricker curve with steepness,
+#'   `R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))`, with `S0 = phi0 R0`. This is
+#'   `R = alpha S exp(-beta S)` with `alpha = (5 h)^1.25 / phi0` and
+#'   `beta = 1.25 log(5 h) / S0`, as in WHAM. `log_rzero` starts
+#'   at `log(1e6)` and is estimated. Ricker steepness can be above 1, so
+#'   it runs from 0.2 to `steep_max`, a constant that starts at 5.
+#'   `logit_steep` starts at steepness 0.75 and is constant. The same
+#'   `logit_steep` gives a different steepness for each `steep_max`, so set
+#'   it with `logit(0.2, steep_max, h)`.
+#'
+#' Every form has `log_rzero`, because the unfished population starts from
+#' R0.
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
-#' curve, 1 for each year after the first, as random effects.
+#' form, 1 for each year after the first, as random effects.
 #'
 #' @param module_type A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is
@@ -1042,7 +1057,7 @@ setup_default_DlnormDistribution <- function(
 #' \dontrun{
 #' default_recruitment_parameters <- setup_default_Recruitment(
 #'   data = FIMSFrame(data_big),
-#'   module_type = "BevertonHolt",
+#'   module_type = "Ricker",
 #'   distribution = "Dnorm"
 #' )
 #' }

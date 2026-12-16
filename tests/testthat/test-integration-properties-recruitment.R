@@ -217,6 +217,72 @@ test_that("recruitment is Beverton-Holt of last year's SB times exp(dev)", {
   )
 })
 
+test_that("Ricker recruitment is Ricker of last year's SB times exp(dev)", {
+  # A steepness of 1.5, above the upper bound of Beverton-Holt steepness,
+  # within the default steep_max of 5.
+  steepness <- 1.5
+  parameters <- default_parameters |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker")) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "logit_steep" ~ stats::qlogis((steepness - 0.2) / (5 - 0.2)),
+        label == "log_devs" ~ 0.3 * sin(timing),
+        .default = value
+      )
+    )
+  report <- run_deterministic(parameters, data_4_model)
+  spawning_biomass <- pull_output(report, "spawning_biomass")
+  recruitment <- pull_output(report, "expected_recruitment")
+
+  # Ricker as alpha S exp(-beta S), with alpha = (5 h)^1.25 / phi0 and
+  # beta = 1.25 log(5 h) / SB0, where phi0 = SB0 / R0.
+  alpha <- (5 * steepness)^1.25 * r0 / unfished_spawning_biomass
+  beta <- 1.25 * log(5 * steepness) / unfished_spawning_biomass
+  ricker <- function(spawning_biomass) {
+    alpha * spawning_biomass * exp(-beta * spawning_biomass)
+  }
+  deviation_years <- 2:n_years
+
+  #' @description Test that Ricker recruitment with a steepness of 1.5 in each year is alpha S exp(-beta S) of the previous year's spawning biomass S times exp of that year's deviation.
+  expect_equal(
+    object = recruitment[deviation_years],
+    expected = ricker(spawning_biomass[deviation_years - 1]) *
+      exp(0.3 * sin(deviation_years))
+  )
+  #' @description Test that Ricker recruitment in the year after the last has no deviation and is Ricker of the last year's spawning biomass.
+  expect_equal(
+    object = recruitment[n_years + 1],
+    expected = ricker(spawning_biomass[n_years])
+  )
+})
+
+test_that("Mean recruitment is R0 times exp(dev), whatever the SB", {
+  parameters <- default_parameters |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean")) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "log_devs" ~ 0.3 * sin(timing),
+        .default = value
+      )
+    )
+  report <- run_deterministic(parameters, data_4_model)
+  recruitment <- pull_output(report, "expected_recruitment")
+  deviation_years <- 2:n_years
+
+  #' @description Test that Mean recruitment in each year is R0 times exp of that year's deviation, though spawning biomass changes.
+  expect_equal(
+    object = recruitment[deviation_years],
+    expected = r0 * exp(0.3 * sin(deviation_years))
+  )
+  #' @description Test that Mean recruitment in the year after the last has no deviation and is R0.
+  expect_equal(
+    object = recruitment[n_years + 1],
+    expected = r0
+  )
+})
+
 ## Edge handling ----
 # No edge cases to test.
 

@@ -301,6 +301,20 @@ parameters_weight_based_M |>
   dplyr::filter(module_name == "NaturalMortality")
 ```
 
+### Stock-recruit forms
+
+The stock-recruit form is in `module_type` of the Recruitment rows. `"BevertonHolt"`, the default, and `"Ricker"` are curves with steepness h, the recruitment at 20% of unfished spawning biomass relative to R0. Ricker h can be above 1, so it runs from 0.2 to `steep_max`, 5 by default. `"Mean"` has no stock-recruit relationship, so recruitment is R0 times exp of each year's deviation (see `?setup_default_Recruitment`).
+
+To change the form, replace the Recruitment rows. This also resets the deviations and `log_sd` to their defaults:
+
+```{r recruitment-ricker}
+parameters_ricker <- parameters_4_model |>
+  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker"))
+parameters_ricker |>
+  dplyr::filter(label %in% c("log_rzero", "logit_steep", "steep_max"))
+```
+
 ## Fit
 
 With data and parameters in place, we can now initialize modules using `initialize_fims()` and fit the model using `fit_fims()`.

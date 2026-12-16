@@ -15,7 +15,7 @@ setup_default_Recruitment(
 your long input data.}
 
 \item{module_type}{A string specifying the stock-recruit form. Allowable
-forms include BevertonHolt and the default is
+forms include BevertonHolt, Ricker, Mean and the default is
 BevertonHolt.}
 
 \item{distribution}{A string specifying the distribution for the recruitment process.
@@ -32,15 +32,30 @@ This function sets up default parameters for the recruitment module of the
 population: a stock-recruit form, named in \code{module_type}, and the
 recruitment process. The forms are:
 \itemize{
-\item \code{"BevertonHolt"}: the Beverton-Holt curve with steepness,
+\item \code{"BevertonHolt"}, the default: the Beverton-Holt curve with steepness,
 \verb{R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))}. \code{log_rzero}, the
 log of unfished recruitment, starts at \code{log(1e6)} and is estimated.
 \code{logit_steep}, steepness on a logit scale bounded to (0.2, 1), starts at
 steepness 0.75 and is constant.
+\item \code{"Mean"}: recruitment of R0 in every year, with no stock-recruit
+relationship. \code{log_rzero}, the mean of log recruitment, starts at
+\code{log(1e6)} and is estimated.
+\item \code{"Ricker"}: the Ricker curve with steepness,
+\verb{R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))}, with \verb{S0 = phi0 R0}. This is
+\verb{R = alpha S exp(-beta S)} with \verb{alpha = (5 h)^1.25 / phi0} and
+\verb{beta = 1.25 log(5 h) / S0}, as in WHAM. \code{log_rzero} starts
+at \code{log(1e6)} and is estimated. Ricker steepness can be above 1, so
+it runs from 0.2 to \code{steep_max}, a constant that starts at 5.
+\code{logit_steep} starts at steepness 0.75 and is constant. The same
+\code{logit_steep} gives a different steepness for each \code{steep_max}, so set
+it with \code{logit(0.2, steep_max, h)}.
 }
 
+Every form has \code{log_rzero}, because the unfished population starts from
+R0.
+
 The process is \code{log_devs}, the log deviations of recruitment from the
-curve, 1 for each year after the first, as random effects.
+form, 1 for each year after the first, as random effects.
 }
 \details{
 The function builds module-specific defaults by calling helper
@@ -63,7 +78,7 @@ at age.
 \dontrun{
 default_recruitment_parameters <- setup_default_Recruitment(
   data = FIMSFrame(data_big),
-  module_type = "BevertonHolt",
+  module_type = "Ricker",
   distribution = "Dnorm"
 )
 }

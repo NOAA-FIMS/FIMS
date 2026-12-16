@@ -20,9 +20,11 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
   expect_true(all(result[["module_name"]] == "Recruitment"))
   expect_true("log_sd" %in% result[["label"]])
 
-  #' @description Test that BevertonHolt starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated log_sd of 0.1.
+  #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated log_sd of 0.1.
   expect_equal(
-    object = dplyr::distinct(result, module_type, label, value, estimation_type),
+    object = dplyr::distinct(
+      result, module_type, label, value, estimation_type
+    ),
     expected = tibble::tibble(
       module_type = "BevertonHolt",
       label = c("log_rzero", "logit_steep", "log_devs", "log_sd"),
@@ -51,6 +53,31 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
       expected = "log_rzero"
     )
   }
+  #' @description Test that Mean starts at R0 of 1e6, estimated, with the same process rows.
+  expect_equal(
+    object = setup_default_Recruitment(data, "Mean") |>
+      dplyr::distinct(module_type, label, value, estimation_type),
+    expected = tibble::tibble(
+      module_type = "Mean",
+      label = c("log_rzero", "log_devs", "log_sd"),
+      value = c(log(1e6), 0, 0.1),
+      estimation_type = c("fixed_effects", "random_effects", "fixed_effects")
+    )
+  )
+  #' @description Test that Ricker starts at R0 of 1e6, estimated, and steepness of 0.75 on a logit scale from 0.2 to a steep_max of 5, both constant, with the same process rows.
+  expect_equal(
+    object = setup_default_Recruitment(data, "Ricker") |>
+      dplyr::distinct(module_type, label, value, estimation_type),
+    expected = tibble::tibble(
+      module_type = "Ricker",
+      label = c("log_rzero", "logit_steep", "steep_max", "log_devs", "log_sd"),
+      value = c(log(1e6), logit(0.2, 5, 0.75), 5, 0, 0.1),
+      estimation_type = c(
+        "fixed_effects", "constant", "constant", "random_effects",
+        "fixed_effects"
+      )
+    )
+  )
 
   clear()
 })
@@ -72,10 +99,10 @@ test_that("`setup_default_Recruitment()` works with edge cases", {
     "constant"
   )
 
-  #' @description Test that `log_devs` distribution_type is `NA` for BevertonHolt when distribution is `NA`.
+  #' @description Test that `log_devs` distribution_type is `NA` when distribution is `NA`.
   expect_equal(
     result |>
-      dplyr::filter(.data[["module_type"]] == "BevertonHolt", .data[["label"]] == "log_devs") |>
+      dplyr::filter(.data[["label"]] == "log_devs") |>
       dplyr::pull(.data[["distribution_type"]]) |>
       unique(),
     NA_character_

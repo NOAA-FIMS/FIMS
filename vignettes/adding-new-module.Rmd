@@ -112,7 +112,7 @@ A label with 1 value per age has 1 row per age, with an `age` column, as for `Ag
 
 `setup_default_Selectivity()` writes the form's rows, so `setup_default_parameters()` gives the new form with no other edit. `initialize_fims()` then reads the rows from the tibble, and stops if a `module_type` is not in the table. `catch_at_age()` calls the function through the table.
 
-A stock-recruit form, such as `BevertonHolt`, is an entry of `recruitment_forms` in `R/recruitment.R`. Its inputs are `spawning_biomass` and `phi_0`, it returns 1 value, and its rows need `log_rzero`, since the unfished population starts from R0. `setup_default_Recruitment()` adds the `log_devs` and `log_sd` rows of the recruitment process.
+A stock-recruit form, such as `BevertonHolt`, `Ricker` or `Mean`, is an entry of `recruitment_forms` in `R/recruitment.R`. Its inputs are `spawning_biomass` and `phi_0`, even if it does not read them, as for `Mean`. It returns 1 value, and its rows need `log_rzero`, since the unfished population starts from R0. `setup_default_Recruitment()` adds the `log_devs` and `log_sd` rows of the recruitment process.
 
 ## Step 3: test it
 

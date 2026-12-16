@@ -48,6 +48,8 @@ test_that("`check_module_declarations()` works with correct inputs", {
     ),
     expected = c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE)
   )
+  #' @description Test that the upper bound of Ricker steepness cannot vary by year, as steepness cannot.
+  expect_false(FIMS:::can_vary_by_year("steep_max", "Recruitment"))
   #' @description Test that the schedule inputs are the spawning fraction and the recruitment lag.
   expect_setequal(
     object = FIMS:::labels_with("is_input"),

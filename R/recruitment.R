@@ -31,6 +31,48 @@ beverton_holt_recruitment <- function(spawning_biomass, phi_0, log_rzero,
       spawning_biomass * (steepness - 0.2))
 }
 
+#' Ricker stock-recruit function, steepness form
+#'
+#' R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0)), with S0 = phi0 R0 the unfished
+#' spawning biomass. So R = R0 at S0 and R = h R0 at 0.2 S0.
+#'
+#' This is the Ricker curve R = alpha S exp(-beta S) of WHAM, with
+#' alpha = (5 h)^1.25 / phi0 and beta = 1.25 log(5 h) / S0.
+#'
+#' Ricker steepness can be above 1, as recruitment falls at high spawning
+#' biomass. So h runs from 0.2 to an upper bound the user sets:
+#' h = 0.2 + (steep_max - 0.2) / (1 + exp(-logit_steep)). h > 0.2
+#' keeps alpha phi0 > 1, so the curve has a positive R0.
+#'
+#' @inheritParams beverton_holt_recruitment
+#' @param logit_steep Steepness on the logit scale described above.
+#' @param steep_max The upper bound of steepness, a constant above 0.2
+#'   (check_steep_max()).
+#' @noRd
+ricker_recruitment <- function(spawning_biomass, phi_0, log_rzero,
+                               logit_steep, steep_max) {
+  rzero <- exp(log_rzero)
+  steepness <- inv_logit(0.2, steep_max, logit_steep)
+  relative_biomass <- spawning_biomass / (phi_0 * rzero)
+  rzero * relative_biomass *
+    exp(1.25 * log(5 * steepness) * (1 - relative_biomass))
+}
+
+#' Mean recruitment
+#'
+#' R = R0 in every year, whatever the spawning biomass, as in WHAM's
+#' random-about-mean recruitment. log_rzero is the mean of log recruitment,
+#' so R0 is the median of recruitment, not the mean.
+#'
+#' Spawning biomass and phi0 are arguments because the model gives every
+#' stock-recruit form the same inputs.
+#'
+#' @inheritParams beverton_holt_recruitment
+#' @noRd
+mean_recruitment <- function(spawning_biomass, phi_0, log_rzero) {
+  exp(log_rzero)
+}
+
 #' Unfished spawning biomass per recruit (phi0)
 #'
 #' Survival of 1 recruit through the ages with natural mortality only, with
@@ -121,6 +163,30 @@ recruitment_forms <- list(
       )
     },
     inputs = c("spawning_biomass", "phi_0")
+  ),
+  # R0 of 1e6, estimated, and steepness of 0.75 between 0.2 and 5, constant.
+  Ricker = fims_form(
+    evaluate = ricker_recruitment,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c("log_rzero", "logit_steep", "steep_max"),
+        value = c(log(1e+06), logit(0.2, 5, 0.75), 5),
+        estimation_type = c("fixed_effects", "constant", "constant")
+      )
+    },
+    inputs = c("spawning_biomass", "phi_0")
+  ),
+  # R0 of 1e6, estimated.
+  Mean = fims_form(
+    evaluate = mean_recruitment,
+    parameters = function(data) {
+      tibble::tibble(
+        label = "log_rzero",
+        value = log(1e+06),
+        estimation_type = "fixed_effects"
+      )
+    },
+    inputs = c("spawning_biomass", "phi_0")
   )
 )
 
@@ -140,7 +206,9 @@ recruitment_process_means <- list(
 
 # The rules of the Recruitment labels. The columns are described in "Module
 # declarations" in R/modules.R.
-# - log_rzero and logit_steep: read as 1 value by the stock-recruit function.
+# - log_rzero, logit_steep and steep_max: read as 1 value by the
+#   stock-recruit form. steep_max is the upper bound of Ricker steepness,
+#   a constant the user sets (check_steep_max()).
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
@@ -151,6 +219,7 @@ recruitment_declaration <- list(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
     "log_rzero", NA, "no", FALSE, FALSE, FALSE,
     "logit_steep", NA, "no", FALSE, FALSE, FALSE,
+    "steep_max", NA, "no", FALSE, FALSE, FALSE,
     "recruitment_lag", NA, NA, FALSE, TRUE, TRUE
   )
 )

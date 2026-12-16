@@ -177,13 +177,14 @@ test_that("each form's tape is valid away from the start", {
 
 test_that("each stock-recruit type's tape is valid away from the start", {
   # Steepness is constant by default. Here every stock-recruit parameter is
-  # estimated.
+  # estimated but steep_max, the bound of Ricker steepness, which is constant.
   process_labels <- c(names(FIMS:::recruitment_process_functions), "log_sd")
+  kept_labels <- c(process_labels, "steep_max")
   for (recruitment_type in names(FIMS:::recruitment_forms)) {
     recruitment <- setup_default_Recruitment(data_4_model, recruitment_type) |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
-          label %in% process_labels, estimation_type, "fixed_effects"
+          label %in% kept_labels, estimation_type, "fixed_effects"
         )
       )
     retape <- default_parameters |>
@@ -196,7 +197,7 @@ test_that("each stock-recruit type's tape is valid away from the start", {
       retape,
       nonzero_gradient = paste(
         "Recruitment",
-        setdiff(recruitment[["label"]], process_labels),
+        setdiff(recruitment[["label"]], kept_labels),
         sep = "."
       ),
       label = recruitment_type
