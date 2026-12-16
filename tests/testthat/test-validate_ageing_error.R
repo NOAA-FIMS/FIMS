@@ -454,7 +454,7 @@ test_that("validate_ageing_error() warns when ageing_error rows are not used", {
     data_big,
     !(.data[["type"]] == "age_comp" & .data[["fleet"]] == "survey1")
   )
-  #' @description Test that rows for a fleet without age-composition data give a warning.
+  #' @description Test that rows for a fleet without age-composition or conditional age-at-length data give a warning.
   expect_warning(
     validate_ageing_error(
       dplyr::bind_rows(
@@ -471,7 +471,7 @@ test_that("validate_ageing_error() warns when ageing_error rows are not used", {
     dplyr::mutate(observed = dplyr::if_else(
       dplyr::row_number() == 1, 0.5, .data[["observed"]]
     ))
-  #' @description Test that rows for a fleet without age-composition data are not checked against the other rows in their fleet and timing, since they are not used.
+  #' @description Test that rows for a fleet without age-composition or conditional age-at-length data are not checked against the other rows in their fleet and timing, since they are not used.
   expect_warning(
     validate_ageing_error(
       dplyr::bind_rows(no_survey_age_comp, rows_that_do_not_sum_to_1),
@@ -479,6 +479,42 @@ test_that("validate_ageing_error() warns when ageing_error rows are not used", {
       years
     ),
     "not used for fleets without"
+  )
+
+  # Conditional age-at-length gives read ages, so its fleets use ageing error.
+  survey_caal_rows <- tibble::tibble(
+    type = "conditional_age_at_length",
+    fleet = "survey1",
+    age = 1,
+    length = 300,
+    timing = 1,
+    observed = 1,
+    unit = "proportion"
+  )
+  #' @description Test that rows for a fleet with only conditional age-at-length data give no warning that they are not used.
+  expect_no_warning(
+    validate_ageing_error(
+      dplyr::bind_rows(
+        no_survey_age_comp,
+        survey_caal_rows,
+        ageing_error_rows(fleet = "survey1")
+      ),
+      ages,
+      years
+    )
+  )
+  #' @description Test that rows for a fleet with only conditional age-at-length data are checked.
+  expect_error(
+    validate_ageing_error(
+      dplyr::bind_rows(
+        no_survey_age_comp,
+        survey_caal_rows,
+        rows_that_do_not_sum_to_1
+      ),
+      ages,
+      years
+    ),
+    "do not sum"
   )
 
   no_age_comp <- dplyr::filter(data_big, .data[["type"]] != "age_comp")

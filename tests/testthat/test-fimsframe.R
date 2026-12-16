@@ -651,6 +651,14 @@ test_that("`FIMSFrame()` returns correct error messages", {
     )),
     regexp = "not valid distribution\\s+formulas"
   )
+  #' @description Test that `FIMSFrame()` returns an error that names the fleet and the ages when conditional age-at-length rows have ages outside the model ages.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::mutate(caal_rows, age = age + 1)
+    )),
+    regexp = "fleet\\s+\"fleet1\"\\s+have\\s+ages\\s+that\\s+are\\s+missing\\s+or\\s+outside\\s+the\\s+model\\s+ages\\s+\\(1-12\\):\\s+13\\."
+  )
 
   # A notes column with a value for each row splits each age composition into
   # compositions of 1 row, which do not sum to 1. The bullets of each
@@ -920,6 +928,14 @@ test_that("`FIMSFrame()` returns correct error messages", {
   expect_error(
     FIMSFrame(dplyr::mutate(data_big, age = NA_integer_)),
     regexp = "they are all\\s+`NA`"
+  )
+
+  #' @description Test that `FIMSFrame()` returns an error when the data have no age compositions and no weight at age.
+  expect_error(
+    FIMSFrame(
+      dplyr::filter(data_big, !type %in% c("age_comp", "weight_at_age"))
+    ),
+    regexp = "no\\s+`age_comp`\\s+or\\s+population\\s+`weight_at_age`\\s+rows\\s+with\\s+an\\s+`age`"
   )
 
   #' @description Test that `FIMSFrame()` returns an error when the age column is not present but `age_to_length_conversion` is present in type.

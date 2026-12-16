@@ -1324,8 +1324,13 @@ validate_age_to_length_conversion <- function(data, ages, years,
 validate_ageing_error <- function(data, ages, years) {
   # Allows for values stored to about 3 decimal places, as for compositions.
   rounding_tolerance <- 1e-3
-  age_comp_fleets <- data |>
-    dplyr::filter(.data[["type"]] == "age_comp") |>
+  # Age compositions and conditional age-at-length give read ages, so their
+  # fleets use ageing error (initialize_fleet()).
+  read_age_fleets <- data |>
+    dplyr::filter(
+      .data[["type"]] %in% c("age_comp", "conditional_age_at_length"),
+      !is.na(.data[["fleet"]])
+    ) |>
     dplyr::pull(.data[["fleet"]]) |>
     unique()
   data <- dplyr::filter(data, .data[["type"]] == "ageing_error")
@@ -1383,27 +1388,28 @@ validate_ageing_error <- function(data, ages, years) {
       'ageing_error'), unit)} to see the units."
     ))
   }
-  unused_fleets <- setdiff(stats::na.omit(data[["fleet"]]), age_comp_fleets)
+  unused_fleets <- setdiff(stats::na.omit(data[["fleet"]]), read_age_fleets)
   if (length(unused_fleets) > 0) {
     cli::cli_warn(c(
       "!" = "{.var ageing_error} rows are not used for fleets without
-      {.var age_comp} data: {.val {unused_fleets}}.",
+      {.var age_comp} or {.var conditional_age_at_length} data:
+      {.val {unused_fleets}}.",
       "i" = "Use {.code fleet = NA} for rows that apply to every fleet with
-      age-composition data."
+      age-composition or conditional age-at-length data."
     ))
   }
-  if (any(is.na(data[["fleet"]])) && length(age_comp_fleets) == 0) {
+  if (any(is.na(data[["fleet"]])) && length(read_age_fleets) == 0) {
     cli::cli_warn(c(
       "!" = "{.var ageing_error} rows are not used because no fleet has
-      {.var age_comp} data."
+      {.var age_comp} or {.var conditional_age_at_length} data."
     ))
   }
   # Rows that are not used cannot change the model, so the checks below that
   # compare rows within a fleet and timing skip them.
   data <- dplyr::filter(
     data,
-    .data[["fleet"]] %in% age_comp_fleets |
-      (is.na(.data[["fleet"]]) & length(age_comp_fleets) > 0)
+    .data[["fleet"]] %in% read_age_fleets |
+      (is.na(.data[["fleet"]]) & length(read_age_fleets) > 0)
   )
   if (NROW(data) == 0) {
     return(invisible(TRUE))
@@ -1413,9 +1419,9 @@ validate_ageing_error <- function(data, ages, years) {
     cli::cli_abort(c(
       "x" = "{.var ageing_error} has timings outside the model years
       ({min(years)}-{max(years)}): {.val {bad_timings}}.",
-      "i" = "Ageing error applies to expected age compositions, which exist
-      only in the model years. Use {.code timing = NA} rows as the default for
-      every year.",
+      "i" = "Ageing error applies to expected age compositions and
+      conditional age-at-length, which exist only in the model years. Use
+      {.code timing = NA} rows as the default for every year.",
       "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type ==
       'ageing_error'), timing)} to see the timings."
     ))
@@ -1588,7 +1594,7 @@ validate_ageing_error <- function(data, ages, years) {
     ))
   }
 
-  missing_years <- find_ageing_error_sources(data, age_comp_fleets, years) |>
+  missing_years <- find_ageing_error_sources(data, read_age_fleets, years) |>
     dplyr::filter(!.data[["has_source"]]) |>
     dplyr::summarize(
       years = paste(.data[["year"]], collapse = ", "),
@@ -1682,6 +1688,36 @@ resolve_ageing_error <- function(data, fleets, ages, years) {
     dplyr::arrange(
       .data[["fleet"]], .data[["timing"]], .data[["true_age"]], .data[["age"]]
     )
+}
+
+# Each conditional age-at-length row is fit to the expected proportion at its
+# age, so its age must be a model age.
+validate_conditional_age_at_length <- function(data, ages) {
+  # Without ages there is no age for these rows to match
+  if (!"age" %in% colnames(data)) {
+    return(invisible(TRUE))
+  }
+  outside_rows <- dplyr::filter(
+    data,
+    .data[["type"]] == "conditional_age_at_length",
+    !.data[["age"]] %in% ages
+  )
+  if (NROW(outside_rows) == 0) {
+    return(invisible(TRUE))
+  }
+  outside_fleets <- unique(outside_rows[["fleet"]])
+  outside_ages <- sort(unique(outside_rows[["age"]]), na.last = TRUE)
+  cli::cli_abort(c(
+    "x" = "{.var conditional_age_at_length} rows for
+    {cli::qty(length(outside_fleets))}fleet{?s} {.val {outside_fleets}} have
+    ages that are missing or outside the model ages ({min(ages)}-{max(ages)}):
+    {.val {outside_ages}}.",
+    "i" = "The model ages come from the age compositions ({.var age_comp})
+    and the weight at age ({.var weight_at_age}). Each conditional
+    age-at-length row needs a model age.",
+    "i" = "Use {.code dplyr::filter(data, type == 'conditional_age_at_length',
+    !age %in% {min(ages)}:{max(ages)})} to find the rows."
+  ))
 }
 
 # Each fleet fits catch and index to expected weight (mt) or expected numbers,
@@ -2304,6 +2340,16 @@ FIMSFrame <- function(data) {
           dplyr::filter(data, .data$type == "weight_at_age")
         )
       )
+      if (all(is.na(data_for_age_calculations[["age"]]))) {
+        cli::cli_abort(c(
+          "x" = "{.var data} has no {.code age_comp} or population
+          {.code weight_at_age} rows with an {.var age}, so FIMS cannot set
+          the model ages.",
+          "i" = "FIMS takes the model ages from the age compositions or the
+          weight at age, so the data need at least 1 of them.",
+          "i" = "Use {.code dplyr::count(data, type)} to see the data types."
+        ))
+      }
       ages <- min(
         data_for_age_calculations[["age"]],
         na.rm = TRUE
@@ -2365,6 +2411,7 @@ FIMSFrame <- function(data) {
     years = start_year:(end_year + 1)
   )
   validate_ageing_error(data, ages = ages, years = years)
+  validate_conditional_age_at_length(data, ages = ages)
 
   # Work on filling in missing data with -999 and arrange in the correct
   # order so that getting information out with model_*() are correct.
