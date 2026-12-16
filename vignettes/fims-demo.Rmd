@@ -146,7 +146,7 @@ default_parameters |>
   dplyr::count(module_name, fleet, label, value)
 ```
 
-Here we can see that the defaults for the constant parameters include `log_M` values (by age and time step, so for the `r n_ages` ages and `r n_years` years we get n = `r n_ages * n_years`) which are all equal to `log(0.2) =` `r round(log(0.2), 2)`, maturity intercept and slope values with values of 2.0 and 1.0, respectively, and the stock-recruit parameter `logit_steepness = 0.788`. These are all parameters which would be good to update to species- or stock-specific values in a real-world application.
+Here we can see that the defaults for the constant parameters include 1 `log_M` value for all `r n_ages` ages and `r n_years` years, equal to `log(0.2) =` `r round(log(0.2), 2)`, maturity intercept and slope values with values of 2.0 and 1.0, respectively, and the stock-recruit parameter `logit_steepness = 0.788`. These are all parameters which would be good to update to species- or stock-specific values in a real-world application.
 
 There are helper functions in FIMS to do the logit (`FIMS::logit(0.2, 1.0, 0.75)`, i.e., `-log(1.0 - 0.75) + log(0.75 - 0.2) = 0.788`) and the inverse-logit transformation (`FIMS::inv_logit(0.2, 1.0, 0.788)`, i.e., `(exp(0.788) + 0.2)/(1 + exp(0.788)) = 0.75`) for you. The first and second arguments of both functions are the lower and upper bounds of the transformation, which for steepness are 0.2 and 1.0, respectively.
 
@@ -295,7 +295,7 @@ parameters_power_q |>
 
 ### Natural mortality
 
-Natural mortality is a module of the population, so its rows, and any process or prior on `log_M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default, gives M of `exp(log_M)` at each age in each year. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`).
+Natural mortality is a module of the population, so its rows, and any process or prior on `log_M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M of `exp(log_M)` at each age in each year. Its default `log_M` is 1 value for every age and year. `add_process(log_M ~ 1 + (1 | year), module_name = "NaturalMortality")` gives 1 M per year. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`).
 
 To change the form, replace the NaturalMortality rows:
 
