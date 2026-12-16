@@ -215,6 +215,15 @@ test_that("`check_module_declarations()` returns correct error messages", {
     ),
     regexp = "\"discard_mortality\" has a `by_age`"
   )
+  every_year <- retention_declaration
+  every_year[["labels"]][["by_year"]] <- "each"
+  #' @description Test that a by_year rule of "each" returns an error, as a label either varies by year (NA) or does not ("no").
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Retention = every_year)
+    ),
+    regexp = "\"discard_mortality\" has a `by_year`"
+  )
   input_in_both_cores <- retention_declaration
   input_in_both_cores[["labels"]][["is_input"]] <- TRUE
   #' @description Test that an input that the catch-at-age core would read returns an error.

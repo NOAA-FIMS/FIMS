@@ -519,8 +519,7 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   } else {
     cli::format_inline(" for the category {.val {category}}")
   }
-  needs_year <- label_rule(label, "by_year") %in% "each"
-  in_each_year <- if (needs_year || any(!is.na(rows[["timing"]]))) {
+  in_each_year <- if (any(!is.na(rows[["timing"]]))) {
     " in each year"
   } else {
     ""
@@ -546,17 +545,6 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     "Find the rows with {.code dplyr::filter(parameters,
     label == \"{label}\"{fleet})}."
   )
-  if (needs_year && anyNA(rows[["timing"]])) {
-    n_rows <- sum(is.na(rows[["timing"]]))
-    return(c(
-      "x" = cli::format_inline(
-        "{.val {name}} has {n_rows} row{?s} with no year in
-        {.var timing}{of_category}."
-      ),
-      "i" = needs,
-      "i" = find_rows
-    ))
-  }
   # With axes, a category can read rows with no year from rows that cover
   # every category and rows by year from its own rows.
   if (anyNA(rows[["timing"]]) && !all(is.na(rows[["timing"]]))) {
