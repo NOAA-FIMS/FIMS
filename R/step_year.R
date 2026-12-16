@@ -769,10 +769,24 @@ schedule_model <- function(module_parameters, model_data) {
       fished[["spawning_biomass"]] / unfished[["spawning_biomass"]][1]
   )
   fleets <- schedule_fleet_predictions(model_data, biology, fished)
-  observations <- component_predictions(model_data, biology, fished, fleets)
+  # A data type's own expected values for a data set with no axis levels are
+  # added to its fleet's predictions, before the data components copy them.
+  for (component in schedule[["components"]]) {
+    if (component[["is_fleet_level"]]) {
+      fleet <- component[["fleet"]]
+      fleets[[fleet]] <- schedule_data_type_predictions(
+        fleets[[fleet]], component, model_data, biology, by_category
+      )
+    }
+  }
+  observations <- component_predictions(
+    model_data, biology, fished, fleets, by_category
+  )
   groups <- schedule[["fleet_groups"]]
   model <- list(
-    biology = schedule_reported_biology(biology, by_category),
+    biology = schedule_reported_biology(
+      biology, by_category, seq_along(categories)
+    ),
     population = population,
     fleets = fleets,
     observations = observations,
@@ -789,17 +803,25 @@ schedule_model <- function(module_parameters, model_data) {
   model
 }
 
-#' The rates and proportions at age the report reads, by the catch-at-age
-#' model's names
+#' The rates, proportions and weights at age of some categories, by the
+#' catch-at-age model's names
 #'
 #' With 1 category these are its values. With more, each is the mean over
-#' categories weighted by numbers at age at the start of the year.
+#' the categories weighted by numbers at age at the start of the year. The
+#' report reads them for every category.
+#'
+#' @param biology The output of schedule_biology().
+#' @param by_category The population quantities by category.
+#' @param categories The categories to pool.
+#' @param weight_at_age TRUE to add the mean weight at age. The report does
+#'   not read it, so only a data type's own expected values pool it, and
+#'   other models record no more on the tape.
 #' @noRd
-schedule_reported_biology <- function(biology, by_category) {
-  categories <- biology[["categories"]]
-  numbers <- by_category[["numbers_at_age"]]
+schedule_reported_biology <- function(biology, by_category, categories,
+                                      weight_at_age = FALSE) {
+  numbers <- by_category[["numbers_at_age"]][categories]
   pooled <- function(name) {
-    values <- lapply(categories, `[[`, name)
+    values <- lapply(biology[["categories"]][categories], `[[`, name)
     if (length(values) == 1) {
       return(values[[1]])
     }
@@ -815,15 +837,54 @@ schedule_reported_biology <- function(biology, by_category) {
     mortality_Z = pooled("mortality_Z"),
     proportion_mature_at_age = pooled("proportion_mature_at_age"),
     sum_selectivity = pooled("sum_selectivity"),
-    growth = biology[["growth"]][[1]],
-    weight_at_age = biology[["categories"]][[1]][["weight_at_age"]]
+    growth = biology[["growth"]][[1]]
   )
   # With retention, capture F beside mortality_F, which is removal F
   # (R/retention.R).
-  if (!is.null(categories[[1]][["mortality_F_capture"]])) {
+  if (!is.null(biology[["categories"]][[1]][["mortality_F_capture"]])) {
     reported[["mortality_F_capture"]] <- pooled("mortality_F_capture")
   }
+  if (weight_at_age) {
+    reported[["weight_at_age"]] <- pooled("weight_at_age")
+  }
   reported
+}
+
+#' Add a data type's own expected values on the schedule core
+#'
+#' The expected-value function reads the state of the data set's categories
+#' (data_type_predictions()): every category for a data set with no axis
+#' levels, otherwise those of its levels, such as the females. Numbers and
+#' biomass are sums over the categories, and the biology is their mean
+#' (schedule_reported_biology()). Data types without their own expected
+#' values make no state, so their models record no more on the tape.
+#'
+#' @param predictions The predictions the data set reads.
+#' @param component The data set's component.
+#' @param model_data The `model_data` element of initialize_fims().
+#' @param biology The output of schedule_biology().
+#' @param by_category The population quantities by category.
+#' @return `predictions`, with the data type's quantities added.
+#' @noRd
+schedule_data_type_predictions <- function(predictions, component,
+                                           model_data, biology, by_category) {
+  if (is.null(observation_types()[[component[["data_type"]]]][["expected"]])) {
+    return(predictions)
+  }
+  categories <- component[["categories"]]
+  sum_over <- function(name) Reduce(`+`, by_category[[name]][categories])
+  data_type_predictions(
+    predictions, component[["likelihood"]], model_data,
+    population = list(
+      numbers_at_age = sum_over("numbers_at_age"),
+      biomass = sum_over("biomass"),
+      spawning_biomass = sum_over("spawning_biomass")
+    ),
+    biology = schedule_reported_biology(
+      biology, by_category, categories,
+      weight_at_age = TRUE
+    )
+  )
 }
 
 #' Each population quantity of the report by category
@@ -924,14 +985,19 @@ schedule_fleet_predictions <- function(model_data, biology, records) {
 #' A component's expected values sum the categories its data rows cover, at
 #' its time of year. A component with no axis levels, read at its fleet's
 #' index fraction or from its catch, is the fleet's own quantities
-#' (`is_fleet_level`, set by schedule_model_inputs()).
+#' (`is_fleet_level`, set by schedule_model_inputs()). A data type's own
+#' expected values for a component with axis levels read the state of its
+#' categories (schedule_data_type_predictions()).
 #'
 #' @inheritParams schedule_fleet_predictions
-#' @param fleets The output of schedule_fleet_predictions().
+#' @param fleets The output of schedule_fleet_predictions(), with the data
+#'   types' own expected values.
+#' @param by_category The population quantities by category.
 #' @return A list by component name of predicted quantities, named as the
 #'   fleet's.
 #' @noRd
-component_predictions <- function(model_data, biology, records, fleets) {
+component_predictions <- function(model_data, biology, records, fleets,
+                                  by_category) {
   schedule <- model_data[["schedule"]]
   reads <- schedule[["survey_reads"]]
   lapply(schedule[["components"]], function(component) {
@@ -945,7 +1011,10 @@ component_predictions <- function(model_data, biology, records, fleets) {
       component[["fleet_data"]], fleet, component[["categories"]],
       survey_read_label(fleet, fraction), biology, records,
       model_data[["n_years"]]
-    )
+    ) |>
+      schedule_data_type_predictions(
+        component, model_data, biology, by_category
+      )
   })
 }
 

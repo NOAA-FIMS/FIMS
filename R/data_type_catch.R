@@ -27,5 +27,7 @@ catch_data_type <- list(
   layout = "year",
   composition = FALSE,
   osa = TRUE,
-  read = read_catch
+  read = read_catch,
+  expected = NULL,
+  quantities = NULL
 )

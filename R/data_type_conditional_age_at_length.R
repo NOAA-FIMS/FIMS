@@ -89,5 +89,7 @@ conditional_age_at_length_data_type <- list(
   layout = "keyed",
   composition = TRUE,
   osa = FALSE,
-  read = read_conditional_age_at_length
+  read = read_conditional_age_at_length,
+  expected = NULL,
+  quantities = NULL
 )

@@ -93,9 +93,12 @@ test_that("observation_components() works with correct inputs", {
 ## Edge handling ----
 test_that("observation_components() returns correct outputs for edge cases", {
   # A new data type with the layout of an index, given only by its entry
-  # (helper-data-types.R). It is compared with the index's expected values.
+  # (helper-data-types.R). With no expected-value function of its own, it is
+  # compared with the index's expected values.
+  index_like <- survey_biomass_data_type
+  index_like[c("expected", "quantities")] <- NULL
   testthat::local_mocked_bindings(observation_types = function() {
-    c(fims_observation_types, list(survey_biomass = survey_biomass_data_type))
+    c(fims_observation_types, list(survey_biomass = index_like))
   })
   renamed <- data_big |>
     dplyr::mutate(type = dplyr::if_else(

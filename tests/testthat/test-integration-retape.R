@@ -522,6 +522,27 @@ test_that("the conditional age-at-length tape is valid away from the start", {
   }
 })
 
+test_that("the tape with a data type's own expected values is valid away from the start", {
+  # Survey biomass, a test data type whose expected-value function runs on
+  # the tape (helper-data-types.R). Its data are the survey index.
+  testthat::local_mocked_bindings(observation_types = with_survey_biomass)
+  # FIMSFrame() warns that survey_biomass is not in fims_input_types.
+  data_survey_biomass <- suppressWarnings(
+    FIMSFrame(as_survey_biomass(data_big))
+  )
+  retape <- retape_difference(default_parameters, data_survey_biomass)
+
+  #' @description Test that the tape with a data type's own expected values equals a new tape at a perturbed point, with the survey's catchability and selectivity estimated.
+  expect_retape_matches(
+    retape,
+    nonzero_gradient = c(
+      "Catchability.survey1.log_q", "Selectivity.survey1.inflection_point",
+      "Selectivity.survey1.slope"
+    ),
+    label = "survey biomass"
+  )
+})
+
 test_that("the tape with priors is valid away from the start", {
   # Priors on a selectivity parameter, a parameter by year in 2 time blocks
   # (scored once per block), a process sd, the recruitment sd and 2 growth

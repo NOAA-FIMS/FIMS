@@ -532,8 +532,9 @@ data_density_specs <- function(likelihoods, parameter_names) {
 #'
 #' Parameters by flat name ("Catchability.survey1.log_q"), the population
 #' quantities and fleet predictions the model type declares (model_quantities
-#' in R/model.R), and the data sets by name ("fleet1_catch"). A fleet
-#' prediction is named "<fleet>.<prediction>" ("survey1.log_index_expected").
+#' in R/model.R) with the data types' own (`quantities` in their entries),
+#' and the data sets by name ("fleet1_catch"). A fleet prediction is named
+#' "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
 #' @param parameter_names The flat parameter names.
 #' @param model_type The model type, e.g., "CatchAtAge".
@@ -551,6 +552,11 @@ data_density_specs <- function(likelihoods, parameter_names) {
 density_name_table <- function(parameter_names, model_type, fleets,
                                data_sets, components = NULL) {
   quantities <- model_quantities[[model_type]]
+  # A data type with its own expected values adds them to its fleet's
+  # predictions (data_type_predictions()).
+  quantities[["fleet"]] <- c(
+    quantities[["fleet"]], names(data_type_quantities())
+  )
   fleet_quantities <- expand.grid(
     quantity = quantities[["fleet"]], fleet = fleets,
     stringsAsFactors = FALSE

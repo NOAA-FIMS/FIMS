@@ -54,10 +54,19 @@ catch_at_age <- function(module_parameters, model_data) {
   catchability <- catch_at_age_catchability(
     module_parameters, model_data, biology, population
   )
+  fleets <- fleet_predictions(catchability, model_data, biology, population)
+  # A data type with its own expected values adds them to its fleet's
+  # predictions.
+  for (data_set in model_data[["likelihoods"]]) {
+    fleet <- data_set[["fleet"]]
+    fleets[[fleet]] <- data_type_predictions(
+      fleets[[fleet]], data_set, model_data, population, biology
+    )
+  }
   list(
     biology = biology,
     population = population,
-    fleets = fleet_predictions(catchability, model_data, biology, population)
+    fleets = fleets
   )
 }
 

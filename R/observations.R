@@ -43,6 +43,16 @@
 #   column is read) and `positions` (where each row's value falls in
 #   `c(t(observed))`, year by year). simulate_fims() and get_estimates()
 #   find each value's row with them.
+# - `expected`: NULL when the model's fleet predictions already make its
+#   expected values, as for the types in FIMS. Otherwise the
+#   function that makes them in both cores, catch at age and the schedule
+#   core (data_type_predictions()).
+# - `quantities`: NULL without `expected`. Otherwise the name and dimension
+#   of each quantity `expected` returns, as in quantity_dimensions
+#   (R/report.R). The dimension "observations" has 1 value per observation,
+#   labeled with the year, age and length of its row. A likelihood on the
+#   log scale reads `log_<name>`. Return `<name>` on the natural scale too,
+#   and get_estimates() puts the data on its rows, as it does for the index.
 
 #' The data types the model fits, by data type
 #'
@@ -75,6 +85,15 @@ data_types_with <- function(field, values = TRUE) {
     isTRUE(entry[[field]] %in% values)
   }, logical(1))
   names(types)[is_kept]
+}
+
+#' The quantities of the data types' own expected values
+#'
+#' @return A named character vector: the dimension of each quantity, named
+#'   by the quantity, or NULL when no data type makes its own.
+#' @noRd
+data_type_quantities <- function() {
+  unlist(unname(lapply(observation_types(), `[[`, "quantities")))
 }
 
 #' The data rows of 1 fleet and 1 data type
@@ -118,13 +137,15 @@ composition_counts <- function(rows) {
 #'
 #' Each entry needs the fields described in "Data types" above, with
 #' allowed values. A reader takes the arguments `data`, `fleet`, `data_type`
-#' and `fleet_data`. Labels must be unique, as nll_components finds them by
-#' name.
+#' and `fleet_data`, and an expected-value function takes `data_set` and
+#' `state`. Labels and the names of the quantities must be unique, as
+#' nll_components and the report find them by name.
 #'
 #' @param types A list of data type entries, named by data type.
 #' @noRd
 check_observation_types <- function(types = observation_types()) {
   layouts <- c("year", "year_age", "year_length", "keyed")
+  dimensions <- c(unique(quantity_dimensions), "observations")
   problems <- character(0)
   for (data_type in names(types)) {
     entry <- types[[data_type]]
@@ -171,12 +192,46 @@ check_observation_types <- function(types = observation_types()) {
         {.arg {read_arguments}}."
       ))
     }
+    expected <- entry[["expected"]]
+    quantities <- entry[["quantities"]]
+    if (!is.null(expected) && (!is.function(expected) ||
+      !identical(names(formals(expected)), c("data_set", "state")))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var expected} is not a function with the arguments
+        {.arg data_set} and {.arg state}."
+      ))
+    }
+    if (is.null(expected) != is.null(quantities)) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: only 1 of {.var expected} and {.var quantities} is
+        given."
+      ))
+    }
+    if (!is.null(quantities) && (!is.character(quantities) ||
+      !rlang::is_named(quantities) || !all(quantities %in% dimensions))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var quantities} is not a named vector with the
+        values {.or {.val {dimensions}}}."
+      ))
+    }
   }
   labels <- unlist(lapply(types, `[[`, "label"))
   repeated <- unique(labels[duplicated(labels)])
   if (length(repeated) > 0) {
     problems <- c(problems, cli::format_inline(
       "The label{?s} {.val {repeated}} {?is/are} used more than once."
+    ))
+  }
+  quantity_names <- unlist(lapply(types, function(entry) {
+    names(entry[["quantities"]])
+  }))
+  repeated <- unique(c(
+    quantity_names[duplicated(quantity_names)],
+    intersect(quantity_names, names(quantity_dimensions))
+  ))
+  if (length(repeated) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "The quantit{?y/ies} {.val {repeated}} {?is/are} made more than once."
     ))
   }
   if (length(problems) > 0) {
@@ -186,6 +241,63 @@ check_observation_types <- function(types = observation_types()) {
     ))
   }
   invisible(TRUE)
+}
+
+#' Add a data type's own expected values to the predictions of its data set
+#'
+#' A data type with an `expected` function makes its own expected values
+#' (see "Data types" above). Both cores, catch at age and the schedule core,
+#' call this for each data set after their fleet predictions. The function is
+#' given the data set (1 entry of the model data's `likelihoods`) and
+#' `state`, a list with the same names in both cores:
+#' - `years` and `ages`: the model years and ages. In the matrices below,
+#'   rows are years and columns are ages.
+#' - `fleet`: catch_numbers_at_age, catch_weight_at_age, index_numbers_at_age
+#'   and index_weight_at_age of the data set's fleet, in the model years.
+#' - `population`: numbers_at_age, biomass and spawning_biomass, with 1 more
+#'   year for the start of the year after the last model year.
+#' - `biology`: mortality_M, mortality_F and mortality_Z in the model years,
+#'   and proportion_mature_at_age and weight_at_age with 1 more year.
+#'
+#' The state is that of the data set's categories. A data set with no axis
+#' levels covers the whole population. On the schedule core, a data set by
+#' axis level, such as females, gets the state of its own categories
+#' (schedule_data_type_predictions()). Numbers and biomass are sums over its
+#' categories, and rates, proportions and weights are means weighted by
+#' numbers at age at the start of the year.
+#'
+#' The function runs on the RTMB tape, so it keeps AD values (no as.numeric()
+#' or branching on them).
+#'
+#' @param predictions The predictions of the data set: its fleet's, or on
+#'   the schedule core those of its categories.
+#' @param data_set 1 entry of the model data's likelihoods.
+#' @param model_data The `model_data` element of initialize_fims().
+#' @param population,biology The population quantities and the biology of
+#'   the data set's categories, with at least the names above.
+#' @return `predictions`, with the data type's quantities added by the names
+#'   in its `quantities`.
+#' @noRd
+data_type_predictions <- function(predictions, data_set, model_data,
+                                  population, biology) {
+  expected <- observation_types()[[data_set[["data_type"]]]][["expected"]]
+  if (is.null(expected)) {
+    return(predictions)
+  }
+  state <- list(
+    years = model_data[["start_year"]] + seq_len(model_data[["n_years"]]) - 1,
+    ages = model_data[["ages"]],
+    fleet = predictions[c(
+      "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
+      "index_weight_at_age"
+    )],
+    population = population[c("numbers_at_age", "biomass", "spawning_biomass")],
+    biology = biology[c(
+      "mortality_M", "mortality_F", "mortality_Z", "proportion_mature_at_age",
+      "weight_at_age"
+    )]
+  )
+  c(predictions, expected(data_set = data_set, state = state))
 }
 
 #' The data components: 1 per fleet, data type and set of axis levels

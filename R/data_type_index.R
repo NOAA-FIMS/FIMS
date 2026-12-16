@@ -28,5 +28,7 @@ index_data_type <- list(
   layout = "year",
   composition = FALSE,
   osa = TRUE,
-  read = read_index
+  read = read_index,
+  expected = NULL,
+  quantities = NULL
 )

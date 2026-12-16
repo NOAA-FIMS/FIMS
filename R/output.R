@@ -305,13 +305,15 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
     "growth_mean_WAA", "growth_mean_LAA", "growth_sd_LAA"
   )
   rows <- list()
+  dimensions_by_name <- c(quantity_dimensions, data_type_quantities())
   for (name in setdiff(names(report), skip)) {
-    dimension <- quantity_dimensions[name]
+    dimension <- dimensions_by_name[name]
     if (is.na(dimension)) {
       cli::cli_abort(c(
         "x" = "The reported quantity {.val {name}} has no dimensions.",
         "i" = "Every quantity in the get_estimates() table needs its
-        dimensions in {.var quantity_dimensions} (R/report.R). A quantity
+        dimensions in {.var quantity_dimensions} (R/report.R), or in the
+        {.var quantities} of its data type (R/observations.R). A quantity
         that is not in the table is listed in {.var skip} in
         derived_quantity_rows() (R/output.R).",
         "i" = "List the quantities that have dimensions with
@@ -332,7 +334,12 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
       group <- quantity_groups[i, ]
       dimensions <- value_dimensions(
         name, dimension, length(value), model_data, group[["fleet"]],
-        fleet_data = group_fleet_data(model_data, group)
+        fleet_data = group_fleet_data(model_data, group),
+        component = if (utils::hasName(group, "component")) {
+          group[["component"]]
+        } else {
+          NA
+        }
       )
       # Only the first group, the pooled values, has standard errors.
       index <- n_earlier_values + seq_along(value)
@@ -452,22 +459,27 @@ weight_at_age_rows <- function(input) {
 #'
 #' @param name The quantity's name, for the error message.
 #' @param dimension The quantity's dimension: "year", "year_age",
-#'   "year_length" or "conditional_age_at_length".
+#'   "year_length", "conditional_age_at_length" or "observations".
 #' @param n_values The number of values.
 #' @param model_data The `model_data` element of initialize_fims().
-#' @param fleet The fleet, for a quantity by length bin or conditional
-#'   age-at-length.
+#' @param fleet The fleet, for a quantity by length bin, conditional
+#'   age-at-length or observation.
 #' @param fleet_data The fleet data of a data component, whose conditional
 #'   age-at-length rows are its own, or NULL for the fleet's.
+#' @param component The name of a data component with axis levels on the
+#'   schedule core, whose observations are its own, or NA for the fleet's.
 #' @return A list with `year` (the calendar year), `age` and `length`, with 1
 #'   value per value of the quantity, or NA when it is not by age or by length
 #'   bin.
 #' @noRd
 value_dimensions <- function(name, dimension, n_values, model_data,
-                             fleet = NA, fleet_data = NULL) {
+                             fleet = NA, fleet_data = NULL, component = NA) {
   ages <- model_data[["ages"]]
   # The model data number years from 1, the first model year.
   first_year <- model_data[["start_year"]]
+  if (dimension == "observations") {
+    return(observation_dimensions(name, n_values, model_data, fleet, component))
+  }
   if (dimension == "conditional_age_at_length") {
     if (is.null(fleet_data)) {
       fleet_data <- model_data[["fleets"]][[fleet]]
@@ -506,6 +518,47 @@ value_dimensions <- function(name, dimension, n_values, model_data,
   )
 }
 
+#' Year, age and length bin of each value of a data type's own quantity by
+#' observation
+#'
+#' The quantity has 1 value per observation of the data set of its data type
+#' (`quantities` in its entry), so each value takes the year, age and length
+#' of its data row. A value with no row, such as a count of 0 in a keyed
+#' layout, has NA. The data set is the component's, or the fleet's data set
+#' with no axis levels.
+#'
+#' @inheritParams value_dimensions
+#' @noRd
+observation_dimensions <- function(name, n_values, model_data, fleet,
+                                   component) {
+  likelihoods <- model_data[["likelihoods"]]
+  components <- if (utils::hasName(model_data, "schedule")) {
+    model_data[["schedule"]][["components"]]
+  }
+  data_set <- if (!is.na(component)) {
+    likelihoods[[component]]
+  } else {
+    Filter(function(likelihood) {
+      is_fleet_level <- is.null(components) ||
+        components[[likelihood[["name"]]]][["is_fleet_level"]]
+      likelihood[["fleet"]] == fleet && is_fleet_level && name %in% names(
+        observation_types()[[likelihood[["data_type"]]]][["quantities"]]
+      )
+    }, likelihoods)[[1]]
+  }
+  rows <- data_set[["rows"]]
+  value_row <- match(seq_len(n_values), data_set[["positions"]])
+  column <- function(column_name) {
+    if (!utils::hasName(rows, column_name)) {
+      return(NA)
+    }
+    rows[[column_name]][value_row]
+  }
+  list(
+    year = column("timing"), age = column("age"), length = column("length")
+  )
+}
+
 # The derived-quantity rows that hold each data set's values: the
 # natural-scale expected values, not the quantity the likelihood uses.
 estimate_row_for_link <- c(
@@ -530,11 +583,17 @@ observation_report_group <- function(model_data, component_name) {
 
 #' The label of the get_estimates() rows that hold a data set's values
 #'
+#' A data type's own quantity on the log scale, `log_<name>`, has its data on
+#' the rows of `<name>` when the type also makes it, as the index does.
+#'
 #' @param link The name of the quantity the data set is compared with.
 #' @noRd
 estimate_row_label <- function(link) {
+  natural_scale <- sub("^log_", "", link)
   if (link %in% names(estimate_row_for_link)) {
     estimate_row_for_link[[link]]
+  } else if (natural_scale %in% names(data_type_quantities())) {
+    natural_scale
   } else {
     link
   }

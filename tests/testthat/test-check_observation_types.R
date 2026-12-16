@@ -9,7 +9,7 @@
 
 # check_observation_types ----
 ## Setup ----
-# survey_biomass_data_type, a data type that is not in FIMS, is in
+# survey_biomass_data_type, a data type with its own expected values, is in
 # helper-data-types.R.
 #' The data types in FIMS with survey biomass, whose entry has the fields in
 #' `...` replaced
@@ -23,7 +23,7 @@ with_entry <- function(...) {
 test_that("`check_observation_types()` works with correct inputs", {
   #' @description Test that the entries of every data type in FIMS pass the check.
   expect_true(FIMS:::check_observation_types())
-  #' @description Test that a new data type passes the check.
+  #' @description Test that a new data type with its own expected values passes the check.
   expect_true(FIMS:::check_observation_types(with_entry()))
   #' @description Test that index and catch are the data types with 1 value per year.
   expect_equal(
@@ -79,9 +79,30 @@ test_that("`check_observation_types()` returns correct error messages", {
     ),
     regexp = "`read` is not a function with the arguments"
   )
+  #' @description Test that check_observation_types() errors for an expected-value function with no quantities.
+  no_quantities <- with_entry()
+  no_quantities[["survey_biomass"]][["quantities"]] <- NULL
+  expect_error(
+    object = FIMS:::check_observation_types(no_quantities),
+    regexp = "only 1 of `expected` and `quantities` is\\s+given"
+  )
+  #' @description Test that check_observation_types() errors for a quantity with a dimension the report does not know.
+  expect_error(
+    object = FIMS:::check_observation_types(
+      with_entry(quantities = c(log_survey_biomass_expected = "pair"))
+    ),
+    regexp = "`quantities` is not a named vector with the\\s+values"
+  )
   #' @description Test that check_observation_types() errors for a label another data type uses.
   expect_error(
     object = FIMS:::check_observation_types(with_entry(label = "index")),
     regexp = "\"index\" is used more than once"
+  )
+  #' @description Test that check_observation_types() errors for a quantity the model already makes.
+  expect_error(
+    object = FIMS:::check_observation_types(
+      with_entry(quantities = c(index_expected = "year"))
+    ),
+    regexp = "\"index_expected\" is made more than once"
   )
 })
