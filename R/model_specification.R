@@ -16,7 +16,7 @@
     if (!is.list(spec)) .fims_spec_error("$", "expected a named model object")
     version <- spec$schema_version
     if (!is.character(version) || length(version) != 1L || is.na(version) ||
-      !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0")) {
+      !version %in% c("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0")) {
       .fims_spec_error("$.schema_version", "unsupported specification version")
     }
     minor <- substr(version, 1, 3)
@@ -167,7 +167,7 @@
   for (path in names(refs)) check(refs[[path]] %in% names(s$parameters), path, "unknown parameter ID")
   check(setequal(unlist(refs), names(s$parameters)), "$.parameters", "contains unused parameter IDs")
   check(s$initialization$recruitment == s$recruitment$R0, "$.initialization.recruitment", "must reference the same R0 as recruitment")
-  estimated_sd <- s$schema_version %in% c("0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0") && s$parameters[[process$sd]]$role == "estimated"
+  estimated_sd <- s$schema_version %in% c("0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0") && s$parameters[[process$sd]]$role == "estimated"
   fixed <- c(s$biology$natural_mortality, s$recruitment$steepness)
   if (!estimated_sd) fixed <- c(fixed, process$sd)
   free <- c(s$recruitment$R0, s$observations$index$catchability)
@@ -185,7 +185,7 @@
   if (length_biology) {
     for (path in names(biology_refs)) {
       p <- s$parameters[[biology_refs[[path]]]]
-      allowed_growth <- if (s$schema_version == "0.6.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv", "$.biology.length_weight.alpha", "$.biology.length_weight.beta") else if (s$schema_version == "0.5.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv") else if (s$schema_version == "0.4.0") c("$.biology.growth.linf", "$.biology.growth.k") else character()
+      allowed_growth <- if (s$schema_version == "0.7.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv", "$.biology.length_weight.alpha", "$.biology.length_weight.beta", "$.biology.maturity.l50", "$.biology.maturity.slope") else if (s$schema_version == "0.6.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv", "$.biology.length_weight.alpha", "$.biology.length_weight.beta") else if (s$schema_version == "0.5.0") c("$.biology.growth.linf", "$.biology.growth.k", "$.biology.growth.cv") else if (s$schema_version == "0.4.0") c("$.biology.growth.linf", "$.biology.growth.k") else character()
       growth_unknown <- path %in% allowed_growth && p$role == "estimated"
       if (!growth_unknown) check(p$role == "fixed", path, "biological coefficients must be fixed in this version")
       if (path != "$.biology.growth.t0") check((if (growth_unknown) p$initial else p$value) > 0, path, "must reference a positive coefficient")
@@ -250,12 +250,37 @@
       )
     }
   }
+  if (!is.null(s$observations$maturity)) {
+    samples <- s$observations$maturity$samples
+    for (i in seq_along(samples)) {
+      sample <- samples[[i]]
+      path <- sprintf("$.observations.maturity.samples[%d]", i)
+      check(sample$year %in% years, paste0(path, ".year"), "not on the year axis")
+      check(sample$mature <= sample$examined, paste0(path, ".mature"), "cannot exceed examined count")
+      check(!sample$sample_id %in% ids, paste0(path, ".sample_id"), "duplicate sample ID")
+      ids <- c(ids, sample$sample_id)
+    }
+    estimated_maturity <- vapply(s$parameters[c(s$biology$maturity$l50, s$biology$maturity$slope)], function(p) p$role == "estimated", logical(1))
+    if (all(estimated_maturity)) {
+      check(
+        length(unique(vapply(samples, function(x) x$length, numeric(1)))) >= 2,
+        "$.observations.maturity.samples", "estimating L50 and slope requires at least two distinct lengths; this is not sufficient proof of identification"
+      )
+    }
+    if (any(estimated_maturity)) {
+      check(
+        sum(vapply(samples, function(x) x$mature, numeric(1))) > 0 &&
+          sum(vapply(samples, function(x) x$examined - x$mature, numeric(1))) > 0,
+        "$.observations.maturity.samples", "estimated maturity requires both mature and immature fish; this is not sufficient to exclude separation"
+      )
+    }
+  }
   invisible(TRUE)
 }
 
 #' Validate and normalize an experimental model specification
 #'
-#' Supports annual age-structured v0.1.0 through v0.6.0 contracts. These functions do
+#' Supports annual age-structured v0.1.0 through v0.7.0 contracts. These functions do
 #' not compile a scientific graph or fit a model. No implicit defaults are added.
 #' @param spec A nested R list following the model specification schema.
 #' @param schema Optional schema path; NULL resolves the declared installed version.
@@ -277,6 +302,10 @@ normalize_model_specification <- function(spec, schema = NULL) {
   if (!is.null(result$observations$length_weight)) {
     samples <- result$observations$length_weight$samples
     result$observations$length_weight$samples <- samples[order(vapply(samples, function(x) x$sample_id, character(1)))]
+  }
+  if (!is.null(result$observations$maturity)) {
+    samples <- result$observations$maturity$samples
+    result$observations$maturity$samples <- samples[order(vapply(samples, function(x) x$sample_id, character(1)))]
   }
   result
 }

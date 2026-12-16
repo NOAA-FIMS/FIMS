@@ -68,3 +68,9 @@ not the stock length bins. Weight coefficient uncertainty and cross-covariance
 are propagated through the existing derived quantities. See the
 [length-weight contract](equations/reference-length-weight-v0.6.md) for units,
 reference-length equivalence, sampling and fixed-coefficient scope.
+
+V0.7 adds logistic maturity estimation with normalized conditional binomial
+factors and explicit error-free classification. Native counts are handled with
+a robust logit likelihood, including zero/all-mature rows. Maturity products are
+recomputed on tape and their uncertainty enters B0/spawning/recruitment outputs.
+See the [maturity contract](equations/reference-maturity-v0.7.md).

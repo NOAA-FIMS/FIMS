@@ -20,6 +20,6 @@ validate_model_specification(spec, schema = NULL)
   numeric axis vectors and parameter references preserved without duplication.
 }
 \description{
-Supports annual age-structured v0.1.0 through v0.6.0 contracts. These functions do
+Supports annual age-structured v0.1.0 through v0.7.0 contracts. These functions do
 not compile a scientific graph or fit a model. No implicit defaults are added.
 }

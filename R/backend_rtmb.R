@@ -15,8 +15,8 @@
   probability <- RTMB::AD(matrix(0, na, nl))
   reference_length <- if (is.null(b$length_weight$reference_length)) 1 else b$length_weight$reference_length
   weight <- value(b$length_weight$alpha) * (centers / reference_length)^value(b$length_weight$beta)
-  maturity <- 1 / (1 + exp(-value(b$maturity$slope) * (centers - value(b$maturity$l50))))
-  mean_weight <- mature <- reproductive <- mean * 0
+  maturity <- RTMB::plogis(value(b$maturity$slope) * (centers - value(b$maturity$l50)))
+  mean_weight <- mature <- reproductive <- RTMB::AD(numeric(na))
   for (i in seq_len(na)) {
     previous <- 0
     for (j in seq_len(nl)) {
@@ -91,7 +91,12 @@
     for (j in seq_along(factors)) {
       factor <- factors[[j]]
       i <- factor_year[j]
-      if (factor$distribution == "multinomial") {
+      if (factor$distribution == "binomial") {
+        b <- s$biology$maturity
+        coefficient <- function(id) if (id %in% ids) natural_parameters[match(id, ids)] else s$parameters[[id]]$value
+        eta <- coefficient(b$slope) * (factor$length - coefficient(b$l50))
+        factor_nll[j] <- -RTMB::dbinom_robust(factor$observed, factor$examined, eta, log = TRUE)
+      } else if (factor$distribution == "multinomial") {
         positive <- which(factor$counts > 0)
         age <- match(factor$age, ages)
         factor_nll[j] <- sum(lgamma(factor$counts + 1)) - lgamma(sum(factor$counts) + 1) - sum(factor$counts[positive] * log(biology$probability_length[age, positive]))

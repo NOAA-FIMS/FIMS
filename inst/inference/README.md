@@ -115,3 +115,9 @@ lognormal likelihood with known log SD. The adapter recomputes weight products
 on tape and propagates their covariance into catch/spawning/index output. The
 comparison command is `--length-weight`. t0/maturity remain fixed; the weight
 sample lengths are exact covariates, not additional growth compositions.
+
+The v0.7 `reference-maturity.json` and matching request estimate L50/slope as
+well as the previous eight coordinates. Exact-length maturity counts use a
+normalized robust binomial likelihood. The same full covariance path now
+propagates maturity uncertainty into reproductive output and recruitment. The
+comparison command accepts `--maturity`; t0, M and steepness remain fixed.

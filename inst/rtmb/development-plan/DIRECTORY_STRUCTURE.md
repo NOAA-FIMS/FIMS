@@ -157,3 +157,8 @@ parameters through the same specification/graph/target pipeline. It verifies
 reference-parameterization equivalence, eight-coordinate gradients, multiple
 starts and full covariance against C++. Maturity/t0 and richer errors/designs
 remain open; no requirement is marked closed by one reference assessment.
+
+V0.7 adds conditional binomial maturity data and estimable L50/slope through
+the same graph/target pipeline. It checks extreme-logit count densities, local
+identification, ten-coordinate gradients and full covariance against C++. t0,
+classification errors, other maturity forms and calibration remain open.

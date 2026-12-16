@@ -59,3 +59,8 @@ V0.6 weight factors record exact measured length, weight, log SD, arithmetic mea
 continuous weight measure and source paths. The power node declares the reference
 length explicitly, with mean-weight units kg/fish. No likelihood for sampled
 length frequency is added by these conditional weight factors.
+
+V0.7 maturity factors record exact length, mature/examined counts, classification
+assumptions, counting measure and source paths. The existing maturity roles may
+be free; initial products remain labeled and cannot replace fitted products.
+No additional integration coordinate or likelihood Jacobian is introduced.

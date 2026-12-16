@@ -1,6 +1,7 @@
 # Initial reference RTMB / C++ comparison
 
-The latest [length-weight report](estimable-length-weight.md) records 462 matched
+The latest [maturity report](estimable-maturity.md) records 542 matched checks
+across seven cases. The earlier [length-weight report](estimable-length-weight.md) records 462 matched
 checks across six cases, with a validation-workspace note for the concurrent
 pinned-example edit. The earlier [length-CV report](estimated-length-cv.md) adds the six-parameter
 case with 80 matched checks. The earlier [estimable growth report](estimable-growth.md) records 302 matched

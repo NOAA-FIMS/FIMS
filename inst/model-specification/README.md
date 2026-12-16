@@ -9,7 +9,7 @@ it must not expose RTMB objects, DLL IDs or flattened backend parameter offsets.
 
 The experimental R interface in `R/model_specification.R` now provides
 `read_model_specification()`, `validate_model_specification()` and
-`normalize_model_specification()`. It implements the versioned v0.1.0 through v0.6.0 contracts and
+`normalize_model_specification()`. It implements the versioned v0.1.0 through v0.7.0 contracts and
 cross-field scientific checks, without requiring RTMB or adding dependencies.
 Canonical scientific graph generation and fitting remain separate, future steps.
 

@@ -1,3 +1,8 @@
+.fims_binomial_logit_nll <- function(mature, examined, eta) {
+  softplus <- function(x) pmax(x, 0) + log1p(exp(-abs(x)))
+  -lchoose(examined, mature) + mature * softplus(-eta) + (examined - mature) * softplus(eta)
+}
+
 # Registered scientific equations for the first closed model variant. Strings
 # describe mathematics, not executable R expressions or backend callbacks.
 .fims_scientific_equations <- function() {
@@ -100,6 +105,17 @@
       )
     }
   }
+  if (!is.null(s$observations$maturity)) {
+    for (i in seq_along(s$observations$maturity$samples)) {
+      sample <- s$observations$maturity$samples[[i]]
+      factors[[length(factors) + 1L]] <- list(
+        id = sample$sample_id, kind = "observation", distribution = "binomial", distribution_version = "0.7.0",
+        year = sample$year, length = sample$length, observed = sample$mature, examined = sample$examined, prediction = "biology.maturity.logistic",
+        measure = "counting measure on mature count conditional on examined count and exact length", constants = "included",
+        source_path = sprintf("$.observations.maturity.samples[%d]", i)
+      )
+    }
+  }
   process <- s$recruitment$process
   for (i in seq_along(process$entry_years)) {
     year <- process$entry_years[i]
@@ -127,7 +143,7 @@
       list("biology.maturity.logistic", "fraction", "length", "m[l]=logistic(slope*(length[l]-l50))"),
       list("biology.integrate.products", "kg/fish", "age", "Wbar[a]=sum(P[a,l]*W[l]); reproductive[a]=sum(P[a,l]*W[l]*m[l])")
     )
-    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version %in% c("0.4.0", "0.5.0", "0.6.0")) "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
+    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version %in% c("0.4.0", "0.5.0", "0.6.0", "0.7.0")) "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
     if (!is.null(s$biology$length_weight$reference_length)) {
       biological_nodes[[3]]$expression <- "W[l]=weight_ref*(length[l]/reference_length)^beta"
       biological_nodes[[3]]$version <- "0.6.0"
@@ -207,7 +223,7 @@
 
 #' Compile an experimental scientific model graph
 #'
-#' The v0.1.0 through v0.6.0 graphs contain data only: normalized scientific inputs, registered
+#' The v0.1.0 through v0.7.0 graphs contain data only: normalized scientific inputs, registered
 #' equation versions, explicit year-lag edges, parameter identities/units/source
 #' paths, and one factor per observed sample or latent coordinate. It retains
 #' the normalized model to avoid duplicating biological arrays. It has no backend
@@ -294,7 +310,11 @@ evaluate_scientific_model <- function(graph, parameters, deviations, schema = NU
   if (!all(is.finite(c(N, B0, B, C, I))) || B0 <= 0 || any(B <= 0)) stop("evaluation: nonfinite or degenerate state trajectory", call. = FALSE)
   factors <- lapply(graph$factors, function(factor) {
     year <- as.character(factor$year)
-    if (factor$distribution == "multinomial") {
+    if (factor$distribution == "binomial") {
+      b <- s$biology$maturity
+      eta <- values[[b$slope]] * (factor$length - values[[b$l50]])
+      nll <- .fims_binomial_logit_nll(factor$observed, factor$examined, eta)
+    } else if (factor$distribution == "multinomial") {
       probability <- biology$probability_length[match(factor$age, ages), ]
       nll <- -stats::dmultinom(factor$counts, prob = probability, log = TRUE)
     } else if (identical(factor$prediction, "biology.weight.power")) {
@@ -374,7 +394,9 @@ scientific_model_report <- function(graph, schema = NULL) {
     })),
     "Temporal edges:", vapply(graph$temporal_edges, function(e) paste(e$from, "->", e$to, "year lag", e$year_lag), character(1)),
     "Probability factors:", vapply(graph$factors, function(f) {
-      details <- if (f$distribution == "multinomial") {
+      details <- if (f$distribution == "binomial") {
+        paste("length cm", f$length, "mature", f$observed, "examined", f$examined)
+      } else if (f$distribution == "multinomial") {
         paste("age", f$age, "N", sum(f$counts), "counts", paste(f$counts, collapse = ","))
       } else if (f$kind == "observation") {
         paste(
@@ -393,7 +415,8 @@ scientific_model_report <- function(graph, schema = NULL) {
     "Observation lognormal predictions are arithmetic means; native process mean is zero.",
     "Recruitment bias adjustment: exp(u - sigma^2/2); no first-year deviation.",
     "Priors: none. Initialization: unfished equilibrium. No spawning-biomass offset.",
-    "See scientific-model/equations/reference-catch-at-age-v0.1.md for complete mathematical assumptions.",
+    if (!is.null(graph$model$observations$maturity)) paste("Maturity sampling:", graph$model$observations$maturity$sampling, "classification:", graph$model$observations$maturity$classification) else character(),
+    paste("Scientific contract:", graph$model$provenance$scientific_contract),
     graph$target_boundary
   )
 }

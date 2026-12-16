@@ -76,3 +76,11 @@ exponent. Both can be estimated. Earlier versions preserve their numeric-cm
 coefficient convention. Positive exact lengths/weights, log SD, unique sample
 IDs and at least two distinct lengths (when both coefficients are free) are
 validated. t0 and maturity remain fixed.
+
+## Version 0.7.0 maturity estimation
+
+`model-spec-v0.7.schema.json` permits estimated positive L50 and logistic slope
+and requires an error-free conditional binomial maturity stream. Samples declare
+exact lengths, mature/examined counts and independent unselected sampling. Count
+limits, identities, years and necessary design coverage are checked. t0, M and
+steepness remain fixed; earlier versions retain fixed maturity coefficients.

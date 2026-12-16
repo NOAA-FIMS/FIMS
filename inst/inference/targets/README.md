@@ -48,3 +48,8 @@ V0.6 resolves up to eight free positive coordinates, adding the reference-weight
 and exponent roles. Conditional weight factors add no latent coordinates or
 optimization Jacobian. Model/request versions must match, and the fixed reference
 length is part of the scientific model rather than a backend tuning setting.
+
+V0.7 resolves up to ten free positive coordinates, adding logistic maturity
+L50 and direct slope. Model/request versions must match. Conditional binomial
+factors add neither latent coordinates nor priors; counting-measure constants
+are retained. The same native recruitment Laplace target is fitted.

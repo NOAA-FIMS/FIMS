@@ -24,11 +24,12 @@ Type objective_function<Type>::operator()() {
   DATA_INTEGER(r0_slot);
   DATA_INTEGER(q_slot);
   DATA_INTEGER(sigma_slot);
-  DATA_IVECTOR(factor_kind); // 0 catch, 1 index, 2 recruitment process
+  DATA_IVECTOR(factor_kind); // 0 catch, 1 index, 2 process, 3 length counts, 4 weight, 5 maturity
   DATA_IVECTOR(factor_year); // zero-based observation/entry-year coordinate
   DATA_VECTOR(observed);
   DATA_VECTOR(sd_log);
   DATA_VECTOR(factor_length);
+  DATA_VECTOR(factor_trials);
   DATA_IVECTOR(factor_age);
   DATA_MATRIX(length_counts);
   PARAMETER_VECTOR(alpha);
@@ -103,7 +104,10 @@ Type objective_function<Type>::operator()() {
   Type nll = 0;
   for (int j = 0; j < factor_kind.size(); ++j) {
     int year = factor_year(j);
-    if (factor_kind(j) == 4) {
+    if (factor_kind(j) == 5) {
+      Type eta = coefficients(7)*(factor_length(j)-coefficients(6));
+      factor_nll(j) = -dbinom_robust(observed(j),factor_trials(j),eta,true);
+    } else if (factor_kind(j) == 4) {
       Type mu = coefficients(4)*pow(factor_length(j)/weight_reference_length,coefficients(5));
       Type meanlog = log(mu)-sd_log(j)*sd_log(j)/Type(2);
       factor_nll(j) = -dnorm(log(observed(j)),meanlog,sd_log(j),true)+log(observed(j));

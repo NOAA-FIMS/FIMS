@@ -19,7 +19,7 @@ A data-only `fims_inference_target` list containing the scientific
   graph, validated request, coordinate maps, starting values and manifest.
 }
 \description{
-Supports closed scientific graphs v0.1.0 through v0.6.0 with log-transformed positive
+Supports closed scientific graphs v0.1.0 through v0.7.0 with log-transformed positive
 parameters and native IID recruitment deviations integrated by Laplace.
 Fixing and sharing are resolved before assigning independent working slots.
 No optimization-coordinate Jacobian is added to this likelihood target.

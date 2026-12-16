@@ -34,3 +34,8 @@ biological products are introduced. The counts/observations match v0.4 exactly.
 `--length-weight` adds exact-length conditional individual weight observations
 and the reference-length power parameterization. C++ receives the reference
 length and raw sample lengths/weights and independently evaluates their densities.
+
+`--maturity` adds mature/examined counts at exact lengths and two free maturity
+coefficients. C++ independently constructs logits from the scientific slots and
+evaluates normalized binomial factors; biological products and full covariance
+are compared with the R/RTMB implementation.

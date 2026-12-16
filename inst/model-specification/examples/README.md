@@ -48,3 +48,8 @@ assessment/length-count realization and adds 41 independent weight measurements
 at exact lengths 10–90 cm. The weight relation is parameterized by mean weight
 at 50 cm plus its exponent. The paired request is
 `reference-length-weight-marginal-likelihood.json`, with eight free parameters.
+
+`reference-maturity.json` is the v0.7 ten-parameter case. It adds 11 independent
+maturity-count samples (60 fish at each exact length 15–65 cm) to the unchanged
+v0.6 realization. Its request is `reference-maturity-marginal-likelihood.json`.
+L50/slope uncertainty now enters the spawning/recruitment covariance.

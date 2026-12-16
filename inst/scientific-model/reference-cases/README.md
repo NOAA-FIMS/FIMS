@@ -48,3 +48,8 @@ reference and adds 41 new weight observations/densities using seed 20261217.
 Generating mean weight at 50 cm is 1.25 kg/fish and exponent is 3. The same
 physical curve and assessment realization are retained. Default mode verifies
 these new assets; `--write` regenerates only v0.6 assets.
+
+`reference-maturity-v0.7.json` and `build-reference-maturity.py` reuse the v0.6
+realization and add 11 independent binomial groups, seed 20261218. The double
+reference retains combinatorial constants and uses stable logit formulas. Default
+execution verifies only these new assets; `--write` regenerates v0.7 assets.
