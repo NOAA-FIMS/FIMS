@@ -237,7 +237,7 @@ parameters_4_model <- default_parameters |>
   )
 ```
 
-The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form, used here, estimates `log_init_naa`, 1 value per age. In the default `"Equilibrium"` form, each age below the plus group is its unfished number times exp of its cohort's `log_devs` value, so `log_devs` start up to 10 years before the first year (see `?setup_default_InitialNumbers`).
+The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form, used here, estimates `log_init_naa`, 1 value per age. The default form is described in [Initial numbers](#initial-numbers) below.
 
 If you are unsure of starting values for the Free `log_init_naa`, our internal helper calculates them from natural mortality and unfished recruitment.
 ```{r initial-numbers-at-age}
@@ -323,6 +323,23 @@ parameters_ricker <- parameters_4_model |>
   )
 parameters_ricker |>
   dplyr::filter(label %in% c("log_rzero", "logit_steep", "steep_max"))
+```
+
+### Initial numbers
+
+`"Equilibrium"`, the default form of the InitialNumbers module, starts each age at its unfished number, from R0 and the first year's M, times exp of the `log_devs` value of its cohort. The plus group has no deviation, so `log_devs` start `n_ages - 2` years before the first year (see `?setup_default_InitialNumbers`). To start the oldest ages at their unfished numbers, remove their cohorts' deviations, starting with the earliest year:
+
+```{r initial-numbers-equilibrium}
+parameters_equilibrium <- setup_default_parameters(data = data_4_model)
+parameters_equilibrium |>
+  dplyr::filter(module_name == "InitialNumbers")
+# The 3 earliest cohorts are ages 9 to 11 in the first year
+oldest_cohorts <- parameters_equilibrium |>
+  dplyr::filter(label == "log_devs") |>
+  dplyr::slice_min(timing, n = 3) |>
+  dplyr::pull(timing)
+parameters_equilibrium_old_unfished <- parameters_equilibrium |>
+  dplyr::filter(!(label == "log_devs" & timing %in% oldest_cohorts))
 ```
 
 ## Fit
