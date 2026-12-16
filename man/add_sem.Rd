@@ -4,12 +4,20 @@
 \alias{add_sem}
 \title{Add paths to the structural equation model}
 \usage{
-add_sem(parameters, model)
+add_sem(parameters, model, constant_variance = NULL)
 }
 \arguments{
 \item{parameters}{The parameter tibble.}
 
 \item{model}{The paths, as text with 1 path per line.}
+
+\item{constant_variance}{What the SD of each node, its \code{log_sd} row,
+holds constant, as in dsem: "conditional" (the default), its SD given
+its parents; "marginal", its SD over all the paths, by rescaling the
+rows of \eqn{I - P}; or "diagonal", its SD over all the paths, by
+rescaling the diagonal of \eqn{G}. With covariances, "marginal" and
+"diagonal" differ, as in dsem. \code{NULL} keeps the SEM's setting. 1
+setting applies to the whole SEM.}
 }
 \value{
 The parameter tibble with the path rows added and the processes
@@ -49,8 +57,9 @@ no fleet or transition, can take a prior only when no other node with
 its label has an AR1 path. It then needs only \code{module_name = "SEM"}.
 
 Paths are written as in the dsem package, 1 per line:
-\verb{from -> to, lag, name}. Unlike dsem, a path has only \verb{->}. There are no
-\verb{<->} lines, as a node's SD is its \code{log_sd} row.
+\verb{from -> to, lag, name} for an effect, or \verb{first <-> second, 0, name}
+for a covariance. A node's own SD is its \code{log_sd} row, so a node has no
+\verb{<->} line to itself.
 \itemize{
 \item \code{from} and \code{to} are nodes. A covariate is its name, such as \code{SST}. A
 process by year is its label, such as \code{log_devs} for recruitment
@@ -61,6 +70,12 @@ t - k affects \code{to} in year t. So
 \verb{SST -> log_devs, 1, SST_to_recruitment} is the effect of SST in year
 t - 1 on the recruitment deviation in year t. Year t is the deviation's
 year in \code{\link[=get_estimates]{get_estimates()}}, the year the recruits enter the model.
+\item \verb{<->} is a covariance between the innovations of 2 nodes in the same
+year, so its lag is 0. As in dsem, the innovations are \eqn{G^T u},
+with \eqn{u} standard normal, the SD of each node on the diagonal of
+\eqn{G}, and the coefficient of \verb{first <-> second} in the row of
+\code{second} and the column of \code{first}. A fixed covariance with no name is
+labeled \verb{<first>_with_<second>}.
 \item \code{name} is the path coefficient's label in the parameter tibble. It
 starts with a letter and has only letters, numbers and \verb{_}. The
 coefficient starts at 0 and is estimated. A 4th field is its starting
@@ -111,13 +126,16 @@ before. So it has the SD \eqn{\sigma / \sqrt{1 - \rho^2}} given its
 other parents, the stationary SD of an AR1 process. dsem gives it
 \eqn{\sigma}. rho rounds to 1 when \code{logit_rho} is above about 36.7,
 and to -1 when it is below about -38.1. There the SD is infinite and
-the density is not finite, as for an AR1 process.
+the density is not finite, as for an AR1 process. With
+\code{constant_variance} "marginal" or "diagonal", the first year has the
+node's SD, as in dsem.
 \item A path from a random walk passes on its value minus its first year's
 value. A path into a random walk acts on its step, its value minus its
 value the year before, and has no effect in its first year. A path has
 no effect in year t when \code{from} has no value in year t - k, such as
 before its first year.
-\item Each combination of \code{from}, \code{to} and \code{lag} is given once. Each path
+\item Each combination of \code{from}, \code{to} and \code{lag} is given once, and each
+pair of nodes has at most 1 \verb{<->} line, in either order. Each path
 name is used once, except that an AR1 path is named by its node's
 label. So the AR1 paths of \code{log_q[survey1]} and \code{log_q[fleet1]} are
 both \code{log_q_logit_rho}, 2 parameters told apart by their fleets.

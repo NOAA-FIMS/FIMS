@@ -8,7 +8,8 @@
 # (`standardize` rows) and the SD of a measurement (an `observation_log_sd`
 # row). read_covariates() reads the data when the model is built. It
 # standardizes them, fixes the values of the years with data (fixed()) or
-# compares them with the data (gaussian_fixed_sd()), writes the center and
+# compares them with the data (gaussian() and gaussian_fixed_sd()), writes
+# the center and
 # scale of the standardization as constant rows, and removes the settings,
 # which are not parameters.
 
@@ -34,8 +35,8 @@
 #'    be a label or fleet already in the parameter tibble, a partition axis,
 #'    or a name FIMS reserves, such as `year` or `scale`. It also cannot be
 #'    another covariate's name followed by `_expected_mean`, `_log_sd`,
-#'    `_center` or `_scale`, so `SST` and `SST_log_sd` cannot both be
-#'    covariates.
+#'    `_observation_log_sd`, `_center` or `_scale`, so `SST` and
+#'    `SST_log_sd` cannot both be covariates.
 #' 2. The right side is 1 random term by year, the covariate's own
 #'    variation: `(1 | year)` for independent (iid) values around a mean,
 #'    `ar1(1 | year)` for an AR1 process around a mean, or `rw(1 | year)` for
@@ -73,15 +74,23 @@
 #'
 #' @param parameters The parameter tibble.
 #' @param formula `name ~ random term`, such as `SST ~ ar1(1 | year)`.
-#' @param family How the data relate to the values, written as 1 of 2
+#' @param family How the data relate to the values, written as 1 of 3
 #'   calls, as in dsem:
 #'   - `fixed()`: the data are the exact values. Each year with data is a
 #'     constant, and only the missing years are estimated.
-#'   - `gaussian_fixed_sd(sd = )`: each value is measured with normal error
-#'     of a known SD, in the units of the data. The SD is 1 number > 0, or a
-#'     variable that holds it. Every year is estimated, and the years with
-#'     data add a normal likelihood, labeled `<name>_covariate` in the
-#'     likelihood components.
+#'   - `gaussian()`: each value is measured with normal error of an
+#'     estimated SD. Every year is estimated, and the years with data add a
+#'     normal likelihood, labeled `<name>_covariate` in the likelihood
+#'     components. The log of the SD, on the scale of the standardized data,
+#'     is the `observation_log_sd` row with the covariate's name in
+#'     `target_label`. It starts at 0 and is reported as
+#'     `<name>_observation_log_sd` by [get_estimates()].
+#'   - `gaussian_fixed_sd(sd = )`: as `gaussian()`, but the SD is known, in
+#'     the units of the data. The SD is 1 number > 0, or a variable that
+#'     holds it.
+#'
+#'   In every family, a year with no data is a random effect estimated by
+#'   the SEM.
 #'
 #'   The family is read as written, so it cannot be a variable that holds
 #'   the call. `gaussian_fixed_sd()` takes dsem's arguments in dsem's order,
@@ -143,7 +152,8 @@ utils::globalVariables("fixed")
 #'   quosure: its call, not evaluated, and the environment it was written
 #'   in, where the `sd` of gaussian_fixed_sd() is evaluated.
 #' @param name The covariate's name.
-#' @return A list with the `family`, "Fixed" or "GaussianFixedSD", and the
+#' @return A list with the `family`, "Fixed", "Gaussian" or
+#'   "GaussianFixedSD", and the
 #'   `sd` of gaussian_fixed_sd().
 #' @noRd
 covariate_family <- function(family_quosure, name) {
@@ -153,13 +163,15 @@ covariate_family <- function(family_quosure, name) {
   # carries over unchanged.
   family_functions <- list(
     fixed = function() NULL,
+    gaussian = function(link) NULL,
     gaussian_fixed_sd = function(link, sd) NULL
   )
   if (!isTRUE(family_name %in% names(family_functions))) {
     cli::cli_abort(c(
       "x" = "The family of {.val {name}} is {.code {deparse(family_call)}}.",
-      "i" = "Write 1 of the 2 families in the call to {.fn add_covariate}:
-      {.code family = fixed()} or
+      "i" = "Write 1 of the 3 families in the call to {.fn add_covariate}:
+      {.code family = fixed()}, {.code family = gaussian()}, with an
+      estimated measurement SD, or
       {.code family = gaussian_fixed_sd(sd = 0.02)}, with the SD of a
       measurement in the units of the data."
     ))
@@ -172,6 +184,10 @@ covariate_family <- function(family_quosure, name) {
   )[-1]
   if (family_name == "fixed") {
     return(list(family = "Fixed"))
+  }
+  if (family_name == "gaussian") {
+    check_covariate_link(family_arguments[["link"]], name)
+    return(list(family = "Gaussian"))
   }
   if (!"sd" %in% names(family_arguments)) {
     # As in dsem, the first argument is the link, so gaussian_fixed_sd(0.02)
@@ -186,15 +202,7 @@ covariate_family <- function(family_quosure, name) {
   }
   # As in dsem, a link that is not text is read by the name it is written
   # with, so identity and "identity" are the same link.
-  link <- family_arguments[["link"]]
-  link_name <- if (is.character(link)) link else deparse(link)
-  if (!is.null(link) && !identical(link_name, "identity")) {
-    cli::cli_abort(c(
-      "x" = "The family of {.val {name}} has the link {.val {link_name}}.",
-      "i" = "FIMS has only the identity link, the default. Leave {.arg link}
-      out, as in {.code gaussian_fixed_sd(sd = 0.02)}."
-    ))
-  }
+  check_covariate_link(family_arguments[["link"]], name)
   # The sd may name a variable from where the call was written.
   sd <- eval(family_arguments[["sd"]], rlang::quo_get_env(family_quosure))
   # The SD is written as its log, which is finite only above 0.
@@ -207,6 +215,26 @@ covariate_family <- function(family_quosure, name) {
     ))
   }
   list(family = "GaussianFixedSD", sd = sd)
+}
+
+#' Stop for a covariate family's link that is not identity
+#'
+#' As in dsem, a link that is not text is read by the name it is written
+#' with, so identity and "identity" are the same link.
+#'
+#' @param link The unevaluated link argument, or NULL.
+#' @param name The covariate's name.
+#' @noRd
+check_covariate_link <- function(link, name) {
+  link_name <- if (is.character(link)) link else deparse(link)
+  if (!is.null(link) && !identical(link_name, "identity")) {
+    cli::cli_abort(c(
+      "x" = "The family of {.val {name}} has the link {.val {link_name}}.",
+      "i" = "FIMS has only the identity link, the default. Leave {.arg link}
+      out, as in {.code gaussian()} or {.code gaussian_fixed_sd(sd = 0.02)}."
+    ))
+  }
+  invisible(TRUE)
 }
 
 #' Check a covariate request
@@ -298,7 +326,9 @@ check_covariate_name <- function(parameters, name, structure) {
   # A covariate's own rows have flat names such as SST_log_sd, which another
   # covariate's values cannot share.
   own_names <- function(names) {
-    suffixes <- c("_expected_mean", "_log_sd", "_center", "_scale")
+    suffixes <- c(
+      "_expected_mean", "_log_sd", "_center", "_scale", "_observation_log_sd"
+    )
     as.vector(outer(names, suffixes, paste0))
   }
   covariates <- covariate_names(parameters)
@@ -306,8 +336,8 @@ check_covariate_name <- function(parameters, name, structure) {
     cli::cli_abort(c(
       "x" = "The covariate name {.val {name}} and another covariate's name
       differ only by an ending {.val _expected_mean}, {.val _log_sd},
-      {.val _center} or {.val _scale}, as {.val SST} and {.val SST_log_sd}
-      do.",
+      {.val _observation_log_sd}, {.val _center} or {.val _scale}, as
+      {.val SST} and {.val SST_log_sd} do.",
       "i" = "These endings name a covariate's own rows. Give the covariate
       another name, in the data and in {.fn add_covariate}."
     ))
@@ -385,6 +415,15 @@ write_covariate <- function(parameters, covariate, family, standardize) {
       value = log(family[["sd"]]), estimation_type = "constant"
     ))
   }
+  # gaussian() estimates the measurement SD. Its log starts at 0, an SD of 1
+  # on the scale of the standardized data, as dsem starts lnsigma at 0.
+  if (family[["family"]] == "Gaussian") {
+    own <- dplyr::bind_rows(own, tibble::tibble(
+      module_name = "Covariate", module_type = family[["family"]],
+      label = "observation_log_sd", target_label = name, value = 0,
+      estimation_type = "fixed_effects"
+    ))
+  }
   # rho is estimated as logit_rho, as in an AR1 process (add_process()), so
   # it stays between -1 and 1. It starts at rho = 0. A random walk's rho of
   # 1 is on the bound, so its path is fixed at 1 on the scale of P.
@@ -451,7 +490,9 @@ read_covariates <- function(parameters, data) {
     likelihoods[[paste0(name, "_covariate")]] <- covariate[["likelihood"]]
   }
   is_setting <- parameters[["module_name"]] %in% "Covariate" &
-    parameters[["label"]] %in% c("standardize", "observation_log_sd")
+    (parameters[["label"]] %in% "standardize" |
+      (parameters[["label"]] %in% "observation_log_sd" &
+        parameters[["module_type"]] %in% "GaussianFixedSD"))
   list(
     parameters = dplyr::filter(parameters, !is_setting),
     likelihoods = likelihoods
@@ -519,16 +560,21 @@ read_covariate <- function(parameters, data_rows, name, years) {
   if (family == "Fixed") {
     parameters[["estimation_type"]][value_rows[has_data]] <- "constant"
   } else {
-    # The measurement SD is in the units of the data, so standardizing
-    # divides it by the scale too.
-    observation_log_sd <- parameters[["value"]][
-      is_own & parameters[["label"]] == "observation_log_sd"
-    ]
+    # The measurement SD of gaussian_fixed_sd() is in the units of the data,
+    # so standardizing divides it by the scale too. That of gaussian() is
+    # estimated on the scale of the standardized data.
+    log_sd <- if (family == "Gaussian") {
+      paste0("Covariate.", name, "_observation_log_sd")
+    } else {
+      parameters[["value"]][
+        is_own & parameters[["label"]] == "observation_log_sd"
+      ] - log(scale)
+    }
     likelihood <- list(
       name = paste0(name, "_covariate"), fleet = name,
       data_type = "covariate", family = "dnorm",
       link = paste("Covariate", name, sep = "."), observed = standardized,
-      parameters = list(log_sd = observation_log_sd - log(scale)),
+      parameters = list(log_sd = log_sd),
       nll_label = paste0(name, "_covariate"), center = center, scale = scale
     )
   }

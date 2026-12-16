@@ -11,17 +11,25 @@ add_covariate(parameters, formula, family = fixed(), standardize = TRUE)
 
 \item{formula}{\verb{name ~ random term}, such as \code{SST ~ ar1(1 | year)}.}
 
-\item{family}{How the data relate to the values, written as 1 of 2
+\item{family}{How the data relate to the values, written as 1 of 3
 calls, as in dsem:
 \itemize{
 \item \code{fixed()}: the data are the exact values. Each year with data is a
 constant, and only the missing years are estimated.
-\item \code{gaussian_fixed_sd(sd = )}: each value is measured with normal error
-of a known SD, in the units of the data. The SD is 1 number > 0, or a
-variable that holds it. Every year is estimated, and the years with
-data add a normal likelihood, labeled \verb{<name>_covariate} in the
-likelihood components.
+\item \code{gaussian()}: each value is measured with normal error of an
+estimated SD. Every year is estimated, and the years with data add a
+normal likelihood, labeled \verb{<name>_covariate} in the likelihood
+components. The log of the SD, on the scale of the standardized data,
+is the \code{observation_log_sd} row with the covariate's name in
+\code{target_label}. It starts at 0 and is reported as
+\verb{<name>_observation_log_sd} by \code{\link[=get_estimates]{get_estimates()}}.
+\item \code{gaussian_fixed_sd(sd = )}: as \code{gaussian()}, but the SD is known, in
+the units of the data. The SD is 1 number > 0, or a variable that
+holds it.
 }
+
+In every family, a year with no data is a random effect estimated by
+the SEM.
 
 The family is read as written, so it cannot be a variable that holds
 the call. \code{gaussian_fixed_sd()} takes dsem's arguments in dsem's order,
@@ -56,8 +64,8 @@ starts with a letter and has only letters, numbers and \verb{_}. It cannot
 be a label or fleet already in the parameter tibble, a partition axis,
 or a name FIMS reserves, such as \code{year} or \code{scale}. It also cannot be
 another covariate's name followed by \verb{_expected_mean}, \verb{_log_sd},
-\verb{_center} or \verb{_scale}, so \code{SST} and \code{SST_log_sd} cannot both be
-covariates.
+\verb{_observation_log_sd}, \verb{_center} or \verb{_scale}, so \code{SST} and
+\code{SST_log_sd} cannot both be covariates.
 \item The right side is 1 random term by year, the covariate's own
 variation: \code{(1 | year)} for independent (iid) values around a mean,
 \code{ar1(1 | year)} for an AR1 process around a mean, or \code{rw(1 | year)} for

@@ -10,7 +10,10 @@
 #   x = P x + e, e ~ Normal(0, D^2),
 # so x has the precision Q = t(I - P) D^-2 (I - P), which is sparse and is
 # defined even when same-year paths form a cycle, as long as I - P is
-# invertible, as in the dsem package (gmrf_parameterization "full").
+# invertible, as in the dsem package (gmrf_parameterization "full"). With
+# covariances (`<->` paths), e = t(G) u with u standard normal, and
+# Q = t(I - P) solve(t(G) G) (I - P). constant_variance "marginal" and
+# "diagonal" rescale I - P or G as dsem does (sem_rescale_variance()).
 #
 # A path from a node to itself with a lag of 1 is an AR1 correlation. It is
 # estimated as logit_rho, as for an AR1 process from add_process(), and the
@@ -57,8 +60,9 @@
 #' its label has an AR1 path. It then needs only `module_name = "SEM"`.
 #'
 #' Paths are written as in the dsem package, 1 per line:
-#' `from -> to, lag, name`. Unlike dsem, a path has only `->`. There are no
-#' `<->` lines, as a node's SD is its `log_sd` row.
+#' `from -> to, lag, name` for an effect, or `first <-> second, 0, name`
+#' for a covariance. A node's own SD is its `log_sd` row, so a node has no
+#' `<->` line to itself.
 #' - `from` and `to` are nodes. A covariate is its name, such as `SST`. A
 #'   process by year is its label, such as `log_devs` for recruitment
 #'   deviations, with its fleet or transition in brackets when it has 1,
@@ -68,6 +72,12 @@
 #'   `SST -> log_devs, 1, SST_to_recruitment` is the effect of SST in year
 #'   t - 1 on the recruitment deviation in year t. Year t is the deviation's
 #'   year in [get_estimates()], the year the recruits enter the model.
+#' - `<->` is a covariance between the innovations of 2 nodes in the same
+#'   year, so its lag is 0. As in dsem, the innovations are \eqn{G^T u},
+#'   with \eqn{u} standard normal, the SD of each node on the diagonal of
+#'   \eqn{G}, and the coefficient of `first <-> second` in the row of
+#'   `second` and the column of `first`. A fixed covariance with no name is
+#'   labeled `<first>_with_<second>`.
 #' - `name` is the path coefficient's label in the parameter tibble. It
 #'   starts with a letter and has only letters, numbers and `_`. The
 #'   coefficient starts at 0 and is estimated. A 4th field is its starting
@@ -116,13 +126,16 @@
 #'    other parents, the stationary SD of an AR1 process. dsem gives it
 #'    \eqn{\sigma}. rho rounds to 1 when `logit_rho` is above about 36.7,
 #'    and to -1 when it is below about -38.1. There the SD is infinite and
-#'    the density is not finite, as for an AR1 process.
+#'    the density is not finite, as for an AR1 process. With
+#'    `constant_variance` "marginal" or "diagonal", the first year has the
+#'    node's SD, as in dsem.
 #' 5. A path from a random walk passes on its value minus its first year's
 #'    value. A path into a random walk acts on its step, its value minus its
 #'    value the year before, and has no effect in its first year. A path has
 #'    no effect in year t when `from` has no value in year t - k, such as
 #'    before its first year.
-#' 6. Each combination of `from`, `to` and `lag` is given once. Each path
+#' 6. Each combination of `from`, `to` and `lag` is given once, and each
+#'    pair of nodes has at most 1 `<->` line, in either order. Each path
 #'    name is used once, except that an AR1 path is named by its node's
 #'    label. So the AR1 paths of `log_q[survey1]` and `log_q[fleet1]` are
 #'    both `log_q_logit_rho`, 2 parameters told apart by their fleets.
@@ -131,6 +144,13 @@
 #'
 #' @param parameters The parameter tibble.
 #' @param model The paths, as text with 1 path per line.
+#' @param constant_variance What the SD of each node, its `log_sd` row,
+#'   holds constant, as in dsem: "conditional" (the default), its SD given
+#'   its parents; "marginal", its SD over all the paths, by rescaling the
+#'   rows of \eqn{I - P}; or "diagonal", its SD over all the paths, by
+#'   rescaling the diagonal of \eqn{G}. With covariances, "marginal" and
+#'   "diagonal" differ, as in dsem. `NULL` keeps the SEM's setting. 1
+#'   setting applies to the whole SEM.
 #' @return The parameter tibble with the path rows added and the processes
 #'   the paths name moved into the SEM.
 #' @references
@@ -164,7 +184,12 @@
 #'   ")
 #' get_sem(parameters)
 #' }
-add_sem <- function(parameters, model) {
+add_sem <- function(parameters, model, constant_variance = NULL) {
+  if (!is.null(constant_variance)) {
+    constant_variance <- rlang::arg_match(
+      constant_variance, sem_constant_variances
+    )
+  }
   parameters <- add_sem_columns(add_process_columns(parameters))
   lines <- parse_sem_text(model)
   for (node in unique(c(lines[["from"]], stats::na.omit(lines[["to"]])))) {
@@ -176,10 +201,13 @@ add_sem <- function(parameters, model) {
     paths[["from"]], paths[["to"]], paths[["lag"]],
     dplyr::coalesce(
       paths[["name"]],
-      sem_path_label(paths[["from"]], paths[["to"]], paths[["lag"]])
+      sem_path_label(
+        paths[["from"]], paths[["to"]], paths[["lag"]], paths[["arrow"]]
+      )
     ),
     dplyr::coalesce(paths[["start"]], 0),
-    dplyr::if_else(is_fixed, "constant", "fixed_effects")
+    dplyr::if_else(is_fixed, "constant", "fixed_effects"),
+    paths[["arrow"]]
   )
   # A path given twice is refused first, so a random walk's own line read
   # back from get_sem() is not mistaken for an AR1 path that starts at 1.
@@ -198,7 +226,70 @@ add_sem <- function(parameters, model) {
       {.val {flat_label(ar1_rows)[is_renamed]}}."
     ))
   }
-  dplyr::bind_rows(parameters, ar1_rows)
+  parameters <- dplyr::bind_rows(parameters, ar1_rows)
+  if (is.null(constant_variance)) {
+    return(parameters)
+  }
+  set_sem_constant_variance(parameters, constant_variance)
+}
+
+# The constant_variance options of dsem, in its order.
+sem_constant_variances <- c("conditional", "marginal", "diagonal")
+
+#' Write the constant_variance of the SEM into its path rows
+#'
+#' The option is the `module_type` of every path row, NA for "conditional",
+#' so the rows of an SEM without the option are unchanged.
+#'
+#' @param parameters The parameter tibble, with its path rows.
+#' @param constant_variance 1 of sem_constant_variances.
+#' @noRd
+set_sem_constant_variance <- function(parameters, constant_variance) {
+  is_path <- is_sem_path(parameters)
+  if (!any(is_path) && constant_variance != "conditional") {
+    cli::cli_inform(c(
+      "i" = "The SEM has no paths, so {.code constant_variance =
+      \"{constant_variance}\"} changes nothing and is not kept.",
+      "i" = "Give {.arg constant_variance} in the call to {.fn add_sem} that
+      adds paths, or in a later call."
+    ))
+  }
+  parameters[["module_type"]][is_path] <- if (
+    constant_variance == "conditional") {
+    NA_character_
+  } else {
+    constant_variance
+  }
+  parameters
+}
+
+#' The constant_variance of the SEM, from its path rows
+#'
+#' A path row with NA, such as the AR1 path of a covariate added after the
+#' option was set, takes the option of the other rows.
+#'
+#' @param parameters The parameter tibble or table, with its path rows.
+#' @return 1 of sem_constant_variances.
+#' @noRd
+sem_constant_variance <- function(parameters) {
+  options <- unique(stats::na.omit(
+    parameters[["module_type"]][is_sem_path(parameters)]
+  ))
+  if (length(options) == 0) {
+    return("conditional")
+  }
+  if (length(options) > 1 || !options %in% sem_constant_variances) {
+    cli::cli_abort(c(
+      "x" = "The SEM path rows have the {.var module_type}
+      {.val {options}}.",
+      "i" = "The {.var module_type} of the path rows is the SEM's
+      {.arg constant_variance}: NA for {.val conditional}, or 1 of
+      {.val {sem_constant_variances[-1]}} on every row.",
+      "i" = "Set it with {.code add_sem(parameters, model,
+      constant_variance = \"marginal\")}."
+    ))
+  }
+  options
 }
 
 #' Write each path from a node to itself with a lag of 1 as an AR1 path
@@ -213,7 +304,8 @@ add_sem <- function(parameters, model) {
 #' @return The path rows.
 #' @noRd
 bound_ar1_paths <- function(path_rows, parameters) {
-  is_ar1 <- path_rows[["from"]] == path_rows[["to"]] & path_rows[["lag"]] == 1
+  is_ar1 <- path_rows[["from"]] == path_rows[["to"]] &
+    path_rows[["lag"]] == 1 & sem_arrow(path_rows) == "->"
   if (!any(is_ar1)) {
     return(path_rows)
   }
@@ -313,14 +405,15 @@ get_sem <- function(x) {
   paths[["value"]][is_logit_rho] <- inv_logit(
     -1, 1, paths[["value"]][is_logit_rho]
   )
+  arrow_text <- paste0(" ", sem_arrow(paths), " ")
   path_text <- dplyr::if_else(
     paths[["estimation_type"]] %in% "constant",
     paste0(
-      paths[["from"]], " -> ", paths[["to"]], ", ", paths[["lag"]], ", NA, ",
-      paths[["value"]]
+      paths[["from"]], arrow_text, paths[["to"]], ", ", paths[["lag"]],
+      ", NA, ", paths[["value"]]
     ),
     paste0(
-      paths[["from"]], " -> ", paths[["to"]], ", ", paths[["lag"]], ", ",
+      paths[["from"]], arrow_text, paths[["to"]], ", ", paths[["lag"]], ", ",
       flat_label(paths)
     )
   )
@@ -328,7 +421,11 @@ get_sem <- function(x) {
   lone_nodes <- setdiff(
     nodes[["node"]][nodes[["in_sem"]]], c(paths[["from"]], paths[["to"]])
   )
-  text <- paste(c(path_text, lone_nodes), collapse = "\n")
+  constant_variance <- sem_constant_variance(paths)
+  option_text <- if (constant_variance != "conditional") {
+    paste("# constant_variance:", constant_variance)
+  }
+  text <- paste(c(path_text, lone_nodes, option_text), collapse = "\n")
   cat(text, "\n", sep = "")
   invisible(text)
 }
@@ -368,22 +465,37 @@ parse_sem_line <- function(line) {
   if (length(fields) == 1 && !grepl("->|<-", fields)) {
     return(tibble::tibble(
       from = fields, to = NA_character_, lag = NA_real_,
-      name = NA_character_, start = NA_real_
+      name = NA_character_, start = NA_real_, arrow = NA_character_
     ))
   }
-  arrow <- trimws(strsplit(fields[1], "->", fixed = TRUE)[[1]])
-  if (grepl("<", fields[1]) || length(arrow) != 2 ||
+  is_covariance <- grepl("<->", fields[1], fixed = TRUE)
+  arrow_text <- if (is_covariance) "<->" else "->"
+  arrow <- trimws(strsplit(fields[1], arrow_text, fixed = TRUE)[[1]])
+  if ((!is_covariance && grepl("<", fields[1])) || length(arrow) != 2 ||
     !length(fields) %in% c(3, 4) || any(arrow == "")) {
     cli::cli_abort(c(
       "x" = "The SEM line {.val {line}} is not understood.",
-      "i" = "Write 1 path per line as {.code from -> to, lag, name}, with an
-      optional starting value after the name. A path has 1 arrow,
-      {.code ->}.",
-      "i" = "A {.code <->} variance line, as in dsem, is not used. A node's
-      SD is its {.val log_sd} row."
+      "i" = "Write 1 path per line as {.code from -> to, lag, name}, or a
+      covariance as {.code first <-> second, 0, name}, with an optional
+      starting value after the name."
+    ))
+  }
+  if (is_covariance && arrow[1] == arrow[2]) {
+    cli::cli_abort(c(
+      "x" = "The SEM line {.val {line}} is the variance of
+      {.val {arrow[1]}}.",
+      "i" = "A node's SD is its {.val log_sd} row, so a {.code <->} line
+      joins 2 different nodes."
     ))
   }
   lag <- suppressWarnings(as.numeric(fields[2]))
+  if (is_covariance && !isTRUE(lag == 0)) {
+    cli::cli_abort(c(
+      "x" = "The covariance {.val {line}} has the lag {.val {fields[2]}}.",
+      "i" = "A {.code <->} line is a covariance of 2 nodes in the same year,
+      so its lag is 0."
+    ))
+  }
   if (is.na(lag) || lag < 0 || lag != round(lag)) {
     cli::cli_abort(c(
       "x" = "The lag of {.val {line}} is {.val {fields[2]}}.",
@@ -427,7 +539,7 @@ parse_sem_line <- function(line) {
   # A path from a node to itself with a lag of 1 is an AR1 correlation,
   # estimated as logit_rho and named <label>_logit_rho (bound_ar1_paths()),
   # so no other path written here can have a name like it.
-  is_ar1 <- arrow[1] == arrow[2] && lag == 1
+  is_ar1 <- !is_covariance && arrow[1] == arrow[2] && lag == 1
   if (!is_ar1 && !is.na(name) && grepl("logit_rho$", name)) {
     hint <- if (arrow[1] == arrow[2]) {
       "A path from a node to itself with a lag of {lag} is not an AR1
@@ -447,7 +559,8 @@ parse_sem_line <- function(line) {
     ))
   }
   tibble::tibble(
-    from = arrow[1], to = arrow[2], lag = lag, name = name, start = start
+    from = arrow[1], to = arrow[2], lag = lag, name = name, start = start,
+    arrow = arrow_text
   )
 }
 
@@ -458,24 +571,52 @@ parse_sem_line <- function(line) {
 #' @noRd
 check_repeated_paths <- function(parameters, path_rows) {
   existing <- dplyr::filter(parameters, is_sem_path(parameters))
-  key <- function(rows) paste(rows[["from"]], rows[["to"]], rows[["lag"]])
-  new_keys <- key(path_rows)
-  repeated <- new_keys %in% key(existing) | duplicated(new_keys)
+  new_keys <- sem_path_key(path_rows)
+  repeated <- new_keys %in% sem_path_key(existing) | duplicated(new_keys)
   if (any(repeated)) {
     repeated_paths <- paste0(
-      path_rows[["from"]][repeated], " -> ", path_rows[["to"]][repeated],
-      ", ", path_rows[["lag"]][repeated]
+      path_rows[["from"]][repeated], " ", sem_arrow(path_rows)[repeated], " ",
+      path_rows[["to"]][repeated], ", ", path_rows[["lag"]][repeated]
     )
     cli::cli_abort(c(
       "x" = "The path{?s} {.val {repeated_paths}} {?is/are} given twice or
       already in the SEM.",
-      "i" = "Give each combination of from, to and lag once. An AR1 covariate
-      or a random walk in the SEM already has a path to itself with a lag of
-      1.",
+      "i" = "Give each combination of from, to and lag once, and each pair
+      of nodes in a covariance ({.code <->}) once, in either order. An AR1
+      covariate or a random walk in the SEM already has a path to itself
+      with a lag of 1.",
       "i" = "Print the paths with {.fn get_sem}."
     ))
   }
   invisible(TRUE)
+}
+
+#' Each path's arrow, `->` or `<->`
+#'
+#' A tibble from before covariances has no arrow column, and its paths are
+#' all `->`.
+#' @noRd
+sem_arrow <- function(rows) {
+  if (!"arrow" %in% names(rows)) {
+    return(rep("->", nrow(rows)))
+  }
+  dplyr::coalesce(rows[["arrow"]], "->")
+}
+
+#' A key per path that is the same for 2 rows on the same entry
+#'
+#' A path is its from, to and lag. A covariance is its 2 nodes in either
+#' order, as `first <-> second` and `second <-> first` are 1 covariance.
+#' @noRd
+sem_path_key <- function(rows) {
+  is_covariance <- sem_arrow(rows) == "<->"
+  first <- dplyr::if_else(
+    is_covariance, pmin(rows[["from"]], rows[["to"]]), rows[["from"]]
+  )
+  second <- dplyr::if_else(
+    is_covariance, pmax(rows[["from"]], rows[["to"]]), rows[["to"]]
+  )
+  paste(first, sem_arrow(rows), second, rows[["lag"]])
 }
 
 #' Stop for a path name that is used twice
@@ -503,12 +644,13 @@ check_path_names <- function(parameters, path_rows) {
 
 #' Path rows for the parameter tibble
 #' @noRd
-sem_path_rows <- function(from, to, lag, label, value, estimation_type) {
+sem_path_rows <- function(from, to, lag, label, value, estimation_type,
+                          arrow = "->") {
   tibble::tibble(
     module_name = "SEM", fleet = NA_character_, label = label,
     target_label = NA_character_, from = from, to = to,
-    lag = as.numeric(lag), value = value, estimation_type = estimation_type,
-    distribution_type = "sem"
+    lag = as.numeric(lag), arrow = arrow, value = value,
+    estimation_type = estimation_type, distribution_type = "sem"
   )
 }
 
@@ -537,10 +679,14 @@ is_sem_path <- function(parameters) {
 #' The label of a path with no name, from its nodes and lag
 #'
 #' Brackets are not allowed in a label, so `log_q[survey1]` is written
-#' `log_q_survey1`.
+#' `log_q_survey1`. A covariance is labeled `<first>_with_<second>`.
 #' @noRd
-sem_path_label <- function(from, to, lag) {
-  paste0(sem_label_part(from), "_to_", sem_label_part(to), "_lag", lag)
+sem_path_label <- function(from, to, lag, arrow = "->") {
+  dplyr::if_else(
+    arrow == "<->",
+    paste0(sem_label_part(from), "_with_", sem_label_part(to)),
+    paste0(sem_label_part(from), "_to_", sem_label_part(to), "_lag", lag)
+  )
 }
 
 #' A node's name with its brackets written as `_`
@@ -549,12 +695,13 @@ sem_label_part <- function(node) {
   sub("_$", "", gsub("[][]", "_", node))
 }
 
-#' Add the from, to and lag columns of the path rows, when the tibble does
-#' not have them
+#' Add the from, to, lag and arrow columns of the path rows, when the tibble
+#' does not have them
 #' @noRd
 add_sem_columns <- function(parameters) {
   defaults <- list(
-    from = NA_character_, to = NA_character_, lag = NA_real_
+    from = NA_character_, to = NA_character_, lag = NA_real_,
+    arrow = NA_character_
   )
   for (column in names(defaults)) {
     if (!column %in% names(parameters)) {
@@ -757,6 +904,15 @@ sem_density_spec <- function(parameter_table) {
     paths[["lag"]] == 1
   stationary_cell <- integer(0)
   stationary_path <- integer(0)
+  is_covariance <- paths[["arrow"]] == "<->"
+  # G, the Cholesky-like factor of the covariance of the innovations as in
+  # dsem, has each cell's SD on its diagonal and each covariance path from a
+  # cell of `from` to the cell of `to` in the same year at
+  # G[to cell, from cell]. Each entry is numbered by its value: 1 to the
+  # number of cells for the SDs, then the number of cells plus the path.
+  g_row <- seq_len(nrow(cells))
+  g_column <- g_row
+  g_value <- g_row
   for (path in seq_len(nrow(paths))) {
     child <- which(cells[["node"]] == match(paths[["to"]][path], node_names))
     parent <- match(
@@ -766,6 +922,12 @@ sem_density_spec <- function(parameter_table) {
       ),
       cell_key
     )
+    if (is_covariance[path]) {
+      g_row <- c(g_row, child[!is.na(parent)])
+      g_column <- c(g_column, parent[!is.na(parent)])
+      g_value <- c(g_value, rep(nrow(cells) + path, sum(!is.na(parent))))
+      next
+    }
     row <- c(row, child[!is.na(parent)])
     column <- c(column, parent[!is.na(parent)])
     term <- c(term, rep(path + 1L, sum(!is.na(parent))))
@@ -781,6 +943,18 @@ sem_density_spec <- function(parameter_table) {
   )
   entry <- template@x
   template@x <- rep(1, length(entry))
+  g_template <- Matrix::sparseMatrix(
+    i = g_row, j = g_column, x = seq_along(g_row), dims = rep(nrow(cells), 2)
+  )
+  g_entry <- g_template@x
+  g_template@x <- rep(1, length(g_entry))
+  constant_variance <- sem_constant_variance(parameter_table)
+  # Under marginal or diagonal, as in dsem, the variances are rescaled after
+  # the paths are applied, so the first year of an AR1 path keeps its SD.
+  if (constant_variance != "conditional") {
+    stationary_cell <- integer(0)
+    stationary_path <- integer(0)
+  }
   # A node's mean is a parameter, a population quantity or 0.
   expected_names <- Filter(is.character, lapply(nodes, `[[`, "expected"))
   list(list(
@@ -803,7 +977,12 @@ sem_density_spec <- function(parameter_table) {
     nodes = nodes,
     template = template,
     entry_term = term[entry],
-    entry_row = row[entry]
+    entry_row = row[entry],
+    g_template = g_template,
+    g_entry = g_value[g_entry],
+    g_entry_row = g_row[g_entry],
+    has_covariance = any(is_covariance),
+    constant_variance = constant_variance
   ))
 }
 
@@ -850,10 +1029,11 @@ sem_node_cells <- function(parameter_table, node) {
 #' @noRd
 sem_paths <- function(parameter_table, node_names, random_walks) {
   paths <- parameter_table |>
-    dplyr::filter(is_sem_path(parameter_table)) |>
-    dplyr::select(dplyr::all_of(c(
-      "name", "label", "from", "to", "lag", "value", "estimation_type"
-    )))
+    dplyr::filter(is_sem_path(parameter_table))
+  paths[["arrow"]] <- sem_arrow(paths)
+  paths <- dplyr::select(paths, dplyr::all_of(c(
+    "name", "label", "from", "to", "lag", "arrow", "value", "estimation_type"
+  )))
   unknown <- setdiff(c(paths[["from"]], paths[["to"]]), node_names)
   if (length(unknown) > 0) {
     cli::cli_abort(c(
@@ -885,12 +1065,35 @@ sem_paths <- function(parameter_table, node_names, random_walks) {
       "i" = "Print the paths with {.fn get_sem}."
     ))
   }
-  repeated <- duplicated(paste(paths[["from"]], paths[["to"]], paths[["lag"]]))
+  is_covariance <- paths[["arrow"]] == "<->"
+  is_bad_arrow <- !paths[["arrow"]] %in% c("->", "<->")
+  if (any(is_bad_arrow)) {
+    cli::cli_abort(c(
+      "x" = "The SEM path{?s} {.val {paths[['name']][is_bad_arrow]}}
+      {?has/have} the arrow {.val {paths[['arrow']][is_bad_arrow]}}.",
+      "i" = "Give each path the arrow {.val ->}, a path, or {.val <->}, a
+      covariance.",
+      "i" = "Print the paths with {.fn get_sem}."
+    ))
+  }
+  is_bad_covariance <- is_covariance &
+    (!paths[["lag"]] %in% 0 | paths[["from"]] == paths[["to"]])
+  if (any(is_bad_covariance)) {
+    cli::cli_abort(c(
+      "x" = "The SEM covariance{?s}
+      {.val {paths[['name']][is_bad_covariance]}} {?is/are} not valid.",
+      "i" = "A covariance ({.code <->}) joins 2 different nodes in the same
+      year, with a lag of 0. A node's SD is its {.val log_sd} row.",
+      "i" = "Print the paths with {.fn get_sem}."
+    ))
+  }
+  repeated <- duplicated(sem_path_key(paths))
   if (any(repeated)) {
     cli::cli_abort(c(
       "x" = "The SEM path{?s} {.val {paths[['name']][repeated]}} {?repeats/repeat}
       the from, to and lag of another path.",
-      "i" = "Give each combination of from, to and lag once.",
+      "i" = "Give each combination of from, to and lag once, and each pair
+      of nodes in a covariance once, in either order.",
       "i" = "Print the paths with {.fn get_sem}."
     ))
   }
@@ -900,7 +1103,8 @@ sem_paths <- function(parameter_table, node_names, random_walks) {
   # would be scored around its first year, not as steps. A node has at most
   # 1 such path after the check of repeated paths above, so a random walk
   # whose path was changed or removed has none fixed at 1.
-  is_self_lag_1 <- paths[["from"]] == paths[["to"]] & paths[["lag"]] %in% 1
+  is_self_lag_1 <- paths[["from"]] == paths[["to"]] & paths[["lag"]] %in% 1 &
+    !is_covariance
   is_logit_rho <- paths[["label"]] %in% "logit_rho"
   is_on_random_walk <- is_self_lag_1 & paths[["to"]] %in% random_walks
   is_random_walk_path <- is_on_random_walk & !is_logit_rho &
@@ -998,25 +1202,34 @@ resolve_sem_density <- function(spec, name_table) {
     nodes = nodes,
     template = spec[["template"]],
     entry_term = spec[["entry_term"]],
-    entry_row = spec[["entry_row"]]
+    entry_row = spec[["entry_row"]],
+    g_template = spec[["g_template"]],
+    g_entry = spec[["g_entry"]],
+    g_entry_row = spec[["g_entry_row"]],
+    has_covariance = spec[["has_covariance"]],
+    constant_variance = spec[["constant_variance"]]
   )
 }
 
-#' The log density of the SEM
+#' The cells and precision of the SEM
 #'
 #' The cells z are each node's values minus its mean (a random walk's later
-#' values minus its first), in node order. B = D^-1 (I - P) is the template
+#' values minus its first), in node order. With no covariance and the
+#' "conditional" constant_variance, B = D^-1 (I - P) is the template
 #' with each entry's term (1 on the diagonal, minus the path coefficient
 #' elsewhere) divided by the SD of its row's cell, and Q = t(B) B. Building
 #' Q from B keeps it symmetric and positive definite for any coefficients
-#' that leave I - P invertible. The first cell of a node with an AR1 path
-#' has the SD sd / sqrt(1 - rho^2).
+#' that leave I - P invertible. Otherwise, Q = t(I - P) solve(t(G) G) (I - P)
+#' as in dsem, after sem_rescale_variance(). Under "conditional", the first
+#' cell of a node with an AR1 path has the SD sd / sqrt(1 - rho^2).
+#'
+#' The same code gives plain values outside a tape, for simulation.
 #'
 #' @param density The SEM's density, from resolve_sem_density().
 #' @inheritParams density_inputs
-#' @return The log density, 1 value.
+#' @return A list with the cells `z` and the precision `Q`.
 #' @noRd
-sem_log_density <- function(density, parameters, model, model_data) {
+sem_precision <- function(density, parameters, model, model_data) {
   # RTMB: lets c(x, value) and x[i] <- value keep AD values that depend on
   # parameters.
   "c" <- RTMB::ADoverload("c")
@@ -1073,8 +1286,84 @@ sem_log_density <- function(density, parameters, model, model_data) {
     cell_sd[stationary_cell] <- cell_sd[stationary_cell] / sqrt(1 - rho^2)
   }
   terms <- do.call(c, c(list(1), lapply(coefficients, function(value) -value)))
-  B <- RTMB::AD(density[["template"]])
-  B@x <- terms[density[["entry_term"]]] / cell_sd[density[["entry_row"]]]
-  Q <- Matrix::t(B) %*% B
-  RTMB::dgmrf(z, 0, Q, log = TRUE)
+  conditional <- density[["constant_variance"]] %in% c(NA, "conditional")
+  if (!isTRUE(density[["has_covariance"]]) && conditional) {
+    B <- RTMB::AD(density[["template"]])
+    B@x <- terms[density[["entry_term"]]] / cell_sd[density[["entry_row"]]]
+    return(list(z = z, Q = Matrix::t(B) %*% B))
+  }
+  # As in dsem, (I - P) z = G e with e standard normal, so the precision is
+  # t(I - P) solve(t(G) G) (I - P). With no covariance and no rescaling, G
+  # is diagonal and this is t(B) B above.
+  i_minus_p <- RTMB::AD(density[["template"]])
+  i_minus_p@x <- terms[density[["entry_term"]]]
+  g_values <- do.call(c, c(list(cell_sd), coefficients))
+  G <- RTMB::AD(density[["g_template"]])
+  G@x <- g_values[density[["g_entry"]]]
+  rescaled <- sem_rescale_variance(
+    i_minus_p, G, density[["constant_variance"]],
+    density[["entry_row"]], density[["g_entry"]], density[["g_entry_row"]]
+  )
+  V <- Matrix::t(rescaled[["G"]]) %*% rescaled[["G"]]
+  A <- rescaled[["i_minus_p"]]
+  list(z = z, Q = Matrix::t(A) %*% Matrix::solve(V) %*% A)
+}
+
+#' Rescale I - P and G for the constant_variance of dsem
+#'
+#' With "marginal", the rows of I - P are scaled so each cell's marginal
+#' variance is its conditional variance, the diagonal of t(G) G. With
+#' "diagonal", the diagonal of G is changed so each cell's marginal variance
+#' is its SD squared. As in dsem's gmrf_project parameterization. Entries are
+#' changed through the x slot, as RTMB has no elementwise product of sparse
+#' AD matrices.
+#'
+#' @param i_minus_p,G Sparse matrices with the same entries as their
+#'   templates.
+#' @param constant_variance 1 of sem_constant_variances.
+#' @param entry_row The row of each stored entry of I - P.
+#' @param g_entry,g_entry_row The value and row of each stored entry of G.
+#' @return A list with `i_minus_p` and `G`.
+#' @noRd
+sem_rescale_variance <- function(i_minus_p, G, constant_variance, entry_row,
+                                 g_entry, g_entry_row) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  if (constant_variance %in% c(NA, "conditional")) {
+    return(list(i_minus_p = i_minus_p, G = G))
+  }
+  # Matrix::solve() dispatches to RTMB's method for AD values. base::solve()
+  # would drop their class.
+  inverse <- Matrix::solve(Matrix::as.matrix(i_minus_p))
+  squared_inverse <- inverse * inverse
+  if (constant_variance == "marginal") {
+    # The column sums of G squared, the diagonal of t(G) G, from the x slot.
+    g_column <- rep(seq_len(ncol(G)), diff(G@p))
+    column_sum <- matrix(0, ncol(G), length(g_column))
+    column_sum[cbind(g_column, seq_along(g_column))] <- 1
+    conditional_variance <- column_sum %*% (G@x * G@x)
+    marginal_variance <- Matrix::solve(squared_inverse, conditional_variance)
+    i_minus_p@x <- i_minus_p@x / sqrt(marginal_variance[entry_row])
+    G@x <- G@x / sqrt(conditional_variance[g_entry_row])
+  } else {
+    is_diagonal <- g_entry <= nrow(G)
+    diagonal_row <- g_entry_row[is_diagonal]
+    target_variance <- G@x[is_diagonal]^2
+    target_variance <- target_variance[order(diagonal_row)]
+    marginal_variance <- Matrix::solve(squared_inverse, target_variance)
+    G@x[is_diagonal] <- sqrt(marginal_variance[diagonal_row])
+  }
+  list(i_minus_p = i_minus_p, G = G)
+}
+
+#' The log density of the SEM
+#'
+#' The cells z and precision Q come from sem_precision().
+#'
+#' @param density The SEM's density, from resolve_sem_density().
+#' @inheritParams density_inputs
+#' @return The log density, 1 value.
+#' @noRd
+sem_log_density <- function(density, parameters, model, model_data) {
+  precision <- sem_precision(density, parameters, model, model_data)
+  RTMB::dgmrf(precision[["z"]], 0, precision[["Q"]], log = TRUE)
 }

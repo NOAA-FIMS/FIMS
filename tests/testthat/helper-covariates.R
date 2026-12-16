@@ -27,16 +27,23 @@ data_with_covariates <- function() {
 #' covariance
 #'
 #' x = P x + e, e ~ Normal(0, diag(sd^2)), so x has the covariance
-#' Sigma = solve(I - P) diag(sd^2) t(solve(I - P)).
+#' Sigma = solve(I - P) diag(sd^2) t(solve(I - P)). With covariances
+#' (`<->`), e = t(G) u with u standard normal, as in dsem, so e has the
+#' covariance t(G) G, and G replaces diag(sd).
 #'
 #' @param x The values minus their means.
 #' @param P The path matrix, with the effect of x[j] on x[i] in P[i, j].
 #' @param sd The SD of each value's innovation.
+#' @param G The factor of the innovations' covariance, or NULL for
+#'   diag(sd).
 #' @return The negative log density,
 #'   0.5 (n log(2 pi) + log det(Sigma) + x' Sigma^-1 x).
-dense_sem_nll <- function(x, P, sd) {
+dense_sem_nll <- function(x, P, sd, G = NULL) {
+  if (is.null(G)) {
+    G <- diag(sd, length(x))
+  }
   inverse <- solve(diag(length(x)) - P)
-  sigma <- inverse %*% diag(sd^2) %*% t(inverse)
+  sigma <- inverse %*% t(G) %*% G %*% t(inverse)
   0.5 * (length(x) * log(2 * pi) +
     as.numeric(determinant(sigma, logarithm = TRUE)[["modulus"]]) +
     drop(t(x) %*% solve(sigma, x)))

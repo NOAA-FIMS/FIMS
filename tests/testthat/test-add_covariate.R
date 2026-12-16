@@ -262,6 +262,36 @@ test_that("add_covariate() works with correct inputs", {
       n = c(30L, 1L, 1L, 1L, 1L)
     )
   )
+
+  estimated_sd_input <- with_ngao |>
+    add_covariate(SST ~ (1 | year), family = gaussian()) |>
+    initialize_fims(covariate_frame)
+  #' @description Test that gaussian() keeps every year of the covariate as a random effect, including the missing year.
+  expect_equal(
+    object = unique(covariate_values(estimated_sd_input, "SST")[["estimation_type"]]),
+    expected = "random_effects"
+  )
+  #' @description Test that gaussian() estimates the measurement log SD, starting at 0 on the scale of the standardized data.
+  expect_equal(
+    object = estimated_sd_input[["parameters"]][["Covariate.SST_observation_log_sd"]],
+    expected = 0
+  )
+  #' @description Test that the likelihood of a gaussian() covariate takes its SD from the estimated measurement log SD.
+  expect_equal(
+    object = estimated_sd_input[["model_data"]][["likelihoods"]][["SST_covariate"]][["parameters"]][["log_sd"]],
+    expected = "Covariate.SST_observation_log_sd"
+  )
+  estimated_sd_input[["parameters"]][["Covariate.SST"]][] <- moved_values
+  estimated_sd_input[["parameters"]][["Covariate.SST_observation_log_sd"]][] <- log(0.3)
+  estimated_sd_nll <- stats::setNames(
+    get_report(fit_fims(estimated_sd_input, optimize = FALSE))[["nll_components"]],
+    FIMS:::label_nll_components(estimated_sd_input[["model_data"]])
+  )
+  #' @description Test that the likelihood component of a gaussian() covariate is the normal density of the standardized data with the estimated SD.
+  expect_equal(
+    object = estimated_sd_nll[["SST_covariate"]],
+    expected = -sum(stats::dnorm(standardized, moved_values[-5], 0.3, log = TRUE))
+  )
 })
 
 ## Edge handling ----
@@ -378,10 +408,17 @@ test_that("add_covariate() returns correct error messages", {
       add_covariate(SST ~ rw(1 | year)),
     regexp = "already the name of an SEM path"
   )
-  #' @description Test that add_covariate() refuses a family that is not fixed() or gaussian_fixed_sd() and names both.
+  #' @description Test that add_covariate() refuses a family that is not fixed(), gaussian() or gaussian_fixed_sd() and names them.
   expect_error(
     object = add_covariate(default_parameters, SST ~ (1 | year), family = "gaussian"),
-    regexp = "fixed\\(\\).*gaussian_fixed_sd"
+    regexp = "fixed\\(\\).*gaussian\\(\\).*gaussian_fixed_sd"
+  )
+  #' @description Test that add_covariate() refuses a link other than identity in gaussian().
+  expect_error(
+    object = add_covariate(default_parameters, SST ~ (1 | year),
+      family = gaussian("log")
+    ),
+    regexp = "only the identity link"
   )
   #' @description Test that add_covariate() refuses an SD by position in gaussian_fixed_sd(), which dsem reads as the link, and says to give it by name.
   expect_error(

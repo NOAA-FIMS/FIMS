@@ -5,7 +5,8 @@
 # it cannot be simulated (density_functions in R/distributions.R), and the
 # predictions come from model_predictions(), the same code the likelihood
 # uses. Random effects are either kept at their fitted values (simulation
-# conditional on them) or redrawn from their process densities first. The
+# conditional on them) or redrawn from their process densities first, with
+# the SEM's random effects drawn together given its other cells. The
 # simulated data come back in the FIMSFrame input format, ready for
 # FIMSFrame() and initialize_fims().
 #
@@ -70,7 +71,8 @@ simulate_fims <- function(fit, number_of_simulations = 1,
 #' Only processes whose values are random effects are redrawn. A penalized
 #' process (fixed effects) keeps its fitted values, as do all other
 #' parameters. Constant values keep theirs (see process_densities()), and so
-#' does the first estimated value of a random walk, a fixed effect.
+#' does the first estimated value of a random walk, a fixed effect. The
+#' random effects of the SEM are drawn together (redraw_sem()).
 #' @noRd
 redraw_random_effects <- function(parameters, input) {
   splits <- input[["model_data"]][["split_parameters"]]
@@ -78,13 +80,8 @@ redraw_random_effects <- function(parameters, input) {
   is_sem <- vapply(input[["model_data"]][["densities"]], function(density) {
     density[["distribution_type"]] == "sem"
   }, logical(1))
-  if (any(is_sem)) {
-    cli::cli_abort(c(
-      "x" = "Cannot redraw the random effects of a model with an SEM.",
-      "i" = "The SEM's covariates and processes would need to be drawn
-      together, which is not implemented.",
-      "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
-    ))
+  for (density in input[["model_data"]][["densities"]][is_sem]) {
+    parameters <- redraw_sem(parameters, whole, density, input)
   }
   for (density in input[["model_data"]][["densities"]]) {
     if (density[["distribution_type"]] != "process") {
@@ -117,6 +114,101 @@ redraw_random_effects <- function(parameters, input) {
     if (!is.null(positions)) {
       drawn <- replace(whole[[target]], positions, drawn)
     }
+    if (utils::hasName(splits, target)) {
+      parameters[[paste0(target, "|random")]] <-
+        as.vector(drawn)[splits[[target]][["random"]]]
+    } else {
+      parameters[[target]] <- drawn
+    }
+  }
+  parameters
+}
+
+#' New random effects of the SEM, drawn together
+#'
+#' The SEM is 1 multivariate normal over the cells of all its nodes
+#' (sem_precision()), so its random effects are drawn together, given the
+#' cells that are not random effects at their fitted values: years of a
+#' fixed() covariate with data, a random walk's first year and penalized
+#' processes. With z_F the cells drawn and z_C the others, z_F given z_C has
+#' the mean -solve(Q_FF, Q_FC z_C) and the precision Q_FF.
+#'
+#' @param parameters The flat parameter list, with random effects split.
+#' @param whole The parameters with split values assembled.
+#' @param density The SEM's density.
+#' @param input The output of initialize_fims().
+#' @return `parameters` with the SEM's random effects redrawn.
+#' @noRd
+redraw_sem <- function(parameters, whole, density, input) {
+  splits <- input[["model_data"]][["split_parameters"]]
+  nodes <- lapply(density[["nodes"]], function(node) {
+    if (node[["expected"]][[1]][["kind"]] %in% "population") {
+      cli::cli_abort(c(
+        "x" = "Cannot redraw the SEM node {.val {node[['nll_label']]}}.",
+        "i" = "Its mean depends on the population it drives, so it cannot be
+        drawn before the population.",
+        "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
+      ))
+    }
+    target <- node[["observed"]][[1]][["name"]]
+    positions <- node[["observed"]][[1]][["positions"]]
+    if (is.null(positions)) {
+      positions <- seq_along(whole[[target]])
+    }
+    is_random <- if (target %in% input[["random"]]) {
+      rep(TRUE, length(positions))
+    } else if (paste0(target, "|random") %in% input[["random"]]) {
+      positions %in% splits[[target]][["random"]]
+    } else {
+      rep(FALSE, length(positions))
+    }
+    inputs <- density_inputs(node, whole, NULL, input[["model_data"]])
+    values <- as.vector(inputs[["observed"]])
+    is_random_walk <- node[["structure"]] == "rw"
+    list(
+      target = target, positions = positions, values = values,
+      is_random_walk = is_random_walk,
+      expected = if (!is_random_walk) {
+        rep_len(as.vector(inputs[["expected"]]), length(values))
+      },
+      is_free = if (is_random_walk) is_random[-1] else is_random
+    )
+  })
+  is_free <- unlist(lapply(nodes, `[[`, "is_free"))
+  if (!any(is_free)) {
+    return(parameters)
+  }
+  precision <- sem_precision(density, whole, NULL, input[["model_data"]])
+  z <- as.vector(precision[["z"]])
+  Q <- as.matrix(precision[["Q"]])
+  free_precision <- Q[is_free, is_free, drop = FALSE]
+  mean_free <- -solve(
+    free_precision, Q[is_free, !is_free, drop = FALSE] %*% z[!is_free]
+  )
+  factor <- chol(free_precision)
+  z[is_free] <- as.vector(mean_free) +
+    backsolve(factor, stats::rnorm(sum(is_free)))
+  # Put each node's cells back as values: its mean plus the cell, or for a
+  # random walk, its first value plus the cell.
+  cell_start <- 0
+  for (node in nodes) {
+    n_cells <- length(node[["is_free"]])
+    cells <- z[cell_start + seq_len(n_cells)]
+    cell_start <- cell_start + n_cells
+    values <- if (node[["is_random_walk"]]) {
+      c(node[["values"]][1], node[["values"]][1] + cells)
+    } else {
+      node[["expected"]] + cells
+    }
+    target <- node[["target"]]
+    is_value_random <- if (node[["is_random_walk"]]) {
+      c(FALSE, node[["is_free"]])
+    } else {
+      node[["is_free"]]
+    }
+    drawn <- whole[[target]]
+    drawn[node[["positions"]][is_value_random]] <- values[is_value_random]
+    whole[[target]] <- drawn
     if (utils::hasName(splits, target)) {
       parameters[[paste0(target, "|random")]] <-
         as.vector(drawn)[splits[[target]][["random"]]]
