@@ -158,7 +158,7 @@ draw <- function() {
   )
   box(
     75, 97, 36.5, 49.5, "Density registry",
-    "Priors, processes and data read values by name. Index and catch marked for OSA. Processes leave out constants.",
+    "1 entry each, made by fims_density(). Values read by name. OSA by data type and density. Processes skip constants.",
     bands[["run"]]
   )
   box(
