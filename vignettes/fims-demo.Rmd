@@ -293,6 +293,38 @@ parameters_power_q |>
   dplyr::filter(module_name == "Catchability")
 ```
 
+### Retention
+
+Retention is the share of a fleet's catch at age that it keeps. The rest is discarded, and `discard_mortality` is the share of discards that die. A fleet with no Retention rows, the default, keeps every fish it catches.
+
+Retention at age is a selectivity form times `inv_logit(logit_asymptote)`, the highest share kept (see `?setup_default_Retention`). To add retention to a fleet, add its Retention rows:
+
+```{r retention-logistic}
+# fleet1 keeps half of the fish at age 4 and most older fish. Half of its
+# discards survive.
+parameters_retention <- parameters_4_model |>
+  dplyr::bind_rows(
+    setup_default_Retention(data_4_model, "fleet1", "Logistic") |>
+      dplyr::mutate(value = dplyr::case_when(
+        label == "inflection_point" ~ 4,
+        label == "discard_mortality" ~ 0.5,
+        .default = value
+      ))
+  )
+parameters_retention |>
+  dplyr::filter(module_name == "Retention")
+```
+
+`discard_mortality` has 1 row for all ages, as here, or 1 per age. For a share that changes over time, give it 1 row per year with `timing`.
+
+Capture F is the rate at which the fleet catches fish, and the catch data are fit to that catch. So total catch and compositions are of all catch, including fish released alive.
+
+Removal F is the rate at which the fleet kills fish, which is less when some discards survive. Total mortality Z adds removal F.
+
+With `discard_mortality` 1, catch data say nothing about retention. Below 1 they inform it only through Z, so the example keeps every Retention row constant.
+
+`get_estimates()` reports removal F as `mortality_F`, capture F as `mortality_F_capture`, and each fleet's retained, discarded and dead discarded catch.
+
 ### Natural mortality
 
 Natural mortality is a module of the population, so its rows, and any process or prior on `log_M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M of `exp(log_M)` at each age in each year. Its default `log_M` is 1 value for every age and year. `add_process(log_M ~ 1 + (1 | year), module_name = "NaturalMortality")` gives 1 M per year. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`).
