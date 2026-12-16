@@ -7,12 +7,11 @@ namespace {
 
 TEST(GrowthModel, CanConstructAndPrepare) {
   // years=1, ages=12 (1..12)
-  fims_popdy::GrowthModel<double> gm(1, 12);
+  fims_popdy::GrowthModel<double> gm(1, 12, 1.0);
 
   gm.SetVonBertalanffySchnuteParameters(275.0, 725.0, 0.18, 1.0, 12.0);
   gm.SetLengthWeightParameters(2.5e-11, 3.0);
   gm.SetLengthSdParams(28.0, 73.0);
-  gm.SetAgeOffset(1.0);
 
   gm.Prepare();
 
@@ -80,13 +79,16 @@ TEST(GrowthModel, CanConstructAndPrepare) {
 }
 
 TEST(GrowthModel, UsesDeltaMethodVariabilityAtReferenceAges) {
-  fims_popdy::GrowthModel<double> gm(1, 12);
+  fims_popdy::GrowthModel<double> gm(1, 12, 1.0);
   gm.SetVonBertalanffySchnuteParameters(
       275.0, 725.0, 0.18, 1.0, 12.0);
   gm.SetLengthWeightParameters(2.5e-11, 3.0);
   gm.SetGrowthParameterCovariance(
-      0.01, 0.0, 0.0, 0.01, 0.0, 0.01);
-  gm.SetAgeOffset(1.0);
+      0.01,  // var(log(mean_length_young))) = 0.1^2
+      0.0, 0.0,
+      0.01,  // var(log(mean_length_old))) = 0.1^2
+      0.0,
+      0.01);  // var(log(growth_coefficient))) = 0.1^2
   gm.Prepare();
 
   const auto& products = gm.GetProducts();
@@ -144,13 +146,12 @@ TEST(GrowthModel, SingleAgeRejectsCoincidentReferenceAges) {
 }
 
 TEST(GrowthModel, HoldsSdConstantOutsideReferenceAges) {
-  fims_popdy::GrowthModel<double> gm(1, 21);
+  fims_popdy::GrowthModel<double> gm(1, 21, 0.0);
 
   gm.SetVonBertalanffySchnuteParameters(
       275.0, 725.0, 0.18, 4.0, 18.0);
   gm.SetLengthWeightParameters(2.5e-11, 3.0);
   gm.SetLengthSdParams(28.0, 73.0);
-  gm.SetAgeOffset(0.0);
   gm.Prepare();
 
   const auto& products = gm.GetProducts();
@@ -171,8 +172,8 @@ TEST(GrowthModel, HoldsSdConstantOutsideReferenceAges) {
 }
 
 TEST(GrowthModel, MultipleYearsMatchSingleYearAfterParameterUpdates) {
-  fims_popdy::GrowthModel<double> single_year(1, 12);
-  fims_popdy::GrowthModel<double> multiple_years(3, 12);
+  fims_popdy::GrowthModel<double> single_year(1, 12, 1.0);
+  fims_popdy::GrowthModel<double> multiple_years(3, 12, 1.0);
 
   for (int setting = 0; setting < 2; ++setting) {
     SCOPED_TRACE(setting);
@@ -186,7 +187,6 @@ TEST(GrowthModel, MultipleYearsMatchSingleYearAfterParameterUpdates) {
           young_length, old_length, k, 1.0, 12.0);
       model->SetLengthWeightParameters(2.5e-11, 3.0);
       model->SetLengthSdParams(28.0, 73.0);
-      model->SetAgeOffset(1.0);
       model->Prepare();
     }
 
