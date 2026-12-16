@@ -525,6 +525,11 @@ test_that("`get_estimates()` pairs a normal composition sd with its own cell", {
       log = TRUE
     )
   )
+  #' @description Test that each composition cell's log_sd column is the log of the sd given on its own data row.
+  expect_equal(
+    object = survey_comps[["log_sd"]],
+    expected = log(standard_deviation)
+  )
 })
 
 test_that("`get_estimates()` keeps the other bins of a normal composition year with a missing bin", {
@@ -598,15 +603,21 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
     dplyr::filter(
       .data[["label"]] == "conditional_age_at_length_proportion"
     )
+  standard_deviation <- 1 + 0.1 * caal_estimates[["age"]] +
+    caal_estimates[["length"]] / 1000 + 0.01 * caal_estimates[["year"]]
   #' @description Test that each conditional age-at-length cell's likelihood uses the sd given on its own data row.
   expect_equal(
     object = caal_estimates[["likelihood"]],
     expected = stats::dnorm(
       caal_estimates[["observed"]], caal_estimates[["expected"]],
-      1 + 0.1 * caal_estimates[["age"]] + caal_estimates[["length"]] / 1000 +
-        0.01 * caal_estimates[["year"]],
+      standard_deviation,
       log = TRUE
     )
+  )
+  #' @description Test that each conditional age-at-length cell's log_sd column is the log of the sd given on its own data row.
+  expect_equal(
+    object = caal_estimates[["log_sd"]],
+    expected = log(standard_deviation)
   )
   #' @description Test that `get_estimates()` returns conditional age-at-length years as integers, although the model computes them from the data's timing.
   expect_type(object = caal_estimates[["year"]], type = "integer")

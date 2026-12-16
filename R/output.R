@@ -623,13 +623,15 @@ fill_data_columns <- function(estimates, input, report, values, model) {
     estimates[["observed"]][target] <- observed
     estimates[["likelihood"]][target] <- log_density
     estimates[["lpdf"]][target] <- sum(log_density)
-    # Only some families, such as the lognormal, have a log_sd.
+    # Only some families, such as the lognormal, have a log_sd. A log_sd with
+    # 1 value per cell is a matrix like the observed values, so it is
+    # flattened by year in the same way.
     hyperparameters <- density_inputs(
       density, values, model, input[["model_data"]]
     )[["hyperparameters"]]
     if (utils::hasName(hyperparameters, "log_sd")) {
       estimates[["log_sd"]][target] <- rep_len(
-        hyperparameters[["log_sd"]], n_observations
+        flatten_by_year(hyperparameters[["log_sd"]]), n_observations
       )
     }
     estimates[["distribution"]][target] <-
