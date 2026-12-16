@@ -29,6 +29,8 @@ The core splits a population into categories. An axis is 1 way to split it, such
 
 Inside the core, the numbers at age of a population are 1 matrix, with 1 row per category, in the order `get_schedule()` lists them, and 1 column per age. M, F, selectivity, maturity and the other values by age are matrices of the same shape, made before the first year. So every category has the model's ages, and the build stops if a category's values by age do not cover them. The report still gives each category on its own.
 
+Age, length and year are not axes, and `add_partition()` refuses them as axis names. Age and year are already built in, as the columns of the numbers matrix and the years of the schedule. Lengths come from ages through each fleet's age-to-length key.
+
 A figure of how the core builds, runs and reports a model is at `system.file("architecture", "fims-architecture.pdf", package = "FIMS")`.
 
 The schedule core runs beside the catch-at-age model, which is the default. Turn it on with `options(fims.core = "schedule")`. The catch-at-age model refuses partition rows, with a message that names the option.
