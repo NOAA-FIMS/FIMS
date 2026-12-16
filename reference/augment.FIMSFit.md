@@ -37,8 +37,8 @@ augment(x, include_weights = TRUE, ...)
 
 A
 [`tibble::tibble()`](https://tibble.tidyverse.org/reference/tibble.html)
-with at least the columns `.truth`, `.pred`, and optional `.weight`,
-plus grouping-metadata columns.
+with at least the columns `.truth`, `.pred`, `.resid`, and optional
+`.weight`, plus grouping-metadata columns.
 
 ## Details
 
@@ -46,19 +46,20 @@ The returned tibble follows the conventions expected by every
 [`yardstick::metric_set()`](https://yardstick.tidymodels.org/reference/metric_set.html)
 metric function:
 
-|                |                                                          |
-|----------------|----------------------------------------------------------|
-| Column         | Role                                                     |
-| `.truth`       | Observed data value (maps from `observed`)               |
-| `.pred`        | Model prediction on the data scale (from `estimated`)    |
-| `.weight`      | Inverse-variance weight from `uncertainty` (optional)    |
-| `label`        | Parameter / quantity label, e.g. `"catch_expected"`      |
-| `fleet`        | Fleet name for fleet rows, otherwise `NA`                |
-| `module_id`    | Unique module identifier                                 |
-| `distribution` | Likelihood distribution used for this data stream        |
-| `year`         | Calendar year                                            |
-| `age`          | Age from the data, `NA` for rows without an age          |
-| `length`       | Length bin from the data, `NA` for rows without a length |
+|  |  |
+|----|----|
+| Column | Role |
+| `.truth` | Observed data value (maps from `observed`) |
+| `.pred` | Model prediction on the data scale (from `estimated`) |
+| `.resid` | Pearson residual, see [`calculate_residuals()`](https://NOAA-FIMS.github.io/FIMS/reference/calculate_residuals.md) |
+| `.weight` | Inverse-variance weight from `uncertainty` (optional) |
+| `label` | Parameter / quantity label, e.g. `"catch_expected"` |
+| `fleet` | Fleet name for fleet rows, otherwise `NA` |
+| `module_id` | Unique module identifier |
+| `distribution` | Likelihood distribution used for this data stream |
+| `year` | Calendar year |
+| `age` | Age from the data, `NA` for rows without an age |
+| `length` | Length bin from the data, `NA` for rows without a length |
 
 ## See also
 

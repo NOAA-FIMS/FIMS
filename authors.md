@@ -70,6 +70,8 @@
 - **Adrianne T. Wilson**. Author.
   [](https://orcid.org/0009-0006-1171-6014)
 
+- **Eric J. Ward**. Author. [](https://orcid.org/0000-0002-4359-0296)
+
 - **Kristan Blackhart**. Contributor.
   [](https://orcid.org/0000-0003-4232-2510)
 

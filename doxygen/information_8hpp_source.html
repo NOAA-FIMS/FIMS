@@ -964,17 +964,17 @@ $(function(){initNavTree('information_8hpp_source.html','',''); });
 <div class="line"><a id="l00914" name="l00914"></a><span class="lineno">  914</span>                growth_observation = std::dynamic_pointer_cast&lt;</div>
 <div class="line"><a id="l00915" name="l00915"></a><span class="lineno">  915</span>                    <a class="code hl_class" href="classfims__popdy_1_1GrowthDerivedObservationBase.html">fims_popdy::GrowthDerivedObservationBase&lt;Type&gt;</a>&gt;(</div>
 <div class="line"><a id="l00916" name="l00916"></a><span class="lineno">  916</span>                    p-&gt;growth)) {</div>
-<div class="line"><a id="l00917" name="l00917"></a><span class="lineno">  917</span>          growth_observation-&gt;Initialize(p-&gt;n_years, p-&gt;n_ages);</div>
-<div class="line"><a id="l00918" name="l00918"></a><span class="lineno">  918</span> </div>
-<div class="line"><a id="l00919" name="l00919"></a><span class="lineno">  919</span>          <span class="keywordflow">if</span> (p-&gt;ages.size() &gt; 0) {</div>
-<div class="line"><a id="l00920" name="l00920"></a><span class="lineno">  920</span>            <span class="keywordtype">double</span> min_age = p-&gt;ages[0];</div>
-<div class="line"><a id="l00921" name="l00921"></a><span class="lineno">  921</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; p-&gt;ages.size(); ++i) {</div>
-<div class="line"><a id="l00922" name="l00922"></a><span class="lineno">  922</span>              <span class="keywordflow">if</span> (p-&gt;ages[i] &lt; min_age) {</div>
-<div class="line"><a id="l00923" name="l00923"></a><span class="lineno">  923</span>                min_age = p-&gt;ages[i];</div>
-<div class="line"><a id="l00924" name="l00924"></a><span class="lineno">  924</span>              }</div>
-<div class="line"><a id="l00925" name="l00925"></a><span class="lineno">  925</span>            }</div>
-<div class="line"><a id="l00926" name="l00926"></a><span class="lineno">  926</span>            growth_observation-&gt;SetAgeOffset(<span class="keyword">static_cast&lt;</span><span class="keywordtype">double</span><span class="keyword">&gt;</span>(min_age));</div>
-<div class="line"><a id="l00927" name="l00927"></a><span class="lineno">  927</span>          }</div>
+<div class="line"><a id="l00917" name="l00917"></a><span class="lineno">  917</span>          <span class="keywordtype">double</span> min_age = 0.0;</div>
+<div class="line"><a id="l00918" name="l00918"></a><span class="lineno">  918</span>          <span class="keywordflow">if</span> (p-&gt;ages.size() &gt; 0) {</div>
+<div class="line"><a id="l00919" name="l00919"></a><span class="lineno">  919</span>            min_age = p-&gt;ages[0];</div>
+<div class="line"><a id="l00920" name="l00920"></a><span class="lineno">  920</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; p-&gt;ages.size(); ++i) {</div>
+<div class="line"><a id="l00921" name="l00921"></a><span class="lineno">  921</span>              <span class="keywordflow">if</span> (p-&gt;ages[i] &lt; min_age) {</div>
+<div class="line"><a id="l00922" name="l00922"></a><span class="lineno">  922</span>                min_age = p-&gt;ages[i];</div>
+<div class="line"><a id="l00923" name="l00923"></a><span class="lineno">  923</span>              }</div>
+<div class="line"><a id="l00924" name="l00924"></a><span class="lineno">  924</span>            }</div>
+<div class="line"><a id="l00925" name="l00925"></a><span class="lineno">  925</span>          }</div>
+<div class="line"><a id="l00926" name="l00926"></a><span class="lineno">  926</span> </div>
+<div class="line"><a id="l00927" name="l00927"></a><span class="lineno">  927</span>          growth_observation-&gt;Initialize(p-&gt;n_years, p-&gt;n_ages, min_age);</div>
 <div class="line"><a id="l00928" name="l00928"></a><span class="lineno">  928</span> </div>
 <div class="line"><a id="l00929" name="l00929"></a><span class="lineno">  929</span>          <span class="keyword">const</span> <span class="keywordtype">bool</span> population_has_size_grid_input =</div>
 <div class="line"><a id="l00930" name="l00930"></a><span class="lineno">  930</span>              p-&gt;lengths.size() &gt; 0 || p-&gt;size_grid.n_bins &gt; 0 ||</div>
@@ -1415,7 +1415,7 @@ $(function(){initNavTree('information_8hpp_source.html','',''); });
 <div class="ttc" id="agrowth_8hpp_html"><div class="ttname"><a href="growth_8hpp.html">growth.hpp</a></div><div class="ttdoc">Includes any .hpp files within the subfolders so that only this file needs to included in include sta...</div></div>
 <div class="ttc" id="agrowth__derived__size__provider_8hpp_html"><div class="ttname"><a href="growth__derived__size__provider_8hpp.html">growth_derived_size_provider.hpp</a></div><div class="ttdoc">Defines a size provider that reads mean growth outputs and prepares population-level size probabiliti...</div></div>
 <div class="ttc" id="amodel__object_8hpp_html"><div class="ttname"><a href="model__object_8hpp.html">model_object.hpp</a></div><div class="ttdoc">Definition of the FIMSObject structure.</div></div>
-<div class="ttc" id="anamespacefims__popdy_html_a5a39b32817ff547732750cee9acf6fd8"><div class="ttname"><a href="namespacefims__popdy.html#a5a39b32817ff547732750cee9acf6fd8">fims_popdy::BuildAgeToLengthConversionFleet</a></div><div class="ttdeci">std::shared_ptr&lt; AgeToLengthConversionBase&lt; Type &gt; &gt; BuildAgeToLengthConversionFleet(const std::shared_ptr&lt; Population&lt; Type &gt; &gt; &amp;population, const std::shared_ptr&lt; Fleet&lt; Type &gt; &gt; &amp;fleet)</div><div class="ttdoc">Build the active age-to-length conversion for a fleet from the current population and fleet state.</div><div class="ttdef"><b>Definition</b> runtime.hpp:44</div></div>
+<div class="ttc" id="anamespacefims__popdy_html_a5a39b32817ff547732750cee9acf6fd8"><div class="ttname"><a href="namespacefims__popdy.html#a5a39b32817ff547732750cee9acf6fd8">fims_popdy::BuildAgeToLengthConversionFleet</a></div><div class="ttdeci">std::shared_ptr&lt; AgeToLengthConversionBase&lt; Type &gt; &gt; BuildAgeToLengthConversionFleet(const std::shared_ptr&lt; Population&lt; Type &gt; &gt; &amp;population, const std::shared_ptr&lt; Fleet&lt; Type &gt; &gt; &amp;fleet)</div><div class="ttdoc">Build the active age-to-length conversion for a fleet from the current population and fleet state.</div><div class="ttdef"><b>Definition</b> runtime.hpp:41</div></div>
 <div class="ttc" id="apopulation_8hpp_html"><div class="ttname"><a href="population_8hpp.html">population.hpp</a></div><div class="ttdoc">Defines the Population class and its fields and methods.</div></div>
 <div class="ttc" id="arecruitment_8hpp_html"><div class="ttname"><a href="recruitment_8hpp.html">recruitment.hpp</a></div><div class="ttdoc">Includes any .hpp files within the subfolders so that only this file needs to included in include sta...</div></div>
 <div class="ttc" id="aruntime_8hpp_html"><div class="ttname"><a href="runtime_8hpp.html">runtime.hpp</a></div><div class="ttdoc">Shared runtime helpers for constructing and validating fleet age-to-length conversions.</div></div>

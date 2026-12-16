@@ -555,18 +555,18 @@ fit <- FIMS::fit_fims(
 )
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 5 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00053 to 0.00011 after 5 steps.
+#> ℹ Maximum gradient went from 0.00045 to 9e-05 after 5 steps.
 #> ✔ Finished optimization
 #> ℹ Convergence: "NOTE" from "sdreport". Use `sanity_fims(fit)` to see each
 #>   check.
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 3.48034 seconds
+#> ℹ Total run time was 2.11579 seconds
 #> ℹ Number of parameters: fixed_effects=39, random_effects=1, and total=40
-#> ℹ Maximum gradient= 0.00011
+#> ℹ Maximum gradient= 9e-05
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 186.55891
-#> • Total NLL= 91.41618
-#> ℹ Terminal SB= 30240.05672
+#> • Total NLL= 91.72993
+#> ℹ Terminal SB= 30167.30953
 
 # Keep only the core VonBertalanffySchnute Growth estimates.
 growth_estimates <- FIMS::get_estimates(fit) |>
@@ -611,7 +611,7 @@ tibble::tibble(
 #> # A tibble: 1 × 2
 #>   convergence max_gradient
 #>         <int>        <dbl>
-#> 1           0     0.000107
+#> 1           0    0.0000913
 ```
 
 A convergence code of `0` indicates normal optimizer convergence. The

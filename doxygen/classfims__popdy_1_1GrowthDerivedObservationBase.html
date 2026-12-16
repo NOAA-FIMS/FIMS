@@ -233,10 +233,8 @@ Inheritance diagram for fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;:<
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a717f891183366f17514b2e85420ca7c1" id="r_a717f891183366f17514b2e85420ca7c1"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a717f891183366f17514b2e85420ca7c1">SetAgeOffset</a> (double min_age)=0</td></tr>
-<tr class="memdesc:a717f891183366f17514b2e85420ca7c1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the minimum modeled age used to translate cached age indices.  <br /></td></tr>
-<tr class="memitem:aa289b74e92f2ee56ef8ec10bfcc9e2f0" id="r_aa289b74e92f2ee56ef8ec10bfcc9e2f0"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa289b74e92f2ee56ef8ec10bfcc9e2f0">Initialize</a> (std::size_t n_years, std::size_t n_ages)=0</td></tr>
-<tr class="memdesc:aa289b74e92f2ee56ef8ec10bfcc9e2f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize any cached growth products.  <br /></td></tr>
+<tr class="memitem:ab84f6e468b0d2a0a2952519a9d65e1a9" id="r_ab84f6e468b0d2a0a2952519a9d65e1a9"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab84f6e468b0d2a0a2952519a9d65e1a9">Initialize</a> (std::size_t n_years, std::size_t n_ages, double min_age)=0</td></tr>
+<tr class="memdesc:ab84f6e468b0d2a0a2952519a9d65e1a9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize any cached growth products.  <br /></td></tr>
 <tr class="memitem:a1b946046bf695547f1f6c889ad2bf575" id="r_a1b946046bf695547f1f6c889ad2bf575"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b946046bf695547f1f6c889ad2bf575">SupportsAgeToLengthConversionDerived</a> () const =0</td></tr>
 <tr class="memdesc:a1b946046bf695547f1f6c889ad2bf575"><td class="mdescLeft">&#160;</td><td class="mdescRight">Report whether this growth object can support the dynamic age-to-length conversion path.  <br /></td></tr>
 <tr class="memitem:a82b5f1e16b7a4703dfaa9ab9cd670e9e" id="r_a82b5f1e16b7a4703dfaa9ab9cd670e9e"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a82b5f1e16b7a4703dfaa9ab9cd670e9e">PrepareGrowthProducts</a> ()=0</td></tr>
@@ -315,8 +313,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="aa289b74e92f2ee56ef8ec10bfcc9e2f0" name="aa289b74e92f2ee56ef8ec10bfcc9e2f0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa289b74e92f2ee56ef8ec10bfcc9e2f0">&#9670;&#160;</a></span>Initialize()</h2>
+<a id="ab84f6e468b0d2a0a2952519a9d65e1a9" name="ab84f6e468b0d2a0a2952519a9d65e1a9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab84f6e468b0d2a0a2952519a9d65e1a9">&#9670;&#160;</a></span>Initialize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -334,7 +332,12 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>min_age</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -349,11 +352,12 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of modeled years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of modeled ages. </td></tr>
+    <tr><td class="paramname">min_age</td><td>Minimum modeled age on the natural scale. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#ac1c9f989e2d2da6f81a2311a808db0b3">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
+<p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#a44de2fe974230009c4ecc7df63a97b7e">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
 
 </div>
 </div>
@@ -385,43 +389,6 @@ template&lt;typename Type&gt; </div>
 <p>Prepare growth products for the current model state. </p>
 
 <p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#abd86b3597cb0869a641338de80e21d86">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
-<a id="a717f891183366f17514b2e85420ca7c1" name="a717f891183366f17514b2e85420ca7c1"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a717f891183366f17514b2e85420ca7c1">&#9670;&#160;</a></span>SetAgeOffset()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">virtual void <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html">fims_popdy::GrowthDerivedObservationBase</a>&lt; Type &gt;::SetAgeOffset </td>
-          <td>(</td>
-          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>min_age</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Set the minimum modeled age used to translate cached age indices. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">min_age</td><td>Minimum age on the natural scale. </td></tr>
-  </table>
-  </dd>
-</dl>
-
-<p>Implemented in <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#a322bf68bb807962d201d1b531fa80205">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; Type &gt;</a>.</p>
 
 </div>
 </div>

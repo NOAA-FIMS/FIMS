@@ -22,7 +22,7 @@
   },
   {
     "title": "Running diagnostics on a FIMS model",
-    "summary": "How to run diagnostics on your FIMS model.",
+    "summary": "How to check the fit of your FIMS model with residuals, likelihood profiles, and retrospective analyses.",
     "level": "new-user",
     "page": "https://noaa-fims.github.io/FIMS/articles/fims-diagnostics.html",
     "source": "vignettes/fims-diagnostics.Rmd"

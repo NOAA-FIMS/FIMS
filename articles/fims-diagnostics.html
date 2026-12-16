@@ -103,6 +103,86 @@
 
     
     
+<p>This vignette shows how to check a fitted FIMS model. It starts with
+the data and the residuals of the fit, which only need the fitted model,
+and then covers likelihood profiles and retrospective analyses, which
+refit the model many times. Most of the figures come from <a href="https://nmfs-ost.github.io/stockplotr/" class="external-link">{stockplotr}</a>:</p>
+<table class="table">
+<colgroup>
+<col width="32%">
+<col width="27%">
+<col width="40%">
+</colgroup>
+<thead><tr class="header">
+<th>Diagnostic</th>
+<th>Function</th>
+<th>What it shows</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Data</td>
+<td>
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a <code>FIMSFrame</code>
+</td>
+<td>Which fleets have which data in which years</td>
+</tr>
+<tr class="even">
+<td>Index fit</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_index.html" class="external-link">stockplotr::plot_index()</a></code></td>
+<td>Observed and expected index with intervals</td>
+</tr>
+<tr class="odd">
+<td>Index residuals</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_joint_residuals.html" class="external-link">stockplotr::plot_joint_residuals()</a></code></td>
+<td>Residuals over time with a smoother; RMSE or SDNR</td>
+</tr>
+<tr class="even">
+<td>Index residuals</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_runs_test.html" class="external-link">stockplotr::plot_runs_test()</a></code></td>
+<td>Runs test for non-random residuals and three-sigma limits</td>
+</tr>
+<tr class="odd">
+<td>Composition fit</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_distribution.html" class="external-link">stockplotr::plot_composition_distribution()</a></code></td>
+<td>Observed and expected compositions</td>
+</tr>
+<tr class="even">
+<td>Composition residuals</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residuals.html" class="external-link">stockplotr::plot_composition_residuals()</a></code></td>
+<td>Bubble plot of Pearson residuals by year and bin</td>
+</tr>
+<tr class="odd">
+<td>Composition residuals</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_distribution.html" class="external-link">stockplotr::plot_composition_residual_distribution()</a></code></td>
+<td>Q-Q plot of residuals; SDNR</td>
+</tr>
+<tr class="even">
+<td>Composition residuals</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_pattern.html" class="external-link">stockplotr::plot_composition_residual_pattern()</a></code></td>
+<td>Bias by bin or year, with a runs test</td>
+</tr>
+<tr class="odd">
+<td>Composition weights</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_francis.html" class="external-link">stockplotr::plot_composition_francis()</a></code></td>
+<td>Mean age or length over time; Francis (2011) weights</td>
+</tr>
+<tr class="even">
+<td>Composition weights</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_samples.html" class="external-link">stockplotr::plot_composition_samples()</a></code></td>
+<td>Input versus effective sample size; McAllister-Ianelli weights</td>
+</tr>
+<tr class="odd">
+<td>Likelihood profile</td>
+<td><code><a href="../reference/plot_likelihood.html">plot_likelihood()</a></code></td>
+<td>Change in likelihood, in total and by data type</td>
+</tr>
+<tr class="even">
+<td>Retrospective</td>
+<td><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_spawning_biomass.html" class="external-link">stockplotr::plot_spawning_biomass()</a></code></td>
+<td>Estimates from each peel; Mohn’s rho</td>
+</tr>
+</tbody>
+</table>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/noaa-fims/fims" class="external-link">FIMS</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"FIMS"</span><span class="op">)</span></span>
@@ -139,7 +219,7 @@ default parameters.</p>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Finished sdreport</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Convergence: <span style="color: #0000BB;">"OK"</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> FIMS model version: <span style="color: #0000BB;">0.11.0.9000</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">35.63826</span> seconds</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">22.9026</span> seconds</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Maximum gradient= <span style="color: #0000BB;">0.00034</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Negative log likelihood (NLL):</span></span>
@@ -149,6 +229,234 @@ default parameters.</p>
 <span></span>
 <span><span class="co"># Clear memory post-run</span></span>
 <span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="data-available-to-the-model">Data available to the model<a class="anchor" aria-label="anchor" href="#data-available-to-the-model"></a>
+</h2>
+<p>Before looking at the fit, it helps to see what data the model has.
+Calling <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> on a <code>FIMSFrame</code> shows which
+fleets have which types of data in which years, using
+<code><a href="https://rdrr.io/pkg/stockplotr/man/plot_data_availability.html" class="external-link">stockplotr::plot_data_availability()</a></code>. Each panel is a type
+of data and each row is a fleet. In this example the fishery
+(<code>fleet1</code>) has landings and age and length compositions, and
+the survey (<code>survey1</code>) has an index and age and length
+compositions, in every year.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">data_4_model</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/data-availability-1.png" class="r-plt" alt="Grid of squares showing that landings, the index, and age and length compositions are available in every year for the fishery and the survey." width="100%"></p>
+</div>
+<div class="section level2">
+<h2 id="residuals">Residuals<a class="anchor" aria-label="anchor" href="#residuals"></a>
+</h2>
+<p>Residuals are the first place to look when checking whether a model
+fits its data. This section uses the residual diagnostics in <a href="https://nmfs-ost.github.io/stockplotr/" class="external-link">{stockplotr}</a>, which
+follow the plots in <code>r4ss</code>, <code>ss3diags</code>, and
+<code>JABBA</code>. One-step-ahead (OSA) residuals are not yet available
+in FIMS, so we use Pearson residuals for compositions and log or
+standardized residuals for indices.</p>
+<div class="section level3">
+<h3 id="pearson-residuals-in-fims">Pearson residuals in FIMS<a class="anchor" aria-label="anchor" href="#pearson-residuals-in-fims"></a>
+</h3>
+<p><code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code> calculates Pearson residuals for a fitted
+FIMS model, as it does for models fit with <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code> and other
+modeling functions. It returns a tibble with one row for every data
+observation, the columns needed to identify it (e.g.,
+<code>label</code>, <code>fleet</code>, <code>year</code>,
+<code>age</code>, and <code>length</code>), <code>observed</code>,
+<code>expected</code>, and the residual in <code>resids</code>.
+Residuals are calculated when you ask for them rather than stored in the
+output of <code><a href="../reference/get_FIMSFit.html">get_estimates()</a></code>. If you only have the output of
+<code><a href="../reference/get_FIMSFit.html">get_estimates()</a></code>, e.g., saved to a file,
+<code><a href="../reference/calculate_residuals.html">calculate_residuals()</a></code> adds the same <code>resids</code>
+column to it. <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code> also returns the residuals, in
+<code>.resid</code>, next to the observed and predicted values.</p>
+<p>A Pearson residual is the observed value minus the expected value,
+divided by the standard deviation implied by the likelihood. See
+<code><a href="../reference/calculate_residuals.html">calculate_residuals()</a></code> for hose this is calculated for
+normal, lognormal, and multinomial data, and when a residual is
+<code>NA</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_residuals</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">base_model</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_residuals</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">resids</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">label</span>, <span class="va">fleet</span>, <span class="va">distribution</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
+<span><span class="co">#&gt;   label               fleet   distribution     n</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>               <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> agecomp_expected    fleet1  multinomial    360</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> agecomp_expected    survey1 multinomial    360</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> catch_expected      fleet1  log_normal      30</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> index_expected      survey1 log_normal      30</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> lengthcomp_expected fleet1  multinomial    660</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> lengthcomp_expected survey1 multinomial    660</span></span></code></pre></div>
+<p>If the model and the data agree, Pearson residuals have a mean near
+zero and a standard deviation near one. A standard deviation of the
+normalized residuals (SDNR) well above one suggests the data are given
+too much weight (the assumed variance is too small); well below one
+suggests they are given too little.</p>
+<p>The {stockplotr} plotting functions use a standard format that
+<code><a href="https://rdrr.io/pkg/stockplotr/man/convert_output.html" class="external-link">stockplotr::convert_output()</a></code> creates from the output of
+<code><a href="../reference/get_FIMSFit.html">get_estimates()</a></code>. It splits each data point into an observed
+and a predicted row, e.g., <code>index_observed</code> and
+<code>index_predicted</code>. For compatibility with older versions of
+the converter, copy the reported years to <code>year_i</code> while
+retaining <code>year</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">output</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get_FIMSFit.html">get_estimates</a></span><span class="op">(</span><span class="va">base_model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>year_i <span class="op">=</span> <span class="va">.data</span><span class="op">[[</span><span class="st">"year"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/convert_output.html" class="external-link">convert_output</a></span><span class="op">(</span>models <span class="op">=</span> <span class="st">"fims"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="index-of-abundance">Index of abundance<a class="anchor" aria-label="anchor" href="#index-of-abundance"></a>
+</h3>
+<p>Start by looking at the fit itself.
+<code><a href="https://rdrr.io/pkg/stockplotr/man/plot_index.html" class="external-link">stockplotr::plot_index()</a></code> shows the observed index as points
+with 95% intervals from the observation error and the expected index as
+a line.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_index.html" class="external-link">plot_index</a></span><span class="op">(</span><span class="va">output</span>, interactive <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/index-fit-1.png" class="r-plt" alt="Observed survey index with error bars and the expected index as a line, both declining over time." width="100%"></p>
+<p><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_joint_residuals.html" class="external-link">stockplotr::plot_joint_residuals()</a></code> plots the log
+residuals,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>o</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(o) - \log(p)</annotation></semantics></math>,
+of every index over time, with a loess smoother and the root mean square
+error (RMSE). With several surveys the residuals of all indices are
+overlaid on one panel, so a year in which every index misses in the same
+direction stands out. A trend in the smoother points to a pattern the
+model is not capturing, such as a change in catchability.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_joint_residuals.html" class="external-link">plot_joint_residuals</a></span><span class="op">(</span><span class="va">output</span>, interactive <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/index-joint-residuals-1.png" class="r-plt" alt="Log residuals of the survey index by year as vertical lines from zero, with the root mean square error." width="100%"></p>
+<p>With <code>scaled = TRUE</code>, the log residuals are divided by the
+log-scale standard error of each observation, giving standardized
+residuals and the SDNR along with its critical value. These are close
+to, but not the same as, the FIMS Pearson residuals in
+<code>resids</code>, which are calculated on the natural scale. Here the
+SDNR is well below one: the residuals are smaller than the observation
+error assumed for the survey would suggest.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_joint_residuals.html" class="external-link">plot_joint_residuals</a></span><span class="op">(</span></span>
+<span>  <span class="va">output</span>,</span>
+<span>  scaled <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  overlay <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  interactive <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/index-joint-residuals-scaled-1.png" class="r-plt" alt="Standardized residuals of the survey index by year with a loess smoother and the SDNR, which is below its critical value." width="100%"></p>
+<p><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_runs_test.html" class="external-link">stockplotr::plot_runs_test()</a></code> checks whether the signs of
+the log residuals are random over time (Carvalho et al. 2017). The
+shaded band spans three-sigma limits; it is green when the runs test
+passes
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>≥</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">p \geq 0.05</annotation></semantics></math>)
+and red when it fails, and residuals outside the limits are filled red.
+Too few runs, i.e., long stretches of positive or negative residuals,
+suggest the model is missing a trend in the data.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_runs_test.html" class="external-link">plot_runs_test</a></span><span class="op">(</span><span class="va">output</span>, interactive <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/index-runs-test-1.png" class="r-plt" alt="Survey index residuals by year inside a green band, showing the runs test passed." width="100%"></p>
+</div>
+<div class="section level3">
+<h3 id="age-and-length-compositions">Age and length compositions<a class="anchor" aria-label="anchor" href="#age-and-length-compositions"></a>
+</h3>
+<p>The composition plots in {stockplotr} accept the output of
+<code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code> directly. We keep the multinomial data and
+rename <code>resids</code> to <code>pearson</code> so the plots use the
+residuals FIMS has calculated. We also add the sample size of each
+composition, <code>n</code>, which FIMS takes as the sum of the
+observations; some plots use it for intervals and data weights. Most
+composition plots accept <code>comp_type</code> (<code>"age"</code> or
+<code>"length"</code>) and <code>fleet</code> to plot one type of
+composition or one fleet at a time.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">composition</span> <span class="op">&lt;-</span> <span class="va">fit_residuals</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">distribution</span> <span class="op">==</span> <span class="st">"multinomial"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">label</span>, <span class="va">fleet</span>, <span class="va">year</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">observed</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">ungroup</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/rename.html" class="external-link">rename</a></span><span class="op">(</span>pearson <span class="op">=</span> <span class="va">resids</span><span class="op">)</span></span></code></pre></div>
+<p>Aggregating the compositions across years, weighted by sample size,
+gives an overview of the fit for each fleet.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_distribution.html" class="external-link">plot_composition_distribution</a></span><span class="op">(</span></span>
+<span>  <span class="va">composition</span>,</span>
+<span>  comp_type <span class="op">=</span> <span class="st">"age"</span>,</span>
+<span>  aggregate <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-aggregate-1.png" class="r-plt" alt="Observed and expected age compositions summed across years for the fishery and the survey; the expected values closely match the observations." width="100%"></p>
+<p>The bubble plot shows the Pearson residual of every bin in every
+year. Filled bubbles are bins where more fish were observed than
+expected, and open bubbles bins where fewer were observed. Look for
+diagonal lines of bubbles of the same sign, which point to cohorts the
+model gets wrong, and for blocks or stripes, which point to misfit in a
+group of years or bins (e.g., selectivity). The largest residual in each
+panel is in its label.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residuals.html" class="external-link">plot_composition_residuals</a></span><span class="op">(</span><span class="va">composition</span>, comp_type <span class="op">=</span> <span class="st">"age"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-bubble-1.png" class="r-plt" alt="Bubble plot of Pearson residuals of the age compositions for the fishery and the survey by year and age, with no obvious pattern." width="100%"></p>
+<p><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_distribution.html" class="external-link">stockplotr::plot_composition_residual_distribution()</a></code>
+compares the residuals of each fleet and type of composition to a
+standard normal distribution in a Q-Q plot, and gives the SDNR in the
+panel label. Points off the line in the tails show heavy tails or
+outliers. In this example the age compositions have an SDNR near one, as
+expected, while the length compositions have an SDNR well below one and
+an S-shaped Q-Q plot: the length compositions are fit more closely than
+a multinomial distribution with this sample size would predict.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_distribution.html" class="external-link">plot_composition_residual_distribution</a></span><span class="op">(</span><span class="va">composition</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Both age and length compositions found; use `comp_type` to plot one type at a time.</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-residual-distribution-1.png" class="r-plt" alt="Q-Q plots of Pearson residuals for age and length compositions for each fleet; age composition residuals follow the one-to-one line and length composition residuals are flatter than the line." width="100%"></p>
+<p><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_pattern.html" class="external-link">stockplotr::plot_composition_residual_pattern()</a></code>
+summarizes the residuals by bin (or by year, with
+<code>by = "year"</code>), showing the mean and spread of the residuals
+in each bin. A mean away from zero is a bias, e.g., consistently too few
+old fish expected. A runs test is applied to the signs of the residuals
+across years within each bin, and filled points flag bins with a
+non-random pattern.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residual_pattern.html" class="external-link">plot_composition_residual_pattern</a></span><span class="op">(</span><span class="va">composition</span>, comp_type <span class="op">=</span> <span class="st">"age"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-residual-pattern-1.png" class="r-plt" alt="Mean and range of Pearson residuals by age for the fishery and the survey, centered on zero." width="100%"></p>
+<p>Pearson residuals for individual bins can hide trends that show up
+when the composition is summarized.
+<code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_francis.html" class="external-link">stockplotr::plot_composition_francis()</a></code> plots the observed
+mean age (or length) in each year, with intervals based on the sample
+size, against the expected mean. If the intervals are much narrower than
+the spread of the points around the line, the sample sizes are too
+large. The panel labels give the Francis (2011) TA1.8 weight and its
+interval: a weight below one suggests the sample sizes should be
+reduced.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_francis.html" class="external-link">plot_composition_francis</a></span><span class="op">(</span><span class="va">composition</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Both age and length compositions found; use `comp_type` to plot one type at a time.</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-francis-1.png" class="r-plt" alt="Observed mean age and mean length by year with intervals and the expected mean as a line for the fishery and the survey, declining over time." width="100%"></p>
+<p><code><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_samples.html" class="external-link">stockplotr::plot_composition_samples()</a></code> compares the
+input sample size with the effective sample size implied by the fit to
+each year, and gives the McAllister-Ianelli weight (the harmonic mean of
+the effective sample sizes divided by the mean input sample size). The
+<code>data_big</code> compositions all have an input sample size of 200,
+so the points line up on a single vertical line.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_samples.html" class="external-link">plot_composition_samples</a></span><span class="op">(</span><span class="va">composition</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Both age and length compositions found; use `comp_type` to plot one type at a time.</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/composition-samples-1.png" class="r-plt" alt="Effective sample size against input sample size for each composition, with McAllister-Ianelli weights in the panel labels." width="100%"></p>
+<p>The two weighting methods often disagree. Here, the
+McAllister-Ianelli weights are near one for the age compositions and
+much larger than one for the length compositions, consistent with the
+small SDNR above, whereas the Francis weights are larger than one for
+the fishery and closer to one for the survey, whose intervals include
+one. Neither is applied automatically; they are a guide to whether the
+input sample sizes are reasonable.</p>
+<p>Each of these functions returns a <code>ggplot</code> object, so it
+can be modified with {ggplot2}, e.g., by adding labels or a theme.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_composition_residuals.html" class="external-link">plot_composition_residuals</a></span><span class="op">(</span></span>
+<span>  <span class="va">composition</span>,</span>
+<span>  comp_type <span class="op">=</span> <span class="st">"age"</span>,</span>
+<span>  fleet <span class="op">=</span> <span class="st">"survey1"</span></span>
+<span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Survey age composition residuals"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_bw</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="fims-diagnostics_files/figure-html/customize-1.png" class="r-plt" alt="The bubble plot of survey age composition residuals with a black and white theme and a title." width="100%"></p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="likelihood-profile">Likelihood profile<a class="anchor" aria-label="anchor" href="#likelihood-profile"></a>
@@ -174,7 +482,7 @@ to as many as you want/can use. <em>NOTE: If left empty, the default for
 <code>n_cores</code> is one less than the number of cores on your
 machine so this could unexpectedly use up a lot of your computing
 power.</em></p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">like_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run_fims_likelihood.html">run_fims_likelihood</a></span><span class="op">(</span></span>
 <span>  model <span class="op">=</span> <span class="va">base_model</span>,</span>
 <span>  parameters <span class="op">=</span> <span class="va">parameters</span>,</span>
@@ -195,7 +503,7 @@ data type in the color lines below it. This plot indicates that the
 R<sub>0</sub> value estimated by the base model (13.9) is the value that
 leads to the lowest likelihood and all of the data types support this
 (i.e., the data do not conflict).</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fig_likelihood_profile</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/plot_likelihood.html">plot_likelihood</a></span><span class="op">(</span><span class="va">like_fit</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fig_likelihood_profile</span><span class="op">)</span></span></code></pre></div>
 <p><img src="fims-diagnostics_files/figure-html/unnamed-chunk-2-1.png" class="r-plt" alt="Curved lines showing change in likelihood in total and for each data type." width="100%"></p>
@@ -203,7 +511,7 @@ leads to the lowest likelihood and all of the data types support this
 customized and added onto. The default theme is
 <code><a href="https://rdrr.io/pkg/stockplotr/man/theme_noaa.html" class="external-link">stockplotr::theme_noaa</a></code>, however to change the theme or
 colors used, you can simply add them after the main plot function.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fig_likelihood_custom_theme</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/plot_likelihood.html">plot_likelihood</a></span><span class="op">(</span><span class="va">like_fit</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_bw</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fig_likelihood_custom_theme</span><span class="op">)</span></span></code></pre></div>
@@ -215,7 +523,7 @@ colors used, you can simply add them after the main plot function.</p>
 <p>Once you are finished running a FIMS model, it is always good
 practice to clear the C++ memory from one FIMS model run to the
 next.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -266,7 +574,7 @@ argument.</p>
 than the number of cores on your machine so this could unexpectedly use
 up a lot of your computing power.</p>
 </blockquote>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">retro_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run_fims_retrospective.html">run_fims_retrospective</a></span><span class="op">(</span></span>
 <span>  years_to_remove <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">2</span>,</span>
 <span>  <span class="va">data_4_model</span>,</span>
@@ -282,7 +590,7 @@ up a lot of your computing power.</p>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Finished sdreport</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Convergence: <span style="color: #0000BB;">"OK"</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> FIMS model version: <span style="color: #0000BB;">0.11.0.9000</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">36.50069</span> seconds</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">23.20042</span> seconds</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Maximum gradient= <span style="color: #0000BB;">0.00034</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Negative log likelihood (NLL):</span></span>
@@ -298,7 +606,7 @@ up a lot of your computing power.</p>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Finished sdreport</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Convergence: <span style="color: #0000BB;">"OK"</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> FIMS model version: <span style="color: #0000BB;">0.11.0.9000</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">35.44494</span> seconds</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">22.11089</span> seconds</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Number of parameters: fixed_effects=48, random_effects=28, and total=76</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Maximum gradient= <span style="color: #0000BB;">3e-04</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Negative log likelihood (NLL):</span></span>
@@ -314,7 +622,7 @@ up a lot of your computing power.</p>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Finished sdreport</span></span>
 <span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Convergence: <span style="color: #0000BB;">"OK"</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> FIMS model version: <span style="color: #0000BB;">0.11.0.9000</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">30.78833</span> seconds</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">19.27361</span> seconds</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Number of parameters: fixed_effects=47, random_effects=27, and total=74</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Maximum gradient= <span style="color: #0000BB;">0.00025</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Negative log likelihood (NLL):</span></span>
@@ -326,22 +634,40 @@ up a lot of your computing power.</p>
 </h3>
 <p>Once you have run a retrospective, you can then calculate the Mohn’s
 rho statistic for spawning biomass by:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">rho_sb</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calculate_mohns_rho.html">calculate_mohns_rho</a></span><span class="op">(</span><span class="va">retro_fit</span>, quantity <span class="op">=</span> <span class="st">"spawning_biomass"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rho_sb</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calculate_mohns_rho.html">calculate_mohns_rho</a></span><span class="op">(</span><span class="va">retro_fit</span>, quantity <span class="op">=</span> <span class="st">"spawning_biomass"</span><span class="op">)</span></span>
+<span><span class="va">rho_sb</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
+<span><span class="co">#&gt;   label            module_name mohns_rho</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> spawning_biomass Population    -<span style="color: #BB0000;">0.055</span><span style="color: #BB0000; text-decoration: underline;">0</span></span></span></code></pre></div>
+<p><code><a href="../reference/calculate_mohns_rho.html">calculate_mohns_rho()</a></code> returns a table with 1 row per
+series. A quantity such as <code>index_expected</code> has 1 series per
+fleet, so it gets 1 rho per fleet:</p>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/calculate_mohns_rho.html">calculate_mohns_rho</a></span><span class="op">(</span><span class="va">retro_fit</span>, quantity <span class="op">=</span> <span class="st">"index_expected"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 5</span></span></span>
+<span><span class="co">#&gt;   label          module_name module_id fleet   mohns_rho</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> index_expected Fleet               1 fleet1    -<span style="color: #BB0000;">0.055</span><span style="color: #BB0000; text-decoration: underline;">8</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> index_expected Fleet               2 survey1   -<span style="color: #BB0000;">0.045</span><span style="color: #BB0000; text-decoration: underline;">2</span></span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="visualize-the-results">Visualize the results<a class="anchor" aria-label="anchor" href="#visualize-the-results"></a>
 </h3>
 <p>To visualize the results of the retrospective analysis, we can use
-{stockplotr} to display the quantity of interest. The function returns a
-<code>ggplot</code> object, which you can customize by adding layers as
-you normally would to a <code>ggplot</code>.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code><a href="https://rdrr.io/pkg/stockplotr/man/plot_spawning_biomass.html" class="external-link">stockplotr::plot_spawning_biomass()</a></code> with one line for each
+peel. The function returns a <code>ggplot</code> object, which you can
+customize by adding layers as you normally would to a
+<code>ggplot</code>.</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fig_retrospective_sb</span> <span class="op">&lt;-</span> <span class="fu">stockplotr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stockplotr/man/plot_spawning_biomass.html" class="external-link">plot_spawning_biomass</a></span><span class="op">(</span></span>
 <span>  <span class="va">retro_fit</span><span class="op">[[</span><span class="st">"estimates"</span><span class="op">]</span><span class="op">]</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/rename.html" class="external-link">rename</a></span><span class="op">(</span>estimate <span class="op">=</span> <span class="va">estimated</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>      uncertainty_label <span class="op">=</span> <span class="st">"se"</span></span>
+<span>      uncertainty_label <span class="op">=</span> <span class="st">"se"</span>,</span>
+<span>      <span class="co"># label needed for stockplotr; makes all peels from same model</span></span>
+<span>      model <span class="op">=</span> <span class="st">"FIMS"</span></span>
 <span>    <span class="op">)</span>,</span>
 <span>  group <span class="op">=</span> <span class="st">"model"</span>,</span>
 <span>  <span class="co"># The estimates have no unit column, so give the unit of weight_at_age</span></span>
@@ -357,7 +683,7 @@ model and each peel for the last six years. Each peel removes all of the
 data after its last year, including catch, so it has fewer years than
 the reference model. Its column is <code>NA</code> in the last rows of
 the table.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">retro_fit</span><span class="op">[[</span><span class="st">"estimates"</span><span class="op">]</span><span class="op">]</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">label</span> <span class="op">==</span> <span class="st">"spawning_biomass"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">label</span>, <span class="va">year</span>, <span class="va">estimated</span>, <span class="va">model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -383,9 +709,19 @@ the table.</p>
 <p>Once you are finished running a FIMS model, it is always good
 practice to clear the C++ memory from one FIMS model run to the
 next.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/Cpp_functions.html">clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
+</div>
+<div class="section level2">
+<h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
+</h2>
+<p>Carvalho, F., Punt, A.E., Chang, Y.-J., Maunder, M.N., and Piner,
+K.R. 2017. Can diagnostic tests help identify model misspecification in
+integrated stock assessments? Fisheries Research 192: 28–40.</p>
+<p>Francis, R.I.C.C. 2011. Data weighting in statistical fisheries stock
+assessment models. Canadian Journal of Fisheries and Aquatic Sciences
+68: 1124–1138.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
@@ -394,7 +730,7 @@ next.</p>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Kelli F. Johnson, Grant D. Adams, Jon K. T. Brodziak, Kathryn L. Doering, Daniel R. Goethel, Andrea M. Havron, Alexander J. Jensen, Ronald Klasky, Peter T. Kuriyama, Emily M. Liljestrand, Christopher M. Legault, Bai Li, Timothy J. Miller, Cole C. Monnahan, Elizabeth F. Perl, Megumi C. Oshima, Kyle W. Shertzer, Christine C. Stawitz, Jane Y. Sullivan, Matthew Supernaw, Ian G. Taylor, Nathan R. Vaughan, Erik H. Williams, Adrianne T. Wilson.</p>
+  <p>Developed by Kelli F. Johnson, Grant D. Adams, Jon K. T. Brodziak, Kathryn L. Doering, Daniel R. Goethel, Andrea M. Havron, Alexander J. Jensen, Ronald Klasky, Peter T. Kuriyama, Emily M. Liljestrand, Christopher M. Legault, Bai Li, Timothy J. Miller, Cole C. Monnahan, Elizabeth F. Perl, Megumi C. Oshima, Kyle W. Shertzer, Christine C. Stawitz, Jane Y. Sullivan, Matthew Supernaw, Ian G. Taylor, Nathan R. Vaughan, Erik H. Williams, Adrianne T. Wilson, Eric J. Ward.</p>
 </div>
 
 <div class="pkgdown-footer-right">

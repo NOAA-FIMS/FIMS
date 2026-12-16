@@ -53,7 +53,6 @@ var NAVTREE =
         [ "Functions", "functions_func.html", "functions_func" ],
         [ "Variables", "functions_vars.html", "functions_vars" ],
         [ "Typedefs", "functions_type.html", null ],
-        [ "Enumerations", "functions_enum.html", null ],
         [ "Related Symbols", "functions_rela.html", null ]
       ] ]
     ] ],
@@ -75,10 +74,10 @@ var NAVTREEINDEX =
 "classFleetInterfaceBase.html#a65f53edf247ffd853afb80ff0d615494",
 "classSharedReal.html#a52ce6bd83814f074b9e352ef15720e46",
 "classfims__info_1_1Information.html#ac9d5c5b0cd26b465ac914828ed338137",
-"classfims__popdy_1_1GrowthModelBase.html#a12741877ac8782b810de7b593e7f2ffd",
-"growth__derived__size__provider_8hpp.html",
-"structfims__distributions_1_1LogNormalLPDF.html",
-"structfims__popdy_1_1LogisticMaturity.html#ab72445a1475fb37ee56e1ae81790446c"
+"classfims__popdy_1_1SizeDistributionProviderBase.html#a08d3c78a8c9fec839c459b173131b27a",
+"init__tmb_8hpp.html#a96c639830534f129df46f7129a9848af",
+"structfims__model__object_1_1FIMSMemoryTracker.html#aa714fd275e924fae47d51824b0e705cc",
+"structfims__popdy_1_1Population.html#a3cb1494bdc9104bb9ee7b8ed70a56db5"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

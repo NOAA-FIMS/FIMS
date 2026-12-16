@@ -235,8 +235,6 @@ Inheritance diagram for fims_popdy::AgeToLengthConversionBase&lt; Type &gt;:</di
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a9e794a731361a49416cb513df4f5603c" id="r_a9e794a731361a49416cb513df4f5603c"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e794a731361a49416cb513df4f5603c">IsActive</a> () const =0</td></tr>
 <tr class="memdesc:a9e794a731361a49416cb513df4f5603c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns whether this age-to-length conversion is active and valid for use.  <br /></td></tr>
-<tr class="memitem:ac550bb9f77d76d631e9c5038e2005634" id="r_ac550bb9f77d76d631e9c5038e2005634"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac550bb9f77d76d631e9c5038e2005634">PrepareForCurrentState</a> ()=0</td></tr>
-<tr class="memdesc:ac550bb9f77d76d631e9c5038e2005634"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepare this age-to-length conversion for the current model state.  <br /></td></tr>
 <tr class="memitem:afac66c0dcdddeeda5dfa8d8698cbd6c4" id="r_afac66c0dcdddeeda5dfa8d8698cbd6c4"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afac66c0dcdddeeda5dfa8d8698cbd6c4">BuildAgeToLengthConversionRow</a> (size_t year, size_t age, <a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;out_row) const =0</td></tr>
 <tr class="memdesc:afac66c0dcdddeeda5dfa8d8698cbd6c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the age-to-length conversion row for a given year and age.  <br /></td></tr>
 <tr class="inherit_header pub_methods_structfims__model__object_1_1FIMSObject"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_methods_structfims__model__object_1_1FIMSObject')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Member Functions inherited from <a class="el" href="structfims__model__object_1_1FIMSObject.html">fims_model_object::FIMSObject&lt; Type &gt;</a></td></tr>
@@ -349,38 +347,6 @@ template&lt;typename Type&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if the age-to-length conversion can be used to build rows. </dd></dl>
 
 <p>Implemented in <a class="el" href="structfims__popdy_1_1AgeToLengthConversionDerived.html#a732e6f2a01cd877cf854dbf74bbb966f">fims_popdy::AgeToLengthConversionDerived&lt; Type &gt;</a>, and <a class="el" href="structfims__popdy_1_1AgeToLengthConversionFixed.html#acbf533d8272520ebe321abfdc224f62c">fims_popdy::AgeToLengthConversionFixed&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
-<a id="ac550bb9f77d76d631e9c5038e2005634" name="ac550bb9f77d76d631e9c5038e2005634"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac550bb9f77d76d631e9c5038e2005634">&#9670;&#160;</a></span>PrepareForCurrentState()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">virtual bool <a class="el" href="structfims__popdy_1_1AgeToLengthConversionBase.html">fims_popdy::AgeToLengthConversionBase</a>&lt; Type &gt;::PrepareForCurrentState </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Prepare this age-to-length conversion for the current model state. </p>
-<dl class="section return"><dt>Returns</dt><dd>True if the age-to-length conversion is ready to build rows for the current state. </dd></dl>
-
-<p>Implemented in <a class="el" href="structfims__popdy_1_1AgeToLengthConversionDerived.html#a13f21ca7f4e3fa529be21375e3f27369">fims_popdy::AgeToLengthConversionDerived&lt; Type &gt;</a>, and <a class="el" href="structfims__popdy_1_1AgeToLengthConversionFixed.html#ac8b2e1cc23a56d4e7419cbc347885c41">fims_popdy::AgeToLengthConversionFixed&lt; Type &gt;</a>.</p>
 
 </div>
 </div>

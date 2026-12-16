@@ -231,60 +231,10 @@ Inheritance diagram for fims_popdy::VonBertalanffySchnuteGrowthModelAdapter&lt; 
   </map>
 </div></div>
 <table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
-Public Types</h2></td></tr>
-<tr class="memitem:a0349ac095e889a84f39112b70ff1093a" id="r_a0349ac095e889a84f39112b70ff1093a"><td class="memItemLeft" align="right" valign="top"><a id="a0349ac095e889a84f39112b70ff1093a" name="a0349ac095e889a84f39112b70ff1093a"></a>enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0349ac095e889a84f39112b70ff1093a">LengthReferenceParameterization</a> { <b>kEstimatedReferenceLengths</b> = 0
-, <b>kConstantLengthYoungEstimatedLengthOld</b>
-, <b>kEstimatedLengthYoungBelowConstantLengthOld</b>
-, <b>kBothConstant</b>
- }</td></tr>
-<tr class="memdesc:a0349ac095e889a84f39112b70ff1093a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Options for how the two reference lengths are supplied. <br /></td></tr>
-</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:abc75d7ba71ff4896a40a52030739e777" id="r_abc75d7ba71ff4896a40a52030739e777"><td class="memItemLeft" align="right" valign="top"><a id="abc75d7ba71ff4896a40a52030739e777" name="abc75d7ba71ff4896a40a52030739e777"></a>
-void&#160;</td><td class="memItemRight" valign="bottom"><b>UseEstimatedReferenceMeanLengths</b> ()</td></tr>
-<tr class="memdesc:abc75d7ba71ff4896a40a52030739e777"><td class="mdescLeft">&#160;</td><td class="mdescRight">Estimate both reference mean lengths. <br /></td></tr>
-<tr class="memitem:af89a0581a9d3e2e1054cbfe755bef65b" id="r_af89a0581a9d3e2e1054cbfe755bef65b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af89a0581a9d3e2e1054cbfe755bef65b">UseConstantMeanLengthYoungWithEstimatedMeanLengthOld</a> (Type constant_mean_length_young)</td></tr>
-<tr class="memdesc:af89a0581a9d3e2e1054cbfe755bef65b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fix young reference length and estimate older reference mean length.  <br /></td></tr>
-<tr class="memitem:a946035a4f2c192147ee2a353f4d8aa77" id="r_a946035a4f2c192147ee2a353f4d8aa77"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a946035a4f2c192147ee2a353f4d8aa77">UseEstimatedMeanLengthYoungBelowConstantMeanLengthOld</a> (Type constant_mean_length_old)</td></tr>
-<tr class="memdesc:a946035a4f2c192147ee2a353f4d8aa77"><td class="mdescLeft">&#160;</td><td class="mdescRight">Estimate young reference length below a fixed old reference length.  <br /></td></tr>
-<tr class="memitem:a09948dc60a997bfae04eca890b59031e" id="r_a09948dc60a997bfae04eca890b59031e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a09948dc60a997bfae04eca890b59031e">UseConstantReferenceMeanLengths</a> (Type constant_mean_length_young, Type constant_mean_length_old)</td></tr>
-<tr class="memdesc:a09948dc60a997bfae04eca890b59031e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fix both young and old reference mean lengths.  <br /></td></tr>
-<tr class="memitem:aca8584cf6b6ad576b2f8e3691e8a5de6" id="r_aca8584cf6b6ad576b2f8e3691e8a5de6"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aca8584cf6b6ad576b2f8e3691e8a5de6">MeanLengthYoungVector</a> ()</td></tr>
-<tr class="memdesc:aca8584cf6b6ad576b2f8e3691e8a5de6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the working-scale storage for the first reference-length parameter.  <br /></td></tr>
-<tr class="memitem:aa708750a2743c70ed8b71c38a1da525f" id="r_aa708750a2743c70ed8b71c38a1da525f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa708750a2743c70ed8b71c38a1da525f">MeanLengthOldVector</a> ()</td></tr>
-<tr class="memdesc:aa708750a2743c70ed8b71c38a1da525f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access working-scale storage for the older reference length.  <br /></td></tr>
-<tr class="memitem:af2283cc55b6c4c48e2b4ff9ce5f4ed93" id="r_af2283cc55b6c4c48e2b4ff9ce5f4ed93"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af2283cc55b6c4c48e2b4ff9ce5f4ed93">GrowthCoefficientVector</a> ()</td></tr>
-<tr class="memdesc:af2283cc55b6c4c48e2b4ff9ce5f4ed93"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-scale VonBertalanffySchnute growth coefficient vector.  <br /></td></tr>
-<tr class="memitem:a21aa23299ec4293c36876b05706f4183" id="r_a21aa23299ec4293c36876b05706f4183"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a21aa23299ec4293c36876b05706f4183">ReferenceAgeForLengthYoungVector</a> ()</td></tr>
-<tr class="memdesc:a21aa23299ec4293c36876b05706f4183"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the first reference-age vector.  <br /></td></tr>
-<tr class="memitem:a86792adb719cb71353854a58abe4115c" id="r_a86792adb719cb71353854a58abe4115c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86792adb719cb71353854a58abe4115c">ReferenceAgeForLengthOldVector</a> ()</td></tr>
-<tr class="memdesc:a86792adb719cb71353854a58abe4115c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the second reference-age vector.  <br /></td></tr>
-<tr class="memitem:a33d66e51a757fc8182c9dbdc08d828b7" id="r_a33d66e51a757fc8182c9dbdc08d828b7"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a33d66e51a757fc8182c9dbdc08d828b7">LengthWeightAVector</a> ()</td></tr>
-<tr class="memdesc:a33d66e51a757fc8182c9dbdc08d828b7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-scale length-weight-a vector.  <br /></td></tr>
-<tr class="memitem:aae17706695fcbd663022506d514ac42c" id="r_aae17706695fcbd663022506d514ac42c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae17706695fcbd663022506d514ac42c">LengthWeightBVector</a> ()</td></tr>
-<tr class="memdesc:aae17706695fcbd663022506d514ac42c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-scale length-weight-b vector.  <br /></td></tr>
-<tr class="memitem:af3b0e83bdf03a0820902d1745249fe26" id="r_af3b0e83bdf03a0820902d1745249fe26"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af3b0e83bdf03a0820902d1745249fe26">LengthAtAgeSdYoungVector</a> ()</td></tr>
-<tr class="memdesc:af3b0e83bdf03a0820902d1745249fe26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-scale length-at-age SD at the younger reference age.  <br /></td></tr>
-<tr class="memitem:af436fa9a9034bb6d3ae6c6a072dabf7e" id="r_af436fa9a9034bb6d3ae6c6a072dabf7e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af436fa9a9034bb6d3ae6c6a072dabf7e">LengthAtAgeSdOldVector</a> ()</td></tr>
-<tr class="memdesc:af436fa9a9034bb6d3ae6c6a072dabf7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-scale length-at-age SD at the older reference age.  <br /></td></tr>
-<tr class="memitem:ae979b72a1e97daf6419555f9ced93eeb" id="r_ae979b72a1e97daf6419555f9ced93eeb"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae979b72a1e97daf6419555f9ced93eeb">LogSdLengthAtRefAgeYoungVector</a> ()</td></tr>
-<tr class="memdesc:ae979b72a1e97daf6419555f9ced93eeb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-SD vector for mean_length_young.  <br /></td></tr>
-<tr class="memitem:a2103d3499c25b7ee91716f1d027692ea" id="r_a2103d3499c25b7ee91716f1d027692ea"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2103d3499c25b7ee91716f1d027692ea">LogSdLengthAtRefAgeOldVector</a> ()</td></tr>
-<tr class="memdesc:a2103d3499c25b7ee91716f1d027692ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-SD vector for mean_length_old.  <br /></td></tr>
-<tr class="memitem:a0f56fe68ad9db381893d2aa1b2773cbe" id="r_a0f56fe68ad9db381893d2aa1b2773cbe"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0f56fe68ad9db381893d2aa1b2773cbe">LogSdGrowthCoefficientVector</a> ()</td></tr>
-<tr class="memdesc:a0f56fe68ad9db381893d2aa1b2773cbe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the log-SD vector for growth_coefficient.  <br /></td></tr>
-<tr class="memitem:ab8338d91374d86fb89ec2015abd60543" id="r_ab8338d91374d86fb89ec2015abd60543"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab8338d91374d86fb89ec2015abd60543">LogitCorrLengthAtRefAgeYoungLengthAtRefAgeOldVector</a> ()</td></tr>
-<tr class="memdesc:ab8338d91374d86fb89ec2015abd60543"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the transformed correlation vector for mean_length_young and mean_length_old.  <br /></td></tr>
-<tr class="memitem:a2052b81f169375d6aa3916bcbd2f8f4f" id="r_a2052b81f169375d6aa3916bcbd2f8f4f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2052b81f169375d6aa3916bcbd2f8f4f">LogitCorrLengthAtRefAgeYoungKVector</a> ()</td></tr>
-<tr class="memdesc:a2052b81f169375d6aa3916bcbd2f8f4f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the transformed correlation vector for mean_length_young and growth_coefficient.  <br /></td></tr>
-<tr class="memitem:a713789f16fc5a04eb5aa6fd20a448955" id="r_a713789f16fc5a04eb5aa6fd20a448955"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a713789f16fc5a04eb5aa6fd20a448955">LogitCorrLengthAtRefAgeOldKVector</a> ()</td></tr>
-<tr class="memdesc:a713789f16fc5a04eb5aa6fd20a448955"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access the transformed correlation vector for mean_length_old and growth_coefficient.  <br /></td></tr>
-<tr class="memitem:a322bf68bb807962d201d1b531fa80205" id="r_a322bf68bb807962d201d1b531fa80205"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a322bf68bb807962d201d1b531fa80205">SetAgeOffset</a> (double min_age) override</td></tr>
-<tr class="memdesc:a322bf68bb807962d201d1b531fa80205"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the minimum modeled age used by cached growth products.  <br /></td></tr>
-<tr class="memitem:ac1c9f989e2d2da6f81a2311a808db0b3" id="r_ac1c9f989e2d2da6f81a2311a808db0b3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac1c9f989e2d2da6f81a2311a808db0b3">Initialize</a> (std::size_t n_years, std::size_t n_ages) override</td></tr>
-<tr class="memdesc:ac1c9f989e2d2da6f81a2311a808db0b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize the backing growth model and cache dimensions.  <br /></td></tr>
+<tr class="memitem:a44de2fe974230009c4ecc7df63a97b7e" id="r_a44de2fe974230009c4ecc7df63a97b7e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a44de2fe974230009c4ecc7df63a97b7e">Initialize</a> (std::size_t n_years, std::size_t n_ages, double min_age=0.0) override</td></tr>
+<tr class="memdesc:a44de2fe974230009c4ecc7df63a97b7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initialize the backing growth model and cache dimensions.  <br /></td></tr>
 <tr class="memitem:a32b56e84b3afad3b9363264b49a4fad5" id="r_a32b56e84b3afad3b9363264b49a4fad5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a32b56e84b3afad3b9363264b49a4fad5">SupportsAgeToLengthConversionDerived</a> () const override</td></tr>
 <tr class="memdesc:a32b56e84b3afad3b9363264b49a4fad5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Report that the adapter supports growth-derived age-to-length conversion calculations.  <br /></td></tr>
 <tr class="memitem:a1c7c189013299146e110cfa00f6c97c8" id="r_a1c7c189013299146e110cfa00f6c97c8"><td class="memItemLeft" align="right" valign="top">virtual const Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1c7c189013299146e110cfa00f6c97c8">evaluate</a> (int year, const double &amp;a) override</td></tr>
@@ -309,13 +259,53 @@ uint32_t&#160;</td><td class="memItemRight" valign="bottom"><b>GetId</b> () cons
 <tr class="memitem:aa714fd275e924fae47d51824b0e705cc inherit pub_methods_structfims__model__object_1_1FIMSMemoryTracker" id="r_aa714fd275e924fae47d51824b0e705cc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structfims__model__object_1_1FIMSMemoryTracker.html#aa714fd275e924fae47d51824b0e705cc">register_self</a> (const uint32_t id)</td></tr>
 <tr class="memdesc:aa714fd275e924fae47d51824b0e705cc inherit pub_methods_structfims__model__object_1_1FIMSMemoryTracker"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a <a class="el" href="structfims__model__object_1_1FIMSObject.html" title="FIMSObject struct that defines member types and returns the unique id.">FIMSObject</a> instance with the memory tracker.  <br /></td></tr>
 </table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
-Additional Inherited Members</h2></td></tr>
+<tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
+Public Attributes</h2></td></tr>
+<tr class="memitem:af1f498d2bf641f08ac5a3e5f2abb7ffa" id="r_af1f498d2bf641f08ac5a3e5f2abb7ffa"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1f498d2bf641f08ac5a3e5f2abb7ffa">mean_length_young_vector</a></td></tr>
+<tr class="memitem:ad25f849832ac1d4194eb0a771a173fcc" id="r_ad25f849832ac1d4194eb0a771a173fcc"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad25f849832ac1d4194eb0a771a173fcc">mean_length_old_vector</a></td></tr>
+<tr class="memitem:af6852d10d3627aa307a7aaf3621121ff" id="r_af6852d10d3627aa307a7aaf3621121ff"><td class="memItemLeft" align="right" valign="top"><a id="af6852d10d3627aa307a7aaf3621121ff" name="af6852d10d3627aa307a7aaf3621121ff"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>growth_coefficient_vector</b></td></tr>
+<tr class="memdesc:af6852d10d3627aa307a7aaf3621121ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Growth coefficient on log scale. <br /></td></tr>
+<tr class="memitem:ac692cd9e3937cb427b70ed31b0621fc2" id="r_ac692cd9e3937cb427b70ed31b0621fc2"><td class="memItemLeft" align="right" valign="top"><a id="ac692cd9e3937cb427b70ed31b0621fc2" name="ac692cd9e3937cb427b70ed31b0621fc2"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>reference_age_for_length_young_vector</b></td></tr>
+<tr class="memdesc:ac692cd9e3937cb427b70ed31b0621fc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reference age for the young mean length, on the natural age scale. <br /></td></tr>
+<tr class="memitem:a229056d00cd83c678f0bc1a30aac1710" id="r_a229056d00cd83c678f0bc1a30aac1710"><td class="memItemLeft" align="right" valign="top"><a id="a229056d00cd83c678f0bc1a30aac1710" name="a229056d00cd83c678f0bc1a30aac1710"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>reference_age_for_length_old_vector</b></td></tr>
+<tr class="memdesc:a229056d00cd83c678f0bc1a30aac1710"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reference age for the old mean length, on the natural age scale. <br /></td></tr>
+<tr class="memitem:a4e5dd2afc229e68c373b483e8d4d8147" id="r_a4e5dd2afc229e68c373b483e8d4d8147"><td class="memItemLeft" align="right" valign="top"><a id="a4e5dd2afc229e68c373b483e8d4d8147" name="a4e5dd2afc229e68c373b483e8d4d8147"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>length_weight_a_vector</b></td></tr>
+<tr class="memdesc:a4e5dd2afc229e68c373b483e8d4d8147"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allometric length-weight coefficient a on log scale. <br /></td></tr>
+<tr class="memitem:a60584d92d3594e9fabd588f9610a7e88" id="r_a60584d92d3594e9fabd588f9610a7e88"><td class="memItemLeft" align="right" valign="top"><a id="a60584d92d3594e9fabd588f9610a7e88" name="a60584d92d3594e9fabd588f9610a7e88"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>length_weight_b_vector</b></td></tr>
+<tr class="memdesc:a60584d92d3594e9fabd588f9610a7e88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allometric length-weight exponent b on log scale. <br /></td></tr>
+<tr class="memitem:a5b92851d84f39ac6413e7db46f49ffc1" id="r_a5b92851d84f39ac6413e7db46f49ffc1"><td class="memItemLeft" align="right" valign="top"><a id="a5b92851d84f39ac6413e7db46f49ffc1" name="a5b92851d84f39ac6413e7db46f49ffc1"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>length_at_age_sd_young_vector</b></td></tr>
+<tr class="memdesc:a5b92851d84f39ac6413e7db46f49ffc1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Log of length-at-age SD at the young reference age for interpolation. <br /></td></tr>
+<tr class="memitem:a4af50f4d0de8528f14fd7246c74b098e" id="r_a4af50f4d0de8528f14fd7246c74b098e"><td class="memItemLeft" align="right" valign="top"><a id="a4af50f4d0de8528f14fd7246c74b098e" name="a4af50f4d0de8528f14fd7246c74b098e"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>length_at_age_sd_old_vector</b></td></tr>
+<tr class="memdesc:a4af50f4d0de8528f14fd7246c74b098e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Log of length-at-age SD at the old reference age for interpolation. <br /></td></tr>
+<tr class="memitem:aab379c35c418962f9b13ac68b9eb0781" id="r_aab379c35c418962f9b13ac68b9eb0781"><td class="memItemLeft" align="right" valign="top"><a id="aab379c35c418962f9b13ac68b9eb0781" name="aab379c35c418962f9b13ac68b9eb0781"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>log_sd_mean_length_young_vector</b></td></tr>
+<tr class="memdesc:aab379c35c418962f9b13ac68b9eb0781"><td class="mdescLeft">&#160;</td><td class="mdescRight">Log of the SD of log young reference mean length for the delta method. <br /></td></tr>
+<tr class="memitem:ae4d38510f8ed36a3939c12582f8cbf48" id="r_ae4d38510f8ed36a3939c12582f8cbf48"><td class="memItemLeft" align="right" valign="top"><a id="ae4d38510f8ed36a3939c12582f8cbf48" name="ae4d38510f8ed36a3939c12582f8cbf48"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>log_sd_mean_length_old_vector</b></td></tr>
+<tr class="memdesc:ae4d38510f8ed36a3939c12582f8cbf48"><td class="mdescLeft">&#160;</td><td class="mdescRight">Log of the SD of log old reference mean length for the delta method. <br /></td></tr>
+<tr class="memitem:a6332e8a07e66680b40ada6a558cd15ef" id="r_a6332e8a07e66680b40ada6a558cd15ef"><td class="memItemLeft" align="right" valign="top"><a id="a6332e8a07e66680b40ada6a558cd15ef" name="a6332e8a07e66680b40ada6a558cd15ef"></a>
+<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>log_sd_growth_coefficient_vector</b></td></tr>
+<tr class="memdesc:a6332e8a07e66680b40ada6a558cd15ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Log of the SD of log growth coefficient for the delta method. <br /></td></tr>
+<tr class="memitem:ae576376747058e1083acb3530d3563ad" id="r_ae576376747058e1083acb3530d3563ad"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae576376747058e1083acb3530d3563ad">mean_length_young_mean_length_old_logit_corr_vector</a></td></tr>
+<tr class="memitem:a9773e3f528dc592c7454e035c01aa1a8" id="r_a9773e3f528dc592c7454e035c01aa1a8"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9773e3f528dc592c7454e035c01aa1a8">mean_length_young_growth_coefficient_logit_corr_vector</a></td></tr>
+<tr class="memitem:a9ff2ff6c0f30921afb662e6aa7fa4ee2" id="r_a9ff2ff6c0f30921afb662e6aa7fa4ee2"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9ff2ff6c0f30921afb662e6aa7fa4ee2">mean_length_old_growth_coefficient_logit_corr_vector</a></td></tr>
+<tr class="memitem:a56e67da616a60e09ef2dff4528eeee7e" id="r_a56e67da616a60e09ef2dff4528eeee7e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a56e67da616a60e09ef2dff4528eeee7e">use_bounded_young_length</a> = false</td></tr>
+<tr class="memitem:a54c6dd59971f0e1a1376adf3afdd0c84" id="r_a54c6dd59971f0e1a1376adf3afdd0c84"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a54c6dd59971f0e1a1376adf3afdd0c84">use_old_length_difference</a> = false</td></tr>
 <tr class="inherit_header pub_attribs_structfims__model__object_1_1FIMSObject"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_attribs_structfims__model__object_1_1FIMSObject')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Attributes inherited from <a class="el" href="structfims__model__object_1_1FIMSObject.html">fims_model_object::FIMSObject&lt; Type &gt;</a></td></tr>
 <tr class="memitem:a3922946642efc5ec4309149f1e0b188a inherit pub_attribs_structfims__model__object_1_1FIMSObject" id="r_a3922946642efc5ec4309149f1e0b188a"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structfims__model__object_1_1FIMSObject.html#a3922946642efc5ec4309149f1e0b188a">id</a></td></tr>
 <tr class="memitem:ac625a90f1af6d01d8c476d0a1ecb5343 inherit pub_attribs_structfims__model__object_1_1FIMSObject" id="r_ac625a90f1af6d01d8c476d0a1ecb5343"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type * &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structfims__model__object_1_1FIMSObject.html#ac625a90f1af6d01d8c476d0a1ecb5343">parameters</a></td></tr>
 <tr class="memitem:a9d8ddb11af5bb51a811f7d4c855f49b3 inherit pub_attribs_structfims__model__object_1_1FIMSObject" id="r_a9d8ddb11af5bb51a811f7d4c855f49b3"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type * &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structfims__model__object_1_1FIMSObject.html#a9d8ddb11af5bb51a811f7d4c855f49b3">random_effects_parameters</a></td></tr>
 <tr class="memitem:aca6a96ab8e6a4cca573daa5f52e71c67 inherit pub_attribs_structfims__model__object_1_1FIMSObject" id="r_aca6a96ab8e6a4cca573daa5f52e71c67"><td class="memItemLeft" align="right" valign="top">std::vector&lt; Type * &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structfims__model__object_1_1FIMSObject.html#aca6a96ab8e6a4cca573daa5f52e71c67">fixed_effects_parameters</a></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
+Additional Inherited Members</h2></td></tr>
 <tr class="inherit_header pub_static_attribs_structfims__model__object_1_1FIMSMemoryTracker"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_static_attribs_structfims__model__object_1_1FIMSMemoryTracker')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Static Public Attributes inherited from <a class="el" href="structfims__model__object_1_1FIMSMemoryTracker.html">fims_model_object::FIMSMemoryTracker</a></td></tr>
 <tr class="memitem:a65be2ea8b9eede7570b46fcb8c753c5a inherit pub_static_attribs_structfims__model__object_1_1FIMSMemoryTracker" id="r_a65be2ea8b9eede7570b46fcb8c753c5a"><td class="memItemLeft" align="right" valign="top">
 static int&#160;</td><td class="memItemRight" valign="bottom"><b>total_active_objects</b> = 0</td></tr>
@@ -406,38 +396,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="af2283cc55b6c4c48e2b4ff9ce5f4ed93" name="af2283cc55b6c4c48e2b4ff9ce5f4ed93"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af2283cc55b6c4c48e2b4ff9ce5f4ed93">&#9670;&#160;</a></span>GrowthCoefficientVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::GrowthCoefficientVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-scale VonBertalanffySchnute growth coefficient vector. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="ac1c9f989e2d2da6f81a2311a808db0b3" name="ac1c9f989e2d2da6f81a2311a808db0b3"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac1c9f989e2d2da6f81a2311a808db0b3">&#9670;&#160;</a></span>Initialize()</h2>
+<a id="a44de2fe974230009c4ecc7df63a97b7e" name="a44de2fe974230009c4ecc7df63a97b7e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a44de2fe974230009c4ecc7df63a97b7e">&#9670;&#160;</a></span>Initialize()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -455,7 +415,12 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>min_age</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0.0</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -470,371 +435,12 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of modeled years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of modeled ages. </td></tr>
+    <tr><td class="paramname">min_age</td><td>Minimum modeled age on the natural scale. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#aa289b74e92f2ee56ef8ec10bfcc9e2f0">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
-<a id="af436fa9a9034bb6d3ae6c6a072dabf7e" name="af436fa9a9034bb6d3ae6c6a072dabf7e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af436fa9a9034bb6d3ae6c6a072dabf7e">&#9670;&#160;</a></span>LengthAtAgeSdOldVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LengthAtAgeSdOldVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-scale length-at-age SD at the older reference age. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="af3b0e83bdf03a0820902d1745249fe26" name="af3b0e83bdf03a0820902d1745249fe26"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af3b0e83bdf03a0820902d1745249fe26">&#9670;&#160;</a></span>LengthAtAgeSdYoungVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LengthAtAgeSdYoungVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-scale length-at-age SD at the younger reference age. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a33d66e51a757fc8182c9dbdc08d828b7" name="a33d66e51a757fc8182c9dbdc08d828b7"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a33d66e51a757fc8182c9dbdc08d828b7">&#9670;&#160;</a></span>LengthWeightAVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LengthWeightAVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-scale length-weight-a vector. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="aae17706695fcbd663022506d514ac42c" name="aae17706695fcbd663022506d514ac42c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aae17706695fcbd663022506d514ac42c">&#9670;&#160;</a></span>LengthWeightBVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LengthWeightBVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-scale length-weight-b vector. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a713789f16fc5a04eb5aa6fd20a448955" name="a713789f16fc5a04eb5aa6fd20a448955"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a713789f16fc5a04eb5aa6fd20a448955">&#9670;&#160;</a></span>LogitCorrLengthAtRefAgeOldKVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogitCorrLengthAtRefAgeOldKVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the transformed correlation vector for mean_length_old and growth_coefficient. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a2052b81f169375d6aa3916bcbd2f8f4f" name="a2052b81f169375d6aa3916bcbd2f8f4f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2052b81f169375d6aa3916bcbd2f8f4f">&#9670;&#160;</a></span>LogitCorrLengthAtRefAgeYoungKVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogitCorrLengthAtRefAgeYoungKVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the transformed correlation vector for mean_length_young and growth_coefficient. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="ab8338d91374d86fb89ec2015abd60543" name="ab8338d91374d86fb89ec2015abd60543"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab8338d91374d86fb89ec2015abd60543">&#9670;&#160;</a></span>LogitCorrLengthAtRefAgeYoungLengthAtRefAgeOldVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogitCorrLengthAtRefAgeYoungLengthAtRefAgeOldVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the transformed correlation vector for mean_length_young and mean_length_old. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a0f56fe68ad9db381893d2aa1b2773cbe" name="a0f56fe68ad9db381893d2aa1b2773cbe"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0f56fe68ad9db381893d2aa1b2773cbe">&#9670;&#160;</a></span>LogSdGrowthCoefficientVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogSdGrowthCoefficientVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-SD vector for growth_coefficient. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a2103d3499c25b7ee91716f1d027692ea" name="a2103d3499c25b7ee91716f1d027692ea"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2103d3499c25b7ee91716f1d027692ea">&#9670;&#160;</a></span>LogSdLengthAtRefAgeOldVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogSdLengthAtRefAgeOldVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-SD vector for mean_length_old. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="ae979b72a1e97daf6419555f9ced93eeb" name="ae979b72a1e97daf6419555f9ced93eeb"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae979b72a1e97daf6419555f9ced93eeb">&#9670;&#160;</a></span>LogSdLengthAtRefAgeYoungVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::LogSdLengthAtRefAgeYoungVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the log-SD vector for mean_length_young. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="aa708750a2743c70ed8b71c38a1da525f" name="aa708750a2743c70ed8b71c38a1da525f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa708750a2743c70ed8b71c38a1da525f">&#9670;&#160;</a></span>MeanLengthOldVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::MeanLengthOldVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access working-scale storage for the older reference length. </p>
-<p>When older length is estimated, stores log(older - younger). When constant, stores log(older); evaluation uses the saved constant. </p><dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="aca8584cf6b6ad576b2f8e3691e8a5de6" name="aca8584cf6b6ad576b2f8e3691e8a5de6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aca8584cf6b6ad576b2f8e3691e8a5de6">&#9670;&#160;</a></span>MeanLengthYoungVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::MeanLengthYoungVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the working-scale storage for the first reference-length parameter. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
+<p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#ab84f6e468b0d2a0a2952519a9d65e1a9">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
 
 </div>
 </div>
@@ -866,103 +472,6 @@ template&lt;typename Type&gt; </div>
 <p>Prepare growth products for the current model state. </p>
 
 <p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#a82b5f1e16b7a4703dfaa9ab9cd670e9e">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
-<a id="a86792adb719cb71353854a58abe4115c" name="a86792adb719cb71353854a58abe4115c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a86792adb719cb71353854a58abe4115c">&#9670;&#160;</a></span>ReferenceAgeForLengthOldVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::ReferenceAgeForLengthOldVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the second reference-age vector. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a21aa23299ec4293c36876b05706f4183" name="a21aa23299ec4293c36876b05706f4183"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a21aa23299ec4293c36876b05706f4183">&#9670;&#160;</a></span>ReferenceAgeForLengthYoungVector()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::ReferenceAgeForLengthYoungVector </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Access the first reference-age vector. </p>
-<dl class="section return"><dt>Returns</dt><dd>Mutable parameter vector. </dd></dl>
-
-</div>
-</div>
-<a id="a322bf68bb807962d201d1b531fa80205" name="a322bf68bb807962d201d1b531fa80205"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a322bf68bb807962d201d1b531fa80205">&#9670;&#160;</a></span>SetAgeOffset()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::SetAgeOffset </td>
-          <td>(</td>
-          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>min_age</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Set the minimum modeled age used by cached growth products. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">min_age</td><td>Minimum age on the natural scale. </td></tr>
-  </table>
-  </dd>
-</dl>
-
-<p>Implements <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html#a717f891183366f17514b2e85420ca7c1">fims_popdy::GrowthDerivedObservationBase&lt; Type &gt;</a>.</p>
 
 </div>
 </div>
@@ -1030,113 +539,123 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="af89a0581a9d3e2e1054cbfe755bef65b" name="af89a0581a9d3e2e1054cbfe755bef65b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af89a0581a9d3e2e1054cbfe755bef65b">&#9670;&#160;</a></span>UseConstantMeanLengthYoungWithEstimatedMeanLengthOld()</h2>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a9ff2ff6c0f30921afb662e6aa7fa4ee2" name="a9ff2ff6c0f30921afb662e6aa7fa4ee2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ff2ff6c0f30921afb662e6aa7fa4ee2">&#9670;&#160;</a></span>mean_length_old_growth_coefficient_logit_corr_vector</h2>
 
 <div class="memitem">
 <div class="memproto">
 <div class="memtemplate">
 template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::UseConstantMeanLengthYoungWithEstimatedMeanLengthOld </td>
-          <td>(</td>
-          <td class="paramtype">Type</td>          <td class="paramname"><span class="paramname"><em>constant_mean_length_young</em></span></td><td>)</td>
-          <td></td>
+          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt;Type&gt; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::mean_length_old_growth_coefficient_logit_corr_vector</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
-
-<p>Fix young reference length and estimate older reference mean length. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">constant_mean_length_young</td><td>Fixed mean length at the younger reference age. </td></tr>
-  </table>
-  </dd>
-</dl>
+<p>Working-scale correlation between log old reference mean length and log growth coefficient, mapped to [-1, 1] by inverse-logit transformation. </p>
 
 </div>
 </div>
-<a id="a09948dc60a997bfae04eca890b59031e" name="a09948dc60a997bfae04eca890b59031e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a09948dc60a997bfae04eca890b59031e">&#9670;&#160;</a></span>UseConstantReferenceMeanLengths()</h2>
+<a id="ad25f849832ac1d4194eb0a771a173fcc" name="ad25f849832ac1d4194eb0a771a173fcc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad25f849832ac1d4194eb0a771a173fcc">&#9670;&#160;</a></span>mean_length_old_vector</h2>
 
 <div class="memitem">
 <div class="memproto">
 <div class="memtemplate">
 template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::UseConstantReferenceMeanLengths </td>
-          <td>(</td>
-          <td class="paramtype">Type</td>          <td class="paramname"><span class="paramname"><em>constant_mean_length_young</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">Type</td>          <td class="paramname"><span class="paramname"><em>constant_mean_length_old</em></span>&#160;)</td>
+          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt;Type&gt; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::mean_length_old_vector</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
-
-<p>Fix both young and old reference mean lengths. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">constant_mean_length_young</td><td>Fixed mean length at the younger reference age. </td></tr>
-    <tr><td class="paramname">constant_mean_length_old</td><td>Fixed mean length at the older reference age. </td></tr>
-  </table>
-  </dd>
-</dl>
+<p>Old reference mean length on log scale, or log(old minus young) when use_old_length_difference is true. </p>
 
 </div>
 </div>
-<a id="a946035a4f2c192147ee2a353f4d8aa77" name="a946035a4f2c192147ee2a353f4d8aa77"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a946035a4f2c192147ee2a353f4d8aa77">&#9670;&#160;</a></span>UseEstimatedMeanLengthYoungBelowConstantMeanLengthOld()</h2>
+<a id="a9773e3f528dc592c7454e035c01aa1a8" name="a9773e3f528dc592c7454e035c01aa1a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9773e3f528dc592c7454e035c01aa1a8">&#9670;&#160;</a></span>mean_length_young_growth_coefficient_logit_corr_vector</h2>
 
 <div class="memitem">
 <div class="memproto">
 <div class="memtemplate">
 template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::UseEstimatedMeanLengthYoungBelowConstantMeanLengthOld </td>
-          <td>(</td>
-          <td class="paramtype">Type</td>          <td class="paramname"><span class="paramname"><em>constant_mean_length_old</em></span></td><td>)</td>
-          <td></td>
+          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt;Type&gt; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::mean_length_young_growth_coefficient_logit_corr_vector</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
+<p>Working-scale correlation between log young reference mean length and log growth coefficient, mapped to [-1, 1] by inverse-logit transformation. </p>
 
-<p>Estimate young reference length below a fixed old reference length. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">constant_mean_length_old</td><td>Fixed mean length at the older reference age. </td></tr>
-  </table>
-  </dd>
-</dl>
+</div>
+</div>
+<a id="ae576376747058e1083acb3530d3563ad" name="ae576376747058e1083acb3530d3563ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae576376747058e1083acb3530d3563ad">&#9670;&#160;</a></span>mean_length_young_mean_length_old_logit_corr_vector</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Type&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt;Type&gt; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::mean_length_young_mean_length_old_logit_corr_vector</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Working-scale correlation between log young and log old reference mean lengths, mapped to [-1, 1] by the inverse-logit transformation. </p>
+
+</div>
+</div>
+<a id="af1f498d2bf641f08ac5a3e5f2abb7ffa" name="af1f498d2bf641f08ac5a3e5f2abb7ffa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af1f498d2bf641f08ac5a3e5f2abb7ffa">&#9670;&#160;</a></span>mean_length_young_vector</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Type&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt;Type&gt; <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::mean_length_young_vector</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Young reference mean length on log scale, or bounded-logit scale when use_bounded_young_length is true. </p>
+
+</div>
+</div>
+<a id="a56e67da616a60e09ef2dff4528eeee7e" name="a56e67da616a60e09ef2dff4528eeee7e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a56e67da616a60e09ef2dff4528eeee7e">&#9670;&#160;</a></span>use_bounded_young_length</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Type&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::use_bounded_young_length = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Interpret young reference length on a bounded-logit scale between zero and the fixed old reference mean length. </p>
+
+</div>
+</div>
+<a id="a54c6dd59971f0e1a1376adf3afdd0c84" name="a54c6dd59971f0e1a1376adf3afdd0c84"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a54c6dd59971f0e1a1376adf3afdd0c84">&#9670;&#160;</a></span>use_old_length_difference</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Type&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html">fims_popdy::VonBertalanffySchnuteGrowthModelAdapter</a>&lt; Type &gt;::use_old_length_difference = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Interpret old reference length storage as log(old minus young), adding the positive difference to the young reference mean length. </p>
 
 </div>
 </div>

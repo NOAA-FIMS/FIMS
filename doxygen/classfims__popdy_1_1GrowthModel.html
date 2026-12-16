@@ -230,8 +230,8 @@ Inheritance diagram for fims_popdy::GrowthModel&lt; Type &gt;:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:afcd36c5231b91cef4003035d9873b640" id="r_afcd36c5231b91cef4003035d9873b640"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afcd36c5231b91cef4003035d9873b640">GrowthModel</a> (std::size_t n_years, std::size_t n_ages)</td></tr>
-<tr class="memdesc:afcd36c5231b91cef4003035d9873b640"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct a growth model with fixed dimensions.  <br /></td></tr>
+<tr class="memitem:a691a379d58309724b40c662c856ce696" id="r_a691a379d58309724b40c662c856ce696"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a691a379d58309724b40c662c856ce696">GrowthModel</a> (std::size_t n_years, std::size_t n_ages, Type min_age=Type(0.0))</td></tr>
+<tr class="memdesc:a691a379d58309724b40c662c856ce696"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct a growth model with fixed dimensions.  <br /></td></tr>
 <tr class="memitem:ac551fe294399475523a875a6f1311f36" id="r_ac551fe294399475523a875a6f1311f36"><td class="memItemLeft" align="right" valign="top"><a id="ac551fe294399475523a875a6f1311f36" name="ac551fe294399475523a875a6f1311f36"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>SetVonBertalanffySchnuteParameters</b> (Type mean_length_young, Type mean_length_old, Type growth_coefficient, Type reference_age_for_length_young, Type reference_age_for_length_old)</td></tr>
 <tr class="memdesc:ac551fe294399475523a875a6f1311f36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set VonBertalanffySchnute parameters with explicit reference ages. <br /></td></tr>
@@ -245,9 +245,6 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>SetLengthWeightParame
 <tr class="memdesc:a4a5bec6478df11606ff907450a57bbe7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute and cache growth products.  <br /></td></tr>
 <tr class="memitem:a9513b96556a841855bbec6adb6d942ce" id="r_a9513b96556a841855bbec6adb6d942ce"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structfims__popdy_1_1GrowthProducts.html">GrowthProducts</a>&lt; Type &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9513b96556a841855bbec6adb6d942ce">GetProducts</a> () const override</td></tr>
 <tr class="memdesc:a9513b96556a841855bbec6adb6d942ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read-only access to cached growth products.  <br /></td></tr>
-<tr class="memitem:aec06a00cdff8ef4b6bcafb55638fbe90" id="r_aec06a00cdff8ef4b6bcafb55638fbe90"><td class="memItemLeft" align="right" valign="top"><a id="aec06a00cdff8ef4b6bcafb55638fbe90" name="aec06a00cdff8ef4b6bcafb55638fbe90"></a>
-void&#160;</td><td class="memItemRight" valign="bottom"><b>SetAgeOffset</b> (Type offset)</td></tr>
-<tr class="memdesc:aec06a00cdff8ef4b6bcafb55638fbe90"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set an age offset if population ages do not start at zero. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Type&gt;<br />
@@ -258,8 +255,8 @@ class fims_popdy::GrowthModel&lt; Type &gt;</div><p>Growth model using the VonBe
 <li>variability uses reference-age SD interpolation or the covariance-based delta method </li>
 </ul>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="afcd36c5231b91cef4003035d9873b640" name="afcd36c5231b91cef4003035d9873b640"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afcd36c5231b91cef4003035d9873b640">&#9670;&#160;</a></span>GrowthModel()</h2>
+<a id="a691a379d58309724b40c662c856ce696" name="a691a379d58309724b40c662c856ce696"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a691a379d58309724b40c662c856ce696">&#9670;&#160;</a></span>GrowthModel()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -277,7 +274,12 @@ template&lt;typename Type&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n_ages</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Type</td>          <td class="paramname"><span class="paramname"><em>min_age</em></span><span class="paramdefsep"> = </span><span class="paramdefval">Type(0.0)</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -292,6 +294,7 @@ template&lt;typename Type&gt; </div>
   <table class="params">
     <tr><td class="paramname">n_years</td><td>Number of years. </td></tr>
     <tr><td class="paramname">n_ages</td><td>Number of ages. </td></tr>
+    <tr><td class="paramname">min_age</td><td>Minimum modeled age on the natural scale. </td></tr>
   </table>
   </dd>
 </dl>

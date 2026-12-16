@@ -19,6 +19,11 @@ year of `log_Fmort`. Some quantities, such as `spawning_biomass` and
 after, which is not used. For recruitment, that value is the mean of the
 stock-recruitment relationship, with no recruitment deviation.
 
+A quantity can have more than 1 series, for example `index_expected` has
+1 series per fleet and `numbers_at_age` has 1 series per age. Mohn's rho
+is calculated for each series, where a series is a unique combination of
+`module_name`, `module_id`, `fleet`, `age`, and `length`.
+
 ## Usage
 
 ``` r
@@ -38,11 +43,15 @@ calculate_mohns_rho(retro_fit, quantity)
 - quantity:
 
   Character string specifying which quantity to calculate Mohn's rho for
-  (e.g., "spawning_biomass", "expected_recruitment")
+  (e.g., "spawning_biomass", "expected_recruitment", "index_expected",
+  "numbers_at_age"). The quantity must be estimated for each year.
 
 ## Value
 
-A numeric value representing Mohn's rho. Values close to zero indicate
+A tibble with 1 row per series. It has a `label` column, the identifying
+columns that apply to the quantity (e.g., `fleet` for `index_expected`
+or `age` for `numbers_at_age`), and a `mohns_rho` column. A series with
+no valid peel has a `mohns_rho` of `NA`. Values close to zero indicate
 minimal retrospective bias. Positive values mean that, on average, each
 peel's terminal-year estimate is higher than the reference model's
 estimate for the same year (retrospective overestimation), while
@@ -89,5 +98,8 @@ rho_sb <- calculate_mohns_rho(retro_fit, quantity = "spawning_biomass")
 
 # Calculate Mohn's rho for recruitment
 rho_rec <- calculate_mohns_rho(retro_fit, quantity = "expected_recruitment")
+
+# Calculate Mohn's rho for each fleet's expected index
+rho_index <- calculate_mohns_rho(retro_fit, quantity = "index_expected")
 } # }
 ```

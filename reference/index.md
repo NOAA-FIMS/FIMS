@@ -124,8 +124,12 @@ Primary functions used when diagnosing a FIMS model.
 
 - [`calculate_mohns_rho()`](https://NOAA-FIMS.github.io/FIMS/reference/calculate_mohns_rho.md)
   : Calculate Mohn's rho for retrospective analysis
+- [`calculate_residuals()`](https://NOAA-FIMS.github.io/FIMS/reference/calculate_residuals.md)
+  : Calculate residuals for the data in a FIMS estimates tibble
 - [`plot_likelihood()`](https://NOAA-FIMS.github.io/FIMS/reference/plot_likelihood.md)
   : Plot Likelihood Profile
+- [`residuals(`*`<FIMSFit>`*`)`](https://NOAA-FIMS.github.io/FIMS/reference/residuals.FIMSFit.md)
+  : Residuals of a fitted FIMS model
 - [`run_fims_likelihood()`](https://NOAA-FIMS.github.io/FIMS/reference/run_fims_likelihood.md)
   : Run Likelihood Profile
 - [`run_fims_retrospective()`](https://NOAA-FIMS.github.io/FIMS/reference/run_fims_retrospective.md)

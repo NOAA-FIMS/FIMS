@@ -14,7 +14,11 @@ The terminal year of a peel is its last model year, which is the last year
 of log_Fmort. Some quantities, such as spawning_biomass and
 expected_recruitment, also have a value for the start of the year after,
 which is not used. For recruitment, that value is the mean of the
-stock-recruitment relationship, with no recruitment deviation."><meta property="og:description" content="Calculates Mohn's rho, a diagnostic statistic that summarizes the bias in
+stock-recruitment relationship, with no recruitment deviation.
+A quantity can have more than 1 series, for example index_expected has 1
+series per fleet and numbers_at_age has 1 series per age. Mohn's rho is
+calculated for each series, where a series is a unique combination of
+module_name, module_id, fleet, age, and length."><meta property="og:description" content="Calculates Mohn's rho, a diagnostic statistic that summarizes the bias in
 retrospective analysis. The statistic measures the average relative difference
 between estimates from retrospective peels and the reference model at the
 corresponding terminal year of each peel. A value close to zero suggests
@@ -29,7 +33,11 @@ The terminal year of a peel is its last model year, which is the last year
 of log_Fmort. Some quantities, such as spawning_biomass and
 expected_recruitment, also have a value for the start of the year after,
 which is not used. For recruitment, that value is the mean of the
-stock-recruitment relationship, with no recruitment deviation."><meta property="og:image" content="https://NOAA-FIMS.github.io/FIMS/logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&amp;display=swap" rel="stylesheet"></head><body>
+stock-recruitment relationship, with no recruitment deviation.
+A quantity can have more than 1 series, for example index_expected has 1
+series per fleet and numbers_at_age has 1 series per age. Mohn's rho is
+calculated for each series, where a series is a unique combination of
+module_name, module_id, fleet, age, and length."><meta property="og:image" content="https://NOAA-FIMS.github.io/FIMS/logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&amp;display=swap" rel="stylesheet"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -110,6 +118,10 @@ of <code>log_Fmort</code>. Some quantities, such as <code>spawning_biomass</code
 <code>expected_recruitment</code>, also have a value for the start of the year after,
 which is not used. For recruitment, that value is the mean of the
 stock-recruitment relationship, with no recruitment deviation.</p>
+<p>A quantity can have more than 1 series, for example <code>index_expected</code> has 1
+series per fleet and <code>numbers_at_age</code> has 1 series per age. Mohn's rho is
+calculated for each series, where a series is a unique combination of
+<code>module_name</code>, <code>module_id</code>, <code>fleet</code>, <code>age</code>, and <code>length</code>.</p>
     </div>
 
     <div class="section level2">
@@ -129,16 +141,21 @@ containing <code>years_to_remove</code> (vector of years peeled) and <code>estim
 
 <dt id="arg-quantity">quantity<a class="anchor" aria-label="anchor" href="#arg-quantity"></a></dt>
 <dd><p>Character string specifying which quantity to calculate
-Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment")</p></dd>
+Mohn's rho for (e.g., "spawning_biomass", "expected_recruitment",
+"index_expected", "numbers_at_age"). The quantity must be estimated for
+each year.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A numeric value representing Mohn's rho. Values close to zero indicate
-minimal retrospective bias. Positive values mean that, on average, each
-peel's terminal-year estimate is higher than the reference model's estimate
-for the same year (retrospective overestimation), while negative values mean
-retrospective underestimation.</p>
+    <p>A tibble with 1 row per series. It has a <code>label</code> column, the
+identifying columns that apply to the quantity (e.g., <code>fleet</code> for
+<code>index_expected</code> or <code>age</code> for <code>numbers_at_age</code>), and a <code>mohns_rho</code> column.
+A series with no valid peel has a <code>mohns_rho</code> of <code>NA</code>. Values close to zero
+indicate minimal retrospective bias. Positive values mean that, on average,
+each peel's terminal-year estimate is higher than the reference model's
+estimate for the same year (retrospective overestimation), while negative
+values mean retrospective underestimation.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -179,6 +196,9 @@ https://doi.org/10.1093/icesjms/fsu198.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Calculate Mohn's rho for recruitment</span></span></span>
 <span class="r-in"><span><span class="va">rho_rec</span> <span class="op">&lt;-</span> <span class="fu">calculate_mohns_rho</span><span class="op">(</span><span class="va">retro_fit</span>, quantity <span class="op">=</span> <span class="st">"expected_recruitment"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Calculate Mohn's rho for each fleet's expected index</span></span></span>
+<span class="r-in"><span><span class="va">rho_index</span> <span class="op">&lt;-</span> <span class="fu">calculate_mohns_rho</span><span class="op">(</span><span class="va">retro_fit</span>, quantity <span class="op">=</span> <span class="st">"index_expected"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
@@ -187,7 +207,7 @@ https://doi.org/10.1093/icesjms/fsu198.</p>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Kelli F. Johnson, Grant D. Adams, Jon K. T. Brodziak, Kathryn L. Doering, Daniel R. Goethel, Andrea M. Havron, Alexander J. Jensen, Ronald Klasky, Peter T. Kuriyama, Emily M. Liljestrand, Christopher M. Legault, Bai Li, Timothy J. Miller, Cole C. Monnahan, Elizabeth F. Perl, Megumi C. Oshima, Kyle W. Shertzer, Christine C. Stawitz, Jane Y. Sullivan, Matthew Supernaw, Ian G. Taylor, Nathan R. Vaughan, Erik H. Williams, Adrianne T. Wilson.</p>
+  <p>Developed by Kelli F. Johnson, Grant D. Adams, Jon K. T. Brodziak, Kathryn L. Doering, Daniel R. Goethel, Andrea M. Havron, Alexander J. Jensen, Ronald Klasky, Peter T. Kuriyama, Emily M. Liljestrand, Christopher M. Legault, Bai Li, Timothy J. Miller, Cole C. Monnahan, Elizabeth F. Perl, Megumi C. Oshima, Kyle W. Shertzer, Christine C. Stawitz, Jane Y. Sullivan, Matthew Supernaw, Ian G. Taylor, Nathan R. Vaughan, Erik H. Williams, Adrianne T. Wilson, Eric J. Ward.</p>
 </div>
 
 <div class="pkgdown-footer-right">

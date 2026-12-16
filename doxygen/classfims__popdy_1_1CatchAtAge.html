@@ -327,10 +327,8 @@ std::set&lt; uint32_t &gt; &amp;&#160;</td><td class="memItemRight" valign="bott
 <tr class="memdesc:ae867d5e09c0d2e4a2b68b49b2a9e89c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Build one fleet-specific growth-derived age-to-length conversion row or fail clearly.  <br /></td></tr>
 <tr class="memitem:a7e1950dcc68d08da8bab3f99ef6f10ef" id="r_a7e1950dcc68d08da8bab3f99ef6f10ef"><td class="memItemLeft" align="right" valign="top">Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7e1950dcc68d08da8bab3f99ef6f10ef">MeanWeightFromAgeToLengthConversionDerived</a> (const std::shared_ptr&lt; <a class="el" href="structfims__popdy_1_1AgeToLengthConversionDerived.html">fims_popdy::AgeToLengthConversionDerived</a>&lt; Type &gt; &gt; &amp;age_to_length_conversion_derived, const std::shared_ptr&lt; <a class="el" href="structfims__popdy_1_1Fleet.html">fims_popdy::Fleet</a>&lt; Type &gt; &gt; &amp;fleet, size_t year, size_t age)</td></tr>
 <tr class="memdesc:a7e1950dcc68d08da8bab3f99ef6f10ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute fleet-specific mean weight-at-age from one growth-derived age-to-length conversion row.  <br /></td></tr>
-<tr class="memitem:a292f850338c18cf28d1a7181ede45f55" id="r_a292f850338c18cf28d1a7181ede45f55"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a292f850338c18cf28d1a7181ede45f55">EnsureAllFleetAgeToLengthConversion</a> ()</td></tr>
-<tr class="memdesc:a292f850338c18cf28d1a7181ede45f55"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ensure all fleets linked to this model have a usable age-to-length conversion.  <br /></td></tr>
-<tr class="memitem:a03e9db58c0805ab66d50a73d8e666d8b" id="r_a03e9db58c0805ab66d50a73d8e666d8b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03e9db58c0805ab66d50a73d8e666d8b">PreparePopulationGrowthProducts</a> ()</td></tr>
-<tr class="memdesc:a03e9db58c0805ab66d50a73d8e666d8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepares cached population growth products for all populations whose growth objects expose the growth-derived observation interface.  <br /></td></tr>
+<tr class="memitem:a8dacbed9407e048440992705a90a3cca" id="r_a8dacbed9407e048440992705a90a3cca"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8dacbed9407e048440992705a90a3cca">PreparePopulationGrowthAndSizeProducts</a> ()</td></tr>
+<tr class="memdesc:a8dacbed9407e048440992705a90a3cca"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepares Growth products and, when configured, dependent population size products before catch-at-age evaluation.  <br /></td></tr>
 <tr class="memitem:a475894ed296c8d4d858c7c56918695dc" id="r_a475894ed296c8d4d858c7c56918695dc"><td class="memItemLeft" align="right" valign="top">Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a475894ed296c8d4d858c7c56918695dc">GrowthDerivedFleetMeanWeightAA</a> (const std::shared_ptr&lt; <a class="el" href="structfims__popdy_1_1Fleet.html">fims_popdy::Fleet</a>&lt; Type &gt; &gt; &amp;fleet, size_t year, size_t age)</td></tr>
 <tr class="memdesc:a475894ed296c8d4d858c7c56918695dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compute fleet-specific expected weight-at-age from the growth-derived age-to-length conversion path.  <br /></td></tr>
 <tr class="memitem:a361fd1ebc836229a91e907c62cd419d9" id="r_a361fd1ebc836229a91e907c62cd419d9"><td class="memItemLeft" align="right" valign="top">Type&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a361fd1ebc836229a91e907c62cd419d9">BiologicalMeanWeightFromPreparedGrowthProducts</a> (const std::shared_ptr&lt; <a class="el" href="structfims__popdy_1_1Population.html">fims_popdy::Population</a>&lt; Type &gt; &gt; &amp;population, const std::shared_ptr&lt; <a class="el" href="classfims__popdy_1_1GrowthDerivedObservationBase.html">fims_popdy::GrowthDerivedObservationBase</a>&lt; Type &gt; &gt; &amp;growth_observation, size_t year, size_t age)</td></tr>
@@ -1713,36 +1711,6 @@ p_{\mathrm{female},a} p_{\mathrm{mature},a,y}
 
 </div>
 </div>
-<a id="a292f850338c18cf28d1a7181ede45f55" name="a292f850338c18cf28d1a7181ede45f55"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a292f850338c18cf28d1a7181ede45f55">&#9670;&#160;</a></span>EnsureAllFleetAgeToLengthConversion()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1CatchAtAge.html">fims_popdy::CatchAtAge</a>&lt; Type &gt;::EnsureAllFleetAgeToLengthConversion </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Ensure all fleets linked to this model have a usable age-to-length conversion. </p>
-<p>Reuses each fleet's current age-to-length conversion when it matches the current population growth path and can prepare for the current model state. Otherwise rebuilds the fleet age-to-length conversion from the current population and fleet state before evaluation or reporting uses it. </p>
-
-</div>
-</div>
 <a id="a84c67ee2edf996a8f3cf736801a6eeb6" name="a84c67ee2edf996a8f3cf736801a6eeb6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a84c67ee2edf996a8f3cf736801a6eeb6">&#9670;&#160;</a></span>Evaluate()</h2>
 
@@ -2202,8 +2170,8 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a03e9db58c0805ab66d50a73d8e666d8b" name="a03e9db58c0805ab66d50a73d8e666d8b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a03e9db58c0805ab66d50a73d8e666d8b">&#9670;&#160;</a></span>PreparePopulationGrowthProducts()</h2>
+<a id="a8dacbed9407e048440992705a90a3cca" name="a8dacbed9407e048440992705a90a3cca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8dacbed9407e048440992705a90a3cca">&#9670;&#160;</a></span>PreparePopulationGrowthAndSizeProducts()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2214,7 +2182,7 @@ template&lt;typename Type&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void <a class="el" href="classfims__popdy_1_1CatchAtAge.html">fims_popdy::CatchAtAge</a>&lt; Type &gt;::PreparePopulationGrowthProducts </td>
+          <td class="memname">void <a class="el" href="classfims__popdy_1_1CatchAtAge.html">fims_popdy::CatchAtAge</a>&lt; Type &gt;::PreparePopulationGrowthAndSizeProducts </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
@@ -2227,8 +2195,8 @@ template&lt;typename Type&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Prepares cached population growth products for all populations whose growth objects expose the growth-derived observation interface. </p>
-<p>This helper makes sure growth-derived-capable populations prepare their cached growth products before catch-at-age evaluation so code that uses those prepared values can access them consistently. </p>
+<p>Prepares Growth products and, when configured, dependent population size products before catch-at-age evaluation. </p>
+<p>Size products are prepared after Growth because they use prepared length-at-age values. </p>
 
 </div>
 </div>
