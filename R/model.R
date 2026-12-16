@@ -378,11 +378,11 @@ model_likelihood <- function(parameters, model_data, model) {
 #' Observations marked for OSA residuals
 #'
 #' Data sets whose type has `osa` TRUE in its entry (index and catch), with
-#' a normal or lognormal family, are marked. Their non-missing observations
-#' are joined data set by data set, then by year.
-#' Each is on the scale where its density is normal (log for lognormal),
-#' which the fullGaussian method of RTMB::oneStepPredict() needs.
-#' Compositions are not marked, whatever their family.
+#' a density that has an `osa` function (the normal and lognormal), are
+#' marked. Their non-missing observations are joined data set by data set,
+#' then by year. Each is on the scale where its density is normal (log for
+#' lognormal), which the fullGaussian method of RTMB::oneStepPredict() needs.
+#' Compositions are not marked, whatever their density.
 #'
 #' @param likelihoods The `likelihoods` element of the model data.
 #' @return A list with `values`, the marked values, and `positions`, the
@@ -397,18 +397,16 @@ osa_observations <- function(likelihoods) {
   for (i in seq_along(likelihoods)) {
     component <- likelihoods[[i]]
     observed <- component[["observed"]]
-    # The families whose marked values are normal on some scale. The log
-    # scale of dlnorm is applied below.
+    # The density's `osa` function gives the marked values on the scale where
+    # they are normal. A density with none is not marked.
+    density_osa <- density_functions[[component[["family"]]]][["osa"]]
     is_marked <- component[["data_type"]] %in% data_types_with("osa") &&
-      component[["family"]] %in% c("dlnorm", "dnorm") &&
+      !is.null(density_osa) &&
       any(!is.na(observed))
     if (!is_marked) {
       next
     }
-    observed <- observed[!is.na(observed)]
-    if (component[["family"]] == "dlnorm") {
-      observed <- log(observed)
-    }
+    observed <- density_osa(observed[!is.na(observed)])
     positions[[i]] <- length(values) + seq_along(observed)
     values <- c(values, observed)
   }

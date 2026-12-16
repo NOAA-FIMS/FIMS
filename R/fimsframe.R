@@ -1971,44 +1971,65 @@ validate_weight_at_age <- function(data, ages, years) {
   invisible(TRUE)
 }
 
-# dlnorm takes the log of each observation, so a negative catch or an index of
-# 0 or less makes the objective NaN. A catch of 0 is allowed because it is
-# treated as a year with no fishing (see setup_default_Fleet()).
-validate_lognormal_observations <- function(data) {
-  invalid_rows <- data |>
-    dplyr::filter(
-      .data[["type"]] %in% c("catch", "index"),
-      .data[["observed"]] != -999,
-      .data[["observed"]] < 0 |
-        (.data[["type"]] == "index" & .data[["observed"]] == 0)
-    )
-  # Return before parsing so data without an uncertainty column still work.
-  if (NROW(invalid_rows) == 0) {
+# Each density checks the observations it scores (its `check` in
+# density_functions), so a value it cannot score, such as an index of 0 fit
+# with dlnorm, stops here rather than making the objective NaN. A catch of 0
+# is not checked: it is a year with no fishing, which the catch reader leaves
+# out of the likelihood (read_catch() in R/data_type_catch.R).
+validate_observation_support <- function(data) {
+  if (!"uncertainty" %in% colnames(data)) {
     return(invisible(TRUE))
   }
-  invalid_rows <- invalid_rows |>
+  rows <- data |>
     dplyr::filter(
-      unlist(parse_data_distribution(.data[["uncertainty"]])[["family"]]) ==
-        "dlnorm"
+      .data[["type"]] %in% names(observation_types()),
+      !is.na(.data[["observed"]]),
+      .data[["observed"]] != -999,
+      !(.data[["type"]] == "catch" & .data[["observed"]] == 0)
     )
-  if (NROW(invalid_rows) > 0) {
-    invalid_labels <- paste(
-      invalid_rows[["type"]],
-      invalid_rows[["fleet"]],
-      invalid_rows[["timing"]]
-    )
-    cli::cli_abort(c(
-      "x" = "The following {.var type}, {.var fleet}, and {.var timing}
-      combinations are fit with {.code dlnorm} but have a negative catch or
-      an index of 0 or less: {.val {invalid_labels}}.",
-      "i" = "A lognormal distribution needs observations greater than 0. A
-      catch of 0 is allowed and means no fishing. Use -999 for a missing
-      observation, or a distribution that allows 0, e.g., {.code dnorm}.",
-      "i" = "Use {.code dplyr::filter(data, type %in% c('catch', 'index'),
-      observed != -999, observed <= 0)} to find the rows."
-    ))
+  if (NROW(rows) == 0) {
+    return(invisible(TRUE))
   }
-  invisible(TRUE)
+  uncertainty <- parse_data_distribution(rows[["uncertainty"]])
+  problems <- rep(NA_character_, nrow(rows))
+  families <- data_families()
+  for (family in unique(stats::na.omit(uncertainty[["family"]]))) {
+    check <- families[[family]][["check"]]
+    if (is.null(check)) {
+      next
+    }
+    is_family <- uncertainty[["family"]] %in% family
+    parameter_names <- families[[family]][["formula"]][["parameters"]]
+    parameters <- lapply(
+      stats::setNames(nm = parameter_names),
+      function(name) uncertainty[[name]][is_family]
+    )
+    problems[is_family] <- check(rows[["observed"]][is_family], parameters)
+  }
+  if (all(is.na(problems))) {
+    return(invisible(TRUE))
+  }
+  # The rows with the first problem found, which share 1 message.
+  rows[["family"]] <- uncertainty[["family"]]
+  is_invalid <- !is.na(problems)
+  family <- rows[["family"]][is_invalid][1]
+  problem <- problems[is_invalid][1]
+  invalid_rows <- rows[problems %in% problem & rows[["family"]] %in% family, ]
+  invalid_labels <- paste(
+    invalid_rows[["type"]], invalid_rows[["fleet"]], invalid_rows[["timing"]]
+  )
+  cli::cli_abort(c(
+    "x" = "The following {.var type}, {.var fleet}, and {.var timing}
+    combinations are fit with {.code {family}} but have {problem}:
+    {.val {invalid_labels}}.",
+    "i" = "Use -999 for a missing observation, or a distribution that
+    allows these values, such as {.code dnorm}. A catch of 0 is allowed and
+    means no fishing.",
+    "i" = "Find the first row with {.code dplyr::filter(data,
+    type == \"{invalid_rows[['type']][1]}\",
+    fleet == \"{invalid_rows[['fleet']][1]}\",
+    timing == {invalid_rows[['timing']][1]})}."
+  ))
 }
 
 # A data type can read columns of its own, its `keys` (R/observations.R),
@@ -2374,7 +2395,7 @@ FIMSFrame <- function(data) {
   validate_catch_and_index_units(data)
   validate_data_type_keys(data)
   validate_uncertainty(data)
-  validate_lognormal_observations(data)
+  validate_observation_support(data)
 
   if ("age" %in% colnames(data)) {
     if (all(is.na(data[["age"]]))) {

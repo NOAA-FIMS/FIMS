@@ -704,7 +704,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
       data_big,
       observed = dplyr::if_else(type == "index" & timing == 3, 0, observed)
     )),
-    regexp = "an index of 0 or less:\\s+\"index survey1 3\""
+    regexp = "a value of 0 or less:\\s+\"index survey1 3\""
   )
 
   #' @description Test that `FIMSFrame()` returns an error when a negative catch is fit with dlnorm.
@@ -713,7 +713,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
       data_big,
       observed = dplyr::if_else(type == "catch" & timing == 3, -1, observed)
     )),
-    regexp = "an index of 0 or less:\\s+\"catch fleet1 3\""
+    regexp = "a value of 0 or less:\\s+\"catch fleet1 3\""
   )
 
   terminal_weight <- dplyr::filter(

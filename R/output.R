@@ -626,11 +626,11 @@ fill_data_columns <- function(estimates, input, report, values, model) {
       density[["observed"]][[1]][["name"]]
     ]]
     observed <- flatten_by_year(component[["observed"]])
-    # The multinomial skips a row (a year, or a year and length bin) with any
-    # missing bin (multinomial_lpmf()), so no bin of that row is data.
-    if (component[["family"]] == "dmultinom") {
-      is_skipped_row <- rowSums(is.na(component[["observed"]])) > 0
-      observed[rep(is_skipped_row, each = ncol(component[["observed"]]))] <- NA
+    # Observations the density scores nothing for, such as each bin of a
+    # multinomial year with a missing bin, are not data.
+    skips <- density_functions[[component[["family"]]]][["skips"]]
+    if (!is.null(skips)) {
+      observed[flatten_by_year(skips(component[["observed"]]))] <- NA
     }
     n_observations <- length(observed)
     log_density <- observation_lpdf[

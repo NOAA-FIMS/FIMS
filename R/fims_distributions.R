@@ -1,11 +1,13 @@
 #' Distribution parameter lookup table
 #'
-#' A lookup table that maps each supported distribution family to the field
-#' name used to link observed data, the random-value generator, and the
-#' remaining parameter names for that family.
+#' The distributions that the `uncertainty` column of the data and
+#' [add_priors()] can name, with the argument names of each.
 #'
-#' @format A data frame with columns `family`, `sample_function`, `central_parameter`, and
-#'   `other_parameters`. `sample_function` is a character column with function
-#'   names.
+#' @format A data frame with 1 row per distribution and 3 columns:
+#'   * `family`: the distribution's name in a formula, such as `"dlnorm"`.
+#'   * `central_parameter`: the argument for the expected values, such as
+#'     `"meanlog"`.
+#'   * `other_parameters`: a list column with the names of its other
+#'     arguments, such as `"sdlog"`.
 #' @keywords datasets
 "fims_distributions"

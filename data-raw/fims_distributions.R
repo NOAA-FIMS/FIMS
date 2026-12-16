@@ -1,9 +1,14 @@
-fims_distributions <- tibble::tribble(
-  ~family,     ~sample_function, ~central_parameter,  ~other_parameters,
-  "dnorm",     "rnorm",          "mean",              list("sd"),
-  "dlnorm",    "rlnorm",         "meanlog",           list("sdlog"),
-  "dmultinom", "rmultinom",      "prob",              list("size")
-)
+# Built from the density table (density_functions in R/distributions.R), so
+# it lists each density the uncertainty column and add_priors() can name.
+fims_distributions <- FIMS:::data_families() |>
+  purrr::imap(\(entry, family) {
+    tibble::tibble(
+      family = family,
+      central_parameter = entry[["formula"]][["expected"]],
+      other_parameters = list(as.list(entry[["formula"]][["parameters"]]))
+    )
+  }) |>
+  purrr::list_rbind()
 
 usethis::use_data(fims_distributions, overwrite = TRUE)
 on.exit(rm(fims_distributions), add = TRUE)

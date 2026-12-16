@@ -5,16 +5,20 @@
 \alias{fims_distributions}
 \title{Distribution parameter lookup table}
 \format{
-A data frame with columns \code{family}, \code{sample_function}, \code{central_parameter}, and
-\code{other_parameters}. \code{sample_function} is a character column with function
-names.
+A data frame with 1 row per distribution and 3 columns:
+\itemize{
+\item \code{family}: the distribution's name in a formula, such as \code{"dlnorm"}.
+\item \code{central_parameter}: the argument for the expected values, such as
+\code{"meanlog"}.
+\item \code{other_parameters}: a list column with the names of its other
+arguments, such as \code{"sdlog"}.
+}
 }
 \usage{
 fims_distributions
 }
 \description{
-A lookup table that maps each supported distribution family to the field
-name used to link observed data, the random-value generator, and the
-remaining parameter names for that family.
+The distributions that the \code{uncertainty} column of the data and
+\code{\link[=add_priors]{add_priors()}} can name, with the argument names of each.
 }
 \keyword{datasets}
