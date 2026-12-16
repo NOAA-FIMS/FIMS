@@ -1,6 +1,6 @@
 # The get_estimates() table
 #
-# The 24-column table is built from the parameter tibble, obj$report() and
+# The 25-column table is built from the parameter tibble, obj$report() and
 # the sdreport. It has 1 row per parameter value (including constants) and 1
 # per derived quantity value. Each data set's observations, expected values
 # and likelihood values are added to the derived-quantity rows of its
@@ -11,7 +11,8 @@ estimate_columns <- c(
   "module_name", "module_id", "module_type", "label", "type", "type_id",
   "parameter_id", "fleet", "year", "age", "length", "input", "estimated",
   "expected", "observed", "estimation_type", "uncertainty", "distribution",
-  "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv", "gradient"
+  "fitted_uncertainty", "input_type", "lpdf", "likelihood", "log_sd",
+  "log_like_cv", "gradient"
 )
 
 #' Build the get_estimates() table
@@ -22,7 +23,7 @@ estimate_columns <- c(
 #' @param gradient The gradient of the fixed effects at the optimum, or NA
 #'   values if the model was not optimized.
 #' @param sdreport The sdreport, or an empty list.
-#' @return A tibble with the 24 columns of get_estimates().
+#' @return A tibble with the 25 columns of get_estimates().
 #' @noRd
 estimates_table <- function(input, obj, report, gradient, sdreport) {
   parameter_list <- obj[["env"]][["parList"]](
@@ -599,22 +600,63 @@ estimate_row_label <- function(link) {
   }
 }
 
+#' Each observation's uncertainty formula with its fitted parameters
+#'
+#' The formula of the observation's data row, with each parameter the density
+#' writes from its fitted values (`write` in its formula) at 6 significant
+#' digits. Fixed values are rounded too, so joining the column back to the
+#' data as `uncertainty` and refitting gives a fit close to this one, not the
+#' same. A parameter `write` does not return, such as the multinomial `size`,
+#' is kept as given.
+#'
+#' @param component The data set's likelihood (initialize_likelihoods()).
+#' @param hyperparameters The density's parameters at the fitted values, by
+#'   the names its log density uses.
+#' @param n_observations The number of observations, flattened by year.
+#' @return 1 formula per observation, NA for an observation with no data row.
+#' @noRd
+fitted_uncertainty <- function(component, hyperparameters, n_observations) {
+  write <- density_functions[[component[["family"]]]][["formula"]][["write"]]
+  data_row <- match(seq_len(n_observations), component[["positions"]])
+  fitted <- lapply(write(hyperparameters), function(value) {
+    rep_len(signif(as.numeric(flatten_by_year(value)), 6), n_observations)
+  })
+  given <- component[["rows"]][["uncertainty"]][data_row]
+  # Data sets repeat a few formulas over many rows, so each distinct formula
+  # and set of fitted values is written once.
+  key <- do.call(paste, c(list(given), fitted))
+  first <- match(unique(key), key)
+  written <- vapply(first, function(i) {
+    if (is.na(given[[i]])) {
+      return(NA_character_)
+    }
+    formula <- str2lang(given[[i]])
+    for (name in names(fitted)) {
+      formula[[2]][[name]] <- fitted[[name]][[i]]
+    }
+    deparse1(formula)
+  }, character(1))
+  written[match(key, unique(key))]
+}
+
 #' Add observations and likelihood values to the derived-quantity rows
 #'
 #' `expected` holds the value the likelihood uses (log scale for lognormal
 #' data, proportions for compositions). `likelihood` is the log-likelihood of
 #' each observation and `lpdf` the total for the data set. Missing
 #' observations are NA in `observed`, and so are the expected composition
-#' counts in `estimated` where there is no observation. A data set compared
-#' with a population quantity is on that quantity's rows for the model
-#' years. A data set compared with a parameter or a constant is not listed.
+#' counts in `estimated` where there is no observation. `fitted_uncertainty`
+#' is each observation's uncertainty formula with the fitted parameters
+#' (fitted_uncertainty()). A data set compared with a population quantity is
+#' on that quantity's rows for the model years. A data set compared with a
+#' parameter or a constant is not listed.
 #' @noRd
 fill_data_columns <- function(estimates, input, report, values, model) {
   estimates <- dplyr::mutate(
     estimates,
     expected = NA_real_, observed = NA_real_, lpdf = NA_real_,
     likelihood = NA_real_, log_sd = NA_real_, input_type = NA_character_,
-    log_like_cv = NA_real_
+    log_like_cv = NA_real_, fitted_uncertainty = NA_character_
   )
   observation_lpdf <- report[["observation_lpdf"]]
   n_earlier_observations <- 0
@@ -695,6 +737,9 @@ fill_data_columns <- function(estimates, input, report, values, model) {
     }
     estimates[["distribution"]][target] <-
       density_functions[[density[["family"]]]][["distribution"]]
+    estimates[["fitted_uncertainty"]][target] <- fitted_uncertainty(
+      component, hyperparameters, n_observations
+    )
     estimates[["input_type"]][target] <- "data"
   }
   # Expected composition counts are the expected proportions scaled to the

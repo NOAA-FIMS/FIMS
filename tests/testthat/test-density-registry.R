@@ -45,9 +45,18 @@ student_t_lpdf <- function(observed, expected, log_sd, df) {
     log(standard_deviation)
   log_density
 }
-student_t <- list(
+student_t_draw <- function(observed, expected, log_sd, df) {
+  n_observations <- length(observed)
+  draws <- rep_len(expected, n_observations) +
+    rep_len(exp(log_sd), n_observations) *
+      stats::rt(n_observations, rep_len(df, n_observations))
+  replace(draws, is.na(observed), NA)
+}
+# The 1 entry the density needs: its uncertainty formula is
+# "~ dstudent_t(mean = , sd = , df = )", with sd written as its log.
+student_t <- FIMS:::fims_density(
   lpdf = student_t_lpdf,
-  draw = NULL,
+  draw = student_t_draw,
   distribution = "student_t",
   formula = list(
     expected = "mean",
@@ -57,8 +66,15 @@ student_t <- list(
         log_sd = log(unlist(uncertainty[["sd"]])),
         df = unlist(uncertainty[["df"]])
       )
+    },
+    write = function(parameters) {
+      list(sd = exp(parameters[["log_sd"]]), df = parameters[["df"]])
     }
-  )
+  ),
+  check = function(observed, parameters) {
+    df <- rep_len(as.numeric(unlist(parameters[["df"]])), length(observed))
+    dplyr::if_else(!is.na(df) & df <= 0, "a `df` of 0 or less", NA_character_)
+  }
 )
 
 # A multivariate normal density, which FIMS does not have, for a prior on
@@ -87,7 +103,7 @@ fitted_values <- function(fit) {
 }
 
 ## IO correctness ----
-test_that("a density added only in a test scores a data set and a prior", {
+test_that("a density added only in a test is parsed, fit, simulated, reported and used as a prior", {
   local_mocked_bindings(
     density_functions = c(
       FIMS:::density_functions,
@@ -95,27 +111,29 @@ test_that("a density added only in a test scores a data set and a prior", {
     )
   )
   # The survey index on the natural scale, with a t likelihood.
+  t_uncertainty <- "~dstudent_t(mean = index_expected, sd = 0.001, df = 5)"
   data_student_t <- data_big |>
     dplyr::mutate(uncertainty = dplyr::if_else(
-      type == "index",
-      "~ dstudent_t(mean = index_expected, sd = 0.001, df = 5)",
-      uncertainty
+      type == "index", t_uncertainty, uncertainty
     )) |>
     FIMSFrame()
-  # A t prior on survey1's log_q: the rows from add_priors(), named with the
-  # density in the distribution column, and 1 row for its df.
+  # A t prior on survey1's log_q, with its df.
   parameters <- default_parameters |>
     add_priors(
-      log_q ~ normal(mean = -14, sd = 2),
+      log_q ~ dstudent_t(mean = -14, sd = 2, df = 4),
       module_name = "Catchability", fleet = "survey1"
-    ) |>
-    dplyr::mutate(distribution = dplyr::if_else(
-      distribution_type %in% "prior", "Dstudent_t", distribution
-    ))
-  df_row <- parameters |>
-    dplyr::filter(distribution_type %in% "prior", label == "log_sd") |>
-    dplyr::mutate(label = "df", value = 4)
-  parameters <- dplyr::bind_rows(parameters, df_row)
+    )
+  #' @description Test that add_priors() writes a prior with a density added only in a test as its mean and its parameters by the names its log density uses.
+  expect_equal(
+    object = parameters |>
+      dplyr::filter(distribution_type %in% "prior") |>
+      dplyr::select(label, value, distribution),
+    expected = tibble::tibble(
+      label = c("expected_mean", "log_sd", "df"),
+      value = c(-14, log(2), 4),
+      distribution = "Dstudent_t"
+    )
+  )
   fit <- parameters |>
     initialize_fims(data = data_student_t) |>
     fit_fims(optimize = FALSE)
@@ -143,18 +161,38 @@ test_that("a density added only in a test scores a data set and a prior", {
       df = 4, log = TRUE
     ) - log(2))
   )
+  index_rows <- get_estimates(fit) |>
+    dplyr::filter(fleet == "survey1", label == "index_expected")
   #' @description Test that the density added in a test is named in get_estimates() by its own distribution name.
   expect_equal(
-    object = get_estimates(fit) |>
-      dplyr::filter(fleet == "survey1", label == "index_expected") |>
-      dplyr::pull(distribution) |>
-      unique(),
+    object = unique(index_rows[["distribution"]]),
     expected = "student_t"
   )
-  #' @description Test that simulate_fims() stops on a density with no draw function, naming the data set and the density.
+  #' @description Test that get_estimates() writes the fitted uncertainty of a density added in a test with its own write function, here the given sd and df.
+  expect_equal(
+    object = unique(index_rows[["fitted_uncertainty"]]),
+    expected = t_uncertainty
+  )
+  simulated <- withr::with_seed(
+    1,
+    simulate_fims(fit)[[1]][["data"]]
+  ) |>
+    dplyr::filter(fleet == "survey1", type == "index", observed != -999)
+  #' @description Test that simulate_fims() draws a data set with a density added in a test from its draw function, centered on the expected index with its sd of 0.001.
+  expect_lt(
+    object = max(abs(simulated[["observed"]] - expected_index[is_observed])),
+    expected = 0.1
+  )
+  #' @description Test that FIMSFrame() stops on a problem the check of a density added in a test finds, here a df of 0.
   expect_error(
-    object = simulate_fims(fit),
-    regexp = "survey1_index.*dstudent_t.*no draw"
+    object = data_big |>
+      dplyr::mutate(uncertainty = dplyr::if_else(
+        type == "index",
+        "~dstudent_t(mean = index_expected, sd = 0.001, df = 0)",
+        uncertainty
+      )) |>
+      FIMSFrame(),
+    regexp = "`df`\\s+of\\s+0\\s+or\\s+less"
   )
   without_df <- dplyr::filter(parameters, !label %in% "df")
   #' @description Test that initialize_fims() stops on a t prior with no df row, naming the prior and df.
@@ -166,6 +204,30 @@ test_that("a density added only in a test scores a data set and a prior", {
   expect_no_match(
     object = conditionMessage(error),
     regexp = "does not take"
+  )
+})
+
+test_that("a density with no draw function is fit but not simulated", {
+  local_mocked_bindings(
+    density_functions = c(
+      FIMS:::density_functions,
+      list(dstudent_t = modifyList(student_t, list(draw = NULL)))
+    )
+  )
+  data_student_t <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(
+      type == "index",
+      "~dstudent_t(mean = index_expected, sd = 0.001, df = 5)",
+      uncertainty
+    )) |>
+    FIMSFrame()
+  fit <- default_parameters |>
+    initialize_fims(data = data_student_t) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that simulate_fims() stops on a density with no draw function, naming the data set and the density.
+  expect_error(
+    object = simulate_fims(fit),
+    regexp = "survey1_index.*dstudent_t.*no draw"
   )
 })
 

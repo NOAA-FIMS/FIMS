@@ -21,7 +21,7 @@ expected_colnames <- c(
   "parameter_id", "fleet", "year", "age", "length",
   "input", "estimated", "expected", "observed",
   "estimation_type", "uncertainty",
-  "distribution", "input_type",
+  "distribution", "fitted_uncertainty", "input_type",
   "lpdf", "likelihood", "log_sd", "log_like_cv", "gradient"
 )
 
@@ -171,6 +171,80 @@ test_that("`get_estimates()` reports the log density of each value", {
       log = TRUE
     )
   )
+})
+
+test_that("`get_estimates()` gives each data row's fitted uncertainty, which refits to the same fit", {
+  data_4_model <- FIMSFrame(data_big)
+  # The survey index sd is estimated, from its Data row.
+  parameters <- setup_default_parameters(data = data_4_model) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Data", fleet = "survey1", label = "index_log_sd",
+      value = log(0.2), estimation_type = "fixed_effects"
+    ))
+  fit <- parameters |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = TRUE, get_sd = FALSE)
+  estimates <- get_estimates(fit)
+  estimated_sd <- estimates |>
+    dplyr::filter(module_name == "Data", label == "index_log_sd") |>
+    dplyr::pull(estimated) |>
+    exp()
+  #' @description Test that each survey index row's fitted uncertainty has the estimated sdlog, at 6 significant digits.
+  expect_equal(
+    object = estimates |>
+      dplyr::filter(fleet == "survey1", label == "index_expected") |>
+      dplyr::pull(fitted_uncertainty) |>
+      unique(),
+    expected = paste0(
+      "~dlnorm(meanlog = log_index_expected, sdlog = ", signif(estimated_sd, 6),
+      ")"
+    )
+  )
+
+  # The fitted uncertainty, joined back to the data rows by data type, fleet,
+  # year, age and length.
+  data_types <- c(
+    catch_expected = "catch", index_expected = "index",
+    agecomp_expected = "age_comp", lengthcomp_expected = "length_comp"
+  )
+  fitted_rows <- estimates |>
+    dplyr::filter(!is.na(fitted_uncertainty)) |>
+    dplyr::transmute(
+      type = data_types[label], fleet, timing = year, age, length,
+      fitted_uncertainty
+    )
+  refit_data <- data_big |>
+    dplyr::left_join(
+      fitted_rows,
+      by = c("type", "fleet", "timing", "age", "length")
+    )
+  is_data_row <- refit_data[["type"]] %in% data_types
+  #' @description Test that every data row of the fit has its fitted uncertainty in get_estimates().
+  expect_false(anyNA(refit_data[["fitted_uncertainty"]][is_data_row]))
+  refit_data <- refit_data |>
+    dplyr::mutate(
+      uncertainty = dplyr::coalesce(fitted_uncertainty, uncertainty)
+    ) |>
+    dplyr::select(-"fitted_uncertainty")
+  # The index sd is now fixed at its estimate in the data, so the Data row
+  # is left out.
+  refit <- parameters |>
+    dplyr::filter(module_name != "Data") |>
+    initialize_fims(data = FIMSFrame(refit_data)) |>
+    fit_fims(optimize = TRUE, get_sd = FALSE)
+  #' @description Test that the fit to the data with the fitted uncertainty, and the index sd fixed there, has the objective of the fit that estimated the sd.
+  expect_equal(
+    object = get_opt(refit)[["objective"]],
+    expected = get_opt(fit)[["objective"]],
+    tolerance = 1e-8
+  )
+  #' @description Test that the fit to the data with the fitted uncertainty has the spawning biomass of the fit that estimated the sd.
+  expect_equal(
+    object = get_report(refit)[["spawning_biomass"]],
+    expected = get_report(fit)[["spawning_biomass"]],
+    tolerance = 1e-5
+  )
+  clear()
 })
 
 ## Edge handling ----
@@ -529,6 +603,14 @@ test_that("`get_estimates()` pairs a normal composition sd with its own cell", {
   expect_equal(
     object = survey_comps[["log_sd"]],
     expected = log(standard_deviation)
+  )
+  #' @description Test that each composition cell's fitted uncertainty has the sd given on its own data row.
+  expect_equal(
+    object = survey_comps[["fitted_uncertainty"]],
+    expected = paste0(
+      "~dnorm(mean = agecomp_expected, sd = ", signif(standard_deviation, 6),
+      ")"
+    )
   )
 })
 
