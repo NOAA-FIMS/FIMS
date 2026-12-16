@@ -176,7 +176,7 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     # value.
     data_mod <- data_mod |>
       dplyr::filter(
-        !(.data[["type"]] %in% names(observation_types) &
+        !(.data[["type"]] %in% names(observation_types()) &
           all(.data[["observed"]] %in% -999)),
         .by = c("fleet", "type")
       )

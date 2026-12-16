@@ -751,12 +751,9 @@ methods::setValidity(
 
     # Composition data are counts ("number") or proportions that are scaled by
     # the sample size ("proportion"), so any other unit would be read as one
-    # of them without a message. The composition types are those whose
-    # expected values are compositions in observation_types.
-    composition_types <- names(Filter(
-      \(data_type) data_type[["expected"]] == "composition",
-      observation_types
-    ))
+    # of them without a message. The composition types are marked in their
+    # entries (R/observations.R).
+    composition_types <- data_types_with("composition")
     comp_units <- object@data |>
       dplyr::filter(.data$type %in% composition_types) |>
       dplyr::pull(.data$unit) |>
@@ -783,7 +780,10 @@ methods::setValidity(
     composition_columns <- c(
       "fleet", "timing", setdiff(names(object@data), data_columns)
     )
-    for (present_type in grep("_comp", present_types, value = TRUE)) {
+    by_year_compositions <- intersect(
+      composition_types, data_types_with("layout", c("year_age", "year_length"))
+    )
+    for (present_type in intersect(by_year_compositions, present_types)) {
       test <- object@data |>
         dplyr::filter(.data$type == present_type, .data$observed != -999) |>
         dplyr::group_by(
@@ -849,7 +849,7 @@ validate_data_colnames <- function(data) {
 }
 
 # The uncertainty column is optional. For the rows of each data type the
-# model fits (observation_types in R/observations.R) it must hold the
+# model fits (observation_types() in R/observations.R) it must hold the
 # distribution formula that the data are fit to. A numeric column is easy to
 # create by accident and would otherwise only fail when the model is
 # initialized.
@@ -857,7 +857,7 @@ validate_uncertainty <- function(data) {
   if (!"uncertainty" %in% colnames(data)) {
     return(invisible(TRUE))
   }
-  distribution_rows <- data[["type"]] %in% names(observation_types)
+  distribution_rows <- data[["type"]] %in% names(observation_types())
   supplied <- data[["uncertainty"]][distribution_rows]
   supplied <- supplied[!is.na(supplied)]
   if (length(supplied) == 0) {
@@ -980,7 +980,7 @@ validate_dimension_of_conversion <- function(data, n_groups, n_timings) {
 # fleet must have observations.
 validate_fleets_have_observations <- function(data) {
   observed_fleets <- data |>
-    dplyr::filter(.data[["type"]] %in% names(observation_types)) |>
+    dplyr::filter(.data[["type"]] %in% names(observation_types())) |>
     dplyr::pull(.data[["fleet"]])
   fleets_without_observations <- setdiff(
     stats::na.omit(data[["fleet"]]),
@@ -1756,36 +1756,70 @@ validate_catch_and_index_units <- function(data) {
   invisible(TRUE)
 }
 
-# A repeated row gives a fleet more observations than the model predicts.
-# Rows that differ in a column FIMS does not read, such as catch by area for a
-# partition, are separate observations. So rows count as repeated when they
-# match in type, fleet, timing and every column FIMS does not read.
-validate_catch_and_index_duplicates <- function(data) {
-  key_columns <- c(
-    "type", "fleet", "timing", setdiff(names(data), data_columns)
+# A repeated row gives a data set more observations than the model predicts,
+# and simulate_fims() would put 1 draw on both rows. Rows that differ in a
+# column FIMS does not read, such as catch by area for a partition, are
+# separate observations. So rows of a data type count as repeated when they
+# match in fleet, timing, the age or length its layout reads, and every
+# column FIMS does not read.
+validate_observation_duplicates <- function(data) {
+  layout_columns <- list(
+    year = NULL, year_age = "age", year_length = "length",
+    keyed = c("age", "length")
   )
-  duplicated_rows <- data |>
-    dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
-    dplyr::count(
-      dplyr::across(dplyr::all_of(key_columns)),
-      name = "number_of_rows"
-    ) |>
-    dplyr::filter(.data[["number_of_rows"]] > 1)
-  if (NROW(duplicated_rows) > 0) {
-    # Each label also has the levels of the other columns, such as "west".
-    duplicated_labels <- duplicated_rows |>
-      dplyr::select(dplyr::all_of(key_columns)) |>
-      purrr::pmap_chr(\(...) paste(stats::na.omit(c(...)), collapse = " "))
-    count_call <- paste0(
-      "dplyr::filter(dplyr::count(data, ", paste(key_columns, collapse = ", "),
-      "), type %in% c('catch', 'index'), n > 1)"
+  types <- observation_types()
+  duplicated_labels <- character(0)
+  for (data_type in intersect(names(types), unique(data[["type"]]))) {
+    read_columns <- layout_columns[[types[[data_type]][["layout"]]]]
+    # Without the age or length its layout reads, a type's rows cannot be
+    # told apart.
+    if (length(read_columns) > 0 && !any(read_columns %in% names(data))) {
+      next
+    }
+    key_columns <- c(
+      "type", "fleet", "timing", intersect(read_columns, names(data)),
+      setdiff(names(data), data_columns)
     )
+    duplicated_rows <- data |>
+      dplyr::filter(.data[["type"]] == data_type) |>
+      dplyr::count(
+        dplyr::across(dplyr::all_of(key_columns)),
+        name = "number_of_rows"
+      ) |>
+      dplyr::filter(.data[["number_of_rows"]] > 1)
+    if (NROW(duplicated_rows) == 0) {
+      next
+    }
+    # The hint finds the rows of the first repeated data type. deparse1()
+    # writes the call as R code, so a column name with a space gets
+    # backticks and the hint still runs.
+    if (length(duplicated_labels) == 0) {
+      count_call <- deparse1(rlang::expr(dplyr::filter(
+        dplyr::count(data, !!!rlang::syms(key_columns)),
+        type == !!data_type, n > 1
+      )))
+    }
+    # Each label names its columns, such as "area = west", and leaves out
+    # those that are NA.
+    duplicated_labels <- c(
+      duplicated_labels,
+      duplicated_rows |>
+        dplyr::select(dplyr::all_of(key_columns)) |>
+        purrr::pmap_chr(\(...) {
+          values <- vapply(list(...), as.character, character(1))
+          values <- values[!is.na(values)]
+          paste(names(values), values, sep = " = ", collapse = ", ")
+        })
+    )
+  }
+  if (length(duplicated_labels) > 0) {
     cli::cli_abort(c(
-      "x" = "The following {.var type}, {.var fleet}, and {.var timing}
-      combinations have more than 1 row: {.val {duplicated_labels}}.",
-      "i" = "Each fleet can have only 1 catch row and 1 index row for each
-      {.var timing}. With a partition, it can also have 1 for each level of
-      an axis, such as an area.",
+      "x" = "The following observations have more than 1 row:
+      {.val {duplicated_labels}}.",
+      "i" = "Each fleet can have only 1 row of a data type for each
+      {.var timing} and each {.var age} or {.var length} the type reads.
+      Conditional age-at-length reads both. Rows that differ in an axis
+      level, such as an area, are separate observations.",
       "i" = "Use {.code {count_call}} to find the rows."
     ))
   }
@@ -2022,7 +2056,7 @@ resolve_fleet_length_bins <- function(
     comp_bins <- data_tbl |>
       dplyr::filter(
         .data$fleet == fleet_i,
-        .data$type == "length_comp",
+        .data$type %in% data_types_with("layout", "year_length"),
         !is.na(.data$length)
       ) |>
       dplyr::pull(.data$length) |>
@@ -2305,7 +2339,6 @@ FIMSFrame <- function(data) {
 
   validate_fleets_have_observations(data)
   validate_catch_and_index_units(data)
-  validate_catch_and_index_duplicates(data)
   validate_uncertainty(data)
   validate_lognormal_observations(data)
 
@@ -2362,6 +2395,8 @@ FIMSFrame <- function(data) {
     ages <- integer()
   }
   n_ages <- length(ages)
+  # After the age checks, as ages that are not integers can look repeated.
+  validate_observation_duplicates(data)
   data <- drop_age_to_length_conversion_ages(data, ages)
 
   if ("length" %in% colnames(data)) {
@@ -2420,9 +2455,11 @@ FIMSFrame <- function(data) {
       .data$timing >= start_year | is.na(.data$timing)
     ) |>
     tibble::as_tibble()
+  # The fill follows the layout of each data type (R/observations.R).
   missing_time_series <- create_missing_data(
     data = formatted_data,
-    timings = years
+    timings = years,
+    types = data_types_with("layout", "year")
   )
   if ("age" %in% colnames(formatted_data)) {
     missing_ages <- create_missing_data(
@@ -2430,7 +2467,7 @@ FIMSFrame <- function(data) {
       bins = ages,
       timings = years,
       column = "age",
-      types = "age_comp"
+      types = data_types_with("layout", "year_age")
     )
     summary_by_name <- dplyr::count(missing_ages, .data$fleet, .data$timing) |>
       dplyr::filter(.data$n != n_ages) |>
@@ -2456,7 +2493,7 @@ FIMSFrame <- function(data) {
       fleet_length_data <- formatted_data |>
         dplyr::filter(
           .data$fleet == fleet_i,
-          .data$type == "length_comp"
+          .data$type %in% data_types_with("layout", "year_length")
         )
 
       if (length(bins) == 0 || NROW(fleet_length_data) == 0) {
@@ -2468,7 +2505,7 @@ FIMSFrame <- function(data) {
         bins = bins,
         timings = years,
         column = "length",
-        types = "length_comp"
+        types = data_types_with("layout", "year_length")
       )
     })
 

@@ -976,12 +976,18 @@ test_that("fleet-specific length bins set the size of each fleet's age-to-length
   #' @description Test that fleet1 keeps its own length bins, 0 to 1100 by 50.
   expect_equal(fleet1_lengths, seq(0, 1100, 50))
 
-  lengthcomp1_values <- FIMS:::read_length_comp(
-    ctx$data, "fleet1", fleet1_lengths
-  )
-  lengthcomp2_values <- suppressWarnings(
-    FIMS:::read_length_comp(ctx$data, "survey1", fleet_short_lengths)
-  )
+  read_counts <- function(fleet, bins) {
+    observed <- FIMS:::read_length_comp(
+      data = ctx$data, fleet = fleet, data_type = "length_comp",
+      fleet_data = list(length_bins = bins)
+    )[["observed"]]
+    # By year, then length bin, with -999 for a missing value, as in the data.
+    values <- as.vector(t(observed))
+    values[is.na(values)] <- -999
+    values
+  }
+  lengthcomp1_values <- read_counts("fleet1", fleet1_lengths)
+  lengthcomp2_values <- read_counts("survey1", fleet_short_lengths)
 
   #' @description Test that each fleet's length-composition module matches its own length-comp data rows.
   expect_equal(

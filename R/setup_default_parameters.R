@@ -572,8 +572,8 @@ setup_default_Selectivity <- function(
 #'   starts as `"Linear"`. Set its `estimation_type` to `"fixed_effects"` to
 #'   estimate it.
 #'
-#' A fleet with no index data has every catchability row constant, as its q
-#' scales no data.
+#' A fleet with no survey data, such as an index, has every catchability row
+#' constant, as its q scales no data.
 #'
 #' @param fleet A character. Name of the fleet.
 #' @param module_type A string specifying the form of catchability. Allowable
@@ -614,7 +614,9 @@ setup_default_Catchability <- function(
   fleet_rows <- get_data(data) |>
     dplyr::filter(.data$fleet == .env$fleet)
   fleet_types <- unique(fleet_rows[["type"]])
-  if ("index" %in% fleet_types) {
+  # q scales the expected values of survey data, the data types with
+  # `source` "survey" (R/observations.R), such as an index.
+  if (any(fleet_types %in% data_types_with("source", "survey"))) {
     return(default)
   }
   dplyr::mutate(default, estimation_type = "constant")

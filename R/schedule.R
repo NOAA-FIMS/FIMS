@@ -381,7 +381,8 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     # (catch_components()).
     for (component in components) {
       is_composition <- component[["fleet"]] == fleet &&
-        component[["source"]] == "catch" && component[["data_type"]] != "catch"
+        component[["source"]] == "catch" &&
+        observation_types()[[component[["data_type"]]]][["composition"]]
       has_values <- any(component[["rows"]][["observed"]] != -999)
       if (is_composition && has_values &&
         length(intersect(component[["categories"]], fished)) == 0) {

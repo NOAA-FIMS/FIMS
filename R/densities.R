@@ -492,12 +492,6 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
 #' @param parameter_names The flat parameter names.
 #' @noRd
 data_density_specs <- function(likelihoods, parameter_names) {
-  # The labels of the data components of nll_components.
-  data_type_labels <- c(
-    catch = "catch", index = "index", age_comp = "agecomp",
-    length_comp = "lengthcomp",
-    conditional_age_at_length = "conditional_age_at_length"
-  )
   lapply(unname(likelihoods), function(likelihood) {
     hyperparameters <- likelihood[["parameters"]]
     for (name in names(hyperparameters)) {
@@ -518,7 +512,8 @@ data_density_specs <- function(likelihoods, parameter_names) {
         likelihood[["nll_label"]]
       } else {
         paste(
-          likelihood[["fleet"]], data_type_labels[[likelihood[["data_type"]]]],
+          likelihood[["fleet"]],
+          observation_types()[[likelihood[["data_type"]]]][["label"]],
           sep = "_"
         )
       },

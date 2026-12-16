@@ -377,8 +377,9 @@ model_likelihood <- function(parameters, model_data, model) {
 
 #' Observations marked for OSA residuals
 #'
-#' Index and catch data with a normal or lognormal family are marked. Their
-#' non-missing observations are joined data set by data set, then by year.
+#' Data sets whose type has `osa` TRUE in its entry (index and catch), with
+#' a normal or lognormal family, are marked. Their non-missing observations
+#' are joined data set by data set, then by year.
 #' Each is on the scale where its density is normal (log for lognormal),
 #' which the fullGaussian method of RTMB::oneStepPredict() needs.
 #' Compositions are not marked, whatever their family.
@@ -396,7 +397,9 @@ osa_observations <- function(likelihoods) {
   for (i in seq_along(likelihoods)) {
     component <- likelihoods[[i]]
     observed <- component[["observed"]]
-    is_marked <- component[["data_type"]] %in% c("index", "catch") &&
+    # The families whose marked values are normal on some scale. The log
+    # scale of dlnorm is applied below.
+    is_marked <- component[["data_type"]] %in% data_types_with("osa") &&
       component[["family"]] %in% c("dlnorm", "dnorm") &&
       any(!is.na(observed))
     if (!is_marked) {

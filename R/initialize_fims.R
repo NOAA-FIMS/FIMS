@@ -455,12 +455,13 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 #' row by a column, setup_default_parameters() writes only the log_Fmort row
 #' by the column. An index of spawning biomass, which has 1 more value than
 #' the model years, would be read against the wrong years. With axes, a year
-#' can have a total and rows by level.
+#' can have a total and rows by level. Every other data type with 1 value per
+#' year (`layout` "year" in its entry) is checked the same way.
 #'
 #' @param data A FIMSFrame.
 #' @noRd
 check_catch_and_index_rows_by_year <- function(data) {
-  for (data_type in c("catch", "index")) {
+  for (data_type in data_types_with("layout", "year")) {
     type_rows <- dplyr::filter(get_data(data), .data[["type"]] == data_type)
     repeated <- type_rows |>
       dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
@@ -928,8 +929,8 @@ check_prior_rows <- function(parameters) {
 #' @inheritParams initialize_fims
 #' @noRd
 check_initialize_inputs <- function(parameters, data) {
-  # A catch of 0 is left out of the likelihood (initialize_catch()), so an
-  # estimated F in that year has nothing in the data to inform it. With
+  # A catch of 0 is left out of the likelihood (read_catch()),
+  # so an estimated F in that year has nothing in the data to inform it. With
   # catch by level, the F of each level matches its own catch.
   zero_catch <- get_data(data) |>
     dplyr::filter(.data[["type"]] == "catch", .data[["observed"]] == 0)

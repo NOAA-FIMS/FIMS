@@ -160,67 +160,53 @@ density_draw <- function(density) {
 
 #' Put simulated observations into a copy of the model's data tibble
 #'
-#' Each data set's simulated values are matched to its rows by fleet, type,
-#' axis levels, year, and age, length bin or both. Compositions given as
-#' proportions are returned as proportions of the simulated row total. Values
-#' that were missing stay as they were.
+#' Each data set's simulated values are put on its data rows: its reader
+#' gave the position of each row's value (`read` in its entry). A row is
+#' found by fleet, type, year, age, length and every other column, such as an
+#' axis. Compositions given as proportions are returned as proportions of the
+#' simulated row total. Values that were missing stay as they were.
 #' @noRd
 write_simulated_data <- function(input, simulated) {
-  frame <- input[["frame"]]
-  data <- get_data(frame)
-  start_year <- get_start_year(frame)
-  ages <- get_ages(frame)
-  # On the schedule core a fleet's data of 1 type can be split into data sets
-  # by axis level, such as an index for each sex (observation_components()).
-  # Each data set has its own rows.
-  model_data <- input[["model_data"]]
-  components <- if (utils::hasName(model_data, "schedule")) {
-    model_data[["schedule"]][["components"]]
-  }
-  for (component in model_data[["likelihoods"]]) {
-    values <- simulated[[component[["name"]]]]
-    fleet <- component[["fleet"]]
-    data_type <- component[["data_type"]]
-    data_set <- components[[component[["name"]]]]
-    is_row <- data[["fleet"]] %in% fleet & data[["type"]] == data_type
-    for (axis in names(data_set[["key"]])) {
-      is_row <- is_row & data[[axis]] %in% data_set[["key"]][[axis]]
-    }
-    is_row <- which(is_row)
-    rows <- dplyr::slice(data, is_row)
-    year <- rows[["timing"]] - start_year + 1
-    # A data set's fleet data hold only its own conditional age-at-length rows
-    # (read_components()).
-    fleet_data <- if (is.null(data_set)) {
-      model_data[["fleets"]][[fleet]]
-    } else {
-      data_set[["fleet_data"]]
-    }
-    length_bins <- fleet_data[["length_bins"]]
-    if (data_type %in% c("catch", "index")) {
-      new_values <- as.vector(values)[year]
-    } else {
-      row_index <- if (data_type == "conditional_age_at_length") {
-        conditional_rows <- fleet_data[["conditional_age_at_length"]]
-        match(
-          paste(year, match(rows[["length"]], length_bins)),
-          paste(conditional_rows[["year"]], conditional_rows[["length_bin"]])
-        )
-      } else {
-        year
-      }
-      column_index <- if (data_type == "length_comp") {
-        match(rows[["length"]], length_bins)
-      } else {
-        match(rows[["age"]], ages)
-      }
-      counts <- values[cbind(row_index, column_index)]
+  data <- get_data(input[["frame"]])
+  key_columns <- c(
+    intersect(c("fleet", "type", "timing", "age", "length"), names(data)),
+    setdiff(names(data), data_columns)
+  )
+  # A separator no value holds, so rows that differ in any key column never
+  # paste to the same key.
+  row_key <- function(rows) do.call(paste, c(rows[key_columns], sep = "\r"))
+  data_keys <- row_key(data)
+  for (data_set in input[["model_data"]][["likelihoods"]]) {
+    values <- simulated[[data_set[["name"]]]]
+    rows <- data_set[["rows"]]
+    positions <- data_set[["positions"]]
+    new_values <- flatten_by_year(values)[positions]
+    is_composition <-
+      observation_types()[[data_set[["data_type"]]]][["composition"]]
+    if (is_composition) {
+      # The matrix row of each value: a year, or a year and length bin.
+      row_totals <- rowSums(values)[(positions - 1) %/% ncol(values) + 1]
       new_values <- dplyr::if_else(
-        rows[["unit"]] == "proportion",
-        counts / rowSums(values)[row_index], counts
+        rows[["unit"]] == "proportion", new_values / row_totals, new_values
       )
     }
-    data[["observed"]][is_row] <- dplyr::coalesce(new_values, rows[["observed"]])
+    data_row <- match(row_key(rows), data_keys)
+    # A data set by axis level has -999 rows that fill its years, which are
+    # not in the data. Their values are NA.
+    has_row <- !is.na(data_row)
+    n_lost <- sum(!has_row & !is.na(new_values))
+    if (n_lost > 0) {
+      cli::cli_abort(c(
+        "x" = "{.val {data_set[['name']]}} has {n_lost} simulated value{?s}
+        with no data row.",
+        "i" = "The reader of {.val {data_set[['data_type']]}} data must give
+        its data rows in {.var rows}, unchanged. See \"Data types\" in
+        {.file R/observations.R}."
+      ))
+    }
+    data[["observed"]][data_row[has_row]] <- dplyr::coalesce(
+      new_values, rows[["observed"]]
+    )[has_row]
   }
   data
 }

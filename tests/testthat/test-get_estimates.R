@@ -629,8 +629,17 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
     dplyr::bind_rows(dplyr::filter(
       caal_rows, timing == 2, length == 300, age == 5
     ))
-  repeated_data <- FIMSFrame(dplyr::bind_rows(data_big, repeated_rows))
-  #' @description Test that `initialize_fims()` errors for a repeated conditional age-at-length row, whose sd would otherwise pair with another cell.
+  #' @description Test that `FIMSFrame()` errors for a repeated conditional age-at-length row and names its fleet, year, age and length.
+  expect_error(
+    object = FIMSFrame(dplyr::bind_rows(data_big, repeated_rows)),
+    regexp = "more than 1 row:\\s+\"type\\s+=\\s+conditional_age_at_length,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+2,\\s+age\\s+=\\s+5,\\s+length\\s+=\\s+300\""
+  )
+  # A column FIMS does not read lets the repeated row through FIMSFrame().
+  repeated_data <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    dplyr::mutate(repeated_rows, note = seq_len(dplyr::n()))
+  ))
+  #' @description Test that `initialize_fims()` errors for a repeated conditional age-at-length row that differs only in a column FIMS does not read, as its sd would otherwise pair with another cell.
   expect_error(
     object = initialize_fims(
       setup_default_parameters(repeated_data),

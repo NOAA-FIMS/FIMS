@@ -37,8 +37,8 @@ starts as \code{"Linear"}. Set its \code{estimation_type} to \code{"fixed_effect
 estimate it.
 }
 
-A fleet with no index data has every catchability row constant, as its q
-scales no data.
+A fleet with no survey data, such as an index, has every catchability row
+constant, as its q scales no data.
 }
 \details{
 The function builds module-specific defaults by calling helper

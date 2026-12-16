@@ -572,7 +572,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
       data_big,
       dplyr::filter(data_big, type == "catch", timing == 3)
     )),
-    regexp = "than 1 row:\\s+\"catch fleet1 3\"\\."
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+catch,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+3\"\\."
   )
 
   #' @description Test that `FIMSFrame()` names each repeated timing when a fleet has 2 index rows with different values for the same timing.
@@ -582,7 +582,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
       dplyr::filter(data_big, type == "index", timing %in% c(3, 4)) |>
         dplyr::mutate(observed = observed / 2)
     )),
-    regexp = "than 1 row:\\s+\"index survey1 3\"\\s+and\\s+\"index survey1 4\"\\."
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+index,\\s+fleet\\s+=\\s+survey1,\\s+timing\\s+=\\s+3\"\\s+and\\s+\"type\\s+=\\s+index,\\s+fleet\\s+=\\s+survey1,\\s+timing\\s+=\\s+4\"\\."
   )
 
   # Catch by area, as a partition with an area axis reads it.
@@ -598,7 +598,17 @@ test_that("`FIMSFrame()` returns correct error messages", {
       data_catch_by_area,
       dplyr::filter(catch_by_area, area == "west", timing == 3)
     )),
-    regexp = "than 1 row:\\s+\"catch fleet1 3 west\"\\."
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+catch,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+3,\\s+area\\s+=\\s+west\"\\."
+  )
+  catch_by_spaced_area <- dplyr::rename(catch_by_area, `catch area` = area)
+  #' @description Test that the hint for a repeated row puts backticks around a column name with a space, so the code it gives runs.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      dplyr::filter(data_big, type != "catch"),
+      catch_by_spaced_area,
+      dplyr::filter(catch_by_spaced_area, `catch area` == "west", timing == 3)
+    )),
+    regexp = "count\\(data,\\s+type,\\s+fleet,\\s+timing,\\s+`catch\\s+area`\\)"
   )
 
   #' @description Test that `FIMSFrame()` returns an error for 2 index rows of a fleet and timing that differ only in `age`, a column FIMS reads.
@@ -608,7 +618,19 @@ test_that("`FIMSFrame()` returns correct error messages", {
       dplyr::filter(data_big, type == "index", timing == 3) |>
         dplyr::mutate(age = 1)
     )),
-    regexp = "than 1 row:\\s+\"index survey1 3\"\\."
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+index,\\s+fleet\\s+=\\s+survey1,\\s+timing\\s+=\\s+3\"\\."
+  )
+
+  #' @description Test that `FIMSFrame()` returns an error when an age composition row is repeated for a fleet, timing and age.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      dplyr::filter(
+        data_big,
+        type == "age_comp", fleet == "fleet1", timing == 3, age == 5
+      )
+    )),
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+age_comp,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+3,\\s+age\\s+=\\s+5\"\\."
   )
 
   #' @description Test that `FIMSFrame()` returns an error for a composition unit other than "number" or "proportion", rather than reading it as a proportion.

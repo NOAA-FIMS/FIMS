@@ -650,9 +650,7 @@ check_data_axes <- function(data_rows, categories) {
   }
   observation_rows <- dplyr::filter(
     data_rows,
-    .data[["type"]] %in% c(
-      "catch", "index", "age_comp", "length_comp", "conditional_age_at_length"
-    )
+    .data[["type"]] %in% names(observation_types())
   )
   repeated <- observation_rows |>
     dplyr::count(dplyr::across(dplyr::any_of(c(
@@ -669,10 +667,10 @@ check_data_axes <- function(data_rows, categories) {
       dplyr::n_distinct(first_rows[[column]]) > 1
     }, ignored)
     problems <- c(problems, cli::format_inline(
-      "{.val {nrow(repeated)}} catch, index or composition row{?s} share
-      type, fleet, timing, age, length and every axis level with another
-      row, such as {.val {repeated[['fleet']][1]}} {.val
-      {repeated[['type']][1]}} in {.val {repeated[['timing']][1]}}.",
+      "{.val {nrow(repeated)}} observation row{?s} share type, fleet,
+      timing, age, length and every axis level with another row, such as
+      {.val {repeated[['fleet']][1]}} {.val {repeated[['type']][1]}} in
+      {.val {repeated[['timing']][1]}}.",
       if (length(splitting) > 0) {
         " They differ in {.val {splitting}}, which FIMS does not read. Remove
         the column from the data if it is not an axis, or add it as one with
