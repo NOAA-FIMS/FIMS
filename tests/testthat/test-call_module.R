@@ -56,13 +56,13 @@ test_that("`call_module()` works with correct inputs", {
 
 ## Error handling ----
 test_that("`call_module()` returns correct error messages", {
-  #' @description Test that `call_module()` errors for a module type that has no function.
+  #' @description Test that `call_module()` errors for a form that is not in the table.
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "Gompertz",
       age = 1:12, parameters = logistic_parameters
     ),
-    regexp = "no function for module type"
+    regexp = "There is no form"
   )
   #' @description Test that `call_module()` names the parameters when one has no rows, here the slope.
   expect_error(
@@ -72,7 +72,7 @@ test_that("`call_module()` returns correct error messages", {
     ),
     regexp = "has the parameters"
   )
-  #' @description Test that `call_module()` names the parameters when the rows are for another module type.
+  #' @description Test that `call_module()` names the parameters when the rows are for another form.
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "DoubleLogistic",

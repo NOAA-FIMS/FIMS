@@ -403,7 +403,7 @@ von_bertalanffy_schnute_working_scale <- function(rows) {
 #' without an error.
 #'
 #' @param growth The list the growth module returned.
-#' @param module_type The growth module type, such as "EWAA".
+#' @param module_type The growth module, such as "EWAA".
 #' @param n_ages Number of ages.
 #' @param n_years Number of model years.
 #' @noRd
@@ -435,7 +435,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
       found_size <- paste(found, collapse = " x ")
       needed_size <- paste(needed[[output]], collapse = " x ")
       cli::cli_abort(c(
-        "x" = "Growth module type {.val {module_type}} returned
+        "x" = "The growth module {.val {module_type}} returned
         {.code {output}} of size {found_size}.",
         "i" = "It needs size {needed_size}. The model has {.val {n_ages}} ages
         and {.val {n_years}} years.",
@@ -447,7 +447,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
   invisible(TRUE)
 }
 
-# Module types ----------------------------------------------------------------
+# Growth modules --------------------------------------------------------------
 #
 # 1 entry per growth type:
 # - evaluate: the module function.

@@ -291,8 +291,7 @@ transition_flows <- function(parameters, categories) {
     form <- unique(module_rows[["module_type"]])
     if (length(form) != 1 || !form %in% names(transition_forms)) {
       cli::cli_abort(c(
-        "x" = "The transition {.val {name}} has the module types
-        {.val {form}}.",
+        "x" = "The transition {.val {name}} has the forms {.val {form}}.",
         "i" = "Give it 1 of {.val {names(transition_forms)}}."
       ))
     }
