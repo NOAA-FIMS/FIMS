@@ -107,11 +107,16 @@ By just passing the data to `setup_default_parameters()`, the default values for
 - "EWAA" for the Growth module,
 - "Logistic" for the Maturity module,
 - "AgeSpecific" for the NaturalMortality module, and
-- "Free" for the InitialNumbers module.
+- "Equilibrium" for the InitialNumbers module, the unfished numbers at age scaled by the recruitment deviations of the cohorts in them.
+
+This demo sets the initial numbers at age from the operating model, so it uses the `"Free"` form, with 1 `log_init_naa` per age. The `initial_numbers` argument picks the form and writes `log_devs` for the years that form reads.
 
 ```{r parameters, max.height='100px', attr.output='.numberLines'}
-# Set up default parameters based on data
-default_parameters <- setup_default_parameters(data = data_4_model)
+# Set up default parameters based on data, with Free initial numbers
+default_parameters <- setup_default_parameters(
+  data = data_4_model,
+  initial_numbers = "Free"
+)
 
 default_parameters
 ```
@@ -232,7 +237,9 @@ parameters_4_model <- default_parameters |>
   )
 ```
 
-The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form estimates `log_init_naa`, 1 value per age. If you are unsure of starting values to use for the initial numbers-at-age parameters you can use our internal helper function to calculate them based on natural mortality and unfished recruitment.
+The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form, used here, estimates `log_init_naa`, 1 value per age. In the default `"Equilibrium"` form, each age below the plus group is its unfished number times exp of its cohort's `log_devs` value, so `log_devs` start up to 10 years before the first year (see `?setup_default_InitialNumbers`).
+
+If you are unsure of starting values for the Free `log_init_naa`, our internal helper calculates them from natural mortality and unfished recruitment.
 ```{r initial-numbers-at-age}
 FIMS:::setup_default_log_init_naa(
   n_ages = n_ages,
@@ -311,7 +318,9 @@ To change the form, replace the Recruitment rows. This also resets the deviation
 ```{r recruitment-ricker}
 parameters_ricker <- parameters_4_model |>
   dplyr::filter(module_name != "Recruitment") |>
-  dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker"))
+  dplyr::bind_rows(
+    setup_default_Recruitment(data_4_model, "Ricker", initial_numbers = "Free")
+  )
 parameters_ricker |>
   dplyr::filter(label %in% c("log_rzero", "logit_steep", "steep_max"))
 ```

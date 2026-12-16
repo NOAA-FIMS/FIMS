@@ -100,12 +100,12 @@ two_sex |>
   dplyr::select(module_name, label, sex, value, estimation_type)
 ```
 
-The draft needs 2 more kinds of rows, and it has no verb for them yet:
+The draft needs 1 more kind of row, and 2 with Free initial numbers. It has no verb for them yet:
 
-* `log_init_naa`, 1 row per category and age. A shared row would give every category all of the initial numbers.
+* `log_init_naa` of Free initial numbers, 1 row per category and age. A shared row would give every category all of the initial numbers. The default, Equilibrium initial numbers, has no `log_init_naa`: each category starts from its unfished numbers at age, from its share of R0 and its own M.
 * `proportion_female`, 1 row per category. Here it is 1 in both sexes, and fecundity says which sex spawns.
 
-`write_category_rows()` writes them with dplyr. It is part of this vignette, not of FIMS. Initial numbers are split by each category's share of the recruits.
+`write_category_rows()`, part of this vignette and not of FIMS, writes them with dplyr. It splits Free `log_init_naa` by each category's share of the recruits, so for the Equilibrium models here it writes only `proportion_female`.
 
 ```{r write-category-rows}
 write_category_rows <- function(parameters, axes) {
@@ -256,7 +256,7 @@ dplyr::bind_rows(sex_area, log_M_male, log_M_east) |>
   initialize_fims(data_sex_area)
 ```
 
-The same rule picks the row of a transition flow and of an `Fmort_multiplier`. `recruitment_proportion`, `log_init_naa` and `proportion_female` still need 1 row per category.
+The same rule picks the row of a transition flow and of an `Fmort_multiplier`. `recruitment_proportion`, `proportion_female` and Free `log_init_naa` still need 1 row per category.
 
 ## Where a fleet fishes
 
