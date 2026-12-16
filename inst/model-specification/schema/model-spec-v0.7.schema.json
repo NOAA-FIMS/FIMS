@@ -1,0 +1,733 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FIMS maturity estimation with conditional binomial counts, v0.7.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "0.7.0"
+    },
+    "model_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+    },
+    "dimensions": {
+      "type": "object",
+      "properties": {
+        "years": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "ages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "area": {
+          "const": "stock"
+        },
+        "sex": {
+          "const": "combined"
+        }
+      },
+      "required": [
+        "years",
+        "ages",
+        "area",
+        "sex"
+      ],
+      "additionalProperties": false
+    },
+    "units": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "const": "year"
+        },
+        "abundance": {
+          "const": "fish"
+        },
+        "individual_weight": {
+          "const": "kg/fish"
+        },
+        "biomass": {
+          "const": "kg"
+        },
+        "index": {
+          "const": "relative"
+        },
+        "length": {
+          "const": "cm"
+        }
+      },
+      "required": [
+        "time",
+        "abundance",
+        "individual_weight",
+        "biomass",
+        "index",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "parameters": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "const": "fixed"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "role",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "const": "estimated"
+              },
+              "support": {
+                "const": "positive"
+              },
+              "initial": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "role",
+              "support",
+              "initial"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "biology": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "vb_normal_length"
+        },
+        "natural_mortality": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "growth": {
+          "type": "object",
+          "properties": {
+            "linf": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "k": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "t0": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "cv": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            }
+          },
+          "required": [
+            "linf",
+            "k",
+            "t0",
+            "cv"
+          ],
+          "additionalProperties": false
+        },
+        "length_weight": {
+          "type": "object",
+          "properties": {
+            "alpha": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "beta": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "reference_length": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "alpha",
+            "beta",
+            "reference_length"
+          ],
+          "additionalProperties": false
+        },
+        "maturity": {
+          "type": "object",
+          "properties": {
+            "l50": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "slope": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            }
+          },
+          "required": [
+            "l50",
+            "slope"
+          ],
+          "additionalProperties": false
+        },
+        "length_edges": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 3
+        },
+        "evaluation_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tail_policy": {
+          "const": "fold_into_terminal_bins"
+        }
+      },
+      "required": [
+        "type",
+        "natural_mortality",
+        "growth",
+        "length_weight",
+        "maturity",
+        "length_edges",
+        "evaluation_fraction",
+        "tail_policy"
+      ],
+      "additionalProperties": false
+    },
+    "initialization": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "unfished_equilibrium"
+        },
+        "recruitment": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "terminal_age": {
+          "const": "plus_group"
+        }
+      },
+      "required": [
+        "type",
+        "recruitment",
+        "terminal_age"
+      ],
+      "additionalProperties": false
+    },
+    "recruitment": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "beverton_holt"
+        },
+        "R0": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "steepness": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "parent_spawning": {
+          "const": "previous_year"
+        },
+        "spawning_offset": {
+          "const": 0
+        },
+        "process": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "type": {
+              "const": "iid_normal"
+            },
+            "sd": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "entry_years": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "mean": {
+              "const": 0
+            },
+            "bias_adjustment": {
+              "const": "full_lognormal_mean"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "sd",
+            "entry_years",
+            "mean",
+            "bias_adjustment"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "R0",
+        "steepness",
+        "parent_spawning",
+        "spawning_offset",
+        "process"
+      ],
+      "additionalProperties": false
+    },
+    "fleet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "type": {
+          "const": "prescribed_f"
+        },
+        "annual_fishing_mortality": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 2
+        },
+        "selectivity": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 2
+        },
+        "retention": {
+          "const": "full"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "annual_fishing_mortality",
+        "selectivity",
+        "retention"
+      ],
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "spawning_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "survey_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "biology": {
+          "const": "constant_within_year"
+        },
+        "recruitment_entry": {
+          "const": "start_of_year"
+        },
+        "ageing": {
+          "const": "end_of_year"
+        }
+      },
+      "required": [
+        "spawning_fraction",
+        "survey_fraction",
+        "biology",
+        "recruitment_entry",
+        "ageing"
+      ],
+      "additionalProperties": false
+    },
+    "observations": {
+      "type": "object",
+      "properties": {
+        "catch": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "const": "lognormal"
+            },
+            "mean": {
+              "const": "arithmetic"
+            },
+            "sd_log": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "samples": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sample_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "value": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "sample_id",
+                  "year",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "distribution",
+            "mean",
+            "sd_log",
+            "samples"
+          ],
+          "additionalProperties": false
+        },
+        "index": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "const": "lognormal"
+            },
+            "mean": {
+              "const": "arithmetic"
+            },
+            "sd_log": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "catchability": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+            },
+            "selectivity": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2
+            },
+            "samples": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sample_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "value": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "sample_id",
+                  "year",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "distribution",
+            "mean",
+            "sd_log",
+            "catchability",
+            "selectivity",
+            "samples"
+          ],
+          "additionalProperties": false
+        },
+        "length_at_age": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "const": "multinomial"
+            },
+            "sampling": {
+              "const": "independent_unselected_conditional_on_age"
+            },
+            "samples": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sample_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "age": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "counts": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "required": [
+                  "sample_id",
+                  "year",
+                  "age",
+                  "counts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "distribution",
+            "sampling",
+            "samples"
+          ],
+          "additionalProperties": false
+        },
+        "length_weight": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "const": "lognormal"
+            },
+            "mean": {
+              "const": "arithmetic"
+            },
+            "sampling": {
+              "const": "independent_conditional_on_exact_length"
+            },
+            "sd_log": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "samples": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sample_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "sample_id",
+                  "year",
+                  "length",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "distribution",
+            "mean",
+            "sampling",
+            "sd_log",
+            "samples"
+          ],
+          "additionalProperties": false
+        },
+        "maturity": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "const": "binomial"
+            },
+            "sampling": {
+              "const": "independent_unselected_conditional_on_exact_length"
+            },
+            "classification": {
+              "const": "error_free"
+            },
+            "samples": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sample_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "mature": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "examined": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "sample_id",
+                  "year",
+                  "length",
+                  "mature",
+                  "examined"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "distribution",
+            "sampling",
+            "classification",
+            "samples"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "catch",
+        "index",
+        "length_at_age",
+        "length_weight",
+        "maturity"
+      ],
+      "additionalProperties": false
+    },
+    "priors": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "synthetic_design"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scientific_contract": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "description",
+        "scientific_contract"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "dimensions",
+    "units",
+    "parameters",
+    "biology",
+    "initialization",
+    "recruitment",
+    "fleet",
+    "timing",
+    "observations",
+    "priors",
+    "provenance"
+  ],
+  "additionalProperties": false
+}

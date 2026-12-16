@@ -1,2 +1,4 @@
 # Enforces consistent LF (Unix-style) line endings across all platforms.
 * text=auto eol=lf
+# Unified diff context lines include a required space on otherwise blank lines.
+inst/rtmb/integration/*.patch -whitespace

@@ -46,6 +46,11 @@ reference:
   contents:
   - has_keyword("diagnostics")
 
+- title: Experimental RTMB tools
+  desc: Opt-in tools for the experimental RTMB assessment prototype.
+  contents:
+  - fims_rtmb
+
 - title: Package development
   desc: Primary functions used when developing FIMS package.
   contents:
@@ -107,6 +112,8 @@ navbar:
           href: articles/fims-path-maturity.html
         - text: -------
         - text: Research and Development
+        - text: An experimental assessment with RTMB
+          href: articles/fims-rtmb-assessment.html
         - text: RE Sparsity
           href: articles/RD-re-sparsity.html
         - text: Categories and transitions in the schedule core

@@ -1,0 +1,948 @@
+{
+  "schema_version": "0.2.0",
+  "model_id": "reference.catch_at_age.estimated_sd",
+  "dimensions": {
+    "years": [
+      1980,
+      1981,
+      1982,
+      1983,
+      1984,
+      1985,
+      1986,
+      1987,
+      1988,
+      1989,
+      1990,
+      1991,
+      1992,
+      1993,
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999,
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026,
+      2027,
+      2028,
+      2029,
+      2030,
+      2031,
+      2032,
+      2033,
+      2034,
+      2035,
+      2036,
+      2037,
+      2038,
+      2039
+    ],
+    "ages": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "area": "stock",
+    "sex": "combined"
+  },
+  "units": {
+    "time": "year",
+    "abundance": "fish",
+    "individual_weight": "kg/fish",
+    "biomass": "kg",
+    "index": "relative"
+  },
+  "parameters": {
+    "recruitment.R0": {
+      "role": "estimated",
+      "support": "positive",
+      "initial": 900
+    },
+    "recruitment.h": {
+      "role": "fixed",
+      "value": 0.75
+    },
+    "recruitment.sigma": {
+      "role": "estimated",
+      "support": "positive",
+      "initial": 0.3
+    },
+    "biology.M": {
+      "role": "fixed",
+      "value": 0.2
+    },
+    "survey.q": {
+      "role": "estimated",
+      "support": "positive",
+      "initial": 0.012
+    }
+  },
+  "biology": {
+    "type": "empirical_age",
+    "weight": [
+      0.1,
+      0.25,
+      0.5,
+      0.8,
+      1.2,
+      1.6,
+      2,
+      2.4,
+      2.8,
+      3.2,
+      3.6
+    ],
+    "maturity": [
+      0,
+      0,
+      0.1,
+      0.5,
+      0.9,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "natural_mortality": "biology.M"
+  },
+  "initialization": {
+    "type": "unfished_equilibrium",
+    "recruitment": "recruitment.R0",
+    "terminal_age": "plus_group"
+  },
+  "recruitment": {
+    "type": "beverton_holt",
+    "R0": "recruitment.R0",
+    "steepness": "recruitment.h",
+    "parent_spawning": "previous_year",
+    "spawning_offset": 0,
+    "process": {
+      "id": "recruitment.dev",
+      "type": "iid_normal",
+      "sd": "recruitment.sigma",
+      "entry_years": [
+        1981,
+        1982,
+        1983,
+        1984,
+        1985,
+        1986,
+        1987,
+        1988,
+        1989,
+        1990,
+        1991,
+        1992,
+        1993,
+        1994,
+        1995,
+        1996,
+        1997,
+        1998,
+        1999,
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026,
+        2027,
+        2028,
+        2029,
+        2030,
+        2031,
+        2032,
+        2033,
+        2034,
+        2035,
+        2036,
+        2037,
+        2038,
+        2039
+      ],
+      "mean": 0,
+      "bias_adjustment": "full_lognormal_mean"
+    }
+  },
+  "fleet": {
+    "id": "fishery",
+    "type": "prescribed_f",
+    "annual_fishing_mortality": [
+      0.12,
+      0.1288656061998402,
+      0.13693927420185106,
+      0.1434998072888245,
+      0.14796117257901678,
+      0.14992484959812163,
+      0.14921542892634584,
+      0.14589628099946622,
+      0.14026389541653453,
+      0.1328213964070149,
+      0.12423360024179601,
+      0.11526762917570255,
+      0.10672438670115443,
+      0.09936701522448078,
+      0.09385272682759235,
+      0.0906740964700471,
+      0.09011506173492478,
+      0.09222555953016802,
+      0.09681706537332037,
+      0.10347943372207087,
+      0.11161753505403221,
+      0.12050441701453049,
+      0.12934624090540134,
+      0.13735319293164597,
+      0.1438100359154746,
+      0.14813999930324218,
+      0.14995630036123814,
+      0.14909669432535258,
+      0.1456379672426484,
+      0.1398890769024655,
+      0.13236355455725268,
+      0.1237336327052119,
+      0.11477019656331061,
+      0.10627392318674035,
+      0.09900375937219373,
+      0.09360912720084989,
+      0.09057191309800526,
+      0.09016342235388032,
+      0.09242014423005973,
+      0.097140492482429,
+      0.10390281245998695,
+      0.11210304625902592,
+      0.12100869141663409,
+      0.12982423317413078,
+      0.1377622054412167,
+      0.14411353279654862,
+      0.1483108700833231,
+      0.1499792816624375,
+      0.14896973329647833,
+      0.14537240493428802,
+      0.1395086352047135,
+      0.1319022171939184,
+      0.12323260956898331,
+      0.11427424255877437,
+      0.105827340408046,
+      0.09864643972892631,
+      0.09337298899255486,
+      0.09047804984755072,
+      0.090220218585881,
+      0.09262252650626446
+    ],
+    "selectivity": [
+      0,
+      0.1,
+      0.4,
+      0.8,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "retention": "full"
+  },
+  "timing": {
+    "spawning_fraction": 0.25,
+    "survey_fraction": 0.5,
+    "biology": "constant_within_year",
+    "recruitment_entry": "start_of_year",
+    "ageing": "end_of_year"
+  },
+  "observations": {
+    "catch": {
+      "distribution": "lognormal",
+      "mean": "arithmetic",
+      "sd_log": 0.03,
+      "samples": [
+        {
+          "sample_id": "catch.y1980",
+          "year": 1980,
+          "value": 693.2199031356613
+        },
+        {
+          "sample_id": "catch.y1981",
+          "year": 1981,
+          "value": 634.5787310788959
+        },
+        {
+          "sample_id": "catch.y1982",
+          "year": 1982,
+          "value": 602.1416041392563
+        },
+        {
+          "sample_id": "catch.y1983",
+          "year": 1983,
+          "value": 599.7083136475031
+        },
+        {
+          "sample_id": "catch.y1984",
+          "year": 1984,
+          "value": 538.5444572910019
+        },
+        {
+          "sample_id": "catch.y1985",
+          "year": 1985,
+          "value": 485.1630760077466
+        },
+        {
+          "sample_id": "catch.y1986",
+          "year": 1986,
+          "value": 463.08747805561103
+        },
+        {
+          "sample_id": "catch.y1987",
+          "year": 1987,
+          "value": 396.3748634976473
+        },
+        {
+          "sample_id": "catch.y1988",
+          "year": 1988,
+          "value": 329.7279734595887
+        },
+        {
+          "sample_id": "catch.y1989",
+          "year": 1989,
+          "value": 290.09081418341617
+        },
+        {
+          "sample_id": "catch.y1990",
+          "year": 1990,
+          "value": 272.8595078396938
+        },
+        {
+          "sample_id": "catch.y1991",
+          "year": 1991,
+          "value": 242.97974873027124
+        },
+        {
+          "sample_id": "catch.y1992",
+          "year": 1992,
+          "value": 212.57911298186409
+        },
+        {
+          "sample_id": "catch.y1993",
+          "year": 1993,
+          "value": 219.49492485495585
+        },
+        {
+          "sample_id": "catch.y1994",
+          "year": 1994,
+          "value": 198.5916595392761
+        },
+        {
+          "sample_id": "catch.y1995",
+          "year": 1995,
+          "value": 196.33875098383035
+        },
+        {
+          "sample_id": "catch.y1996",
+          "year": 1996,
+          "value": 200.67387256435512
+        },
+        {
+          "sample_id": "catch.y1997",
+          "year": 1997,
+          "value": 215.55902098935434
+        },
+        {
+          "sample_id": "catch.y1998",
+          "year": 1998,
+          "value": 229.8176441413616
+        },
+        {
+          "sample_id": "catch.y1999",
+          "year": 1999,
+          "value": 232.80322833105916
+        },
+        {
+          "sample_id": "catch.y2000",
+          "year": 2000,
+          "value": 242.40008056021858
+        },
+        {
+          "sample_id": "catch.y2001",
+          "year": 2001,
+          "value": 266.7363112820607
+        },
+        {
+          "sample_id": "catch.y2002",
+          "year": 2002,
+          "value": 304.3107535376878
+        },
+        {
+          "sample_id": "catch.y2003",
+          "year": 2003,
+          "value": 337.8340534514162
+        },
+        {
+          "sample_id": "catch.y2004",
+          "year": 2004,
+          "value": 326.6602287791699
+        },
+        {
+          "sample_id": "catch.y2005",
+          "year": 2005,
+          "value": 367.2846089781097
+        },
+        {
+          "sample_id": "catch.y2006",
+          "year": 2006,
+          "value": 406.20635262445586
+        },
+        {
+          "sample_id": "catch.y2007",
+          "year": 2007,
+          "value": 467.03230970589453
+        },
+        {
+          "sample_id": "catch.y2008",
+          "year": 2008,
+          "value": 459.5257657398659
+        },
+        {
+          "sample_id": "catch.y2009",
+          "year": 2009,
+          "value": 441.50636273812165
+        },
+        {
+          "sample_id": "catch.y2010",
+          "year": 2010,
+          "value": 399.4643398966859
+        },
+        {
+          "sample_id": "catch.y2011",
+          "year": 2011,
+          "value": 377.0704769280945
+        },
+        {
+          "sample_id": "catch.y2012",
+          "year": 2012,
+          "value": 356.6485868784151
+        },
+        {
+          "sample_id": "catch.y2013",
+          "year": 2013,
+          "value": 314.33694831449486
+        },
+        {
+          "sample_id": "catch.y2014",
+          "year": 2014,
+          "value": 317.5432043337914
+        },
+        {
+          "sample_id": "catch.y2015",
+          "year": 2015,
+          "value": 304.0280063856503
+        },
+        {
+          "sample_id": "catch.y2016",
+          "year": 2016,
+          "value": 271.7115009918059
+        },
+        {
+          "sample_id": "catch.y2017",
+          "year": 2017,
+          "value": 266.81761922276115
+        },
+        {
+          "sample_id": "catch.y2018",
+          "year": 2018,
+          "value": 281.77174803936816
+        },
+        {
+          "sample_id": "catch.y2019",
+          "year": 2019,
+          "value": 296.1666162062992
+        },
+        {
+          "sample_id": "catch.y2020",
+          "year": 2020,
+          "value": 318.9155746375357
+        },
+        {
+          "sample_id": "catch.y2021",
+          "year": 2021,
+          "value": 324.1450601078063
+        },
+        {
+          "sample_id": "catch.y2022",
+          "year": 2022,
+          "value": 349.7531645041823
+        },
+        {
+          "sample_id": "catch.y2023",
+          "year": 2023,
+          "value": 352.34259175817215
+        },
+        {
+          "sample_id": "catch.y2024",
+          "year": 2024,
+          "value": 343.0749941137493
+        },
+        {
+          "sample_id": "catch.y2025",
+          "year": 2025,
+          "value": 352.2753747676816
+        },
+        {
+          "sample_id": "catch.y2026",
+          "year": 2026,
+          "value": 336.32162099446924
+        },
+        {
+          "sample_id": "catch.y2027",
+          "year": 2027,
+          "value": 325.9840630425525
+        },
+        {
+          "sample_id": "catch.y2028",
+          "year": 2028,
+          "value": 338.46896859107613
+        },
+        {
+          "sample_id": "catch.y2029",
+          "year": 2029,
+          "value": 317.71553923890673
+        },
+        {
+          "sample_id": "catch.y2030",
+          "year": 2030,
+          "value": 324.53537343179005
+        },
+        {
+          "sample_id": "catch.y2031",
+          "year": 2031,
+          "value": 309.0013887515318
+        },
+        {
+          "sample_id": "catch.y2032",
+          "year": 2032,
+          "value": 318.1163049843272
+        },
+        {
+          "sample_id": "catch.y2033",
+          "year": 2033,
+          "value": 356.0538261045302
+        },
+        {
+          "sample_id": "catch.y2034",
+          "year": 2034,
+          "value": 366.2648696336133
+        },
+        {
+          "sample_id": "catch.y2035",
+          "year": 2035,
+          "value": 360.5705159915466
+        },
+        {
+          "sample_id": "catch.y2036",
+          "year": 2036,
+          "value": 336.5438927646338
+        },
+        {
+          "sample_id": "catch.y2037",
+          "year": 2037,
+          "value": 318.3172474963396
+        },
+        {
+          "sample_id": "catch.y2038",
+          "year": 2038,
+          "value": 309.2261715004746
+        },
+        {
+          "sample_id": "catch.y2039",
+          "year": 2039,
+          "value": 325.25171133997947
+        }
+      ]
+    },
+    "index": {
+      "distribution": "lognormal",
+      "mean": "arithmetic",
+      "sd_log": 0.05,
+      "catchability": "survey.q",
+      "selectivity": [
+        0,
+        0.1,
+        0.4,
+        0.8,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "samples": [
+        {
+          "sample_id": "index.y1980",
+          "year": 1980,
+          "value": 59.72598106604208
+        },
+        {
+          "sample_id": "index.y1981",
+          "year": 1981,
+          "value": 48.351091657165696
+        },
+        {
+          "sample_id": "index.y1982",
+          "year": 1982,
+          "value": 42.43391992177491
+        },
+        {
+          "sample_id": "index.y1983",
+          "year": 1983,
+          "value": 40.33763219533996
+        },
+        {
+          "sample_id": "index.y1984",
+          "year": 1984,
+          "value": 36.60996725665885
+        },
+        {
+          "sample_id": "index.y1985",
+          "year": 1985,
+          "value": 30.342430789384288
+        },
+        {
+          "sample_id": "index.y1986",
+          "year": 1986,
+          "value": 27.653817290628137
+        },
+        {
+          "sample_id": "index.y1987",
+          "year": 1987,
+          "value": 27.031813358665044
+        },
+        {
+          "sample_id": "index.y1988",
+          "year": 1988,
+          "value": 22.99972054547677
+        },
+        {
+          "sample_id": "index.y1989",
+          "year": 1989,
+          "value": 21.513966952878175
+        },
+        {
+          "sample_id": "index.y1990",
+          "year": 1990,
+          "value": 23.322433140536095
+        },
+        {
+          "sample_id": "index.y1991",
+          "year": 1991,
+          "value": 19.468450037864176
+        },
+        {
+          "sample_id": "index.y1992",
+          "year": 1992,
+          "value": 20.682383636089934
+        },
+        {
+          "sample_id": "index.y1993",
+          "year": 1993,
+          "value": 21.24722977671437
+        },
+        {
+          "sample_id": "index.y1994",
+          "year": 1994,
+          "value": 20.966551225779885
+        },
+        {
+          "sample_id": "index.y1995",
+          "year": 1995,
+          "value": 23.185330242472816
+        },
+        {
+          "sample_id": "index.y1996",
+          "year": 1996,
+          "value": 21.463865708942212
+        },
+        {
+          "sample_id": "index.y1997",
+          "year": 1997,
+          "value": 23.541788404180572
+        },
+        {
+          "sample_id": "index.y1998",
+          "year": 1998,
+          "value": 23.902290784275614
+        },
+        {
+          "sample_id": "index.y1999",
+          "year": 1999,
+          "value": 22.09027787734625
+        },
+        {
+          "sample_id": "index.y2000",
+          "year": 2000,
+          "value": 21.697549445132648
+        },
+        {
+          "sample_id": "index.y2001",
+          "year": 2001,
+          "value": 21.35897552114116
+        },
+        {
+          "sample_id": "index.y2002",
+          "year": 2002,
+          "value": 23.274573976714468
+        },
+        {
+          "sample_id": "index.y2003",
+          "year": 2003,
+          "value": 23.373020336522938
+        },
+        {
+          "sample_id": "index.y2004",
+          "year": 2004,
+          "value": 23.450986628760354
+        },
+        {
+          "sample_id": "index.y2005",
+          "year": 2005,
+          "value": 25.76175949077372
+        },
+        {
+          "sample_id": "index.y2006",
+          "year": 2006,
+          "value": 27.905529351308033
+        },
+        {
+          "sample_id": "index.y2007",
+          "year": 2007,
+          "value": 28.500427943567576
+        },
+        {
+          "sample_id": "index.y2008",
+          "year": 2008,
+          "value": 30.766321257413082
+        },
+        {
+          "sample_id": "index.y2009",
+          "year": 2009,
+          "value": 33.1921560660731
+        },
+        {
+          "sample_id": "index.y2010",
+          "year": 2010,
+          "value": 30.248641913232166
+        },
+        {
+          "sample_id": "index.y2011",
+          "year": 2011,
+          "value": 29.967586492000958
+        },
+        {
+          "sample_id": "index.y2012",
+          "year": 2012,
+          "value": 31.84220808781645
+        },
+        {
+          "sample_id": "index.y2013",
+          "year": 2013,
+          "value": 32.13048768424292
+        },
+        {
+          "sample_id": "index.y2014",
+          "year": 2014,
+          "value": 32.03376776026968
+        },
+        {
+          "sample_id": "index.y2015",
+          "year": 2015,
+          "value": 32.11477024212155
+        },
+        {
+          "sample_id": "index.y2016",
+          "year": 2016,
+          "value": 32.52887891332296
+        },
+        {
+          "sample_id": "index.y2017",
+          "year": 2017,
+          "value": 29.780720134717562
+        },
+        {
+          "sample_id": "index.y2018",
+          "year": 2018,
+          "value": 29.05728334289511
+        },
+        {
+          "sample_id": "index.y2019",
+          "year": 2019,
+          "value": 32.65369399207778
+        },
+        {
+          "sample_id": "index.y2020",
+          "year": 2020,
+          "value": 29.856022828588625
+        },
+        {
+          "sample_id": "index.y2021",
+          "year": 2021,
+          "value": 29.04520801470951
+        },
+        {
+          "sample_id": "index.y2022",
+          "year": 2022,
+          "value": 29.21049545520772
+        },
+        {
+          "sample_id": "index.y2023",
+          "year": 2023,
+          "value": 30.05594668503522
+        },
+        {
+          "sample_id": "index.y2024",
+          "year": 2024,
+          "value": 25.608332910035685
+        },
+        {
+          "sample_id": "index.y2025",
+          "year": 2025,
+          "value": 21.98198185369954
+        },
+        {
+          "sample_id": "index.y2026",
+          "year": 2026,
+          "value": 21.621990213133813
+        },
+        {
+          "sample_id": "index.y2027",
+          "year": 2027,
+          "value": 21.125985643232653
+        },
+        {
+          "sample_id": "index.y2028",
+          "year": 2028,
+          "value": 23.560305283579275
+        },
+        {
+          "sample_id": "index.y2029",
+          "year": 2029,
+          "value": 21.88212417181668
+        },
+        {
+          "sample_id": "index.y2030",
+          "year": 2030,
+          "value": 22.169588244613244
+        },
+        {
+          "sample_id": "index.y2031",
+          "year": 2031,
+          "value": 24.903893407866878
+        },
+        {
+          "sample_id": "index.y2032",
+          "year": 2032,
+          "value": 26.69098242072185
+        },
+        {
+          "sample_id": "index.y2033",
+          "year": 2033,
+          "value": 31.878742113753827
+        },
+        {
+          "sample_id": "index.y2034",
+          "year": 2034,
+          "value": 35.613822924064074
+        },
+        {
+          "sample_id": "index.y2035",
+          "year": 2035,
+          "value": 35.15084064871295
+        },
+        {
+          "sample_id": "index.y2036",
+          "year": 2036,
+          "value": 37.47536730191496
+        },
+        {
+          "sample_id": "index.y2037",
+          "year": 2037,
+          "value": 35.73610910849318
+        },
+        {
+          "sample_id": "index.y2038",
+          "year": 2038,
+          "value": 32.40081728573148
+        },
+        {
+          "sample_id": "index.y2039",
+          "year": 2039,
+          "value": 34.15498337707155
+        }
+      ]
+    }
+  },
+  "priors": [],
+  "provenance": {
+    "kind": "synthetic_design",
+    "description": "Independent Python random.Random(20261215) simulation: R0=1000, q=0.01, sigma=0.45; native IID normal recruitment draws followed by lognormal catch/index draws. Generator: build-reference-estimated-sd.py. One realization, not calibration evidence.",
+    "scientific_contract": "../../scientific-model/equations/reference-estimated-sd-v0.2.md"
+  }
+}
