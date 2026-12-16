@@ -20,6 +20,38 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
   expect_true(all(result[["module_name"]] == "Recruitment"))
   expect_true("log_sd" %in% result[["label"]])
 
+  #' @description Test that BevertonHolt starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated log_sd of 0.1.
+  expect_equal(
+    object = dplyr::distinct(result, module_type, label, value, estimation_type),
+    expected = tibble::tibble(
+      module_type = "BevertonHolt",
+      label = c("log_rzero", "logit_steep", "log_devs", "log_sd"),
+      value = c(log(1e6), logit(0.2, 1, 0.75), 0, 0.1),
+      estimation_type = c(
+        "fixed_effects", "constant", "random_effects", "fixed_effects"
+      )
+    )
+  )
+  #' @description Test that the log deviations run from the second year to the last.
+  expect_equal(
+    object = dplyr::filter(result, label == "log_devs")[["timing"]],
+    expected = (get_start_year(data) + 1):get_end_year(data)
+  )
+  #' @description Test that the rows have every column of the parameter tibble, in its order.
+  expect_named(
+    object = result,
+    expected = names(FIMS:::setup_default_parameters_template())
+  )
+  #' @description Test that every stock-recruit form has log_rzero, the unfished recruitment the model starts from.
+  for (module_type in names(FIMS:::recruitment_forms)) {
+    expect_contains(
+      object = FIMS:::form_rows(
+        FIMS:::recruitment_forms, module_type, data
+      )[["label"]],
+      expected = "log_rzero"
+    )
+  }
+
   clear()
 })
 
@@ -58,6 +90,11 @@ test_that("`setup_default_Recruitment()` returns correct error messages", {
   expect_error(
     object = setup_default_Recruitment(data = "not_a_fimsframe"),
     regexp = "FIMSFrame"
+  )
+  #' @description Test that setup_default_Recruitment() stops for a form that is not a stock-recruit form.
+  expect_error(
+    object = setup_default_Recruitment(data, module_type = "Logistic"),
+    regexp = "must be one of"
   )
 
   clear()

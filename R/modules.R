@@ -1,18 +1,18 @@
 # Calling modules
 #
 # Each module family keeps a lookup table at the bottom of its own file
-# (recruitment_functions in R/recruitment.R, and so on). A table maps the
-# `module_type` in the parameter tibble to the R function for it. Selectivity,
-# catchability, natural mortality and maturity keep a table of forms instead
-# (selectivity_forms in R/selectivity.R), whose entries hold the function and
-# its default rows (fims_form() in R/forms.R). The function's arguments are
-# named after the parameter labels, so the model can call it with that
-# module's parameters.
+# (recruitment_process_functions in R/recruitment.R, and so on). A table maps
+# a name in the parameter tibble to the R function for it. Module types with
+# forms keep a table of forms instead (selectivity_forms in R/selectivity.R),
+# whose entries hold the function and its default rows (fims_form() in
+# R/forms.R). The function's arguments are named after the parameter labels,
+# so the model can call it with that module's parameters.
 # The helpers here call a module, and evaluate an at-age form in every year.
 
 #' Call a module function with its parameters
 #'
-#' @param functions A module lookup table, e.g., `recruitment_functions`.
+#' @param functions A module lookup table, such as the `evaluate` functions
+#'   of `selectivity_forms`.
 #' @param module_type The module type, e.g., "Logistic".
 #' @param ... Inputs that are not parameters, e.g., `age`.
 #' @param parameters Named list of the module's parameters.

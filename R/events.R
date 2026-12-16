@@ -157,8 +157,9 @@ event_recruitment <- function(state, event, biology) {
     spawning_output <- state[["records"]][["spawning_output"]][
       entering - recruitment[["lag"]]
     ]
+    stock_recruit_functions <- lapply(recruitment_forms, `[[`, "evaluate")
     from_curve <- call_module(
-      recruitment_functions, recruitment[["type"]],
+      stock_recruit_functions, recruitment[["type"]],
       spawning_biomass = spawning_output, phi_0 = recruitment[["phi_0"]],
       parameters = recruitment[["stock_recruit_parameters"]]
     )

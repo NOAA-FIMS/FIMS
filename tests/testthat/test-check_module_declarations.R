@@ -71,6 +71,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = forms[["NaturalMortality"]],
     expected = FIMS:::natural_mortality_forms
   )
+  expect_identical(
+    object = forms[["Recruitment"]],
+    expected = FIMS:::recruitment_forms
+  )
   #' @description Test that a module type without a table of forms is left out.
   expect_false("Growth" %in% names(forms))
   #' @description Test that a label with no rule gives NA.

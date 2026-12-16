@@ -179,7 +179,7 @@ test_that("each stock-recruit type's tape is valid away from the start", {
   # Steepness is constant by default. Here every stock-recruit parameter is
   # estimated.
   process_labels <- c(names(FIMS:::recruitment_process_functions), "log_sd")
-  for (recruitment_type in names(FIMS:::recruitment_functions)) {
+  for (recruitment_type in names(FIMS:::recruitment_forms)) {
     recruitment <- setup_default_Recruitment(data_4_model, recruitment_type) |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(

@@ -19,14 +19,14 @@ test_that("`beverton_holt_recruitment()` works with correct inputs", {
   #' @description Test that `beverton_holt_recruitment()` returns 18000 / 21.5 for a spawning biomass of 30, R0 of 1000, steepness of 0.75 and phi0 of 0.1.
   expect_equal(
     object = FIMS:::beverton_holt_recruitment(
-      30, log(1000), logit_steepness(0.75), 0.1
+      30, 0.1, log(1000), logit_steepness(0.75)
     ),
     expected = 18000 / 21.5
   )
   #' @description Test that `beverton_holt_recruitment()` returns R0 at unfished spawning biomass, R0 times phi0.
   expect_equal(
     object = FIMS:::beverton_holt_recruitment(
-      1000 * 0.3, log(1000), logit_steepness(0.6), 0.3
+      1000 * 0.3, 0.3, log(1000), logit_steepness(0.6)
     ),
     expected = 1000
   )
@@ -40,14 +40,14 @@ test_that("`beverton_holt_recruitment()` returns correct outputs for edge cases"
   #' @description Test that `beverton_holt_recruitment()` returns S / phi0 = 40 / 0.2 = 200 at steepness 0.2, for a spawning biomass of 40, R0 of 1000 and phi0 of 0.2.
   expect_equal(
     object = FIMS:::beverton_holt_recruitment(
-      40, log(1000), logit_steepness(0.2), 0.2
+      40, 0.2, log(1000), logit_steepness(0.2)
     ),
     expected = 40 / 0.2
   )
   #' @description Test that `beverton_holt_recruitment()` at steepness 0.2 gives S / phi0 for any R0, here 1e6.
   expect_equal(
     object = FIMS:::beverton_holt_recruitment(
-      40, log(1e6), logit_steepness(0.2), 0.2
+      40, 0.2, log(1e6), logit_steepness(0.2)
     ),
     expected = 40 / 0.2
   )

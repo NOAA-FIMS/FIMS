@@ -22,7 +22,7 @@ lookup_tables <- list(
   catchability_forms = FIMS:::catchability_forms,
   maturity_forms = FIMS:::maturity_forms,
   natural_mortality_forms = FIMS:::natural_mortality_forms,
-  recruitment_functions = FIMS:::recruitment_functions,
+  recruitment_forms = FIMS:::recruitment_forms,
   recruitment_process_functions = FIMS:::recruitment_process_functions,
   growth_modules = FIMS:::growth_modules,
   density_functions = FIMS:::density_functions,
@@ -161,17 +161,20 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # name, from `form_inputs`.
 # 5 years of an index: the expected index without q is taped, as it depends
 # on parameters. Weight at age is data_big's in year 1, and the reference age
-# of WeightBased natural mortality is the oldest age.
+# of WeightBased natural mortality is the oldest age. Spawning biomass and
+# phi_0 of a stock-recruit form depend on parameters, so they are taped.
 form_inputs <- list(
   age = ages,
   index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2),
+  spawning_biomass = 5e4,
+  phi_0 = 0.1,
   weight_at_age = get_data(data_4_model) |>
     dplyr::filter(type == "weight_at_age", timing == 1) |>
     dplyr::arrange(age) |>
     dplyr::pull(observed),
   reference_age = max(ages)
 )
-taped_form_inputs <- "index_without_q"
+taped_form_inputs <- c("index_without_q", "spawning_biomass", "phi_0")
 declared_forms <- FIMS:::declared_forms()
 form_tables <- Map(function(forms, module_name) {
   input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))
@@ -193,19 +196,6 @@ inputs_of <- function(module_function, inputs) {
   inputs[intersect(names(formals(module_function)), names(inputs))]
 }
 module_tables <- c(form_tables, list(
-  # population_dynamics() passes the stock-recruit function every
-  # Recruitment parameter except the process values and their log_sd.
-  Recruitment = list(
-    functions = FIMS:::recruitment_functions,
-    default_rows = function(module_type) {
-      setup_default_Recruitment(data_4_model, module_type) |>
-        dplyr::filter(!label %in% c(
-          names(FIMS:::recruitment_process_functions), "log_sd"
-        ))
-    },
-    data_inputs = list(),
-    taped_inputs = list(spawning_biomass = 5e4, phi_0 = 0.1)
-  ),
   # A process gets 1 year's value as `process_value`, not by its label. So a
   # process function has no parameters by label.
   RecruitmentProcess = list(

@@ -1,11 +1,13 @@
 # Recruitment modules
 #
 # A recruitment module has 2 parts:
-# - a stock-recruit function giving median recruitment from spawning biomass,
-#   such as beverton_holt_recruitment(). The log deviations have no bias
-#   correction, so the curve is the median, not the mean.
+# - a stock-recruit form giving median recruitment from spawning biomass,
+#   such as beverton_holt_recruitment(), named in `module_type`. The log
+#   deviations have no bias correction, so the curve is the median, not the
+#   mean.
 # - a recruitment process giving log recruitment in each year from the log of
-#   the stock-recruit curve, such as log_devs_recruitment_process().
+#   the stock-recruit curve, such as log_devs_recruitment_process(), named by
+#   the label of its parameter.
 
 #' Beverton-Holt stock-recruit function, steepness form
 #'
@@ -15,13 +17,13 @@
 #' h = 0.2 + 0.8 / (1 + exp(-logit_steep)).
 #'
 #' @param spawning_biomass Spawning biomass S in the previous year.
-#' @param log_rzero Log of unfished recruitment R0.
-#' @param logit_steep Steepness on the logit scale described above.
 #' @param phi_0 Unfished spawning biomass per recruit, from
 #'   spawning_biomass_per_recruit().
+#' @param log_rzero Log of unfished recruitment R0.
+#' @param logit_steep Steepness on the logit scale described above.
 #' @noRd
-beverton_holt_recruitment <- function(spawning_biomass, log_rzero,
-                                      logit_steep, phi_0) {
+beverton_holt_recruitment <- function(spawning_biomass, phi_0, log_rzero,
+                                      logit_steep) {
   rzero <- exp(log_rzero)
   steepness <- inv_logit(0.2, 1, logit_steep)
   (0.8 * rzero * steepness * spawning_biomass) /
@@ -103,9 +105,23 @@ log_r_recruitment_process <- function(log_expected_recruitment,
   process_value
 }
 
-# Module types, by the `module_type` in the parameter tibble.
-recruitment_functions <- list(
-  BevertonHolt = beverton_holt_recruitment
+# Forms, by the `module_type` in the parameter tibble: each stock-recruit
+# function and its default parameter rows. The inputs are spawning biomass
+# and phi_0, not age, and each form returns 1 value. Every form has
+# log_rzero, because the unfished numbers at age start from R0.
+recruitment_forms <- list(
+  # R0 of 1e6, estimated, and steepness of 0.75, constant.
+  BevertonHolt = fims_form(
+    evaluate = beverton_holt_recruitment,
+    parameters = function(data) {
+      tibble::tibble(
+        label = c("log_rzero", "logit_steep"),
+        value = c(log(1e+06), -log(1.0 - 0.75) + log(0.75 - 0.2)),
+        estimation_type = c("fixed_effects", "constant")
+      )
+    },
+    inputs = c("spawning_biomass", "phi_0")
+  )
 )
 
 # Recruitment processes, by the label of the parameter that holds 1 value
@@ -128,7 +144,7 @@ recruitment_process_means <- list(
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
-  forms = NULL,
+  forms = "recruitment_forms",
   owner = "population",
   by_year = TRUE,
   labels = tibble::tribble(

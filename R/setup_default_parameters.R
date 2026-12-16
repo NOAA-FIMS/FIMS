@@ -915,90 +915,6 @@ setup_default_Maturity <- function(
     )
 }
 
-#' Set up default Beverton--Holt recruitment parameters
-#'
-#' @description
-#' This function sets up default parameters for a Beverton--Holt recruitment
-#' relationship. Parameters include the natural log of unfished recruitment,
-#' the logit transformation of the slope of the stock--recruitment curve to
-#' keep it between zero and one, and the time series of stock--recruitment
-#' deviations on the natural log scale.
-#' @param distribution A string specifying the distribution for the stock--recruitment
-#'   deviations. The default is `Dnorm`.
-#' @inherit setup_default_parameters
-#' @return
-#' A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
-#' for full column descriptions.
-#' @seealso
-#' * [setup_default_parameters()]
-#' @noRd
-#' @examples
-#' \dontrun{
-#' default_recruitment_parameters <- FIMS:::setup_default_BevertonHoltRecruitment(
-#'   data = FIMSFrame(data_big),
-#'   distribution = "Dnorm"
-#' )
-#' }
-setup_default_BevertonHoltRecruitment <- function(
-  data,
-  distribution = c("Dnorm")
-) {
-  is.FIMSFrame(data)
-
-  # Set up default parameters for Beverton--Holt recruitment
-  log_rzero <- setup_default_parameters_template(
-    n_parameters = 1
-  ) |>
-    dplyr::mutate(
-      label = "log_rzero",
-      value = log(1e+06),
-      estimation_type = "fixed_effects"
-    )
-  logit_steep <- setup_default_parameters_template(
-    n_parameters = 1
-  ) |>
-    dplyr::mutate(
-      label = "logit_steep",
-      value = -log(1.0 - 0.75) + log(0.75 - 0.2),
-      estimation_type = "constant"
-    )
-
-  log_devs <- setup_default_parameters_template(
-    n_parameters = get_n_years(data) - 1
-  ) |>
-    dplyr::mutate(
-      # TODO: should this be log_recruit_dev to match output?
-      label = "log_devs",
-      value = 0.0,
-      timing = (get_start_year(data) + 1):get_end_year(data),
-      estimation_type = "random_effects",
-      distribution_type = "process",
-      distribution = .env$distribution
-    )
-  if (is.na(distribution)) {
-    log_devs <- log_devs |>
-      dplyr::rows_update(
-        tibble::tibble(
-          label = "log_devs",
-          timing = (get_start_year(data) + 1):get_end_year(data),
-          estimation_type = "constant",
-          distribution_type = NA_character_
-        ),
-        by = c("label", "timing")
-      )
-  }
-
-  default <- dplyr::bind_rows(
-    log_rzero,
-    logit_steep,
-    log_devs
-  ) |>
-    dplyr::mutate(
-      module_name = "Recruitment",
-      module_type = "BevertonHolt"
-    )
-}
-
 #' Set up default DnormDistribution parameters
 #'
 #' @description
@@ -1095,14 +1011,25 @@ setup_default_DlnormDistribution <- function(
 #' Set up default recruitment parameters
 #'
 #' @description
-#' This function sets up default parameters for a recruitment module.
+#' This function sets up default parameters for the recruitment module of the
+#' population: a stock-recruit form, named in `module_type`, and the
+#' recruitment process. The forms are:
+#' * `"BevertonHolt"`: the Beverton-Holt curve with steepness,
+#'   `R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))`. `log_rzero`, the
+#'   log of unfished recruitment, starts at `log(1e6)` and is estimated.
+#'   `logit_steep`, steepness on a logit scale bounded to (0.2, 1), starts at
+#'   steepness 0.75 and is constant.
 #'
-#' @param module_type A string specifying the type of recruitment model. The
-#'   available options are
-#'   `r toString(eval(formals(setup_default_Recruitment)[["module_type"]]))`.
+#' The process is `log_devs`, the log deviations of recruitment from the
+#' curve, 1 for each year after the first, as random effects.
+#'
+#' @param module_type A string specifying the stock-recruit form. Allowable
+#'   forms include `r toString(names(recruitment_forms))` and the default is
+#'   `r formals(setup_default_Recruitment)[["module_type"]]`.
 #' @param distribution A string specifying the distribution for the recruitment process.
 #'   The available options are
 #'   `r toString(eval(formals(setup_default_Recruitment)[["distribution"]]))`.
+#'   With `NA`, `log_devs` are constant and have no process.
 #' @inherit setup_default_parameters
 #' @return
 #' A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
@@ -1121,26 +1048,40 @@ setup_default_DlnormDistribution <- function(
 #' }
 setup_default_Recruitment <- function(
   data,
-  module_type = c("BevertonHolt"),
+  module_type = "BevertonHolt",
   distribution = c("Dnorm", NA_character_)
 ) {
   # Input checks
-  # TODO: extend this code when there is more than one form of recruitment
-  #       (i.e., multiple populations)
   is.FIMSFrame(data)
-  module_type <- rlang::arg_match(module_type)
+  # The forms and their default rows are in recruitment_forms in
+  # R/recruitment.R.
+  module_type <- rlang::arg_match(module_type, names(recruitment_forms))
   distribution <- rlang::arg_match(distribution)
 
-  # Set up default parameters based on the recruitment form
-  # NOTE: All new forms of recruitment must be placed in the vector of default
-  # arguments for `form` and their methods but be placed below in the call to
-  # `switch`
-  module_type_default <- switch(module_type,
-    "BevertonHolt" = setup_default_BevertonHoltRecruitment(data, distribution)
-  )
+  stock_recruit_default <- form_rows(recruitment_forms, module_type, data)
+  # 1 log deviation for each year after the first. The first year's numbers
+  # at age, including its recruits, are log_init_naa.
+  log_devs <- setup_default_parameters_template(
+    n_parameters = get_n_years(data) - 1
+  ) |>
+    dplyr::mutate(
+      label = "log_devs",
+      value = 0.0,
+      timing = (get_start_year(data) + 1):get_end_year(data),
+      estimation_type = "random_effects",
+      distribution_type = "process",
+      distribution = .env$distribution
+    )
+  if (is.na(distribution)) {
+    log_devs <- dplyr::mutate(
+      log_devs,
+      estimation_type = "constant",
+      distribution_type = NA_character_
+    )
+  }
 
   # Keep an empty tibble with the same columns so bind_rows() always works.
-  distribution_default <- module_type_default |>
+  distribution_default <- log_devs |>
     dplyr::slice(0)
 
   if (!is.na(distribution)) {
@@ -1160,6 +1101,9 @@ setup_default_Recruitment <- function(
       )
   }
 
-  default <- dplyr::bind_rows(module_type_default, distribution_default) |>
-    tidyr::fill(dplyr::all_of(c("module_name", "module_type")))
+  dplyr::bind_rows(stock_recruit_default, log_devs, distribution_default) |>
+    dplyr::mutate(
+      module_name = "Recruitment",
+      module_type = .env$module_type
+    )
 }

@@ -6,7 +6,7 @@
 \usage{
 setup_default_Recruitment(
   data,
-  module_type = c("BevertonHolt"),
+  module_type = "BevertonHolt",
   distribution = c("Dnorm", NA_character_)
 )
 }
@@ -14,20 +14,33 @@ setup_default_Recruitment(
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{module_type}{A string specifying the type of recruitment model. The
-available options are
+\item{module_type}{A string specifying the stock-recruit form. Allowable
+forms include BevertonHolt and the default is
 BevertonHolt.}
 
 \item{distribution}{A string specifying the distribution for the recruitment process.
 The available options are
-Dnorm, NA.}
+Dnorm, NA.
+With \code{NA}, \code{log_devs} are constant and have no process.}
 }
 \value{
 A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
 for full column descriptions.
 }
 \description{
-This function sets up default parameters for a recruitment module.
+This function sets up default parameters for the recruitment module of the
+population: a stock-recruit form, named in \code{module_type}, and the
+recruitment process. The forms are:
+\itemize{
+\item \code{"BevertonHolt"}: the Beverton-Holt curve with steepness,
+\verb{R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))}. \code{log_rzero}, the
+log of unfished recruitment, starts at \code{log(1e6)} and is estimated.
+\code{logit_steep}, steepness on a logit scale bounded to (0.2, 1), starts at
+steepness 0.75 and is constant.
+}
+
+The process is \code{log_devs}, the log deviations of recruitment from the
+curve, 1 for each year after the first, as random effects.
 }
 \details{
 The function builds module-specific defaults by calling helper

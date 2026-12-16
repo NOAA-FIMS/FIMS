@@ -165,6 +165,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
     names(recruitment_parameters),
     c(names(recruitment_process_functions), "log_sd")
   )]
+  stock_recruit_functions <- lapply(recruitment_forms, `[[`, "evaluate")
   # Unfished spawning biomass per recruit, from first-year biology.
   phi_0 <- spawning_biomass_per_recruit(
     mortality_M[1, ], proportion_female,
@@ -191,7 +192,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
     } else {
       # Recruits (youngest age) from last year's spawning biomass.
       recruitment_from_curve <- call_module(
-        recruitment_functions, module_types[["recruitment"]],
+        stock_recruit_functions, module_types[["recruitment"]],
         spawning_biomass = spawning_biomass[year - 1], phi_0 = phi_0,
         parameters = stock_recruit_parameters
       )

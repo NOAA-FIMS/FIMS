@@ -99,7 +99,7 @@ test_that("each form's tape matches plain R", {
 
 test_that("each stock-recruit type's tape matches plain R", {
   process_labels <- c(names(FIMS:::recruitment_process_functions), "log_sd")
-  for (recruitment_type in names(FIMS:::recruitment_functions)) {
+  for (recruitment_type in names(FIMS:::recruitment_forms)) {
     recruitment <- setup_default_Recruitment(data_4_model, recruitment_type) |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
