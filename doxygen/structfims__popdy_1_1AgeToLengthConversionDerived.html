@@ -264,10 +264,6 @@ Public Attributes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
-<tr class="memitem:a29f32357de8524848cbff2989c3a61fd" id="r_a29f32357de8524848cbff2989c3a61fd"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a29f32357de8524848cbff2989c3a61fd">BuildPopulationProbSizeRow</a> (std::size_t year_index, std::size_t age_index) const</td></tr>
-<tr class="memdesc:a29f32357de8524848cbff2989c3a61fd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read one prepared age-to-size row from the linked population size provider.  <br /></td></tr>
-<tr class="memitem:aaa8deb9150805c4636d90850e4f775a2" id="r_aaa8deb9150805c4636d90850e4f775a2"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaa8deb9150805c4636d90850e4f775a2">TryFinalizeMappedProbabilityRow</a> (<a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;row, std::size_t expected_size, const Type &amp;minimum_bin_prob=static_cast&lt; Type &gt;(1e-12)) const</td></tr>
-<tr class="memdesc:aaa8deb9150805c4636d90850e4f775a2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Normalize one mapped fleet probability row.  <br /></td></tr>
 <tr class="memitem:afb2ae25765c865882041d94c496a5530" id="r_afb2ae25765c865882041d94c496a5530"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afb2ae25765c865882041d94c496a5530">BuildMappedFleetAgeToLengthConversionRow</a> (std::size_t year_index, std::size_t age_index) const</td></tr>
 <tr class="memdesc:afb2ae25765c865882041d94c496a5530"><td class="mdescLeft">&#160;</td><td class="mdescRight">Build one fleet age-to-length conversion row by mapping a population age-to-size row onto fleet observation bins.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -419,47 +415,6 @@ template&lt;typename Type&gt; </div>
 
 </div>
 </div>
-<a id="a29f32357de8524848cbff2989c3a61fd" name="a29f32357de8524848cbff2989c3a61fd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a29f32357de8524848cbff2989c3a61fd">&#9670;&#160;</a></span>BuildPopulationProbSizeRow()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; <a class="el" href="structfims__popdy_1_1AgeToLengthConversionDerived.html">fims_popdy::AgeToLengthConversionDerived</a>&lt; Type &gt;::BuildPopulationProbSizeRow </td>
-          <td>(</td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>year_index</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>age_index</em></span>&#160;) const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel protected">protected</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Read one prepared age-to-size row from the linked population size provider. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">year_index</td><td>Year index. </td></tr>
-    <tr><td class="paramname">age_index</td><td>Age index. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>Population-grid probability row for the requested year and age. </dd></dl>
-
-</div>
-</div>
 <a id="a732e6f2a01cd877cf854dbf74bbb966f" name="a732e6f2a01cd877cf854dbf74bbb966f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a732e6f2a01cd877cf854dbf74bbb966f">&#9670;&#160;</a></span>IsActive()</h2>
 
@@ -489,53 +444,6 @@ template&lt;typename Type&gt; </div>
 <dl class="section return"><dt>Returns</dt><dd>True if the linked fleet, population size provider, and growth observation are valid and the fleet has consistent observation-bin geometry. </dd></dl>
 
 <p>Implements <a class="el" href="structfims__popdy_1_1AgeToLengthConversionBase.html#a9e794a731361a49416cb513df4f5603c">fims_popdy::AgeToLengthConversionBase&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
-<a id="aaa8deb9150805c4636d90850e4f775a2" name="aaa8deb9150805c4636d90850e4f775a2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aaa8deb9150805c4636d90850e4f775a2">&#9670;&#160;</a></span>TryFinalizeMappedProbabilityRow()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">bool <a class="el" href="structfims__popdy_1_1AgeToLengthConversionDerived.html">fims_popdy::AgeToLengthConversionDerived</a>&lt; Type &gt;::TryFinalizeMappedProbabilityRow </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="classfims_1_1Vector.html">fims::Vector</a>&lt; Type &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>expected_size</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const Type &amp;</td>          <td class="paramname"><span class="paramname"><em>minimum_bin_prob</em></span><span class="paramdefsep"> = </span><span class="paramdefval">static_cast&lt;Type&gt;(1e-12)</span>&#160;) const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel protected">protected</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Normalize one mapped fleet probability row. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">row</td><td><a class="el" href="structfims__popdy_1_1Fleet.html" title="Base class for all fleets.">Fleet</a> probability row on observation bins. </td></tr>
-    <tr><td class="paramname">expected_size</td><td>Expected number of fleet bins. </td></tr>
-    <tr><td class="paramname">minimum_bin_prob</td><td>Minimum probability added to each bin before normalization. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>True if the mapped fleet row has the expected size. </dd></dl>
 
 </div>
 </div>

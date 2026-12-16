@@ -809,7 +809,7 @@ unconverged_fit <- parameters_4_model |>
     ## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use
     ##   `sanity_fims(fit)` to see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 1.19863 seconds
+    ## ℹ Total run time was 2.94184 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 19.68806
     ## ℹ Negative log likelihood (NLL):
@@ -1011,18 +1011,18 @@ high_slope_fit <- parameters_high_slope |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.00288 to 0.00036 after 3 steps.
+    ## ℹ Maximum gradient went from 0.00415 to 0.00033 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 21.95468 seconds
+    ## ℹ Total run time was 54.39844 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-    ## ℹ Maximum gradient= 0.00036
+    ## ℹ Maximum gradient= 0.00033
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 3236.87544
     ## • Total NLL= 3170.45508
-    ## ℹ Terminal SB= 1791.41684
+    ## ℹ Terminal SB= 1791.41507
 
 ``` r
 
@@ -1035,18 +1035,18 @@ low_slope_fit <- parameters_low_slope |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.00774 to 0.00032 after 3 steps.
+    ## ℹ Maximum gradient went from 0.0023 to 0.00036 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 21.26191 seconds
+    ## ℹ Total run time was 58.01341 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-    ## ℹ Maximum gradient= 0.00032
+    ## ℹ Maximum gradient= 0.00036
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 3236.87544
     ## • Total NLL= 3170.45508
-    ## ℹ Terminal SB= 1791.41416
+    ## ℹ Terminal SB= 1791.40425
 
 ``` r
 
@@ -1147,18 +1147,18 @@ age_specific_selectivity_fit <- parameters_age_specific_selectivity |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.00369 to 0.00068 after 3 steps.
+    ## ℹ Maximum gradient went from 0.002 to 0.00029 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 20.54158 seconds
+    ## ℹ Total run time was 56.62476 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-    ## ℹ Maximum gradient= 0.00068
+    ## ℹ Maximum gradient= 0.00029
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 3236.91386
     ## • Total NLL= 3170.50008
-    ## ℹ Terminal SB= 1790.85114
+    ## ℹ Terminal SB= 1790.86126
 
 ``` r
 
@@ -1207,18 +1207,18 @@ age_only_fit <- parameters_4_model |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.00082 to 0.00045 after 3 steps.
+    ## ℹ Maximum gradient went from 0.00078 to 0.00063 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 4.4667 seconds
+    ## ℹ Total run time was 11.65108 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-    ## ℹ Maximum gradient= 0.00045
+    ## ℹ Maximum gradient= 0.00063
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 1627.68778
     ## • Total NLL= 1564.00862
-    ## ℹ Terminal SB= 1740.83787
+    ## ℹ Terminal SB= 1740.82817
 
 ``` r
 
@@ -1240,7 +1240,7 @@ length_only_fit <- parameters_4_model |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.01775 to 0.00027 after 3 steps.
+    ## ℹ Maximum gradient went from 0.00984 to 2e-04 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
 
@@ -1253,13 +1253,13 @@ length_only_fit <- parameters_4_model |>
     ## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to
     ##   see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 25.53026 seconds
+    ## ℹ Total run time was 1.28727 minutes
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
-    ## ℹ Maximum gradient= 0.00027
+    ## ℹ Maximum gradient= 2e-04
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 1574.01926
     ## • Total NLL= 1524.32279
-    ## ℹ Terminal SB= 1722.28171
+    ## ℹ Terminal SB= 1722.28315
 
 ``` r
 

@@ -238,8 +238,6 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a22b46e759618bfba1a3579958a610cc5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Configure the provider dimensions for prepared size products.  <br /></td></tr>
 <tr class="memitem:a509d678ca6913c2635bdd606f59d061e" id="r_a509d678ca6913c2635bdd606f59d061e"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a509d678ca6913c2635bdd606f59d061e">PrepareSizeProducts</a> ()=0</td></tr>
 <tr class="memdesc:a509d678ca6913c2635bdd606f59d061e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepare size products for the current model state.  <br /></td></tr>
-<tr class="memitem:a7b252f43ae12df1ba8b4dbd22bcbfea0" id="r_a7b252f43ae12df1ba8b4dbd22bcbfea0"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7b252f43ae12df1ba8b4dbd22bcbfea0">InvalidatePreparedSizeProducts</a> ()=0</td></tr>
-<tr class="memdesc:a7b252f43ae12df1ba8b4dbd22bcbfea0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Invalidate any prepared size state held by this provider.  <br /></td></tr>
 <tr class="memitem:ad22c4dcfbfdd13c7d4c772cb0397986a" id="r_ad22c4dcfbfdd13c7d4c772cb0397986a"><td class="memItemLeft" align="right" valign="top">virtual const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad22c4dcfbfdd13c7d4c772cb0397986a">MeanLAA</a> (std::size_t year_index, std::size_t age_index) const =0</td></tr>
 <tr class="memdesc:ad22c4dcfbfdd13c7d4c772cb0397986a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read prepared mean length-at-age.  <br /></td></tr>
 <tr class="memitem:a1198d00320d69350b06eafddb06fb473" id="r_a1198d00320d69350b06eafddb06fb473"><td class="memItemLeft" align="right" valign="top">virtual const Type &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1198d00320d69350b06eafddb06fb473">SdLAA</a> (std::size_t year_index, std::size_t age_index) const =0</td></tr>
@@ -260,38 +258,6 @@ class fims_popdy::SizeDistributionProviderBase&lt; Type &gt;</div><p>Base interf
   </dd>
 </dl>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="a7b252f43ae12df1ba8b4dbd22bcbfea0" name="a7b252f43ae12df1ba8b4dbd22bcbfea0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7b252f43ae12df1ba8b4dbd22bcbfea0">&#9670;&#160;</a></span>InvalidatePreparedSizeProducts()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename Type&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">virtual void <a class="el" href="classfims__popdy_1_1SizeDistributionProviderBase.html">fims_popdy::SizeDistributionProviderBase</a>&lt; Type &gt;::InvalidatePreparedSizeProducts </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Invalidate any prepared size state held by this provider. </p>
-<p>This is called when upstream biological inputs or the canonical population size grid change and previously prepared size products should no longer be reused. </p>
-
-<p>Implemented in <a class="el" href="classfims__popdy_1_1GrowthDerivedSizeProvider.html#acff2b8e00ce8867d76b6c3339b7a6443">fims_popdy::GrowthDerivedSizeProvider&lt; Type &gt;</a>.</p>
-
-</div>
-</div>
 <a id="ad22c4dcfbfdd13c7d4c772cb0397986a" name="ad22c4dcfbfdd13c7d4c772cb0397986a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad22c4dcfbfdd13c7d4c772cb0397986a">&#9670;&#160;</a></span>MeanLAA()</h2>
 

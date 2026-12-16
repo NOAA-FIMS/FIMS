@@ -11,7 +11,6 @@ var searchData=
   ['buildfromedges_8',['BuildFromEdges',['../structfims__popdy_1_1SizeGridBuilder.html#a58eeabb72ee2f2871b3a17cf8456fc17',1,'fims_popdy::SizeGridBuilder']]],
   ['buildmappedfleetagetolengthconversionrow_9',['BuildMappedFleetAgeToLengthConversionRow',['../structfims__popdy_1_1AgeToLengthConversionDerived.html#afb2ae25765c865882041d94c496a5530',1,'fims_popdy::AgeToLengthConversionDerived']]],
   ['buildobservationedgesfromloweredges_10',['BuildObservationEdgesFromLowerEdges',['../structfims__popdy_1_1SizeGridBuilder.html#a51245098aaff3c7f421da801e77bbf1c',1,'fims_popdy::SizeGridBuilder']]],
-  ['buildpopulationprobsizerow_11',['BuildPopulationProbSizeRow',['../structfims__popdy_1_1AgeToLengthConversionDerived.html#a29f32357de8524848cbff2989c3a61fd',1,'fims_popdy::AgeToLengthConversionDerived']]],
-  ['buildrebinweights_12',['BuildRebinWeights',['../structfims__popdy_1_1SizeBinMapping.html#a4215d06b070248ea58f6950beb2c541c',1,'fims_popdy::SizeBinMapping']]],
-  ['buildregulargrid_13',['BuildRegularGrid',['../structfims__popdy_1_1SizeGridBuilder.html#a8c41cec68337d0583f9726967df87c90',1,'fims_popdy::SizeGridBuilder']]]
+  ['buildrebinweights_11',['BuildRebinWeights',['../structfims__popdy_1_1SizeBinMapping.html#a4215d06b070248ea58f6950beb2c541c',1,'fims_popdy::SizeBinMapping']]],
+  ['buildregulargrid_12',['BuildRegularGrid',['../structfims__popdy_1_1SizeGridBuilder.html#a8c41cec68337d0583f9726967df87c90',1,'fims_popdy::SizeGridBuilder']]]
 ];
