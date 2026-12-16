@@ -111,35 +111,6 @@ fleet_catchability <- function(fleet_data, parameters, n_years,
 
 # Checks ----------------------------------------------------------------------
 
-#' Stop when the parameter tibble gives log_q as a Fleet parameter
-#'
-#' q is a Catchability module of each fleet. A Fleet log_q row, or a process
-#' or prior on one, would otherwise be read as an unknown Fleet parameter.
-#'
-#' @param parameters The parameter tibble.
-#' @noRd
-check_fleet_log_q_rows <- function(parameters) {
-  parameters <- add_process_columns(parameters)
-  is_fleet_log_q <- parameters[["module_name"]] %in% "Fleet" &
-    (parameters[["label"]] %in% "log_q" |
-      parameters[["target_label"]] %in% "log_q")
-  if (!any(is_fleet_log_q)) {
-    return(invisible(TRUE))
-  }
-  fleets <- unique(parameters[["fleet"]][is_fleet_log_q])
-  cli::cli_abort(c(
-    "x" = "{.var parameters} has {.val log_q} rows with {.var module_name}
-    {.val Fleet}, for {cli::qty(length(fleets))}fleet{?s} {.val {fleets}}.",
-    "i" = "Catchability is a module of each fleet, with {.var module_name}
-    {.val Catchability} and a form in {.var module_type}, such as
-    {.val Linear}. Replace the Fleet {.val log_q} rows with the rows from
-    {.code setup_default_Catchability(data, fleet)}, and give a process or
-    prior on {.val log_q} {.code module_name = \"Catchability\"}.",
-    "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
-    == \"Fleet\", label == \"log_q\")}."
-  ))
-}
-
 #' Stop when a form that reads the expected index has rows by axis level
 #'
 #' In the schedule core, a form that reads E, such as Power, is applied after
