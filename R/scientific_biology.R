@@ -26,7 +26,8 @@
   centers <- (utils::head(edges, -1) + utils::tail(edges, -1)) / 2
   cuts <- edges[2:(length(edges) - 1)]
   probability <- t(vapply(seq_along(mean), function(i) diff(c(0, stats::pnorm(cuts, mean[i], sd[i]), 1)), numeric(length(centers))))
-  weight <- value(b$length_weight$alpha) * centers^value(b$length_weight$beta)
+  reference_length <- if (is.null(b$length_weight$reference_length)) 1 else b$length_weight$reference_length
+  weight <- value(b$length_weight$alpha) * (centers / reference_length)^value(b$length_weight$beta)
   maturity <- stats::plogis(value(b$maturity$slope) * (centers - value(b$maturity$l50)))
   result <- list(
     mean_length = mean, sd_length = sd, length_centers = centers,

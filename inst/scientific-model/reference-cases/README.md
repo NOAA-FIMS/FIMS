@@ -41,3 +41,10 @@ older assets. Its generating coordinates include Linf=80 and k=0.2.
 independent v0.4 realization unchanged, adding a free CV declaration and generating
 CV=0.1 coordinate. Default execution verifies the new assets; `--write` regenerates
 only the v0.5 model/request/reference files. Previous assets remain pinned.
+
+`reference-length-weight-v0.6.json` is built by
+`build-reference-length-weight.py`, which reads the pinned v0.5 independent
+reference and adds 41 new weight observations/densities using seed 20261217.
+Generating mean weight at 50 cm is 1.25 kg/fish and exponent is 3. The same
+physical curve and assessment realization are retained. Default mode verifies
+these new assets; `--write` regenerates only v0.6 assets.

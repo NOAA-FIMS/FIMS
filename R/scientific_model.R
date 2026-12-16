@@ -46,6 +46,7 @@
       growth = c(linf = "cm", k = "1/year", t0 = "year", cv = "dimensionless"),
       length_weight = c(alpha = "kg/fish/cm^beta", beta = "dimensionless"), maturity = c(l50 = "cm", slope = "1/cm")
     )
+    if (!is.null(s$biology$length_weight$reference_length)) biological_units$length_weight["alpha"] <- "kg/fish"
     for (component in names(biological_units)) {
       for (key in names(biological_units[[component]])) {
         alias <- paste(component, key, sep = "_")
@@ -88,6 +89,17 @@
       )
     }
   }
+  if (!is.null(s$observations$length_weight)) {
+    for (i in seq_along(s$observations$length_weight$samples)) {
+      sample <- s$observations$length_weight$samples[[i]]
+      factors[[length(factors) + 1L]] <- list(
+        id = sample$sample_id, kind = "observation", distribution = "lognormal", distribution_version = "0.6.0",
+        year = sample$year, length = sample$length, observed = sample$weight, prediction = "biology.weight.power",
+        sd_log = s$observations$length_weight$sd_log, mean = "arithmetic", measure = "d individual weight (kg/fish) conditional on exact length",
+        constants = "included", source_path = sprintf("$.observations.length_weight.samples[%d]", i)
+      )
+    }
+  }
   process <- s$recruitment$process
   for (i in seq_along(process$entry_years)) {
     year <- process$entry_years[i]
@@ -115,7 +127,11 @@
       list("biology.maturity.logistic", "fraction", "length", "m[l]=logistic(slope*(length[l]-l50))"),
       list("biology.integrate.products", "kg/fish", "age", "Wbar[a]=sum(P[a,l]*W[l]); reproductive[a]=sum(P[a,l]*W[l]*m[l])")
     )
-    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version %in% c("0.4.0", "0.5.0")) "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
+    biological_nodes <- lapply(definitions, function(d) list(id = d[[1]], version = "0.3.0", event = if (s$schema_version %in% c("0.4.0", "0.5.0", "0.6.0")) "parameter_dependent_biology_snapshot" else "fixed_biology_snapshot", units = d[[2]], output_axes = d[[3]], expression = d[[4]], depends_on = character()))
+    if (!is.null(s$biology$length_weight$reference_length)) {
+      biological_nodes[[3]]$expression <- "W[l]=weight_ref*(length[l]/reference_length)^beta"
+      biological_nodes[[3]]$version <- "0.6.0"
+    }
     biological_nodes[[2]]$depends_on <- "biology.growth.vb"
     biological_nodes[[5]]$depends_on <- c("biology.length.normal", "biology.weight.power", "biology.maturity.logistic")
     equations <- lapply(equations, function(e) {
@@ -191,7 +207,7 @@
 
 #' Compile an experimental scientific model graph
 #'
-#' The v0.1.0 through v0.5.0 graphs contain data only: normalized scientific inputs, registered
+#' The v0.1.0 through v0.6.0 graphs contain data only: normalized scientific inputs, registered
 #' equation versions, explicit year-lag edges, parameter identities/units/source
 #' paths, and one factor per observed sample or latent coordinate. It retains
 #' the normalized model to avoid duplicating biological arrays. It has no backend
@@ -281,6 +297,10 @@ evaluate_scientific_model <- function(graph, parameters, deviations, schema = NU
     if (factor$distribution == "multinomial") {
       probability <- biology$probability_length[match(factor$age, ages), ]
       nll <- -stats::dmultinom(factor$counts, prob = probability, log = TRUE)
+    } else if (identical(factor$prediction, "biology.weight.power")) {
+      b <- s$biology$length_weight
+      mu <- values[[b$alpha]] * (factor$length / b$reference_length)^values[[b$beta]]
+      nll <- -stats::dlnorm(factor$observed, log(mu) - factor$sd_log^2 / 2, factor$sd_log, log = TRUE)
     } else if (factor$kind == "process") {
       nll <- -stats::dnorm(deviations[[year]], 0, sigma, log = TRUE)
     } else {
@@ -334,6 +354,7 @@ scientific_model_report <- function(graph, schema = NULL) {
     } else {
       character()
     },
+    if (!is.null(graph$model$biology$length_weight$reference_length)) paste("Weight reference length (cm):", graph$model$biology$length_weight$reference_length) else character(),
     paste("Weight (kg/fish):", paste(graph$biology_products$mean_weight, collapse = ", ")),
     paste("Maturity:", paste(graph$biology_products$mature_fraction, collapse = ", ")),
     paste("Reproductive kg/fish (joint expectation):", paste(graph$biology_products$reproductive_output, collapse = ", ")),

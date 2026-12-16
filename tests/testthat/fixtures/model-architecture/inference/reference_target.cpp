@@ -10,6 +10,7 @@ Type objective_function<Type>::operator()() {
   DATA_VECTOR(biological_parameters); // Linf,k,t0,CV,alpha,beta,l50,slope
   DATA_VECTOR(length_edges);
   DATA_SCALAR(biological_fraction);
+  DATA_SCALAR(weight_reference_length);
   DATA_VECTOR(weight);
   DATA_VECTOR(maturity);
   DATA_VECTOR(selection);
@@ -27,6 +28,7 @@ Type objective_function<Type>::operator()() {
   DATA_IVECTOR(factor_year); // zero-based observation/entry-year coordinate
   DATA_VECTOR(observed);
   DATA_VECTOR(sd_log);
+  DATA_VECTOR(factor_length);
   DATA_IVECTOR(factor_age);
   DATA_MATRIX(length_counts);
   PARAMETER_VECTOR(alpha);
@@ -54,7 +56,7 @@ Type objective_function<Type>::operator()() {
         Type p = cumulative-previous;
         probability_length(a,l) = p; previous = cumulative;
         Type center = (length_edges(l)+length_edges(l+1))/Type(2);
-        Type w = coefficients(4)*pow(center,coefficients(5));
+        Type w = coefficients(4)*pow(center/weight_reference_length,coefficients(5));
         Type m = Type(1)/(Type(1)+exp(-coefficients(7)*(center-coefficients(6))));
         mean_weight_at_age(a) += p*w;
         mature_fraction_at_age(a) += p*m;
@@ -101,7 +103,11 @@ Type objective_function<Type>::operator()() {
   Type nll = 0;
   for (int j = 0; j < factor_kind.size(); ++j) {
     int year = factor_year(j);
-    if (factor_kind(j) == 3) {
+    if (factor_kind(j) == 4) {
+      Type mu = coefficients(4)*pow(factor_length(j)/weight_reference_length,coefficients(5));
+      Type meanlog = log(mu)-sd_log(j)*sd_log(j)/Type(2);
+      factor_nll(j) = -dnorm(log(observed(j)),meanlog,sd_log(j),true)+log(observed(j));
+    } else if (factor_kind(j) == 3) {
       Type total = 0;
       factor_nll(j) = 0;
       for (int l = 0; l < nl; ++l) {

@@ -1,6 +1,8 @@
 # Initial reference RTMB / C++ comparison
 
-The new [length-CV report](estimated-length-cv.md) adds the six-parameter
+The latest [length-weight report](estimable-length-weight.md) records 462 matched
+checks across six cases, with a validation-workspace note for the concurrent
+pinned-example edit. The earlier [length-CV report](estimated-length-cv.md) adds the six-parameter
 case with 80 matched checks. The earlier [estimable growth report](estimable-growth.md) records 302 matched
 checks across four cases. The earlier [fixed length-based biology report](fixed-length-biology.md) records
 222 matched checks across all three cases. The earlier [estimated-SD and derived uncertainty report](estimated-sd-and-uncertainty.md)

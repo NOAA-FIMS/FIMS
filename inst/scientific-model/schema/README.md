@@ -54,3 +54,8 @@ V0.5 permits the growth-CV role to be estimated with the same axes, normal-bin
 probabilities and factors. The graph still labels initial products and the
 execution plan records on-tape biological evaluation. No additional latent
 coordinate or Jacobian is introduced by making the CV coefficient free.
+
+V0.6 weight factors record exact measured length, weight, log SD, arithmetic mean,
+continuous weight measure and source paths. The power node declares the reference
+length explicitly, with mean-weight units kg/fish. No likelihood for sampled
+length frequency is added by these conditional weight factors.

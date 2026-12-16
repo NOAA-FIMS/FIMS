@@ -1,0 +1,55 @@
+{
+  "request_version": "0.6.0",
+  "model_id": "reference.catch_at_age.length_weight",
+  "model_file": "../../model-specification/examples/reference-length-weight.json",
+  "target": "marginal_likelihood",
+  "integrate": [
+    {
+      "process": "recruitment.dev",
+      "coordinates": "native_normal_deviations",
+      "method": "laplace"
+    }
+  ],
+  "free_parameters": [
+    {
+      "id": "recruitment.R0",
+      "working_transform": "log"
+    },
+    {
+      "id": "survey.q",
+      "working_transform": "log"
+    },
+    {
+      "id": "recruitment.sigma",
+      "working_transform": "log"
+    },
+    {
+      "id": "biology.linf",
+      "working_transform": "log"
+    },
+    {
+      "id": "biology.k",
+      "working_transform": "log"
+    },
+    {
+      "id": "biology.cv",
+      "working_transform": "log"
+    },
+    {
+      "id": "biology.weight_ref",
+      "working_transform": "log"
+    },
+    {
+      "id": "biology.beta",
+      "working_transform": "log"
+    }
+  ],
+  "include_priors": false,
+  "include_density_constants": true,
+  "optimization_coordinate_density_jacobian": false,
+  "latent_integration_measure": "Lebesgue on native recruitment deviations",
+  "optimizer": {
+    "method": "nlminb"
+  },
+  "status": "experimental_execution"
+}

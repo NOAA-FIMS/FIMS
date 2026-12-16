@@ -18,18 +18,19 @@ run_reference_comparison <- function() {
     sys.source(paste0("R/", file, ".R"), envir = environment())
   }
   args <- commandArgs(trailingOnly = TRUE)
-  length_cv <- "--length-cv" %in% args
+  length_weight <- "--length-weight" %in% args
+  length_cv <- "--length-cv" %in% args || length_weight
   growth_data <- "--growth-data" %in% args || length_cv
   vb <- "--vb-biology" %in% args || growth_data
   estimated <- "--estimated-sd" %in% args
   if (vb && estimated) stop("choose one reference case")
-  args <- setdiff(args, c("--estimated-sd", "--vb-biology", "--growth-data", "--length-cv"))
+  args <- setdiff(args, c("--estimated-sd", "--vb-biology", "--growth-data", "--length-cv", "--length-weight"))
   if (length(args) > 1L) stop("usage: Rscript inst/inference/check-rtmb-cpp.R [--estimated-sd] [output.csv]")
-  version <- if (length_cv) "0.5" else if (growth_data) "0.4" else if (vb) "0.3" else if (estimated) "0.2" else "0.1"
-  stem <- if (length_cv) "reference-length-cv" else if (growth_data) "reference-growth-length-data" else if (vb) "reference-vb-biology" else if (estimated) "reference-estimated-sd" else "reference-catch-at-age"
+  version <- if (length_weight) "0.6" else if (length_cv) "0.5" else if (growth_data) "0.4" else if (vb) "0.3" else if (estimated) "0.2" else "0.1"
+  stem <- if (length_weight) "reference-length-weight" else if (length_cv) "reference-length-cv" else if (growth_data) "reference-growth-length-data" else if (vb) "reference-vb-biology" else if (estimated) "reference-estimated-sd" else "reference-catch-at-age"
   schema <- paste0("inst/model-specification/schema/model-spec-v", version, ".schema.json")
   graph <- compile_scientific_model(read_model_specification(
-    if (length_cv) "inst/model-specification/examples/reference-length-cv.json" else if (growth_data) "inst/model-specification/examples/reference-growth-length-data.json" else if (vb) "inst/model-specification/examples/reference-vb-biology.json" else if (estimated) "inst/model-specification/examples/reference-estimated-sd.json" else "inst/model-specification/examples/reference-catch-at-age-iid.json", schema
+    if (length_weight) "inst/model-specification/examples/reference-length-weight.json" else if (length_cv) "inst/model-specification/examples/reference-length-cv.json" else if (growth_data) "inst/model-specification/examples/reference-growth-length-data.json" else if (vb) "inst/model-specification/examples/reference-vb-biology.json" else if (estimated) "inst/model-specification/examples/reference-estimated-sd.json" else "inst/model-specification/examples/reference-catch-at-age-iid.json", schema
   ), schema)
   request <- jsonlite::fromJSON(paste0("inst/inference/targets/", stem, "-marginal-likelihood.json"), simplifyVector = FALSE)
   plan <- compile_inference_target(graph, request, schema)
@@ -60,13 +61,15 @@ run_reference_comparison <- function() {
   common_alpha <- log(vapply(free_ids, function(id) saved$evaluation_parameters[[id]], numeric(1)))
   common_u <- unlist(saved$evaluation_parameters$recruitment.dev)
   factors <- graph$factors
+  bio_refs <- if (vb) c(s$biology$growth, s$biology$length_weight[c("alpha", "beta")], s$biology$maturity) else list()
   data <- list(
     age = s$dimensions$ages,
     biological_mode = as.integer(vb),
-    biological_parameters = if (vb) vapply(c(s$biology$growth, s$biology$length_weight, s$biology$maturity), function(id) if (s$parameters[[id]]$role == "fixed") s$parameters[[id]]$value else 0, numeric(1)) else rep(0, 8),
-    biological_slots = if (vb) vapply(c(s$biology$growth, s$biology$length_weight, s$biology$maturity), function(id) if (id %in% free_ids) match(id, free_ids) - 1L else -1L, integer(1)) else rep(-1L, 8),
+    biological_parameters = if (vb) vapply(bio_refs, function(id) if (s$parameters[[id]]$role == "fixed") s$parameters[[id]]$value else 0, numeric(1)) else rep(0, 8),
+    biological_slots = if (vb) vapply(bio_refs, function(id) if (id %in% free_ids) match(id, free_ids) - 1L else -1L, integer(1)) else rep(-1L, 8),
     length_edges = if (vb) s$biology$length_edges else numeric(),
     biological_fraction = if (vb) s$biology$evaluation_fraction else 0,
+    weight_reference_length = if (is.null(s$biology$length_weight$reference_length)) 1 else s$biology$length_weight$reference_length,
     weight = if (vb) rep(0, length(s$dimensions$ages)) else s$biology$weight,
     maturity = if (vb) rep(0, length(s$dimensions$ages)) else s$biology$maturity,
     selection = s$fleet$selectivity, survey_selection = s$observations$index$selectivity,
@@ -76,11 +79,12 @@ run_reference_comparison <- function() {
     spawn_fraction = s$timing$spawning_fraction, survey_fraction = s$timing$survey_fraction,
     r0_slot = match(role$R0, free_ids) - 1L, q_slot = match(role$catchability, free_ids) - 1L,
     sigma_slot = if (role$process_sd %in% free_ids) match(role$process_sd, free_ids) - 1L else -1L,
-    factor_kind = vapply(factors, function(f) if (f$kind == "process") 2L else if (f$distribution == "multinomial") 3L else if (f$prediction == "catch.baranov") 0L else 1L, integer(1)),
+    factor_kind = vapply(factors, function(f) if (f$kind == "process") 2L else if (f$distribution == "multinomial") 3L else if (f$prediction == "biology.weight.power") 4L else if (f$prediction == "catch.baranov") 0L else 1L, integer(1)),
     factor_year = vapply(factors, function(f) match(f$year, s$dimensions$years) - 1L, integer(1)),
     observed = vapply(factors, function(f) if (f$kind == "process" || f$distribution == "multinomial") 0 else f$observed, numeric(1)),
     sd_log = vapply(factors, function(f) if (f$kind == "process" || f$distribution == "multinomial") 0 else f$sd_log, numeric(1))
   )
+  data$factor_length <- vapply(factors, function(f) if (identical(f$prediction, "biology.weight.power")) f$length else 0, numeric(1))
   data$factor_age <- vapply(factors, function(f) if (f$distribution == "multinomial") match(f$age, s$dimensions$ages) - 1L else 0L, integer(1))
   nl <- if (vb) length(s$biology$length_edges) - 1L else 0L
   data$length_counts <- matrix(0, length(factors), nl)

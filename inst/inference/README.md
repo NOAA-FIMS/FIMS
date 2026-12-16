@@ -107,3 +107,11 @@ CV, Linf/k, R0, recruitment SD and q. Biological products and derived covariance
 now include CV uncertainty. `--length-cv` runs the matched C++ comparison. Earlier
 fixed-CV models and archived cases remain supported. See the v0.5 scientific
 contract for nested likelihood and local identification checks.
+
+The v0.6 `reference-length-weight.json` and matching request estimate mean weight
+at a required reference length and the power exponent, in addition to the six
+previous coordinates. Individual weights have a normalized conditional
+lognormal likelihood with known log SD. The adapter recomputes weight products
+on tape and propagates their covariance into catch/spawning/index output. The
+comparison command is `--length-weight`. t0/maturity remain fixed; the weight
+sample lengths are exact covariates, not additional growth compositions.

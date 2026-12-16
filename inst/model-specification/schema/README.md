@@ -66,3 +66,13 @@ assess local identification. V0.3 retains its fixed-growth contract.
 addition to Linf/k. The same conditional length counts are used; t0, weight and
 maturity remain fixed. The paired request can resolve up to six free positive
 coordinates. Earlier versions continue to reject estimated CV.
+
+## Version 0.6.0 length-weight estimation
+
+`model-spec-v0.6.schema.json` requires positive `reference_length` in the power
+weight module and adds conditional individual weight observations. The alpha
+reference now denotes mean weight at that length, in kg/fish; beta is the power
+exponent. Both can be estimated. Earlier versions preserve their numeric-cm
+coefficient convention. Positive exact lengths/weights, log SD, unique sample
+IDs and at least two distinct lengths (when both coefficients are free) are
+validated. t0 and maturity remain fixed.

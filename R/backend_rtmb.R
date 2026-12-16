@@ -13,7 +13,8 @@
   na <- length(mean)
   nl <- length(centers)
   probability <- RTMB::AD(matrix(0, na, nl))
-  weight <- value(b$length_weight$alpha) * centers^value(b$length_weight$beta)
+  reference_length <- if (is.null(b$length_weight$reference_length)) 1 else b$length_weight$reference_length
+  weight <- value(b$length_weight$alpha) * (centers / reference_length)^value(b$length_weight$beta)
   maturity <- 1 / (1 + exp(-value(b$maturity$slope) * (centers - value(b$maturity$l50))))
   mean_weight <- mature <- reproductive <- mean * 0
   for (i in seq_len(na)) {
@@ -94,6 +95,11 @@
         positive <- which(factor$counts > 0)
         age <- match(factor$age, ages)
         factor_nll[j] <- sum(lgamma(factor$counts + 1)) - lgamma(sum(factor$counts) + 1) - sum(factor$counts[positive] * log(biology$probability_length[age, positive]))
+      } else if (identical(factor$prediction, "biology.weight.power")) {
+        b <- s$biology$length_weight
+        coefficient <- function(id) if (id %in% ids) natural_parameters[match(id, ids)] else s$parameters[[id]]$value
+        mu <- coefficient(b$alpha) * (factor$length / b$reference_length)^coefficient(b$beta)
+        factor_nll[j] <- -RTMB::dlnorm(factor$observed, log(mu) - factor$sd_log^2 / 2, factor$sd_log, log = TRUE)
       } else if (factor$kind == "process") {
         factor_nll[j] <- -RTMB::dnorm(p$u[i - 1], 0, sigma, log = TRUE)
       } else {

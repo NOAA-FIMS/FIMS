@@ -42,3 +42,9 @@ requires explicit fitted growth coordinates; starting products are labeled.
 recruitment SD and q estimated. Its request is
 `reference-length-cv-marginal-likelihood.json`. Observations are exactly the v0.4
 realization, allowing nested fixed/free-CV comparisons without changing data.
+
+`reference-length-weight.json` is the v0.6 example. It retains the earlier
+assessment/length-count realization and adds 41 independent weight measurements
+at exact lengths 10–90 cm. The weight relation is parameterized by mean weight
+at 50 cm plus its exponent. The paired request is
+`reference-length-weight-marginal-likelihood.json`, with eight free parameters.

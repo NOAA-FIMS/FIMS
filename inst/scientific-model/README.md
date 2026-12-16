@@ -60,3 +60,11 @@ Use `scientific_biology_products(graph, parameters = fit$estimates[c(
 "biology.cv", "biology.k", "biology.linf")])` to inspect fitted biology.
 The [CV contract](equations/reference-length-cv-v0.5.md) distinguishes length
 variability from recruitment-process variation and records uncertainty scope.
+
+V0.6 adds reference-length weight estimation and conditional weight factors.
+The population integrates the conditional arithmetic weight mean and joint
+weight/maturity product. Exact-length observations use the direct power curve,
+not the stock length bins. Weight coefficient uncertainty and cross-covariance
+are propagated through the existing derived quantities. See the
+[length-weight contract](equations/reference-length-weight-v0.6.md) for units,
+reference-length equivalence, sampling and fixed-coefficient scope.

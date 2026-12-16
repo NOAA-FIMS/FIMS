@@ -43,3 +43,8 @@ V0.5 resolves up to six free positive coordinates, adding the biological CV
 coefficient to the v0.4 roles. The latent integration measure, constants and
 likelihood Jacobian conventions are unchanged. Model and request versions must
 still match, and t0/weight/maturity coefficients remain fixed.
+
+V0.6 resolves up to eight free positive coordinates, adding the reference-weight
+and exponent roles. Conditional weight factors add no latent coordinates or
+optimization Jacobian. Model/request versions must match, and the fixed reference
+length is part of the scientific model rather than a backend tuning setting.

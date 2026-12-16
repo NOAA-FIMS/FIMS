@@ -151,3 +151,9 @@ The v0.5 example adds estimated constant length CV using the same independent
 length-at-age observations. It verifies six-parameter gradients, nested fixed-CV
 likelihoods and covariance propagation against C++. Other variability shapes,
 t0/weight/maturity estimation and full calibration remain open.
+
+V0.6 adds conditional individual weight measurements and reference-length weight
+parameters through the same specification/graph/target pipeline. It verifies
+reference-parameterization equivalence, eight-coordinate gradients, multiple
+starts and full covariance against C++. Maturity/t0 and richer errors/designs
+remain open; no requirement is marked closed by one reference assessment.

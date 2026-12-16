@@ -30,3 +30,7 @@ counts, recomputing all biological products and count factors independently.
 `--length-cv` exercises the v0.5 six-parameter case. The same independent C++
 coefficient-slot mapping already supports estimated CV; no special shared R
 biological products are introduced. The counts/observations match v0.4 exactly.
+
+`--length-weight` adds exact-length conditional individual weight observations
+and the reference-length power parameterization. C++ receives the reference
+length and raw sample lengths/weights and independently evaluates their densities.
