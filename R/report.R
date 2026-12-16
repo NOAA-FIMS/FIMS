@@ -30,6 +30,7 @@ quantity_dimensions <- c(
   biomass = "year",
   expected_recruitment = "year",
   mortality_F = "year_age",
+  mortality_F_capture = "year_age",
   mortality_M = "year_age",
   mortality_Z = "year_age",
   numbers_at_age = "year_age",
@@ -55,6 +56,18 @@ quantity_dimensions <- c(
   index_expected = "year",
   log_catch_expected = "year",
   log_index_expected = "year",
+  catch_retained_numbers_at_age = "year_age",
+  catch_retained_weight_at_age = "year_age",
+  catch_discarded_numbers_at_age = "year_age",
+  catch_discarded_weight_at_age = "year_age",
+  catch_discarded_dead_numbers_at_age = "year_age",
+  catch_discarded_dead_weight_at_age = "year_age",
+  catch_retained_numbers = "year",
+  catch_retained_weight = "year",
+  catch_discarded_numbers = "year",
+  catch_discarded_weight = "year",
+  catch_discarded_dead_numbers = "year",
+  catch_discarded_dead_weight = "year",
   agecomp_expected = "year_age",
   agecomp_proportion = "year_age",
   lengthcomp_expected = "year_length",
@@ -193,7 +206,7 @@ population_quantities <- function(model) {
   biology <- model[["biology"]]
   population <- model[["population"]]
   fleets <- model[["fleets"]]
-  list(
+  quantities <- list(
     biomass = population[["biomass"]],
     expected_recruitment = population[["expected_recruitment"]],
     mortality_F = flatten_by_year(biology[["mortality_F"]]),
@@ -212,6 +225,16 @@ population_quantities <- function(model) {
     unfished_spawning_biomass = population[["unfished_spawning_biomass"]],
     spawning_biomass_ratio = population[["spawning_biomass_ratio"]]
   )
+  # mortality_F is removal F. With retention, capture F is reported beside
+  # it. With none, the 2 are equal (R/retention.R).
+  if (utils::hasName(biology, "mortality_F_capture")) {
+    capture <- flatten_by_year(biology[["mortality_F_capture"]])
+    quantities <- append(
+      quantities, list(mortality_F_capture = capture),
+      after = match("mortality_F", names(quantities))
+    )
+  }
+  quantities
 }
 
 #' REPORT() or ADREPORT() each element of a named list under its name

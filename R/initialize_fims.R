@@ -62,10 +62,12 @@ initialize_fims <- function(parameters, data) {
   # leaves the parameters that modules read.
   build <- NULL
   axes <- character(0)
+  categories <- tibble::tibble(.rows = 1)
   if (model_core() == "schedule") {
     build <- schedule_build(parameters, data)
     parameters <- build[["parameters"]]
     axes <- build[["axes"]]
+    categories <- build[["categories"]]
   } else {
     check_catch_at_age_inputs(parameters, data)
     check_missing_catch(parameters, data)
@@ -77,6 +79,7 @@ initialize_fims <- function(parameters, data) {
   }
   check_initialize_inputs(parameters, data)
   check_catchability_rows(parameters, axes)
+  check_retention_rows(parameters, categories)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
@@ -325,10 +328,11 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   list(map = map, parameter_table = parameter_table)
 }
 
-#' Check the number of Catchability and log_Fmort values of each fleet
+#' Check the number of Catchability, logit_asymptote and log_Fmort values of
+#' each fleet
 #'
-#' Each Catchability parameter, such as log_q, has 1 value or 1 per year.
-#' log_Fmort has 1 per year.
+#' Each Catchability parameter, such as log_q, and the Retention
+#' logit_asymptote have 1 value or 1 per year. log_Fmort has 1 per year.
 #'
 #' @inheritParams initialize_fims
 #' @param n_years Number of model years.
@@ -368,6 +372,26 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
           module_name, fleet, label)}."
         ))
       }
+    }
+    # logit_asymptote scales every age of its year (fleet_retention()), so it
+    # has 1 value or 1 per year, with no age. Rows by age would be read as
+    # years, and with as many ages as years the count alone would not show
+    # it.
+    is_asymptote <- parameters[["fleet"]] %in% fleet & is_value &
+      parameters[["module_name"]] %in% "Retention" &
+      parameters[["label"]] %in% "logit_asymptote"
+    n_asymptote <- count("logit_asymptote", "Retention")
+    has_age <- any(!is.na(parameters[["age"]][is_asymptote]))
+    if (has_age || !all(n_asymptote %in% c(0, 1, n_years))) {
+      by_age <- if (has_age) " by age" else ""
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has a logit_asymptote size mismatch:
+        {.val {n_asymptote}} Retention logit_asymptote value{?s}{by_age}.",
+        "i" = "logit_asymptote scales every age of its year, so it needs 1
+        value, or 1 value per year ({.val {n_years}}), with no age.",
+        "i" = "Count the rows with {.code dplyr::count(parameters,
+        module_name, fleet, label, age)}."
+      ))
     }
     n_log_fmort <- count("log_Fmort")
     # Every fleet reads its log_Fmort rows, in both cores. With axes,

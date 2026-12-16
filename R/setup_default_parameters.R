@@ -32,6 +32,9 @@
 #' age, scaled by the recruitment deviations of the cohorts in them (the
 #' `"Equilibrium"` form of [setup_default_InitialNumbers()]).
 #'
+#' No fleet has retention rows, so every fleet keeps every fish it catches.
+#' Add them with [setup_default_Retention()].
+#'
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data.
 #' @param initial_numbers A string specifying the form of the initial numbers
@@ -615,6 +618,112 @@ setup_default_Catchability <- function(
     return(default)
   }
   dplyr::mutate(default, estimation_type = "constant")
+}
+
+#' Set up default retention parameters
+#'
+#' @description
+#' This function sets up default parameters for the retention module of a
+#' fleet. Retention is the share of the fleet's catch at age that it keeps.
+#' The rest is discarded, and `discard_mortality` is the share of discards
+#' that die. A fleet with no retention rows keeps every fish it catches, so
+#' [setup_default_parameters()] writes none.
+#'
+#' Retention at age is `inv_logit(logit_asymptote) * form(age)`, where the
+#' form is a selectivity form, such as `"Logistic"`. The rows are:
+#' * The form's parameters, as [setup_default_Selectivity()] writes them.
+#' * `logit_asymptote`: the highest share kept, where the form is 1, on the
+#'   logit scale. It starts at 20, so all but 2e-9 of those fish are kept.
+#'   Use -20 for a fleet that discards every fish. It has 1 value, or 1 per
+#'   year.
+#' * `discard_mortality`: from 0 to 1, as 1 row for all ages or 1 per age. It
+#'   starts at 1. Give rows by year (`timing`) for a share that changes, such
+#'   as after a change in how fish are released. It comes from studies
+#'   outside the model, so it is always constant.
+#'
+#' A fleet with retention has 2 F. Capture F is the rate at which it catches
+#' fish, from `log_Fmort` and selectivity. The catch data are fit to the
+#' catch from capture F, every fish caught, so total catch and compositions
+#' are of all catch, including fish released alive.
+#'
+#' Removal F is the rate at which the fleet kills fish, the kept fish and the
+#' discards that die: capture F * (d + (1 - d) * R), with R the retention at
+#' age and d the `discard_mortality`. Total mortality Z adds removal F. With
+#' `discard_mortality` 1, removal F is capture F.
+#'
+#' Every row starts constant. With `discard_mortality` 1, catch data say
+#' nothing about retention. Below 1 they inform it only through Z.
+#' [initialize_fims()] warns when a fleet estimates retention with
+#' `discard_mortality` 1.
+#'
+#' [get_estimates()] reports, by year and age:
+#' * `mortality_F`: removal F, summed over the fleets.
+#' * `mortality_F_capture`: capture F, summed over the fleets, when a fleet
+#'   has retention.
+#'
+#' and, for each fleet with retention, by year, and by year and age
+#' (`_at_age`):
+#' * `catch_retained_numbers`, `catch_retained_weight`: the kept catch.
+#' * `catch_discarded_numbers`, `catch_discarded_weight`: the discards, live
+#'   and dead.
+#' * `catch_discarded_dead_numbers`, `catch_discarded_dead_weight`: the
+#'   discards that die.
+#'
+#' @param fleet A character. Name of the fleet.
+#' @param module_type A string specifying the form of retention, 1 of the
+#'   selectivity forms. Allowable forms include
+#'   `r toString(names(selectivity_forms))` and the default is
+#'   `r formals(setup_default_Retention)[["module_type"]]`.
+#' @inherit setup_default_parameters
+#' @return A tibble containing the default retention parameters. See
+#'   \code{\link{setup_default_parameters}} for full column descriptions.
+#' @export
+#' @seealso
+#' * [setup_default_parameters()]
+#' * [setup_default_Selectivity()]
+#' @keywords setup_default_parameters
+#' @examples
+#' \dontrun{
+#' default_retention_parameters <- setup_default_Retention(
+#'   data = FIMSFrame(data_big),
+#'   fleet = "fleet1",
+#'   module_type = "Logistic"
+#' )
+#' }
+setup_default_Retention <- function(
+  data,
+  fleet,
+  module_type = "Logistic"
+) {
+  # Input checks
+  is.FIMSFrame(data)
+  assert_presence_of_fleet(data, fleet)
+
+  # The forms and their default rows are in selectivity_forms in
+  # R/selectivity.R. The Retention labels are in R/retention.R.
+  module_type <- rlang::arg_match(module_type, names(selectivity_forms))
+  retention_rows <- setup_default_parameters_template(
+    n_parameters = length(retention_labels)
+  ) |>
+    dplyr::mutate(
+      module_type = .env$module_type,
+      label = retention_labels,
+      # logit_asymptote 20 keeps every fish where the form is 1, and
+      # discard_mortality 1 has every discard die.
+      value = dplyr::case_when(
+        label == "logit_asymptote" ~ 20,
+        label == "discard_mortality" ~ 1
+      )
+    )
+  dplyr::bind_rows(
+    form_rows(selectivity_forms, module_type, data),
+    retention_rows
+  ) |>
+    dplyr::mutate(
+      module_name = "Retention",
+      fleet = .env$fleet,
+      estimation_type = "constant"
+    )
 }
 
 #' Set up default fleet parameters

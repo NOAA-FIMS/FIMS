@@ -11,14 +11,14 @@
 ## Setup ----
 # A module type with 1 label rule, as a developer would declare it. It has no
 # owner, as for Population and Fleet, so it needs no setup function.
-retention_declaration <- list(
+example_declaration <- list(
   forms = NULL,
   owner = NULL,
   required = TRUE,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "discard_mortality", NA, NA, FALSE, FALSE, FALSE
+    "example_label", NA, NA, FALSE, FALSE, FALSE
   )
 )
 
@@ -28,17 +28,17 @@ test_that("`check_module_declarations()` works with correct inputs", {
   expect_true(FIMS:::check_module_declarations())
   #' @description Test that a new module type with 1 label rule passes the check.
   expect_true(FIMS:::check_module_declarations(
-    c(FIMS:::module_declarations(), list(Retention = retention_declaration))
+    c(FIMS:::module_declarations(), list(Example = example_declaration))
   ))
   #' @description Test that the initial numbers and age-specific selectivity need 1 value per age.
   expect_setequal(
     object = FIMS:::labels_with("by_age", "each"),
     expected = c("log_init_naa", "logit_sel_at_age")
   )
-  #' @description Test that natural mortality and proportion female take 1 value per age or 1 value for all ages.
+  #' @description Test that natural mortality, proportion female and discard mortality take 1 value per age or 1 value for all ages.
   expect_setequal(
     object = FIMS:::labels_with("by_age", "each_or_all"),
-    expected = c("log_M", "proportion_female")
+    expected = c("log_M", "proportion_female", "discard_mortality")
   )
   #' @description Test that growth, the stock-recruit parameters, the initial numbers and the proportion female cannot vary by year, and natural mortality and selectivity can.
   expect_equal(
@@ -111,10 +111,14 @@ test_that("`check_module_declarations()` works with correct inputs", {
   )
   #' @description Test that Population and Fleet, whose rows are not modules, have no owner.
   expect_false(any(c("Population", "Fleet") %in% owned))
-  #' @description Test that every module type in FIMS is required.
-  expect_true(all(vapply(
+  is_required <- vapply(
     FIMS:::module_declarations(), `[[`, logical(1), "required"
-  )))
+  )
+  #' @description Test that every module type in FIMS but Retention is required, so a fleet with no Retention rows keeps every fish it catches.
+  expect_equal(
+    object = names(is_required)[!is_required],
+    expected = "Retention"
+  )
 })
 
 ## Edge handling ----
@@ -140,7 +144,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `by_year` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(
+      list(Example = list(
         forms = NULL, owner = NULL, required = TRUE, labels = NULL
       ))
     ),
@@ -149,7 +153,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `required` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(
+      list(Example = list(
         forms = NULL, owner = NULL, by_year = TRUE, labels = NULL
       ))
     ),
@@ -158,7 +162,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `forms` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(
+      list(Example = list(
         owner = NULL, required = TRUE, by_year = TRUE, labels = NULL
       ))
     ),
@@ -167,7 +171,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that a declaration with no `owner` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = list(
+      list(Example = list(
         forms = NULL, required = TRUE, by_year = TRUE, labels = NULL
       ))
     ),
@@ -175,7 +179,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   )
   #' @description Test that an owner other than a fleet or the population returns an error.
   expect_error(
-    object = FIMS:::check_module_declarations(list(Retention = list(
+    object = FIMS:::check_module_declarations(list(Example = list(
       forms = NULL, owner = "stock", required = TRUE, by_year = TRUE,
       labels = NULL
     ))),
@@ -197,46 +201,46 @@ test_that("`check_module_declarations()` returns correct error messages", {
     ))),
     regexp = "with the first arguments"
   )
-  missing_column <- retention_declaration
+  missing_column <- example_declaration
   missing_column[["labels"]][["is_input"]] <- NULL
   #' @description Test that label rules with a missing column return an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = missing_column)
+      list(Example = missing_column)
     ),
     regexp = "has the columns"
   )
-  wrong_value <- retention_declaration
+  wrong_value <- example_declaration
   wrong_value[["labels"]][["by_age"]] <- "every"
   #' @description Test that a rule with a value that is not allowed returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = wrong_value)
+      list(Example = wrong_value)
     ),
-    regexp = "\"discard_mortality\" has a `by_age`"
+    regexp = "\"example_label\" has a `by_age`"
   )
-  every_year <- retention_declaration
+  every_year <- example_declaration
   every_year[["labels"]][["by_year"]] <- "each"
   #' @description Test that a by_year rule of "each" returns an error, as a label either varies by year (NA) or does not ("no").
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = every_year)
+      list(Example = every_year)
     ),
-    regexp = "\"discard_mortality\" has a `by_year`"
+    regexp = "\"example_label\" has a `by_year`"
   )
-  input_in_both_cores <- retention_declaration
+  input_in_both_cores <- example_declaration
   input_in_both_cores[["labels"]][["is_input"]] <- TRUE
   #' @description Test that an input that the catch-at-age core would read returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = input_in_both_cores)
+      list(Example = input_in_both_cores)
     ),
     regexp = "not `schedule_only`"
   )
   #' @description Test that a label with rules in 2 module types returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
-      list(Retention = retention_declaration, Fleet = retention_declaration)
+      list(Example = example_declaration, Fleet = example_declaration)
     ),
     regexp = "more than 1 module type"
   )

@@ -188,6 +188,7 @@ module_declarations <- function() {
     Fleet = fleet_declaration,
     Selectivity = selectivity_declaration,
     Catchability = catchability_declaration,
+    Retention = retention_declaration,
     NaturalMortality = natural_mortality_declaration,
     InitialNumbers = initial_numbers_declaration,
     Maturity = maturity_declaration,

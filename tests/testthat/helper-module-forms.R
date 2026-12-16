@@ -5,7 +5,8 @@
 # new form, or a new module type with a table of forms, is checked with no
 # edit to them. with_form() has a branch for Recruitment and 1 for
 # InitialNumbers, because the InitialNumbers form sets the years of the
-# recruitment deviations.
+# recruitment deviations, and 1 for Retention, whose discards must die only
+# in part for its form to change the population.
 
 #' The parameter tibble with 1 form for every module of 1 module type
 #'
@@ -14,10 +15,13 @@
 #' type's owner is a fleet, for each fleet whose module has an estimated value
 #' in `parameters`. The module of another fleet, such as the catchability of
 #' a fleet with no index data, does not affect the data, so an estimated
-#' value there would have a gradient of 0. The rows replace the module type's
-#' rows in `parameters` for those fleets. Each row of the form takes the
-#' estimation type the form gives it, so the parameters of a module type that
-#' its setup function makes constant, such as Maturity, are on the tape.
+#' value there would have a gradient of 0. A module type that is not required
+#' and has no rows in `parameters`, such as Retention, is given to each fleet
+#' with an estimated F. Its discard mortality is 0.5, so the retention form
+#' changes Z. The rows replace the module type's rows in `parameters` for
+#' those fleets. Each row of the form takes the estimation type the form
+#' gives it, so the parameters of a module type that its setup function makes
+#' constant, such as Maturity, are on the tape.
 #' The InitialNumbers form sets the years of the recruitment deviations. So
 #' a new Recruitment form keeps the log_devs years of the tibble's
 #' InitialNumbers form, and a new InitialNumbers form rewrites the log_devs
@@ -32,13 +36,23 @@ with_form <- function(parameters, data, module_name, module_type) {
   setup <- utils::getFromNamespace(
     paste0("setup_default_", module_name), "FIMS"
   )
-  owner <- FIMS:::module_declarations()[[module_name]][["owner"]]
+  declaration <- FIMS:::module_declarations()[[module_name]]
+  owner <- declaration[["owner"]]
   is_module <- parameters[["module_name"]] == module_name
   if (owner == "fleet") {
     fleets <- parameters |>
       dplyr::filter(is_module, estimation_type != "constant") |>
       dplyr::pull("fleet") |>
       unique()
+    if (!declaration[["required"]] && !any(is_module)) {
+      fleets <- parameters |>
+        dplyr::filter(
+          module_name == "Fleet", label == "log_Fmort",
+          estimation_type != "constant"
+        ) |>
+        dplyr::pull("fleet") |>
+        unique()
+    }
     is_module <- is_module & parameters[["fleet"]] %in% fleets
     rows <- fleets |>
       purrr::map(\(fleet) setup(data, fleet, module_type)) |>
@@ -50,6 +64,11 @@ with_form <- function(parameters, data, module_name, module_type) {
     )
   } else {
     rows <- setup(data, module_type)
+  }
+  if (module_name == "Retention") {
+    rows <- dplyr::mutate(rows, value = dplyr::if_else(
+      label == "discard_mortality", 0.5, value
+    ))
   }
   if (module_name == "InitialNumbers") {
     is_log_devs <- parameters[["label"]] %in% "log_devs"
