@@ -24,8 +24,11 @@ This function sets up default parameters for the natural mortality module
 of the population. M is the annual instantaneous rate, so the total
 mortality is M + F. The forms are:
 \itemize{
-\item \code{"AgeSpecific"}: \code{log_M} has 1 value per age in each year. Every value is
-\code{log(0.2)}.
+\item \code{"AgeSpecific"}: \code{log_M} is 1 row, \code{log(0.2)}, for every age and year.
+It can also be given by age, by year, or both, such as M at age from
+another study. \code{\link[=add_process]{add_process()}} gives it rows by age or year, such
+as \code{log_M ~ 1 + (1 | year)} for 1 M per year or
+\code{log_M ~ 1 + (1 | age:year)} with \code{data} for 1 M per age and year.
 \item \code{"WeightBased"}: M is a power of weight at age relative to the weight at
 a reference age:
 \code{log(M(a)) = log_M_ref + weight_exponent * log(W(a) / W(reference_age))},

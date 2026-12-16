@@ -769,8 +769,11 @@ fishing_cells <- function(catch_rows) {
 #' This function sets up default parameters for the natural mortality module
 #' of the population. M is the annual instantaneous rate, so the total
 #' mortality is M + F. The forms are:
-#' * `"AgeSpecific"`: `log_M` has 1 value per age in each year. Every value is
-#'   `log(0.2)`.
+#' * `"AgeSpecific"`: `log_M` is 1 row, `log(0.2)`, for every age and year.
+#'   It can also be given by age, by year, or both, such as M at age from
+#'   another study. [add_process()] gives it rows by age or year, such
+#'   as `log_M ~ 1 + (1 | year)` for 1 M per year or
+#'   `log_M ~ 1 + (1 | age:year)` with `data` for 1 M per age and year.
 #' * `"WeightBased"`: M is a power of weight at age relative to the weight at
 #'   a reference age:
 #'   `log(M(a)) = log_M_ref + weight_exponent * log(W(a) / W(reference_age))`,

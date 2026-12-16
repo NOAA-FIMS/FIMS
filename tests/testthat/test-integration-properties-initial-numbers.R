@@ -61,14 +61,18 @@ test_that("Equilibrium initial numbers are the unfished numbers at age with no d
 })
 
 test_that("Equilibrium initial numbers use the first year's M, in each core", {
-  # M of 0.3 in the first year and 0.2 in later years. The tests above have
-  # the same M in every year, so they cannot tell which year's M is read.
-  first_year_m <- default_parameters |>
-    dplyr::mutate(value = dplyr::if_else(
-      module_name == "NaturalMortality" & label == "log_M" &
-        timing == start_year,
-      log(0.3), value
-    ))
+  # M of 0.3 in the first year and 0.2 in later years, as 1 log_M row per
+  # year. The tests above have the same M in every year, so they cannot tell
+  # which year's M is read.
+  years <- start_year:get_end_year(data_4_model)
+  first_year_m <- dplyr::bind_rows(
+    dplyr::filter(default_parameters, label != "log_M"),
+    dplyr::filter(default_parameters, label == "log_M")[rep(1, length(years)), ] |>
+      dplyr::mutate(
+        timing = years,
+        value = dplyr::if_else(timing == start_year, log(0.3), log(0.2))
+      )
+  )
   for (core in c("catch_at_age", "schedule")) {
     withr::local_options(fims.core = core)
     #' @description Test that the first-year numbers at age are the unfished numbers at the first year's M of 0.3, not the M of 0.2 of later years, in each core.

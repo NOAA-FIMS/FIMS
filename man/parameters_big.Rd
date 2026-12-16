@@ -5,7 +5,7 @@
 \alias{parameters_big}
 \title{FIMS parameter tibble}
 \format{
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 475 rows and 11 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 116 rows and 11 columns.
 }
 \source{
 \url{https://github.com/NOAA-FIMS/Age_Structured_Stock_Assessment_Model_Comparison}

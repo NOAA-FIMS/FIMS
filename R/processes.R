@@ -24,15 +24,15 @@
 #'    `(1 | area)` or `(1 | sex:year)` (see Details).
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the process values
-#'    vary around, and each estimated row is its own process value. With
-#'    axes, the random term can group rows more coarsely than they are, such
-#'    as 1 deviation per year shared by both sexes. The deviations are then
-#'    rows of their own (`deviation`), and each value of the target is its
-#'    `expected_mean` plus the deviation of its group, so the target's rows
-#'    are `derived`. The model computes each derived value, so its `value`
-#'    is `NA`. [initialize_fims()] stops if a derived row has a number or
-#'    another estimation type. Set start values on the `expected_mean` and
-#'    `deviation` rows instead.
+#'    vary around, and each estimated row is its own process value. The
+#'    random term can group rows more coarsely than they are, such as 1
+#'    deviation per year shared by every age of M at age, or shared by both
+#'    sexes. The deviations are then rows of their own (`deviation`), and
+#'    each value of the target is its `expected_mean` plus the deviation of
+#'    its group, so the target's rows are `derived`. The model computes each
+#'    derived value, so its `value` is `NA`. [initialize_fims()] stops if a
+#'    derived row has a number or another estimation type. Set start values
+#'    on the `expected_mean` and `deviation` rows instead.
 #' 5. `estimation_type` of the target's rows, or of its estimated rows when
 #'    some are constant: "random_effects" (integrated, the default with a
 #'    random term) or "fixed_effects" (penalized).
@@ -49,8 +49,8 @@
 #'    or the oldest age of `AgeSpecific` selectivity, is not part of the
 #'    process. The process keeps it constant and leaves it out of its
 #'    density, whatever its `distribution_type`. Blocks with no random term,
-#'    and a random term shared across rows by axis level or flow, cannot mix
-#'    constant and estimated rows.
+#'    and a random term shared across rows by age, axis level or flow, cannot
+#'    mix constant and estimated rows.
 #' 10. An AR1 process or random walk steps across constant rows. Across k
 #'    steps the random walk SD is sd * sqrt(k), and the AR1 correlation is
 #'    rho^k with conditional SD sd * sqrt((1 - rho^(2k)) / (1 - rho^2)). k is
@@ -76,8 +76,15 @@
 #' - `inflection_point ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year)`: an AR1
 #'   process around 2 block means.
 #' - `log_q ~ 1 + (1 | year)`: an iid process around 1 mean.
+#' - `log_M ~ 1 + (1 | year)`: 1 M per year for every age. On M given by
+#'   age, the 1 mean starts from the mean of the values given.
 #' - `log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
 #'   age and year.
+#' - `log_M ~ factor(age) + (1 | year)` on M given by age: 1 mean per age, and
+#'   1 deviation per year shared by every age, so each year's deviation
+#'   scales M at every age by the same factor. To keep the M at age given,
+#'   set the `expected_mean` rows constant. On M given by age and year, each
+#'   mean starts from the mean over years.
 #' - `log_q ~ rw(1 | year)`: a random walk.
 #' - `logit_sel_at_age ~ rw(1 | age)`: a random walk from each age to the next,
 #'   for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)` give iid
@@ -113,12 +120,15 @@
 #' `cut(year, c(-Inf, 2000, Inf))`.
 #'
 #' A process by age is for a target with 1 row per age and no years, such as
-#' `logit_sel_at_age` or `log_init_naa`. The model reads `log_M` by year and
-#' age, so it cannot take one. Use `(1 | age:year)` for an iid process by age
-#' and year. With `estimation_type = "fixed_effects"` and a constant SD, a
-#' random walk by age is a smoothness penalty on the differences between
-#' neighboring ages. A penalty with weight w, `w * sum(diff(x)^2) / 2`, equals
-#' the negative log density of a random walk with SD 1 / sqrt(w), up to a
+#' `logit_sel_at_age`, `log_init_naa`, or the default `log_M`, which it gives
+#' 1 row per age. Give `data` for the model's ages, e.g.,
+#' `add_process(parameters, log_M ~ 1 + (1 | age), module_name =
+#' "NaturalMortality", data = data)`. Use `(1 | age:year)` for an iid process
+#' by age and year.
+#' With `estimation_type = "fixed_effects"` and a constant SD, a random walk
+#' by age is a smoothness penalty on the differences between neighboring
+#' ages. A penalty with weight w, `w * sum(diff(x)^2) / 2`, equals the
+#' negative log density of a random walk with SD 1 / sqrt(w), up to a
 #' constant.
 #'
 #' On `logit_sel_at_age` the process is on the logit scale.
@@ -149,6 +159,11 @@
 #'   constant.
 #' @param sd,rho Starting value and estimation type of the process SD (on the
 #'   natural scale, > 0) and AR1 correlation (between -1 and 1).
+#' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
+#'   for the model ages when the formula uses age and the target has 1 row
+#'   for all ages, such as the default `log_M`. Without it, the ages come from
+#'   the rows of `parameters`. With Equilibrium initial numbers no row may
+#'   have an age, and `add_process()` stops.
 #' @return The parameter tibble with the target's rows replaced and the
 #'   process's hyperparameter rows added.
 #' @keywords setup_default_parameters
@@ -200,9 +215,13 @@ add_process <- function(parameters,
                         estimation_type = "random_effects",
                         estimation_status = NULL,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
-                        rho = list(value = 0, estimation_type = "fixed_effects")) {
+                        rho = list(value = 0, estimation_type = "fixed_effects"),
+                        data = NULL) {
   if (!is.null(estimation_status)) {
     estimation_type <- estimation_status
+  }
+  if (!is.null(data) && !methods::is(data, "FIMSFrame")) {
+    data <- FIMSFrame(data)
   }
   estimation_type <- standard_estimation_type(estimation_type)
   sd[["estimation_type"]] <- hyperparameter_estimation_type(sd)
@@ -210,7 +229,7 @@ add_process <- function(parameters,
   parameters <- add_process_columns(parameters)
   process <- check_process(
     parameters, formula, module_name, fleet, estimation_type, sd, rho,
-    transition_name
+    transition_name, data
   )
   write_process(parameters, process, estimation_type, sd, rho)
 }
@@ -229,7 +248,7 @@ add_process <- function(parameters,
 #' @noRd
 check_process <- function(parameters, formula, module_name, fleet,
                           estimation_type, sd, rho,
-                          transition_name = NA_character_) {
+                          transition_name = NA_character_, data = NULL) {
   formula_terms <- parse_process_formula(formula)
   # The sd is written as log(sd) and rho as logit_rho, which are finite only
   # for an sd above 0 and a rho between -1 and 1. They are checked only when
@@ -285,6 +304,23 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
   uses_age <- "age" %in% variables
+  # A label with 1 row for all ages, such as the default log_M, gets 1 row
+  # per model age when the formula uses age, as a formula in year gives it 1
+  # row per year. The ages come from the data when given. Otherwise they come
+  # from the tibble, where with Equilibrium initial numbers no row may have
+  # an age.
+  if (uses_age && all(is.na(old_rows[["age"]])) &&
+    label_rule(target, "by_age") %in% "each_or_all") {
+    ages <- if (is.null(data)) all_ages(parameters) else get_ages(data)
+    if (length(ages) == 0) {
+      cli::cli_abort(c(
+        "x" = "The formula for {.val {target}} uses age, but no row of the
+        tibble has an age.",
+        "i" = "Give the FIMSFrame as {.arg data}, so the ages come from it."
+      ))
+    }
+    old_rows <- expand_by_age(old_rows, ages)
+  }
   # Check a process by age before the rows are expanded by year and grouped,
   # so the message names the first problem to fix.
   random_variables <- formula_terms[["random_variables"]]
@@ -326,30 +362,7 @@ check_process <- function(parameters, formula, module_name, fleet,
       flows, so only transition parameters can use them."
     ))
   }
-  # Rows by category or by flow, or a formula by axis, give each value a set
-  # of levels. A random term on them can then group values more coarsely
-  # than the rows, so its deviations are rows of their own.
   key_columns <- c(names(categories), if (is_transition) "to")
-  has_levels <- length(used_axes) > 0 || is_transition ||
-    any(!is.na(as.matrix(old_rows[intersect(key_columns, names(old_rows))])))
-  is_deviation <- !is.null(random_term) && has_levels
-  if (is_deviation) {
-    check_shared_random_term(
-      random_term, target, c(names(categories), if (is_transition) c("from", "to"))
-    )
-  }
-  # Every row of a process shared across rows is derived, its mean plus the
-  # deviation of its group, so a constant row would lose its value.
-  if (is_deviation && has_mixed_rows) {
-    cli::cli_abort(c(
-      "x" = "{.val {target}} has some constant values and some estimated, and
-      its random term is shared across rows by axis level or flow.",
-      "i" = "Each value of a shared random term is its mean plus a
-      deviation, so a constant value would not keep its value. Constant
-      values under a shared random term are not implemented.",
-      "i" = count_by_estimation_type
-    ))
-  }
   # A formula in age only (e.g., age blocks on log_init_naa) keeps the rows
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
@@ -363,21 +376,49 @@ check_process <- function(parameters, formula, module_name, fleet,
     }
     rows <- expand_by_year(
       old_rows, all_years(parameters),
-      keep_age = uses_age, key_columns = intersect(key_columns, names(old_rows))
+      key_columns = intersect(key_columns, names(old_rows))
     )
   }
   if (length(used_axes) > 0) {
     rows <- expand_by_axes(rows, categories, used_axes, target)
+  }
+  # Rows by category or by flow, or a formula by axis, give each value a set
+  # of levels, and rows by age give each value an age. A random term can
+  # then group values more coarsely than the rows, so its deviations are rows
+  # of their own. On M at age and year, (1 | year) gives 1 deviation per
+  # year shared by every age, which scales M at every age by the same factor.
+  has_levels <- length(used_axes) > 0 || is_transition ||
+    any(!is.na(as.matrix(rows[intersect(key_columns, names(rows))])))
+  shares_ages <- !"age" %in% formula_terms[["random_variables"]] &&
+    all(!is.na(rows[["age"]]))
+  is_deviation <- !is.null(random_term) && (has_levels || shares_ages)
+  if (is_deviation) {
+    check_shared_random_term(
+      random_term, target, c(names(categories), if (is_transition) c("from", "to"))
+    )
+  }
+  # Every row of a process shared across rows is derived, its mean plus the
+  # deviation of its group, so a constant row would lose its value.
+  if (is_deviation && has_mixed_rows) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} has some constant values and some estimated, and
+      its random term is shared across rows by age, axis level or flow.",
+      "i" = "Each value of a shared random term is its mean plus a
+      deviation, so a constant value would not keep its value. Constant
+      values under a shared random term are not implemented.",
+      "i" = count_by_estimation_type
+    ))
   }
   flow_levels <- if (is_transition) flow_level_values(rows, categories)
   group <- evaluate_fixed_term(
     formula_terms[["fixed"]], rows, environment(formula), used_axes,
     categories, flow_levels
   )
-  if (!uses_age && all(!is.na(rows[["age"]])) && length(unique(group)) > 1) {
+  if (!uses_age && all(!is.na(rows[["age"]])) &&
+    length(unique(rows[["value"]])) > 1) {
     cli::cli_inform(c(
-      "i" = "{.val {target}} varies by age. The formula has no age term, so
-      each block shares 1 value across ages."
+      "i" = "{.val {target}} has rows by age with more than 1 value. The
+      formula has no age term, so each block shares 1 value across ages."
     ))
   }
 
@@ -416,20 +457,12 @@ check_process <- function(parameters, formula, module_name, fleet,
       such as {.val sex:year}."
     ))
   }
-  has_age <- all(!is.na(rows[["age"]]))
-  if (random_grouping == "year" && has_age) {
-    cli::cli_abort(c(
-      "x" = "{.code (1 | year)} on {.val {target}}, which varies by age and
-      year, would share 1 random effect across ages.",
-      "i" = "Use {.code (1 | age:year)}."
-    ))
-  }
   # Rows by category or flow have 1 row per age within each set of levels.
   age_key <- rows[intersect(c("age", key_columns), names(rows))]
   if (is_by_age &&
     (any(!is.na(rows[["timing"]])) || anyDuplicated(age_key) > 0)) {
-    # A label read as a years-by-ages matrix, such as log_M, always needs a
-    # timing (by_year "each" in its declaration).
+    # A label read as a years-by-ages matrix always needs a timing (by_year
+    # "each" in its declaration).
     can_drop_timing <- anyDuplicated(age_key) == 0 &&
       !label_rule(target, "by_year") %in% "each"
     cli::cli_abort(c(
@@ -1012,8 +1045,8 @@ check_shared_random_term <- function(random_term, target, level_variables) {
   }
   if (random_term[["structure"]] == "rw") {
     cli::cli_abort(c(
-      "x" = "{.code rw()} on {.val {target}}, whose values have axis levels
-      or flows.",
+      "x" = "{.code rw()} on {.val {target}}, shared across its ages, axis
+      levels or flows.",
       "i" = "A random walk across levels is not supported. Use
       {.code (1 | {random_term[['grouping']]})} or
       {.code ar1(1 | {random_term[['grouping']]})}."
@@ -1134,16 +1167,39 @@ all_years <- function(parameters) {
   seq(min(timing), max(timing))
 }
 
-#' 1 row per year (and per age, when the formula uses age), keeping values
+#' Every age in the tibble
 #'
-#' Rows by category or by flow keep 1 row each, so each set of levels gets
-#' its own rows by year.
+#' Rows by age, such as log_init_naa of Free initial numbers, cover the
+#' model's ages. With Equilibrium initial numbers and the default log_M, no
+#' row may have an age, and this returns none.
 #' @noRd
-expand_by_year <- function(rows, years, keep_age, key_columns = character(0)) {
+all_ages <- function(parameters) {
+  sort(unique(stats::na.omit(parameters[["age"]])))
+}
+
+#' 1 row per age for each row with no age, keeping values
+#'
+#' @noRd
+expand_by_age <- function(rows, ages) {
+  # Rows vary fastest, then the result is put in year and age order, the
+  # order the model reads.
+  expanded <- expand.grid(row = seq_len(nrow(rows)), age = ages)
+  dplyr::slice(rows, expanded[["row"]]) |>
+    dplyr::mutate(age = expanded[["age"]]) |>
+    dplyr::arrange(.data[["timing"]], .data[["age"]])
+}
+
+#' 1 row per year for each row, keeping values
+#'
+#' Rows by age keep every age, as rows by age and year do. Rows with no age
+#' by category or by flow keep 1 row each, so each set of levels gets its own
+#' rows by year.
+#' @noRd
+expand_by_year <- function(rows, years, key_columns = character(0)) {
   if (all(!is.na(rows[["timing"]]))) {
     return(rows)
   }
-  if (!keep_age || all(is.na(rows[["age"]]))) {
+  if (all(is.na(rows[["age"]]))) {
     rows <- if (length(key_columns) == 0) {
       dplyr::slice(rows, 1)
     } else {

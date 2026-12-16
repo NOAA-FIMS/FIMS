@@ -210,7 +210,7 @@ core_configurations <- function() {
     iid_log_M_age_year = list(
       parameters = add_process(
         default_parameters, log_M ~ 1 + (1 | age:year),
-        module_name = "NaturalMortality"
+        module_name = "NaturalMortality", data = data_4_model
       ),
       data = data_big
     ),

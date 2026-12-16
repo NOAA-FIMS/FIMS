@@ -30,10 +30,15 @@ test_that("`check_module_declarations()` works with correct inputs", {
   expect_true(FIMS:::check_module_declarations(
     c(FIMS:::module_declarations(), list(Retention = retention_declaration))
   ))
-  #' @description Test that natural mortality, the initial numbers and age-specific selectivity need 1 value per age.
+  #' @description Test that the initial numbers and age-specific selectivity need 1 value per age.
   expect_setequal(
     object = FIMS:::labels_with("by_age", "each"),
-    expected = c("log_M", "log_init_naa", "logit_sel_at_age")
+    expected = c("log_init_naa", "logit_sel_at_age")
+  )
+  #' @description Test that natural mortality and proportion female take 1 value per age or 1 value for all ages.
+  expect_setequal(
+    object = FIMS:::labels_with("by_age", "each_or_all"),
+    expected = c("log_M", "proportion_female")
   )
   #' @description Test that growth, the stock-recruit parameters, the initial numbers and the proportion female cannot vary by year, and natural mortality and selectivity can.
   expect_equal(
@@ -87,7 +92,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
   #' @description Test that a label with no rule gives NA.
   expect_equal(
     object = FIMS:::label_rule(c("log_M", "slope"), "by_age"),
-    expected = c("each", NA)
+    expected = c("each_or_all", NA)
   )
   owned <- c(
     FIMS:::module_names_owned_by("fleet"),

@@ -146,9 +146,8 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
       outer(fishing_mortality_by_year, selectivity)
     }
   )
-  natural_mortality <- pull_input(parameters, "NaturalMortality", "log_M") |>
-    exp() |>
-    matrix(ncol = n_ages, byrow = TRUE)
+  # The default M is 1 value for every age and year.
+  natural_mortality <- exp(pull_input(parameters, "NaturalMortality", "log_M"))
   total_mortality <- natural_mortality +
     fishing_mortality[["fleet1"]] + fishing_mortality[["survey1"]]
   # Numbers at age come from the model output. The expected values follow
@@ -195,10 +194,16 @@ test_that("an unfished population with M by age stays at its equilibrium", {
       maturity
   )
 
+  # M by age with no year, the same in every year.
+  m_by_age <- dplyr::filter(default_parameters, label == "log_M")[
+    rep(1, n_ages),
+  ] |>
+    dplyr::mutate(age = ages, value = log(natural_mortality_at_age))
   parameters <- default_parameters |>
+    dplyr::filter(label != "log_M") |>
+    dplyr::bind_rows(m_by_age) |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_M" ~ log(natural_mortality_at_age)[match(age, ages)],
         label == "log_Fmort" ~ -200,
         label == "log_devs" ~ 0,
         label == "log_init_naa" ~

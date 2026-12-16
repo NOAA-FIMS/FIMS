@@ -12,7 +12,8 @@ add_transition(
   to = NULL,
   module_type = c("Logistic", "AdditiveLogistic"),
   ...,
-  estimation_type = "fixed_effects"
+  estimation_type = "fixed_effects",
+  data = NULL
 )
 }
 \arguments{
@@ -35,6 +36,12 @@ flow (AdditiveLogistic, logit_probability = log(0.1 / 0.9)).}
 
 \item{estimation_type}{The estimation type of the new rows. They are
 estimated by default. Use \code{"constant"} to fix them at the values given.}
+
+\item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
+for the model's middle age, the starting inflection point of a Logistic
+transition given no values. Without it, the ages come from the rows of
+\code{parameters}. With Equilibrium initial numbers no row may have an age,
+and \code{add_transition()} stops.}
 }
 \value{
 The parameter tibble with the transition's rows.

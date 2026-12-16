@@ -76,19 +76,16 @@ initial_numbers_forms <- list(
     },
     inputs = c("unfished_numbers_at_age", "cohort_log_devs")
   ),
-  # The unfished numbers at age of the default R0 and first-year M,
-  # estimated.
+  # The unfished numbers at age of the default R0 and M, estimated.
   Free = fims_form(
     evaluate = free_initial_numbers,
     parameters = function(data) {
       log_rzero <- setup_default_Recruitment(data) |>
         dplyr::filter(.data[["label"]] == "log_rzero") |>
         dplyr::pull(.data[["value"]])
+      # The default log_M is 1 row for every age and year.
       log_M <- setup_default_NaturalMortality(data) |>
-        dplyr::filter(
-          .data[["label"]] == "log_M",
-          .data[["timing"]] == get_start_year(data)
-        ) |>
+        dplyr::filter(.data[["label"]] == "log_M") |>
         dplyr::pull(.data[["value"]])
       tibble::tibble(
         label = "log_init_naa",

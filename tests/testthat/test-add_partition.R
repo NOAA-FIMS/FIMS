@@ -103,12 +103,15 @@ test_that("add_recruitment_split() multiplies shares by axis", {
 test_that("add_process() takes axes as formula variables", {
   parameters <- add_process(two_sex, log_M ~ sex, module_name = "NaturalMortality")
   log_M <- dplyr::filter(parameters, label == "log_M")
-  #' @description Test that add_process(log_M ~ sex) writes the log_M rows for each sex.
-  expect_equal(object = dplyr::count(log_M, sex)[["n"]], expected = rep(n_years * n_ages, 2))
-  #' @description Test that add_process(log_M ~ sex) gives 1 estimate per sex, shared over years and ages.
+  #' @description Test that add_process(log_M ~ sex) on the default 1 log_M row writes 1 row for each sex, with no age or year.
+  expect_equal(
+    object = log_M[c("sex", "age", "timing")],
+    expected = tibble::tibble(sex = c("female", "male"), age = NA_real_, timing = NA_integer_)
+  )
+  #' @description Test that add_process(log_M ~ sex) gives 1 estimate per sex.
   expect_equal(
     object = dplyr::distinct(log_M, sex, map_group, estimation_type),
-    expected = tibble::tibble(sex = c("female", "male"), map_group = 1:2, estimation_type = "fixed_effects")
+    expected = tibble::tibble(sex = c("female", "male"), map_group = NA_integer_, estimation_type = "fixed_effects")
   )
   fmort <- add_partition(default_parameters, area = c("west", "east")) |>
     add_process(log_Fmort ~ factor(year):area, module_name = "Fleet", fleet = "fleet1") |>
@@ -123,7 +126,7 @@ test_that("add_process() takes axes as formula variables", {
   #' @description Test that initialize_parameters() makes a parameter that differs by level 1 vector with 1 value per row.
   expect_equal(
     object = length(table[["parameters"]][["NaturalMortality.log_M"]]),
-    expected = 2 * n_years * n_ages
+    expected = 2
   )
   #' @description Test that initialize_parameters() keeps a parameter with no levels in its shape by year and age.
   expect_equal(
@@ -561,6 +564,32 @@ test_that("a smaller process sd pulls the log_q of the 2 sexes together", {
   )
 })
 
+test_that("add_process() keeps the ages of 1 sex's log_M rows when the other sex has 1 row", {
+  withr::local_options(fims.core = "schedule")
+  log_M <- dplyr::filter(two_sex, label == "log_M")
+  # Females have M at age and males 1 M for every age.
+  mixed <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"),
+    log_M[rep(1, n_ages), ] |>
+      dplyr::mutate(sex = "female", age = get_ages(data_4_model)),
+    dplyr::mutate(log_M, sex = "male")
+  )
+  by_year <- add_process(mixed, log_M ~ 1 + (1 | year),
+    module_name = "NaturalMortality"
+  )
+  m_rows <- dplyr::filter(by_year, label == "log_M")
+  #' @description Test that add_process() with (1 | year) writes the female log_M rows by age in each year and 1 male row per year.
+  expect_equal(
+    object = dplyr::count(m_rows, sex, has_age = !is.na(age)),
+    expected = tibble::tibble(
+      sex = c("female", "male"), has_age = c(TRUE, FALSE),
+      n = c(n_ages * n_years, n_years)
+    )
+  )
+  #' @description Test that initialize_fims() takes the female log_M rows by age and year and the 1 male row per year.
+  expect_no_error(initialize_fims(by_year, data_two_sex))
+})
+
 ## Edge handling ----
 test_that("initialize_partition() takes data whose axis column is all NA", {
   #' @description Test that initialize_partition() accepts data whose axis column is all NA, so every observation sums over the axis.
@@ -927,7 +956,16 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(growth_by_sex, data_two_sex),
     regexp = "\"Growth\" rows have axis levels"
   )
-  log_M <- dplyr::filter(two_sex, label == "log_M")
+  # log_M given by age and year, shared by both sexes.
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  log_M <- dplyr::filter(two_sex, label == "log_M")[rep(1, n_ages * n_years), ] |>
+    dplyr::mutate(
+      age = rep(get_ages(data_4_model), n_years),
+      timing = rep(years, each = n_ages)
+    )
+  m_by_age_and_year <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"), log_M
+  )
   male_young_ages <- dplyr::bind_rows(
     dplyr::filter(two_sex, label != "log_M"),
     dplyr::mutate(log_M, sex = "female"),
@@ -939,7 +977,7 @@ test_that("initialize_partition() returns correct error messages", {
     regexp = "no\\s+row\\s+for\\s+the\\s+category\\s+\"male\"\\s+at\\s+the\\s+ages\\s+7-12\\s+in\\s+year\\s+1\\.\n\\S+\\s+The\\s+model's\\s+ages\\s+are\\s+1-12(.|\n)*Find\\s+the\\s+rows\\s+with"
   )
   male_extra_age <- dplyr::bind_rows(
-    two_sex,
+    m_by_age_and_year,
     dplyr::mutate(dplyr::filter(log_M, age == 12), sex = "male", age = 13)
   )
   #' @description Test that initialize_partition() stops when 1 category has M at an age the model does not have.
@@ -948,22 +986,13 @@ test_that("initialize_partition() returns correct error messages", {
     regexp = "13\\s+in\\s+year\\s+1(.|\n)*model's\\s+ages\\s+are"
   )
   male_no_age <- dplyr::bind_rows(
-    two_sex,
+    m_by_age_and_year,
     dplyr::mutate(dplyr::filter(log_M, age == 1), sex = "male", age = NA)
   )
   #' @description Test that initialize_partition() stops when 1 category reads rows with no age and rows by age in a year, and names the year.
   expect_error(
     object = FIMS:::initialize_partition(male_no_age, data_two_sex),
     regexp = "\"NaturalMortality.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+and\\s+rows\\s+by\\s+age\\s+for\\s+the\\s+category\\s+\"male\"\\s+in\\s+year\\s+1"
-  )
-  no_age <- dplyr::bind_rows(
-    dplyr::filter(two_sex, label != "log_M"),
-    dplyr::mutate(dplyr::filter(log_M, age == 1), age = NA)
-  )
-  #' @description Test that initialize_partition() stops when M has 1 row a year with no age, which only proportion_female can have.
-  expect_error(
-    object = FIMS:::initialize_partition(no_age, data_two_sex),
-    regexp = "1\\s+row\\s+with\\s+no\\s+age\\s+for\\s+the\\s+category\\s+\"female\"\\s+in\\s+year\\s+1"
   )
   no_fecundity <- data_with_axis() |> dplyr::filter(type != "fecundity_at_age")
   #' @description Test that initialize_partition() stops when a model with axes has no fecundity at age.

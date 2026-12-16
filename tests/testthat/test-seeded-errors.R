@@ -204,49 +204,98 @@ test_that("a missing age among more than 20 ages is named", {
   )
 })
 
-test_that("M with no age stops the model", {
+test_that("M by age in only some years stops the model", {
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
   log_M <- dplyr::filter(default_parameters, label == "log_M")
-  no_age <- default_parameters |>
-    dplyr::filter(label != "log_M") |>
-    dplyr::bind_rows(dplyr::mutate(dplyr::filter(log_M, age == 1), age = NA))
-  #' @description Test that initialize_fims() stops when log_M has 1 row a year with no age, which the model would read as 1 value for 12 ages.
-  expect_error(
-    object = initialize_fims(no_age, data = data_4_model),
-    regexp = "\"NaturalMortality.log_M\"\\s+has\\s+1\\s+row\\s+with\\s+no\\s+age\\s+in\\s+year\\s+1"
+  m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
+    dplyr::mutate(
+      module_name = "NaturalMortality", module_type = log_M[["module_type"]],
+      label = "log_M", value = log_M[["value"]], estimation_type = "constant"
+    )
+  without_m <- dplyr::filter(default_parameters, label != "log_M")
+  some_years <- dplyr::bind_rows(
+    without_m, dplyr::filter(m_by_age_and_year, timing != max(years))
   )
-})
-
-test_that("M by age with no year stops the model", {
-  log_M <- dplyr::filter(default_parameters, label == "log_M")
-  no_year <- default_parameters |>
-    dplyr::filter(label != "log_M") |>
-    dplyr::bind_rows(dplyr::mutate(dplyr::filter(log_M, timing == 1), timing = NA))
+  #' @description Test that initialize_fims() stops when log_M has rows by age for all but the last year, which the model would read as too few years.
+  expect_error(
+    object = initialize_fims(some_years, data = data_4_model),
+    regexp = "\"NaturalMortality.log_M\"(.|\n)*It\\s+needs\\s+rows\\s+for\\s+each\\s+year"
+  )
+  no_year_and_by_year <- dplyr::bind_rows(
+    without_m,
+    m_by_age_and_year,
+    dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1), timing = NA)
+  )
   for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when log_M has 1 row per age with no year, as both cores read it as a years-by-ages matrix.
+    #' @description Test that initialize_fims() stops when log_M has rows by age with no year and rows by age and year, as both cores read rows with no year or rows by year, not both.
     expect_error(
       object = withr::with_options(
         list(fims.core = core),
-        initialize_fims(no_year, data = data_4_model)
+        initialize_fims(no_year_and_by_year, data = data_4_model)
       ),
-      regexp = "\"NaturalMortality.log_M\"\\s+has\\s+12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing",
+      regexp = "\"NaturalMortality.log_M\"(.|\n)*some\\s+with\\s+no\\s+timing",
       label = core
     )
   }
   two_sex <- uniform_partition(default_parameters)
-  two_sex_log_M <- dplyr::filter(two_sex, label == "log_M")
-  male_by_year <- two_sex |>
-    dplyr::filter(label != "log_M") |>
-    dplyr::bind_rows(
-      dplyr::mutate(dplyr::filter(two_sex_log_M, timing == 1), timing = NA),
-      dplyr::mutate(two_sex_log_M, sex = "male")
-    )
-  #' @description Test that initialize_fims() stops for log_M rows with no year for every sex and rows by year for males, as the females would read no year.
+  male_by_year <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1), timing = NA),
+    dplyr::mutate(m_by_age_and_year, sex = "male")
+  )
+  #' @description Test that initialize_fims() stops when males read log_M rows by age with no year for every sex and their own rows by year.
   expect_error(
     object = withr::with_options(
       list(fims.core = "schedule"),
       initialize_fims(male_by_year, data = FIMSFrame(data_with_axis()))
     ),
-    regexp = "12\\s+rows\\s+with\\s+no\\s+year\\s+in\\s+`?timing`?\\s+for\\s+the\\s+category\\s+\"female\""
+    regexp = "rows\\s+with\\s+no\\s+year\\s+and\\s+rows\\s+by\\s+year\\s+for\\s+the\\s+category\\s+\"male\""
+  )
+})
+
+test_that("M with no age in some years and by age in others stops the model", {
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  log_M <- dplyr::filter(default_parameters, label == "log_M")
+  m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
+    dplyr::mutate(
+      module_name = "NaturalMortality", module_type = log_M[["module_type"]],
+      label = "log_M", value = log_M[["value"]], estimation_type = "constant"
+    )
+  # 1 row with no age in year 1, and rows by age in the other years.
+  no_age_in_year_1 <- dplyr::bind_rows(
+    dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1, age == 1),
+      age = NA
+    ),
+    dplyr::filter(m_by_age_and_year, timing > 1)
+  )
+  without_m <- dplyr::filter(default_parameters, label != "log_M")
+  for (core in c("catch_at_age", "schedule")) {
+    #' @description Test that initialize_fims() stops when log_M has 1 row with no age in year 1 and rows by age in the other years, which the model would read with the wrong number of values.
+    expect_error(
+      object = withr::with_options(
+        list(fims.core = core),
+        initialize_fims(
+          dplyr::bind_rows(without_m, no_age_in_year_1),
+          data = data_4_model
+        )
+      ),
+      regexp = "\"NaturalMortality.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\.",
+      label = core
+    )
+  }
+  two_sex <- uniform_partition(default_parameters)
+  male_no_age_in_year_1 <- dplyr::bind_rows(
+    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::mutate(m_by_age_and_year, sex = "female"),
+    dplyr::mutate(no_age_in_year_1, sex = "male")
+  )
+  #' @description Test that initialize_fims() stops when males have 1 log_M row with no age in year 1 and rows by age in the other years, and names the category.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(male_no_age_in_year_1, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = "rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\s+for\\s+the\\s+category\\s+\"male\""
   )
 })
 

@@ -13,7 +13,8 @@ add_process(
   estimation_type = "random_effects",
   estimation_status = NULL,
   sd = list(value = 1, estimation_type = "fixed_effects"),
-  rho = list(value = 0, estimation_type = "fixed_effects")
+  rho = list(value = 0, estimation_type = "fixed_effects"),
+  data = NULL
 )
 }
 \arguments{
@@ -33,6 +34,12 @@ constant.}
 
 \item{sd, rho}{Starting value and estimation type of the process SD (on the
 natural scale, > 0) and AR1 correlation (between -1 and 1).}
+
+\item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
+for the model ages when the formula uses age and the target has 1 row
+for all ages, such as the default \code{log_M}. Without it, the ages come from
+the rows of \code{parameters}. With Equilibrium initial numbers no row may
+have an age, and \code{add_process()} stops.}
 }
 \value{
 The parameter tibble with the target's rows replaced and the
@@ -50,15 +57,15 @@ Rules:
 \code{(1 | area)} or \code{(1 | sex:year)} (see Details).
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the process values
-vary around, and each estimated row is its own process value. With
-axes, the random term can group rows more coarsely than they are, such
-as 1 deviation per year shared by both sexes. The deviations are then
-rows of their own (\code{deviation}), and each value of the target is its
-\code{expected_mean} plus the deviation of its group, so the target's rows
-are \code{derived}. The model computes each derived value, so its \code{value}
-is \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} stops if a derived row has a number or
-another estimation type. Set start values on the \code{expected_mean} and
-\code{deviation} rows instead.
+vary around, and each estimated row is its own process value. The
+random term can group rows more coarsely than they are, such as 1
+deviation per year shared by every age of M at age, or shared by both
+sexes. The deviations are then rows of their own (\code{deviation}), and
+each value of the target is its \code{expected_mean} plus the deviation of
+its group, so the target's rows are \code{derived}. The model computes each
+derived value, so its \code{value} is \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} stops if a
+derived row has a number or another estimation type. Set start values
+on the \code{expected_mean} and \code{deviation} rows instead.
 \item \code{estimation_type} of the target's rows, or of its estimated rows when
 some are constant: "random_effects" (integrated, the default with a
 random term) or "fixed_effects" (penalized).
@@ -75,8 +82,8 @@ values.
 or the oldest age of \code{AgeSpecific} selectivity, is not part of the
 process. The process keeps it constant and leaves it out of its
 density, whatever its \code{distribution_type}. Blocks with no random term,
-and a random term shared across rows by axis level or flow, cannot mix
-constant and estimated rows.
+and a random term shared across rows by age, axis level or flow, cannot
+mix constant and estimated rows.
 \item An AR1 process or random walk steps across constant rows. Across k
 steps the random walk SD is sd * sqrt(k), and the AR1 correlation is
 rho^k with conditional SD sd * sqrt((1 - rho^(2k)) / (1 - rho^2)). k is
@@ -104,8 +111,15 @@ term, a random term, or both:
 \item \code{inflection_point ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year)}: an AR1
 process around 2 block means.
 \item \code{log_q ~ 1 + (1 | year)}: an iid process around 1 mean.
+\item \code{log_M ~ 1 + (1 | year)}: 1 M per year for every age. On M given by
+age, the 1 mean starts from the mean of the values given.
 \item \code{log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)}: an iid process by
 age and year.
+\item \code{log_M ~ factor(age) + (1 | year)} on M given by age: 1 mean per age, and
+1 deviation per year shared by every age, so each year's deviation
+scales M at every age by the same factor. To keep the M at age given,
+set the \code{expected_mean} rows constant. On M given by age and year, each
+mean starts from the mean over years.
 \item \code{log_q ~ rw(1 | year)}: a random walk.
 \item \code{logit_sel_at_age ~ rw(1 | age)}: a random walk from each age to the next,
 for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)} give iid
@@ -144,12 +158,14 @@ use calendar years, \code{year} is a calendar year, e.g.,
 \code{cut(year, c(-Inf, 2000, Inf))}.
 
 A process by age is for a target with 1 row per age and no years, such as
-\code{logit_sel_at_age} or \code{log_init_naa}. The model reads \code{log_M} by year and
-age, so it cannot take one. Use \code{(1 | age:year)} for an iid process by age
-and year. With \code{estimation_type = "fixed_effects"} and a constant SD, a
-random walk by age is a smoothness penalty on the differences between
-neighboring ages. A penalty with weight w, \code{w * sum(diff(x)^2) / 2}, equals
-the negative log density of a random walk with SD 1 / sqrt(w), up to a
+\code{logit_sel_at_age}, \code{log_init_naa}, or the default \code{log_M}, which it gives
+1 row per age. Give \code{data} for the model's ages, e.g.,
+\code{add_process(parameters, log_M ~ 1 + (1 | age), module_name = "NaturalMortality", data = data)}. Use \code{(1 | age:year)} for an iid process
+by age and year.
+With \code{estimation_type = "fixed_effects"} and a constant SD, a random walk
+by age is a smoothness penalty on the differences between neighboring
+ages. A penalty with weight w, \code{w * sum(diff(x)^2) / 2}, equals the
+negative log density of a random walk with SD 1 / sqrt(w), up to a
 constant.
 
 On \code{logit_sel_at_age} the process is on the logit scale.

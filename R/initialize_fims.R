@@ -486,16 +486,17 @@ parameter_row_names <- function(rows) {
   )
 }
 
-#' The problem with the ages of the rows 1 category reads of 1 parameter
+#' The problem with the ages or years of 1 parameter's rows in 1 category
 #'
 #' Every category has the model's ages. The model reads values by age in
 #' order of age, so a value by age needs 1 row for each of the model's ages
 #' in each year. Rows at other ages would be read against the wrong ages, or
-#' recycled with no error. Both cores read log_M as a years-by-ages matrix,
-#' so each of its rows also needs a year. A row with no age gives 1 value for
-#' every age, which only proportion_female can have, and not mixed with rows
-#' by age. 2 rows at the same age and year are left to check_unique_rows()
-#' with no axes, and to category_rows() with axes.
+#' recycled with no error. A row with no age gives 1 value for every age,
+#' which only labels with the by_age rule "each_or_all" can have, such as
+#' log_M and proportion_female. The model reads all of 1 category's values
+#' with no age or all by age, and all with no year or all by year. 2 rows at
+#' the same age and year are left to check_unique_rows() with no axes, and to
+#' category_rows() with axes.
 #'
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
@@ -556,6 +557,20 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
       "i" = find_rows
     ))
   }
+  # With axes, a category can read rows with no year from rows that cover
+  # every category and rows by year from its own rows.
+  if (anyNA(rows[["timing"]]) && !all(is.na(rows[["timing"]]))) {
+    return(c(
+      "x" = cli::format_inline(
+        "{.val {name}} has rows with no year and rows by year{of_category}."
+      ),
+      "i" = cli::format_inline(
+        "Give {.val {label}} rows with no year in {.var timing}, or rows for
+        each year{of_category}."
+      ),
+      "i" = find_rows
+    ))
+  }
   for (timing in unique(rows[["timing"]])) {
     year_ages <- rows[["age"]][rows[["timing"]] %in% timing]
     in_year <- if (is.na(timing)) {
@@ -607,6 +622,16 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     if (!is.null(problem)) {
       return(c("x" = problem, "i" = needs, "i" = find_rows))
     }
+  }
+  if (anyNA(rows[["age"]]) && !all(is.na(rows[["age"]]))) {
+    return(c(
+      "x" = cli::format_inline(
+        "{.val {name}} has rows with no age in some years and rows by age in
+        others{of_category}."
+      ),
+      "i" = needs,
+      "i" = find_rows
+    ))
   }
   NULL
 }
