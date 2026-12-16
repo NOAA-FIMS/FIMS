@@ -100,69 +100,6 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
 
  protected:
   /**
-   * @brief Read one prepared age-to-size row from the linked population size
-   * provider.
-   * @param year_index Year index.
-   * @param age_index Age index.
-   * @return Population-grid probability row for the requested year and age.
-   */
-  fims::Vector<Type> BuildPopulationProbSizeRow(std::size_t year_index,
-                                                std::size_t age_index) const {
-    std::shared_ptr<SizeDistributionProviderBase<Type>> size_provider_ptr =
-        size_provider_.lock();
-
-    if (size_provider_ptr == nullptr) {
-      return fims::Vector<Type>();
-    }
-
-    const SizeGrid* population_size_grid = size_provider_ptr->TryGetSizeGrid();
-    if (population_size_grid == nullptr ||
-        !population_size_grid->IsConsistent() ||
-        population_size_grid->n_bins == 0) {
-      return fims::Vector<Type>();
-    }
-
-    fims::Vector<Type> prob_size_row(population_size_grid->n_bins);
-
-    for (std::size_t size_bin_index = 0;
-         size_bin_index < population_size_grid->n_bins; ++size_bin_index) {
-      prob_size_row[size_bin_index] =
-          size_provider_ptr->ProbSize(year_index, age_index, size_bin_index);
-    }
-
-    return prob_size_row;
-  }
-
-  /**
-   * @brief Normalize one mapped fleet probability row.
-   *
-   * @param row Fleet probability row on observation bins.
-   * @param expected_size Expected number of fleet bins.
-   * @param minimum_bin_prob Minimum probability added to each bin before
-   * normalization.
-   * @return True if the mapped fleet row has the expected size.
-   */
-  bool TryFinalizeMappedProbabilityRow(
-      fims::Vector<Type>& row, std::size_t expected_size,
-      const Type& minimum_bin_prob = static_cast<Type>(1e-12)) const {
-    if (row.size() != expected_size) {
-      return false;
-    }
-
-    Type row_sum = static_cast<Type>(0.0);
-    for (std::size_t i = 0; i < row.size(); ++i) {
-      row[i] += minimum_bin_prob;
-      row_sum += row[i];
-    }
-
-    for (std::size_t i = 0; i < row.size(); ++i) {
-      row[i] /= row_sum;
-    }
-
-    return true;
-  }
-
-  /**
    * @brief Build one fleet age-to-length conversion row by mapping a population
    * age-to-size row onto fleet observation bins.
    * @param year_index Year index.
@@ -195,10 +132,11 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
       return fims::Vector<Type>();
     }
 
-    const fims::Vector<Type> population_prob_size =
-        BuildPopulationProbSizeRow(year_index, age_index);
-    if (population_prob_size.size() != population_size_grid->n_bins) {
-      return fims::Vector<Type>();
+    fims::Vector<Type> population_prob_size(population_size_grid->n_bins);
+    for (std::size_t size_bin_index = 0;
+         size_bin_index < population_size_grid->n_bins; ++size_bin_index) {
+      population_prob_size[size_bin_index] =
+          size_provider_ptr->ProbSize(year_index, age_index, size_bin_index);
     }
 
     const fims::Vector<double> mapping_fleet_edges =
@@ -212,10 +150,22 @@ struct AgeToLengthConversionDerived : public AgeToLengthConversionBase<Type> {
     fims::Vector<Type> fleet_row =
         SizeBinMapping::ApplyRebinWeights(rebin_weights, population_prob_size);
 
-    if (!TryFinalizeMappedProbabilityRow(fleet_row, fleet_ptr->n_lengths)) {
+    if (fleet_row.size() != fleet_ptr->n_lengths) {
       throw std::runtime_error(
           "AgeToLengthConversionDerived produced an invalid mapped fleet "
           "probability row");
+    }
+
+    // Add the probability floor before normalizing the mapped row.
+    const Type minimum_bin_prob = static_cast<Type>(1e-12);
+    Type row_sum = static_cast<Type>(0.0);
+    for (std::size_t i = 0; i < fleet_row.size(); ++i) {
+      fleet_row[i] += minimum_bin_prob;
+      row_sum += fleet_row[i];
+    }
+
+    for (std::size_t i = 0; i < fleet_row.size(); ++i) {
+      fleet_row[i] /= row_sum;
     }
 
     return fleet_row;

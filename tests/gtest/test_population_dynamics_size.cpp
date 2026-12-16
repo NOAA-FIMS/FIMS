@@ -422,4 +422,32 @@ TEST(GrowthDerivedSizeProvider, MeanWeightAtAgeRequiresPreparedSizeProducts) {
   EXPECT_THROW(provider.MeanWeightAtAge(1, 0), std::out_of_range);
 }
 
+TEST(GrowthDerivedSizeProvider,
+     FailedPreparationRejectsPreviousProductsAndAllowsRecovery) {
+  const auto growth = MakePreparedGrowth(2.5, 0.4);
+  auto grid =
+      fims_popdy::SizeGridBuilder::BuildFromEdges({0.0, 1.0, 2.0, 3.0, 4.0});
+
+  fims_popdy::GrowthDerivedSizeProvider<double> provider(growth);
+  provider.SetPopulationSizeGrid(&grid);
+  provider.SetPopulationDimensions(1, 1);
+  ASSERT_NO_THROW(provider.PrepareSizeProducts());
+
+  const double original_weight = provider.MeanWeightAtAge(0, 0);
+  const double original_probability = provider.ProbSize(0, 0, 0);
+
+  // Change the linked grid without a setter that would invalidate the cache.
+  const double original_edge = grid.edges[1];
+  grid.edges[1] = grid.edges[0];
+
+  EXPECT_THROW(provider.PrepareSizeProducts(), std::runtime_error);
+  EXPECT_THROW(provider.MeanWeightAtAge(0, 0), std::runtime_error);
+  EXPECT_THROW(provider.ProbSize(0, 0, 0), std::runtime_error);
+
+  grid.edges[1] = original_edge;
+  ASSERT_NO_THROW(provider.PrepareSizeProducts());
+  EXPECT_DOUBLE_EQ(provider.MeanWeightAtAge(0, 0), original_weight);
+  EXPECT_DOUBLE_EQ(provider.ProbSize(0, 0, 0), original_probability);
+}
+
 }  // namespace
