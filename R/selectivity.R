@@ -115,6 +115,7 @@ selectivity_forms <- list(
 selectivity_declaration <- list(
   forms = "selectivity_forms",
   owner = "fleet",
+  required = TRUE,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

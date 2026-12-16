@@ -73,6 +73,7 @@ catchability_forms <- list(
 catchability_declaration <- list(
   forms = "catchability_forms",
   owner = "fleet",
+  required = TRUE,
   by_year = TRUE,
   labels = NULL
 )

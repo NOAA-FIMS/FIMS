@@ -478,6 +478,7 @@ growth_modules <- list(
 growth_declaration <- list(
   forms = NULL,
   owner = "population",
+  required = TRUE,
   by_year = FALSE,
   labels = NULL
 )

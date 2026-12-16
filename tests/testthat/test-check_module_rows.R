@@ -12,6 +12,14 @@
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
+# A module type of each fleet, as Retention would be, that is not required.
+optional_declarations <- c(
+  FIMS:::module_declarations(),
+  list(Retention = list(
+    forms = NULL, owner = "fleet", required = FALSE, by_year = TRUE,
+    labels = NULL
+  ))
+)
 
 ## IO correctness ----
 test_that("`check_module_rows()` works with correct inputs", {
@@ -26,6 +34,9 @@ test_that("`check_module_rows()` returns correct outputs for edge cases", {
   expect_no_error(
     FIMS:::check_module_rows(uniform_partition(default_parameters))
   )
+  local_mocked_bindings(module_declarations = function() optional_declarations)
+  #' @description Test that fleets with no rows of a module type that is not required pass the check.
+  expect_no_error(FIMS:::check_module_rows(default_parameters))
 })
 
 ## Error handling ----
@@ -51,5 +62,13 @@ test_that("`check_module_rows()` returns correct error messages", {
       dplyr::filter(default_parameters, module_name != "Maturity")
     ),
     regexp = "has no Maturity rows"
+  )
+  required_declarations <- optional_declarations
+  required_declarations[["Retention"]][["required"]] <- TRUE
+  local_mocked_bindings(module_declarations = function() required_declarations)
+  #' @description Test that the same module type, when required, returns an error that names the fleets with no rows.
+  expect_error(
+    object = FIMS:::check_module_rows(default_parameters),
+    regexp = "Fleets \"fleet1\" and \"survey1\" have no Retention rows"
   )
 })

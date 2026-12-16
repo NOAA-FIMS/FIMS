@@ -156,6 +156,10 @@ can_vary_by_year <- function(label, module_name) {
 #   setup_default_<module_name>(data, module_type). NULL for Population and
 #   Fleet, whose rows are parameters of the population and the fleets, not
 #   modules.
+# - required: TRUE when every fleet, or the population, needs rows of the
+#   module type, as for Selectivity. FALSE when they may have none, so
+#   initialize_fims() does not stop for missing rows. The module type's code
+#   then gives no rows a meaning. TRUE for Population and Fleet.
 # - by_year: FALSE when the model reads every parameter of the module type as
 #   1 value for all years, as for Growth. TRUE otherwise.
 # - labels: 1 row for each label of the module type, or of its forms, that
@@ -258,11 +262,11 @@ module_names_owned_by <- function(owner) {
 
 #' Check the module declarations
 #'
-#' Each declaration needs `forms`, `owner`, `by_year` and `labels`, and each
-#' label's rules need the columns and values described in "Module
-#' declarations" above. A module type with an owner needs a setup function
-#' with the arguments described there. A label has rules in 1 module type
-#' only, because the checks read the rules by label.
+#' Each declaration needs `forms`, `owner`, `required`, `by_year` and
+#' `labels`, and each label's rules need the columns and values described in
+#' "Module declarations" above. A module type with an owner needs a setup
+#' function with the arguments described there. A label has rules in 1 module
+#' type only, because the checks read the rules by label.
 #'
 #' @param declarations A list of declarations named by module type.
 #' @noRd
@@ -307,6 +311,11 @@ check_module_declarations <- function(declarations = module_declarations()) {
           {.arg {arguments}}."
         ))
       }
+    }
+    if (!rlang::is_bool(declaration[["required"]])) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.var required} is not TRUE or FALSE."
+      ))
     }
     if (!rlang::is_bool(declaration[["by_year"]])) {
       problems <- c(problems, cli::format_inline(
@@ -359,19 +368,25 @@ check_module_declarations <- function(declarations = module_declarations()) {
   invisible(TRUE)
 }
 
-#' Check that each fleet, and the population, has rows for its module types
+#' Check that each fleet, and the population, has rows for its required
+#' module types
 #'
 #' The model reads each module of a fleet or of the population by name.
 #' Without this check, a model with a fleet that has no Selectivity rows, or
 #' with no Maturity rows, stops later with an error that names neither the
-#' module type nor the fleet.
+#' module type nor the fleet. A module type that is not required may have
+#' no rows.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
 check_module_rows <- function(parameters) {
   check_rows <- "Check the module types with {.code dplyr::distinct(parameters,
     module_name, fleet)}."
+  declarations <- module_declarations()
   for (module_name in module_names_owned_by("population")) {
+    if (!declarations[[module_name]][["required"]]) {
+      next
+    }
     if (!module_name %in% parameters[["module_name"]]) {
       cli::cli_abort(c(
         "x" = "{.var parameters} has no {module_name} rows.",
@@ -383,6 +398,9 @@ check_module_rows <- function(parameters) {
   }
   fleets <- stats::na.omit(unique(parameters[["fleet"]]))
   for (module_name in module_names_owned_by("fleet")) {
+    if (!declarations[[module_name]][["required"]]) {
+      next
+    }
     rows <- parameters[parameters[["module_name"]] %in% module_name, ]
     missing_fleets <- setdiff(fleets, rows[["fleet"]])
     if (length(missing_fleets) > 0) {

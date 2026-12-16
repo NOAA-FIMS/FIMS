@@ -214,6 +214,7 @@ recruitment_process_means <- list(
 recruitment_declaration <- list(
   forms = "recruitment_forms",
   owner = "population",
+  required = TRUE,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

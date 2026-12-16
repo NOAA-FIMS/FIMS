@@ -112,6 +112,7 @@ initial_numbers_forms <- list(
 initial_numbers_declaration <- list(
   forms = "initial_numbers_forms",
   owner = "population",
+  required = TRUE,
   by_year = FALSE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

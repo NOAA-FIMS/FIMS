@@ -18,6 +18,7 @@
 population_declaration <- list(
   forms = NULL,
   owner = NULL,
+  required = TRUE,
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,

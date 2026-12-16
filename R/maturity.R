@@ -36,6 +36,7 @@ maturity_forms <- list(
 maturity_declaration <- list(
   forms = "maturity_forms",
   owner = "population",
+  required = TRUE,
   by_year = TRUE,
   labels = NULL
 )
