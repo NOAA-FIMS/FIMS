@@ -68,10 +68,10 @@ test_that("observation_components() works with correct inputs", {
     expected = index[["pooled"]],
     tolerance = 1e-12
   )
-  #' @description Test that the sex with the higher natural mortality has the lower expected index after the first year.
-  expect_true(all(index[["female"]][-1] > index[["male"]][-1]))
-  #' @description Test that both sexes have the same expected index in the first year, from the same initial numbers.
-  expect_equal(object = index[["female"]][1], expected = index[["male"]][1])
+  # Equilibrium initial numbers come from each sex's M, so the first year
+  # has fewer males too.
+  #' @description Test that the sex with the higher natural mortality has the lower expected index in every year, the first year included.
+  expect_true(all(index[["female"]] > index[["male"]]))
 
   numbers <- survey1_by_sex("index_numbers_at_age")
   n_ages <- get_n_ages(data_4_model)

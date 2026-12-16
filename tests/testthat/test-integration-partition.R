@@ -107,7 +107,7 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   # configurations below run, which vary M, selectivity and q by age or
   # year, compute q from the index after the year steps, compute M from
   # weight at age, and read ages through a conditional age-at-length key. All
-  # 35 run with RUN_SLOW_TESTS=true.
+  # 36 run with RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
     configurations <- configurations[c(

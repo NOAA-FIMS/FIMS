@@ -20,7 +20,12 @@
 # stops is a known gap, and its test is skipped with the reason.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-default_parameters <- setup_default_parameters(data = data_4_model)
+# The seeded errors here include log_init_naa rows, so the initial numbers
+# are Free.
+default_parameters <- setup_default_parameters(
+  data = data_4_model,
+  initial_numbers = "Free"
+)
 default_input <- initialize_fims(default_parameters, data = data_4_model)
 ages <- get_ages(data_4_model)
 original_selectivity_forms <- FIMS:::selectivity_forms

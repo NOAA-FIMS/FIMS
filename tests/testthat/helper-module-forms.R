@@ -3,7 +3,9 @@
 # core_configurations() (helper-core-configurations.R). They loop over the
 # tables of forms that the module declarations name (declared_forms()), so a
 # new form, or a new module type with a table of forms, is checked with no
-# edit to them.
+# edit to them. with_form() has a branch for Recruitment and 1 for
+# InitialNumbers, because the InitialNumbers form sets the years of the
+# recruitment deviations.
 
 #' The parameter tibble with 1 form for every module of 1 module type
 #'
@@ -16,6 +18,10 @@
 #' rows in `parameters` for those fleets. Each row of the form takes the
 #' estimation type the form gives it, so the parameters of a module type that
 #' its setup function makes constant, such as Maturity, are on the tape.
+#' The InitialNumbers form sets the years of the recruitment deviations. So
+#' a new Recruitment form keeps the log_devs years of the tibble's
+#' InitialNumbers form, and a new InitialNumbers form rewrites the log_devs
+#' for itself.
 #'
 #' @param parameters A parameter tibble.
 #' @param data A FIMSFrame.
@@ -37,8 +43,25 @@ with_form <- function(parameters, data, module_name, module_type) {
     rows <- fleets |>
       purrr::map(\(fleet) setup(data, fleet, module_type)) |>
       dplyr::bind_rows()
+  } else if (module_name == "Recruitment") {
+    rows <- setup(
+      data, module_type,
+      initial_numbers = initial_numbers_form(parameters)
+    )
   } else {
     rows <- setup(data, module_type)
+  }
+  if (module_name == "InitialNumbers") {
+    is_log_devs <- parameters[["label"]] %in% "log_devs"
+    is_module <- is_module | is_log_devs
+    rows <- dplyr::bind_rows(
+      rows,
+      setup_default_Recruitment(
+        data, unique(parameters[["module_type"]][is_log_devs]),
+        initial_numbers = module_type
+      ) |>
+        dplyr::filter(label == "log_devs")
+    )
   }
   form_estimation_types <- FIMS:::form_rows(
     FIMS:::declared_forms()[[module_name]], module_type, data
@@ -56,4 +79,14 @@ with_form <- function(parameters, data, module_name, module_type) {
   parameters |>
     dplyr::filter(!is_module) |>
     dplyr::bind_rows(rows)
+}
+
+#' The InitialNumbers form of a parameter tibble
+#'
+#' @param parameters A parameter tibble.
+#' @return The form, such as "Equilibrium".
+initial_numbers_form <- function(parameters) {
+  unique(parameters[["module_type"]][
+    parameters[["module_name"]] %in% "InitialNumbers"
+  ])
 }

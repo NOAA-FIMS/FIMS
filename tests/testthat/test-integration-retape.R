@@ -27,6 +27,11 @@ data_von_bertalanffy <- data_big |>
   dplyr::filter(type != "weight_at_age") |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
+# log_r and a process on log_init_naa need Free initial numbers.
+free_parameters <- setup_default_parameters(
+  data = data_4_model,
+  initial_numbers = "Free"
+)
 # Reference ages are data, because length at age switches form at the young
 # reference age. Every other growth parameter is estimated.
 von_bertalanffy_parameters <- setup_default_parameters(
@@ -129,11 +134,11 @@ test_that("the default model's tape is valid away from the starting values", {
   # multiplied by weight at age and the key.
   retape <- retape_difference(default_parameters, data_4_model)
 
-  #' @description Test that the default model's tape equals a new tape at a perturbed point, with initial numbers, recruitment, fishing mortality, catchability and selectivity estimated.
+  #' @description Test that the default model's tape equals a new tape at a perturbed point, with R0, the recruitment deviations (which also set the initial numbers), fishing mortality, catchability and selectivity estimated.
   expect_retape_matches(
     retape,
     nonzero_gradient = c(
-      "InitialNumbers.log_init_naa", "Recruitment.log_rzero",
+      "Recruitment.log_devs", "Recruitment.log_rzero",
       "Fleet.fleet1.log_Fmort", "Catchability.survey1.log_q",
       "Selectivity.fleet1.inflection_point", "Selectivity.survey1.slope"
     ),
@@ -208,14 +213,14 @@ test_that("each stock-recruit type's tape is valid away from the start", {
 test_that("each recruitment process's tape is valid away from the start", {
   # Deviations start at 0. A process that varies around the stock-recruit
   # curve, such as log_r, starts at log R0, near the curve.
-  log_rzero <- default_parameters |>
+  log_rzero <- free_parameters |>
     dplyr::filter(label == "log_rzero") |>
     dplyr::pull(value)
-  is_process <- default_parameters[["label"]] == "log_devs"
+  is_process <- free_parameters[["label"]] == "log_devs"
   for (process in names(FIMS:::recruitment_process_functions)) {
     is_deviation <- FIMS:::recruitment_process_means[[process]] == "zero"
     starting_value <- if (is_deviation) 0 else log_rzero
-    retape <- default_parameters |>
+    retape <- free_parameters |>
       dplyr::mutate(
         value = dplyr::if_else(is_process, starting_value, value),
         label = dplyr::if_else(is_process, process, label)
@@ -268,7 +273,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
       process_case[["formula"]]
     )[["random"]]
     groupings <- c(groupings, random_term[["grouping"]])
-    parameters <- default_parameters |>
+    parameters <- free_parameters |>
       add_process(
         process_case[["formula"]],
         module_name = process_case[["module_name"]],
@@ -365,9 +370,7 @@ test_that("each growth option's tape is valid away from the start", {
     ewaa = list(
       parameters = default_parameters,
       data = data_4_model,
-      nonzero_gradient = c(
-        "InitialNumbers.log_init_naa", "Fleet.fleet1.log_Fmort"
-      )
+      nonzero_gradient = c("Recruitment.log_devs", "Fleet.fleet1.log_Fmort")
     ),
     von_bertalanffy_schnute = list(
       parameters = von_bertalanffy_parameters,

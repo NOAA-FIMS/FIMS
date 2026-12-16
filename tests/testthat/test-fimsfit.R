@@ -690,11 +690,14 @@ test_that("`fit_fims()` gives a process the same objective with values shared in
   hand_shared_input[["map"]][["Fleet.fleet1.log_Fmort"]] <- factor(
     c(1, 1, 2:9)
   )
+  # The block of each model year. Rows of other years, such as recruitment
+  # deviations before the first year, get NA.
+  block <- c(1L, 1L, 2:9)
   grouped_input <- process_parameters |>
     dplyr::mutate(
       map_group = dplyr::if_else(
         label == "log_Fmort" & fleet %in% "fleet1",
-        c(1L, 1L, 2:9)[timing],
+        block[match(timing, seq_along(block))],
         NA_integer_
       )
     ) |>
@@ -957,10 +960,10 @@ test_that("`fit_fims()` returns correct outputs for edge cases", {
     fit_fims()
   random_effects <- get_estimates(random_effects_only_fit) |>
     dplyr::filter(estimation_type == "random_effects")
-  #' @description Test that `fit_fims()` with every fixed effect constant counts 0 fixed effects and 9 random effects, the recruitment deviations in years 2 to 10.
+  #' @description Test that `fit_fims()` with every fixed effect constant counts 0 fixed effects and 20 random effects, the recruitment deviations from 10 years before the first year to year 10.
   expect_equal(
     object = get_number_of_parameters(random_effects_only_fit),
-    expected = c(fixed_effects = 0, random_effects = 9)
+    expected = c(fixed_effects = 0, random_effects = 20)
   )
   #' @description Test that `fit_fims()` with every fixed effect constant evaluates the model without an outer optimizer.
   expect_equal(

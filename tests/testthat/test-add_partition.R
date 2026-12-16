@@ -10,7 +10,12 @@
 # add_partition ----
 ## Setup ----
 data_4_model <- FIMSFrame(data_big)
-default_parameters <- setup_default_parameters(data = data_4_model)
+# The processes and splits by category here are on log_init_naa, so the
+# initial numbers are Free.
+default_parameters <- setup_default_parameters(
+  data = data_4_model,
+  initial_numbers = "Free"
+)
 n_years <- get_n_years(data_4_model)
 n_ages <- get_n_ages(data_4_model)
 # The Tanner crab categories of TCSAM02, in the order of the Discussion.

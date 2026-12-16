@@ -60,9 +60,10 @@ split_population_rows <- function(parameters, label, axis, change,
 #' A 2-level model that is the 1-level model split evenly
 #'
 #' Each level gets half the recruits and half the initial numbers, the same
-#' biology and fleets, and the 1-level model's proportion female. The initial
-#' numbers share 1 estimate per age across levels, so the model has the same
-#' parameters as the model with no axes.
+#' biology and fleets, and the 1-level model's proportion female. Free
+#' initial numbers share 1 estimate per age across levels, so the model has
+#' the same parameters as the model with no axes. Equilibrium initial numbers
+#' are split with the recruits, by the unfished numbers of each level.
 #'
 #' @param parameters The parameter tibble with no partition.
 #' @param axis,levels The axis and its 2 levels.

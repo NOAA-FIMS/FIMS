@@ -528,7 +528,12 @@ om_input <- returned_om[["om_input"]]
 om_output <- returned_om[["om_output"]]
 em_input <- returned_om[["em_input"]]
 
-parameters_big <- FIMS::setup_default_parameters(data = data_frame) |>
+# The initial numbers at age are set from the operating model below, so they
+# are Free.
+parameters_big <- FIMS::setup_default_parameters(
+  data = data_frame,
+  initial_numbers = "Free"
+) |>
   dplyr::rows_update(
     tibble::tibble(
       fleet = "fleet1",

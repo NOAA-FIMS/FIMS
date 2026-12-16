@@ -139,10 +139,10 @@ test_that("`get_estimates()` reports the log density of each value", {
   estimates <- get_estimates(fit)
 
   log_devs <- dplyr::filter(estimates, label == "log_devs")
-  #' @description Test that `get_estimates()` gives the recruitment deviations 1 row per deviation, in years 2 to 30.
+  #' @description Test that `get_estimates()` gives the recruitment deviations 1 row per deviation, in years -9 to 30.
   expect_equal(
     object = log_devs[["year"]],
-    expected = 2:30
+    expected = -9:30
   )
   #' @description Test that the `likelihood` of each recruitment deviation is the Normal(0, sd) log density of its own value.
   expect_equal(

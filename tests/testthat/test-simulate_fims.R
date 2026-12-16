@@ -123,12 +123,14 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
     dplyr::filter(module_name == "Recruitment", label == "log_sd") |>
     dplyr::pull(value) |>
     exp()
+  # 40 deviations: the 29 years after the first, the first year and the 10
+  # cohorts before it in the first-year numbers at age (Equilibrium).
   #' @description Test that `simulate_fims()` keeps the recruitment deviations at their values in the fit, 0, by default.
   expect_equal(
     object = as.vector(
       simulations[[1]][["parameters"]][["Recruitment.log_devs"]]
     ),
-    expected = rep(0, 29)
+    expected = rep(0, 40)
   )
   redrawn <- withr::with_seed(
     2,
@@ -137,7 +139,7 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
   redrawn_deviations <- unlist(lapply(redrawn, function(simulation) {
     simulation[["parameters"]][["Recruitment.log_devs"]]
   }))
-  #' @description Test that redrawn recruitment deviations have a mean within 0.1 of 0 over 50 times 29 draws.
+  #' @description Test that redrawn recruitment deviations have a mean within 0.1 of 0 over 50 times 40 draws.
   expect_lt(
     object = abs(mean(redrawn_deviations)),
     expected = 0.1
@@ -345,8 +347,10 @@ test_that("`redraw_random_effects()` redraws a random walk by age across constan
 ## Error handling ----
 test_that("`simulate_fims()` returns correct error messages", {
   # A log_r process varies around the stock-recruit curve, which depends on
-  # the recruitment it drives, so it cannot be drawn first.
-  log_r_fit <- default_parameters |>
+  # the recruitment it drives, so it cannot be drawn first. log_r reads no
+  # deviations before the 2nd year, so the initial numbers are Free.
+  log_r_fit <- data_missing |>
+    setup_default_parameters(initial_numbers = "Free") |>
     dplyr::mutate(
       label = dplyr::if_else(label == "log_devs", "log_r", label),
       value = dplyr::if_else(label == "log_r", log(1e6), value)

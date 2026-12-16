@@ -34,9 +34,18 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
       )
     )
   )
-  #' @description Test that the log deviations run from the second year to the last.
+  # data_big has 12 ages, so the Equilibrium deviations start 10 years
+  # before the first year, 1 for each cohort except the plus group.
+  #' @description Test that the log deviations of Equilibrium initial numbers, the default, run from 10 years before the first year to the last.
   expect_equal(
     object = dplyr::filter(result, label == "log_devs")[["timing"]],
+    expected = (get_start_year(data) - 10):get_end_year(data)
+  )
+  #' @description Test that the log deviations of Free initial numbers run from the 2nd year to the last.
+  expect_equal(
+    object = setup_default_Recruitment(data, initial_numbers = "Free") |>
+      dplyr::filter(label == "log_devs") |>
+      dplyr::pull(timing),
     expected = (get_start_year(data) + 1):get_end_year(data)
   )
   #' @description Test that the rows have every column of the parameter tibble, in its order.
@@ -121,6 +130,11 @@ test_that("`setup_default_Recruitment()` returns correct error messages", {
   #' @description Test that setup_default_Recruitment() stops for a form that is not a stock-recruit form.
   expect_error(
     object = setup_default_Recruitment(data, module_type = "Logistic"),
+    regexp = "must be one of"
+  )
+  #' @description Test that setup_default_Recruitment() stops for initial numbers that are not an InitialNumbers form.
+  expect_error(
+    object = setup_default_Recruitment(data, initial_numbers = "Unfished"),
     regexp = "must be one of"
   )
 

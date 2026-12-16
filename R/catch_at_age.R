@@ -155,9 +155,14 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   weight_at_age <- biology[["weight_at_age"]]
 
   recruitment_parameters <- module_parameters[["Recruitment"]]
-  # The process ("log_devs" or "log_r") names the parameter that holds 1
-  # value per year from year 2 (n_years - 1 values).
+  # The process ("log_devs" or "log_r") holds 1 value per year from year 2
+  # (n_years - 1 values). Equilibrium initial numbers add 1 log_devs value
+  # ahead of those for each cohort in the first-year numbers at age
+  # (check_parameter_years()).
   recruitment_process <- module_types[["recruitment_process"]]
+  process_values <- recruitment_parameters[[recruitment_process]]
+  n_initial_devs <- length(process_values) - (n_years - 1)
+  initial_devs <- process_values[seq_len(n_initial_devs)]
   rzero <- exp(recruitment_parameters[["log_rzero"]])
   # Every other Recruitment parameter belongs to the stock-recruit function.
   # An unused log_r (when log_devs is the process) is left out too.
@@ -184,14 +189,19 @@ population_dynamics <- function(module_parameters, model_data, population_data,
 
   for (year in seq_len(n_years + 1)) {
     if (year == 1) {
-      # First year: numbers at age from the InitialNumbers form. Unfished
-      # numbers are the equilibrium age structure from R0 and first-year M.
-      numbers_at_age[1, ] <- initial_numbers_at_age(
-        module_types[["initial_numbers"]],
-        module_parameters[["InitialNumbers"]], model_data[["ages"]]
-      )
+      # First year: unfished numbers are the equilibrium age structure from
+      # R0 and first-year M. Numbers at age come from the InitialNumbers form.
       unfished_numbers_at_age[1, ] <- rzero *
         numbers_per_recruit(mortality_M[1, ])
+      numbers_at_age[1, ] <- initial_numbers_at_age(
+        module_types[["initial_numbers"]],
+        module_parameters[["InitialNumbers"]],
+        list(
+          age = model_data[["ages"]],
+          unfished_numbers_at_age = unfished_numbers_at_age[1, ],
+          cohort_log_devs = cohort_log_devs(initial_devs, n_ages)
+        )
+      )
     } else {
       # Recruits (youngest age) from last year's spawning biomass.
       recruitment_from_curve <- call_module(
@@ -204,7 +214,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         numbers_at_age[year, 1] <- exp(call_module(
           recruitment_process_functions, recruitment_process,
           log_expected_recruitment = log_expected_recruitment[year - 1],
-          process_value = recruitment_parameters[[recruitment_process]][year - 1]
+          process_value = process_values[n_initial_devs + year - 1]
         ))
       } else {
         # The year after the last model year has no deviation.

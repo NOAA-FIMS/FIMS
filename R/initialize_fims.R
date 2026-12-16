@@ -57,6 +57,7 @@ initialize_fims <- function(parameters, data) {
   check_prior_rows(parameters)
   check_fleet_log_q_rows(parameters)
   check_population_module_rows(parameters)
+  check_initial_numbers_rows(parameters, get_ages(data))
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -86,7 +87,7 @@ initialize_fims <- function(parameters, data) {
     check_catch_and_index_rows_by_year(data)
   }
   check_parameters_not_by_year(parameters)
-  check_parameter_years(parameters, years, axes)
+  check_parameter_years(parameters, years, get_ages(data), axes)
   # With axes, check_parameter_axes() checked the ages of each category's
   # rows when it read the partition.
   if (length(axes) == 0) {
@@ -676,20 +677,45 @@ check_parameters_not_by_year <- function(parameters) {
 #'
 #' The model reads a parameter's values by year in order, so a missing year
 #' would move every later value to the year before. A parameter with 1 row
-#' has the same value in every year. Recruitment deviations
-#' (log_devs or log_r) start in the 2nd model year, because recruitment in
-#' the first year comes from the initial numbers at age. They need their years
-#' even when no other parameter is given by year. The rows of their process
-#' or prior, such as a log_sd by year, start in the 2nd model year too, so
-#' each is read with the deviation of its own year.
+#' has the same value in every year.
+#'
+#' Recruitment deviations (log_devs or log_r) start in the 2nd model year
+#' with Free initial numbers, whose values include the first year's recruits.
+#' With Equilibrium initial numbers, log_devs also cover the cohorts in the
+#' first-year numbers at age except the plus group, from up to n_ages - 2
+#' years before the first year.
+#'
+#' The deviations need their years even when no other parameter is given by
+#' year. The rows of their process or prior, such as a log_sd by year, have
+#' the same years, so each is read with the deviation of its own year.
 #'
 #' @inheritParams initialize_fims
 #' @param years The model years.
+#' @param ages The model ages.
 #' @param axes The axes of the partition. Each set of levels needs its own
 #'   years.
 #' @noRd
-check_parameter_years <- function(parameters, years, axes = character(0)) {
+check_parameter_years <- function(parameters, years, ages,
+                                  axes = character(0)) {
   parameters <- add_process_columns(parameters)
+  cohort_form <- Filter(
+    initial_numbers_reads_cohort_devs,
+    module_type(parameters, "InitialNumbers")
+  )
+  reads_cohort_devs <- length(cohort_form) > 0
+  deviation_years <- years[-1]
+  if (reads_cohort_devs) {
+    log_devs_years <- parameters[["timing"]][
+      parameters[["module_name"]] %in% "Recruitment" &
+        parameters[["label"]] %in% "log_devs" &
+        is.na(parameters[["target_label"]])
+    ]
+    first_deviation_year <- max(
+      min(c(log_devs_years, years[1]), na.rm = TRUE),
+      years[1] - (length(ages) - 2)
+    )
+    deviation_years <- first_deviation_year:years[length(years)]
+  }
   parameters[["name"]] <- dplyr::if_else(
     is.na(parameters[["fleet"]]),
     paste(parameters[["module_name"]], flat_label(parameters), sep = "."),
@@ -725,20 +751,36 @@ check_parameter_years <- function(parameters, years, axes = character(0)) {
       (all(is.na(rows[["timing"]])) || nrow(rows) == 1))) {
       next
     }
-    expected_years <- if (is_deviation) years[-1] else years
+    expected_years <- if (is_deviation) deviation_years else years
     given_years <- sort(unique(stats::na.omit(rows[["timing"]])))
     if (anyNA(rows[["timing"]]) ||
       !identical(as.numeric(given_years), as.numeric(expected_years))) {
       no_timing <- if (anyNA(rows[["timing"]])) ", some with no timing" else ""
-      first_year <- if (is_deviation) "the 2nd model year" else "model year"
+      first_year <- if (!is_deviation) {
+        "model year"
+      } else if (!reads_cohort_devs) {
+        "the 2nd model year"
+      } else {
+        "year"
+      }
+      why <- if (!is_deviation) {
+        ""
+      } else if (!reads_cohort_devs) {
+        " Recruitment in the first year comes from the initial numbers at
+        age."
+      } else {
+        cli::format_inline(" With {cohort_form[1]} initial numbers, log_devs
+        start in the first model year or up to {.val {length(ages) - 2}}
+        years before it, 1 for each cohort in the first-year numbers at age
+        except the plus group.")
+      }
       cli::cli_abort(c(
         "x" = "{.val {name}} has {.val {nrow(rows)}} row{?s} for the
         year{?s} {.val {given_years}}{no_timing}.",
         "i" = "It needs rows for each year from {first_year}
         {.val {expected_years[1]}} to
         {.val {expected_years[length(expected_years)]}}, with the year in
-        {.var timing}.{if (is_deviation) ' Recruitment in the first year
-        comes from the initial numbers at age.' else ''}",
+        {.var timing}.{why}",
         "i" = "Count the rows by year with {.code dplyr::filter(parameters,
         module_name == \"{rows[['module_name']][1]}\",
         label == \"{rows[['label']][1]}\") |> dplyr::count(fleet,

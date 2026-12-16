@@ -4,15 +4,15 @@
 \alias{setup_default_InitialNumbers}
 \title{Set up default initial numbers at age}
 \usage{
-setup_default_InitialNumbers(data, module_type = "Free")
+setup_default_InitialNumbers(data, module_type = "Equilibrium")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
 \item{module_type}{A string specifying the form of the initial numbers.
-Allowable forms include Free and
-the default is Free.}
+Allowable forms include Equilibrium, Free and
+the default is Equilibrium.}
 }
 \value{
 A tibble containing the default initial numbers parameters. See
@@ -21,8 +21,21 @@ A tibble containing the default initial numbers parameters. See
 \description{
 This function sets up default parameters for the initial numbers module
 of the population: the numbers at age in the first model year, including
-that year's recruits. The form is:
+that year's recruits. The forms are:
 \itemize{
+\item \code{"Equilibrium"}, the default: the unfished numbers at age
+\eqn{N^U_a}, from unfished recruitment \eqn{R_0} and natural mortality
+in the first year, scaled by an offset and by the recruitment deviation
+\eqn{\epsilon} of each cohort:
+\deqn{N_a = N^U_a \exp\left(\delta + \epsilon_{y_1 - (a - a_1)}\right),}
+where \eqn{\delta} is \code{log_init_rzero_offset}, \eqn{a_1} is the
+youngest age and \eqn{y_1} is the first year. The deviations are the
+\code{log_devs} rows of \code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}, so they share its
+process and \code{log_sd}. Ages whose cohort has no \code{log_devs} row, and the
+plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
+deviation, remove their \code{log_devs} rows, starting with the earliest
+\code{timing}. \eqn{\delta} starts constant at 0. The population starts
+unfished, with no fishing before the first year.
 \item \code{"Free"}: \code{log_init_naa} has 1 estimated value per age. The values are
 the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 (\code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}) and natural mortality \eqn{M} in the
@@ -46,9 +59,9 @@ Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
 
-The default initial numbers at age, from
-\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}, are the unfished numbers at age of the
-default unfished recruitment and first-year natural mortality.
+By default, numbers at age in the first year are the unfished numbers at
+age, scaled by the recruitment deviations of the cohorts in them (the
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
 }
 \examples{
 \dontrun{

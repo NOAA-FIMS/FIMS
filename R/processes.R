@@ -1074,10 +1074,16 @@ check_new_target <- function(rows, target) {
   }
 }
 
-#' Every year from the first to the last `timing` in the tibble
+#' Every model year, from the first to the last `timing` in the tibble
+#'
+#' The Recruitment rows are left out, because the recruitment deviations of
+#' Equilibrium initial numbers start before the first model year. The other
+#' rows by year, such as log_Fmort, cover the model years.
 #' @noRd
 all_years <- function(parameters) {
-  timing <- stats::na.omit(parameters[["timing"]])
+  timing <- stats::na.omit(parameters[["timing"]][
+    !parameters[["module_name"]] %in% "Recruitment"
+  ])
   seq(min(timing), max(timing))
 }
 

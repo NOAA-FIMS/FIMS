@@ -160,10 +160,11 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # with no inputs. Every module type that declares a table of forms is
 # checked, so a new one needs no entry here. Its forms take the inputs they
 # name, from `form_inputs`.
-# 5 years of an index: the expected index without q is taped, as it depends
-# on parameters. Weight at age is data_big's in year 1, and the reference age
-# of WeightBased natural mortality is the oldest age. Spawning biomass and
-# phi_0 of a stock-recruit form depend on parameters, so they are taped.
+# Inputs that depend on parameters are taped: the expected index without q
+# (5 years), spawning biomass and phi_0 of a stock-recruit form, and the
+# unfished numbers at age (R0 of 1e6, M of 0.2) and cohort deviations of
+# Equilibrium initial numbers. Weight at age is data_big's in year 1, and the
+# WeightBased reference age is the oldest age.
 form_inputs <- list(
   age = ages,
   index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2),
@@ -173,9 +174,14 @@ form_inputs <- list(
     dplyr::filter(type == "weight_at_age", timing == 1) |>
     dplyr::arrange(age) |>
     dplyr::pull(observed),
-  reference_age = max(ages)
+  reference_age = max(ages),
+  unfished_numbers_at_age = 1e6 * exp(-0.2 * (seq_along(ages) - 1)),
+  cohort_log_devs = c(0.3, -0.2, 0.1, rep(0, length(ages) - 3))
 )
-taped_form_inputs <- c("index_without_q", "spawning_biomass", "phi_0")
+taped_form_inputs <- c(
+  "index_without_q", "spawning_biomass", "phi_0", "unfished_numbers_at_age",
+  "cohort_log_devs"
+)
 declared_forms <- FIMS:::declared_forms()
 form_tables <- Map(function(forms, module_name) {
   input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))

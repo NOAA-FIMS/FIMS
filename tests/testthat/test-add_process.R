@@ -61,6 +61,24 @@ test_that("`add_process()` writes 1 row per year with a map_group for time block
   )
 })
 
+test_that("`add_process()` by year covers the model years when recruitment deviations start earlier", {
+  # The default Equilibrium initial numbers have log_devs from 10 years
+  # before the first year. A process by year on another parameter still
+  # covers the model years only.
+  log_q_rows <- setup_default_parameters(FIMSFrame(data_big)) |>
+    add_process(
+      log_q ~ cut(year, c(-Inf, 15, Inf)),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::filter(fleet == "survey1", label == "log_q")
+  #' @description Test that `add_process()` by year on the default parameters writes log_q rows for the model years 1 to 30, not from the first recruitment deviation in year -9.
+  expect_equal(
+    object = log_q_rows[["timing"]],
+    expected = 1:30
+  )
+})
+
 test_that("`add_process()` starts each time block from the mean of its rows", {
   log_fmort_rows <- small_parameters |>
     dplyr::mutate(

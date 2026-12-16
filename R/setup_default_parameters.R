@@ -28,12 +28,19 @@
 #' data default to `"EWAA"`. Models without empirical weight-at-age data but with
 #' length-composition data default to `"VonBertalanffySchnute"`.
 #'
-#' The default initial numbers at age, from
-#' [setup_default_InitialNumbers()], are the unfished numbers at age of the
-#' default unfished recruitment and first-year natural mortality.
+#' By default, numbers at age in the first year are the unfished numbers at
+#' age, scaled by the recruitment deviations of the cohorts in them (the
+#' `"Equilibrium"` form of [setup_default_InitialNumbers()]).
 #'
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data.
+#' @param initial_numbers A string specifying the form of the initial numbers
+#'   at age. Allowable forms include
+#'   `r toString(names(initial_numbers_forms))` and the default is
+#'   `r formals(setup_default_parameters)[["initial_numbers"]]`.
+#'   `"Equilibrium"` writes `log_devs` from `n_ages - 2` years before the
+#'   first model year, and `"Free"` from the 2nd model year (see
+#'   [setup_default_InitialNumbers()]).
 #' @return
 #' A `tibble` containing default parameter values and metadata for your model.
 #' Key columns are listed below:
@@ -99,8 +106,11 @@
 #'     )
 #'   )
 #' }
-setup_default_parameters <- function(data) {
+setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
   is.FIMSFrame(data)
+  initial_numbers <- rlang::arg_match(
+    initial_numbers, names(initial_numbers_forms)
+  )
 
   fleets <- get_fleets(data)
 
@@ -135,7 +145,10 @@ setup_default_parameters <- function(data) {
     dplyr::bind_rows()
 
   # Create recruitment parameters
-  recruitment_defaults <- setup_default_Recruitment(data = data)
+  recruitment_defaults <- setup_default_Recruitment(
+    data = data,
+    initial_numbers = initial_numbers
+  )
 
   # Create maturity parameters
   maturity_defaults <- setup_default_Maturity(data = data)
@@ -151,9 +164,12 @@ setup_default_parameters <- function(data) {
   # Create natural mortality parameters
   natural_mortality_defaults <- setup_default_NaturalMortality(data = data)
 
-  # Create initial numbers at age, the unfished numbers at age of the
-  # default R0 and first-year M
-  initial_numbers_defaults <- setup_default_InitialNumbers(data = data)
+  # Create initial numbers at age, of the form that set the log_devs years
+  # above
+  initial_numbers_defaults <- setup_default_InitialNumbers(
+    data = data,
+    module_type = initial_numbers
+  )
 
   # Create population parameters
   population_defaults <- setup_default_Population(data = data)
@@ -808,7 +824,20 @@ setup_default_NaturalMortality <- function(
 #' @description
 #' This function sets up default parameters for the initial numbers module
 #' of the population: the numbers at age in the first model year, including
-#' that year's recruits. The form is:
+#' that year's recruits. The forms are:
+#' * `"Equilibrium"`, the default: the unfished numbers at age
+#'   \eqn{N^U_a}, from unfished recruitment \eqn{R_0} and natural mortality
+#'   in the first year, scaled by an offset and by the recruitment deviation
+#'   \eqn{\epsilon} of each cohort:
+#'   \deqn{N_a = N^U_a \exp\left(\delta + \epsilon_{y_1 - (a - a_1)}\right),}
+#'   where \eqn{\delta} is `log_init_rzero_offset`, \eqn{a_1} is the
+#'   youngest age and \eqn{y_1} is the first year. The deviations are the
+#'   `log_devs` rows of [setup_default_Recruitment()], so they share its
+#'   process and `log_sd`. Ages whose cohort has no `log_devs` row, and the
+#'   plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
+#'   deviation, remove their `log_devs` rows, starting with the earliest
+#'   `timing`. \eqn{\delta} starts constant at 0. The population starts
+#'   unfished, with no fishing before the first year.
 #' * `"Free"`: `log_init_naa` has 1 estimated value per age. The values are
 #'   the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 #'   ([setup_default_Recruitment()]) and natural mortality \eqn{M} in the
@@ -837,7 +866,7 @@ setup_default_NaturalMortality <- function(
 #' }
 setup_default_InitialNumbers <- function(
   data,
-  module_type = "Free"
+  module_type = "Equilibrium"
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -1009,7 +1038,7 @@ setup_default_DlnormDistribution <- function(
 #' R0.
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
-#' form, 1 for each year after the first, as random effects.
+#' form, as random effects. Their years follow `initial_numbers`.
 #'
 #' @param module_type A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is
@@ -1037,7 +1066,8 @@ setup_default_DlnormDistribution <- function(
 setup_default_Recruitment <- function(
   data,
   module_type = "BevertonHolt",
-  distribution = c("Dnorm", NA_character_)
+  distribution = c("Dnorm", NA_character_),
+  initial_numbers = "Equilibrium"
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -1045,17 +1075,27 @@ setup_default_Recruitment <- function(
   # R/recruitment.R.
   module_type <- rlang::arg_match(module_type, names(recruitment_forms))
   distribution <- rlang::arg_match(distribution)
+  initial_numbers <- rlang::arg_match(
+    initial_numbers, names(initial_numbers_forms)
+  )
 
   stock_recruit_default <- form_rows(recruitment_forms, module_type, data)
-  # 1 log deviation for each year after the first. The first year's numbers
-  # at age, including its recruits, come from the InitialNumbers form.
+  # Free initial numbers include the first year's recruits, so log_devs start
+  # in the 2nd year. Equilibrium initial numbers also read the log_devs of
+  # the cohorts in the first-year numbers at age, except the plus group.
+  first_dev_year <- if (initial_numbers_reads_cohort_devs(initial_numbers)) {
+    get_start_year(data) - max(get_n_ages(data) - 2, 0)
+  } else {
+    get_start_year(data) + 1
+  }
+  dev_years <- first_dev_year:get_end_year(data)
   log_devs <- setup_default_parameters_template(
-    n_parameters = get_n_years(data) - 1
+    n_parameters = length(dev_years)
   ) |>
     dplyr::mutate(
       label = "log_devs",
       value = 0.0,
-      timing = (get_start_year(data) + 1):get_end_year(data),
+      timing = dev_years,
       estimation_type = "random_effects",
       distribution_type = "process",
       distribution = .env$distribution

@@ -324,12 +324,6 @@ schedule_biology <- function(module_parameters, model_data) {
     )
   })
   labels <- category_labels(schedule[["categories"]])
-  initial_numbers <- lapply(seq_len(n_categories), function(category) {
-    initial_numbers_at_age(
-      module_types[["initial_numbers"]],
-      initial[["values"]][[initial[["set"]][category]]], ages
-    )
-  })
   # 1 value or 1 per age (check_rows_by_age()).
   proportion_female <- lapply(categories, function(by_category) {
     rep(by_category[["proportion_female"]], length.out = length(ages))
@@ -351,10 +345,6 @@ schedule_biology <- function(module_parameters, model_data) {
     fleets = fleets,
     growth = growth,
     transitions = transitions,
-    numbers = category_age_matrix(
-      initial_numbers, labels, ages, "log_init_naa",
-      'dplyr::filter(parameters, label == "log_init_naa")'
-    ),
     proportion_female = category_age_matrix(
       proportion_female, labels, ages, "proportion_female",
       'dplyr::filter(parameters, label == "proportion_female")'
@@ -407,6 +397,27 @@ schedule_biology <- function(module_parameters, model_data) {
       'dplyr::filter(parameters, module_name == "NaturalMortality")'
     )
   }
+  # Numbers at age in the first year, from the InitialNumbers form with the
+  # category's set of values. Equilibrium reads the category's unfished
+  # numbers and the deviations of the cohorts, which every category shares.
+  cohort_devs <- cohort_log_devs(
+    biology[["recruitment"]][["initial_devs"]], length(ages)
+  )
+  initial_numbers <- lapply(seq_len(n_categories), function(category) {
+    initial_numbers_at_age(
+      module_types[["initial_numbers"]],
+      initial[["values"]][[initial[["set"]][category]]],
+      list(
+        age = ages,
+        unfished_numbers_at_age = biology[["unfished_numbers"]][category, ],
+        cohort_log_devs = cohort_devs
+      )
+    )
+  })
+  biology[["numbers"]] <- category_age_matrix(
+    initial_numbers, labels, ages, "initial_numbers",
+    'dplyr::filter(parameters, module_name == "InitialNumbers")'
+  )
   biology
 }
 
@@ -610,6 +621,11 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
   recruitment_parameters <- module_parameters[["Recruitment"]]
   recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
+  # Equilibrium initial numbers read the log_devs up to the first year, 1 per
+  # cohort in the first-year numbers at age (check_parameter_years()).
+  # Recruitment reads those of the later years, 1 per year from year 2.
+  process_values <- recruitment_parameters[[recruitment_process]]
+  n_initial_devs <- length(process_values) - (biology[["n_years"]] - 1)
   spawning_fraction <- schedule[["spawning_fraction"]][1]
   # Spawning output of 1 fish at age, at the first year's spawning fraction.
   spawning_at_age <- function(by_category) {
@@ -654,7 +670,10 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
       names(recruitment_parameters),
       c(names(recruitment_process_functions), "log_sd")
     )],
-    process_values = recruitment_parameters[[recruitment_process]],
+    process_values = process_values[
+      n_initial_devs + seq_len(biology[["n_years"]] - 1)
+    ],
+    initial_devs = process_values[seq_len(n_initial_devs)],
     phi_0 = Reduce(`+`, per_category)
   )
 }

@@ -41,7 +41,8 @@ check_population_module_rows <- function(parameters) {
   moved_labels <- tibble::tribble(
     ~label, ~module_name, ~setup_call,
     "log_M", "NaturalMortality", "setup_default_NaturalMortality(data)",
-    "log_init_naa", "InitialNumbers", "setup_default_InitialNumbers(data)"
+    "log_init_naa", "InitialNumbers",
+    "setup_default_InitialNumbers(data, \"Free\")"
   )
   is_population <- parameters[["module_name"]] %in% "Population"
   for (i in seq_len(nrow(moved_labels))) {

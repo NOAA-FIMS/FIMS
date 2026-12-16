@@ -15,8 +15,22 @@ n_ages <- get_n_ages(data_4_model)
 
 ## IO correctness ----
 test_that("setup_default_InitialNumbers() works with correct inputs", {
-  free <- setup_default_InitialNumbers(data_4_model)
-  #' @description Test that the default initial numbers are the Free form, with 1 estimated log_init_naa per age.
+  #' @description Test that the default initial numbers are the Equilibrium form, with 1 constant log_init_rzero_offset of 0 and no age.
+  expect_equal(
+    object = setup_default_InitialNumbers(data_4_model)[
+      c(
+        "module_name", "module_type", "label", "age", "value",
+        "estimation_type"
+      )
+    ],
+    expected = tibble::tibble(
+      module_name = "InitialNumbers", module_type = "Equilibrium",
+      label = "log_init_rzero_offset", age = NA_real_, value = 0,
+      estimation_type = "constant"
+    )
+  )
+  free <- setup_default_InitialNumbers(data_4_model, "Free")
+  #' @description Test that the Free form has 1 estimated log_init_naa per age.
   expect_equal(
     object = free[
       c("module_name", "module_type", "label", "age", "estimation_type")
@@ -42,9 +56,9 @@ test_that("setup_default_InitialNumbers() works with correct inputs", {
     object = free,
     expected = names(FIMS:::setup_default_parameters_template())
   )
-  #' @description Test that setup_default_parameters() writes the Free InitialNumbers rows and no Population log_init_naa rows.
+  #' @description Test that setup_default_parameters() with Free initial numbers writes the Free InitialNumbers rows and no Population log_init_naa rows.
   expect_equal(
-    object = setup_default_parameters(data_4_model) |>
+    object = setup_default_parameters(data_4_model, initial_numbers = "Free") |>
       dplyr::filter(label == "log_init_naa"),
     expected = free
   )

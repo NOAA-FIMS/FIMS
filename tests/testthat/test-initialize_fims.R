@@ -11,7 +11,12 @@
 ## Setup ----
 data <- FIMSFrame(data_big)
 
-default_parameters <- setup_default_parameters(data = data)
+# Most tests here read log_init_naa or recruitment deviations from the 2nd
+# year, so they start from Free initial numbers.
+default_parameters <- setup_default_parameters(
+  data = data,
+  initial_numbers = "Free"
+)
 
 # The joint negative log-likelihood at the starting values, random effects
 # included. obj$fn() would optimize the random effects first.
@@ -873,7 +878,10 @@ test_that("`initialize_fims()` splits a random walk by age into random and fixed
 test_that("`initialize_fims()` leaves constant recruitment deviations out of the process", {
   # Deviations in years 2 to 4 are constant with no distribution, and in
   # year 10 constant with the process.
-  parameters <- setup_default_parameters(data_10_years) |>
+  parameters <- setup_default_parameters(
+    data_10_years,
+    initial_numbers = "Free"
+  ) |>
     dplyr::mutate(
       is_no_distribution = label == "log_devs" & timing %in% 2:4,
       estimation_type = dplyr::if_else(
@@ -1558,6 +1566,42 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
     ),
     "with no timing"
   )
+  # With 12 ages, Equilibrium deviations start up to 10 years before the
+  # first year, 1 for each cohort except the plus group.
+  equilibrium <- setup_default_parameters(data = data)
+  first_dev <- dplyr::filter(equilibrium, label == "log_devs", timing == -9)
+  #' @description Test that `initialize_fims()` errors for an Equilibrium deviation of the plus group cohort, 11 years before the first year.
+  expect_error(
+    initialize_fims(
+      parameters = dplyr::bind_rows(
+        equilibrium,
+        dplyr::mutate(first_dev, timing = -10)
+      ),
+      data = data
+    ),
+    "from year -9.*With Equilibrium initial numbers"
+  )
+  #' @description Test that `initialize_fims()` errors for Equilibrium initial numbers with no deviation for the first year's recruits.
+  expect_error(
+    initialize_fims(
+      parameters = dplyr::filter(
+        equilibrium,
+        !(label == "log_devs" & timing <= 1)
+      ),
+      data = data
+    ),
+    "from year 1"
+  )
+  #' @description Test that `initialize_fims()` accepts Equilibrium deviations for only the youngest cohorts, the oldest removed.
+  expect_no_error(
+    initialize_fims(
+      parameters = dplyr::filter(
+        equilibrium,
+        !(label == "log_devs" & timing < -2)
+      ),
+      data = data
+    )
+  )
 
   # A recruitment log_sd for every model year, 30 rows for the 29 deviations,
   # so each deviation would be scored with the log_sd of the year before.
@@ -1600,7 +1644,10 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     regexp = "vary\\s+by\\s+year\\s+and\\s+by\\s+age"
   )
   # Recruitment deviations held constant in every year except year 2.
-  one_estimated_dev <- setup_default_parameters(data_10_years) |>
+  one_estimated_dev <- setup_default_parameters(
+    data_10_years,
+    initial_numbers = "Free"
+  ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "log_devs" & timing > 2, "constant", estimation_type
     ))
@@ -1690,7 +1737,10 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   )
   # A random walk by age on log_init_naa with age 1 set constant after
   # add_process().
-  init_naa_walk <- setup_default_parameters(data_10_years) |>
+  init_naa_walk <- setup_default_parameters(
+    data_10_years,
+    initial_numbers = "Free"
+  ) |>
     add_process(
       log_init_naa ~ rw(1 | age),
       module_name = "InitialNumbers",
@@ -2184,14 +2234,14 @@ test_that("`initialize_fims()` errors for a Population log_M row, or a process o
 })
 
 test_that("`initialize_fims()` errors for a Population log_init_naa row, or a process or prior on one", {
-  #' @description Test that `initialize_fims()` stops for a log_init_naa row of the Population module and names setup_default_InitialNumbers().
+  #' @description Test that `initialize_fims()` stops for a log_init_naa row of the Population module and names the Free form of setup_default_InitialNumbers(), which has log_init_naa.
   expect_error(
     object = default_parameters |>
       dplyr::mutate(module_name = dplyr::if_else(
         label == "log_init_naa", "Population", module_name
       )) |>
       initialize_fims(data),
-    regexp = "setup_default_InitialNumbers"
+    regexp = 'setup_default_InitialNumbers\\(data,\\s+"Free"\\)'
   )
   # The log_init_naa rows stay InitialNumbers rows. Only the rows of the
   # process or prior on log_init_naa are given to the Population module.

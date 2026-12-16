@@ -7,7 +7,8 @@
 setup_default_Recruitment(
   data,
   module_type = "BevertonHolt",
-  distribution = c("Dnorm", NA_character_)
+  distribution = c("Dnorm", NA_character_),
+  initial_numbers = "Equilibrium"
 )
 }
 \arguments{
@@ -22,6 +23,14 @@ BevertonHolt.}
 The available options are
 Dnorm, NA.
 With \code{NA}, \code{log_devs} are constant and have no process.}
+
+\item{initial_numbers}{A string specifying the form of the initial numbers
+at age. Allowable forms include
+Equilibrium, Free and the default is
+Equilibrium.
+\code{"Equilibrium"} writes \code{log_devs} from \code{n_ages - 2} years before the
+first model year, and \code{"Free"} from the 2nd model year (see
+\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).}
 }
 \value{
 A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
@@ -55,7 +64,7 @@ Every form has \code{log_rzero}, because the unfished population starts from
 R0.
 
 The process is \code{log_devs}, the log deviations of recruitment from the
-form, 1 for each year after the first, as random effects.
+form, as random effects. Their years follow \code{initial_numbers}.
 }
 \details{
 The function builds module-specific defaults by calling helper
@@ -69,9 +78,9 @@ Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
 
-The default initial numbers at age, from
-\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}, are the unfished numbers at age of the
-default unfished recruitment and first-year natural mortality.
+By default, numbers at age in the first year are the unfished numbers at
+age, scaled by the recruitment deviations of the cohorts in them (the
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
 }
 \examples{
 \dontrun{

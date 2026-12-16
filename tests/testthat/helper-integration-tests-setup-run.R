@@ -123,8 +123,11 @@ prepare_test_data <- function() {
   em_input <- em_input_list[[iter_id]]
 
   data_age_length_comp <- FIMSFrame(data_big)
+  # The initial numbers at age are set from the operating model below, so
+  # they are Free.
   default_parameters <- setup_default_parameters(
-    data = data_age_length_comp
+    data = data_age_length_comp,
+    initial_numbers = "Free"
   )
 
   modified_parameters <- default_parameters |>
