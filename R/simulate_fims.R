@@ -161,23 +161,41 @@ density_draw <- function(density) {
 #' Put simulated observations into a copy of the model's data tibble
 #'
 #' Each data set's simulated values are matched to its rows by fleet, type,
-#' year, and age, length bin or both. Compositions given as proportions are
-#' returned as proportions of the simulated row total. Values that were
-#' missing stay as they were.
+#' axis levels, year, and age, length bin or both. Compositions given as
+#' proportions are returned as proportions of the simulated row total. Values
+#' that were missing stay as they were.
 #' @noRd
 write_simulated_data <- function(input, simulated) {
   frame <- input[["frame"]]
   data <- get_data(frame)
   start_year <- get_start_year(frame)
   ages <- get_ages(frame)
-  for (component in input[["model_data"]][["likelihoods"]]) {
+  # On the schedule core a fleet's data of 1 type can be split into data sets
+  # by axis level, such as an index for each sex (observation_components()).
+  # Each data set has its own rows.
+  model_data <- input[["model_data"]]
+  components <- if (utils::hasName(model_data, "schedule")) {
+    model_data[["schedule"]][["components"]]
+  }
+  for (component in model_data[["likelihoods"]]) {
     values <- simulated[[component[["name"]]]]
     fleet <- component[["fleet"]]
     data_type <- component[["data_type"]]
-    is_row <- which(data[["fleet"]] %in% fleet & data[["type"]] == data_type)
+    data_set <- components[[component[["name"]]]]
+    is_row <- data[["fleet"]] %in% fleet & data[["type"]] == data_type
+    for (axis in names(data_set[["key"]])) {
+      is_row <- is_row & data[[axis]] %in% data_set[["key"]][[axis]]
+    }
+    is_row <- which(is_row)
     rows <- dplyr::slice(data, is_row)
     year <- rows[["timing"]] - start_year + 1
-    fleet_data <- input[["model_data"]][["fleets"]][[fleet]]
+    # A data set's fleet data hold only its own conditional age-at-length rows
+    # (read_components()).
+    fleet_data <- if (is.null(data_set)) {
+      model_data[["fleets"]][[fleet]]
+    } else {
+      data_set[["fleet_data"]]
+    }
     length_bins <- fleet_data[["length_bins"]]
     if (data_type %in% c("catch", "index")) {
       new_values <- as.vector(values)[year]

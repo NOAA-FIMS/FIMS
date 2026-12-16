@@ -25,6 +25,14 @@ simulations <- withr::with_seed(
   1,
   simulate_fims(fit, number_of_simulations = number_of_simulations)
 )
+# 2 sexes with equal shares, and males at 1.2 times the female M, for the
+# data sets by sex. uniform_partition() and split_population_rows() are in
+# helper-partition.R.
+two_sex_parameters <- setup_default_parameters(data = FIMSFrame(data_big)) |>
+  uniform_partition() |>
+  split_population_rows("log_M", "sex", \(value, level) {
+    value + log(c(female = 1, male = 1.2)[[level]])
+  }, module_name = "NaturalMortality")
 
 ## IO correctness ----
 test_that("`simulate_fims()` works with correct inputs", {
@@ -154,6 +162,110 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
     object = redrawn[[1]][["parameters"]][["Recruitment.log_rzero"]],
     expected = simulations[[1]][["parameters"]][["Recruitment.log_rzero"]]
   )
+})
+
+test_that("`simulate_fims()` puts an index by sex, and a pooled index, on their own rows", {
+  # The survey index by sex and pooled over sexes on the schedule core, with
+  # a tiny sd, so each simulated value is its data set's expected index to
+  # about 1e-6. Males have the higher M, so the 2 sexes have different
+  # expected indices. data_with_axis() is in helper-partition.R.
+  withr::local_options(fims.core = "schedule")
+  pooled <- data_with_axis()
+  survey_index <- dplyr::filter(pooled, type == "index", fleet == "survey1") |>
+    dplyr::mutate(
+      uncertainty = "~ dlnorm(meanlog = log_index_expected, sdlog = 1e-6)"
+    )
+  index_by_sex <- dplyr::bind_rows(
+    dplyr::filter(pooled, !(type == "index" & fleet == "survey1")),
+    survey_index,
+    dplyr::mutate(survey_index, sex = "female", observed = observed / 2),
+    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+  ) |>
+    FIMSFrame()
+  by_sex_fit <- initialize_fims(two_sex_parameters, index_by_sex) |>
+    fit_fims(optimize = FALSE)
+  simulation <- withr::with_seed(1, simulate_fims(by_sex_fit)[[1]])
+  data_set_names <- c(
+    female = "survey1_index_female", male = "survey1_index_male",
+    pooled = "survey1_index"
+  )
+  expected <- purrr::map(data_set_names, \(name) {
+    simulation[["truth"]][["observations"]][[name]][["index_expected"]]
+  })
+  #' @description Test that the 2 sexes have different expected indices, so the test below can tell their rows apart.
+  expect_gt(
+    object = max(abs(expected[["female"]] - expected[["male"]])),
+    expected = 1e-3
+  )
+  for (level in names(data_set_names)) {
+    # The pooled rows have no sex.
+    simulated <- dplyr::filter(
+      simulation[["data"]],
+      type == "index", fleet == "survey1",
+      dplyr::coalesce(sex, "pooled") == level
+    )
+    #' @description Test that `simulate_fims()` puts each sex's simulated index, and the pooled one, on its own rows.
+    expect_equal(
+      object = simulated[["observed"]],
+      expected = as.vector(expected[[level]]),
+      tolerance = 1e-4,
+      label = level
+    )
+  }
+})
+
+test_that("`simulate_fims()` puts conditional age-at-length by sex on its own rows", {
+  # fleet1's conditional age-at-length by sex on the schedule core, with a
+  # tiny sd, so each simulated value is its sex's expected proportion. Each
+  # data set by sex has its own conditional age-at-length rows.
+  withr::local_options(fims.core = "schedule")
+  data_4_model <- FIMSFrame(data_big)
+  ages <- get_ages(data_4_model)
+  caal_rows <- tidyr::expand_grid(
+    timing = get_start_year(data_4_model):get_end_year(data_4_model),
+    length = c(300, 400, 500), age = ages
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length", fleet = "fleet1",
+      observed = 50 / length(ages), unit = "number",
+      uncertainty = paste(
+        "~ dnorm(mean = conditional_age_at_length_proportion,",
+        "sd = 1e-6)"
+      )
+    )
+  caal_by_sex <- dplyr::bind_rows(
+    data_with_axis(),
+    dplyr::mutate(caal_rows, sex = "female"),
+    dplyr::mutate(caal_rows, sex = "male")
+  ) |>
+    FIMSFrame()
+  by_sex_fit <- initialize_fims(two_sex_parameters, caal_by_sex) |>
+    fit_fims(optimize = FALSE)
+  simulation <- withr::with_seed(1, simulate_fims(by_sex_fit)[[1]])
+  # Each has 1 row per year and length bin and 1 column per age, so t()
+  # matches the order of the data rows below.
+  expected <- purrr::map(c(female = "female", male = "male"), \(level) {
+    simulation[["truth"]][["observations"]][[
+      paste0("fleet1_conditional_age_at_length_", level)
+    ]][["conditional_age_at_length_proportion"]]
+  })
+  #' @description Test that the 2 sexes have different expected conditional age-at-length, so the test below can tell their rows apart.
+  expect_gt(
+    object = max(abs(expected[["female"]] - expected[["male"]])),
+    expected = 1e-3
+  )
+  for (level in c("female", "male")) {
+    simulated <- simulation[["data"]] |>
+      dplyr::filter(type == "conditional_age_at_length", sex == level) |>
+      dplyr::arrange(timing, length, age)
+    #' @description Test that `simulate_fims()` puts each sex's simulated conditional age-at-length on that sex's rows.
+    expect_equal(
+      object = simulated[["observed"]],
+      expected = as.vector(t(expected[[level]])),
+      tolerance = 1e-4,
+      label = level
+    )
+  }
 })
 
 test_that("`simulate_fims()` draws normal compositions cell by cell", {
