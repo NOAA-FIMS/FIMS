@@ -25,6 +25,8 @@ withr::local_options(list(
 
 This vignette shows how to add environmental covariates to a FIMS model and link them to recruitment with a structural equation model (SEM). It is written for stock assessment scientists who know the dsem package, or who link the environment to recruitment in SS3.
 
+The SEM in FIMS follows the dynamic structural equation models of Thorson et al. (2024) and Jim Thorson's [dsem](https://github.com/James-Thorson-NOAA/dsem) package. Its paths are written as in dsem, its covariate families are dsem's, and its density is dsem's apart from the differences in "From dsem to FIMS" below.
+
 A covariate is a time series by year, such as sea surface temperature. A node is a covariate or a process with 1 value per year, such as the recruitment deviations. A path is a linear effect of 1 node on another, in the same year or a later one, and the SEM is the set of paths.
 
 The values of every node in every year share 1 multivariate normal density, a Gaussian Markov random field (GMRF), as in dsem. So a missing covariate year is estimated from the other nodes, and the recruitment deviations are estimated together with the covariates.
@@ -385,3 +387,9 @@ setup_default_parameters(data_4_model) |>
 * Families other than `fixed()` and `gaussian_fixed_sd()`, such as a normal family with an estimated SD.
 * Bounds on path coefficients other than an AR1 path. A path from a node to itself with a lag of 2 or more can be outside -1 to 1.
 * Redrawing the random effects in `simulate_fims()`. `random_effects = "keep"` works. `simulate_fims()` then simulates data for `gaussian_fixed_sd()` covariates, in the units of the data.
+
+## References
+
+Thorson, J.T., Andrews, A.G., Essington, T.E., and Large, S.I. 2024. Dynamic structural equation models synthesize ecosystem dynamics constrained by ecological mechanisms. Methods in Ecology and Evolution 15(4): 744-755. <https://doi.org/10.1111/2041-210X.14289>
+
+Thorson, J.T. dsem: Dynamic structural equation models. R package version 3.0.0. <https://github.com/James-Thorson-NOAA/dsem>

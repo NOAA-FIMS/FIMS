@@ -97,6 +97,14 @@
 #'   SD, and is refused. The only link is "identity", the default.
 #' @param standardize `TRUE`, `FALSE`, or the years to standardize over.
 #' @return The parameter tibble with the covariate's rows added.
+#' @references
+#' Thorson, J.T., Andrews, A.G., Essington, T.E., and Large, S.I. 2024.
+#' Dynamic structural equation models synthesize ecosystem dynamics
+#' constrained by ecological mechanisms. Methods in Ecology and Evolution
+#' 15(4): 744-755. https://doi.org/10.1111/2041-210X.14289.
+#'
+#' Thorson, J.T. dsem: Dynamic structural equation models. R package version
+#' 3.0.0. https://github.com/James-Thorson-NOAA/dsem.
 #' @seealso [add_sem()], [get_sem()]
 #' @keywords setup_default_parameters
 #' @export
