@@ -12,13 +12,20 @@
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
-# A module type of each fleet, as Retention would be, that is not required.
+# Module types that are not required: 1 of each fleet, as Retention will be,
+# and 1 of the population.
 optional_declarations <- c(
   FIMS:::module_declarations(),
-  list(Retention = list(
-    forms = NULL, owner = "fleet", required = FALSE, by_year = TRUE,
-    labels = NULL
-  ))
+  list(
+    Retention = list(
+      forms = NULL, owner = "fleet", required = FALSE, by_year = TRUE,
+      labels = NULL
+    ),
+    Movement = list(
+      forms = NULL, owner = "population", required = FALSE, by_year = TRUE,
+      labels = NULL
+    )
+  )
 )
 
 ## IO correctness ----
@@ -35,7 +42,7 @@ test_that("`check_module_rows()` returns correct outputs for edge cases", {
     FIMS:::check_module_rows(uniform_partition(default_parameters))
   )
   local_mocked_bindings(module_declarations = function() optional_declarations)
-  #' @description Test that fleets with no rows of a module type that is not required pass the check.
+  #' @description Test that the fleets and the population pass the check with no rows of module types that are not required.
   expect_no_error(FIMS:::check_module_rows(default_parameters))
 })
 
@@ -70,5 +77,21 @@ test_that("`check_module_rows()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_module_rows(default_parameters),
     regexp = "Fleets \"fleet1\" and \"survey1\" have no Retention rows"
+  )
+  unclear_declarations <- optional_declarations
+  unclear_declarations[["Retention"]][["required"]] <- NA
+  local_mocked_bindings(module_declarations = function() unclear_declarations)
+  #' @description Test that a module type with an NA `required` is checked as a required one.
+  expect_error(
+    object = FIMS:::check_module_rows(default_parameters),
+    regexp = "have no Retention rows"
+  )
+  population_required <- optional_declarations
+  population_required[["Movement"]][["required"]] <- TRUE
+  local_mocked_bindings(module_declarations = function() population_required)
+  #' @description Test that a module type of the population, when required, returns an error when it has no rows.
+  expect_error(
+    object = FIMS:::check_module_rows(default_parameters),
+    regexp = "has no Movement rows"
   )
 })

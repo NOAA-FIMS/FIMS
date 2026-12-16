@@ -151,15 +151,15 @@ can_vary_by_year <- function(label, module_name) {
 #   "selectivity_forms", or NULL when its forms are not fims_form() entries.
 # - owner: "fleet" when each fleet has 1 module of the module type, as for
 #   Selectivity, and "population" when the population has 1, as for
-#   Maturity. Every fleet, or the population, needs its rows, which come
-#   from setup_default_<module_name>(data, fleet, module_type) or
-#   setup_default_<module_name>(data, module_type). NULL for Population and
-#   Fleet, whose rows are parameters of the population and the fleets, not
-#   modules.
+#   Maturity. Its rows come from setup_default_<module_name>(data, fleet,
+#   module_type) or setup_default_<module_name>(data, module_type). NULL for
+#   Population and Fleet, whose rows are parameters of the population and
+#   the fleets, not modules.
 # - required: TRUE when every fleet, or the population, needs rows of the
 #   module type, as for Selectivity. FALSE when they may have none, so
 #   initialize_fims() does not stop for missing rows. The module type's code
-#   then gives no rows a meaning. TRUE for Population and Fleet.
+#   then says what no rows mean, such as no discards. TRUE for Population
+#   and Fleet, where it is not read.
 # - by_year: FALSE when the model reads every parameter of the module type as
 #   1 value for all years, as for Growth. TRUE otherwise.
 # - labels: 1 row for each label of the module type, or of its forms, that
@@ -383,10 +383,17 @@ check_module_rows <- function(parameters) {
   check_rows <- "Check the module types with {.code dplyr::distinct(parameters,
     module_name, fleet)}."
   declarations <- module_declarations()
-  for (module_name in module_names_owned_by("population")) {
-    if (!declarations[[module_name]][["required"]]) {
-      next
-    }
+  # Only FALSE makes a module type optional, so a missing or NA `required`
+  # still has its rows checked.
+  is_optional <- vapply(declarations, function(declaration) {
+    isFALSE(declaration[["required"]])
+  }, logical(1))
+  required_names <- names(declarations)[!is_optional]
+  population_modules <- intersect(
+    module_names_owned_by("population"), required_names
+  )
+  fleet_modules <- intersect(module_names_owned_by("fleet"), required_names)
+  for (module_name in population_modules) {
     if (!module_name %in% parameters[["module_name"]]) {
       cli::cli_abort(c(
         "x" = "{.var parameters} has no {module_name} rows.",
@@ -397,10 +404,7 @@ check_module_rows <- function(parameters) {
     }
   }
   fleets <- stats::na.omit(unique(parameters[["fleet"]]))
-  for (module_name in module_names_owned_by("fleet")) {
-    if (!declarations[[module_name]][["required"]]) {
-      next
-    }
+  for (module_name in fleet_modules) {
     rows <- parameters[parameters[["module_name"]] %in% module_name, ]
     missing_fleets <- setdiff(fleets, rows[["fleet"]])
     if (length(missing_fleets) > 0) {

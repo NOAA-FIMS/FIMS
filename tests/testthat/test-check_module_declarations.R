@@ -106,7 +106,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
   )
   #' @description Test that Population and Fleet, whose rows are not modules, have no owner.
   expect_false(any(c("Population", "Fleet") %in% owned))
-  #' @description Test that every module type in FIMS is required, so each fleet and the population need rows of each.
+  #' @description Test that every module type in FIMS is required.
   expect_true(all(vapply(
     FIMS:::module_declarations(), `[[`, logical(1), "required"
   )))
@@ -118,6 +118,13 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   expect_true(FIMS:::check_module_declarations(
     list(Maturity = list(
       forms = "maturity_forms", owner = "population", required = TRUE,
+      by_year = TRUE, labels = NULL
+    ))
+  ))
+  #' @description Test that a module type that is not required passes the check.
+  expect_true(FIMS:::check_module_declarations(
+    list(Maturity = list(
+      forms = "maturity_forms", owner = "population", required = FALSE,
       by_year = TRUE, labels = NULL
     ))
   ))
