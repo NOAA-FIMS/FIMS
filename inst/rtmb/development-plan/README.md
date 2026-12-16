@@ -1,5 +1,13 @@
 # Requirements-driven FIMS → RTMB development plan
 
+[Grant backend integration plan](GRANT_BACKEND_INTEGRATION.md) records the pinned
+branch comparison, semantic probes, ownership boundaries and staged integration
+gates reviewed on 16 December 2026.
+The [first executable Schedule slice](GRANT_SCHEDULE_FIRST_SLICE.md) records the
+initial adapter implementation and its numerical acceptance evidence.
+The [native integration slice](../integration/README.md) extends that evidence
+through native initialization, FIMSFit, sdreport and serialized-fit rebuilding.
+
 Requirements baseline reviewed **14 December 2026**; architecture priorities
 updated **15 December 2026**. Repository baseline commit
 `ec88a460e6df7eaf578d48f96712cfa0e4a2fa3a`. Status: proposed delivery plan for team
