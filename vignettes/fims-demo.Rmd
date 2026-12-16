@@ -327,19 +327,25 @@ parameters_ricker |>
 
 ### Initial numbers
 
-`"Equilibrium"`, the default form of the InitialNumbers module, starts each age at its unfished number, from R0 and the first year's M, times exp of the `log_devs` value of its cohort. The plus group has no deviation, so `log_devs` start `n_ages - 2` years before the first year (see `?setup_default_InitialNumbers`). To start the oldest ages at their unfished numbers, remove their cohorts' deviations, starting with the earliest year:
+`"Equilibrium"`, the default form of the InitialNumbers module, starts each age at its unfished number, from R0 (unfished recruitment) and the first year's M. Each age below the plus group is then scaled by exp of the `log_devs` value of its cohort, the fish that recruited in the same year (see `?setup_default_InitialNumbers`). With 12 ages in `data_big`, `log_devs` start in year -9.
+
+The 1 `log_init_rzero_offset` row scales every age in the first year and is 0 by default. Deviations are matched to ages from the youngest up, so to start the oldest ages at their unfished numbers, remove only the earliest years:
 
 ```{r initial-numbers-equilibrium}
 parameters_equilibrium <- setup_default_parameters(data = data_4_model)
 parameters_equilibrium |>
   dplyr::filter(module_name == "InitialNumbers")
-# The 3 earliest cohorts are ages 9 to 11 in the first year
+# The 3 earliest years are the cohorts of ages 9 to 11 in the first year
 oldest_cohorts <- parameters_equilibrium |>
   dplyr::filter(label == "log_devs") |>
   dplyr::slice_min(timing, n = 3) |>
   dplyr::pull(timing)
 parameters_equilibrium_old_unfished <- parameters_equilibrium |>
   dplyr::filter(!(label == "log_devs" & timing %in% oldest_cohorts))
+# The first deviation left, for age 8 in the first year
+parameters_equilibrium_old_unfished |>
+  dplyr::filter(label == "log_devs") |>
+  dplyr::slice_min(timing)
 ```
 
 ## Fit
