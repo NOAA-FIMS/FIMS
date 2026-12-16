@@ -378,7 +378,11 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     # the expected proportions would be 0 / 0. An index reads the fleet's
     # survey numbers, which every category has. A composition with only
     # missing values (-999) adds nothing to the likelihood, as for catch
-    # (catch_components()).
+    # (catch_components()). Data types with the source "catch" that are
+    # neither catch nor a composition, such as parent_offspring in the
+    # vignette on adding a module, are not checked. Their expected values
+    # need not be shares of the fleet's catch, so they need not be 0 / 0
+    # where it does not fish.
     for (component in components) {
       is_composition <- component[["fleet"]] == fleet &&
         component[["source"]] == "catch" &&

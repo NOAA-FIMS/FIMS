@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 
 The FIMS model is written in R and run with [RTMB](https://github.com/kaskr/RTMB). RTMB records the model's arithmetic once (the "tape") and then evaluates it and its derivatives in C++, with the same Laplace approximation and `sdreport()` as TMB. A module is a plain R function, so adding one means writing that function and adding 1 entry to a lookup table.
 
-This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, initial numbers, recruitment or growth type, a density (for data, priors or processes), or a model type.
+This guide is for anyone adding a selectivity, catchability, maturity, natural mortality, initial numbers, recruitment or growth type, a density (for data, priors or processes), a data type, or a model type.
 
 # Where things are
 
@@ -31,6 +31,7 @@ This guide is for anyone adding a selectivity, catchability, maturity, natural m
 | `R/selectivity.R`, `R/index_catchability.R`, `R/maturity.R`, `R/natural_mortality.R`, `R/initial_numbers.R`, `R/recruitment.R`, `R/growth.R`, `R/distributions.R` | 1 function per module type, with the family's lookup table at the bottom of the file. Module types with forms keep a table of them: each form's function and its default parameter rows. |
 | `R/retention.R` | Retention, the share of a fleet's catch that it keeps. It uses the selectivity forms, and splits each fleet's catch into retained and discarded fish. |
 | `R/forms.R` | `fims_form()`, which makes each entry of a table of forms and checks its function. |
+| `R/observations.R`, `R/data_type_<type>.R` | `observation_types()` lists the data types the model fits. Each type's file holds the function that reads it and its entry. |
 | `R/age_to_length_conversion.R`, `R/compositions.R` | The age-to-length key and the expected compositions. These have no lookup table. |
 | `R/modules.R` | `call_module()` and `evaluate_by_year()`, which call a module by its `module_type`. |
 | `R/setup_default_parameters.R` | `setup_default_<ModuleType>()`: the default parameter rows for each module type. Module types with forms read theirs from their table of forms. |
@@ -125,13 +126,86 @@ Create a test file with `FIMS:::use_testthat_template("logistic_selectivity")`, 
 
 A density scores data, a prior or a process. Each density is 1 entry of `density_functions` at the bottom of `R/distributions.R`. A density whose entry has a `formula` (dnorm, dlnorm, dmultinom) can score data, and a data set names it in its `uncertainty` formula. It can also score a prior whose rows give its own parameters, as dnorm and dlnorm do with `log_sd`. A prior names its density in the `distribution` column of its rows (matched without case, so `"Dnorm"` is `dnorm`). A process structure, such as an AR1 process or a random walk, has no `formula` and is named in `re_structure`. An iid process is normal. `initialize_fims()` looks up, by name, where each input of a density comes from: a parameter, a population quantity, a fleet prediction or a data set. So the `lpdf` gets values and looks nothing up.
 
-1. Write `<density>_lpdf(observed, expected, ...)` (or `_lpmf`) in `R/distributions.R`. The first 2 arguments are the values it scores and their expected values: the observations and the prediction named in the data's `uncertainty` formula, on the scale the density uses (e.g. `log_expected` for the lognormal), or a parameter's values and their mean. The density's own parameters follow by name (e.g. `log_sd`). A density with a `formula` returns 1 log density per observation, and 0 where the observation is missing. A process structure returns 1 total, because its values are not independent. Write a matching `<density>_draw()` with the same arguments for `simulate_fims()`. One-step-ahead (OSA) residuals cover only the normal and lognormal for index and catch data (`osa_observations()` in `R/model.R`). To add a density to them, give its `lpdf` an `osa_observed` argument, the non-missing observations on a scale where they are normal, and add it to `osa_observations()`.
+1. Write `<density>_lpdf(observed, expected, ...)` (or `_lpmf`) in `R/distributions.R`. The first 2 arguments are the values it scores and their expected values: the observations and the prediction named in the data's `uncertainty` formula, on the scale the density uses (e.g. `log_expected` for the lognormal), or a parameter's values and their mean. The density's own parameters follow by name (e.g. `log_sd`). A density with a `formula` returns 1 log density per observation, and 0 where the observation is missing. A process structure returns 1 total, because its values are not independent. Write a matching `<density>_draw()` with the same arguments for `simulate_fims()`. One-step-ahead (OSA) residuals cover only the normal and lognormal, for data types with `osa = TRUE` (index and catch). `osa_observations()` in `R/model.R` marks their observations. To add a density to them, give its `lpdf` an `osa_observed` argument, the non-missing observations on a scale where they are normal, and add it to `osa_observations()`.
 2. Add 1 entry to `density_functions`, keyed by its name. The entry holds its `lpdf`, `draw`, `distribution` (its name in `get_estimates()`) and `formula`, and `steps` for a process structure with serial correlation (step 3). `formula` is `NULL` for a process structure. Otherwise it gives the uncertainty formula's argument names: `expected` for the expected values (e.g. `"meanlog"`) and `parameters` for the density's own parameters (e.g. `"sdlog"`). `values` turns the parsed uncertainty column into those parameters by the names the `lpdf` uses (e.g. `log_sd`). Give `distribution` a name no other density with a `formula` has. `tests/testthat/test-call_module.R` fails if 2 share one.
 3. For a process structure, add the term to `is_random_term()` and `parse_random_term()` in `R/processes.R`, so `add_process()` can write it. `process_densities()` passes a process only `log_sd` and `logit_rho`, and `steps` when its entry has `steps = TRUE`. A process leaves constant values out, so `steps` gives the number of steps from each value it scores to the next: more than 1 across constant values, or `NULL` when every step is 1. Give a structure with serial correlation, such as an AR1 process or a random walk, `steps = TRUE`, and a `steps = NULL` argument in its `lpdf` and `draw`. Without it, a gap would count as 1 step. A structure without serial correlation leaves `steps` out.
 4. Test known values of `<density>_lpdf()` in a file from `FIMS:::use_testthat_template()`, and fit a model that uses it through `initialize_fims()` and `fit_fims()`.
 5. Add a case to `tests/testthat/test-integration-retape.R`, which fails when a density has no case. `tests/testthat/test-call_module.R` checks the new `lpdf` on the tape. For a density with a `formula`, add a test value there for each parameter other than `log_sd`.
 
 A test can add a density without editing the package, with `testthat::local_mocked_bindings(density_functions = ...)`, as `tests/testthat/test-density-registry.R` does.
+
+# Adding a data type
+
+A data type is the `type` of the data rows the model fits, such as `"index"` or `"age_comp"`. Each has its own file, `R/data_type_<type>.R`, with the function that reads its rows and, at the bottom, its entry: a list of the rules the model follows for it. "Data types" in `R/observations.R` describes each field. The model reads the entry, not the type's name, so a new data type needs no edits to the model code.
+
+FIMS has 2 cores, the functions that turn parameters into predictions: `catch_at_age()` in `R/catch_at_age.R`, and the schedule core in `R/step_year.R`, which runs with `options(fims.core = "schedule")`. The schedule core can split the population into categories along an axis, such as `sex`. A data column named for the axis gives the level of each row, such as `"female"`, or `NA` for the whole population.
+
+As an example, take close-kin data, `parent_offspring`. Each row is a set of comparisons between adult females of 1 age (`age`), sampled in 1 year (`timing`), and juveniles born in 1 year, given in a column of its own, `birth_year`. `observed` is the number of mother and offspring pairs found. The `uncertainty` column gives the number of comparisons, as in `~ dbinom(prob = parent_offspring_probability, size = 250)`.
+
+The steps below change 7 files, or 6 when a density in FIMS fits the data.
+
+1. **`R/data_type_parent_offspring.R`**, with the expected-value function and the entry:
+
+    ```{r, eval = FALSE}
+    # Close-kin data: mother and offspring pairs found among comparisons of
+    # adult females with juveniles born in 1 year.
+
+    #' The chance that an adult female is the mother of a juvenile
+    #'
+    #' Her share of the spawning biomass in the juvenile's birth year.
+    #' @noRd
+    expected_parent_offspring <- function(data_set, state) {
+      rows <- data_set[["rows"]]
+      biology <- state[["biology"]]
+      # The birth year, and the adult's age in that year, as a row and a
+      # column of the year-by-age matrices.
+      year <- match(rows[["birth_year"]], state[["years"]])
+      age <- match(
+        rows[["age"]] - (rows[["timing"]] - rows[["birth_year"]]),
+        state[["ages"]]
+      )
+      at <- cbind(year, age)
+      share <- biology[["weight_at_age"]][at] *
+        biology[["proportion_mature_at_age"]][at] /
+        state[["population"]][["spawning_biomass"]][year]
+      list(parent_offspring_probability = share)
+    }
+
+    # The rules of close-kin data. See "Data types" in R/observations.R.
+    parent_offspring_data_type <- list(
+      label = "parent_offspring",
+      source = "catch",
+      layout = "keyed",
+      composition = FALSE,
+      osa = FALSE,
+      keys = "birth_year",
+      read = read_index,
+      expected = expected_parent_offspring,
+      quantities = c(parent_offspring_probability = "observations")
+    )
+    ```
+
+    - `read`: `read_index()` reads any type with 1 value per data row, in the order of the data. A type by year and age, or by year and length bin, can use `read_age_comp()` or `read_length_comp()`. A type that none of these can read needs its own reader. It returns `observed`, its data `rows`, and `positions`: where each row's value falls in `c(t(observed))`, year by year. `simulate_fims()` and `get_estimates()` find each value's row with them.
+    - `keys`: the columns a `"keyed"` type reads besides the usual ones, here `birth_year`. `FIMSFrame()` stops when a row of the type has no value in one. Rows of other types can hold `NA` in it, and it cannot be an axis.
+    - `expected`: it takes `data_set` (its rows, observed values and positions) and `state`, and returns a named list of the quantities in `quantities`. A quantity with the dimension `"observations"` has 1 value per value of `observed`, in the order of `c(t(observed))`. The other dimensions are in `quantity_dimensions` in `R/report.R`. The data name the quantity in their `uncertainty` formula, as `parent_offspring_probability` above. A type compared with a quantity the model already makes, such as `log_index_expected`, gives `expected = NULL` and `quantities = NULL`. The function runs on the RTMB tape, so follow the rules in Step 1 of "Adding a module type". `state` has the same names in both cores:
+        - `years` and `ages`: the model years and ages. In the matrices below, rows are years and columns are ages.
+        - `fleet`: `catch_numbers_at_age`, `catch_weight_at_age`, `index_numbers_at_age` and `index_weight_at_age` of the data set's fleet, in the model years.
+        - `population`: `numbers_at_age`, `biomass` and `spawning_biomass`, with 1 more year, the start of the year after the last model year.
+        - `biology`: `mortality_M`, `mortality_F` and `mortality_Z` in the model years, and `proportion_mature_at_age` and `weight_at_age` with 1 more year.
+
+        Rows with `NA` in every axis column get the state of the whole population. On the schedule core, rows with a level, such as `sex = "female"`, get the state of the categories at that level. Numbers and biomass are sums over those categories, and the biology is their mean, weighted by numbers at age.
+
+        Pairs come from spawning output, and `expected_parent_offspring()` uses the `spawning_biomass` in `state`, so it assumes the data have no `fecundity_at_age` rows. With them, the schedule core's spawning output is not its spawning biomass.
+    - `layout` is `"year"`, `"year_age"`, `"year_length"` or `"keyed"`. Here it is `"keyed"`, so missing rows are not filled with -999.
+    - `source` is `"survey"`, `"catch"` or `"fleet"`. It says what the expected values read on the schedule core. `"catch"` reads the fleet's catch, and `"survey"` a survey at its time of year, which also gives the fleet an estimated q. `"fleet"` reads the catch of a fleet with catch data, and the survey otherwise. Here it is `"catch"`, so the fleet gets no survey read and no estimated q.
+    - `composition` is `TRUE` for counts or proportions of a total. `osa` is `TRUE` only with layout `"year"`, to mark the data for OSA residuals.
+    - `label` names the type's data sets in `nll_components`, the objective by data set, after the fleet name, as in `fleet1_parent_offspring`.
+2. **`R/observations.R`**: add `parent_offspring = parent_offspring_data_type` to the list in `observation_types()`. The order of the list is the order of a fleet's likelihoods in `nll_components`.
+3. **`R/distributions.R`**: if no density in `density_functions` fits the data, add one, as in "Adding a density". Here, a binomial.
+4. **`data-raw/fims_input_types.R`**: add `"parent_offspring"` and run the script, which rebuilds `data/fims_input_types.rda`. `FIMSFrame()` warns about a type that is not in `fims_input_types`.
+5. **A test file**, from `FIMS:::use_testthat_template("parent_offspring")`. Test known values of `expected_parent_offspring()`. Fit a model with the data on both cores, through `FIMSFrame()`, `initialize_fims()`, `fit_fims()`, `get_estimates()` and `simulate_fims()`. Check its tape with `compare_tape_with_plain_r()` in `tests/testthat/helper-tape-vs-r.R`, which compares the tape with the model run in plain R away from the starting values. `tests/testthat/test-data_type_predictions.R` does all of these for a test-only type, and `tests/testthat/test-check_observation_types.R` checks the new entry. A test can add a data type without editing the package, with `testthat::local_mocked_bindings(observation_types = ...)`, as those files do.
+
+    `expected` runs on the tape, so also add a case to `tests/testthat/test-integration-retape.R`, as the survey biomass case there does.
 
 # Adding a growth type
 
