@@ -110,6 +110,41 @@ test_that("`add_priors()` works with correct inputs", {
   )
 })
 
+test_that("`add_priors()` takes any density of the uncertainty column by its names there", {
+  normal_prior <- small_parameters |>
+    add_priors(
+      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      module_name = "Catchability",
+      fleet = "survey1"
+    )
+  #' @description Test that a `dnorm()` prior writes the same rows as `normal()`, its other name.
+  expect_identical(
+    object = small_parameters |>
+      add_priors(
+        log_q ~ dnorm(mean = log(0.5), sd = 0.2),
+        module_name = "Catchability",
+        fleet = "survey1"
+      ),
+    expected = normal_prior
+  )
+  lognormal_rows <- parameters_big |>
+    add_priors(
+      inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    dplyr::filter(target_label %in% "inflection_point")
+  #' @description Test that a `dlnorm()` prior writes its meanlog as the expected_mean row and the log of its sdlog as the log_sd row, named Dlnorm.
+  expect_equal(
+    object = dplyr::select(lognormal_rows, label, value, distribution),
+    expected = tibble::tibble(
+      label = c("expected_mean", "log_sd"),
+      value = c(log(2), log(0.5)),
+      distribution = "Dlnorm"
+    )
+  )
+})
+
 test_that("`add_priors()` scores each shared value once", {
   parameters <- small_parameters |>
     add_process(
@@ -242,6 +277,21 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
     object = jnll_with_constant_log_q_prior - get_jnll(constant_log_q),
     expected = -stats::dnorm(log_q_start, log(0.5), 0.2, log = TRUE)
   )
+
+  # The fishery's selectivity inflection point, estimated on the natural
+  # scale, starts at 2.
+  jnll_with_lognormal_prior <- parameters |>
+    add_priors(
+      inflection_point ~ dlnorm(meanlog = log(3), sdlog = 0.5),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    get_jnll()
+  #' @description Test that a lognormal prior on the fishery's inflection point adds its negative log density at the start, from stats::dlnorm(), to the joint negative log-likelihood.
+  expect_equal(
+    object = jnll_with_lognormal_prior - jnll_without_prior,
+    expected = -stats::dlnorm(2, log(3), 0.5, log = TRUE)
+  )
 })
 
 ## Edge handling ----
@@ -346,6 +396,26 @@ test_that("`add_priors()` returns correct error messages", {
     ),
     regexp = "has a process"
   )
+  #' @description Test that `add_priors()` errors for a prior with an argument its density does not have, and shows the density's arguments.
+  expect_error(
+    object = add_priors(
+      small_parameters,
+      log_q ~ dnorm(mean = 0, sdlog = 1),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "gives\\s+`sdlog`(.|\n)*dnorm\\(mean\\s+=\\s+,\\s+sd\\s+=\\s+\\)"
+  )
+  #' @description Test that `add_priors()` errors for a multinomial prior, whose sample size is not a parameter of its log density.
+  expect_error(
+    object = add_priors(
+      small_parameters,
+      log_q ~ dmultinom(prob = 0.5, size = 10),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "cannot\\s+be\\s+a\\s+prior"
+  )
   #' @description Test that `add_priors()` errors for a prior that is not `normal()`.
   expect_error(
     object = add_priors(
@@ -354,7 +424,7 @@ test_that("`add_priors()` returns correct error messages", {
       module_name = "Catchability",
       fleet = "survey1"
     ),
-    regexp = "priors\\s+are\\s+implemented"
+    regexp = "A\\s+prior\\s+can\\s+be"
   )
   #' @description Test that `add_priors()` errors for a target with no rows in the module.
   expect_error(
@@ -401,7 +471,7 @@ test_that("`add_priors()` returns correct error messages", {
       module_name = "Catchability",
       fleet = "survey1"
     ),
-    regexp = "must\\s+be\\s+1\\s+number\\s+>\\s+0"
+    regexp = "has\\s+an\\s+`sd`\\s+of\\s+0\\s+or\\s+less"
   )
   #' @description Test that `add_priors()` errors for a prior mean of NA.
   expect_error(
@@ -431,7 +501,60 @@ test_that("`add_priors()` returns correct error messages", {
       module_name = "Catchability",
       fleet = "survey1"
     ),
-    regexp = "must\\s+be\\s+1\\s+number\\s+>\\s+0"
+    regexp = "prior\\s+sd\\s+must\\s+be\\s+1\\s+number"
+  )
+})
+
+test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
+  data <- FIMSFrame(data_big)
+  parameters <- setup_default_parameters(data)
+  log_q_start <- dplyr::filter(
+    parameters, label == "log_q", fleet %in% "survey1"
+  )[["value"]]
+  #' @description Test that the default survey log_q starts at 0 or less, so a lognormal prior on it cannot score it.
+  expect_lte(object = log_q_start, expected = 0)
+  #' @description Test that the model stops for a lognormal prior on a log_q of 0 or less, which would make the objective NaN, and names the target.
+  expect_error(
+    object = parameters |>
+      add_priors(
+        log_q ~ dlnorm(meanlog = 0, sdlog = 1),
+        module_name = "Catchability",
+        fleet = "survey1"
+      ) |>
+      initialize_fims(data),
+    regexp = paste0(
+      "`dlnorm`\\s+prior\\s+on\\s+\"Catchability.survey1.log_q\"\\s+",
+      "has\\s+a\\s+value\\s+of\\s+0\\s+or\\s+less"
+    )
+  )
+  edited_inflection_point <- parameters |>
+    add_priors(
+      inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    dplyr::mutate(value = dplyr::if_else(
+      module_name == "Selectivity" & fleet %in% "fleet1" &
+        label == "inflection_point",
+      -1, value
+    ))
+  #' @description Test that the model stops for a value edited to -1 after a lognormal prior was added to it, and shows the value.
+  expect_error(
+    object = initialize_fims(edited_inflection_point, data),
+    regexp = "value\\s+of\\s+0\\s+or\\s+less(.|\n)*-1"
+  )
+  # The growth coefficient of 0.2 is estimated as its log, about -1.61.
+  growth_prior <- parameters_with_priors |>
+    add_priors(
+      log_growth_coefficient ~ dlnorm(meanlog = 0, sdlog = 1),
+      module_name = "Growth"
+    )
+  #' @description Test that a lognormal prior on a growth value is checked on the log scale the model estimates it, where a coefficient of 0.2 is negative.
+  expect_error(
+    object = FIMS:::initialize_densities(
+      FIMS:::initialize_parameters(growth_prior)[["parameter_table"]]
+    ),
+    regexp = "\"Growth.log_growth_coefficient\"\\s+has\\s+a\\s+value\\s+of\\s+0"
   )
 })
 

@@ -86,11 +86,12 @@ prior_densities <- function(parameter_table) {
     )
     name_of <- function(label) rows[["name"]][rows[["label"]] == label][1]
     check_density_parameter_rows(rows, target_rows, target)
+    family <- prior_family(rows, target)
     hyperparameter_labels <- setdiff(unique(rows[["label"]]), "expected_mean")
-    list(
+    spec <- list(
       distribution_type = "prior",
       nll_label = target,
-      family = prior_family(rows, target),
+      family = family,
       target = target,
       positions = positions[!duplicated(shared_key)],
       expected = name_of("expected_mean"),
@@ -100,6 +101,11 @@ prior_densities <- function(parameter_table) {
       ),
       fleet = NA_character_
     )
+    # The prior's rows must be its density's parameters, such as log_sd,
+    # before the density can check the target's values with them.
+    check_density_arguments(spec)
+    check_prior_values(rows, target_rows, target, family)
+    spec
   })
 }
 
@@ -477,6 +483,45 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
     ))
   }
   invisible(TRUE)
+}
+
+#' Stop when a prior's density cannot score a value of its target
+#'
+#' The target's values are on the scale the model estimates them, such as
+#' log(growth_coefficient) for a prior on log_growth_coefficient, so a
+#' lognormal prior on a value of 0 or less, which would make the objective
+#' NaN, is found here. add_priors() checks only the prior's own parameters,
+#' because the values can be edited after it and growth values reach their
+#' estimation scale only here (growth_to_working_scale()).
+#'
+#' @param rows The prior's own rows.
+#' @param target_rows The target's rows in the parameter table.
+#' @param target The target's flat name.
+#' @param family The prior's density (prior_family()).
+#' @noRd
+check_prior_values <- function(rows, target_rows, target, family) {
+  density <- density_functions[[family]]
+  if (is.null(density[["check"]])) {
+    return(invisible(TRUE))
+  }
+  # The prior's own parameters by the names its formula uses, such as sdlog
+  # from the log_sd row.
+  parameter_rows <- dplyr::filter(rows, .data[["label"]] != "expected_mean")
+  parameters <- density[["formula"]][["write"]](
+    split(parameter_rows[["value"]], parameter_rows[["label"]])
+  )
+  values <- target_rows[["value"]]
+  problems <- density[["check"]](values, parameters)
+  if (all(is.na(problems))) {
+    return(invisible(TRUE))
+  }
+  problem <- stats::na.omit(problems)[[1]]
+  cli::cli_abort(c(
+    "x" = "The {.code {family}} prior on {.val {target}} has {problem}.",
+    "i" = "The prior applies to {.val {target}} on the scale the model
+    estimates it, where it starts at {.val {unique(values[problems %in%
+    problem])}}."
+  ))
 }
 
 #' 1 density spec per data set

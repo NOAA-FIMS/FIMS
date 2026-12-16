@@ -60,8 +60,8 @@
 #'   that returns 1 problem per observation as text, such as "a value of 0
 #'   or less", and NA where there is none. `observed` is NA where it is not
 #'   known, as when a formula is parsed. parse_data_distribution(),
-#'   FIMSFrame() and add_priors() stop on a problem, so the objective is not
-#'   left NaN.
+#'   FIMSFrame(), add_priors() and prior_densities() stop on a problem, so
+#'   the objective is not left NaN.
 #' @param osa NULL, or a function that returns the non-missing observations
 #'   on the scale where the density is normal, such as their logs for the
 #'   lognormal. The data sets of a data type with `osa` TRUE that use the

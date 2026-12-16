@@ -687,18 +687,27 @@ write_deviation_process <- function(parameters, process, estimation_type,
   )
 }
 
-#' Add a normal prior on 1 parameter
+#' Add a prior on 1 parameter
 #'
-#' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The mean and sd are written as
-#' constant expected_mean and log_sd rows whose `target_label` is the
-#' parameter's name in the model. [initialize_fims()] stops if either is not
-#' constant, as an estimated prior sd would shrink toward 0. A prior on a
-#' parameter with 1 value per year, age or category applies to each value, and
-#' its rows have `NA` on every axis.
+#' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
+#' a constant expected_mean row, and its other parameters as constant rows by
+#' the names the distribution uses, such as a log_sd row for the sd. Each row's
+#' `target_label` is the parameter's name in the model. [initialize_fims()]
+#' stops if a row is not constant, as an estimated prior sd would shrink
+#' toward 0. A prior on a parameter with 1 value per year, age or category
+#' applies to each value, and its rows have `NA` on every axis.
 #' Values that share 1 estimate, such as a time block, are scored once, so the
 #' prior's weight does not depend on how many years share the estimate.
 #' Constant values are scored too, which adds a constant to the objective but
 #' does not change the estimates.
+#'
+#' A prior can use any distribution of the data's `uncertainty` column except
+#' `dmultinom`, written the same way, such as
+#' `inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5)`.
+#' [fims_distributions] lists them. `normal(mean = , sd = )` is
+#' `dnorm(mean = , sd = )`. [initialize_fims()] stops when the distribution
+#' cannot score a value of the target, such as a lognormal prior on a value
+#' of 0 or less.
 #'
 #' Any parameter can take a prior, named as the model names it:
 #' - A module parameter by its tibble label, such as `logit_steep` or
@@ -714,9 +723,10 @@ write_deviation_process <- function(parameters, process, estimation_type,
 #'   `index_log_sd`.
 #'
 #' @inheritParams add_process
-#' @param formula `target ~ normal(mean = , sd = )`, with the mean and sd on
-#'   the scale of the target.
-#' @return The parameter tibble with the prior's 2 rows added.
+#' @param formula `target ~ normal(mean = , sd = )`, or `target ~` another
+#'   distribution with its arguments. Each argument is 1 number, and the
+#'   distribution scores the target on the scale the model estimates it.
+#' @return The parameter tibble with the prior's rows added.
 #' @keywords setup_default_parameters
 #' @export
 #' @examples
@@ -734,36 +744,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
 add_priors <- function(parameters, formula, module_name, fleet = NA_character_) {
   parameters <- add_process_columns(parameters)
   target <- as.character(formula[[2]])
-  prior <- formula[[3]]
-  if (!is.call(prior) || !identical(prior[[1]], as.name("normal"))) {
-    cli::cli_abort(c(
-      "x" = "The prior is {.code {deparse(prior)}}.",
-      "i" = "Only {.code normal(mean = , sd = )} priors are implemented."
-    ))
-  }
-  # Match the arguments as R would, so normal(log(0.5), 0.2) works too.
-  prior_arguments <- as.list(match.call(function(mean, sd) NULL, prior))[-1]
-  # The mean and sd may name variables from where the formula was written.
-  prior_mean <- eval(prior_arguments[["mean"]], environment(formula))
-  prior_sd <- eval(prior_arguments[["sd"]], environment(formula))
-  if (!is_single_number(prior_mean)) {
-    cli::cli_abort(c(
-      "x" = "The prior mean of {.val {target}} is
-      {.code {deparse(prior_arguments[['mean']])}}.",
-      "i" = "The prior mean must be 1 number, on the scale of
-      {.val {target}}.",
-      "i" = "Give it as {.code {target} ~ normal(mean = 0, sd = 0.5)}."
-    ))
-  }
-  # The prior sd is written as its log, which is finite only above 0.
-  if (!is_single_number(prior_sd) || prior_sd <= 0) {
-    cli::cli_abort(c(
-      "x" = "The prior sd of {.val {target}} is
-      {.code {deparse(prior_arguments[['sd']])}}.",
-      "i" = "The prior sd must be 1 number > 0.",
-      "i" = "Give it as {.code {target} ~ normal(mean = 0, sd = 0.5)}."
-    ))
-  }
+  prior <- read_prior(formula[[3]], target, environment(formula))
   is_target <- prior_target_rows(parameters, target, module_name, fleet)
   target_fleets <- unique(parameters[["fleet"]][is_target])
   if (has_prior(parameters, target, module_name, target_fleets)) {
@@ -777,15 +758,117 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_) 
       age = NA, timing = NA, estimation_type = "constant",
       map_group = NA_integer_, re_structure = NA_character_,
       target_label = target, distribution_type = "prior",
-      distribution = "Dnorm"
+      distribution = prior[["distribution"]]
     )
   # The prior scores every value of its target, so its rows have NA on every
   # axis, which covers every level.
   template[partition_axes(parameters)] <- NA
+  parameter_rows <- Map(function(row_label, row_value) {
+    dplyr::mutate(template, label = row_label, value = row_value)
+  }, names(prior[["rows"]]), prior[["rows"]])
   dplyr::bind_rows(
     parameters,
-    dplyr::mutate(template, label = "expected_mean", value = prior_mean),
-    dplyr::mutate(template, label = "log_sd", value = log(prior_sd))
+    dplyr::mutate(template, label = "expected_mean", value = prior[["mean"]]),
+    unname(parameter_rows)
+  )
+}
+
+#' Read a prior's density and its values
+#'
+#' The prior is a call to a density of the uncertainty column
+#' (data_families()) with its argument names there, or to `normal()`, which
+#' is `dnorm()`. Its parameters become rows by the names the log density uses
+#' (`values` in the density's formula), such as log_sd for the sd. The
+#' density's check runs on the prior's own parameters here. The values it
+#' scores are checked when the model is built (check_prior_values()), on
+#' the scale the model estimates them.
+#'
+#' @param prior The right side of the add_priors() formula.
+#' @param target The target's name, for messages.
+#' @param environment Where the formula was written, for variables in it.
+#' @return A list with `family`, `distribution` (for the distribution column,
+#'   such as "Dnorm"), `mean` and `rows` (by the log density's names, such as
+#'   `log_sd`).
+#' @noRd
+read_prior <- function(prior, target, environment) {
+  families <- data_families()
+  name <- if (is.call(prior)) deparse1(prior[[1]]) else ""
+  family <- if (name == "normal") "dnorm" else name
+  if (!family %in% names(families)) {
+    cli::cli_abort(c(
+      "x" = "The prior is {.code {deparse1(prior)}}.",
+      "i" = "A prior can be {.code normal(mean = , sd = )} or a distribution
+      of the {.var uncertainty} column: {.or {.code {names(families)}}}."
+    ))
+  }
+  family_formula <- families[[family]][["formula"]]
+  argument_names <- c(
+    family_formula[["expected"]], family_formula[["parameters"]]
+  )
+  usage <- paste0(name, "(", paste(argument_names, "= ", collapse = ", "), ")")
+  unknown <- setdiff(names(prior[-1]), c(argument_names, ""))
+  if (length(unknown) > 0) {
+    cli::cli_abort(c(
+      "x" = "The prior on {.val {target}} gives {.arg {unknown}}.",
+      "i" = "Give it as {.code {target} ~ {usage}}."
+    ))
+  }
+  # Match the arguments as R would, so normal(log(0.5), 0.2) works too.
+  signature <- function() NULL
+  formals(signature) <- stats::setNames(
+    rep(alist(argument = ), length(argument_names)), argument_names
+  )
+  prior_arguments <- as.list(match.call(signature, prior))[-1]
+  # The arguments may name variables from where the formula was written.
+  values <- lapply(stats::setNames(nm = argument_names), function(argument) {
+    value <- eval(prior_arguments[[argument]], environment)
+    if (!is_single_number(value)) {
+      cli::cli_abort(c(
+        "x" = "The prior {argument} of {.val {target}} is
+        {.code {deparse1(prior_arguments[[argument]])}}.",
+        "i" = "The prior {argument} must be 1 number.",
+        "i" = "Give it as {.code {target} ~ {usage}}."
+      ))
+    }
+    value
+  })
+  parameters <- values[family_formula[["parameters"]]]
+  # The density's own check of the prior's parameters, such as a positive
+  # sd, before they are written as rows, so log() of a negative sd is never
+  # taken. There are no target values to check yet.
+  check <- families[[family]][["check"]]
+  if (!is.null(check)) {
+    problems <- stats::na.omit(check(NA_real_, parameters))
+    if (length(problems) > 0) {
+      cli::cli_abort(c(
+        "x" = "The {.code {name}} prior on {.val {target}} has
+        {problems[[1]]}.",
+        "i" = "The prior's parameters must be values {.code {name}}
+        allows."
+      ))
+    }
+  }
+  rows <- family_formula[["values"]](lapply(parameters, list))
+  # A parameter the log density does not take, such as the multinomial
+  # size, which comes from the data, cannot be a prior's row.
+  unused <- setdiff(
+    names(parameters), names(family_formula[["write"]](rows))
+  )
+  if (length(unused) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.code {family}} cannot be a prior, because its {.arg {unused}}
+      comes from the data.",
+      "i" = "Use another distribution, such as
+      {.code {target} ~ normal(mean = , sd = )}."
+    ))
+  }
+  list(
+    family = family,
+    distribution = paste0(
+      toupper(substring(family, 1, 1)), substring(family, 2)
+    ),
+    mean = values[[family_formula[["expected"]]]],
+    rows = rows
   )
 }
 
