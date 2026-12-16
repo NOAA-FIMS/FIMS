@@ -34,6 +34,10 @@ path coefficients, and the diagonal of \eqn{D} holds each node's SD. So
 This is the density of dsem, except in the first year of a random walk or
 of a node with an AR1 path (rule 4).
 
+The SEM, its paths and their text follow the dsem package by Jim Thorson
+(Thorson et al. 2024). FIMS builds the precision as dsem does with
+\code{gmrf_parameterization = "full"}.
+
 Each path is a row of the parameter tibble with \code{module_name} "SEM", its
 name as the \code{label}, and \code{from}, \code{to} and \code{lag} columns. So
 \code{\link[=add_priors]{add_priors()}} puts a prior on a path with \code{module_name = "SEM"}. The
@@ -141,6 +145,15 @@ parameters <- setup_default_parameters(data) |>
   ")
 get_sem(parameters)
 }
+}
+\references{
+Thorson, J.T., Andrews, A.G., Essington, T.E., and Large, S.I. 2024.
+Dynamic structural equation models synthesize ecosystem dynamics
+constrained by ecological mechanisms. Methods in Ecology and Evolution
+15(4): 744-755. https://doi.org/10.1111/2041-210X.14289.
+
+Thorson, J.T. dsem: Dynamic structural equation models. R package version
+3.0.0. https://github.com/James-Thorson-NOAA/dsem.
 }
 \seealso{
 \code{\link[=add_covariate]{add_covariate()}}, \code{\link[=get_sem]{get_sem()}}

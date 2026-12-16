@@ -114,6 +114,15 @@ parameters <- parameters |>
   )
 }
 }
+\references{
+Thorson, J.T., Andrews, A.G., Essington, T.E., and Large, S.I. 2024.
+Dynamic structural equation models synthesize ecosystem dynamics
+constrained by ecological mechanisms. Methods in Ecology and Evolution
+15(4): 744-755. https://doi.org/10.1111/2041-210X.14289.
+
+Thorson, J.T. dsem: Dynamic structural equation models. R package version
+3.0.0. https://github.com/James-Thorson-NOAA/dsem.
+}
 \seealso{
 \code{\link[=add_sem]{add_sem()}}, \code{\link[=get_sem]{get_sem()}}
 }
