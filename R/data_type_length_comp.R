@@ -43,6 +43,7 @@ length_comp_data_type <- list(
   layout = "year_length",
   composition = TRUE,
   osa = FALSE,
+  keys = NULL,
   read = read_length_comp,
   expected = NULL,
   quantities = NULL

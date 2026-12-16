@@ -35,6 +35,11 @@
 #   value per year, so its layout is not "year".
 # - `osa`: TRUE to mark its observations for OSA residuals (osa_observations()
 #   in R/model.R). OSA residuals are by year, so the layout must be "year".
+# - `keys`: NULL, or the names of data columns besides `data_columns`
+#   (R/partition.R) that its rows need, such as the birth year of a kin pair.
+#   FIMSFrame() stops when a row of the type has no value in one. A key is
+#   never an axis, and rows of other types can hold NA in it. Only a "keyed"
+#   layout has keys, as the others have 1 value per year, age or length bin.
 # - `read`: the function that reads 1 fleet's data set. It takes `data` (a
 #   FIMSFrame), `fleet`, `data_type` and `fleet_data` (the fleet's entry from
 #   initialize_fleet()). It returns a list with `observed` (a vector, or a
@@ -94,6 +99,14 @@ data_types_with <- function(field, values = TRUE) {
 #' @noRd
 data_type_quantities <- function() {
   unlist(unname(lapply(observation_types(), `[[`, "quantities")))
+}
+
+#' The key columns of the data types
+#'
+#' @return The names of the columns in the `keys` of any data type.
+#' @noRd
+data_type_keys <- function() {
+  unique(unlist(lapply(observation_types(), `[[`, "keys")))
 }
 
 #' The data rows of 1 fleet and 1 data type
@@ -182,6 +195,20 @@ check_observation_types <- function(types = observation_types()) {
       problems <- c(problems, cli::format_inline(
         "{data_type}: {.var composition} is TRUE, but a composition has more
         than 1 value per year and the layout is {.val year}."
+      ))
+    }
+    keys <- entry[["keys"]]
+    if (!is.null(keys) && (!is.character(keys) ||
+      any(keys %in% c(data_columns, partition_reserved_names)))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var keys} is not a character vector, or names a
+        column in {.var data_columns} or {.var partition_reserved_names}."
+      ))
+    }
+    if (!is.null(keys) && !identical(entry[["layout"]], "keyed")) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var keys} is given, but the layout is not
+        {.val keyed}."
       ))
     }
     read_arguments <- c("data", "fleet", "data_type", "fleet_data")

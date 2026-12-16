@@ -53,6 +53,10 @@ test_that("`check_observation_types()` returns correct outputs for edge cases", 
   expect_true(FIMS:::check_observation_types(
     with_entry(layout = "keyed", osa = FALSE)
   ))
+  #' @description Test that a data type with a key column of its own, such as a birth year, passes the check.
+  expect_true(FIMS:::check_observation_types(
+    with_entry(keys = "birth_year", layout = "keyed", osa = FALSE)
+  ))
 })
 
 ## Error handling ----
@@ -61,6 +65,16 @@ test_that("`check_observation_types()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_observation_types(with_entry(layout = "year_sex")),
     regexp = "survey_biomass: `layout` is not"
+  )
+  #' @description Test that check_observation_types() errors for a key that is a column FIMS reads for every data type.
+  expect_error(
+    object = FIMS:::check_observation_types(with_entry(keys = "timing")),
+    regexp = "`keys` is not a character vector, or names a\\s+column"
+  )
+  #' @description Test that check_observation_types() errors for a key on a layout with 1 value per year.
+  expect_error(
+    object = FIMS:::check_observation_types(with_entry(keys = "birth_year")),
+    regexp = "`keys` is given, but the layout is not\\s+\"keyed\""
   )
   #' @description Test that check_observation_types() errors for OSA residuals on data that are not by year.
   expect_error(

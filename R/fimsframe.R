@@ -1819,7 +1819,8 @@ validate_observation_duplicates <- function(data) {
       "i" = "Each fleet can have only 1 row of a data type for each
       {.var timing} and each {.var age} or {.var length} the type reads.
       Conditional age-at-length reads both. Rows that differ in an axis
-      level, such as an area, are separate observations.",
+      level, such as an area, or in a data type key, such as a birth year,
+      are separate observations.",
       "i" = "Use {.code {count_call}} to find the rows."
     ))
   }
@@ -2006,6 +2007,38 @@ validate_lognormal_observations <- function(data) {
       "i" = "Use {.code dplyr::filter(data, type %in% c('catch', 'index'),
       observed != -999, observed <= 0)} to find the rows."
     ))
+  }
+  invisible(TRUE)
+}
+
+# A data type can read columns of its own, its `keys` (R/observations.R),
+# such as the birth year of a kin pair. Every row of the type needs a value
+# in each. Rows of other types can hold NA in them.
+validate_data_type_keys <- function(data) {
+  types <- observation_types()
+  for (data_type in intersect(names(types), unique(data[["type"]]))) {
+    is_type <- data[["type"]] == data_type
+    for (key in types[[data_type]][["keys"]]) {
+      if (!key %in% names(data)) {
+        cli::cli_abort(c(
+          "x" = "The data have {.val {data_type}} rows but no {.var {key}}
+          column.",
+          "i" = "Each {.val {data_type}} row needs a {.var {key}} value. Rows
+          of other types can hold NA."
+        ))
+      }
+      n_missing <- sum(is_type & is.na(data[[key]]))
+      if (n_missing > 0) {
+        cli::cli_abort(c(
+          "x" = "{n_missing} {.val {data_type}} row{?s} {?has/have} no
+          {.var {key}}.",
+          "i" = "Each {.val {data_type}} row needs a {.var {key}} value. Rows
+          of other types can hold NA.",
+          "i" = "Use {.code dplyr::filter(data, type == \"{data_type}\",
+          is.na({key}))} to find the rows."
+        ))
+      }
+    }
   }
   invisible(TRUE)
 }
@@ -2339,6 +2372,7 @@ FIMSFrame <- function(data) {
 
   validate_fleets_have_observations(data)
   validate_catch_and_index_units(data)
+  validate_data_type_keys(data)
   validate_uncertainty(data)
   validate_lognormal_observations(data)
 

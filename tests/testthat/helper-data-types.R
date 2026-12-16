@@ -20,6 +20,7 @@ survey_biomass_data_type <- list(
   layout = "year",
   composition = FALSE,
   osa = TRUE,
+  keys = NULL,
   # Read as an index is read.
   read = FIMS:::read_index,
   expected = expected_survey_biomass,

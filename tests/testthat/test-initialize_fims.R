@@ -1982,7 +1982,7 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
         uniform_partition() |>
         initialize_fims(data = axis_frame)
     ),
-    regexp = "share\\s+type(.|\n)*differ\\s+in\\s+\"source\""
+    regexp = "share\\s+every\\s+axis\\s+level\\s+and\\s+`type`(.|\n)*differ\\s+in\\s+\"source\""
   )
   two_sex <- uniform_partition(default_parameters)
   is_fleet1_f <- two_sex[["label"]] == "log_Fmort" &

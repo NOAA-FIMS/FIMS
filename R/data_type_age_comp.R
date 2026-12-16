@@ -32,6 +32,7 @@ age_comp_data_type <- list(
   layout = "year_age",
   composition = TRUE,
   osa = FALSE,
+  keys = NULL,
   read = read_age_comp,
   expected = NULL,
   quantities = NULL
