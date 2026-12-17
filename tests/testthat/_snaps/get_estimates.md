@@ -8,7 +8,7 @@
       cat(trimws(estimates_snapshot_lines, which = "right"), sep = "\n")
     Output
       # A tibble: 13,997 x 18
-          module_name module_id module_type label            type   type_id
+          module_name module_id module_type label              type_id
           <chr>           <int> <chr>       <chr>            <chr>    <int>
         1 Fleet               1 <NA>        log_Fmort        vector       4
         2 Fleet               1 <NA>        log_Fmort        vector       4
