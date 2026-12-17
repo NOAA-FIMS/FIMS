@@ -105,7 +105,7 @@ By just passing the data to `setup_default_parameters()`, the default values for
 - "BevertonHolt" for the recruitment module
 - "Dnorm" distribution for recruitment deviations (log_devs)
 - "EWAA" for the Growth module,
-- "Logistic" for the Maturity module,
+- "Logistic" for the Maturity module, or "Empirical" when the data have maturity-at-age rows,
 - "AgeSpecific" for the NaturalMortality module, and
 - "Equilibrium" for the InitialNumbers module, the unfished numbers at age scaled by the recruitment deviations of the cohorts in them.
 

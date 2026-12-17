@@ -109,7 +109,7 @@ draw <- function() {
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Rows of each data type, read by its own file, and inputs such as fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
+    "Rows of each data type, read by its own file, and inputs such as maturity or fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
     bands[["user"]]
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")

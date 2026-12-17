@@ -37,7 +37,7 @@ The input data for a FIMS model is a single long data frame with the following c
 
 Two drawbacks of the long format are (1) some information is duplicated, and (2) the long format is harder to read and understand by looking at the raw data frame. To meet this second challenge, the FIMS team is working on functions to summarize, visualize, and check for errors in the input data.
 
-The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
+The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
 
 The individual data types are described in more detail below after introducing the example data set that is included in the package. See `?data_big` for documentation on each required column of your data object. Though, if you are building your long data frame with individual pieces, there is no reason to include columns that you do not need in your individual pieces. For example, `age` and `length` are not needed for your catch data.
 
@@ -355,6 +355,44 @@ FIMS::data_big |>
   geom_hline(yintercept = 0) +
   ggtitle("Weight-at-age by time step in data_big example data set")
 ```
+
+## Maturity-at-age data (`type == "maturity_at_age"`)
+
+Maturity-at-age data are optional. When they are present, `setup_default_parameters()` uses Empirical maturity in place of the default logistic maturity curve, with a message. Empirical maturity uses the rows as the proportion mature at age when calculating spawning biomass. To use the logistic curve instead, replace the Maturity rows of the parameters with `setup_default_Maturity(data, module_type = "Logistic")`.
+
+Each row gives the proportion mature, from 0 to 1, in the `observed` column for 1 age. The `unit` column must be `proportion` and the `fleet` must be `NA`, because maturity applies to the population rather than to a fleet. The `uncertainty` column is not used, so it can be `NA`. Maturity cannot differ by sex or another category, so any category column, such as `sex`, must be `NA` (see `vignette("fims-partition")`).
+
+Maturity can be constant or vary by year:
+
+  1. rows with `timing = NA` apply to every year, and
+  2. rows with a `timing` replace those values for that year.
+
+Maturity in a year changes spawning biomass in that year and, through the stock-recruitment relationship, recruitment in the following year. Maturity in the first model year also sets unfished spawning biomass per recruit, so it affects the stock-recruitment curve and the spawning biomass ratio in every year.
+
+Every model age needs a value for each `timing` that is used. Maturity-at-age rows do not set the model ages, which come from the age compositions and the weight at age. Without `timing = NA` rows, each model year needs rows, and so does the year after the last model year (as for weight at age). Those rows do not add a model year. Projection years are model years, so they need rows unless `timing = NA` rows are given.
+
+`data_big` does not include maturity-at-age data. The example below adds 1 ogive for every year (`timing = NA`) and a different one for the second model year.
+
+```{r data_big-maturity_at_age}
+maturity_ages <- get_ages(data_4_model)
+maturity_at_age <- tibble::tibble(
+  type = "maturity_at_age",
+  fleet = NA_character_,
+  age = rep(maturity_ages, times = 2),
+  length = NA_real_,
+  timing = rep(
+    c(NA, get_start_year(data_4_model) + 1),
+    each = length(maturity_ages)
+  ),
+  observed = c(plogis(maturity_ages - 2), plogis(maturity_ages - 3)),
+  unit = "proportion",
+  uncertainty = NA_character_
+)
+data_with_maturity <- FIMSFrame(dplyr::bind_rows(data_big, maturity_at_age))
+setup_default_Maturity(data_with_maturity, module_type = "Empirical")
+```
+
+Empirical maturity has no parameters, so `setup_default_Maturity()` returns 1 placeholder row with `value = NA` that only names the form. The model reads the proportions from the data.
 
 ## Ageing error (`type == "ageing_error"`)
 
