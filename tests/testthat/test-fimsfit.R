@@ -45,7 +45,7 @@ test_that("`is.FIMSFit()` works with correct inputs", {
   expected_names <- c(
     "input", "obj", "opt", "max_gradient", "gradient", "report", "sdreport",
     "number_of_parameters", "run_time", "version", "estimates",
-    "convergence"
+    "convergence", "session_info"
   )
   #' @description Test a FIMSFit object has the correct slot names.
   expect_equal(

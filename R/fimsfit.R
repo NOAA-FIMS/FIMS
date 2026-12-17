@@ -17,6 +17,7 @@
 methods::setOldClass(Classes = "package_version")
 methods::setOldClass(Classes = "difftime")
 methods::setOldClass(Classes = "sdreport")
+methods::setOldClass(Classes = "sessionInfo")
 # Join sdreport and list into a class in case the sdreport is not created
 methods::setClassUnion("sdreportOrList", members = c("sdreport", "list"))
 
@@ -34,7 +35,8 @@ methods::setClass(
     run_time = "difftime",
     version = "package_version",
     estimates = "data.frame",
-    convergence = "data.frame"
+    convergence = "data.frame",
+    session_info = "sessionInfo"
   )
 )
 
@@ -44,13 +46,18 @@ methods::setMethod(
   f = "show",
   signature = "FIMSFit",
   definition = function(object) {
+    # A fit saved by an older version of FIMS can lack newer slots.
+    slots <- Filter(
+      function(name) methods::.hasSlot(object, name),
+      methods::slotNames(object)
+    )
     cli::cli_inform(c(
       "i" = "The object is of the class FIMSFit v.{get_version(object)}",
       "i" = "The slots can be accessed using {.fn get_*} functions, e.g.,",
       "*" = "{.fn get_estimates}",
       "*" = "{.fn get_obj}",
       "*" = "{.fn get_version}",
-      "i" = "The following slots are available: {methods::slotNames(object)}.",
+      "i" = "The following slots are available: {slots}.",
       "i" = "Use {.fn print} to see a summary of the fit."
     ))
   }
@@ -114,9 +121,39 @@ methods::setMethod(
         "i"
       )
     )
+    # Fits saved by older versions of FIMS have no session_info slot.
+    session_bullets <- character(0)
+    if (methods::.hasSlot(x, "session_info")) {
+      packages <- c(
+        x@session_info[["otherPkgs"]], x@session_info[["loadedOnly"]]
+      )
+      # sessionInfo() holds NA for a package whose files were removed.
+      description_of <- function(name) {
+        if (is.list(packages[[name]])) packages[[name]] else list()
+      }
+      version_of <- function(name) {
+        version <- description_of(name)[["Version"]]
+        if (is.null(version)) "unknown" else version
+      }
+      r_version <- x@session_info[["R.version"]]
+      # remotes and pak record the commit of a package installed from
+      # GitHub. pak records the version instead for a package installed
+      # from CRAN or another repository, so only a git hash is shown.
+      commit <- description_of("FIMS")[["RemoteSha"]]
+      session_bullets <- c(
+        "i" = paste0(
+          "Fit with R ", r_version[["major"]], ".", r_version[["minor"]],
+          ", RTMB ", version_of("RTMB"), " and TMB ", version_of("TMB")
+        ),
+        if (length(commit) == 1 && grepl("^[0-9a-f]{7,40}$", commit)) {
+          c("i" = paste("FIMS commit:", commit))
+        }
+      )
+    }
     cli::cli_inform(c(
       convergence_bullet,
       "i" = "FIMS model version: {.val {x@version}}",
+      session_bullets,
       "i" = "Total run time was {.val {rt}} {ru}",
       "i" = "Number of parameters: {all_parameters_info}",
       "i" = "Maximum gradient= {.val {x@max_gradient}}",
@@ -386,6 +423,34 @@ methods::setGeneric("get_version", function(x) standardGeneric("get_version"))
 #' @keywords fit_fims
 methods::setMethod("get_version", "FIMSFit", function(x) x@version)
 
+#' @return
+#' [get_session_info()] returns the [utils::sessionInfo()] of the R session
+#' that fit the model: the versions of R, FIMS, RTMB, TMB and the other loaded
+#' packages, and the operating system. A FIMS installed from GitHub with
+#' remotes or pak also records its commit, as `RemoteSha`. A fit used for
+#' advice can then be rerun with the same software. The record also holds the
+#' folders the packages were loaded from, which can include the user name.
+#' @export
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setGeneric(
+  "get_session_info",
+  function(x) standardGeneric("get_session_info")
+)
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setMethod("get_session_info", "FIMSFit", function(x) {
+  if (!methods::.hasSlot(x, "session_info")) {
+    cli::cli_abort(c(
+      "x" = "{.arg x} has no {.field session_info} slot.",
+      "i" = "Fits saved by older versions of FIMS do not record the R
+      session.",
+      "i" = "Refit the model with {.fn fit_fims} to record it."
+    ))
+  }
+  x@session_info
+})
+
 # methods::setValidity ----
 
 methods::setValidity(
@@ -449,6 +514,8 @@ is.FIMSFit <- function(x) {
 #' @param convergence A data frame with one row per convergence check, as
 #'   returned by [get_convergence()]. [fit_fims()] fills it in. The default has
 #'   no rows, which means no checks were run.
+#' @param session_info The R session that fit the model, from
+#'   [utils::sessionInfo()]. The default is the current session.
 #'
 #' @return
 #' An object with an S4 class of `FIMSFit` is returned. The object will have the
@@ -490,6 +557,10 @@ is.FIMSFit <- function(x) {
 #'       A tibble with the result of each convergence check. See
 #'       [get_convergence()].
 #'     }
+#'     \item{\code{session_info}:}{
+#'       The [utils::sessionInfo()] of the session that fit the model. See
+#'       [get_session_info()].
+#'     }
 #'   }
 #' @keywords fit_fims
 #' @export
@@ -500,7 +571,8 @@ FIMSFit <- function(
   sdreport = list(),
   run_time = c("time_total" = as.difftime(0, units = "secs")),
   version = utils::packageVersion("FIMS"),
-  convergence = convergence_tibble(character(0), character(0))
+  convergence = convergence_tibble(character(0), character(0)),
+  session_info = utils::sessionInfo()
 ) {
   # Determine the number of parameters
   n_total <- length(obj[["env"]][["last.par.best"]])
@@ -564,7 +636,8 @@ FIMSFit <- function(
     run_time = run_time,
     version = version,
     estimates = estimates,
-    convergence = convergence
+    convergence = convergence,
+    session_info = session_info
   )
   fit
 }
@@ -1108,7 +1181,8 @@ methods::setMethod("as.list", signature(x = "FIMSFit"), function(x) {
         slot(x, y)
       }
     },
-    slotNames(class(x)),
+    # A fit saved by an older version of FIMS can lack newer slots.
+    Filter(function(y) methods::.hasSlot(x, y), slotNames(class(x))),
     SIMPLIFY = FALSE
   )
 })

@@ -11,7 +11,8 @@ FIMSFit(
   sdreport = list(),
   run_time = c(time_total = as.difftime(0, units = "secs")),
   version = utils::packageVersion("FIMS"),
-  convergence = convergence_tibble(character(0), character(0))
+  convergence = convergence_tibble(character(0), character(0)),
+  session_info = utils::sessionInfo()
 )
 }
 \arguments{
@@ -41,6 +42,9 @@ use the current version of the package that is loaded.}
 \item{convergence}{A data frame with one row per convergence check, as
 returned by \code{\link[=get_convergence]{get_convergence()}}. \code{\link[=fit_fims]{fit_fims()}} fills it in. The default has
 no rows, which means no checks were run.}
+
+\item{session_info}{The R session that fit the model, from
+\code{\link[utils:sessionInfo]{utils::sessionInfo()}}. The default is the current session.}
 }
 \value{
 An object with an S4 class of \code{FIMSFit} is returned. The object will have the
@@ -81,6 +85,10 @@ A tibble of estimates, derived quantities and fits to data. See
 \item{\code{convergence}:}{
 A tibble with the result of each convergence check. See
 \code{\link[=get_convergence]{get_convergence()}}.
+}
+\item{\code{session_info}:}{
+The \code{\link[utils:sessionInfo]{utils::sessionInfo()}} of the session that fit the model. See
+\code{\link[=get_session_info]{get_session_info()}}.
 }
 }
 }

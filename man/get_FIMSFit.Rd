@@ -26,6 +26,8 @@
 \alias{get_run_time,FIMSFit-method}
 \alias{get_version}
 \alias{get_version,FIMSFit-method}
+\alias{get_session_info}
+\alias{get_session_info,FIMSFit-method}
 \title{Get a slot in a FIMSFit object}
 \usage{
 get_input(x)
@@ -75,6 +77,10 @@ get_run_time(x)
 get_version(x)
 
 \S4method{get_version}{FIMSFit}(x)
+
+get_session_info(x)
+
+\S4method{get_session_info}{FIMSFit}(x)
 }
 \arguments{
 \item{x}{Output returned from \code{\link[=fit_fims]{fit_fims()}}.}
@@ -138,6 +144,13 @@ seconds as a \code{difftime} object.
 
 \code{\link[=get_version]{get_version()}} returns the \code{package_version} of FIMS that was used to fit
 the model.
+
+\code{\link[=get_session_info]{get_session_info()}} returns the \code{\link[utils:sessionInfo]{utils::sessionInfo()}} of the R session
+that fit the model: the versions of R, FIMS, RTMB, TMB and the other loaded
+packages, and the operating system. A FIMS installed from GitHub with
+remotes or pak also records its commit, as \code{RemoteSha}. A fit used for
+advice can then be rerun with the same software. The record also holds the
+folders the packages were loaded from, which can include the user name.
 }
 \description{
 There is an accessor function for each slot in the S4 class \code{FIMSFit}, where
