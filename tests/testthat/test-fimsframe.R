@@ -724,7 +724,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
   #' @description Test that `FIMSFrame()` returns an error when weight-at-age data repeat a timing.
   expect_error(
     FIMSFrame(dplyr::bind_rows(data_big, terminal_weight)),
-    regexp = "more than one row of weight-at-age data: 31"
+    regexp = "more\\s+than\\s+1\\s+row\\s+of\\s+weight-at-age\\s+data:\\s+31"
   )
 
   #' @description Test that `FIMSFrame()` returns an error when weight-at-age data have a timing after the year following the last model year.
@@ -897,7 +897,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
       data_big,
       !(type == "weight_at_age" & timing == 5 & age == 3)
     )),
-    regexp = "missing ages for these timings:\\s+\"5\""
+    regexp = "do\\s+not\\s+match\\s+the\\s+model\\s+ages\\s+\\(1-12\\)\\s+for\\s+these\\s+timings:\\s+\"5\""
   )
 
   #' @description Test that `FIMSFrame()` returns an error when weight at age is -999.

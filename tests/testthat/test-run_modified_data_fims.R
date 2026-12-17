@@ -73,6 +73,54 @@ test_that("run_modified_data_fims() peels the last years of a model with fecundi
   )
 })
 
+test_that("run_modified_data_fims() peels the last years of a model with maturity at age", {
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  data_4_model <- FIMSFrame(data_big)
+  ages <- get_ages(data_4_model)
+  end_year <- get_end_year(data_4_model)
+  logistic_curve <- stats::plogis(ages, location = 2, scale = 1)
+  maturity_rows <- function(timing, observed = logistic_curve) {
+    tibble::tibble(
+      type = "maturity_at_age", fleet = NA_character_, age = ages,
+      length = NA_real_, timing = timing, observed = observed,
+      unit = "proportion", uncertainty = NA_character_
+    )
+  }
+  run_peel <- function(data) {
+    suppressMessages(run_modified_data_fims(
+      years_to_remove = 1,
+      data = data,
+      parameters = setup_default_parameters(FIMSFrame(data))
+    ))
+  }
+  # Rows for every model year and the year after the last, with no
+  # timing = NA rows.
+  timed_only <- dplyr::bind_rows(
+    data_big,
+    purrr::map(get_start_year(data_4_model):(end_year + 1), maturity_rows)
+  )
+  #' @description Test that a 1-year peel of a model with maturity at age by year and no timing = NA rows builds, because it keeps the rows of the year after its last year.
+  expect_no_error(object = run_peel(timed_only))
+  # The last model year is the year after the last of a 1-year peel.
+  with_default <- dplyr::bind_rows(
+    data_big,
+    maturity_rows(NA_real_),
+    maturity_rows(end_year, logistic_curve / 2)
+  )
+  peel_1 <- run_peel(with_default)
+  #' @description Test that a 1-year peel keeps the maturity at age rows of the year after its last year, with their values, rather than the timing = NA rows.
+  expect_equal(
+    object = get_data(get_input(peel_1)[["frame"]]) |>
+      dplyr::filter(type == "maturity_at_age", timing == end_year) |>
+      dplyr::arrange(age) |>
+      dplyr::pull(observed),
+    expected = logistic_curve / 2
+  )
+})
+
 test_that("run_modified_data_fims() removes conditional age-at-length data with only missing values left", {
   fit_at_start <- fit_fims
   local_mocked_bindings(

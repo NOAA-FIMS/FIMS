@@ -159,13 +159,14 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     last_year <- FIMS::get_end_year(data) - years_to_remove
     # Rows without a timing, e.g., length_bin rows, apply to every year.
     # Biomass is also calculated at the start of the year after the last year,
-    # which needs the weight at age in that year. Fecundity at age can have
-    # rows for that year too, so it is kept the same way.
+    # which needs the weight at age in that year. Maturity and fecundity at
+    # age can have rows for that year too, so they are kept the same way.
     data_mod <- data_to_use |>
       dplyr::filter(
         is.na(.data[["timing"]]) |
           .data[["timing"]] <= last_year |
-          (.data[["type"]] %in% c("weight_at_age", "fecundity_at_age") &
+          (.data[["type"]] %in%
+            c("weight_at_age", "maturity_at_age", "fecundity_at_age") &
             .data[["timing"]] == last_year + 1)
       )
     # A data type of a fleet with only -999 rows left, e.g., age compositions

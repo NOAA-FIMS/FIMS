@@ -1837,76 +1837,108 @@ population_weight_at_age_rows <- function(weight_data) {
   }
 }
 
-# Weight at age is not fit to data, so a missing age or year would change
-# biomass instead of adding a -999 observation. Rows with timing = NA are the
-# default for every year, and rows with a timing replace that default for that
-# year. Nothing is averaged.
-validate_weight_at_age <- function(data, ages, years) {
-  # Without ages there is no age dimension for weight at age to fill
+# Weight and maturity at age are not fit to data, so a missing age or year
+# would change biomass or spawning biomass instead of adding a -999
+# observation. Rows with timing = NA are the default for every year, and rows
+# with a timing replace that default for that year. Nothing is averaged.
+validate_at_age_input <- function(data, type, ages, years) {
+  # Without ages there is no age dimension to fill
   if (!"age" %in% colnames(data)) {
     return(invisible(TRUE))
   }
-  weight_data <- dplyr::filter(data, .data[["type"]] == "weight_at_age")
-  if (NROW(weight_data) == 0) {
+  input_rows <- dplyr::filter(data, .data[["type"]] == .env[["type"]])
+  if (NROW(input_rows) == 0) {
     return(invisible(TRUE))
   }
+  # e.g., "weight-at-age", for messages
+  type_label <- gsub("_", "-", type)
+  is_weight <- type == "weight_at_age"
 
-  outside_weight_timings <- setdiff(
-    stats::na.omit(unique(weight_data[["timing"]])),
+  outside_timings <- setdiff(
+    stats::na.omit(unique(input_rows[["timing"]])),
     years
   )
-  if (length(outside_weight_timings) > 0) {
+  if (length(outside_timings) > 0) {
     cli::cli_abort(c(
-      "x" = "The {.var weight_at_age} type in your input data contains
-      information for years outside {min(years)}-{max(years)}, i.e., the model
-      years and the year after the last model year, which is not allowed.",
-      "i" = "The invalid weight-at-age data occurs in the following timings:
-      {outside_weight_timings}.",
-      "i" = "Remove these rows of weight-at-age data, or extend the modeled
-      years by adding a row of catches row for invalid years.",
-      "i" = "Remember that you only need additional weight-at-age data for
-      one year beyond which you have other data so you can estimate the
-      biomass on January 01 after all catches have been removed from the
-      previous year."
+      "x" = "The {.var {type}} type in your input data contains
+      information for years outside {min(years)}-{max(years)}, the model
+      years and the year after the last model year.",
+      "i" = "The invalid {type_label} data occurs in the following timings:
+      {outside_timings}.",
+      "i" = "Remove these rows of {type_label} data, or extend the modeled
+      years by adding a catch row for each of these years.",
+      "i" = "Only the model years and the year after the last model year are
+      allowed."
     ))
   }
 
-  invalid_weights <- weight_data[["observed"]][
-    is.na(weight_data[["observed"]]) | weight_data[["observed"]] < 0
+  invalid_values <- input_rows[["observed"]][
+    is.na(input_rows[["observed"]]) | input_rows[["observed"]] < 0
   ]
-  if (length(invalid_weights) > 0) {
+  if (length(invalid_values) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var weight_at_age} has values that are missing or negative:
-      {.val {unique(invalid_weights)}}.",
-      "i" = "Weight at age is used to calculate biomass, so every row needs
-      a weight of 0 or more. Missing values, including -999, are not allowed.",
-      "i" = "Use {.code dplyr::filter(data, type == 'weight_at_age',
+      "x" = "{.var {type}} has values that are missing or negative:
+      {.val {unique(invalid_values)}}.",
+      "i" = if (is_weight) {
+        "Weight at age is used to calculate biomass, so every row needs a
+        weight of 0 or more. Missing values, including -999, are not allowed."
+      } else {
+        "Maturity at age is used to calculate spawning biomass, so every row
+        needs a value from 0 to 1. Missing values, including -999, are not
+        allowed."
+      },
+      "i" = "Use {.code dplyr::filter(data, type == '{type}',
       is.na(observed) | observed < 0)} to find the rows."
     ))
   }
 
-  duplicated_weight_timings <- weight_data |>
+  duplicated_timings <- input_rows |>
     dplyr::count(.data[["fleet"]], .data[["timing"]], .data[["age"]]) |>
     dplyr::filter(.data[["n"]] > 1) |>
     dplyr::pull(.data[["timing"]]) |>
     unique()
-  if (length(duplicated_weight_timings) > 0) {
+  if (length(duplicated_timings) > 0) {
+    # Columns that FIMS does not read as data can be axes, such as sex. Rows
+    # that differ only in them are most likely 1 set per category.
+    axis_columns <- setdiff(names(input_rows), data_columns)
+    repeated_within_axes <- input_rows |>
+      dplyr::count(dplyr::across(dplyr::all_of(
+        c("fleet", "timing", "age", axis_columns)
+      ))) |>
+      dplyr::filter(.data[["n"]] > 1)
+    differ_by_axis <- length(axis_columns) > 0 &&
+      NROW(repeated_within_axes) == 0
     cli::cli_abort(c(
-      "x" = "Only one row of weight_at_age data per fleet, timing, and age
-      are allowed in the input data for a FIMS model.",
-      "i" = "The following timings have more than one row of
-      weight-at-age data: {duplicated_weight_timings}.",
+      "x" = "{.var {type}} has more than 1 row for the same fleet, timing,
+      and age.",
+      "i" = "The following timings have more than 1 row of {type_label}
+      data: {dplyr::coalesce(as.character(duplicated_timings),
+      \"all years (NA)\")}.",
+      "i" = if (differ_by_axis) {
+        "Weight and maturity at age are the same in every category, such as
+        each sex, so the rows need {.code NA} in {.var {axis_columns}}."
+      },
       "i" = "Use {.code dplyr::filter(dplyr::count(data, type, timing, fleet,
-      age), type == 'weight_at_age', n > 1)} to investigate the problem."
+      age), type == '{type}', n > 1)} to investigate the problem."
     ))
   }
 
-  weight_fleets <- unique(stats::na.omit(weight_data[["fleet"]]))
-  if (!any(is.na(weight_data[["fleet"]]))) {
-    if (length(weight_fleets) > 1) {
+  input_fleets <- unique(stats::na.omit(input_rows[["fleet"]]))
+  if (!is_weight && length(input_fleets) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var {type}} has rows for
+      {cli::qty(length(input_fleets))}fleet{?s} {.val {input_fleets}}.",
+      "i" = "{.var {type}} is an input for the population, so its rows need
+      {.code fleet = NA}.",
+      "i" = "Use {.code dplyr::filter(data, type == '{type}',
+      !is.na(fleet))} to find the rows."
+    ))
+  }
+  if (is_weight && !any(is.na(input_rows[["fleet"]]))) {
+    if (length(input_fleets) > 1) {
       cli::cli_abort(c(
         "x" = "{.var weight_at_age} has rows for more than 1 fleet,
-        {.val {weight_fleets}}, and no rows with {.code fleet = NA}.",
+        {.val {input_fleets}}, and no rows with {.code fleet = NA}.",
         "i" = "The population weight at age, which is used for biomass, comes
         from rows with {.code fleet = NA}.",
         "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
@@ -1914,16 +1946,16 @@ validate_weight_at_age <- function(data, ages, years) {
       ))
     }
     cli::cli_warn(c(
-      "!" = "{.var weight_at_age} rows for fleet {.val {weight_fleets}} are
+      "!" = "{.var weight_at_age} rows for fleet {.val {input_fleets}} are
       used as the population weight at age because there are no rows with
       {.code fleet = NA}.",
       "i" = "Set {.code fleet = NA} for population weight at age."
     ))
   }
 
-  # Fleet rows are checked too, because a fleet uses its own rows for its
-  # catch and index weight
-  incomplete_timings <- weight_data |>
+  # Fleet rows are checked too, because a fleet uses its own weight at age for
+  # its catch and index weight
+  incomplete_timings <- input_rows |>
     dplyr::summarize(
       complete = length(.data[["age"]]) == length(ages) &&
         setequal(.data[["age"]], ages),
@@ -1940,33 +1972,103 @@ validate_weight_at_age <- function(data, ages, years) {
     dplyr::pull(.data[["label"]])
   if (length(incomplete_timings) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var weight_at_age} is missing ages for these timings:
+      "x" = "{.var {type}} rows do not match the model ages
+      ({min(ages)}-{max(ages)}) for these timings:
       {.val {incomplete_timings}}.",
-      "i" = "Every timing that is used, for the population or a fleet, needs
-      1 row for each model age ({min(ages)}-{max(ages)}).",
+      "i" = "The model ages come from the age compositions ({.var age_comp})
+      and the population weight at age ({.var weight_at_age} with
+      {.code fleet = NA}).",
+      "i" = if (is_weight) {
+        "Every timing that is used, for the population or a fleet, needs 1 row
+        for each model age."
+      } else {
+        "Every timing that is used needs 1 row for each model age."
+      },
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
-      'weight_at_age'), fleet, timing)} to see the number of ages in each
+      '{type}'), fleet, timing)} to see the number of ages in each
       timing."
+    ))
+  }
+
+  # Maturity only feeds spawning biomass, so a value of 0 at every age makes
+  # spawning biomass 0 in that year, and then recruitment and the objective
+  # function are undefined (NaN).
+  all_zero_timings <- if (is_weight) {
+    NULL
+  } else {
+    input_rows |>
+      dplyr::summarize(
+        all_zero = all(.data[["observed"]] == 0),
+        .by = dplyr::all_of("timing")
+      ) |>
+      dplyr::filter(.data[["all_zero"]]) |>
+      dplyr::pull(.data[["timing"]])
+  }
+  if (length(all_zero_timings) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var {type}} is 0 at every age for these timings:
+      {.val {all_zero_timings}}.",
+      "i" = "Spawning biomass would be 0, which makes recruitment and the
+      objective function undefined.",
+      "i" = "Use {.code dplyr::filter(data, type == '{type}', observed == 0)}
+      to find the rows."
     ))
   }
 
   # Only the population needs every year, because a fleet without rows for a
   # year uses the population weight for that year
-  population_weight <- population_weight_at_age_rows(weight_data)
-  if (!any(is.na(population_weight[["timing"]]))) {
-    missing_years <- setdiff(years, population_weight[["timing"]])
+  population_rows <- if (is_weight) {
+    population_weight_at_age_rows(input_rows)
+  } else {
+    input_rows
+  }
+  if (!any(is.na(population_rows[["timing"]]))) {
+    missing_years <- setdiff(years, population_rows[["timing"]])
     if (length(missing_years) > 0) {
       cli::cli_abort(c(
-        "x" = "{.var weight_at_age} is missing these years:
+        "x" = "{.var {type}} is missing these years:
         {.val {missing_years}}.",
-        "i" = "Weight at age is needed for every model year and the year
-        after the last one. A {.var timing} applies to that year only. Add
-        rows for the missing years, or set {.code timing = NA} for 1 set of
-        weights that is used for every year without its own rows.",
+        "i" = "{.var {type}} is needed for every model year and the year after
+        the last one. A {.var timing} applies to that year only. Add rows for
+        the missing years, or set {.code timing = NA} for 1 set of values that
+        is used for every year without its own rows.",
         "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type ==
-        'weight_at_age'), timing)} to see the years with rows."
+        '{type}'), timing)} to see the years with rows."
       ))
     }
+  }
+  invisible(TRUE)
+}
+
+# Maturity at age is a proportion mature, so it also needs values of 1 or less
+# and unit = "proportion". validate_at_age_input() checks everything else.
+validate_maturity_at_age <- function(data) {
+  maturity_rows <- dplyr::filter(data, .data[["type"]] == "maturity_at_age")
+  if (NROW(maturity_rows) == 0) {
+    return(invisible(TRUE))
+  }
+  above_one <- maturity_rows[["observed"]][maturity_rows[["observed"]] > 1]
+  if (length(above_one) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var maturity_at_age} has values above 1:
+      {.val {unique(above_one)}}.",
+      "i" = "{.var maturity_at_age} is the proportion mature at age, so every
+      value must be from 0 to 1.",
+      "i" = "Use {.code dplyr::filter(data, type == 'maturity_at_age',
+      observed > 1)} to find the rows."
+    ))
+  }
+  bad_units <- unique(maturity_rows[["unit"]])
+  bad_units <- bad_units[is.na(bad_units) | bad_units != "proportion"]
+  if (length(bad_units) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var maturity_at_age} has units other than {.val proportion}:
+      {.val {bad_units}}.",
+      "i" = "{.var maturity_at_age} is the proportion mature at age, so every
+      row needs {.code unit = \"proportion\"}.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+      'maturity_at_age'), unit)} to see the units."
+    ))
   }
   invisible(TRUE)
 }
@@ -2272,8 +2374,9 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' ## data
 #' The input data are both sorted (see the section below on sorting) and
 #' expanded to include -999 observations for all missing rows before returning
-#' them in the data slot. Weight-at-age rows are not expanded. See
-#' [model_weight_at_age()].
+#' them in the data slot. Weight-at-age and maturity-at-age rows are not
+#' expanded (see [model_weight_at_age()]). Maturity-at-age rows do not set the
+#' model ages, so they need 1 row for each model age.
 #' ### Ages
 #' Currently, ages must be integers, i.e., FIMS cannot accommodate numeric ages
 #' like age 1.5 but we hope that this is something that we will be able to
@@ -2382,7 +2485,7 @@ FIMSFrame <- function(data) {
     data,
     !.data$type %in% c(
       "age_to_length_conversion", "weight_at_age", "ageing_error",
-      "fecundity_at_age"
+      "fecundity_at_age", "maturity_at_age"
     )
   ) |>
     dplyr::pull(.data$timing)
@@ -2495,11 +2598,15 @@ FIMSFrame <- function(data) {
   }
   n_lengths <- length(lengths)
 
-  validate_weight_at_age(
-    data,
-    ages = ages,
-    years = start_year:(end_year + 1)
-  )
+  for (at_age_type in c("weight_at_age", "maturity_at_age")) {
+    validate_at_age_input(
+      data,
+      type = at_age_type,
+      ages = ages,
+      years = start_year:(end_year + 1)
+    )
+  }
+  validate_maturity_at_age(data)
   validate_ageing_error(data, ages = ages, years = years)
   validate_conditional_age_at_length(data, ages = ages)
 

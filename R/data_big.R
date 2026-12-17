@@ -43,7 +43,8 @@
 #'     units for the composition data, where the former is the preferred unit
 #'     of measurement. `proportion` is also used for `ageing_error` data, the
 #'     probability that a fish of a given true age is read as the age in
-#'     `age`.}
+#'     `age`, and for `maturity_at_age` data, the proportion of fish at each
+#'     age that are mature.}
 #'   \item{uncertainty}{A character string with a right-handed formula
 #'     specifying the distributional assumptions for the entry in `observed`.
 #'     See [FIMSFrame()] for more information about this column. For

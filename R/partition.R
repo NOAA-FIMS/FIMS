@@ -686,7 +686,8 @@ check_data_axes <- function(data_rows, categories) {
   by_category_data <- dplyr::filter(
     data_rows,
     .data[["type"]] %in% c(
-      "weight_at_age", "age_to_length_conversion", "ageing_error", "length_bin"
+      "weight_at_age", "maturity_at_age", "age_to_length_conversion",
+      "ageing_error", "length_bin"
     ),
     dplyr::if_any(dplyr::all_of(axes), ~ !is.na(.x))
   )
