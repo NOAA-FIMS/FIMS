@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-17 | The rules of the data and the parameter table are listed in [inputs.md](inputs.md) and updated in the PR that changes them (O14). | Grant | The PR that added inputs.md |
 | 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored, with a warning on the schedule core. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |
 | 2026-12-17 | Each prior, process and data likelihood reads its values at positions set at setup, not by comparing lengths on the tape. | Eric (proposed), Grant | Eric's review (E6) |
 | 2026-12-17 | FIMS requires RTMB 3.0, the version the automated checks use. | Eric (proposed), Grant | Eric's comment on the architecture document |
@@ -21,7 +22,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 | 2026-12-16 | Projection years use recruitment deviations around the stock-recruit curve, or the mean recruitment of chosen years, not the `log_r` form. | Grant | [Discussion 2084](https://github.com/NOAA-FIMS/FIMS/discussions/2084) |
 | 2026-12-16 | v1.0 is released by September 30, 2027. | Kelli | [Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045) |
 | 2026-12-16 | In the initial draft due January 6, 2027, age, length and year are not axes. The team weighs in after (O16). | Grant, with Kelli's agreement for the draft | [Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045), [#2078](https://github.com/NOAA-FIMS/FIMS/pull/2078) |
-| 2026-12-16 | Ages FIMS cannot use stop with a message. The model ages come from the `age_comp` and `weight_at_age` rows. | Grant | [#2075](https://github.com/NOAA-FIMS/FIMS/pull/2075) |
+| 2026-12-16 | Ages FIMS cannot use stop with a message. The model ages come from the `age_comp` and population `weight_at_age` rows. | Grant | [#2075](https://github.com/NOAA-FIMS/FIMS/pull/2075) |
 | 2026-12-15 | Retention is a module type with the selectivity forms. Catch data stay all catch. Reported F counts the fish that die, kept or discarded, and `discard_mortality` is fixed, 1 by default. | Grant | [#2076](https://github.com/NOAA-FIMS/FIMS/pull/2076) |
 | 2026-12-15 | The default `log_M` is 1 row for all ages and years. For M by age, use 1 row per age instead. | Grant | [#2070](https://github.com/NOAA-FIMS/FIMS/pull/2070) |
 | 2026-12-15 | NaturalMortality (AgeSpecific, WeightBased) and InitialNumbers (Equilibrium default, Free) become module types. | Grant | [#2066](https://github.com/NOAA-FIMS/FIMS/pull/2066), [#2068](https://github.com/NOAA-FIMS/FIMS/pull/2068), [#2069](https://github.com/NOAA-FIMS/FIMS/pull/2069) |
@@ -84,7 +85,7 @@ E1 to E20 are the decisions in Eric's review of 2026-12-17, with Eric's preferre
 | O11 | OSA residuals for compositions ([issue 546](https://github.com/NOAA-FIMS/FIMS/issues/546)), and the residuals and columns stockplotr reads ([#1996](https://github.com/NOAA-FIMS/FIMS/pull/1996)) | |
 | O12 | Whether #2057, #2069 and #2070, which change what users type or get, need a Discussion, and whether additions do too | Eric: treat interface changes in the Decided table as provisional until the team agrees. |
 | O13 | Whether tools that read FIMS output, such as stockplotr, needed the JSON output (removed 2026-11-28) | Eric D9 |
-| O14 | `validate_parameters()` and a data dictionary for the parameter table | Eric D3 |
+| O14 | `validate_parameters()` and a data dictionary for the parameter table | Eric D3. [inputs.md](inputs.md) lists the columns and rules (2026-12-17). `validate_parameters()` is open. |
 | O15 | Formulas stored as text, such as in `fitted_uncertainty` | A package such as distributional would be a new dependency. |
 | O16 | Whether age, length and time become axes like sex and area in v1.0 or later ([Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045)) | Related: E19. |
 | O17 | How spawning biomass and output are defined with a sex axis, and whether fecundity becomes a module type with forms ([#2004](https://github.com/NOAA-FIMS/FIMS/issues/2004), [#1854](https://github.com/NOAA-FIMS/FIMS/issues/1854)) | |

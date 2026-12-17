@@ -1,0 +1,144 @@
+# FIMS inputs
+
+FIMS reads 2 inputs: the data, checked by `FIMSFrame()`, and the parameter table, made by `setup_default_parameters()` and changed by the `add_*()` functions. This page lists the rules of each in one place and says which rules stop or warn when broken. The vignettes show how to use them.
+
+The terms core, axis, level, category, module type and form are defined under "Terms" in [README.md](README.md#terms).
+
+## Data
+
+Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timing`, `observed` or `unit`, or have neither `age` nor `length`.
+
+### Columns
+
+| Column | Meaning | Rules |
+|---|---|---|
+| `type` | The data type, such as `catch` or `age_comp`. | An unknown type warns. |
+| `fleet` | The fleet or survey. `NA` is the population, for weight, maturity and fecundity at age. | Every fleet needs catch, index or composition rows. `initialize_fims()` stops on a fleet name with a `.`. |
+| `timing` | The year, a whole number on any scale, such as 1 to 30 or 1990 to 2019. | A fraction stops. The model years run from the first to the last timing of every row except the at-age, ageing-error and age-to-length rows. |
+| `age` | The age, a whole number. | The model ages run from the youngest to the oldest age of the `age_comp` and population `weight_at_age` rows. |
+| `length` | The lower edge of a length bin. The bin runs to the next edge. | |
+| `observed` | The value. | See "Missing and special values" below. |
+| `unit` | The unit of `observed`. | Catch and index take `mt` or `number`, 1 per fleet and type. Compositions take `number` or `proportion`, and proportions sum to 1 within 1e-3. Maturity and ageing error take `proportion`. `FIMSFrame()` stops on other units. |
+| `uncertainty` | The density, as a formula such as `~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)`. The families are `dnorm`, `dlnorm` and `dmultinom`. For `ageing_error` rows, it holds the true age. | A number, or a formula that does not parse, stops. |
+| `fraction` | The fraction of the year, from 0 to under 1, at which a survey is read. | Read by the schedule core only, and the catch-at-age model stops on it. Each data set has 1 fraction, and catch and its compositions take none. A survey's compositions with no axis levels need the same fraction as its index, or the schedule core stops. With no `fraction`, a survey is read at the start of the year (see "Not yet true" in [README.md](README.md)). |
+
+### What a row holds, by type
+
+| Type | Each row |
+|---|---|
+| `catch` | A fleet's total catch in a year, kept and discarded. |
+| `index` | A survey value in a year, compared with q times selectivity times numbers. |
+| `age_comp`, `length_comp` | A count or proportion in 1 bin, for 1 fleet and year. It comes from the fleet's catch if the fleet has catch data, and from its survey otherwise. |
+| `conditional_age_at_length` | A count or proportion at 1 age, within 1 length bin and year. |
+| `weight_at_age` | Weight at age. `fleet = NA` is the population, used for biomass. A fleet name gives that fleet's weight. |
+| `maturity_at_age` | The proportion mature, from 0 to 1, with `fleet = NA`. |
+| `fecundity_at_age` | The spawning output of 1 mature fish at age. Read by the schedule core only. |
+| `ageing_error` | The probability that the true age, in `uncertainty`, is read as `age`. |
+| `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins. |
+| `age_to_length_conversion` | An age's share in each length bin. |
+
+### Missing and special values
+
+- `observed = -999` is missing and adds nothing to the likelihood. `FIMSFrame()` adds -999 rows for the missing years of each catch, index, `age_comp` and `length_comp` data set a fleet has.
+- `NA` in `observed` is also missing in index rows and in compositions given as counts. An `NA` catch stops in `initialize_fims()` with a message about `log_Fmort` (see "Not yet true" in [README.md](README.md)), so give an unknown catch as -999.
+- In `age_comp` and `length_comp` rows, a year with some bin rows absent stops. In counts, a -999 or `NA` bin drops that whole year from the likelihood. In proportions, the other bins then usually no longer sum to 1, so `FIMSFrame()` stops. If they still do, the year is dropped, as for counts. Set every bin of the year to -999 to leave it out.
+- `conditional_age_at_length` rows sum to 1 within each length bin, and `FIMSFrame()` does not check this. It does not add -999 rows for their missing years. An absent age row is a count of 0, and a -999 or `NA` drops that length bin in that year.
+- Weight, maturity, fecundity, ageing-error and age-to-length rows cannot be -999. `FIMSFrame()` stops on them.
+- A catch of 0 means no fishing that year, and it is left out of the likelihood.
+- A data set with no `uncertainty` formula stops in `initialize_fims()`, with an R error that does not say what is wrong (see "Not yet true" in [README.md](README.md)).
+- If some rows of a data set have an `uncertainty` formula and others do not, the rows without one use an sd of 1, or a multinomial sample size of 1. No message says so (see "Not yet true" in [README.md](README.md)).
+- `timing = NA` in weight, maturity, fecundity, ageing-error and age-to-length rows applies to every year. A row with a timing replaces it in that year.
+- `fleet = NA` in ageing-error and age-to-length rows applies to every fleet. Each fleet and year reads the first match of: its fleet and year, its fleet with no timing, no fleet and its year, then no fleet and no timing.
+
+Any other column is read only as an axis. See "Axes" below.
+
+## Parameter table
+
+Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for every age or every year.
+
+### Columns
+
+| Column | Meaning |
+|---|---|
+| `module_name` | The module type, such as `Selectivity`. |
+| `module_type` | The form, such as `Logistic`. |
+| `label` | The parameter, such as `inflection_point`. |
+| `fleet` | The fleet the row belongs to. `NA` is the population. |
+| `age`, `timing` | The age and year the row is for. |
+| `length` | Not read. |
+| `value` | The starting value, or the value held when the row is constant. |
+| `estimation_type` | How the value is found. See below. |
+| `distribution_type`, `distribution` | `process`, `prior` or `data`, and the density, such as `Dnorm`. |
+
+The column names come from C++ FIMS, so `module_name` holds the module type and `module_type` holds the form.
+
+`initialize_fims()` stops on a `value` that is not finite. Derived rows are exempt, and so are the `weight_at_age` row of the EWAA (empirical weight-at-age) form and the `maturity_at_age` row of the Empirical form, which take their values from the data.
+
+### Estimation types
+
+`initialize_fims()` stops on any other estimation type, and reads `NA` as `constant`.
+
+- `constant`: held at `value`.
+- `fixed_effects`: estimated.
+- `random_effects`: integrated out. It needs a process or a prior, and it cannot share a `map_group`.
+- `derived`: the process mean plus its deviation. Its `value` is `NA`.
+
+### Columns the add functions add
+
+- `add_partition()`: 1 column per axis, and 1 `Partition` row per category.
+- `add_process()` and `add_priors()`: `map_group`, `target_label` and `re_structure`.
+  - Rows of 1 parameter with the same `map_group` share 1 estimate. `initialize_fims()` stops if their starting values differ.
+  - `target_label` names the parameter that a mean, sd, correlation or deviation row belongs to.
+  - `re_structure` is `iid`, `ar1` or `rw`.
+- `add_transition()`: `transition_name` and `to`.
+
+### Scales and special values
+
+- A label that starts with `log_` or `logit_` holds its value on that scale. For example, `logit_steep` is steepness on a logit scale, from 0.2 to 1 for Beverton-Holt and from 0.2 to `steep_max` for Ricker.
+- Growth values are on the natural scale, and `initialize_fims()` moves them to the scale they are estimated on.
+- `add_process()` takes an sd and a correlation on the natural scale and writes `log_sd` and `logit_rho`. A prior applies on the scale the value is estimated on.
+- `log_Fmort` starts at -3, estimated. It is fixed at -200, which makes F effectively 0, where the catch is 0 and in every year of a fleet with no catch.
+- Rows with `module_name = "Data"`, such as `index_log_sd`, replace a value in the `uncertainty` formula, so it can be estimated.
+- `spawning_fraction` (Population) and `recruitment_lag` (Recruitment) are schedule inputs. They are constant, with `NA` on every axis, and `initialize_fims()` stops otherwise. With no row, the schedule core uses 0 and 1 (see "Not yet true" in [README.md](README.md)).
+
+## Which row a category reads
+
+- `NA` on an axis covers every level. A category reads the most specific row that covers it.
+- `initialize_fims()` stops when 2 rows cover a category and neither is more specific. For example, with sex and area axes, a row for females in every area and a row for both sexes in area 1 both cover females in area 1.
+- Rows with different `timing` or `age` never cover the same value.
+- `proportion_female`, `recruitment_proportion` and `log_init_naa` take 1 category per row. `initialize_fims()` stops otherwise.
+- In the data, `NA` on an axis is the sum over its levels.
+
+### Rows by year
+
+A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover every model year, and `initialize_fims()` stops when they do not, except in these cases:
+
+- Recruitment deviations (`log_devs`) cover every model year after the first. With an InitialNumbers form that reads cohort deviations, they start in the first model year or up to the number of ages minus 2 years before it, 1 for each cohort in the first-year numbers at age except the plus group.
+- With axes, the `log_Fmort` rows of 1 set of levels cover only the years with catch at those levels.
+- A parameter with only 1 row, given a year such as `timing = 5`, is not checked against the model years (see "Not yet true" in [README.md](README.md)). Some, such as Catchability `log_q`, ignore the year and use the value in every year. Others, such as Selectivity `slope`, stop the fit with "subscript out of bounds". Give the row `timing = NA` to use 1 value in every year.
+
+## Axes
+
+- `add_partition()` names the axes, once per model.
+- `add_partition()` refuses the names FIMS uses in its own tables, such as `year`, `season`, `fleet`, `timing` and `observed`. The full list is `FIMS:::partition_reserved_names`.
+- `setup_default_parameters()` runs before `add_partition()`, so it splits the `log_Fmort` rows by every data column FIMS does not read, except the names `add_partition()` refuses. If such a column is not an axis and splits these rows, `initialize_fims()` stops. Otherwise the schedule core warns that the column is ignored.
+- In the schedule core, `initialize_fims()` stops unless all of these hold:
+  - Every axis has a data column.
+  - Weight, maturity, age-to-length, ageing-error and length-bin rows take `NA` on every axis.
+  - Every fecundity row has a level on every axis, and every category has fecundity rows.
+
+## F and the catch rows
+
+- `setup_default_parameters()` writes 1 `log_Fmort` row per year and set of axis levels in that year's catch rows. In a year with a total row (`NA` on the axis) and rows by level, only the rows by level get one.
+- A year with no catch data, which `FIMSFrame()` fills with -999, gets 1 estimated `log_Fmort` over the categories the fleet fishes.
+- A fleet with catch gets 1 constant `Fmort_multiplier` row of 1. The multiplier scales the fleet's F in each category. The catch-at-age model does not read it. With no row, the schedule core does not scale F (see "Not yet true" in [README.md](README.md)).
+- In the schedule core, a fleet fishes a category when a catch row that covers it is not -999 and the category's multiplier is above 0. `initialize_fims()` stops unless all of these hold:
+  - Every category the fleet fishes has `log_Fmort` in every year.
+  - No `log_Fmort` is estimated where the fleet does not fish.
+  - Each `log_Fmort` value covers at least 1 category with a multiplier of 1.
+  - A multiplier is constant, from 0 to 1, with no timing.
+
+## The core
+
+- `options(fims.core)` is `"catch_at_age"`, the default, or `"schedule"`. `initialize_fims()` reads it and records the core in the model data as `model_type`, `"CatchAtAge"` or `"Schedule"`. `get_input(fit)[["model_data"]][["model_type"]]` returns it.
+- `run_fims_self_test()` refits with the option as it is set, not the core of the fit it is given (see "Not yet true" in [README.md](README.md)).

@@ -1,6 +1,11 @@
 # FIMS architecture, design rules and decisions
 
-This folder describes how FIMS is built and changed. This file covers the architecture and the rules. [decisions.md](decisions.md) lists the decisions made and the open ones. [architecture.R](architecture.R) draws [fims-architecture.pdf](fims-architecture.pdf).
+This folder describes how FIMS is built and changed:
+
+- This file covers the architecture and the rules.
+- [inputs.md](inputs.md) gives the rules for the data and the parameter table.
+- [decisions.md](decisions.md) lists the decisions made and the open ones.
+- [architecture.R](architecture.R) draws [fims-architecture.pdf](fims-architecture.pdf).
 
 A PR that changes what these files describe updates them in the same PR. Places where the code breaks a rule are listed under "Not yet true". Labels in brackets, such as \[Eric P4\], name the document a rule came from, listed under "Sources".
 
@@ -22,7 +27,7 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 
 | Layer | Main files and functions | Owns | Must not | Checked by |
 |---|---|---|---|---|
-| Data | `R/fimsframe.R` (`FIMSFrame()`) | Reading and checking data rows, and the model ages from the `age_comp` and `weight_at_age` rows. | Read parameters or run model code. | `FIMSFrame()` takes data only. |
+| Data | `R/fimsframe.R` (`FIMSFrame()`) | Reading and checking data rows, and the model ages from the `age_comp` and population `weight_at_age` rows. | Read parameters or run model code. | `FIMSFrame()` takes data only. |
 | Parameter table | `R/setup_default_parameters.R`, `R/processes.R` (`add_process()`, `add_priors()`), `R/partition.R` (`add_partition()`, `add_recruitment_split()`), `R/transitions.R` (`add_transition()`) | Every value, its estimation type (constant, fixed effect, random effect or derived) and its axis columns. | Compute what the model computes. | Review |
 | Build | `R/initialize_fims.R`, `R/schedule.R` (`get_schedule()`), `R/densities.R`, `parameter_sets()` in `R/module_sets.R`, `check_unique_rows()` in `R/parameters.R` | Input checks, matching rows to categories, the schedule of events, and finding each density's inputs by name and the positions it reads. Runs once, in plain R. | Run on the tape. | Review |
 | Parameter assembly | `R/parameters.R` (`group_parameters()`, `assemble_split_parameters()`, `derive_parameters()`), `R/module_sets.R` (`module_sets()`, `set_value()`) | Turning the vector of estimated values into each module's parameters, in each evaluation on the tape. | Check inputs, or use a function that is unsafe on AD values. | Unsafe functions: lint test (`tests/testthat/test-lint-model-code.R`). Input checks: review. |
@@ -89,6 +94,7 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
   - `spawning_fraction` defaults to 0 and `recruitment_lag` to 1 in code, with no visible rows (`R/schedule.R`).
   - A survey's fraction of the year defaults to 0 in code (`R/observations.R`). The catch-at-age model reads the index and spawning at the start of the year.
   - F is not scaled when a fleet has no `Fmort_multiplier` row (`R/step_year.R`).
+  - If some rows of a data set have an `uncertainty` formula and others do not, the rows without one use an sd of 1, or a multinomial sample size of 1, with no message (`R/parse_data_distribution.R`).
 - **Design rule 3, module types:** a new module type touches both cores, the report, the checks in `initialize_fims()` and the setup defaults. Retention (#2076) changed 9 R files.
 - **Design rule 3, forms:**
   - Growth forms are a separate list with default arguments (`growth_modules` in `R/growth.R`).
@@ -98,7 +104,12 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **Design rule 8:**
   - Some checks stop at their first problem, such as `check_module_rows()` (`R/modules.R`) and `check_form_names()` (`R/forms.R`). The partition, fishing, schedule, data-type and declaration checks collect every problem.
   - Size checks also run on the tape: `check_density_sizes()` (`R/model.R`), `category_age_matrix()` (`R/step_year.R`) and `check_growth_output()` (`R/growth.R`, called by both cores).
-- **Design rule 11:** the core is chosen by the session option `options(fims.core = "schedule")`, not an argument (E2). Biology, population and fleet predictions are plain lists, so a misspelled name returns `NULL` (`R/catch_at_age.R`).
+  - A parameter with only 1 row, given a year such as `timing = 5`, is not checked against the model years (`check_parameter_years()` in `R/initialize_fims.R`). Catchability `log_q` then ignores the year, and Selectivity `slope` stops the fit with "subscript out of bounds".
+- **Errors teach:**
+  - A data set with no `uncertainty` formula stops with base R's "attempt to select less than one element" (`initialize_likelihoods()` in `R/model_data.R`). Data with no `uncertainty` column stop with ".arg must be a character vector, expression, call, or formula." (`R/parse_data_distribution.R`).
+  - An `NA` catch stops with a message that a `log_Fmort` row has no finite value, not that the catch is `NA` (`fishing_cells()` in `R/setup_default_parameters.R`).
+- **Design rule 11:** the core is chosen by the session option `options(fims.core = "schedule")`, not an argument (E2). `run_fims_self_test()` refits with the option as it is set, not the core of the fit it is given. Biology, population and fleet predictions are plain lists, so a misspelled name returns `NULL` (`R/catch_at_age.R`).
+- **Design rule 13:** `fims-input-data.Rmd` and `fims-partition.Rmd` contradict the code in 4 places. For example, `fims-input-data.Rmd` calls `uncertainty` the SD of the logged values, while the code needs a formula.
 - **Notes rule 9** (history, equilibrium and projections use the same year step): unfished numbers per recruit are solved in closed form outside `step_year()` (`R/recruitment.R`). Projections run by adding years with -999 catch. There is no projection code of their own and no reference points.
 - **Notes rule 2** (a model with no axes runs on the same code path): the default model runs `catch_at_age()`, and the schedule core is opt-in.
 - **Notes rule 3** (model code never tests whether axes exist): `schedule_model()` and the schedule core's helpers branch on the number of categories or transitions in 5 places (`R/step_year.R`).
