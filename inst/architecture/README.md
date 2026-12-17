@@ -89,7 +89,6 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
   - `spawning_fraction` defaults to 0 and `recruitment_lag` to 1 in code, with no visible rows (`R/schedule.R`).
   - A survey's fraction of the year defaults to 0 in code (`R/observations.R`). The catch-at-age model reads the index and spawning at the start of the year.
   - F is not scaled when a fleet has no `Fmort_multiplier` row (`R/step_year.R`).
-- **Design rule 2, data columns:** F is set up with every data column FIMS does not read treated as an axis (`fishing_cells()` in `R/setup_default_parameters.R`). Such a column usually stops the build with a message naming it, or changes nothing. On the schedule core with an area partition, it can change which F a category reads with no error, while the warning calls the column ignored (E8 in [decisions.md](decisions.md)).
 - **Design rule 3, module types:** a new module type touches both cores, the report, the checks in `initialize_fims()` and the setup defaults. Retention (#2076) changed 9 R files.
 - **Design rule 3, forms:**
   - Growth forms are a separate list with default arguments (`growth_modules` in `R/growth.R`).

@@ -864,17 +864,21 @@ setup_default_Fleet <- function(
 #' every axis for a missing year, so a year with no catch keeps 1 F over the
 #' categories the fleet fishes. In a year with a total and rows by area, only
 #' the rows by area are cells, and the total is their sum, so a year has no
-#' cell that a more specific one splits. The axes are the data columns that
-#' FIMS does not read itself and that have a level in the catch rows.
+#' cell that a more specific one splits. This runs before add_partition()
+#' names the axes. It treats as an axis each data column that FIMS does not
+#' read, that has a level in the catch rows, and whose name add_partition()
+#' allows. check_fishing_columns() stops the build when such a column is not
+#' named in add_partition() and changes the cells.
 #'
 #' @param catch_rows The catch rows of 1 fleet.
 #' @return A tibble with 1 row per cell: `timing`, 1 column per axis with
 #'   levels, and `is_zero`, whether every catch of the cell is 0.
 #' @noRd
 fishing_cells <- function(catch_rows) {
+  # A reserved name, such as season, can never be an axis.
   axes <- Filter(function(column) {
     any(!is.na(catch_rows[[column]]))
-  }, setdiff(names(catch_rows), data_columns))
+  }, setdiff(names(catch_rows), c(data_columns, partition_reserved_names)))
   cells <- catch_rows |>
     dplyr::summarize(
       is_zero = all(.data[["observed"]] == 0),

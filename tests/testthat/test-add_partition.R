@@ -1011,4 +1011,67 @@ test_that("initialize_partition() returns correct error messages", {
     object = FIMS:::initialize_partition(two_sex, FIMSFrame(data_extra_column)),
     regexp = "ignored"
   )
+
+  # In year 16, fleet1 has a total catch row and a west row. A source column
+  # on the total row alone keeps the total as its own catch cell.
+  # setup_default_parameters() gives that cell an F, which the east area
+  # would read.
+  area_data <- data_with_axis(
+    axis = "area", fecundity = list(west = 1, east = 1)
+  )
+  is_total_16 <- area_data[["type"]] == "catch" &
+    area_data[["fleet"]] == "fleet1" & area_data[["timing"]] == 16
+  west_16 <- area_data[is_total_16, ] |>
+    dplyr::mutate(area = "west", observed = observed / 2)
+  data_without_source <- FIMSFrame(dplyr::bind_rows(area_data, west_16))
+  data_split_by_source <- area_data |>
+    dplyr::mutate(source = dplyr::if_else(is_total_16, "total", NA_character_)) |>
+    dplyr::bind_rows(west_16) |>
+    FIMSFrame()
+  split_by_source <- setup_default_parameters(data_split_by_source) |>
+    uniform_partition(axis = "area", levels = c("west", "east"))
+  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column that is not an axis, and names the fleet, year and column.
+  # The data also warn that "source" is ignored.
+  expect_error(
+    object = suppressWarnings(
+      FIMS:::initialize_partition(split_by_source, data_split_by_source)
+    ),
+    regexp = "\"log_Fmort\"\\s+rows\\s+of\\s+\"fleet1\"\\s+in\\s+year\\s+16\\s+differ\\s+in\\s+\"source\""
+  )
+  #' @description Test that initialize_partition() stops when the column is removed from the data but the log_Fmort rows made with it are kept.
+  expect_error(
+    object = FIMS:::initialize_partition(split_by_source, data_without_source),
+    regexp = "differ\\s+in\\s+\"source\""
+  )
+  without_source <- setup_default_parameters(data_without_source) |>
+    uniform_partition(axis = "area", levels = c("west", "east"))
+  #' @description Test that initialize_partition() only warns about a data column that splits catch rows when the log_Fmort rows were made without it.
+  expect_warning(
+    object = FIMS:::initialize_partition(without_source, data_split_by_source),
+    regexp = "\"source\"\\s+are\\s+ignored"
+  )
+  data_source_on_every_catch <- area_data |>
+    dplyr::mutate(
+      source = dplyr::if_else(type == "catch", "logbook", NA_character_)
+    ) |>
+    FIMSFrame()
+  source_on_every_catch <- setup_default_parameters(
+    data_source_on_every_catch
+  ) |>
+    uniform_partition(axis = "area", levels = c("west", "east"))
+  #' @description Test that initialize_partition() only warns about a data column that is not an axis when the column does not change the log_Fmort rows.
+  expect_warning(
+    object = FIMS:::initialize_partition(
+      source_on_every_catch, data_source_on_every_catch
+    ),
+    regexp = "\"source\"\\s+are\\s+ignored"
+  )
+  data_split_by_season <- area_data |>
+    dplyr::mutate(season = dplyr::if_else(is_total_16, "summer", NA_character_)) |>
+    dplyr::bind_rows(west_16) |>
+    FIMSFrame()
+  fishing_16 <- setup_default_parameters(data_split_by_season) |>
+    dplyr::filter(label == "log_Fmort", fleet == "fleet1", timing == 16)
+  #' @description Test that setup_default_parameters() does not split log_Fmort rows by a column with a name add_partition() refuses, such as season.
+  expect_equal(object = fishing_16[["area"]], expected = "west")
 })

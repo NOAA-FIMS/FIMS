@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored with a warning. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |
 | 2026-12-17 | Each prior, process and data likelihood reads its values at positions set at setup, not by comparing lengths on the tape. | Eric (proposed), Grant | Eric's review (E6) |
 | 2026-12-17 | FIMS requires RTMB 3.0, the version the automated checks use. | Eric (proposed), Grant | Eric's comment on the architecture document |
 | 2026-12-17 | Design rule 12, which leaves files identical to C++ FIMS alone, ends when v1.0 is released and the RTMB backend replaces C++ FIMS. | Grant | Eric's comment on the architecture document (O22) |
@@ -52,7 +53,7 @@ E1 to E20 are the decisions in Eric's review of 2026-12-17, with Eric's preferre
 | E5 | Where checks run | Once at build, with a dry run of each form on plain numbers that reports every problem together. | With E1 |
 | E6 | Matching density inputs | Store each source's index at build, so the taped code reads `value[index]` and nothing is inferred from lengths. | Done 2026-12-17 (see Decided) |
 | E7 | Sentinel values (general FIMS, in part) | Accept NA for missing data at input. Later, remove -999 and the -200 `log_Fmort` rows inside the package. | NA at input by v1.0, the rest after |
-| E8 | What makes an axis | Only declared axes. Other data columns are ignored with a message. | Before the backend branch merges |
+| E8 | What makes an axis | Only declared axes. Other data columns are ignored with a message. | Done 2026-12-17 (see Decided) |
 | E9 | Overlapping parameter rows | Keep "the more specific row wins, a tie stops", and add a summary of which row each category reads. | v1.0 |
 | E10 | Model ages, years and length bins (general FIMS) | Inferred from the data and printed, with optional arguments to `FIMSFrame()`. `setup_default_parameters()` prints each default it chose, including the 3 changed defaults: equilibrium initial numbers (#2069), 1 `log_M` row (#2070) and q in Catchability (#2057). | v1.0 |
 | E11 | Input transition matrices | Constant rows in the parameter table, written by a helper, with a check that each level's proportions sum to 1. #2062 adds an Empirical transition form that reads `transition_at_age` data rows instead. | Before #2062 merges |

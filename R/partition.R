@@ -29,7 +29,8 @@ partition_reserved_names <- c(
 
 # The data columns FIMS reads. A data type can also read columns of its own,
 # its `keys` (R/observations.R), such as a birth year. Any other data column
-# that is not an axis is ignored, with a warning.
+# that is not an axis is ignored with a warning. check_fishing_columns()
+# stops the build instead when setup split the log_Fmort rows by it.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
   "uncertainty", "fraction"
@@ -359,6 +360,9 @@ initialize_partition <- function(parameters, data) {
         parameters, categories, get_ages(data), catch_fleets
       )
     },
+    # With no axes, the catch-row and log_Fmort size checks of
+    # initialize_fims() report a column that splits a year.
+    if (length(axes) > 0) check_fishing_columns(parameters, axes),
     check_recruitment_shares(parameters),
     check_data_axes(data_rows, categories)
   )
@@ -698,6 +702,93 @@ check_data_axes <- function(data_rows, categories) {
     ))
   }
   c(problems, check_fecundity_rows(data_rows, categories))
+}
+
+#' Problems with log_Fmort rows split by a column that is not an axis
+#'
+#' setup_default_parameters() runs before add_partition() names the axes. Its
+#' fishing_cells() writes 1 log_Fmort row per catch cell and treats every data
+#' column FIMS does not read as an axis. A column that is not an axis can then
+#' keep an extra row, such as a total, whose F an area reads in place of its
+#' own.
+#'
+#' @param parameters The parameter tibble, without Partition rows.
+#' @param axes The axes of the partition.
+#' @return A character vector with 1 message per problem.
+#' @noRd
+check_fishing_columns <- function(parameters, axes) {
+  fishing_rows <- dplyr::filter(parameters, .data[["label"]] %in% "log_Fmort")
+  columns <- Filter(function(column) {
+    any(!is.na(fishing_rows[[column]]))
+  }, setdiff(names(fishing_rows), c(partition_reserved_names, axes)))
+  problems <- character(0)
+  for (fleet in unique(fishing_rows[["fleet"]])) {
+    # fishing_cells() reads each row as 1 catch row. observed = 1 keeps a row
+    # from being read as zero catch.
+    cells <- fishing_rows |>
+      dplyr::filter(.data[["fleet"]] == .env[["fleet"]]) |>
+      dplyr::select(dplyr::all_of(c("timing", axes, columns))) |>
+      dplyr::mutate(observed = 1)
+    splitting <- Filter(function(column) {
+      length(years_split_by_columns(cells, column)) > 0
+    }, columns)
+    # Columns that change the rows only together are all named.
+    if (length(splitting) == 0 &&
+      length(years_split_by_columns(cells, columns)) > 0) {
+      splitting <- columns
+    }
+    if (length(splitting) == 0) {
+      next
+    }
+    years <- sort(years_split_by_columns(cells, splitting))
+    problems <- c(
+      problems,
+      cli::format_inline(
+        "The {.val log_Fmort} rows of {.val {fleet}} in
+        {cli::qty(length(years))}year{?s} {year_ranges(years)} differ in
+        {.val {splitting}}, which {?is not an axis/are not axes}."
+      ),
+      "i" = cli::format_inline(
+        "{.fn setup_default_parameters} splits {.val log_Fmort} rows by each
+        data column FIMS does not read. Run it on data without
+        {.val {splitting}}, or make {?it an axis/them axes} with
+        {.fn add_partition}."
+      )
+    )
+  }
+  problems
+}
+
+#' Years whose catch cells change without some columns
+#'
+#' Rows that differ only in `columns` share every axis level. Those are ties,
+#' which tied_fishing_rows() reports with its own message, so they do not
+#' count here.
+#'
+#' @param catch_rows Catch rows of 1 fleet, or its log_Fmort rows as cells.
+#' @param columns Columns that FIMS does not read and that are not axes.
+#' @return The years in which leaving out `columns` changes the axis levels
+#'   of the cells from fishing_cells().
+#' @noRd
+years_split_by_columns <- function(catch_rows, columns) {
+  if (length(columns) == 0) {
+    return(numeric(0))
+  }
+  without_columns <- fishing_cells(
+    dplyr::select(catch_rows, -dplyr::all_of(columns))
+  )
+  keys <- setdiff(names(without_columns), "is_zero")
+  with_columns <- dplyr::distinct(
+    fishing_cells(catch_rows), dplyr::across(dplyr::all_of(keys))
+  )
+  without_columns <- dplyr::distinct(
+    without_columns, dplyr::across(dplyr::all_of(keys))
+  )
+  changed <- dplyr::bind_rows(
+    dplyr::anti_join(with_columns, without_columns, by = keys),
+    dplyr::anti_join(without_columns, with_columns, by = keys)
+  )
+  unique(changed[["timing"]])
 }
 
 #' Problems with the fecundity_at_age rows when the model has axes
