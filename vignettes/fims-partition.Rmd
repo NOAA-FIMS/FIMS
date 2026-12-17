@@ -70,7 +70,7 @@ The joint negative log-likelihood is the same to the last digit. The Laplace obj
 
 Each axis needs a column of the same name in the data. `NA` on an axis means every level of it. So an observation with `sex = NA` is fit to the sum over both sexes, and a row with `sex = "female"` is fit to females alone. Here every observation in `data_big` is pooled over sex.
 
-A model with axes also needs `fecundity_at_age`, the spawning output of 1 fish at each age, for every category. Each row needs a level on every axis, so no category counts toward spawning output unless the data say so. Here fecundity is weight at age for females and 0 for males.
+A model with axes also needs `fecundity_at_age`, the spawning output of 1 mature fish at each age, for every category. Each row needs a level on every axis, so no category counts toward spawning output unless the data say so. Its `timing` rules are those of weight and maturity at age (see `vignette("fims-input-data")`). Here fecundity is weight at age for females and 0 for males.
 
 ```{r two-sex-data}
 weight_at_age <- dplyr::filter(data_big, type == "weight_at_age")

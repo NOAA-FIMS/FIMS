@@ -37,7 +37,7 @@ The input data for a FIMS model is a single long data frame with the following c
 
 Two drawbacks of the long format are (1) some information is duplicated, and (2) the long format is harder to read and understand by looking at the raw data frame. To meet this second challenge, the FIMS team is working on functions to summarize, visualize, and check for errors in the input data.
 
-The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
+The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "fecundity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
 
 The individual data types are described in more detail below after introducing the example data set that is included in the package. See `?data_big` for documentation on each required column of your data object. Though, if you are building your long data frame with individual pieces, there is no reason to include columns that you do not need in your individual pieces. For example, `age` and `length` are not needed for your catch data.
 
@@ -393,6 +393,36 @@ setup_default_Maturity(data_with_maturity, module_type = "Empirical")
 ```
 
 Empirical maturity has no parameters, so `setup_default_Maturity()` returns 1 placeholder row with `value = NA` that only names the form. The model reads the proportions from the data.
+
+## Fecundity-at-age data (`type == "fecundity_at_age"`)
+
+Fecundity-at-age data are optional. Only the schedule core (`options(fims.core = "schedule")`) reads them. Fecundity at age is the spawning output of 1 mature fish at each age, such as its eggs. With these rows, spawning output, which the stock-recruitment relationship reads, uses fecundity at age in place of weight at age. Spawning biomass still uses weight at age. Without them, spawning output is spawning biomass.
+
+Fecundity rows follow the `fleet`, `uncertainty`, age and `timing` rules of maturity-at-age rows above, so without `timing = NA` rows the model stops if the year after the last model year is missing. The `unit` column gives the units of fecundity, such as `eggs`.
+
+Unlike maturity, fecundity can differ by sex or area. In a model split by sex or area (see `vignette("fims-partition")`), each sex or area needs its own rows, and a sex that does not spawn, such as males, gets fecundity 0. A year with fecundity 0 at every age for every sex and area stops the model, because spawning output would be 0.
+
+`data_big` does not include fecundity-at-age data. The example below gives 1 set of rows for every year (`timing = NA`), equal to weight at age, and 2 times weight at age in the second model year.
+
+```{r data_big-fecundity_at_age}
+fecundity_at_age <- FIMS::data_big |>
+  dplyr::filter(type == "weight_at_age", timing == 1) |>
+  dplyr::mutate(type = "fecundity_at_age", timing = NA)
+fecundity_at_age <- dplyr::bind_rows(
+  fecundity_at_age,
+  dplyr::mutate(
+    fecundity_at_age,
+    timing = get_start_year(data_4_model) + 1,
+    observed = 2 * observed
+  )
+)
+data_with_fecundity <- FIMSFrame(
+  dplyr::bind_rows(FIMS::data_big, fecundity_at_age)
+)
+get_data(data_with_fecundity) |>
+  dplyr::filter(type == "fecundity_at_age") |>
+  dplyr::count(timing)
+```
 
 ## Ageing error (`type == "ageing_error"`)
 
