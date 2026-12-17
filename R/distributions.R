@@ -489,6 +489,76 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
   sum(RTMB::dnorm(values[-1], values[-n_values], step_sd, log = TRUE))
 }
 
+#' Multivariate normal process across several targets
+#'
+#' A process on k targets, such as 2 selectivity parameters, has 1 value per
+#' target in each year. Each year's deviations from the means are
+#' multivariate normal, x_t - m_t ~ MVN(0, Sigma), independent across years,
+#' with Sigma = diag(sd) R diag(sd). Each target has its own sd. R is the
+#' correlation matrix RTMB::unstructured() makes from k (k - 1) / 2 free
+#' values, so any free values give a valid correlation matrix. With 2
+#' targets the correlation is x / sqrt(1 + x^2). With 3 or more, the free
+#' values fill the lower triangle, by column, of a lower triangular L with
+#' 1s on its diagonal, and R is the correlation matrix of L L'. So a free
+#' value is not the correlation of 1 pair: the free values c(1, 1, 0) give
+#' the second and third targets a correlation of 0.5.
+#' With every free value 0, R is the identity, and this is an iid normal
+#' process on each target.
+#'
+#' @param values The values of the targets, joined target by target, each
+#'   with its values in the same order (density_inputs()).
+#' @param expected_mean Their means, the same length, or 1 value.
+#' @param log_sd Log of the sd of each target, 1 per target.
+#' @param cholesky_correlation The k (k - 1) / 2 free values of R: the lower
+#'   triangle, by column, of the Cholesky factor of R with each row divided
+#'   by its diagonal value.
+#' @noRd
+multivariate_normal_process_lpdf <- function(values, expected_mean, log_sd,
+                                             cholesky_correlation) {
+  n_targets <- length(log_sd)
+  check_multivariate_normal_lengths(
+    length(values), n_targets, length(cholesky_correlation)
+  )
+  check_process_lengths(length(values), expected_mean = expected_mean)
+  deviation <- values - rep_len(as.vector(expected_mean), length(values))
+  standard_deviation <- exp(log_sd)
+  correlation <- RTMB::unstructured(n_targets)$corr(cholesky_correlation)
+  # diag(sd) R diag(sd), element by element.
+  covariance <- correlation * outer(standard_deviation, standard_deviation)
+  # RTMB::dmvnorm() takes 1 draw per row: 1 row per year, 1 column per target.
+  sum(RTMB::dmvnorm(
+    RTMB::matrix(deviation, length(deviation) / n_targets, n_targets),
+    0, covariance,
+    log = TRUE
+  ))
+}
+
+#' Stop unless a multivariate normal process has 1 sd per target, at least 2
+#' targets with the same number of values, and k (k - 1) / 2 correlation
+#' values
+#'
+#' The values are read as a matrix with 1 column per sd, so another number
+#' of values would put a value in the wrong target's column.
+#' @noRd
+check_multivariate_normal_lengths <- function(n_values, n_targets,
+                                              n_correlations) {
+  if (n_targets >= 2 && n_values %% n_targets == 0 &&
+    n_correlations == n_targets * (n_targets - 1) / 2) {
+    return(invisible(n_targets))
+  }
+  cli::cli_abort(c(
+    "x" = "A multivariate normal process has {.val {n_values}} value{?s},
+    {.val {n_targets}} sd value{?s} and {.val {n_correlations}}
+    correlation value{?s}.",
+    "i" = "It needs at least 2 targets, 1 sd per target, the same number of
+    values for each target, and k (k - 1) / 2 correlation values for k
+    targets.",
+    "i" = "Count the rows with {.code dplyr::filter(parameters,
+    label %in% c(\"log_sd\", \"cholesky_correlation\")) |>
+    dplyr::count(module_name, fleet, label, target_label)}."
+  ))
+}
+
 # Draws from the process densities, for simulation. Each takes the arguments
 # of its log density and returns new values the same shape as `values`.
 
@@ -524,6 +594,21 @@ random_walk_process_draw <- function(values, expected_mean, log_sd,
   }
   values[] <- values[1] +
     c(0, cumsum(stats::rnorm(n_values - 1, 0, step_sd)))
+  values
+}
+
+multivariate_normal_process_draw <- function(values, expected_mean, log_sd,
+                                             cholesky_correlation) {
+  n_targets <- length(log_sd)
+  standard_deviation <- exp(log_sd)
+  correlation <- RTMB::unstructured(n_targets)$corr(cholesky_correlation)
+  covariance <- correlation * outer(standard_deviation, standard_deviation)
+  # Each row of standard normals times U, the Cholesky factor with
+  # U'U = Sigma, has covariance Sigma.
+  standard_normals <- matrix(stats::rnorm(length(values)), ncol = n_targets)
+  deviation <- standard_normals %*% chol(covariance)
+  values[] <- rep_len(as.vector(expected_mean), length(values)) +
+    as.vector(deviation)
   values
 }
 
@@ -645,6 +730,13 @@ density_functions <- list(
     draw = random_walk_process_draw,
     distribution = "normal",
     steps = TRUE
+  ),
+  # Several targets whose values in each year are correlated. It is not an
+  # re_structure: a process's correlation rows choose it.
+  dmvnorm = fims_density(
+    lpdf = multivariate_normal_process_lpdf,
+    draw = multivariate_normal_process_draw,
+    distribution = "multivariate_normal"
   )
 )
 

@@ -211,10 +211,11 @@ process_densities <- function(parameter_table) {
       process_structure <- "iid"
     }
     # A density with a formula, such as dlnorm, scores data and priors, not
-    # processes. An iid process is normal.
-    process_structures <- c("iid", names(Filter(
+    # processes. An iid process is normal. dmvnorm scores several targets
+    # together, chosen by their correlation rows, not by re_structure.
+    process_structures <- c("iid", setdiff(names(Filter(
       function(entry) is.null(entry[["formula"]]), density_functions
-    )))
+    )), "dmvnorm"))
     if (length(process_structure) > 1 ||
       !process_structure %in% process_structures) {
       cli::cli_abort(c(

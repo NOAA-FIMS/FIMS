@@ -298,12 +298,16 @@ test_that("each add_process() structure's tape is valid away from the start", {
       label = case
     )
   }
+  # dmvnorm is not an re_structure. A process's correlation rows choose it.
   #' @description Test that the process cases that run use every process structure.
   expect_contains(
     object = structures,
     expected = c(
       "iid",
-      setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
+      setdiff(
+        names(FIMS:::density_functions),
+        c(names(FIMS:::data_families()), "dmvnorm")
+      )
     )
   )
   #' @description Test that the process cases that run use every random term grouping.

@@ -77,8 +77,9 @@ student_t <- FIMS:::fims_density(
   }
 )
 
-# A multivariate normal density, which FIMS does not have, for a prior on
-# several parameters.
+# A multivariate normal density with a given covariance matrix, for a prior
+# on several parameters. FIMS has none: its dmvnorm is for a process, with
+# an sd per target and estimated correlations.
 multivariate_normal <- list(
   lpdf = function(observed, expected, covariance) {
     RTMB::dmvnorm(observed, expected, covariance, log = TRUE)
@@ -304,7 +305,7 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
   multivariate_prior <- list(
     distribution_type = "prior",
     nll_label = "slope_and_log_q",
-    family = "dmvnorm",
+    family = "dmvnorm_covariance",
     target = targets,
     positions = NULL,
     expected = prior_mean,
@@ -315,7 +316,7 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
   local_mocked_bindings(
     density_functions = c(
       FIMS:::density_functions,
-      list(dmvnorm = multivariate_normal)
+      list(dmvnorm_covariance = multivariate_normal)
     ),
     initialize_densities = function(parameter_table) {
       c(

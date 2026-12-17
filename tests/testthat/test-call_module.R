@@ -348,7 +348,8 @@ test_that("every density has a tape that matches plain R", {
   # that sum to 1 in each year. Proportions are also valid expected values
   # for dnorm and log expected values for dlnorm. A process structure (AR1,
   # random walk) gets 5 years of process values and their mean, with sd =
-  # 0.5 and rho = 0.5.
+  # 0.5 and rho = 0.5. dmvnorm gets 3 years of 2 targets, joined target by
+  # target, with sds 0.5 and 0.3 and correlation 0.6.
   data_families <- names(FIMS:::data_families())
   test_inputs <- list(
     data = list(
@@ -363,6 +364,13 @@ test_that("every density has a tape that matches plain R", {
       observed = c(-0.3, 0.1, 0.4, -0.2, 0.25),
       expected = c(0.1, 0, -0.1, 0.05, 0),
       hyperparameters = list(log_sd = log(0.5), logit_rho = log(3))
+    ),
+    dmvnorm = list(
+      observed = c(-0.3, 0.1, 0.4, -0.2, 0.25, 0.1),
+      expected = c(0.1, 0, -0.1, 0.05, 0, 0),
+      hyperparameters = list(
+        log_sd = log(c(0.5, 0.3)), cholesky_correlation = 0.75
+      )
     )
   )
   # Steps are NULL when the values are 1 step apart (process_steps()). When
@@ -373,18 +381,23 @@ test_that("every density has a tape that matches plain R", {
   for (density_name in names(FIMS:::density_functions)) {
     lpdf <- FIMS:::density_functions[[density_name]][["lpdf"]]
     input_type <- if (density_name %in% data_families) "data" else "process"
-    inputs <- test_inputs[[input_type]]
+    inputs <- if (utils::hasName(test_inputs, density_name)) {
+      test_inputs[[density_name]]
+    } else {
+      test_inputs[[input_type]]
+    }
     has_steps <- isTRUE(FIMS:::density_functions[[density_name]][["steps"]])
     # model_likelihood() passes the values and expected values by position,
     # then the density's own parameters by name. process_densities() passes
-    # only log_sd and logit_rho to a process, and steps to an entry with
-    # `steps`. `osa_observed` is not a parameter of the density: it defaults
-    # to the non-missing observations, and model_likelihood() passes them
-    # marked for OSA residuals.
+    # only log_sd and logit_rho to a process, log_sd and cholesky_correlation
+    # to a process on several targets, and steps to an entry with `steps`.
+    # `osa_observed` is not a parameter of the density: it defaults to the
+    # non-missing observations, and model_likelihood() passes them marked for
+    # OSA residuals.
     hyperparameter_names <- setdiff(
       names(formals(lpdf))[-(1:2)], c("osa_observed", if (has_steps) "steps")
     )
-    #' @description Test that every parameter of each density has a test value here, and that a process density takes only the log_sd and logit_rho that process_densities() passes, and steps when its entry has them.
+    #' @description Test that every parameter of each density has a test value here, and that a process density takes only the log_sd and logit_rho that process_densities() passes, or log_sd and cholesky_correlation on several targets, and steps when its entry has them.
     expect_equal(
       object = setdiff(
         hyperparameter_names, names(inputs[["hyperparameters"]])
