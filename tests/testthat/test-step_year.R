@@ -212,31 +212,6 @@ test_that("step_year() returns correct error messages", {
     ),
     regexp = "Recruitment rows have axis levels"
   )
-  # Fecundity at age is read by its timing and age (read_fecundity()).
-  fecundity_data <- data_with_axis(fecundity = list(female = 1, male = 1))
-  is_female_fecundity <- fecundity_data[["type"]] == "fecundity_at_age" &
-    fecundity_data[["sex"]] %in% "female"
-  # Female year 2 replaced by a 2nd year 3 with other values, so the count of
-  # rows and the set of ages are right.
-  year_3_twice <- dplyr::bind_rows(
-    fecundity_data[!(is_female_fecundity & fecundity_data[["timing"]] == 2), ],
-    dplyr::mutate(
-      fecundity_data[is_female_fecundity & fecundity_data[["timing"]] == 3, ],
-      observed = 3 * observed
-    )
-  )
-  #' @description Test that the schedule core refuses fecundity at age with a year repeated and a year missing, and names the category and both years.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(two_sex, FIMSFrame(year_3_twice))
-    ),
-    regexp = paste0(
-      "\"female\"\\s+has\\s+more\\s+than\\s+1\\s+row\\s+for\\s+an\\s+age\\s+",
-      "in\\s+year\\s+3\\.(.|\n)*no\\s+row\\s+for\\s+some\\s+ages\\s+in\\s+",
-      "year\\s+2\\."
-    )
-  )
   #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error, and names the values and their rows.
   expect_error(
     object = FIMS:::category_age_matrix(

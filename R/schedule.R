@@ -1009,84 +1009,125 @@ schedule_model_inputs <- function(build, parameter_table, data) {
 
 #' Fecundity at age by category, from the data
 #'
-#' Each category needs 1 row for each model year and age, and can have 1 for
-#' each age in the year after the last. Without rows for that year, the last
-#' model year is repeated. Values are read by their timing and age, not by
-#' the order of the rows. So a repeated, missing or extra row stops the
-#' build. FIMSFrame() checked the values, timings and fleets of the rows
+#' A category's rows with `timing = NA` are its fecundity at age in every
+#' year, and rows with a timing replace them in that year, as for weight and
+#' maturity at age. Each timing given needs 1 row for each model age. Without
+#' `timing = NA` rows, every model year and the year after the last need
+#' rows. Values are read by their timing and age, not by the order of the
+#' rows. So a repeated or missing row stops the build. FIMSFrame() checked
+#' the values, timings, ages and fleets of the rows
 #' (validate_fecundity_at_age()).
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.
-#' @return A list by category of matrices, years by ages, or NULL for a
-#'   category with no fecundity data, whose spawning output is its spawning
-#'   biomass.
+#' @return A list by category of matrices, years (the model years and the
+#'   year after the last) by ages, or NULL for a category with no fecundity
+#'   data, whose spawning output is its spawning biomass.
 #' @noRd
 read_fecundity <- function(data, categories) {
+  # The errors below are raised inside lapply(), so they name this function.
+  read_fecundity_env <- environment()
   rows <- dplyr::filter(get_data(data), .data[["type"]] == "fecundity_at_age")
-  model_years <- get_start_year(data):get_end_year(data)
-  n_years <- length(model_years)
+  # The model years and the year after the last, whose spawning output is
+  # reported at the start of that year.
+  years <- get_start_year(data):(get_end_year(data) + 1)
   ages <- get_ages(data)
   coverage <- row_coverage(rows, categories)
-  lapply(seq_len(nrow(categories)), function(category) {
+  # Years as ranges, such as "2-29, 31", and the default rows.
+  in_years <- function(timing) {
+    given <- sort(unique(stats::na.omit(timing)))
+    paste(
+      c(
+        if (length(given) > 0) year_ranges(given),
+        if (anyNA(timing)) "NA (the default rows)"
+      ),
+      collapse = ", "
+    )
+  }
+  fecundity <- lapply(seq_len(nrow(categories)), function(category) {
     category_rows <- rows[vapply(coverage, function(covered) {
       category %in% covered
     }, logical(1)), ]
     if (nrow(category_rows) == 0) {
       return(NULL)
     }
-    years <- model_years
-    if (any(category_rows[["timing"]] %in% (max(model_years) + 1))) {
-      years <- c(model_years, max(model_years) + 1)
-    }
-    # The timing and age of each value the model reads, by year then age.
-    timings <- rep(years, each = length(ages))
-    keys <- paste(timings, rep(ages, times = length(years)))
+    # The timing and age of each row the model reads: every age in each
+    # timing given, NA included.
+    timings <- unique(category_rows[["timing"]])
+    expected_timings <- rep(timings, each = length(ages))
+    keys <- paste(expected_timings, rep(ages, times = length(timings)))
     row_keys <- paste(category_rows[["timing"]], category_rows[["age"]])
     repeated <- category_rows[["timing"]][duplicated(row_keys)]
-    missing <- timings[!keys %in% row_keys]
-    extra <- category_rows[["timing"]][!row_keys %in% keys]
-    if (length(c(repeated, missing, extra)) > 0) {
-      # Years as ranges, such as "2-29, 31", and NA for rows with no timing.
-      in_years <- function(timing) {
-        given <- sort(unique(stats::na.omit(timing)))
-        paste(
-          c(if (length(given) > 0) year_ranges(given), if (anyNA(timing)) "NA"),
-          collapse = ", "
+    missing <- expected_timings[!keys %in% row_keys]
+    # Without a default, a year with no rows has no fecundity to read. The
+    # last model year is not repeated, as the year after comes from the user.
+    missing_years <- if (!anyNA(timings)) setdiff(years, timings)
+    if (length(c(repeated, missing, missing_years)) > 0) {
+      # A model with no axes has 1 category, which needs no name.
+      of_category <- if (ncol(categories) > 0) {
+        cli::format_inline(
+          " for {.val {category_labels(categories)[category]}}"
         )
+      } else {
+        ""
       }
-      label <- category_labels(categories)[category]
       count_columns <- paste(c(names(categories), "timing"), collapse = ", ")
       cli::cli_abort(c(
         "x" = if (length(repeated) > 0) {
-          "Fecundity at age for {.val {label}} has more than 1 row for an age
-          in {cli::qty(length(unique(repeated)))}year{?s}
-          {in_years(repeated)}."
+          "Fecundity at age{of_category} has more than 1 row for an age in
+          {cli::qty(length(unique(repeated)))}year{?s} {in_years(repeated)}."
         },
         "x" = if (length(missing) > 0) {
-          "Fecundity at age for {.val {label}} has no row for some ages in
+          "Fecundity at age{of_category} has no row for some ages in
           {cli::qty(length(unique(missing)))}year{?s} {in_years(missing)}."
         },
-        "x" = if (length(extra) > 0) {
-          "Fecundity at age for {.val {label}} has rows for a timing or age the
-          model does not have, in {cli::qty(length(unique(extra)))}year{?s}
-          {in_years(extra)}."
+        "x" = if (length(missing_years) > 0) {
+          "Fecundity at age{of_category} is missing
+          {cli::qty(length(missing_years))}year{?s}
+          {year_ranges(missing_years)}."
         },
-        "i" = "Give 1 row for each of the {.val {length(ages)}} ages in each
-        model year ({year_ranges(model_years)}), and in the year after the
-        last ({max(model_years) + 1}) if it differs.",
+        "i" = if (length(c(repeated, missing)) > 0) {
+          "Each {.var timing} that is used needs 1 row for each of the
+          {.val {length(ages)}} model ages."
+        },
+        "i" = if (length(missing_years) > 0) {
+          "Fecundity at age is needed for every model year and the year after
+          the last one. A {.var timing} applies to that year only. Add rows for
+          the missing years, or set {.code timing = NA} for 1 set of values
+          that is used for every year without its own rows."
+        },
         "i" = "Count the rows with
         {.code dplyr::count(dplyr::filter(get_data(data), type ==
         \"fecundity_at_age\"), {count_columns})}."
-      ))
+      ), call = read_fecundity_env)
     }
-    # FIMSFrame() checked that every value is finite and 0 or more
-    # (validate_fecundity_at_age()).
-    values <- category_rows[["observed"]][match(keys, row_keys)]
-    fecundity <- matrix(values, ncol = length(ages), byrow = TRUE)
-    if (nrow(fecundity) == n_years) {
-      fecundity <- rbind(fecundity, fecundity[n_years, ])
-    }
-    fecundity
+    # Each year reads its own row at each age, or the default.
+    year_keys <- paste(rep(years, each = length(ages)), ages)
+    default_keys <- paste(NA, rep(ages, times = length(years)))
+    values <- category_rows[["observed"]][dplyr::coalesce(
+      match(year_keys, row_keys), match(default_keys, row_keys)
+    )]
+    matrix(values, length(years), length(ages), byrow = TRUE)
   })
+  # Spawning output is 0 in a year with fecundity 0 at every age in every
+  # category, and then recruitment and the objective function are undefined
+  # (NaN). A category at 0, such as males that do not spawn, is valid.
+  # FIMSFrame() checked that no value is below 0, so a sum of 0 means every
+  # value is 0.
+  given <- Filter(Negate(is.null), fecundity)
+  zero_years <- if (length(given) > 0) {
+    years[rowSums(Reduce(`+`, given)) == 0]
+  }
+  if (length(zero_years) > 0) {
+    in_every_category <- if (ncol(categories) > 0) " in every category" else ""
+    cli::cli_abort(c(
+      "x" = "Fecundity at age is 0 at every age{in_every_category} in
+      {cli::qty(length(zero_years))}year{?s} {year_ranges(zero_years)}.",
+      "i" = "Spawning output would be 0, which makes recruitment and the
+      objective function undefined.",
+      "i" = "Use {.code dplyr::filter(get_data(data), type ==
+      \"fecundity_at_age\", observed == 0)} to find the rows."
+    ))
+  }
+  fecundity
 }
