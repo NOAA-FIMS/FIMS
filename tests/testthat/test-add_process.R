@@ -20,6 +20,28 @@ parameters_with_init_naa <- small_parameters |>
     value = 10,
     estimation_type = "fixed_effects"
   ))
+# Double logistic selectivity of fleet1, 1 value per parameter, for a
+# process on several selectivity parameters.
+parameters_with_selectivity <- small_parameters |>
+  dplyr::bind_rows(tibble::tibble(
+    module_name = "Selectivity",
+    fleet = "fleet1",
+    module_type = "DoubleLogistic",
+    label = c(
+      "inflection_point_asc", "slope_asc", "inflection_point_desc",
+      "slope_desc"
+    ),
+    value = c(2, 1, 8, 0.5),
+    estimation_type = "fixed_effects"
+  ))
+# A von Bertalanffy model of data_big with no weight at age. L1, L2 and k
+# are estimated by default, each with 1 row.
+data_von_bertalanffy <- FIMSFrame(
+  dplyr::filter(data_big, type != "weight_at_age")
+)
+von_bertalanffy_parameters <- setup_default_parameters(
+  data = data_von_bertalanffy
+)
 
 ## IO correctness ----
 test_that("`add_process()` writes 1 row per year with a map_group for time blocks", {
@@ -383,6 +405,138 @@ test_that("`add_process()` shares 1 deviation per year across the ages of log_M 
       module_name = "NaturalMortality"
     ),
     regexp = "more\\s+than\\s+1\\s+value(.|\n)*shares\\s+1\\s+value\\s+across\\s+ages"
+  )
+})
+
+test_that("`add_process()` with `cbind()` writes an iid process on each target and 1 correlation row per pair", {
+  correlated <- parameters_with_selectivity |>
+    add_process(
+      cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    )
+  separate <- parameters_with_selectivity |>
+    add_process(
+      inflection_point_asc ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    add_process(
+      slope_asc ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    )
+  #' @description Test that `add_process()` with `cbind()` writes the same rows for each target as 1 call per target, plus the correlation rows.
+  expect_equal(
+    object = dplyr::filter(correlated, label != "cholesky_correlation"),
+    expected = separate
+  )
+  position <- which(correlated[["label"]] == "cholesky_correlation")
+  #' @description Test that `add_process()` with `cbind()` on 2 targets writes 1 estimated correlation row, named for the pair and starting at 0.
+  expect_equal(
+    object = correlated[
+      position,
+      c("target_label", "value", "estimation_type", "distribution_type")
+    ],
+    expected = tibble::tibble(
+      target_label = "inflection_point_asc:slope_asc", value = 0,
+      estimation_type = "fixed_effects", distribution_type = "process"
+    )
+  )
+  #' @description Test that `add_process()` with `cbind()` puts the correlation row after the last row of the process.
+  expect_equal(
+    object = correlated[position + c(-1, 1), c("label", "target_label")],
+    expected = tibble::tibble(
+      label = c("expected_mean", "inflection_point_desc"),
+      target_label = c("slope_asc", NA)
+    )
+  )
+  #' @description Test that `add_process()` with `cbind()` on 3 targets writes 3 correlation rows in the order RTMB::unstructured() reads them, the lower triangle by column.
+  expect_equal(
+    object = parameters_with_selectivity |>
+      add_process(
+        cbind(inflection_point_asc, slope_asc, inflection_point_desc) ~
+          1 + (1 | year),
+        module_name = "Selectivity",
+        fleet = "fleet1"
+      ) |>
+      dplyr::filter(label == "cholesky_correlation") |>
+      dplyr::pull(target_label),
+    expected = c(
+      "inflection_point_asc:slope_asc",
+      "inflection_point_asc:inflection_point_desc",
+      "slope_asc:inflection_point_desc"
+    )
+  )
+})
+
+test_that("`add_process()` with `cbind()` names growth parameters by the scale the model estimates them on", {
+  # Penalized processes with a constant sd, so the model is only checked
+  # through its inputs.
+  add_growth_process <- function(parameters, formula) {
+    add_process(
+      parameters, formula,
+      module_name = "Growth",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.1, estimation_type = "constant")
+    )
+  }
+  correlated <- add_growth_process(
+    von_bertalanffy_parameters,
+    cbind(
+      log_mean_length_young, log_difference_mean_length_old,
+      log_growth_coefficient
+    ) ~ (1 | year)
+  )
+  # L1 by year needs L2 by year, so 1 call per target puts L2 first.
+  separate <- von_bertalanffy_parameters |>
+    add_growth_process(log_difference_mean_length_old ~ (1 | year)) |>
+    add_growth_process(log_mean_length_young ~ (1 | year)) |>
+    add_growth_process(log_growth_coefficient ~ (1 | year))
+  #' @description Test that `add_process()` with `cbind()` of L1, L2 and k, while L2 has 1 estimated row, writes the rows of 1 call per target with L2 first, named by the working labels.
+  expect_equal(
+    object = dplyr::filter(correlated, label != "cholesky_correlation"),
+    expected = separate
+  )
+  #' @description Test that `add_process()` with `cbind()` of growth parameters writes the same rows with L2 before L1 in `cbind()`.
+  expect_equal(
+    object = add_growth_process(
+      von_bertalanffy_parameters,
+      cbind(
+        log_difference_mean_length_old, log_mean_length_young,
+        log_growth_coefficient
+      ) ~ (1 | year)
+    ) |>
+      dplyr::filter(label != "cholesky_correlation"),
+    expected = separate
+  )
+  #' @description Test that `add_process()` with `cbind()` of growth parameters names each correlation row by the working labels of its pair.
+  expect_equal(
+    object = correlated |>
+      dplyr::filter(label == "cholesky_correlation") |>
+      dplyr::pull(target_label),
+    expected = c(
+      "log_mean_length_young:log_difference_mean_length_old",
+      "log_mean_length_young:log_growth_coefficient",
+      "log_difference_mean_length_old:log_growth_coefficient"
+    )
+  )
+  process <- Filter(
+    function(density) density[["family"]] == "dmvnorm",
+    initialize_fims(correlated, data_von_bertalanffy)[["model_data"]][[
+      "densities"
+    ]]
+  )
+  #' @description Test that `initialize_fims()` joins the processes of L1, L2 and k into 1 dmvnorm density that reads each by its working label.
+  expect_equal(
+    object = vapply(
+      process[[1]][["observed"]], function(source) source[["name"]],
+      character(1)
+    ),
+    expected = paste0("Growth.", c(
+      "log_mean_length_young", "log_difference_mean_length_old",
+      "log_growth_coefficient"
+    ))
   )
 })
 
@@ -1072,5 +1226,143 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
       fleet = "survey1",
       sd = list(value = 0, estimation_type = "fixed_effects")
     )
+  )
+})
+
+test_that("`add_process()` returns correct error messages for `cbind()`", {
+  add_correlated <- function(parameters, formula, fleet = "fleet1") {
+    add_process(parameters, formula, module_name = "Selectivity", fleet = fleet)
+  }
+  #' @description Test that `add_process()` errors for `cbind()` with 1 target.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(slope_asc) ~ 1 + (1 | year)
+    ),
+    regexp = "at\\s+least\\s+2\\s+different\\s+targets"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with the same target twice.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(slope_asc, slope_asc) ~ 1 + (1 | year)
+    ),
+    regexp = "at\\s+least\\s+2\\s+different\\s+targets"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with no random term.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, slope_asc) ~ cut(year, c(-Inf, 3, Inf))
+    ),
+    regexp = "needs\\s+a\\s+random\\s+term"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with an AR1 process or random walk, which are not supported.
+  for (formula in list(
+    cbind(inflection_point_asc, slope_asc) ~ 1 + ar1(1 | year),
+    cbind(inflection_point_asc, slope_asc) ~ rw(1 | year)
+  )) {
+    expect_error(
+      object = add_correlated(parameters_with_selectivity, formula),
+      regexp = "is\\s+not\\s+supported"
+    )
+  }
+  #' @description Test that `add_process()` errors for `cbind()` with a random term by something other than year.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | age)
+    ),
+    regexp = "groups\\s+by"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with a target in another module.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, log_q) ~ 1 + (1 | year)
+    ),
+    regexp = "log_q(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with a growth tibble label and names the label of the scale the model estimates it on, as for 1 target.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      cbind(growth_coefficient, log_difference_mean_length_old) ~ (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "named \"log_growth_coefficient\", not \"growth_coefficient\""
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with L1 but not L2 while the estimated L2 has 1 row, as for 1 target.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      cbind(log_mean_length_young, log_growth_coefficient) ~ (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "need.*mean_length_old.*by year"
+  )
+  # With no fleet given, each target is found in the 1 fleet that has it.
+  two_fleets <- parameters_with_selectivity |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Selectivity",
+      fleet = "survey1",
+      module_type = "Logistic",
+      label = c("inflection_point", "slope"),
+      value = c(2, 1),
+      estimation_type = "fixed_effects"
+    ))
+  #' @description Test that `add_process()` errors for `cbind()` with targets in different fleets.
+  expect_error(
+    object = add_correlated(
+      two_fleets,
+      cbind(inflection_point_asc, slope) ~ 1 + (1 | year),
+      fleet = NA_character_
+    ),
+    regexp = "1\\s+fleet\\s+or\\s+transition"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with targets that have values for different years.
+  expect_error(
+    object = parameters_with_selectivity |>
+      dplyr::filter(label != "slope_asc") |>
+      dplyr::bind_rows(tibble::tibble(
+        module_name = "Selectivity", fleet = "fleet1",
+        module_type = "DoubleLogistic", label = "slope_asc", timing = 1:5,
+        value = 1, estimation_type = "fixed_effects"
+      )) |>
+      add_correlated(cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year)),
+    regexp = "other\\s+years"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with a target that has some constant values.
+  expect_error(
+    object = parameters_with_selectivity |>
+      dplyr::filter(label != "slope_asc") |>
+      dplyr::bind_rows(tibble::tibble(
+        module_name = "Selectivity", fleet = "fleet1",
+        module_type = "DoubleLogistic", label = "slope_asc", timing = 1:6,
+        value = 1, estimation_type = c("constant", rep("fixed_effects", 5))
+      )) |>
+      add_correlated(cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year)),
+    regexp = "some\\s+constant\\s+values"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with a target by age, whose deviations would be shared across ages.
+  expect_error(
+    object = parameters_with_selectivity |>
+      dplyr::filter(label != "slope_asc") |>
+      dplyr::bind_rows(tibble::tibble(
+        module_name = "Selectivity", fleet = "fleet1",
+        module_type = "DoubleLogistic", label = "slope_asc", age = 1:2,
+        value = 1, estimation_type = "fixed_effects"
+      )) |>
+      add_correlated(cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year)),
+    regexp = "shared\\s+across\\s+rows"
+  )
+  #' @description Test that `add_process()` errors for a 2nd `cbind()` on the same module and fleet, whose correlation rows would be read as 1 process.
+  expect_error(
+    object = parameters_with_selectivity |>
+      add_correlated(cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year)) |>
+      add_correlated(
+        cbind(inflection_point_desc, slope_desc) ~ 1 + (1 | year)
+      ),
+    regexp = "already\\s+has\\s+a\\s+correlated\\s+process"
   )
 })

@@ -6,7 +6,8 @@
 # densities from the tibble, so a hand-edited tibble works the same way.
 # Columns used: map_group (rows with the same integer share 1 estimate),
 # re_structure (iid, ar1, rw on the target rows) and target_label (on the
-# hyperparameter rows expected_mean, log_sd and logit_rho).
+# hyperparameter rows expected_mean, log_sd, logit_rho and
+# cholesky_correlation).
 #
 # Estimation status: "not_estimated" is accepted as another name for
 # "constant", and `estimation_status` for `estimation_type`. Both are
@@ -18,7 +19,8 @@
 #' 1. The left side of the formula is the target `label`, keyed by
 #'    `module_name` and `fleet`. A growth parameter is named by the scale the
 #'    model estimates it on, as in [add_priors()], such as
-#'    `log_growth_coefficient`.
+#'    `log_growth_coefficient`. `cbind()` on the left names several targets
+#'    whose deviations are correlated (see Details).
 #' 2. 1 call per target. A second call is an error.
 #' 3. Formula variables are the target's index columns: `year` (from
 #'    `timing`) and `age`. A random term groups by `year`, `age` or
@@ -139,6 +141,38 @@
 #' use calendar years, `year` is a calendar year, e.g.,
 #' `cut(year, c(-Inf, 2000, Inf))`.
 #'
+#' `cbind()` on the left puts 1 process on several parameters of 1 module
+#' and fleet, whose deviations in each year are correlated:
+#' - `cbind(inflection_point, slope) ~ 1 + (1 | year)`: each year's
+#'   deviations of the 2 parameters from their means are bivariate normal.
+#'   Each parameter has its own mean and its own `log_sd` row, as with 1 call
+#'   per parameter.
+#' - `cbind(log_mean_length_young, log_difference_mean_length_old,
+#'   log_growth_coefficient) ~ (1 | year)` with `module_name = "Growth"`:
+#'   correlated deviations of L1, L2 and k, each named by the scale the model
+#'   estimates it on (rule 1). L1 by year needs L2 by year, so the process on
+#'   L2 is written first.
+#'
+#' The correlations come from `cholesky_correlation` rows, 1 per pair of
+#' parameters, such as `inflection_point:slope` in `target_label`. They start
+#' at 0, where the process is the same as 1 iid process per parameter. A
+#' row's value x is a free value of [RTMB::unstructured()], not a
+#' correlation. With 2 parameters the correlation is `x / sqrt(1 + x^2)`, so
+#' x = 0.75 is a correlation of 0.6. With 3 or more, the values of x fill
+#' the lower triangle of a lower triangular L with 1s on its diagonal, and
+#' the correlations are those of L L', so each pair's correlation depends on
+#' every row: `RTMB::unstructured(3)$corr(x)` gives them for the 3 values of
+#' x in the order add_process() writes them (a:b, a:c, b:c). The model
+#' matches rows to pairs by `target_label`. [get_estimates()] reports x on
+#' each row, and each pair's correlation, with its standard error, on a row
+#' labeled `inflection_point:slope_correlation`. To set the correlations,
+#' set the rows' `value` and `estimation_type` before [initialize_fims()]. A
+#' prior on a row is a prior on x. Only `(1 | year)` is supported, so every
+#' parameter needs 1 estimated value in each of the same years. `ar1()` and
+#' `rw()` with `cbind()` are not supported. In simulation tests with 30 years
+#' of data, an estimated correlation often went to 1, and the cause is not
+#' known. Check an estimated correlation by simulation, or hold it constant.
+#'
 #' A process by age is for a target with 1 row per age and no years, such as
 #' `logit_sel_at_age`, `log_init_naa`, or the default `log_M`, which it gives
 #' 1 row per age. Give `data` for the model's ages, e.g.,
@@ -169,8 +203,9 @@
 #' SD constant with `sd = list(value = 0.5, estimation_type = "constant")`.
 #'
 #' @param parameters The parameter tibble.
-#' @param formula `target ~ fixed term + random term`. See Details for the
-#'   forms.
+#' @param formula `target ~ fixed term + random term`, or
+#'   `cbind(target_1, target_2) ~ 1 + (1 | year)` for correlated deviations.
+#'   See Details for the forms.
 #' @param module_name,fleet Which module the target belongs to.
 #' @param transition_name The transition the target belongs to, when
 #'   `module_name` is `"Transition"`.
@@ -226,6 +261,12 @@
 #'     module_name = "Catchability", fleet = "survey1",
 #'     sd = list(value = 0.3, estimation_type = "constant")
 #'   )
+#' # Fishery selectivity whose inflection point and slope vary by year with
+#' # correlated deviations. The correlation is estimated from 0.
+#' parameters |>
+#'   add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
+#'     module_name = "Selectivity", fleet = "fleet1"
+#'   )
 #' }
 add_process <- function(parameters,
                         formula,
@@ -247,6 +288,13 @@ add_process <- function(parameters,
   sd[["estimation_type"]] <- hyperparameter_estimation_type(sd)
   rho[["estimation_type"]] <- hyperparameter_estimation_type(rho)
   parameters <- add_process_columns(parameters)
+  left <- if (length(formula) == 3) formula[[2]]
+  if (is.call(left) && identical(left[[1]], as.name("cbind"))) {
+    return(add_correlated_process(
+      parameters, formula, module_name, fleet, transition_name,
+      estimation_type, sd, rho, data
+    ))
+  }
   # A growth parameter is named by the scale the model estimates it on, and
   # its tibble label finds its rows (growth_process_label()).
   working_label <- NULL
@@ -718,6 +766,269 @@ write_deviation_process <- function(parameters, process, estimation_type,
   )
 }
 
+#' Write 1 process on several targets whose deviations are correlated
+#'
+#' `cbind(inflection_point, slope) ~ 1 + (1 | year)` writes an iid process on
+#' each target, as add_process() does for 1 target, and then 1
+#' cholesky_correlation row per pair of targets. process_densities() reads
+#' those rows and scores the targets together (dmvnorm). Without them, the
+#' targets have separate iid processes.
+#' @inheritParams add_process
+#' @noRd
+add_correlated_process <- function(parameters, formula, module_name, fleet,
+                                   transition_name, estimation_type, sd, rho,
+                                   data) {
+  target_terms <- as.list(formula[[2]])[-1]
+  targets <- vapply(target_terms, deparse1, character(1))
+  check_correlated_formula(formula, target_terms, targets)
+  check_one_correlated_process(parameters, module_name, fleet, transition_name)
+  is_growth <- identical(module_name, "Growth")
+  # growth_process_label() checks the name of a growth parameter.
+  if (!is_growth) {
+    check_correlated_module(parameters, targets, module_name, fleet)
+  }
+  labels <- targets
+  processes <- vector("list", length(targets))
+  # Each target is written as 1 call would write it. L1 by year needs L2 by
+  # year (growth_process_label()), and the process on L2 gives L2 rows by
+  # year, so L2 goes first, as add_process() on L2 before L1 would.
+  for (index in order(targets != "log_difference_mean_length_old")) {
+    # A growth parameter is named by the scale the model estimates it on, and
+    # its tibble label finds its rows. Its process rows, and so the
+    # correlation rows, keep the name on that scale.
+    if (is_growth) {
+      labels[[index]] <- growth_process_label(parameters, targets[[index]])
+    }
+    target_formula <- formula
+    target_formula[[2]] <- as.name(labels[[index]])
+    process <- check_process(
+      parameters, target_formula, module_name, fleet, estimation_type, sd,
+      rho, transition_name, data
+    )
+    process[["owner"]] <- unique(parameter_owner(
+      dplyr::filter(parameters, process[["is_target"]])
+    ))
+    processes[[index]] <- process
+    parameters <- write_process(parameters, process, estimation_type, sd, rho)
+    if (is_growth) {
+      parameters <- growth_process_rows(parameters, process, targets[[index]])
+    }
+  }
+  owner <- check_correlated_targets(processes, module_name)
+  # 1 row per pair of targets, in the order RTMB::unstructured() reads its
+  # free values: the lower triangle of the correlation matrix, by column.
+  # Each starts at 0, no correlation.
+  pairs <- which(lower.tri(diag(length(targets))), arr.ind = TRUE)
+  pair_labels <- paste(
+    targets[pairs[, "col"]], targets[pairs[, "row"]],
+    sep = ":"
+  )
+  last_target <- target_rows(
+    parameters, labels[length(labels)], module_name, fleet, transition_name
+  )
+  template <- process_template(
+    dplyr::filter(parameters, last_target), NA_character_,
+    names(category_table(parameters))
+  )
+  correlations <- dplyr::mutate(template[rep(1, length(pair_labels)), ],
+    label = "cholesky_correlation", value = 0, target_label = pair_labels
+  )
+  # The correlation rows go after the last row of the process.
+  is_process_row <- parameters[["module_name"]] == module_name &
+    parameter_owner(parameters) %in% owner &
+    (parameters[["target_label"]] %in% targets |
+      (is.na(parameters[["target_label"]]) &
+        parameters[["label"]] %in% labels))
+  last <- max(which(is_process_row))
+  dplyr::bind_rows(
+    dplyr::slice(parameters, seq_len(last)), correlations,
+    dplyr::slice(parameters, -seq_len(last))
+  )
+}
+
+#' Stop unless a formula with cbind() is 1 FIMS can fit: an iid process by
+#' year on at least 2 different labels
+#' @param target_terms The arguments of cbind().
+#' @param targets The arguments of cbind() as text.
+#' @noRd
+check_correlated_formula <- function(formula, target_terms, targets) {
+  is_label <- vapply(target_terms, is.name, logical(1))
+  if (length(targets) < 2 || !all(is_label) || anyDuplicated(targets) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.code cbind()} names {.val {targets}}.",
+      "i" = "A correlated process needs at least 2 different targets, each a
+      label, such as {.code cbind(inflection_point, slope)}."
+    ))
+  }
+  random_term <- parse_process_formula(formula)[["random"]]
+  if (is.null(random_term)) {
+    cli::cli_abort(c(
+      "x" = "{.code cbind()} on the left needs a random term, such as
+      {.code (1 | year)}.",
+      "i" = "Blocks have no deviations to correlate. Give each target its own
+      call."
+    ))
+  }
+  if (random_term[["structure"]] != "iid") {
+    cli::cli_abort(c(
+      "x" = "A correlated process with {.code {random_term[['structure']]}()}
+      is not supported.",
+      "i" = "Use {.code (1 | year)} for deviations that are iid across years
+      and correlated across targets."
+    ))
+  }
+  if (random_term[["grouping"]] != "year") {
+    cli::cli_abort(c(
+      "x" = "A correlated process groups by
+      {.val {random_term[['grouping']]}}.",
+      "i" = "Only {.code (1 | year)} is supported, with 1 deviation per target
+      in each year."
+    ))
+  }
+  invisible(targets)
+}
+
+#' Stop when the module and fleet already have a correlated process
+#'
+#' The correlation rows of 1 module and fleet are read as 1 process
+#' (correlated_processes()), so a 2nd call with cbind() would make rows that
+#' cannot be read.
+#' @noRd
+check_one_correlated_process <- function(parameters, module_name, fleet,
+                                         transition_name) {
+  owner <- dplyr::coalesce(fleet, transition_name)
+  is_correlation <- parameters[["label"]] %in% "cholesky_correlation" &
+    parameters[["module_name"]] %in% module_name &
+    parameter_owner(parameters) %in% owner
+  if (!any(is_correlation)) {
+    return(invisible(parameters))
+  }
+  paired <- unique(unlist(strsplit(
+    parameters[["target_label"]][is_correlation], ":",
+    fixed = TRUE
+  )))
+  on_owner <- if (is.na(owner)) {
+    ""
+  } else {
+    cli::format_inline(" on {.val {owner}}")
+  }
+  cli::cli_abort(c(
+    "x" = "{.val {module_name}}{on_owner} already has a correlated process, on
+    {.val {paired}}.",
+    "i" = "A module and fleet can have 1 correlated process. Name all of its
+    targets in 1 {.code cbind()}.",
+    "i" = "To keep 2 groups of targets uncorrelated, put each group together
+    in {.code cbind()} and hold the {.val cholesky_correlation} rows that pair
+    targets of different groups at 0."
+  ))
+}
+
+#' Stop when a target of cbind() is not a parameter of the module and fleet
+#'
+#' 1 call names 1 module and fleet, so a correlation across modules, such as
+#' selectivity and catchability, cannot be written.
+#' @noRd
+check_correlated_module <- function(parameters, targets, module_name, fleet) {
+  in_module <- parameters[["module_name"]] == module_name &
+    (is.na(fleet) | parameters[["fleet"]] %in% fleet) &
+    is.na(parameters[["target_label"]])
+  not_found <- setdiff(targets, parameters[["label"]][in_module])
+  if (length(not_found) == 0) {
+    return(invisible(targets))
+  }
+  on_fleet <- if (is.na(fleet)) {
+    ""
+  } else {
+    cli::format_inline(" on {.val {fleet}}")
+  }
+  cli::cli_abort(c(
+    "x" = "{.val {not_found}} {?is not a parameter/are not parameters} of
+    {.val {module_name}}{on_fleet}.",
+    "i" = "The targets of {.code cbind()} must be parameters of 1 module and
+    fleet, given by {.arg module_name} and {.arg fleet}. A correlation across
+    modules is not supported.",
+    "i" = "Check the labels with {.code dplyr::distinct(parameters,
+    module_name, fleet, label)}."
+  ))
+}
+
+#' Stop unless the targets of a correlated process have 1 owner, the same
+#' years, and every value estimated
+#'
+#' The density pairs the targets' values year by year, so each target needs a
+#' value in each of the same years. A constant value would leave its year's
+#' other values with nothing to pair with.
+#' @param processes The output of check_process() for each target, with the
+#'   `owner` (parameter_owner()) of its rows.
+#' @return The targets' owner.
+#' @noRd
+check_correlated_targets <- function(processes, module_name) {
+  targets <- vapply(processes, `[[`, character(1), "target")
+  owners <- vapply(processes, `[[`, character(1), "owner")
+  if (length(unique(owners)) > 1) {
+    cli::cli_abort(c(
+      "x" = "The targets of {.code cbind()} belong to {.val {owners}}.",
+      "i" = "The targets of a correlated process must belong to 1 fleet or
+      transition. Give {.arg fleet}."
+    ))
+  }
+  is_deviation <- vapply(processes, `[[`, logical(1), "is_deviation")
+  if (any(is_deviation)) {
+    cli::cli_abort(c(
+      "x" = "{.val {targets[is_deviation]}} {?has/have} rows by age, axis
+      level or flow, so {?its/their} deviations would be shared across rows.",
+      "i" = "A correlated process needs 1 value per year for each target.
+      Shared deviations are not supported with {.code cbind()}."
+    ))
+  }
+  is_mixed <- vapply(processes, function(process) {
+    is_constant <- process[["rows"]][["estimation_type"]] == "constant"
+    any(is_constant) && !all(is_constant)
+  }, logical(1))
+  if (any(is_mixed)) {
+    cli::cli_abort(c(
+      "x" = "{.val {targets[is_mixed]}} {?has/have} some constant values and
+      some estimated.",
+      "i" = "A correlated process pairs the targets' values year by year, so
+      every value must be estimated.",
+      "i" = "Count the values by estimation type with
+      {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+      label %in% {deparse1(targets)}) |> dplyr::count(label,
+      estimation_type)}."
+    ))
+  }
+  check_correlated_rows(
+    lapply(processes, `[[`, "rows"), targets, c("timing", "age"), module_name
+  )
+  owners[[1]]
+}
+
+#' Stop unless the targets of a correlated process have values for the same
+#' years and ages
+#'
+#' @param target_rows A list with the rows of each target, in year order.
+#' @param targets The targets' labels.
+#' @param columns The columns that say which value a row is.
+#' @noRd
+check_correlated_rows <- function(target_rows, targets, columns, module_name) {
+  keys <- lapply(target_rows, function(rows) {
+    do.call(paste, c(unname(as.list(rows[columns])), sep = "|"))
+  })
+  is_same <- vapply(keys, identical, logical(1), keys[[1]])
+  if (all(is_same)) {
+    return(invisible(targets))
+  }
+  cli::cli_abort(c(
+    "x" = "{.val {targets[!is_same]}} {?has/have} values for other years or
+    ages than {.val {targets[1]}}.",
+    "i" = "A correlated process pairs the targets' values year by year, so
+    each target needs 1 value in each of the same years.",
+    "i" = "Count the values by year with {.code dplyr::filter(parameters,
+    module_name == \"{module_name}\", label %in% {deparse1(targets)}) |>
+    dplyr::count(label, timing, age)}."
+  ))
+}
+
 #' Add a prior on 1 parameter
 #'
 #' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
@@ -941,7 +1252,9 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
       {.code {target}_expected_mean ~ normal(...)}."
     ))
   }
-  hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
+  hyperparameter_labels <- c(
+    "expected_mean", "log_sd", "logit_rho", "cholesky_correlation"
+  )
   if (any(parameters[["distribution_type"]][is_target] %in% "process") &&
     !any(parameters[["label"]][is_target] %in% hyperparameter_labels)) {
     cli::cli_abort(c(

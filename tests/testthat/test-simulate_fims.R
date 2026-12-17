@@ -456,6 +456,57 @@ test_that("`redraw_random_effects()` redraws a random walk by age across constan
   clear()
 })
 
+test_that("`redraw_random_effects()` redraws a correlated process with its correlation and each target's sd", {
+  # `data_10_years` is in helper-data-10-years.R.
+  # Fleet1's inflection point and slope with correlated deviations by year:
+  # sds 0.4 and 0.2, and a free value of 0.75, a correlation of
+  # 0.75 / sqrt(1 + 0.75^2) = 0.6. All are constant, so they are known.
+  sds <- c(0.4, 0.2)
+  targets <- paste0("Selectivity.fleet1.", c("inflection_point", "slope"))
+  fit <- setup_default_parameters(data_10_years) |>
+    add_process(
+      cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1",
+      sd = list(value = sds[1], estimation_type = "constant")
+    ) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "log_sd" & target_label %in% "slope" ~ log(sds[2]),
+        label == "cholesky_correlation" ~ 0.75,
+        .default = value
+      ),
+      estimation_type = dplyr::if_else(
+        label == "cholesky_correlation", "constant", estimation_type
+      )
+    ) |>
+    initialize_fims(data = data_10_years) |>
+    fit_fims(optimize = FALSE)
+  input <- get_input(fit)
+  obj <- get_obj(fit)
+  fitted <- obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]])
+  # 200 redraws of 10 years: 2000 deviations from each target's mean.
+  deviations <- withr::with_seed(1, lapply(seq_len(200), function(draw) {
+    redrawn <- FIMS:::redraw_random_effects(fitted, input)
+    vapply(targets, function(target) {
+      as.vector(redrawn[[target]]) -
+        as.vector(fitted[[paste0(target, "_expected_mean")]])
+    }, numeric(10))
+  }))
+  deviations <- do.call(rbind, deviations)
+  #' @description Test that redrawn correlated deviations have each target's own sd, within 10%.
+  expect_lt(
+    object = max(abs(apply(deviations, 2, stats::sd) / sds - 1)),
+    expected = 0.1
+  )
+  #' @description Test that redrawn correlated deviations have a correlation within 0.05 of 0.6.
+  expect_lt(
+    object = abs(stats::cor(deviations[, 1], deviations[, 2]) - 0.6),
+    expected = 0.05
+  )
+  clear()
+})
+
 ## Error handling ----
 test_that("`simulate_fims()` returns correct error messages", {
   # A log_r process varies around the stock-recruit curve, which depends on
@@ -478,6 +529,43 @@ test_that("`simulate_fims()` returns correct error messages", {
   expect_error(
     object = simulate_fims(fit, random_effects = "resample"),
     regexp = "should be one of"
+  )
+  # A correlated process whose slope values are penalized fixed effects and
+  # whose inflection point values are random effects.
+  part_random_fit <- setup_default_parameters(data_10_years) |>
+    add_process(
+      cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "slope" & fleet %in% "fleet1", "fixed_effects", estimation_type
+    )) |>
+    initialize_fims(data = data_10_years) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that `simulate_fims()` errors when asked to redraw a correlated process with only some of its targets random effects.
+  expect_error(
+    object = simulate_fims(part_random_fit, random_effects = "redraw"),
+    regexp = "Cannot redraw(.|\n)*only\\s+some"
+  )
+  # The same process with the slope a fixed effect in year 3 only, so the
+  # slope is split into random and fixed values.
+  one_year_fixed_fit <- setup_default_parameters(data_10_years) |>
+    add_process(
+      cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "slope" & fleet %in% "fleet1" & timing %in% 3,
+      "fixed_effects", estimation_type
+    )) |>
+    initialize_fims(data = data_10_years) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that `simulate_fims()` errors when asked to redraw a correlated process with a random value whose partner in that year is a fixed effect.
+  expect_error(
+    object = simulate_fims(one_year_fixed_fit, random_effects = "redraw"),
+    regexp = "Cannot redraw(.|\n)*only\\s+some"
   )
 
   # A data type whose reader gives the index rows with an age they do not

@@ -20,8 +20,9 @@ add_process(
 \arguments{
 \item{parameters}{The parameter tibble.}
 
-\item{formula}{\verb{target ~ fixed term + random term}. See Details for the
-forms.}
+\item{formula}{\verb{target ~ fixed term + random term}, or
+\code{cbind(target_1, target_2) ~ 1 + (1 | year)} for correlated deviations.
+See Details for the forms.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
 
@@ -51,7 +52,8 @@ Rules:
 \item The left side of the formula is the target \code{label}, keyed by
 \code{module_name} and \code{fleet}. A growth parameter is named by the scale the
 model estimates it on, as in \code{\link[=add_priors]{add_priors()}}, such as
-\code{log_growth_coefficient}.
+\code{log_growth_coefficient}. \code{cbind()} on the left names several targets
+whose deviations are correlated (see Details).
 \item 1 call per target. A second call is an error.
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}. A random term groups by \code{year}, \code{age} or
@@ -177,6 +179,39 @@ These breaks fit data with years 1 to 30, as in \code{data_big}. When the data
 use calendar years, \code{year} is a calendar year, e.g.,
 \code{cut(year, c(-Inf, 2000, Inf))}.
 
+\code{cbind()} on the left puts 1 process on several parameters of 1 module
+and fleet, whose deviations in each year are correlated:
+\itemize{
+\item \code{cbind(inflection_point, slope) ~ 1 + (1 | year)}: each year's
+deviations of the 2 parameters from their means are bivariate normal.
+Each parameter has its own mean and its own \code{log_sd} row, as with 1 call
+per parameter.
+\item \code{cbind(log_mean_length_young, log_difference_mean_length_old, log_growth_coefficient) ~ (1 | year)} with \code{module_name = "Growth"}:
+correlated deviations of L1, L2 and k, each named by the scale the model
+estimates it on (rule 1). L1 by year needs L2 by year, so the process on
+L2 is written first.
+}
+
+The correlations come from \code{cholesky_correlation} rows, 1 per pair of
+parameters, such as \code{inflection_point:slope} in \code{target_label}. They start
+at 0, where the process is the same as 1 iid process per parameter. A
+row's value x is a free value of \code{\link[RTMB:unstructured]{RTMB::unstructured()}}, not a
+correlation. With 2 parameters the correlation is \code{x / sqrt(1 + x^2)}, so
+x = 0.75 is a correlation of 0.6. With 3 or more, the values of x fill
+the lower triangle of a lower triangular L with 1s on its diagonal, and
+the correlations are those of L L', so each pair's correlation depends on
+every row: \code{RTMB::unstructured(3)$corr(x)} gives them for the 3 values of
+x in the order add_process() writes them (a:b, a:c, b:c). The model
+matches rows to pairs by \code{target_label}. \code{\link[=get_estimates]{get_estimates()}} reports x on
+each row, and each pair's correlation, with its standard error, on a row
+labeled \code{inflection_point:slope_correlation}. To set the correlations,
+set the rows' \code{value} and \code{estimation_type} before \code{\link[=initialize_fims]{initialize_fims()}}. A
+prior on a row is a prior on x. Only \code{(1 | year)} is supported, so every
+parameter needs 1 estimated value in each of the same years. \code{ar1()} and
+\code{rw()} with \code{cbind()} are not supported. In simulation tests with 30 years
+of data, an estimated correlation often went to 1, and the cause is not
+known. Check an estimated correlation by simulation, or hold it constant.
+
 A process by age is for a target with 1 row per age and no years, such as
 \code{logit_sel_at_age}, \code{log_init_naa}, or the default \code{log_M}, which it gives
 1 row per age. Give \code{data} for the model's ages, e.g.,
@@ -242,6 +277,12 @@ parameters |>
   add_process(log_q ~ 1 + (1 | area),
     module_name = "Catchability", fleet = "survey1",
     sd = list(value = 0.3, estimation_type = "constant")
+  )
+# Fishery selectivity whose inflection point and slope vary by year with
+# correlated deviations. The correlation is estimated from 0.
+parameters |>
+  add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
+    module_name = "Selectivity", fleet = "fleet1"
   )
 }
 }

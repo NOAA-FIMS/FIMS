@@ -357,7 +357,10 @@ methods::setMethod("get_convergence", "FIMSFit", function(x) {
 #' of each observation's data row with the fitted values of its
 #' distribution's parameters, such as an estimated sd, at 6 significant
 #' digits. Joined back to the data in place of `uncertainty`, it gives a fit
-#' close to this one with those parameters fixed.
+#' close to this one with those parameters fixed. A process from
+#' [add_process()] with `cbind()` adds 1 derived-quantity row per pair of its
+#' parameters, such as `inflection_point:slope_correlation`, with the pair's
+#' correlation and its delta-method standard error.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims

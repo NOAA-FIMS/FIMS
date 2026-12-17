@@ -240,17 +240,96 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
       year = .data[["timing"]],
       input = .data[["value"]],
       distribution = unname(log_sd_distribution[.data[["name"]]])
+    ) |>
+    dplyr::bind_rows(correlation_rows(
+      parameter_table, input[["model_data"]][["densities"]], sdreport
+    ))
+}
+
+#' 1 row per pair of targets of a correlated process, with their correlation
+#'
+#' A cholesky_correlation row is a free value of RTMB::unstructured(), not a
+#' correlation. With 3 or more targets, the correlation of each pair depends
+#' on every free value of the process. So each pair's correlation is added
+#' as a derived quantity, labeled "<first>:<second>_correlation". Its
+#' standard error is by the delta method: with J the Jacobian of the
+#' correlations with respect to the free values and S the free values'
+#' covariance, the standard errors are sqrt(diag(J S J')). A constant free
+#' value adds no variance. A free value that is a random effect has no
+#' covariance with the others in the sdreport, so the standard errors are
+#' then NA.
+#'
+#' @param parameter_table The parameter rows of the table, with their
+#'   estimates.
+#' @param densities The densities of the model data.
+#' @param sdreport The sdreport, or an empty list.
+#' @noRd
+correlation_rows <- function(parameter_table, densities, sdreport) {
+  rows <- list()
+  for (density in densities) {
+    if (density[["family"]] != "dmvnorm") {
+      next
+    }
+    free_names <- vapply(
+      density[["hyperparameters"]][["cholesky_correlation"]], `[[`,
+      character(1), "name"
     )
+    free_rows <- parameter_table[match(free_names, parameter_table[["name"]]), ]
+    free_values <- free_rows[["estimated"]]
+    n_targets <- length(density[["hyperparameters"]][["log_sd"]])
+    # The lower triangle by column is the order of the free values and of
+    # their rows, 1 per pair.
+    pair_correlations <- function(free_values) {
+      correlation <- RTMB::unstructured(n_targets)$corr(free_values)
+      correlation[lower.tri(correlation)]
+    }
+    standard_errors <- rep(NA_real_, length(free_values))
+    if (length(sdreport) > 0) {
+      fixed_names <- names(sdreport[["par.fixed"]])
+      fixed_levels <- stats::ave(
+        seq_along(fixed_names), fixed_names,
+        FUN = seq_along
+      )
+      index <- match(
+        paste(free_rows[["rtmb_name"]], free_rows[["rtmb_level"]]),
+        paste(fixed_names, fixed_levels)
+      )
+      is_fixed <- !is.na(index)
+      is_constant <- free_rows[["estimation_type"]] == "constant"
+      if (any(is_fixed) && all(is_fixed | is_constant)) {
+        covariance <- matrix(0, length(free_values), length(free_values))
+        covariance[is_fixed, is_fixed] <-
+          sdreport[["cov.fixed"]][index[is_fixed], index[is_fixed]]
+        jacobian <- RTMB::MakeTape(pair_correlations, free_values)$jacobian(
+          free_values
+        )
+        standard_errors <- sqrt(diag(jacobian %*% covariance %*% t(jacobian)))
+      }
+    }
+    rows[[length(rows) + 1]] <- free_rows |>
+      dplyr::select(dplyr::any_of(c(
+        "module_name", "module_type", "fleet", "transition_name",
+        "target_label"
+      ))) |>
+      dplyr::mutate(
+        label = paste0(.data[["target_label"]], "_correlation"),
+        estimated = pair_correlations(free_values),
+        uncertainty = standard_errors,
+        estimation_type = "derived_quantity"
+      ) |>
+      dplyr::select(-"target_label")
+  }
+  dplyr::bind_rows(rows)
 }
 
 #' Add each iid process value's expected value, log_sd and log density
 #'
 #' `likelihood` is each value's log density and `lpdf` the process total.
 #' Only random effects get them. A fixed-effect (penalized) process is in the
-#' objective, but its rows are left NA. An AR1 process or random walk has no
-#' density for 1 value on its own (its log density is 1 total), so its rows
-#' are left NA too. Constant rows are not part of the process
-#' (process_densities()), so they are left NA.
+#' objective, but its rows are left NA. An AR1 process, a random walk or a
+#' process correlated across targets has no density for 1 value on its own
+#' (its log density is 1 total), so its rows are left NA too. Constant rows
+#' are not part of the process (process_densities()), so they are left NA.
 #' @noRd
 fill_process_columns <- function(estimates, input, values, model) {
   for (density in input[["model_data"]][["densities"]]) {

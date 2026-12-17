@@ -767,9 +767,11 @@ check_growth_process_labels <- function(growth) {
   is_process_row <- is_own_row & growth[["distribution_type"]] == "process"
   model_labels <- c(working_labels, flat_label(growth)[is_process_row])
   for (kind in c("process", "prior")) {
-    labels <- unique(growth[["target_label"]][
+    # A correlation row names its 2 targets, such as
+    # "log_mean_length_young:log_growth_coefficient".
+    labels <- unique(unlist(strsplit(growth[["target_label"]][
       is_own_row & growth[["distribution_type"]] == kind
-    ])
+    ], ":", fixed = TRUE)))
     for (label in setdiff(labels, model_labels)) {
       is_target <- endsWith(label, paste0("_", target_rows[["label"]]))
       # A label that names no growth parameter, such as one written by hand,

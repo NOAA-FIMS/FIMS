@@ -184,3 +184,85 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
 
   clear()
 })
+
+test_that("3. a correlated process on 2 selectivity parameters estimates its correlation", {
+  fims_data <- FIMS::FIMSFrame(data_big)
+  # Fleet1's selectivity spans the ages (inflection point 5, slope 0.8), so
+  # the age compositions inform the deviations of both parameters. The
+  # deviations are simulated with sds 0.5 and 0.15 and a correlation of -0.6,
+  # a free value of -0.75 / sqrt(1 + 0.75^2). The sds are held at those
+  # values and the correlation is estimated from 0. The estimate is not
+  # close to the truth for every seed: seeds 1 and 2 give -0.62 and -0.84,
+  # and a true correlation of +0.6 is estimated at +1. So the test checks
+  # its sign, and how get_estimates() reports it.
+  sds <- c(inflection_point = 0.5, slope = 0.15)
+  truth <- setup_default_parameters(data = fims_data) |>
+    dplyr::rows_update(
+      y = tibble::tibble(
+        module_name = "Selectivity",
+        fleet = "fleet1",
+        label = c("inflection_point", "slope"),
+        value = c(5, 0.8)
+      ),
+      by = c("module_name", "fleet", "label")
+    ) |>
+    add_process(
+      cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "log_sd" & target_label %in% names(sds) ~
+          log(sds[target_label]),
+        label == "cholesky_correlation" ~ -0.75,
+        .default = value
+      ),
+      estimation_type = dplyr::if_else(
+        label == "log_sd" & target_label %in% names(sds),
+        "constant", estimation_type
+      )
+    )
+  simulated <- withr::with_seed(1, {
+    truth |>
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        label == "cholesky_correlation", "constant", estimation_type
+      )) |>
+      initialize_fims(data = fims_data) |>
+      fit_fims(optimize = FALSE) |>
+      simulate_fims(random_effects = "redraw")
+  })
+  fit <- truth |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "cholesky_correlation", 0, value
+    )) |>
+    initialize_fims(data = FIMSFrame(simulated[[1]][["data"]])) |>
+    fit_fims(optimize = TRUE)
+  estimates <- get_estimates(fit)
+  free_row <- dplyr::filter(
+    estimates, label == "inflection_point:slope_cholesky_correlation"
+  )
+  correlation_row <- dplyr::filter(
+    estimates, label == "inflection_point:slope_correlation"
+  )
+  free_value <- free_row[["estimated"]]
+
+  #' @description Test that a fit with a correlated process on 2 selectivity parameters converges.
+  expect_equal(object = get_opt(fit)[["convergence"]], expected = 0L)
+  #' @description Test that get_estimates() lists the estimated free value of the correlation with a finite standard error.
+  expect_equal(object = nrow(free_row), expected = 1)
+  expect_true(is.finite(free_row[["uncertainty"]]))
+  #' @description Test that get_estimates() reports the correlation x / sqrt(1 + x^2) of the free value x, with the delta-method standard error se(x) / (1 + x^2)^1.5.
+  expect_equal(
+    object = c(correlation_row[["estimated"]], correlation_row[["uncertainty"]]),
+    expected = c(
+      free_value / sqrt(1 + free_value^2),
+      free_row[["uncertainty"]] / (1 + free_value^2)^1.5
+    ),
+    tolerance = 1e-8
+  )
+  #' @description Test that the estimated correlation has the sign of the -0.6 the deviations were simulated with.
+  expect_lt(object = correlation_row[["estimated"]], expected = 0)
+
+  clear()
+})

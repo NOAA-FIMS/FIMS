@@ -9,7 +9,7 @@
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 41 configurations. Each is a list with
+#' @return A named list of 42 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -222,6 +222,13 @@ core_configurations <- function() {
       parameters = add_process(
         default_parameters, log_M ~ 1 + (1 | age:year),
         module_name = "NaturalMortality", data = data_4_model
+      ),
+      data = data_big
+    ),
+    correlated_selectivity = list(
+      parameters = add_process(
+        default_parameters, cbind(inflection_point, slope) ~ 1 + (1 | year),
+        module_name = "Selectivity", fleet = "fleet1"
       ),
       data = data_big
     ),

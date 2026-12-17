@@ -79,16 +79,34 @@ redraw_random_effects <- function(parameters, input) {
     if (density[["distribution_type"]] != "process") {
       next
     }
-    # A process scores 1 parameter.
-    target <- density_targets(density)
-    is_random <- target %in% input[["random"]] ||
-      paste0(target, "|random") %in% input[["random"]]
-    if (!is_random) {
+    # A process scores 1 parameter, or several whose values are correlated.
+    targets <- density_targets(density)
+    # Which of each target's values are random effects. A target split into
+    # random and fixed values has its random positions in `splits`.
+    is_random <- lapply(targets, function(target) {
+      if (utils::hasName(splits, target)) {
+        seq_along(whole[[target]]) %in% splits[[target]][["random"]]
+      } else {
+        rep(target %in% input[["random"]], length(whole[[target]]))
+      }
+    })
+    if (!any(unlist(is_random))) {
       next
+    }
+    # A correlated process draws each year's values of its targets together,
+    # so a year cannot have a random value whose partner is a fixed effect.
+    if (length(unique(is_random)) > 1) {
+      cli::cli_abort(c(
+        "x" = "Cannot redraw the random effects of {.val {targets}}.",
+        "i" = "They are 1 correlated process, which draws each year's values
+        together, and in some years only some of their values are random
+        effects.",
+        "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
+      ))
     }
     if (density[["expected"]][[1]][["kind"]] == "population") {
       cli::cli_abort(c(
-        "x" = "Cannot redraw {.val {target}}.",
+        "x" = "Cannot redraw {.val {targets}}.",
         "i" = "Its mean depends on the population it drives, so it cannot be
         drawn before the population.",
         "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
@@ -102,15 +120,24 @@ redraw_random_effects <- function(parameters, input) {
         inputs[["hyperparameters"]]
       )
     )
+    # Only a process on 1 target can leave constant values out (positions).
     positions <- density[["observed"]][[1]][["positions"]]
     if (!is.null(positions)) {
-      drawn <- replace(whole[[target]], positions, drawn)
+      drawn <- replace(whole[[targets[[1]]]], positions, drawn)
     }
-    if (utils::hasName(splits, target)) {
-      parameters[[paste0(target, "|random")]] <-
-        as.vector(drawn)[splits[[target]][["random"]]]
-    } else {
-      parameters[[target]] <- drawn
+    # Several targets' values are joined target by target (density_inputs()),
+    # so the draws are split back the same way.
+    target_of_value <- rep(seq_along(targets), lengths(whole[targets]))
+    for (index in seq_along(targets)) {
+      target <- targets[[index]]
+      value <- whole[[target]]
+      value[] <- as.vector(drawn)[target_of_value == index]
+      if (utils::hasName(splits, target)) {
+        parameters[[paste0(target, "|random")]] <-
+          as.vector(value)[splits[[target]][["random"]]]
+      } else {
+        parameters[[target]] <- value
+      }
     }
   }
   parameters

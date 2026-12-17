@@ -243,7 +243,9 @@ test_that("each add_process() structure's tape is valid away from the start", {
   # in each block share 1 estimate through the map. The iid process by age
   # and year is on natural mortality, which is constant by default. The
   # random walk by age is on initial numbers at age, plus group included.
-  # add_process() estimates the sd, mean and rho.
+  # The correlated process is on maturity, constant by default, and its
+  # correlation rows make it dmvnorm. add_process() estimates the sd, mean,
+  # rho and correlation.
   process_cases <- list(
     iid = list(
       formula = inflection_point ~ 1 + (1 | year),
@@ -264,6 +266,10 @@ test_that("each add_process() structure's tape is valid away from the start", {
     rw_by_age = list(
       formula = log_init_naa ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
+    ),
+    correlated = list(
+      formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Maturity", fleet = NA_character_
     )
   )
   structures <- character(0)
@@ -280,34 +286,37 @@ test_that("each add_process() structure's tape is valid away from the start", {
         module_name = process_case[["module_name"]],
         fleet = process_case[["fleet"]]
       )
-    structures <- c(structures, stats::na.omit(parameters[["re_structure"]]))
+    is_correlated <- any(parameters[["label"]] == "cholesky_correlation")
+    structures <- c(
+      structures, stats::na.omit(parameters[["re_structure"]]),
+      if (is_correlated) "dmvnorm"
+    )
     retape <- retape_difference(parameters, data_4_model)
-    # The target's name in the model, such as Selectivity.fleet1.slope.
-    target <- paste(
-      stats::na.omit(c(
-        process_case[["module_name"]], process_case[["fleet"]],
-        as.character(process_case[["formula"]][[2]])
-      )),
+    # The targets' names in the model, such as Selectivity.fleet1.slope, and
+    # the correlation's.
+    owner <- paste(
+      stats::na.omit(c(process_case[["module_name"]], process_case[["fleet"]])),
       collapse = "."
     )
+    labels <- all.vars(process_case[["formula"]][[2]])
+    target <- paste(owner, labels, sep = ".")
+    correlation <- if (is_correlated) {
+      paste0(owner, ".", paste(labels, collapse = ":"), "_cholesky_correlation")
+    }
 
-    #' @description Test that the tape with each process equals a new tape at a perturbed point, with its values and sd estimated.
+    #' @description Test that the tape with each process equals a new tape at a perturbed point, with its values, sd and correlation estimated.
     expect_retape_matches(
       retape,
-      nonzero_gradient = paste0(target, c("", "_log_sd")),
+      nonzero_gradient = c(target, paste0(target, "_log_sd"), correlation),
       label = case
     )
   }
-  # dmvnorm is not an re_structure. A process's correlation rows choose it.
   #' @description Test that the process cases that run use every process structure.
   expect_contains(
     object = structures,
     expected = c(
       "iid",
-      setdiff(
-        names(FIMS:::density_functions),
-        c(names(FIMS:::data_families()), "dmvnorm")
-      )
+      setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
     )
   )
   #' @description Test that the process cases that run use every random term grouping.

@@ -179,9 +179,16 @@ prior_family <- function(rows, target) {
 #' its entry of density_functions (an AR1 process or random walk) steps
 #' across the constant ones (process_steps()). Positions are left out when
 #' every value is estimated, and steps when every step is 1.
+#'
+#' Targets whose iid processes are correlated have cholesky_correlation rows,
+#' 1 per pair of targets, with the pair's labels in `target_label`, such as
+#' "inflection_point:slope". Their processes are then 1 density, dmvnorm,
+#' that scores the targets together (correlated_processes()).
 #' @noRd
 process_densities <- function(parameter_table) {
-  hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
+  hyperparameter_labels <- c(
+    "expected_mean", "log_sd", "logit_rho", "cholesky_correlation"
+  )
   is_process <- parameter_table[["distribution_type"]] %in% "process"
   targets <- dplyr::filter(
     parameter_table,
@@ -353,7 +360,174 @@ process_densities <- function(parameter_table) {
       fleet = NA_character_
     )
   }
-  densities
+  join_correlated_densities(densities, correlated_processes(parameter_table))
+}
+
+#' The targets and correlation rows of each correlated process
+#'
+#' A correlated process is the cholesky_correlation rows of 1 module and
+#' owner. Each row's `target_label` names 2 targets, such as
+#' "inflection_point:slope". The free values of RTMB::unstructured() are the
+#' lower triangle of the correlation matrix, by column, so for targets a, b
+#' and c the rows are a:b, a:c and b:c. The first target is then first in
+#' k - 1 pairs, the second in k - 2, and so on, which gives the targets'
+#' order.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @return A list with 1 element per correlated process: its `nll_label`,
+#'   the flat names of its `targets`, and the flat names of its
+#'   `correlations` in the order RTMB::unstructured() reads them.
+#' @noRd
+correlated_processes <- function(parameter_table) {
+  correlation_rows <- dplyr::filter(
+    parameter_table, .data[["label"]] == "cholesky_correlation"
+  )
+  # A correlation row is read only as part of a process, so a row of another
+  # distribution_type would be left out of the model without a word.
+  is_other_type <- !correlation_rows[["distribution_type"]] %in% "process"
+  if (any(is_other_type)) {
+    cli::cli_abort(c(
+      "x" = "The {.val cholesky_correlation} row{?s}
+      {.val {correlation_rows[['target_label']][is_other_type]}} {?has/have} a
+      {.var distribution_type} other than {.val process}.",
+      "i" = "A correlation row is part of a correlated process, so its
+      {.var distribution_type} is {.val process}. {.fn add_process} writes
+      them from {.code cbind()}.",
+      "i" = "Check them with {.code dplyr::filter(parameters, label ==
+      \"cholesky_correlation\") |> dplyr::count(module_name, fleet,
+      target_label, distribution_type)}."
+    ))
+  }
+  owner <- parameter_owner(correlation_rows)
+  # The module and owner, as in flat names: "Selectivity.fleet1", or
+  # "Maturity" for a module with no fleet.
+  group_of_row <- dplyr::if_else(
+    is.na(owner), correlation_rows[["module_name"]],
+    paste(correlation_rows[["module_name"]], owner, sep = ".")
+  )
+  lapply(unique(group_of_row), function(group) {
+    rows <- correlation_rows[group_of_row == group, ]
+    pairs <- strsplit(rows[["target_label"]], ":", fixed = TRUE)
+    first <- vapply(pairs, `[`, character(1), 1)
+    second <- vapply(pairs, `[`, character(1), 2)
+    labels <- unique(c(first, second))
+    labels <- labels[order(-tabulate(match(first, labels), length(labels)))]
+    lower <- which(lower.tri(diag(length(labels))), arr.ind = TRUE)
+    pair_labels <- paste(
+      labels[lower[, "col"]], labels[lower[, "row"]],
+      sep = ":"
+    )
+    module_name <- rows[["module_name"]][1]
+    count_rows <- "Count the rows with {.code dplyr::filter(parameters,
+      module_name == \"{module_name}\", distribution_type == \"process\") |>
+      dplyr::count(fleet, label, target_label, re_structure,
+      estimation_type)}."
+    if (any(lengths(pairs) != 2) || nrow(rows) != nrow(lower) ||
+      !setequal(rows[["target_label"]], pair_labels)) {
+      cli::cli_abort(c(
+        "x" = "The {.val cholesky_correlation} rows of {.val {group}} name the
+        pairs {.val {rows[['target_label']]}}.",
+        "i" = "A correlated process on k targets needs 1 row per pair of
+        targets, k (k - 1) / 2 rows, each with a {.var target_label} such as
+        {.val inflection_point:slope}. {.fn add_process} writes them from
+        {.code cbind()}.",
+        "i" = count_rows
+      ))
+    }
+    target_rows <- lapply(labels, function(label) {
+      dplyr::filter(
+        parameter_table,
+        .data[["module_name"]] == .env[["module_name"]],
+        parameter_owner(parameter_table) %in% parameter_owner(rows)[1],
+        .data[["label"]] == .env[["label"]],
+        is.na(.data[["target_label"]])
+      )
+    })
+    is_iid_process <- vapply(target_rows, function(target) {
+      nrow(target) > 0 && all(target[["distribution_type"]] %in% "process") &&
+        all(target[["re_structure"]] %in% c("iid", NA))
+    }, logical(1))
+    if (!all(is_iid_process)) {
+      cli::cli_abort(c(
+        "x" = "The correlation rows of {.val {group}} name
+        {.val {labels[!is_iid_process]}}, which {?has/have} no iid process.",
+        "i" = "Each target of a correlated process needs its own iid process
+        by year. AR1 processes, random walks and deviations shared across
+        rows are not supported with correlations.",
+        "i" = count_rows
+      ))
+    }
+    has_constant <- vapply(target_rows, function(target) {
+      any(target[["estimation_type"]] == "constant")
+    }, logical(1))
+    if (any(has_constant)) {
+      cli::cli_abort(c(
+        "x" = "{.val {labels[has_constant]}} of {.val {group}} {?has/have}
+        constant values.",
+        "i" = "A correlated process pairs the targets' values year by year, so
+        every value must be estimated.",
+        "i" = count_rows
+      ))
+    }
+    check_correlated_rows(
+      target_rows, labels, c("axis_key", "timing", "age"), module_name
+    )
+    list(
+      nll_label = paste(group, paste(labels, collapse = ":"), sep = "."),
+      targets = vapply(
+        target_rows, function(target) target[["name"]][1], character(1)
+      ),
+      correlations = rows[["name"]][match(pair_labels, rows[["target_label"]])]
+    )
+  })
+}
+
+#' Replace the iid densities of correlated targets with 1 dmvnorm density
+#'
+#' The targets' values are joined target by target (density_inputs()), and
+#' so are their means and sds.
+#'
+#' @param densities The process density specs, 1 per target.
+#' @param correlated The output of correlated_processes().
+#' @noRd
+join_correlated_densities <- function(densities, correlated) {
+  # Each density has 1 target until it is joined, so the targets are read
+  # before any is joined.
+  density_target <- vapply(densities, `[[`, character(1), "target")
+  is_dropped <- rep(FALSE, length(densities))
+  for (process in correlated) {
+    members <- densities[match(process[["targets"]], density_target)]
+    expected <- lapply(members, `[[`, "expected")
+    if (!all(vapply(expected, is.character, logical(1)))) {
+      cli::cli_abort(c(
+        "x" = "A target of the correlated process
+        {.val {process[['nll_label']]}} has no {.val expected_mean} row.",
+        "i" = "Each target of a correlated process needs an
+        {.val expected_mean} row. {.fn add_process} writes them."
+      ))
+    }
+    joined <- list(
+      distribution_type = "process",
+      nll_label = process[["nll_label"]],
+      family = "dmvnorm",
+      target = process[["targets"]],
+      positions = NULL,
+      expected = unlist(expected),
+      hyperparameters = list(
+        log_sd = vapply(members, function(member) {
+          member[["hyperparameters"]][["log_sd"]]
+        }, character(1)),
+        cholesky_correlation = process[["correlations"]]
+      ),
+      fleet = NA_character_
+    )
+    # The joined density takes the place of its first member, and the other
+    # members are dropped after the loop.
+    is_member <- density_target %in% process[["targets"]]
+    densities[[which(is_member)[1]]] <- joined
+    is_dropped[which(is_member)[-1]] <- TRUE
+  }
+  densities[!is_dropped]
 }
 
 #' Steps from each estimated value of an AR1 process or random walk to the

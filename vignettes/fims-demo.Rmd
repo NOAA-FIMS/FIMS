@@ -279,6 +279,24 @@ parameters_time_varying_q |>
 
 In `data_big` the survey has index data in every year, so every `log_q` for `survey1` is estimated.
 
+### Correlated deviations
+
+`add_process()` can also let 2 or more parameters of 1 module vary by year together. With `cbind()` on the left of the formula, each year's deviations of the parameters from their means come from a multivariate normal distribution. Each parameter keeps its own mean and sd, and the correlation between them can be estimated or held constant. For example, the inflection point and slope of fleet1's selectivity:
+
+```{r correlated-selectivity}
+correlated_parameters <- parameters_4_model |>
+  add_process(
+    cbind(inflection_point, slope) ~ 1 + (1 | year),
+    module_name = "Selectivity",
+    fleet = "fleet1"
+  )
+correlated_parameters |>
+  dplyr::filter(fleet == "fleet1", !is.na(target_label)) |>
+  dplyr::count(label, target_label, estimation_type)
+```
+
+The `cholesky_correlation` row sets the correlation. It starts at 0, the same as 1 iid process per parameter. Its value x is not the correlation itself: with 2 parameters the correlation is `x / sqrt(1 + x^2)`, so x = 0.75 is a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`). `get_estimates()` reports x on that row, and the correlation with its standard error on the `inflection_point:slope_correlation` row. Only `(1 | year)` is supported. In simulation tests with 30 years of data, an estimated correlation often went to 1, so check an estimated correlation by simulation, or hold it constant.
+
 ### Catchability
 
 Catchability is a module of each fleet. Its rows, and any process or prior on `log_q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `exp(log_q)` times the expected index without q. `"Power"` gives `exp(log_q)` times that index raised to the power `1 + power`. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:

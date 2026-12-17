@@ -208,6 +208,31 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
     object = purrr::map_chr(difference_densities, "target"),
     expected = "Growth.log_difference_mean_length_old"
   )
+  # The correlation of a correlated process is named after its 2 targets,
+  # so its name has a colon and is written in backticks.
+  correlation_densities <- parameters_big |>
+    add_process(
+      cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    add_priors(
+      `inflection_point:slope_cholesky_correlation` ~
+        normal(mean = 0, sd = 0.5),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ) |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    FIMS:::initialize_densities()
+  #' @description Test that a prior on the correlation of a correlated process targets its cholesky_correlation row in the model.
+  expect_equal(
+    object = correlation_densities[[1]][c("distribution_type", "target")],
+    expected = list(
+      distribution_type = "prior",
+      target = "Selectivity.fleet1.inflection_point:slope_cholesky_correlation"
+    )
+  )
 })
 
 test_that("`add_priors()` adds the prior's negative log density to the objective", {

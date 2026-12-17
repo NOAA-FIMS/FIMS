@@ -157,6 +157,10 @@ test_that("each add_process() structure's tape matches plain R", {
     rw_by_age = list(
       formula = log_init_naa ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
+    ),
+    correlated = list(
+      formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Maturity", fleet = NA_character_
     )
   )
   structures <- character(0)
@@ -173,20 +177,20 @@ test_that("each add_process() structure's tape matches plain R", {
         module_name = process_case[["module_name"]],
         fleet = process_case[["fleet"]]
       )
-    structures <- c(structures, stats::na.omit(parameters[["re_structure"]]))
+    # A process's correlation rows make it dmvnorm (process_densities()).
+    structures <- c(
+      structures, stats::na.omit(parameters[["re_structure"]]),
+      if (any(parameters[["label"]] == "cholesky_correlation")) "dmvnorm"
+    )
     #' @description Test that the tape with each add_process() structure matches plain R near its starting values.
     expect_tape_matches_plain_r(parameters, data_4_model, case)
   }
-  # dmvnorm is not an re_structure. A process's correlation rows choose it.
   #' @description Test that the process cases that run use every process structure.
   expect_contains(
     object = structures,
     expected = c(
       "iid",
-      setdiff(
-        names(FIMS:::density_functions),
-        c(names(FIMS:::data_families()), "dmvnorm")
-      )
+      setdiff(names(FIMS:::density_functions), names(FIMS:::data_families()))
     )
   )
   #' @description Test that the process cases that run use every random term grouping.
