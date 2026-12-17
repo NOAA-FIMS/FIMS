@@ -1692,7 +1692,7 @@ validate_catch_and_index_units <- function(data) {
     dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
     dplyr::select(dplyr::all_of(c("type", "fleet", "unit"))) |>
     dplyr::distinct()
-  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "number"))
+  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "kg", "relative", "number"))
   if (length(unknown_units) > 0) {
     cli::cli_abort(c(
       "x" = "Catch and index data have the following units that FIMS does not
@@ -1702,6 +1702,13 @@ validate_catch_and_index_units <- function(data) {
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('catch',
       'index')), fleet, type, unit)} to find the rows with each unit."
     ))
+  }
+  if (any(fleet_units$type == "catch" & fleet_units$unit == "relative")) stop("relative units are supported for indices only")
+  weight_units <- unique(data$unit[data$type == "weight_at_age"])
+  biomass_units <- unique(fleet_units$unit[fleet_units$unit %in% c("kg", "mt")])
+  # Existing mt models retain their behavior; kg/relative are explicit additions.
+  if (any(fleet_units$unit %in% c("kg", "relative"))) {
+    if (length(weight_units) != 1L || !weight_units %in% c("kg", "mt") || any(biomass_units != weight_units)) stop("weight_at_age and biomass observations must use one consistent mass unit")
   }
   mixed_units <- fleet_units |>
     dplyr::filter(dplyr::n() > 1, .by = dplyr::all_of(c("type", "fleet"))) |>

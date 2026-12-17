@@ -16,6 +16,8 @@
 #'   appear in the tibble. So each row needs its own combination of `timing`
 #'   and `age`.
 #' @param data A FIMSFrame, or a data frame that FIMSFrame() accepts.
+#' @param core Explicit execution core, defaulting to the existing fims.core option.
+#' @param scientific_contract Optional validated, data-only scientific variants for Schedule.
 #' @return A list with `parameters`, `map` and `random` for
 #'   RTMB::MakeADFun(), the model data (`model_data`, a list of class
 #'   `strict_list` that stops with an error when code reads a name it does
@@ -37,7 +39,13 @@
 #' parameters_list <- setup_default_parameters(data = data_4_model) |>
 #'   initialize_fims(data = data_4_model)
 #' }
-initialize_fims <- function(parameters, data) {
+initialize_fims <- function(parameters, data, core = model_core(), scientific_contract = NULL) {
+  core <- match.arg(core, c("catch_at_age", "schedule"))
+  old_options <- options(fims.core = core)
+  on.exit(options(old_options), add = TRUE)
+  if (!is.null(scientific_contract)) {
+    check_scientific_contract(scientific_contract, parameters, core)
+  }
   if (missing(parameters) || !tibble::is_tibble(parameters)) {
     cli::cli_abort(c(
       "x" = "The {.var parameters} argument must be a tibble.",
@@ -105,6 +113,7 @@ initialize_fims <- function(parameters, data) {
     model_data <- schedule_model_data(build, parameters, parameter_table, data)
     check_index_catchability_components(model_data)
   }
+  if (!is.null(scientific_contract)) model_data[["scientific_contract"]] <- scientific_contract
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
@@ -960,6 +969,8 @@ check_initialize_inputs <- function(parameters, data) {
   check_recruitment_process(parameters)
   check_steep_max(parameters)
   check_form_names(parameters)
+  empirical <- parameters[parameters$module_type %in% "Empirical" & parameters$module_name %in% c("Maturity", "Selectivity"), ]
+  if (any(!empirical$estimation_type %in% "constant") || any(!is.finite(empirical$value) | empirical$value < 0 | empirical$value > 1)) stop("Empirical forms require constant fractions in [0, 1]")
   check_module_rows(parameters)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")

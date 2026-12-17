@@ -372,6 +372,11 @@ schedule_biology <- function(module_parameters, model_data) {
       first_year_transitions
     )
   }
+  contract <- if (utils::hasName(model_data, "scientific_contract")) model_data[["scientific_contract"]] else NULL
+  biology[["spawning_sex_weight"]] <- if (!is.null(contract) && contract$reproductive_measure == "all_mature_biomass") {
+    matrix(1, n_categories, length(ages))
+  } else biology[["proportion_female"]]
+  biology[["scientific_contract"]] <- contract
   biology[["recruitment"]] <- recruitment_inputs(
     module_parameters, population_data, schedule, biology
   )
@@ -645,7 +650,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     lapply(seq_along(biology[["categories"]]), function(category) {
       by_category <- biology[["categories"]][[category]]
       sum(biology[["per_recruit"]][category, , drop = FALSE] *
-        by_category[["proportion_female"]] *
+        biology[["spawning_sex_weight"]][category, ] *
         by_category[["proportion_mature_at_age"]][1, ] *
         spawning_at_age(by_category))
     })
@@ -653,7 +658,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     lapply(schedule[["recruits_enter"]], function(category) {
       by_category <- biology[["categories"]][[category]]
       per_recruit <- spawning_biomass_per_recruit(
-        by_category[["mortality_M"]][1, ], by_category[["proportion_female"]],
+        by_category[["mortality_M"]][1, ], biology[["spawning_sex_weight"]][category, ],
         by_category[["proportion_mature_at_age"]][1, ],
         spawning_at_age(by_category)
       )
@@ -664,6 +669,9 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
   list(
     type = population_data[["module_types"]][["recruitment"]],
     process = recruitment_process,
+    mean_correction = if (!is.null(biology[["scientific_contract"]]) && biology[["scientific_contract"]]$recruitment_mean == "arithmetic") {
+      exp(2 * recruitment_parameters[["log_sd"]]) / 2
+    } else 0,
     lag = schedule[["recruitment_lag"]],
     rzero = exp(recruitment_parameters[["log_rzero"]]),
     stock_recruit_parameters = recruitment_parameters[setdiff(

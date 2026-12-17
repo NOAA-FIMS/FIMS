@@ -4,7 +4,7 @@
 \alias{initialize_fims}
 \title{Initialize a FIMS model}
 \usage{
-initialize_fims(parameters, data)
+initialize_fims(parameters, data, core = model_core(), scientific_contract = NULL)
 }
 \arguments{
 \item{parameters}{A tibble of parameters, as from setup_default_parameters(),
@@ -14,6 +14,10 @@ appear in the tibble. So each row needs its own combination of \code{timing}
 and \code{age}.}
 
 \item{data}{A FIMSFrame, or a data frame that FIMSFrame() accepts.}
+
+\item{core}{Explicit execution core, defaulting to the existing fims.core option.}
+
+\item{scientific_contract}{Optional validated, data-only scientific variants for Schedule.}
 }
 \value{
 A list with \code{parameters}, \code{map} and \code{random} for

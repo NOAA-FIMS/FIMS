@@ -210,3 +210,13 @@ check_initial_numbers_rows <- function(parameters, ages) {
   }
   invisible(TRUE)
 }
+
+# Equilibrium without latent deviations for initial cohorts or first-year recruits.
+unfished_equilibrium_initial_numbers <- function(unfished_numbers_at_age, log_init_rzero_offset) {
+  unfished_numbers_at_age * exp(log_init_rzero_offset)
+}
+initial_numbers_forms$UnfishedEquilibrium <- fims_form(
+  unfished_equilibrium_initial_numbers,
+  function(data) tibble::tibble(label = "log_init_rzero_offset", value = 0, estimation_type = "constant"),
+  inputs = "unfished_numbers_at_age"
+)

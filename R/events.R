@@ -56,7 +56,8 @@ event_spawning_output <- function(state, event, biology) {
   rows <- event[["categories"]]
   at_age <- biology[["by_year"]][[year]]
   in_rows <- function(values) values[rows, , drop = FALSE]
-  mature_females <- in_rows(biology[["proportion_female"]]) *
+  sex_weight <- if (utils::hasName(biology, "spawning_sex_weight")) biology[["spawning_sex_weight"]] else biology[["proportion_female"]]
+  mature_females <- in_rows(sex_weight) *
     in_rows(state[["numbers"]]) *
     in_rows(at_age[["proportion_mature_at_age"]])
   # By category.
@@ -171,7 +172,7 @@ event_recruitment <- function(state, event, biology) {
         recruitment_process_functions, recruitment[["process"]],
         log_expected_recruitment = log_expected_recruitment,
         process_value = recruitment[["process_values"]][entering - 1]
-      ))
+      ) - if (utils::hasName(recruitment, "mean_correction")) recruitment[["mean_correction"]] else 0)
     } else {
       recruits <- from_curve
     }

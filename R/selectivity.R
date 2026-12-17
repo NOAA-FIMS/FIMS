@@ -110,6 +110,8 @@ selectivity_forms <- list(
   )
 )
 
+selectivity_forms$Empirical <- fims_form(empirical_fraction, empirical_fraction_rows)
+
 # The rules of the Selectivity labels. The columns are described in "Module
 # declarations" in R/modules.R. AgeSpecific has 1 value per age.
 selectivity_declaration <- list(

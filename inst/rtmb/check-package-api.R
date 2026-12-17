@@ -6,5 +6,5 @@ sys.source("R/fims_rtmb.R", envir = target)
 source_path <- normalizePath("inst/rtmb", mustWork = TRUE)
 target$system.file <- function(...) source_path
 testthat::test_file("tests/testthat/test-fims_rtmb.R", env = target,
-  stop_on_failure = TRUE
+  load_helpers = FALSE, stop_on_failure = TRUE
 )

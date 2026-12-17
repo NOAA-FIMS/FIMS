@@ -16,17 +16,17 @@ Creates a fresh environment containing the experimental RTMB biology,
 population, and assessment functions shipped with FIMS.
 }
 \details{
-This interface is experimental and may change. RTMB is an optional dependency
-and must be installed separately. Version 1.7 is the lowest validated RTMB
-release. The standalone checks pass with RTMB 1.7, 1.8, and 1.9 paired with
-TMB 1.9.20, and RTMB 2.0 paired with TMB 1.9.25. These are tested pairs;
-arbitrary combinations have not been validated.
+This interface loads the earlier experimental reference tools and may change.
+The FIMS package uses the RTMB backend and requires RTMB >= 1.9. The standalone
+reference tools were also validated with RTMB 1.7 and 1.8 paired with TMB
+1.9.20, and RTMB 2.0 paired with TMB 1.9.25. Those historical standalone
+results do not lower the package's dependency requirements.
 
-Each call creates independent function bindings and does not reset the FIMS
-object registry or change the backend used by existing fitting functions.
-Loading the FIMS package still loads its usual compiled library. The RTMB
-tools can also be sourced directly without loading FIMS; see the README and
-module contracts in \code{system.file("rtmb", package = "FIMS")}.
+Each call creates independent function bindings. These reference tools do not
+change the native backend used by fitting functions. The FIMS package no longer
+loads a compiled production C++ library. The reference tools can also be sourced
+directly; see the README and module contracts in
+\code{system.file("rtmb", package = "FIMS")}.
 }
 \examples{
 if (requireNamespace("RTMB", quietly = TRUE) &&

@@ -39,6 +39,11 @@ model_predictions <- function(parameters, model_data) {
     parameters,
     skip = model_data[["not_module_parameter_names"]]
   )
+  # The declared arithmetic recruitment mean reads the same native SD as its
+  # process density; do not duplicate its value in a cached correction.
+  if (utils::hasName(model_data, "scientific_contract")) {
+    module_parameters[["Recruitment"]][["log_sd"]] <- parameters[["Recruitment.log_sd"]]
+  }
   predictions <- model_functions[[model_data[["model_type"]]]](
     module_parameters, model_data
   )

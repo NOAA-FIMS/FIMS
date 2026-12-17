@@ -6,7 +6,14 @@ local({
   if (length(args) != 2L) stop("Expected prepared backend source directory and output CSV")
   source_dir <- normalizePath(args[[1]], mustWork = TRUE)
   revision <- "dea5216f25ff8c4650df4bd2e5b38e3e5d797e61"
-  stopifnot(identical(readLines(file.path(source_dir, "SCIENTIFIC_INTEGRATION_BASE")), revision))
+  marker <- file.path(source_dir, "SCIENTIFIC_INTEGRATION_BASE")
+  if (file.exists(marker)) {
+    stopifnot(identical(readLines(marker), revision))
+  } else {
+    # A merged integration worktree contains the pinned backend as an ancestor.
+    status <- system2("git", c("-C", shQuote(source_dir), "merge-base", "--is-ancestor", revision, "HEAD"))
+    stopifnot(status == 0L)
+  }
   stopifnot(utils::packageVersion("RTMB") >= "1.9", utils::packageVersion("rlang") >= "1.2.0")
   pkgload::load_all(source_dir, quiet = TRUE)
   backend <- asNamespace("FIMS")

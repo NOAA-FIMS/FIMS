@@ -634,7 +634,7 @@ fleet_units <- function(fleet_rows, data_type) {
   if (length(unit) == 0) {
     return("weight")
   }
-  model_unit <- c(mt = "weight", number = "number")[unit]
+  model_unit <- c(mt = "weight", kg = "weight", relative = "weight", number = "number")[unit]
   # A unit with no rule here would otherwise be fit as the wrong quantity.
   if (anyNA(model_unit)) {
     cli::cli_abort(c(
