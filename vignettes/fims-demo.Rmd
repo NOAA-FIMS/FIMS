@@ -388,6 +388,14 @@ With data and parameters in place, we can now initialize modules using `initiali
 
 The tibble returned by `setup_default_parameters()` is just a data frame containing specifications. To build the model, `initialize_fims()` needs to be called. This function takes all of the specifications and matches them with the appropriate data, and returns the parameters, the map of which values are estimated, and the data the model needs.
 
+### `inspect_fims()`
+
+`inspect_fims()` prints how the model is set up before it is fit. It lists the years, ages, fleets and module forms, 1 line per parameter with how many of its values are estimated, and 1 line per data set. It builds the model first, so it stops on the same setup errors as `initialize_fims()`. It also takes the output of `initialize_fims()` or a fit.
+
+```{r inspect-fims}
+inspect_fims(parameters_4_model, data_4_model)
+```
+
 ### `fit_fims()`
 
 The list returned from `initialize_fims()` can be passed to the parameter of `fit_fims()` called `input` to run a FIMS model. If `optimize = FALSE`, the model will not actually be optimized but instead just checked to ensure it is a viable model. When `optimize = TRUE`, the model will be fit using `stats::nlminb()` and an object of the class `FIMSFit` will be returned.

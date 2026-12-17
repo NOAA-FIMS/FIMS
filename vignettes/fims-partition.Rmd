@@ -245,6 +245,17 @@ get_estimates(male_east_fit) |>
 
 The row with `NA` on both axes is M pooled over the categories, weighted by numbers at the start of the year.
 
+`inspect_fims()` prints how the model is set up, with the schedule and 1 line per parameter and data set. It also returns these as tables. Here only the returned table is shown. Its `overrides` column counts the rows that replace a more general row, here the 1 `log_M` row for males in the east.
+
+```{r overlap-inspect, results = "hide"}
+male_east_inspection <- inspect_fims(male_east, data_sex_area)
+```
+
+```{r overlap-overrides}
+male_east_inspection[["parameters"]] |>
+  dplyr::filter(overrides > 0)
+```
+
 When 2 rows cover a category and neither is more specific, the build stops. A row for males and a row for the east both cover males in the east.
 
 ```{r overlap-error, error = TRUE}
