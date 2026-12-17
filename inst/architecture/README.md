@@ -51,7 +51,7 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 
 ## Coding rules
 
-- **R only, on RTMB.** The package has no C++ code. DESCRIPTION imports RTMB (>= 1.9) and TMB (>= 1.9.18). \[Kelli's email of 2026-12-10, tradeoffs\]
+- **R only, on RTMB.** The package has no C++ code. DESCRIPTION imports RTMB (>= 3.0), the version the automated checks use, and TMB (>= 1.9.18). \[Kelli's email of 2026-12-10, tradeoffs\]
 - **AD values stay on the tape.** Functions that turn an AD value into a plain number, such as `ifelse()` and `which.max()`, are used on data only. The lint test (`tests/testthat/test-lint-model-code.R`) says which functions it watches and why, and lists each use in the model files. \[Andrea deck, Eric P7\]
 - **Guards while taping.** `fit_fims()` stops with an error if R warns that an AD value became a plain number. A function that fills a vector with AD values first sets `"[<-" <- RTMB::ADoverload("[<-")`, as `step_year()` does.
 - **The tape is checked against plain R.** After a fit, `check_tape_matches_report()` compares the taped objective and `sdreport()` values with the report rerun in plain R. Tests repeat this for each module type of the catch-at-age model at values away from the start, and record a fresh tape there. \[Eric D12\]

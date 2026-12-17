@@ -87,7 +87,7 @@ Imports:
     methods,
     purrr,
     rlang (>= 1.2.0),
-    RTMB (>= 1.9),
+    RTMB (>= 3.0),
     stats,
     stockplotr,
     tibble,

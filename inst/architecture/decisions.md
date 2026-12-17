@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-17 | FIMS requires RTMB 3.0, the version the automated checks use. | Eric (proposed), Grant | Eric's comment on the architecture document |
 | 2026-12-17 | Design rule 12, which leaves files identical to C++ FIMS alone, ends when v1.0 is released and the RTMB backend replaces C++ FIMS. | Grant | Eric's comment on the architecture document (O22) |
 | 2026-12-17 | Readability, and what adding a form or module costs, decide design. C++ FIMS guides code style and names only (design rule 7). | Grant | Eric's comment on the architecture document (O7) |
 | 2026-12-17 | The architecture, rules and decisions are kept in this folder and updated in the PR that changes them. | Eric (proposed), Grant | Eric's comment on the architecture document, Grant's email of 2026-12-17 |
