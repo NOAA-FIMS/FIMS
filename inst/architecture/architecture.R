@@ -109,7 +109,7 @@ draw <- function() {
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Rows of each data type, read by its own file, and inputs such as fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
+    "Rows of each data type, read by its own file, and inputs such as maturity or fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
     bands[["user"]]
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
@@ -158,7 +158,7 @@ draw <- function() {
   )
   box(
     75, 97, 36.5, 49.5, "Density registry",
-    "Priors, processes and data read values by name. Index and catch marked for OSA. Processes leave out constants.",
+    "1 entry each, made by fims_density(). Values read by name. OSA by data type and density. Processes skip constants.",
     bands[["run"]]
   )
   box(

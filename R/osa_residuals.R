@@ -29,11 +29,14 @@ osa_residuals <- function(fit, method = "fullGaussian") {
   likelihoods <- model_data[["likelihoods"]]
   osa <- osa_observations(likelihoods)
   if (length(osa[["values"]]) == 0) {
+    # The densities whose observations can be marked (their `osa` function).
+    osa_families <- names(Filter(
+      function(entry) !is.null(entry[["osa"]]), data_families()
+    ))
     cli::cli_abort(c(
-      "x" = "{.arg fit} has no index or catch data with a {.code dnorm} or
-      {.code dlnorm} uncertainty, so there are no OSA residuals.",
-      "i" = "OSA residuals cover index and catch data with a normal or
-      lognormal likelihood.",
+      "x" = "{.arg fit} has no index or catch data with a
+      {.or {.code {osa_families}}} uncertainty, so there are no OSA
+      residuals.",
       "i" = "Check the families in the data given to {.fn FIMSFrame} with
       {.code dplyr::distinct(data, fleet, type, uncertainty)}."
     ))

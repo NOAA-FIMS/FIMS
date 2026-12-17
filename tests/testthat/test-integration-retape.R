@@ -153,15 +153,16 @@ test_that("each form's tape is valid away from the start", {
   forms <- FIMS:::declared_forms()
   for (module_name in names(forms)) {
     for (module_type in names(forms[[module_name]])) {
+      data <- FIMSFrame(with_form_data(data_big, module_name, module_type))
       parameters <- with_form(
-        default_parameters, data_4_model, module_name, module_type
+        default_parameters, data, module_name, module_type
       )
       estimated <- dplyr::filter(
         parameters,
         module_name == .env$module_name,
         estimation_type == "fixed_effects"
       )
-      retape <- retape_difference(parameters, data_4_model)
+      retape <- retape_difference(parameters, data)
 
       #' @description Test that the tape with each form equals a new tape at a perturbed point, with the form's parameters estimated for each fleet or for the population.
       expect_retape_matches(

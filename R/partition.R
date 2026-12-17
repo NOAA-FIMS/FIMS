@@ -23,8 +23,8 @@ partition_reserved_names <- c(
   "name", "flat_label", "original_label", "original_value", "working_scale",
   "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
   "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
-  "gradient", "axis_key", "category", "year", "season", "population",
-  "joint", "from", "to", "fraction", "transition_name"
+  "fitted_uncertainty", "gradient", "axis_key", "category", "year", "season",
+  "population", "joint", "from", "to", "fraction", "transition_name"
 )
 
 # The data columns FIMS reads. A data type can also read columns of its own,
@@ -686,7 +686,8 @@ check_data_axes <- function(data_rows, categories) {
   by_category_data <- dplyr::filter(
     data_rows,
     .data[["type"]] %in% c(
-      "weight_at_age", "age_to_length_conversion", "ageing_error", "length_bin"
+      "weight_at_age", "maturity_at_age", "age_to_length_conversion",
+      "ageing_error", "length_bin"
     ),
     dplyr::if_any(dplyr::all_of(axes), ~ !is.na(.x))
   )
@@ -709,8 +710,8 @@ check_fecundity_rows <- function(data_rows, categories) {
   if (nrow(rows) == 0) {
     return(cli::format_inline(
       "The model has axes but no {.val fecundity_at_age} data. Give the
-      spawning output of 1 fish at each age for every category, 0 for a
-      category that does not spawn."
+      spawning output of 1 mature fish at each age for every category, 0 for
+      a category that does not spawn."
     ))
   }
   coverage <- row_coverage(rows, categories)

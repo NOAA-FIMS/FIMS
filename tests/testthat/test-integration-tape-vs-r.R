@@ -90,11 +90,10 @@ test_that("each form's tape matches plain R", {
   forms <- FIMS:::declared_forms()
   for (module_name in names(forms)) {
     for (module_type in names(forms[[module_name]])) {
+      data <- FIMSFrame(with_form_data(data_big, module_name, module_type))
       #' @description Test that the tape with each form, its parameters estimated as the form gives them, matches plain R near its starting values.
-      with_form(default_parameters, data_4_model, module_name, module_type) |>
-        expect_tape_matches_plain_r(
-          data_4_model, paste(module_name, module_type)
-        )
+      with_form(default_parameters, data, module_name, module_type) |>
+        expect_tape_matches_plain_r(data, paste(module_name, module_type))
     }
   }
 })

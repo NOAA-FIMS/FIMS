@@ -66,6 +66,7 @@ initialize_fims <- function(parameters, data, core = model_core(), scientific_co
   check_fleet_log_q_rows(parameters)
   check_population_module_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
+  check_maturity_rows(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -686,10 +687,10 @@ check_parameter_ages <- function(parameters, ages) {
 
 #' Stop when a parameter the model does not read by year has a timing
 #'
-#' The model reads initial numbers at age and proportion female by age only,
-#' and growth and the stock-recruit parameters as 1 value
-#' (can_vary_by_year()). Values by year would be recycled against ages or
-#' years, with no error.
+#' The module declarations say which parameters the model reads by age only,
+#' such as proportion female, or as 1 value, such as growth and the
+#' stock-recruit parameters (can_vary_by_year()). Values by year would be
+#' recycled against ages or years, with no error.
 #'
 #' @inheritParams initialize_fims
 #' @noRd
@@ -710,10 +711,7 @@ check_parameters_not_by_year <- function(parameters) {
     cli::cli_abort(c(
       "x" = "{.val {labels}} {?has/have} rows with a {.var timing}, but the
       model does not read {?it/them} by year.",
-      "i" = "The model reads {.val log_init_naa} and
-      {.val proportion_female} by age only, and growth and the stock-recruit
-      parameters, such as {.val log_rzero}, as 1 value. Give their rows a
-      {.var timing} of {.code NA}.",
+      "i" = "Give these rows a {.var timing} of {.code NA}.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       module_name == \"{by_year[['module_name']][1]}\",
       label == \"{by_year[['label']][1]}\", !is.na(timing))}."
@@ -1007,7 +1005,7 @@ check_initialize_inputs <- function(parameters, data) {
   check_recruitment_process(parameters)
   check_steep_max(parameters)
   check_form_names(parameters)
-  empirical <- parameters[parameters$module_type %in% "Empirical" & parameters$module_name %in% c("Maturity", "Selectivity"), ]
+  empirical <- parameters[parameters$module_type %in% "Empirical" & parameters$module_name %in% "Selectivity", ]
   if (any(!empirical$estimation_type %in% "constant") || any(!is.finite(empirical$value) | empirical$value < 0 | empirical$value > 1)) stop("Empirical forms require constant fractions in [0, 1]")
   check_module_rows(parameters)
 

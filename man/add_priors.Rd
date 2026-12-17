@@ -2,34 +2,44 @@
 % Please edit documentation in R/processes.R
 \name{add_priors}
 \alias{add_priors}
-\title{Add a normal prior on 1 parameter}
+\title{Add a prior on 1 parameter}
 \usage{
 add_priors(parameters, formula, module_name, fleet = NA_character_)
 }
 \arguments{
 \item{parameters}{The parameter tibble.}
 
-\item{formula}{\code{target ~ normal(mean = , sd = )}, with the mean and sd on
-the scale of the target.}
+\item{formula}{\code{target ~ normal(mean = , sd = )}, or \verb{target ~} another
+distribution with its arguments. Each argument is 1 number, and the
+distribution scores the target on the scale the model estimates it.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
 }
 \value{
-The parameter tibble with the prior's 2 rows added.
+The parameter tibble with the prior's rows added.
 }
 \description{
-\code{log_q ~ normal(mean = log(0.5), sd = 0.2)}. The mean and sd are written as
-constant expected_mean and log_sd rows whose \code{target_label} is the
-parameter's name in the model. \code{\link[=initialize_fims]{initialize_fims()}} stops if either is not
-constant, as an estimated prior sd would shrink toward 0. A prior on a
-parameter with 1 value per year, age or category applies to each value, and
-its rows have \code{NA} on every axis.
+\code{log_q ~ normal(mean = log(0.5), sd = 0.2)}. The prior's mean is written as
+a constant expected_mean row, and its other parameters as constant rows by
+the names the distribution uses, such as a log_sd row for the sd. Each row's
+\code{target_label} is the parameter's name in the model. \code{\link[=initialize_fims]{initialize_fims()}}
+stops if a row is not constant, as an estimated prior sd would shrink
+toward 0. A prior on a parameter with 1 value per year, age or category
+applies to each value, and its rows have \code{NA} on every axis.
 Values that share 1 estimate, such as a time block, are scored once, so the
 prior's weight does not depend on how many years share the estimate.
 Constant values are scored too, which adds a constant to the objective but
 does not change the estimates.
 }
 \details{
+A prior can use any distribution of the data's \code{uncertainty} column except
+\code{dmultinom}, written the same way, such as
+\code{inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5)}.
+\link{fims_distributions} lists them. \code{normal(mean = , sd = )} is
+\code{dnorm(mean = , sd = )}. \code{\link[=initialize_fims]{initialize_fims()}} stops when the distribution
+cannot score a value of the target, such as a lognormal prior on a value
+of 0 or less.
+
 Any parameter can take a prior, named as the model names it:
 \itemize{
 \item A module parameter by its tibble label, such as \code{logit_steep} or

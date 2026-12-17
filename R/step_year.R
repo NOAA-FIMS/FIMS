@@ -226,14 +226,19 @@ schedule_biology <- function(module_parameters, model_data) {
     module_sets(values, prefix, sets, n_categories)
   }
 
-  # Maturity in each model year. The year after the last model year repeats
-  # the last year.
-  maturity <- by_set(module_parameters[["Maturity"]], "Maturity")
+  # Maturity in each model year and the year after the last
+  # (maturity_by_year()). Empirical maturity is data and has no parameters,
+  # so every category reads the same values.
+  maturity <- if (utils::hasName(module_parameters, "Maturity")) {
+    by_set(module_parameters[["Maturity"]], "Maturity")
+  } else {
+    list(set = rep(1, n_categories), values = list(list()))
+  }
   proportion_mature <- lapply(maturity[["values"]], function(values) {
-    at_age <- evaluate_by_year(
-      maturity_forms, module_types[["maturity"]], ages, values, n_years
+    maturity_by_year(
+      module_types[["maturity"]], values, ages, n_years,
+      population_data[["maturity_inputs"]]
     )
-    rbind(at_age, at_age[n_years, ])
   })
   # Growth gives weight at age. EWAA growth has no parameters.
   growth_parameters <- if (utils::hasName(module_parameters, "Growth")) {

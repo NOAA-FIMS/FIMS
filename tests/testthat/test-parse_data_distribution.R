@@ -157,14 +157,14 @@ test_that("`parse_data_distribution()` returns correct error messages", {
   #' @description Test that a normal distribution standard deviation must be positive.
   expect_error(
     parse_data_distribution("~dnorm(mean = x, sd = -0.1)"),
-    "`sd` must be positive",
+    "`sd` of 0 or less",
     fixed = TRUE
   )
 
   #' @description Test that a lognormal distribution log-scale standard deviation must be positive.
   expect_error(
     parse_data_distribution("~dlnorm(meanlog = x, sdlog = 0)"),
-    "`sdlog` must be positive",
+    "`sdlog` of 0 or less",
     fixed = TRUE
   )
 })

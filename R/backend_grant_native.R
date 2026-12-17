@@ -2,7 +2,7 @@
 # Internal until the merged package and complete backend suite are accepted.
 .fims_grant_native_inputs <- function(lowered, backend = asNamespace("FIMS")) {
   stopifnot(inherits(lowered, "fims_grant_schedule_lowering"))
-  required <- c("initialize_fims", "check_scientific_contract", "FIMSFrame", "setup_default_parameters_template", "setup_default_Growth")
+  required <- c("initialize_fims", "check_scientific_contract", "FIMSFrame", "setup_default_parameters_template", "setup_default_Growth", "setup_default_Maturity")
   if (!all(vapply(required, exists, logical(1), envir = backend, inherits = FALSE))) {
     stop("Grant native adapter requires the reviewed scientific-contract backend extension", call. = FALSE)
   }
@@ -36,7 +36,9 @@
     type = "weight_at_age", fleet = NA_character_, age = ages,
     timing = NA_real_, observed = s$biology$weight, unit = "kg", uncertainty = NA_character_
   )
-  data <- dplyr::bind_rows(observations, weights)
+  maturity <- tibble::tibble(type = "maturity_at_age", fleet = NA_character_, age = ages,
+    timing = NA_real_, observed = s$biology$maturity, unit = "proportion", uncertainty = NA_character_)
+  data <- dplyr::bind_rows(observations, weights, maturity)
   frame <- backend$FIMSFrame(data)
   F <- s$fleet$annual_fishing_mortality
   if (any(F <= 0)) .fims_spec_error("$.fleet.annual_fishing_mortality", "Grant native first slice requires strictly positive prescribed F; exact zero F is not lowered")
@@ -46,7 +48,7 @@
     row("Recruitment", "logit_steep", log((fixed("steepness") - .2) / (1 - fixed("steepness"))), "BevertonHolt"),
     row("Recruitment", "log_devs", 0, "BevertonHolt", timing = years[-1], estimation_type = "random_effects", distribution_type = "process", distribution = "Dnorm"),
     row("Recruitment", "log_sd", log(fixed("process_sd")), "BevertonHolt", distribution_type = "process", distribution = "Dnorm"),
-    row("Maturity", "fraction_at_age", s$biology$maturity, "Empirical", age = ages),
+    backend$setup_default_Maturity(data = frame, module_type = "Empirical"),
     row("Selectivity", "fraction_at_age", s$fleet$selectivity, "Empirical", fleet = "fishery", age = ages),
     row("Selectivity", "fraction_at_age", s$observations$index$selectivity, "Empirical", fleet = "survey", age = ages),
     row("Catchability", "log_q", log(initial("catchability")), "Linear", fleet = "survey", estimation_type = "fixed_effects"),

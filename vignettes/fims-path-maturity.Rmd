@@ -74,14 +74,13 @@ input[["model_data"]][["populations"]][[1]][["module_types"]][["maturity"]]
 
 ## 3. The model
 
-`fit_fims()` passes `fims_model()` to `RTMB::MakeADFun()`. `fims_model()` puts the flat parameters back into module groups, so module code reads `module_parameters[["Maturity"]][["slope"]]`, and calls the model's predictions, `catch_at_age()`. The biology step of `catch_at_age()` evaluates maturity:
+`fit_fims()` passes `fims_model()` to `RTMB::MakeADFun()`. `fims_model()` puts the flat parameters back into module groups, so module code reads `module_parameters[["Maturity"]][["slope"]]`, and calls the model's predictions, `catch_at_age()`. The biology step of `catch_at_age()` evaluates maturity. `maturity_parameters` is `module_parameters[["Maturity"]]`, or an empty list for Empirical maturity, which has no parameters:
 
 ```r
-maturity <- evaluate_by_year(
-  maturity_forms, module_types[["maturity"]], ages,
-  module_parameters[["Maturity"]], n_years
+proportion_mature_at_age <- maturity_by_year(
+  module_types[["maturity"]], maturity_parameters, ages, n_years,
+  population_data[["maturity_inputs"]]
 )
-proportion_mature_at_age <- rbind(maturity, maturity[n_years, ])
 ```
 
 `maturity_forms` is the table of forms at the bottom of `R/maturity.R`. It maps each `module_type` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
@@ -90,7 +89,7 @@ proportion_mature_at_age <- rbind(maturity, maturity[n_years, ])
 names(FIMS:::maturity_forms)
 ```
 
-`evaluate_by_year()` calls the function once if no parameter varies by year, or once per year with that year's values if one does. `rbind()` repeats the last year for the year after the last model year, which is needed for spawning biomass at the start of the year after the last model year.
+`maturity_by_year()` calls `evaluate_by_year()`, which calls the function once if no parameter varies by year, or once per year with that year's values if one does. Spawning biomass is needed at the start of the year after the last model year. For Logistic maturity, that year repeats the last model year, because parameters are given for the model years only. Empirical maturity has no parameters. It reads the proportion mature at age from the `maturity_at_age` rows of the data, which `initialize_fims()` stores in `maturity_inputs` as a matrix with 1 row per model year plus the year after the last, and 1 column per age.
 
 ## 4. `logistic_maturity()`
 
@@ -122,6 +121,7 @@ get_estimates(fit) |>
 | The objective | `fims_model()` in `R/model.R` |
 | Biology, including maturity | `population_biology()` in `R/catch_at_age.R` |
 | The function and its table of forms | `R/maturity.R` |
+| Maturity by year, and data for Empirical maturity | `maturity_by_year()` and `maturity_inputs()` in `R/maturity.R` |
 | Calling a module by type | `evaluate_by_year()` in `R/modules.R` |
 | Reporting | `report_model()` in `R/report.R` |
 | Tests | `tests/testthat/test-logistic_maturity.R` |

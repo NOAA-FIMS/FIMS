@@ -30,10 +30,27 @@ test_that("`check_module_declarations()` works with correct inputs", {
   expect_true(FIMS:::check_module_declarations(
     c(FIMS:::module_declarations(), list(Example = example_declaration))
   ))
-  #' @description Test that the initial numbers and age-specific selectivity need 1 value per age.
-  expect_setequal(
-    object = FIMS:::labels_with("by_age", "each"),
-    expected = c("log_init_naa", "logit_sel_at_age")
+  # initialize_fims() checks the ages of a label only if it has a by_age
+  # rule. Without one, rows at the wrong ages would be read in row order.
+  # Retention shares the selectivity forms, so a label can appear twice.
+  data <- FIMSFrame(data_big)
+  labels_by_age <- lapply(FIMS:::declared_forms(), function(forms) {
+    lapply(names(forms), function(form) {
+      rows <- FIMS:::form_rows(forms, form, data)
+      unique(rows[["label"]][!is.na(rows[["age"]])])
+    })
+  }) |>
+    unlist(use.names = FALSE) |>
+    unique()
+  #' @description Test that labels with ages are found in the forms' default rows, such as age-specific selectivity and the initial numbers.
+  expect_contains(
+    object = labels_by_age,
+    expected = c("logit_sel_at_age", "log_init_naa")
+  )
+  #' @description Test that every label with an age in a form's default rows has a by_age rule.
+  expect_equal(
+    object = labels_by_age[is.na(FIMS:::label_rule(labels_by_age, "by_age"))],
+    expected = character(0)
   )
   #' @description Test that natural mortality, proportion female and discard mortality take 1 value per age or 1 value for all ages.
   expect_setequal(

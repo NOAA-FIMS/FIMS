@@ -121,6 +121,7 @@ selectivity_declaration <- list(
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "logit_sel_at_age", "each", NA, FALSE, FALSE, FALSE
+    "logit_sel_at_age", "each", NA, FALSE, FALSE, FALSE,
+    "fraction_at_age", "each", NA, FALSE, FALSE, FALSE
   )
 )

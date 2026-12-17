@@ -22,19 +22,18 @@ empirical_fraction <- function(age, fraction_at_age) {
 empirical_fraction_rows <- function(data) {
   tibble::tibble(label = "fraction_at_age", age = get_ages(data), value = 1, estimation_type = "constant")
 }
-# s sorts after maturity.R and before selectivity.R; selectivity registration is
-# placed in its own source file below to respect package collation order.
-maturity_forms$Empirical <- fims_form(empirical_fraction, empirical_fraction_rows)
-
 arithmetic_lognormal_lpdf <- function(observed, expected, log_sd,
                                       osa_observed = log(observed[!is.na(observed)])) {
   lognormal_lpdf(observed, log(expected) - exp(2 * log_sd) / 2, log_sd, osa_observed)
 }
-arithmetic_lognormal_draw <- function(expected, log_sd) {
-  lognormal_draw(log(expected) - exp(2 * log_sd) / 2, log_sd)
+arithmetic_lognormal_draw <- function(observed, expected, log_sd) {
+  lognormal_draw(observed, log(expected) - exp(2 * log_sd) / 2, log_sd)
 }
-density_functions$dlnorm_mean <- list(
+density_functions$dlnorm_mean <- fims_density(
   lpdf = arithmetic_lognormal_lpdf, draw = arithmetic_lognormal_draw,
-  distribution = "log_normal_arithmetic_mean", formula = list(expected = "mean", parameters = "sdlog",
-    values = function(uncertainty) list(log_sd = log(unlist(uncertainty[["sdlog"]]))))
+  distribution = "log_normal_arithmetic_mean",
+  formula = list(expected = "mean", parameters = "sdlog",
+    values = function(uncertainty) list(log_sd = log(unlist(uncertainty[["sdlog"]]))),
+    write = function(parameters) list(sdlog = exp(parameters[["log_sd"]]))),
+  check = lognormal_check, osa = function(observed) log(observed)
 )

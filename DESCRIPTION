@@ -90,7 +90,7 @@ Imports:
     rlang (>= 1.2.0),
     RTMB (>= 1.9),
     stats,
-    stockplotr,
+    stockplotr (>= 0.17.0),
     tibble,
     TMB (>= 1.9.18),
     utils,

@@ -8,6 +8,7 @@ fims_input_types <- c(
   "fecundity_at_age",
   "length_bin",
   "length_comp",
+  "maturity_at_age",
   "weight_at_age"
 )
 

@@ -78,6 +78,10 @@ Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
 
+Maturity defaults are also chosen from the data. Models with
+\code{maturity_at_age} data default to \code{"Empirical"} maturity, and all other
+models default to \code{"Logistic"} maturity.
+
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
 \code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).

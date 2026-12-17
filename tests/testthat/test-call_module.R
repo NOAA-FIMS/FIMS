@@ -56,13 +56,13 @@ test_that("`call_module()` works with correct inputs", {
 
 ## Error handling ----
 test_that("`call_module()` returns correct error messages", {
-  #' @description Test that `call_module()` errors for a module type that has no function.
+  #' @description Test that `call_module()` errors for a form that is not in the table.
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "Gompertz",
       age = 1:12, parameters = logistic_parameters
     ),
-    regexp = "no function for module type"
+    regexp = "There is no form"
   )
   #' @description Test that `call_module()` names the parameters when one has no rows, here the slope.
   expect_error(
@@ -72,7 +72,7 @@ test_that("`call_module()` returns correct error messages", {
     ),
     regexp = "has the parameters"
   )
-  #' @description Test that `call_module()` names the parameters when the rows are for another module type.
+  #' @description Test that `call_module()` names the parameters when the rows are for another form.
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "DoubleLogistic",
@@ -163,8 +163,9 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # Inputs that depend on parameters are taped: the expected index without q
 # (5 years), spawning biomass and phi_0 of a stock-recruit form, and the
 # unfished numbers at age (R0 of 1e6, M of 0.2) and cohort deviations of
-# Equilibrium initial numbers. Weight at age is data_big's in year 1, and the
-# WeightBased reference age is the oldest age.
+# Equilibrium initial numbers. Weight at age is data_big's in year 1, the
+# WeightBased reference age is the oldest age, and Empirical maturity is the
+# default logistic curve.
 form_inputs <- list(
   age = ages,
   index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2),
@@ -175,6 +176,7 @@ form_inputs <- list(
     dplyr::arrange(age) |>
     dplyr::pull(observed),
   reference_age = max(ages),
+  maturity_at_age = stats::plogis(ages, location = 2, scale = 1),
   unfished_numbers_at_age = 1e6 * exp(-0.2 * (seq_along(ages) - 1)),
   cohort_log_devs = c(0.3, -0.2, 0.1, rep(0, length(ages) - 3))
 )
@@ -249,10 +251,16 @@ test_that("every module type in the `call_module()` tables runs, and its tape ma
         label = paste(module, "is.finite(output)")
       )
 
+      # A form that reads only data, such as Empirical maturity, has nothing
+      # on the tape.
+      taped <- c(taped_inputs, parameters)
+      if (length(taped) == 0) {
+        next
+      }
       evaluate <- function(taped) {
         do.call(module_function, c(data_inputs, taped))
       }
-      expect_tape_matches_r(evaluate, c(taped_inputs, parameters), module)
+      expect_tape_matches_r(evaluate, taped, module)
     }
   }
 })

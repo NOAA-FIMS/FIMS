@@ -6,7 +6,8 @@
 # edit to them. with_form() has a branch for Recruitment and 1 for
 # InitialNumbers, because the InitialNumbers form sets the years of the
 # recruitment deviations, and 1 for Retention, whose discards must die only
-# in part for its form to change the population.
+# in part for its form to change the population. with_form_data() gives the
+# data a form reads, such as the maturity_at_age rows of Empirical maturity.
 
 #' The parameter tibble with 1 form for every module of 1 module type
 #'
@@ -98,6 +99,32 @@ with_form <- function(parameters, data, module_name, module_type) {
   parameters |>
     dplyr::filter(!is_module) |>
     dplyr::bind_rows(rows)
+}
+
+#' The data of a model with 1 form
+#'
+#' Empirical maturity reads maturity_at_age rows, so its data have the
+#' default Logistic curve (inflection point 2, slope 1) as those rows. Every
+#' other form reads `data` as it is.
+#'
+#' @param data A data frame for FIMSFrame(), such as data_big.
+#' @param module_name The module type, such as "Maturity".
+#' @param module_type The form, such as "Empirical".
+#' @return A data frame for FIMSFrame().
+with_form_data <- function(data, module_name, module_type) {
+  if (module_name != "Maturity" || module_type != "Empirical") {
+    return(data)
+  }
+  ages <- get_ages(FIMSFrame(data))
+  dplyr::bind_rows(
+    data,
+    tibble::tibble(
+      type = "maturity_at_age", fleet = NA_character_, age = ages,
+      length = NA_real_, timing = NA_real_,
+      observed = stats::plogis(ages, location = 2, scale = 1),
+      unit = "proportion", uncertainty = NA_character_
+    )
+  )
 }
 
 #' The InitialNumbers form of a parameter tibble

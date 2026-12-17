@@ -14,8 +14,9 @@
 # scores parameters, which are never NA (check_finite_values()), so it scores
 # every value. A process structure (AR1, random walk) has no `formula` and
 # returns 1 total, because its values are not independent.
-# The normal and lognormal also take `osa_observed`, the non-missing
-# observations (their logs for the lognormal) that model_likelihood() marks
+# A density with an `osa` function, as the normal and lognormal have, also
+# takes `osa_observed`, the non-missing observations on the scale where they
+# are normal (their logs for the lognormal), which model_likelihood() marks
 # for OSA residuals.
 #
 # RTMB::dnorm() and the other RTMB:: densities are written out in full: they
@@ -23,7 +24,120 @@
 # AD values.
 #
 # To add a density, write its log density and draw functions here and add 1
-# entry to density_functions.
+# entry to density_functions, made by fims_density().
+
+#' Make a density
+#'
+#' Each entry of density_functions is made by fims_density(), which stops the
+#' package build when the entry's draw or formula does not match its log
+#' density, as fims_form() does for forms, rather than a model later.
+#'
+#' @param lpdf The log density, called with (observed, expected), then its
+#'   own parameters by name.
+#' @param draw The matching draw for simulate_fims(), with the arguments of
+#'   `lpdf` other than `osa_observed`, or NULL for a density that cannot be
+#'   simulated.
+#' @param distribution Its name in the get_estimates() table.
+#' @param formula NULL for a process structure. For a density that data and
+#'   priors can name, the argument names an uncertainty formula uses for it:
+#'   - `expected`: the formula's name for the expected values, such as
+#'     "meanlog".
+#'   - `parameters`: the formula's names for its own parameters, such as
+#'     "sdlog".
+#'   - `values`: a function that turns the parsed uncertainty column
+#'     (parse_data_distribution()) into those parameters by the names `lpdf`
+#'     uses, such as `log_sd`.
+#'   - `write`: the reverse of `values`. It takes the parameters by the names
+#'     `lpdf` uses and returns them by the formula's names, for the
+#'     `fitted_uncertainty` column of get_estimates(). A parameter `values`
+#'     does not give `lpdf`, such as the multinomial `size`, is not written.
+#' @param steps TRUE for a process structure whose values are serially
+#'   correlated. process_densities() then passes the steps between the values
+#'   it scores (process_steps()), which its lpdf and draw take as `steps`.
+#'   Without it, a gap left by constant values would count as 1 step.
+#' @param check NULL, or a function of `observed` and `parameters` (the
+#'   formula's parameters by its names, each 1 value or 1 per observation)
+#'   that returns 1 problem per observation as text, such as "a value of 0
+#'   or less", and NA where there is none. `observed` is NA where it is not
+#'   known, as when a formula is parsed. parse_data_distribution(),
+#'   FIMSFrame(), add_priors() and prior_densities() stop on a problem, so
+#'   the objective is not left NaN.
+#' @param osa NULL, or a function that returns the non-missing observations
+#'   on the scale where the density is normal, such as their logs for the
+#'   lognormal. The data sets of a data type with `osa` TRUE that use the
+#'   density are then marked for OSA residuals (osa_observations()), and
+#'   `lpdf` takes the marked values as `osa_observed`.
+#' @param skips NULL, or a function of `observed` that returns TRUE for each
+#'   observation `lpdf` scores nothing for although it is not missing, such
+#'   as each bin of a multinomial year that has a missing bin. get_estimates()
+#'   shows those as missing.
+#' @return A list with the arguments, for density_functions.
+#' @noRd
+fims_density <- function(lpdf, draw, distribution, formula = NULL,
+                         steps = FALSE, check = NULL, osa = NULL,
+                         skips = NULL) {
+  # A short name for the log density, such as normal_lpdf, so an error when
+  # the package is built says which density it is about.
+  lpdf_name <- rlang::as_label(rlang::enexpr(lpdf))
+  lpdf_arguments <- names(formals(lpdf))
+  draw_arguments <- setdiff(lpdf_arguments, "osa_observed")
+  if (!is.null(draw) && !identical(names(formals(draw)), draw_arguments)) {
+    cli::cli_abort(c(
+      "x" = "The draw of {.code {lpdf_name}} has the arguments
+      {.val {names(formals(draw))}}.",
+      "i" = "A draw takes the arguments of its log density other than
+      {.arg osa_observed}: {.val {draw_arguments}}."
+    ))
+  }
+  if (!is.null(formula)) {
+    if (is.null(formula[["write"]])) {
+      cli::cli_abort(c(
+        "x" = "The formula of {.code {lpdf_name}} has no {.fn write}.",
+        "i" = "A formula needs {.fn write}, the reverse of {.fn values}, for
+        the {.var fitted_uncertainty} column of {.fn get_estimates}."
+      ))
+    }
+    # 1 of each of the formula's parameters, as the parser gives them. 0.37
+    # rather than 1, which is its own inverse and square, so a write() that
+    # misses such a step is found.
+    example <- stats::setNames(
+      rep(list(list(0.37)), length(formula[["parameters"]])),
+      formula[["parameters"]]
+    )
+    lpdf_values <- formula[["values"]](example)
+    if (!all(names(lpdf_values) %in% lpdf_arguments)) {
+      cli::cli_abort(c(
+        "x" = "The formula of {.code {lpdf_name}} has a {.fn values} that
+        gives {.val {names(lpdf_values)}}.",
+        "i" = "{.fn values} gives the formula's parameters by the names of
+        the log density's arguments, {.val {lpdf_arguments}}."
+      ))
+    }
+    written <- formula[["write"]](lpdf_values)
+    if (!all(names(written) %in% formula[["parameters"]]) ||
+      !isTRUE(all.equal(unlist(written), unlist(example[names(written)])))) {
+      cli::cli_abort(c(
+        "x" = "The formula of {.code {lpdf_name}} has a {.fn write} that
+        does not give back the parameters {.fn values} was given.",
+        "i" = "{.fn write} is the reverse of {.fn values}: it takes the log
+        density's arguments and returns the formula's parameters,
+        {.val {formula[['parameters']]}}."
+      ))
+    }
+  }
+  if (!is.null(osa) && !"osa_observed" %in% lpdf_arguments) {
+    cli::cli_abort(c(
+      "x" = "{.code {lpdf_name}} has an {.arg osa} function but no
+      {.arg osa_observed} argument.",
+      "i" = "A log density marked for OSA residuals takes the marked
+      values as {.arg osa_observed}."
+    ))
+  }
+  list(
+    lpdf = lpdf, draw = draw, distribution = distribution, formula = formula,
+    steps = steps, check = check, osa = osa, skips = skips
+  )
+}
 
 #' Stop unless there is 1 expected value per observation, and each family
 #' parameter has 1 value or 1 per observation
@@ -413,32 +527,66 @@ random_walk_process_draw <- function(values, expected_mean, log_sd,
   values
 }
 
+# Checks -----------------------------------------------------------------------
+#
+# A density's `check` returns 1 problem per observation, as text, and NA
+# where there is none (fims_density()). Each problem is what the data or
+# prior has, such as "a value of 0 or less", so each caller can say where.
+
+#' The problems of a parameter that must be above 0
+#'
+#' @param observed The observations, NA where not known.
+#' @param value The parameter, 1 value or 1 per observation, as parsed.
+#' @param problem The text of the problem, such as "an `sd` of 0 or less".
+#' @noRd
+positive_parameter_problems <- function(observed, value, problem) {
+  value <- rep_len(as.numeric(unlist(value)), length(observed))
+  dplyr::if_else(!is.na(value) & value <= 0, problem, NA_character_)
+}
+
+#' The problems of normal data or a normal prior: an sd of 0 or less
+#' @noRd
+normal_check <- function(observed, parameters) {
+  positive_parameter_problems(
+    observed, parameters[["sd"]], "an `sd` of 0 or less"
+  )
+}
+
+#' The problems of lognormal data or a lognormal prior
+#'
+#' The lognormal takes the log of each value, so a value of 0 or less makes
+#' the objective NaN.
+#' @noRd
+lognormal_check <- function(observed, parameters) {
+  problems <- positive_parameter_problems(
+    observed, parameters[["sdlog"]], "an `sdlog` of 0 or less"
+  )
+  is_not_positive <- !is.na(observed) & observed <= 0
+  dplyr::coalesce(
+    problems,
+    dplyr::if_else(is_not_positive, "a value of 0 or less", NA_character_)
+  )
+}
+
+#' The multinomial skips a row (a year, or a year and length bin) with any
+#' missing bin (multinomial_lpmf()), so no bin of that row is data.
+#' @noRd
+multinomial_skips <- function(observed) {
+  is_skipped_row <- rowSums(is.na(observed)) > 0
+  matrix(is_skipped_row, nrow(observed), ncol(observed))
+}
+
 # Densities --------------------------------------------------------------------
 #
 # Keyed by name. A data set names its density in its uncertainty formula, e.g.,
 # "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.01)", and a prior in its
 # `distribution` column (prior_family()). An iid process is normal, and an
-# AR1 process or random walk is named by its `re_structure`. Each entry has:
-# - lpdf: the log density, called with (observed, expected), then its own
-#   parameters by name.
-# - draw: the matching draw for simulate_fims(), with the same arguments, or
-#   NULL for a density that cannot be simulated.
-# - distribution: its name in the get_estimates() table.
-# - formula: for a density that data and priors use, the argument names an
-#   uncertainty formula uses for it. NULL for a process structure.
-#   - expected: the formula's name for the expected values, e.g., "meanlog".
-#   - parameters: the formula's names for its own parameters, e.g., "sdlog".
-#   - values: turns the parsed uncertainty column (parse_data_distribution())
-#     into those parameters by the names lpdf uses, e.g., log_sd.
-# - steps: TRUE for a process structure whose values are serially
-#   correlated. process_densities() then passes the steps between the values
-#   it scores (process_steps()), which its lpdf and draw take as `steps`.
-#   Without it, a gap left by constant values would count as 1 step.
-# This order sets the column order of parse_data_distribution(). dnorm,
-# dlnorm and dmultinom come first, in the order of FIMS::fims_distributions,
-# so the columns match that table.
+# AR1 process or random walk is named by its `re_structure`. Each entry is
+# made by fims_density(), which describes its fields.
+# This order sets the column order of parse_data_distribution() and the rows
+# of FIMS::fims_distributions (data-raw/fims_distributions.R).
 density_functions <- list(
-  dnorm = list(
+  dnorm = fims_density(
     lpdf = normal_lpdf,
     draw = normal_draw,
     distribution = "normal",
@@ -447,10 +595,13 @@ density_functions <- list(
       parameters = "sd",
       values = function(uncertainty) {
         list(log_sd = log(unlist(uncertainty[["sd"]])))
-      }
-    )
+      },
+      write = function(parameters) list(sd = exp(parameters[["log_sd"]]))
+    ),
+    check = normal_check,
+    osa = function(observed) observed
   ),
-  dlnorm = list(
+  dlnorm = fims_density(
     lpdf = lognormal_lpdf,
     draw = lognormal_draw,
     distribution = "log_normal",
@@ -459,33 +610,40 @@ density_functions <- list(
       parameters = "sdlog",
       values = function(uncertainty) {
         list(log_sd = log(unlist(uncertainty[["sdlog"]])))
-      }
-    )
+      },
+      write = function(parameters) list(sdlog = exp(parameters[["log_sd"]]))
+    ),
+    check = lognormal_check,
+    osa = function(observed) log(observed)
   ),
-  dmultinom = list(
+  # Compositions given as proportions become counts with the uncertainty
+  # column's `size` (composition_counts() and
+  # read_conditional_age_at_length()), so a density for compositions names
+  # its number of trials `size`, and its draw returns counts.
+  dmultinom = fims_density(
     lpdf = multinomial_lpmf,
     draw = multinomial_draw,
     distribution = "multinomial",
     formula = list(
       expected = "prob",
       parameters = "size",
-      values = function(uncertainty) list()
-    )
+      values = function(uncertainty) list(),
+      write = function(parameters) list()
+    ),
+    skips = multinomial_skips
   ),
   # The innovations of an AR1 process and the steps of a random walk are
   # normal, so their sd rows are labeled "normal" in get_estimates().
-  ar1 = list(
+  ar1 = fims_density(
     lpdf = ar1_process_lpdf,
     draw = ar1_process_draw,
     distribution = "normal",
-    formula = NULL,
     steps = TRUE
   ),
-  rw = list(
+  rw = fims_density(
     lpdf = random_walk_process_lpdf,
     draw = random_walk_process_draw,
     distribution = "normal",
-    formula = NULL,
     steps = TRUE
   )
 )

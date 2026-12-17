@@ -184,19 +184,21 @@ parse_one_data_distribution <- function(expr) {
       i = "Run {.code ?{dist_name}} for information on what each argument means"
     ))
   }
-  if (dist_name == "dnorm" && eval(args_list[["sd"]]) <= 0) {
-    cli::cli_abort(c(
-      x = "{.var sd} must be positive",
-      i = "In your distribution, {expr}, you passed {eval(args_list$sd)}"
-    ))
+  # The density's own check of its parameters, such as a positive sd. There
+  # are no observations yet, so they are NA.
+  check <- families[[dist_name]][["check"]]
+  if (!is.null(check)) {
+    given <- intersect(names(args_list), family_formula[["parameters"]])
+    problems <- stats::na.omit(
+      check(NA_real_, lapply(args_list[given], eval))
+    )
+    if (length(problems) > 0) {
+      cli::cli_abort(c(
+        x = "The distribution has {problems[[1]]}.",
+        i = "Your distribution is {.code {deparse1(lang)}}."
+      ))
+    }
   }
-  if (dist_name == "dlnorm" && eval(args_list[["sdlog"]]) <= 0) {
-    cli::cli_abort(c(
-      x = "{.var sdlog} must be positive",
-      i = "In your distribution, {expr}, you passed {eval(args_list$sdlog)}"
-    ))
-  }
-
 
   list(
     family = dist_name,

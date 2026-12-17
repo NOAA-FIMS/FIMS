@@ -4,7 +4,8 @@
 # parse_data_distribution()) and the reader of each data type
 # (R/data_type_<type>.R), so the rules for missing values, units and length
 # bins are kept in 1 place. They are stored by population and by fleet:
-# - `populations`: module types and growth inputs. The model has 1 population.
+# - `populations`: module types, and the growth, natural mortality and
+#   maturity inputs. The model has 1 population.
 # - `fleets`: per fleet, its selectivity type, data units, observed
 #   compositions, length bins, age-to-length key or rebin weights, and ageing
 #   error.
@@ -28,8 +29,8 @@ initialize_model_data <- function(parameters, data) {
     cli::cli_abort(c(
       "x" = "There is no growth module {.val {growth_type}}.",
       "i" = "The growth modules are {.val {names(growth_modules)}}.",
-      "i" = "Check the module types with {.code dplyr::distinct(parameters,
-      module_name, module_type)}."
+      "i" = "Check the {.var module_type} column with
+      {.code dplyr::distinct(parameters, module_name, module_type)}."
     ))
   }
   # When growth models length, fleets' age-to-length keys come from growth,
@@ -84,6 +85,9 @@ initialize_model_data <- function(parameters, data) {
     natural_mortality_inputs = natural_mortality_inputs(
       parameters, get_ages(data), growth_inputs
     ),
+    maturity_inputs = maturity_inputs(
+      data, module_type(parameters, "Maturity")
+    ),
     fleets = fleet_names
   ))
   fleets <- lapply(stats::setNames(fleet_names, fleet_names), function(fleet) {
@@ -116,10 +120,10 @@ initialize_model_data <- function(parameters, data) {
   )
 }
 
-#' The module type of a module family (and fleet) in the parameter tibble
+#' The form of a module type (and fleet) in the parameter tibble
 #'
 #' @param parameters The parameter tibble.
-#' @param module_name The module family, e.g., "Selectivity".
+#' @param module_name The module type, such as "Selectivity".
 #' @param fleet The fleet, or NA for population modules.
 #' @noRd
 module_type <- function(parameters, module_name, fleet = NA) {

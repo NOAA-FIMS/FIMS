@@ -1,6 +1,6 @@
 # Calling modules
 #
-# Each module family keeps a lookup table at the bottom of its own file
+# Each module type keeps a lookup table at the bottom of its own file
 # (recruitment_process_functions in R/recruitment.R, and so on). A table maps
 # a name in the parameter tibble to the R function for it. Module types with
 # forms keep a table of forms instead (selectivity_forms in R/selectivity.R),
@@ -13,7 +13,7 @@
 #'
 #' @param functions A module lookup table, such as the `evaluate` functions
 #'   of `selectivity_forms`.
-#' @param module_type The module type, e.g., "Logistic".
+#' @param module_type The form, such as "Logistic".
 #' @param ... Inputs that are not parameters, e.g., `age`.
 #' @param parameters Named list of the module's parameters.
 #' @return What the module function returns: 1 value per element of its
@@ -23,9 +23,9 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
   module_function <- functions[[module_type]]
   if (is.null(module_function)) {
     cli::cli_abort(c(
-      "x" = "There is no function for module type {.val {module_type}}.",
-      "i" = "The module types in this family are {.val {names(functions)}}.",
-      "i" = "Check the module types with
+      "x" = "There is no form {.val {module_type}}.",
+      "i" = "The available forms are {.val {names(functions)}}.",
+      "i" = "Check the forms, in the {.var module_type} column, with
       {.code dplyr::distinct(parameters, module_name, fleet, module_type)}."
     ))
   }
@@ -39,7 +39,7 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
       cli::format_inline("{.val {names(parameters)}}")
     }
     cli::cli_abort(c(
-      "x" = "Module type {.val {module_type}} has the parameters
+      "x" = "The form {.val {module_type}} has the parameters
       {.val {parameter_names}}, but the parameter tibble gives {given}.",
       "i" = "Give rows for each of these labels and no others.",
       "i" = "Check the rows with {.code dplyr::filter(parameters,
@@ -57,12 +57,12 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
     n_needed <- length(inputs[[1]])
     first_input <- names(inputs)[1]
     cli::cli_abort(c(
-      "x" = "Module type {.val {module_type}} returned {.val {n_output}}
+      "x" = "The form {.val {module_type}} returned {.val {n_output}}
       value{?s}.",
       "i" = "It needs 1 value per element of {.arg {first_input}}
       ({.val {n_needed}}).",
-      "i" = "Check what its function in the family's lookup table returns,
-      such as {.code selectivity_forms} in {.file R/selectivity.R}."
+      "i" = "Check what its function returns in its module type's table of
+      forms, such as {.code selectivity_forms} in {.file R/selectivity.R}."
     ))
   }
   output

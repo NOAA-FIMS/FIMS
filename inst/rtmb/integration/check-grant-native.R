@@ -153,7 +153,7 @@ local({
   error <- tryCatch(.fims_initialize_grant_native(bad, backend), error = conditionMessage)
   stopifnot(is.character(error), grepl("process SD", error), identical(old_core, getOption("fims.core")))
   bad <- inputs
-  bad$parameters$value[bad$parameters$module_name == "Maturity"] <- 1.1
+  bad$parameters$value[bad$parameters$module_name == "Selectivity"] <- 1.1
   error <- tryCatch(.fims_initialize_grant_native(bad, backend), error = conditionMessage)
   stopifnot(is.character(error), grepl("constant fractions", error))
   output <- do.call(rbind, results)
