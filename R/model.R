@@ -80,7 +80,16 @@ model_quantities <- list(
       "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
       "index_weight_at_age", "catch_numbers", "catch_weight",
       "index_numbers", "index_weight", "catch_expected", "index_expected",
-      "log_catch_expected", "log_index_expected", "agecomp_expected",
+      "log_catch_expected", "log_index_expected",
+      # retention_quantities(), for a fleet with retention
+      "catch_retained_numbers_at_age", "catch_retained_weight_at_age",
+      "catch_discarded_numbers_at_age", "catch_discarded_weight_at_age",
+      "catch_discarded_dead_numbers_at_age",
+      "catch_discarded_dead_weight_at_age",
+      "catch_retained_numbers", "catch_retained_weight",
+      "catch_discarded_numbers", "catch_discarded_weight",
+      "catch_discarded_dead_numbers", "catch_discarded_dead_weight",
+      "agecomp_expected",
       "agecomp_proportion", "age_to_length_conversion_derived",
       "growth_derived_mean_WAA", "lengthcomp_expected",
       "lengthcomp_proportion", "catch_numbers_at_length",
@@ -373,8 +382,9 @@ model_likelihood <- function(parameters, model_data, model) {
 
 #' Observations marked for OSA residuals
 #'
-#' Index and catch data with a normal or lognormal family are marked. Their
-#' non-missing observations are joined data set by data set, then by year.
+#' Data sets whose type has `osa` TRUE in its entry (index and catch), with
+#' a normal or lognormal family, are marked. Their non-missing observations
+#' are joined data set by data set, then by year.
 #' Each is on the scale where its density is normal (log for lognormal),
 #' which the fullGaussian method of RTMB::oneStepPredict() needs.
 #' Compositions are not marked, whatever their family.
@@ -392,7 +402,9 @@ osa_observations <- function(likelihoods) {
   for (i in seq_along(likelihoods)) {
     component <- likelihoods[[i]]
     observed <- component[["observed"]]
-    is_marked <- component[["data_type"]] %in% c("index", "catch") &&
+    # The families whose marked values are normal on some scale. The log
+    # scale of dlnorm is applied below.
+    is_marked <- component[["data_type"]] %in% data_types_with("osa") &&
       component[["family"]] %in% c("dlnorm", "dnorm") &&
       any(!is.na(observed))
     if (!is_marked) {

@@ -322,6 +322,6 @@ test_that("Power catchability returns correct error messages", {
         data_index_by_sex
       )
     ),
-    regexp = "index data set"
+    regexp = "survey data set"
   )
 })

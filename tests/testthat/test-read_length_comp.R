@@ -23,58 +23,58 @@ observed_proportion <- function(year, length_bin) {
     dplyr::pull(observed)
 }
 
+#' The counts of read_length_comp() for fleet1 in some length bins
+read_fleet1 <- function(bins) {
+  FIMS:::read_length_comp(
+    data = data_4_model, fleet = "fleet1", data_type = "length_comp",
+    fleet_data = list(length_bins = bins)
+  )
+}
+
 ## IO correctness ----
 test_that("`read_length_comp()` works with correct inputs", {
-  #' @description Test that `read_length_comp()` does not warn when every row is in the fleet's length bins.
-  expect_no_warning(
-    object = counts <- FIMS:::read_length_comp(
-      data_4_model, "fleet1", length_bins
-    )
-  )
-  #' @description Test that `read_length_comp()` returns 1 value per year and length bin, 30 times 23.
-  expect_length(
-    object = counts,
-    n = 30 * 23
-  )
-  # Values are by year, then length bin. Length 300 is bin 7 and length 500
-  # is bin 11, so year 1 at length 300 is value 7 and year 2 at length 500 is
-  # value 23 + 11 = 34.
-  #' @description Test that `read_length_comp()` returns the year-1 proportion at length 300 times the sample size of 200 as value 7.
+  counts <- read_fleet1(length_bins)[["observed"]]
+  #' @description Test that `read_length_comp()` returns 1 row per year and 1 column per length bin, 30 by 23.
   expect_equal(
-    object = counts[7],
+    object = dim(counts),
+    expected = c(30, 23)
+  )
+  # Length 300 is bin 7 and length 500 is bin 11.
+  #' @description Test that `read_length_comp()` returns the year-1 proportion at length 300 times the sample size of 200 in bin 7.
+  expect_equal(
+    object = counts[1, 7],
     expected = observed_proportion(1, 300) * sample_size
   )
-  #' @description Test that `read_length_comp()` returns the year-2 proportion at length 500 times the sample size of 200 as value 34.
+  #' @description Test that `read_length_comp()` returns the year-2 proportion at length 500 times the sample size of 200 in bin 11.
   expect_equal(
-    object = counts[34],
+    object = counts[2, 11],
     expected = observed_proportion(2, 500) * sample_size
   )
 })
 
 ## Edge handling ----
-# No edge cases to test.
-
-## Error handling ----
-test_that("`read_length_comp()` returns correct warning messages", {
+test_that("`read_length_comp()` returns correct outputs for edge cases", {
   # Drop the first and last length bins, so their rows are outside the bins.
   kept_bins <- length_bins[-c(1, length(length_bins))]
-  #' @description Test that `read_length_comp()` warns about rows outside the fleet's length bins.
-  expect_warning(
-    object = counts <- FIMS:::read_length_comp(
-      data_4_model, "fleet1", kept_bins
-    ),
-    regexp = "outside its resolved length bins"
-  )
-  #' @description Test that `read_length_comp()` drops the rows outside the length bins, leaving 30 years times 21 bins.
-  expect_length(
-    object = counts,
-    n = 30 * 21
-  )
-  # Without length 0, length 300 is bin 6, so year 1 at length 300 is
-  # value 6.
-  #' @description Test that `read_length_comp()` returns the year-1 proportion at length 300 times 200 as value 6 once length 0 is dropped.
+  observations <- read_fleet1(kept_bins)
+  #' @description Test that `read_length_comp()` drops the rows outside the length bins, leaving 30 years by 21 bins.
   expect_equal(
-    object = counts[6],
+    object = dim(observations[["observed"]]),
+    expected = c(30, 21)
+  )
+  #' @description Test that `read_length_comp()` returns only the data rows in the length bins, 1 per value.
+  expect_equal(
+    object = nrow(observations[["rows"]]),
+    expected = 30 * 21
+  )
+  # Without length 0, length 300 is bin 6.
+  #' @description Test that `read_length_comp()` returns the year-1 proportion at length 300 times 200 in bin 6 once length 0 is dropped.
+  expect_equal(
+    object = observations[["observed"]][1, 6],
     expected = observed_proportion(1, 300) * sample_size
   )
 })
+
+## Error handling ----
+# The rows outside the length bins are found by
+# warn_length_rows_outside_bins(), in test-warn_length_rows_outside_bins.R.

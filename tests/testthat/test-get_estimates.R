@@ -525,6 +525,11 @@ test_that("`get_estimates()` pairs a normal composition sd with its own cell", {
       log = TRUE
     )
   )
+  #' @description Test that each composition cell's log_sd column is the log of the sd given on its own data row.
+  expect_equal(
+    object = survey_comps[["log_sd"]],
+    expected = log(standard_deviation)
+  )
 })
 
 test_that("`get_estimates()` keeps the other bins of a normal composition year with a missing bin", {
@@ -598,15 +603,21 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
     dplyr::filter(
       .data[["label"]] == "conditional_age_at_length_proportion"
     )
+  standard_deviation <- 1 + 0.1 * caal_estimates[["age"]] +
+    caal_estimates[["length"]] / 1000 + 0.01 * caal_estimates[["year"]]
   #' @description Test that each conditional age-at-length cell's likelihood uses the sd given on its own data row.
   expect_equal(
     object = caal_estimates[["likelihood"]],
     expected = stats::dnorm(
       caal_estimates[["observed"]], caal_estimates[["expected"]],
-      1 + 0.1 * caal_estimates[["age"]] + caal_estimates[["length"]] / 1000 +
-        0.01 * caal_estimates[["year"]],
+      standard_deviation,
       log = TRUE
     )
+  )
+  #' @description Test that each conditional age-at-length cell's log_sd column is the log of the sd given on its own data row.
+  expect_equal(
+    object = caal_estimates[["log_sd"]],
+    expected = log(standard_deviation)
   )
   #' @description Test that `get_estimates()` returns conditional age-at-length years as integers, although the model computes them from the data's timing.
   expect_type(object = caal_estimates[["year"]], type = "integer")
@@ -618,8 +629,17 @@ test_that("`get_estimates()` pairs a conditional age-at-length sd with its own c
     dplyr::bind_rows(dplyr::filter(
       caal_rows, timing == 2, length == 300, age == 5
     ))
-  repeated_data <- FIMSFrame(dplyr::bind_rows(data_big, repeated_rows))
-  #' @description Test that `initialize_fims()` errors for a repeated conditional age-at-length row, whose sd would otherwise pair with another cell.
+  #' @description Test that `FIMSFrame()` errors for a repeated conditional age-at-length row and names its fleet, year, age and length.
+  expect_error(
+    object = FIMSFrame(dplyr::bind_rows(data_big, repeated_rows)),
+    regexp = "more than 1 row:\\s+\"type\\s+=\\s+conditional_age_at_length,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+2,\\s+age\\s+=\\s+5,\\s+length\\s+=\\s+300\""
+  )
+  # A column FIMS does not read lets the repeated row through FIMSFrame().
+  repeated_data <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    dplyr::mutate(repeated_rows, note = seq_len(dplyr::n()))
+  ))
+  #' @description Test that `initialize_fims()` errors for a repeated conditional age-at-length row that differs only in a column FIMS does not read, as its sd would otherwise pair with another cell.
   expect_error(
     object = initialize_fims(
       setup_default_parameters(repeated_data),

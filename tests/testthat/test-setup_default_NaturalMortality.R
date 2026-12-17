@@ -11,25 +11,20 @@
 ## Setup ----
 data_4_model <- FIMSFrame(data_big)
 ages <- get_ages(data_4_model)
-n_years <- get_n_years(data_4_model)
 
 ## IO correctness ----
 test_that("setup_default_NaturalMortality() works with correct inputs", {
   age_specific <- setup_default_NaturalMortality(data_4_model)
-  #' @description Test that the default natural mortality is the AgeSpecific form, with a constant log_M of log(0.2) for each age in each year.
+  #' @description Test that the default natural mortality is the AgeSpecific form, with 1 constant log_M of log(0.2) for every age and year.
   expect_equal(
-    object = dplyr::distinct(
-      age_specific, module_name, module_type, label, value, estimation_type
-    ),
+    object = age_specific[
+      c("module_name", "module_type", "label", "age", "timing", "value", "estimation_type")
+    ],
     expected = tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", value = log(0.2), estimation_type = "constant"
+      label = "log_M", age = NA_real_, timing = NA_integer_, value = log(0.2),
+      estimation_type = "constant"
     )
-  )
-  #' @description Test that AgeSpecific natural mortality has 1 row per age in each year.
-  expect_equal(
-    object = dplyr::count(age_specific, timing, age)[["n"]],
-    expected = rep(1L, n_years * length(ages))
   )
   #' @description Test that the rows have every column of the parameter tibble, in its order.
   expect_named(

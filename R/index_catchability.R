@@ -148,14 +148,15 @@ check_catchability_rows <- function(parameters, axes = character(0)) {
   invisible(TRUE)
 }
 
-#' Stop when the index data of a fleet whose q reads its index have axis
+#' Stop when the survey data of a fleet whose q reads its index have axis
 #' levels
 #'
 #' In the schedule core, such a q is applied after the year loop
 #' (apply_index_catchability()), to the index summed over every category. So
-#' the fleet's index data cannot have axis levels. Its other data can: q is
-#' the same in every age and category of a year, so it cancels in a
-#' composition, and catch is not scaled by q.
+#' the fleet's survey data, the data types whose `source` is "survey", such
+#' as the index, cannot have axis levels. Its other data can: q is the same in
+#' every age and category of a year, so it cancels in a composition, and
+#' catch is not scaled by q.
 #'
 #' @param model_data The model data of the schedule core.
 #' @noRd
@@ -164,17 +165,18 @@ check_index_catchability_components <- function(model_data) {
     fleet <- component[["fleet"]]
     fleet_data <- model_data[["fleets"]][[fleet]]
     module_type <- fleet_data[["module_types"]][["catchability"]]
-    if (component[["data_type"]] != "index" ||
+    source <- observation_types()[[component[["data_type"]]]][["source"]]
+    if (source != "survey" ||
       component[["is_fleet_level"]] ||
       !catchability_reads_index(module_type)) {
       next
     }
     cli::cli_abort(c(
       "x" = "Fleet {.val {fleet}} has {module_type} catchability and the
-      index data set {.val {component[['name']]}} with axis levels.",
+      survey data set {.val {component[['name']]}} with axis levels.",
       "i" = "{module_type} catchability reads the fleet's expected index
-      summed over every category, so its index data cannot have axis levels.
-      Use {.val Linear} catchability for an index by level.",
+      summed over every category, so its survey data cannot have axis
+      levels. Use {.val Linear} catchability for survey data by level.",
       "i" = "Check the levels of the fleet's data with {.code
       dplyr::filter(get_data(data), fleet == \"{fleet}\")}."
     ))

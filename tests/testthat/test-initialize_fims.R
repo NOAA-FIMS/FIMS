@@ -1454,10 +1454,11 @@ test_that("`initialize_fims()` returns correct error messages", {
   )
 
   # log_M by year and age with no timing, in year-by-year order.
-  log_m_by_age <- default_parameters |>
-    dplyr::filter(label == "log_M") |>
-    dplyr::mutate(timing = NA_real_)
-  #' @description Test that `initialize_fims()` errors for time-varying rows by age with no timing, even in year-by-year order, rather than guessing their years.
+  log_m_by_age <- dplyr::filter(default_parameters, label == "log_M")[
+    rep(1, get_n_ages(data) * get_n_years(data)),
+  ] |>
+    dplyr::mutate(age = rep(get_ages(data), get_n_years(data)), timing = NA_real_)
+  #' @description Test that `initialize_fims()` errors for rows by age with no timing that repeat each age once per year, rather than guessing their years.
   expect_error(
     initialize_fims(
       parameters = default_parameters |>
@@ -1465,7 +1466,7 @@ test_that("`initialize_fims()` returns correct error messages", {
         dplyr::bind_rows(log_m_by_age),
       data = data
     ),
-    "\"NaturalMortality.log_M\"\\s+has\\s+360\\s+rows\\s+with\\s+no\\s+year"
+    "\"NaturalMortality.log_M\"\\s+has\\s+more\\s+than\\s+1\\s+row\\s+with\\s+the\\s+same\\s+`?timing`?\\s+and\\s+`?age"
   )
 
   # Age-specific selectivity copied into every year without setting timing
@@ -1628,7 +1629,8 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     add_process(
       log_M ~ 1 + (1 | age:year),
       module_name = "NaturalMortality",
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "constant"),
+      data = data_10_years
     ) |>
     dplyr::mutate(
       is_log_m = label == "log_M" & module_name == "NaturalMortality",
@@ -1980,7 +1982,7 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
         uniform_partition() |>
         initialize_fims(data = axis_frame)
     ),
-    regexp = "share\\s+type(.|\n)*differ\\s+in\\s+\"source\""
+    regexp = "share\\s+every\\s+axis\\s+level\\s+and\\s+`type`(.|\n)*differ\\s+in\\s+\"source\""
   )
   two_sex <- uniform_partition(default_parameters)
   is_fleet1_f <- two_sex[["label"]] == "log_Fmort" &

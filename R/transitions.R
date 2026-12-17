@@ -119,6 +119,11 @@ transition_starting_values <- function(module_type, ages) {
 #'   flow (AdditiveLogistic, logit_probability = log(0.1 / 0.9)).
 #' @param estimation_type The estimation type of the new rows. They are
 #'   estimated by default. Use `"constant"` to fix them at the values given.
+#' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
+#'   for the model's middle age, the starting inflection point of a Logistic
+#'   transition given no values. Without it, the ages come from the rows of
+#'   `parameters`. With Equilibrium initial numbers no row may have an age,
+#'   and `add_transition()` stops.
 #' @return The parameter tibble with the transition's rows.
 #' @keywords setup_default_parameters
 #' @export
@@ -147,7 +152,8 @@ transition_starting_values <- function(module_type, ages) {
 add_transition <- function(parameters, transition_name, axis, from = NULL,
                            to = NULL,
                            module_type = c("Logistic", "AdditiveLogistic"),
-                           ..., estimation_type = "fixed_effects") {
+                           ..., estimation_type = "fixed_effects",
+                           data = NULL) {
   module_type <- rlang::arg_match(module_type)
   estimation_type <- standard_estimation_type(estimation_type)
   values <- rlang::list2(...)
@@ -195,7 +201,19 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
   }
   labels <- transition_forms[[module_type]]
   if (length(values) == 0) {
-    ages <- sort(unique(stats::na.omit(parameters[["age"]])))
+    if (!is.null(data) && !methods::is(data, "FIMSFrame")) {
+      data <- FIMSFrame(data)
+    }
+    ages <- if (is.null(data)) all_ages(parameters) else get_ages(data)
+    if (module_type == "Logistic" && length(ages) == 0) {
+      cli::cli_abort(c(
+        "x" = "The default inflection point of the Logistic transition
+        {.val {transition_name}} is the middle age of the model, but no row
+        of the tibble has an age.",
+        "i" = "Give the FIMSFrame as {.arg data}, or give
+        {.arg inflection_point} and {.arg slope}."
+      ))
+    }
     values <- transition_starting_values(module_type, ages)
   }
   if (!setequal(names(values), labels) ||

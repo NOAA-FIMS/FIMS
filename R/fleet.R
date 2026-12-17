@@ -5,7 +5,9 @@
 # that scales that F in each category (Fmort_multiplier). The model reads
 # them in population_biology() (R/catch_at_age.R) and fleet_biology()
 # (R/step_year.R). Catchability is a module of each fleet
-# (R/index_catchability.R).
+# (R/index_catchability.R). log_Fmort gives capture F, the rate at which the
+# fleet catches fish. A fleet with retention adds less to Z when some of its
+# discards survive (R/retention.R).
 
 # The rules of the Fleet labels. The columns are described in "Module
 # declarations" in R/modules.R.

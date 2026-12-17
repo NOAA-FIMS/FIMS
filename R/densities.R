@@ -492,12 +492,6 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
 #' @param parameter_names The flat parameter names.
 #' @noRd
 data_density_specs <- function(likelihoods, parameter_names) {
-  # The labels of the data components of nll_components.
-  data_type_labels <- c(
-    catch = "catch", index = "index", age_comp = "agecomp",
-    length_comp = "lengthcomp",
-    conditional_age_at_length = "conditional_age_at_length"
-  )
   lapply(unname(likelihoods), function(likelihood) {
     hyperparameters <- likelihood[["parameters"]]
     for (name in names(hyperparameters)) {
@@ -518,7 +512,8 @@ data_density_specs <- function(likelihoods, parameter_names) {
         likelihood[["nll_label"]]
       } else {
         paste(
-          likelihood[["fleet"]], data_type_labels[[likelihood[["data_type"]]]],
+          likelihood[["fleet"]],
+          observation_types()[[likelihood[["data_type"]]]][["label"]],
           sep = "_"
         )
       },
@@ -537,8 +532,9 @@ data_density_specs <- function(likelihoods, parameter_names) {
 #'
 #' Parameters by flat name ("Catchability.survey1.log_q"), the population
 #' quantities and fleet predictions the model type declares (model_quantities
-#' in R/model.R), and the data sets by name ("fleet1_catch"). A fleet
-#' prediction is named "<fleet>.<prediction>" ("survey1.log_index_expected").
+#' in R/model.R) with the data types' own (`quantities` in their entries),
+#' and the data sets by name ("fleet1_catch"). A fleet prediction is named
+#' "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
 #' @param parameter_names The flat parameter names.
 #' @param model_type The model type, e.g., "CatchAtAge".
@@ -556,6 +552,11 @@ data_density_specs <- function(likelihoods, parameter_names) {
 density_name_table <- function(parameter_names, model_type, fleets,
                                data_sets, components = NULL) {
   quantities <- model_quantities[[model_type]]
+  # A data type with its own expected values adds them to its fleet's
+  # predictions (data_type_predictions()).
+  quantities[["fleet"]] <- c(
+    quantities[["fleet"]], names(data_type_quantities())
+  )
   fleet_quantities <- expand.grid(
     quantity = quantities[["fleet"]], fleet = fleets,
     stringsAsFactors = FALSE

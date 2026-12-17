@@ -214,13 +214,15 @@ test_that("add_transition() fills the flows of a matrix form and starts from def
     )
   )
   sex_change <- uniform_partition(default_parameters) |>
-    add_transition("SexChange", "sex", "female", "male", "Logistic") |>
+    add_transition("SexChange", "sex", "female", "male", "Logistic",
+      data = data_4_model
+    ) |>
     dplyr::filter(module_name == "Transition")
-  #' @description Test that a Logistic flow starts with half the fish changing at the middle age of the model, with a slope of 1.
+  #' @description Test that a Logistic flow starts with half the fish changing at 6.5, the middle of the ages 1 to 12 in `data`, with a slope of 1.
   expect_equal(
     object = sex_change[c("label", "value")],
     expected = tibble::tibble(
-      label = c("inflection_point", "slope"), value = c(stats::median(ages), 1)
+      label = c("inflection_point", "slope"), value = c(6.5, 1)
     )
   )
   #' @description Test that logit_probability ~ from gives the flows out of each level 1 shared estimate.
@@ -467,10 +469,16 @@ test_that("add_transition() returns correct error messages", {
     object = add_transition(two_sex, "SexChange", "sex", module_type = "Logistic"),
     regexp = "has no"
   )
+  #' @description Test that add_transition() refuses a Logistic transition with no values when neither `data` nor the tibble gives the model ages.
+  expect_error(
+    object = add_transition(two_sex, "SexChange", "sex", "female", "male", "Logistic"),
+    regexp = "no\\s+row\\s+of\\s+the\\s+tibble\\s+has\\s+an\\s+age"
+  )
   #' @description Test that add_transition() refuses a second transition with the same name.
   expect_error(
     object = add_transition(
-      protogynous, "SexChange", "sex", "male", "female", "Logistic"
+      protogynous, "SexChange", "sex", "male", "female", "Logistic",
+      inflection_point = 6, slope = 1
     ),
     regexp = "already has a transition named"
   )

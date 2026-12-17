@@ -37,15 +37,35 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
   without_multiplier <- function(parameters) {
     dplyr::filter(parameters, label != "Fmort_multiplier")
   }
+  # C++ FIMS reads log_M by age and year, so its reference has log(0.2) in
+  # every row. Here they become 1 row with no age or year, at the position
+  # of the first.
+  with_one_log_M <- function(parameters) {
+    is_log_M <- parameters[["label"]] %in% "log_M"
+    first <- which(is_log_M)[1]
+    parameters[first, c("age", "timing")] <- NA
+    parameters[!is_log_M | seq_along(is_log_M) == first, ]
+  }
+  for (configuration in c("default", "von_bertalanffy")) {
+    cpp_log_M <- dplyr::filter(
+      cpp_reference[[configuration]][["parameters"]], label == "log_M"
+    )
+    #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, the value of the 1 default log_M row.
+    expect_equal(
+      object = dplyr::distinct(cpp_log_M, value, estimation_type),
+      expected = tibble::tibble(value = log(0.2), estimation_type = "constant"),
+      label = configuration
+    )
+  }
   # C++ FIMS has Free initial numbers.
-  #' @description Test that the default parameters for data_big, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1.
+  #' @description Test that the default parameters for data_big, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row.
   expect_equal(
     object = without_multiplier(
       setup_default_parameters(data = data_4_model, initial_numbers = "Free")
     ),
-    expected = cpp_reference[["default"]][["parameters"]]
+    expected = with_one_log_M(cpp_reference[["default"]][["parameters"]])
   )
-  #' @description Test that the default parameters without weight-at-age data, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1.
+  #' @description Test that the default parameters without weight-at-age data, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row.
   expect_equal(
     object = without_multiplier(
       setup_default_parameters(
@@ -53,7 +73,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
         initial_numbers = "Free"
       )
     ),
-    expected = cpp_reference[["von_bertalanffy"]][["parameters"]]
+    expected = with_one_log_M(cpp_reference[["von_bertalanffy"]][["parameters"]])
   )
 })
 

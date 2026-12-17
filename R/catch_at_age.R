@@ -54,10 +54,19 @@ catch_at_age <- function(module_parameters, model_data) {
   catchability <- catch_at_age_catchability(
     module_parameters, model_data, biology, population
   )
+  fleets <- fleet_predictions(catchability, model_data, biology, population)
+  # A data type with its own expected values adds them to its fleet's
+  # predictions.
+  for (data_set in model_data[["likelihoods"]]) {
+    fleet <- data_set[["fleet"]]
+    fleets[[fleet]] <- data_type_predictions(
+      fleets[[fleet]], data_set, model_data, population, biology
+    )
+  }
   list(
     biology = biology,
     population = population,
-    fleets = fleet_predictions(catchability, model_data, biology, population)
+    fleets = fleets
   )
 }
 
@@ -104,24 +113,38 @@ population_biology <- function(module_parameters, model_data, population_data) {
     population_data[["natural_mortality_inputs"]]
   )
 
-  # F at age = annual fishing mortality * selectivity at age, by fleet. Every
-  # fleet adds to Z. A survey has log_Fmort fixed at -200, so its F is about 0.
+  # Capture F at age = annual fishing mortality * selectivity at age, by
+  # fleet. Every fleet adds its removal F to Z, which is capture F unless
+  # some of its discards survive (R/retention.R). A survey has log_Fmort
+  # fixed at -200, so its F is about 0.
   selectivity <- list()
   fishing_mortality_at_age <- list()
+  retention <- list()
+  removal_mortality <- list()
   for (fleet in names(model_data[["fleets"]])) {
+    module_types_fleet <- model_data[["fleets"]][[fleet]][["module_types"]]
     selectivity[[fleet]] <- evaluate_by_year(
-      selectivity_forms,
-      model_data[["fleets"]][[fleet]][["module_types"]][["selectivity"]], ages,
+      selectivity_forms, module_types_fleet[["selectivity"]], ages,
       module_parameters[["Selectivity"]][[fleet]], n_years
     )
     annual_f <- per_year(
       exp(module_parameters[["Fleet"]][[fleet]][["log_Fmort"]]), n_years
     )
     fishing_mortality_at_age[[fleet]] <- annual_f * selectivity[[fleet]]
+    removal_mortality[[fleet]] <- fishing_mortality_at_age[[fleet]]
+    if (length(module_types_fleet[["retention"]]) > 0) {
+      retention[[fleet]] <- fleet_retention(
+        module_types_fleet[["retention"]],
+        module_parameters[["Retention"]][[fleet]], ages, n_years
+      )
+      removal_mortality[[fleet]] <- removal_mortality_at_age(
+        fishing_mortality_at_age[[fleet]], retention[[fleet]]
+      )
+    }
   }
-  mortality_F <- Reduce(`+`, fishing_mortality_at_age)
+  mortality_F <- Reduce(`+`, removal_mortality)
 
-  list(
+  biology <- list(
     mortality_M = mortality_M,
     proportion_female = module_parameters[["Population"]][["proportion_female"]],
     proportion_mature_at_age = proportion_mature_at_age,
@@ -131,8 +154,15 @@ population_biology <- function(module_parameters, model_data, population_data) {
     fishing_mortality_at_age = fishing_mortality_at_age,
     mortality_F = mortality_F,
     mortality_Z = mortality_M + mortality_F,
-    sum_selectivity = Reduce(`+`, selectivity)
+    sum_selectivity = Reduce(`+`, selectivity),
+    retention = retention
   )
+  # mortality_F is removal F. With retention, capture F is reported beside
+  # it.
+  if (length(retention) > 0) {
+    biology[["mortality_F_capture"]] <- Reduce(`+`, fishing_mortality_at_age)
+  }
+  biology
 }
 
 # Population dynamics --------------------------------------------------------
@@ -360,7 +390,9 @@ fleet_predictions <- function(catchability, model_data, biology, population) {
 #' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
 #' @param catchability The fleet's q, 1 value per model year.
 #' @param numbers_at_age Numbers at age in the model years.
-#' @return A list of catch and index quantities, by year or by year and age.
+#' @return A list of catch and index quantities, by year or by year and age,
+#'   and, for a fleet with retention, its retained and discarded catch
+#'   (retention_quantities()).
 #' @noRd
 catch_and_index_predictions <- function(fleet, fleet_data, catchability,
                                         biology, numbers_at_age, n_years) {
@@ -401,6 +433,12 @@ catch_and_index_predictions <- function(fleet, fleet_data, catchability,
     }
   quantities[["log_catch_expected"]] <- log(quantities[["catch_expected"]])
   quantities[["log_index_expected"]] <- log(quantities[["index_expected"]])
+  if (utils::hasName(biology[["retention"]], fleet)) {
+    quantities <- c(quantities, retention_quantities(
+      list(catch_numbers_at_age), list(biology[["retention"]][[fleet]]),
+      function(numbers) numbers[[1]] * fleet_weight
+    ))
+  }
   quantities
 }
 

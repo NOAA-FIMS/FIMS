@@ -92,14 +92,14 @@ test_that("observation_components() works with correct inputs", {
 
 ## Edge handling ----
 test_that("observation_components() returns correct outputs for edge cases", {
-  # A new data type with the layout of an index, given only by an entry in
-  # observation_types.
-  testthat::local_mocked_bindings(
-    observation_types = c(FIMS:::observation_types, list(survey_biomass = list(
-      source = "survey", expected = "catch_and_index", likelihood = "dlnorm",
-      reads_as = "index", label = "biomass"
-    )))
-  )
+  # A new data type with the layout of an index, given only by its entry
+  # (helper-data-types.R). With no expected-value function of its own, it is
+  # compared with the index's expected values.
+  index_like <- survey_biomass_data_type
+  index_like[c("expected", "quantities")] <- NULL
+  testthat::local_mocked_bindings(observation_types = function() {
+    c(fims_observation_types, list(survey_biomass = index_like))
+  })
   renamed <- data_big |>
     dplyr::mutate(type = dplyr::if_else(
       fleet == "survey1" & type == "index", "survey_biomass", type
@@ -115,7 +115,7 @@ test_that("observation_components() returns correct outputs for edge cases", {
   index_obj <- get_obj(fit_fims(index_input, optimize = FALSE))
   point <- index_obj[["par"]] +
     withr::with_seed(1, stats::runif(length(index_obj[["par"]]), -0.1, 0.1))
-  #' @description Test that a new data type added to observation_types alone gets its own likelihood.
+  #' @description Test that a new data type added by its entry alone gets its own likelihood.
   expect_true(
     "survey1_biomass" %in% FIMS:::label_nll_components(toy_input[["model_data"]])
   )

@@ -9,7 +9,8 @@
 
 # add_process ----
 ## Setup ----
-# `small_parameters` is in helper-small-parameters.R.
+# `small_parameters` is in helper-small-parameters.R and `data_10_years`, with
+# ages 1 to 12, in helper-data-10-years.R.
 # A per-age target with no years.
 parameters_with_init_naa <- small_parameters |>
   dplyr::bind_rows(tibble::tibble(
@@ -268,6 +269,123 @@ test_that("`add_process()` writes the rows of a process by age", {
   )
 })
 
+test_that("`add_process()` expands the default 1 row of log_M by year, by age, or both", {
+  # 1 log_M for every age and year, as setup_default_NaturalMortality()
+  # writes it. log_init_naa sets the ages 1 to 4.
+  scalar_m <- parameters_with_init_naa |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      label = "log_M", value = log(0.2), estimation_type = "constant"
+    ))
+  m_rows <- function(formula) {
+    add_process(scalar_m, formula, module_name = "NaturalMortality") |>
+      dplyr::filter(module_name == "NaturalMortality", label == "log_M")
+  }
+  by_year <- m_rows(log_M ~ 1 + (1 | year))
+  #' @description Test that `add_process()` with `(1 | year)` on the default 1 row of log_M writes 1 row per year with no age, so each year has 1 M for every age.
+  expect_equal(
+    object = by_year[c("timing", "age")],
+    expected = tibble::tibble(timing = 1:6, age = NA_real_)
+  )
+  by_age <- m_rows(log_M ~ 1 + (1 | age))
+  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of log_M writes 1 row per model age with no year.
+  expect_equal(
+    object = by_age[c("timing", "age")],
+    expected = tibble::tibble(timing = NA_integer_, age = 1:4)
+  )
+  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of log_M reads the model ages from `data` when given, not from the rows of the tibble.
+  expect_equal(
+    object = add_process(scalar_m, log_M ~ 1 + (1 | age),
+      module_name = "NaturalMortality", data = data_10_years
+    ) |>
+      dplyr::filter(module_name == "NaturalMortality", label == "log_M") |>
+      dplyr::pull(age),
+    expected = 1:12
+  )
+  by_age_and_year <- m_rows(log_M ~ 1 + (1 | age:year))
+  #' @description Test that `add_process()` with `(1 | age:year)` on the default 1 row of log_M writes 1 row per age in each year, in year then age order.
+  expect_equal(
+    object = by_age_and_year[c("timing", "age")],
+    expected = tibble::tibble(timing = rep(1:6, each = 4), age = rep(1:4, 6))
+  )
+  #' @description Test that the rows by age and year from the default 1 row of log_M start from its value.
+  expect_equal(
+    object = unique(by_age_and_year[["value"]]),
+    expected = log(0.2)
+  )
+  age_blocks <- m_rows(log_M ~ cut(age, c(-Inf, 2, Inf)))
+  #' @description Test that `add_process()` with age blocks on the default 1 row of log_M writes 1 row per age, sharing 1 estimate within each block.
+  expect_equal(
+    object = age_blocks[c("timing", "age", "map_group")],
+    expected = tibble::tibble(
+      timing = NA_integer_, age = 1:4, map_group = c(1L, 1L, 2L, 2L)
+    )
+  )
+})
+
+test_that("`add_process()` shares 1 deviation per year across the ages of log_M by age and year", {
+  # M at age given by age and year: 0.5, 0.3, 0.2 and 0.2 in every year.
+  m_at_age <- log(c(0.5, 0.3, 0.2, 0.2))
+  by_age_and_year <- parameters_with_init_naa |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      label = "log_M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
+      value = m_at_age[rep(1:4, 6)], estimation_type = "constant"
+    ))
+  scaled <- add_process(by_age_and_year, log_M ~ factor(age) + (1 | year),
+    module_name = "NaturalMortality"
+  ) |>
+    dplyr::filter(module_name == "NaturalMortality")
+  #' @description Test that `add_process()` with `factor(age) + (1 | year)` on log_M by age and year writes 1 deviation per year with no age, so it covers every age.
+  expect_equal(
+    object = dplyr::filter(scaled, label == "deviation")[c("timing", "age")],
+    expected = tibble::tibble(timing = 1:6, age = NA_real_)
+  )
+  #' @description Test that `add_process()` writes 1 expected_mean per age, shared across years and starting from the M at age given.
+  expect_equal(
+    object = dplyr::filter(scaled, label == "expected_mean") |>
+      dplyr::distinct(age, value, map_group),
+    expected = tibble::tibble(age = 1:4, value = m_at_age, map_group = 1:4)
+  )
+  log_m_rows <- dplyr::filter(scaled, label == "log_M")
+  #' @description Test that `add_process()` makes each log_M row derived, its mean plus the deviation of its year, with NA as its value.
+  expect_true(all(log_m_rows[["estimation_type"]] == "derived" &
+    is.na(log_m_rows[["value"]])))
+  one_mean <- add_process(by_age_and_year, log_M ~ 1 + (1 | year),
+    module_name = "NaturalMortality"
+  ) |>
+    dplyr::filter(module_name == "NaturalMortality", label == "expected_mean")
+  #' @description Test that `add_process()` with `1 + (1 | year)` on log_M by age and year gives 1 expected_mean for every age, starting from the mean of the values given.
+  expect_equal(
+    object = dplyr::distinct(one_mean, value, map_group),
+    expected = tibble::tibble(value = mean(m_at_age), map_group = 1L)
+  )
+  by_age <- parameters_with_init_naa |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      label = "log_M", age = 1:4, value = m_at_age,
+      estimation_type = "constant"
+    ))
+  for (formula in c(log_M ~ factor(age) + (1 | year), log_M ~ 1 + (1 | year))) {
+    #' @description Test that `add_process()` writes the same rows from log_M by age with no year as from the same M at age in every year.
+    expect_equal(
+      object = add_process(by_age, formula, module_name = "NaturalMortality"),
+      expected = add_process(
+        by_age_and_year, formula,
+        module_name = "NaturalMortality"
+      )
+    )
+  }
+  withr::local_options(rlib_message_verbosity = "default")
+  #' @description Test that `add_process()` says that `1 + (1 | year)` on log_M that varies by age shares 1 value across ages.
+  expect_message(
+    object = add_process(by_age, log_M ~ 1 + (1 | year),
+      module_name = "NaturalMortality"
+    ),
+    regexp = "more\\s+than\\s+1\\s+value(.|\n)*shares\\s+1\\s+value\\s+across\\s+ages"
+  )
+})
+
 ## Edge handling ----
 test_that("`add_process()` returns correct outputs for edge cases", {
   log_init_naa_rows <- parameters_with_init_naa |>
@@ -422,24 +540,47 @@ test_that("`add_process()` returns correct error messages", {
     ),
     regexp = "unbounded"
   )
-  # (1 | year) on a target that varies by age would share 1 random effect
-  # across ages, so each would be scored once per age.
-  with_log_m <- small_parameters |>
+  # log_M by age and year, all estimated but the first age of year 1.
+  with_constant_m <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
       label = "log_M",
-      age = 1:3,
+      age = rep(1:3, 6),
+      timing = rep(1:6, each = 3),
       value = log(0.2),
-      estimation_type = "constant"
+      estimation_type = c("constant", rep("fixed_effects", 17))
     ))
-  #' @description Test that `add_process()` errors for `(1 | year)` on a target that varies by age, and points to `(1 | age:year)`.
+  #' @description Test that `add_process()` errors for a deviation by year shared across the ages of log_M when some of its values are constant, as a derived value cannot keep a constant value.
   expect_error(
     object = add_process(
-      with_log_m,
-      log_M ~ 1 + (1 | year),
+      with_constant_m,
+      log_M ~ factor(age) + (1 | year),
       module_name = "NaturalMortality"
     ),
-    regexp = "age:year"
+    regexp = "shared\\s+across\\s+rows\\s+by\\s+age"
+  )
+  #' @description Test that `add_process()` errors for a random walk by year shared across the ages of log_M, which is not implemented.
+  expect_error(
+    object = add_process(
+      dplyr::mutate(with_constant_m, estimation_type = dplyr::if_else(
+        label == "log_M", "fixed_effects", estimation_type
+      )),
+      log_M ~ rw(1 | year),
+      module_name = "NaturalMortality"
+    ),
+    regexp = "shared\\s+across\\s+its\\s+ages"
+  )
+  no_ages <- small_parameters |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      label = "log_M", value = log(0.2), estimation_type = "constant"
+    ))
+  #' @description Test that `add_process()` errors for a formula in age on the 1 row of log_M when no row of the tibble gives the model's ages.
+  expect_error(
+    object = add_process(no_ages, log_M ~ 1 + (1 | age),
+      module_name = "NaturalMortality"
+    ),
+    regexp = "uses\\s+age,\\s+but\\s+no\\s+row\\s+of\\s+the\\s+tibble\\s+has\\s+an\\s+age"
   )
   # Some years are constant (no catch) and some are estimated.
   mixed <- small_parameters |>
@@ -653,7 +794,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
 })
 
 test_that("`add_process()` returns correct error messages for a process by age", {
-  # log_M by age in each year, as setup_default_parameters() writes it.
+  # log_M given by age in each year.
   log_m_by_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
@@ -745,8 +886,8 @@ test_that("`add_process()` returns correct error messages for a process by age",
     error = conditionMessage
   )
   expect_no_match(error_text, "age:year", fixed = TRUE)
-  # log_M for 1 year has 1 row per age, but the model always reads log_M by
-  # year and age.
+  # log_M for 1 year has 1 row per age. log_M can vary by year, or be given
+  # by age with no year.
   log_m_one_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
@@ -756,7 +897,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
       value = log(0.2),
       estimation_type = "fixed_effects"
     ))
-  #' @description Test that `add_process()` points to `(1 | age:year)` and does not suggest setting `timing` to NA for `log_M`, which the model reads by year and age.
+  #' @description Test that `add_process()` points to `(1 | age:year)` and suggests setting `timing` to NA for `log_M` with 1 row per age in 1 year, as log_M can be given by age with no year.
   error_text <- tryCatch(
     add_process(
       log_m_one_year, log_M ~ rw(1 | age),
@@ -765,7 +906,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
     error = conditionMessage
   )
   expect_match(error_text, "age:year", fixed = TRUE)
-  expect_no_match(error_text, "set\\s+its")
+  expect_match(error_text, "set\\s+its")
   #' @description Test that `add_process()` errors for a process by age on a target that does not vary by age.
   expect_error(
     object = add_process(

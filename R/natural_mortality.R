@@ -7,13 +7,17 @@
 
 #' Age-specific natural mortality
 #'
-#' 1 value of log M for each age in each year, as given.
+#' 1 value of log M for each age in the year, or 1 value for all ages.
 #'
 #' @param age Ages in years.
-#' @param log_M Natural mortality at age on the log scale.
+#' @param log_M Natural mortality on the log scale: 1 value per age, or 1
+#'   value for all ages.
 #' @return M at age.
 #' @noRd
 age_specific_natural_mortality <- function(age, log_M) {
+  if (length(log_M) == 1) {
+    log_M <- log_M[rep(1, length(age))]
+  }
   exp(log_M)
 }
 
@@ -44,16 +48,13 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
 # and its default parameter rows. Every row is constant, as M is in most
 # assessments.
 natural_mortality_forms <- list(
-  # M of 0.2 at every age in every year.
+  # 1 M of 0.2 for every age and year. It varies by age or year only when
+  # the user gives rows by age or year, or adds a process (add_process()).
   AgeSpecific = fims_form(
     evaluate = age_specific_natural_mortality,
     parameters = function(data) {
-      ages <- get_ages(data)
-      years <- get_start_year(data):get_end_year(data)
       tibble::tibble(
         label = "log_M",
-        age = rep(ages, length(years)),
-        timing = rep(years, each = length(ages)),
         value = log(0.2),
         estimation_type = "constant"
       )
@@ -76,7 +77,9 @@ natural_mortality_forms <- list(
 
 # The rules of the NaturalMortality labels. The columns are described in
 # "Module declarations" in R/modules.R.
-# - log_M: 1 value per age in each year, a years-by-ages matrix in both cores.
+# - log_M: 1 row for all ages, or 1 row per age, in all years or in each
+#   year. Each form returns M at every age, so both cores read a
+#   years-by-ages matrix of M (natural_mortality_at_age()).
 # - reference_age: 1 value for all years, read when the model is built
 #   (natural_mortality_inputs()), so it is not an RTMB parameter. is_input is
 #   FALSE because the schedule does not read it.
@@ -87,7 +90,7 @@ natural_mortality_declaration <- list(
   by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_M", "each", "each", FALSE, FALSE, FALSE,
+    "log_M", "each_or_all", NA, FALSE, FALSE, FALSE,
     "reference_age", NA, "no", FALSE, FALSE, FALSE
   )
 )

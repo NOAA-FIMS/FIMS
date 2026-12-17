@@ -70,10 +70,12 @@ initialize_fims <- function(parameters, data, core = model_core(), scientific_co
   # leaves the parameters that modules read.
   build <- NULL
   axes <- character(0)
+  categories <- tibble::tibble(.rows = 1)
   if (model_core() == "schedule") {
     build <- schedule_build(parameters, data)
     parameters <- build[["parameters"]]
     axes <- build[["axes"]]
+    categories <- build[["categories"]]
   } else {
     check_catch_at_age_inputs(parameters, data)
     check_missing_catch(parameters, data)
@@ -85,6 +87,7 @@ initialize_fims <- function(parameters, data, core = model_core(), scientific_co
   }
   check_initialize_inputs(parameters, data)
   check_catchability_rows(parameters, axes)
+  check_retention_rows(parameters, categories)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
@@ -334,10 +337,11 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   list(map = map, parameter_table = parameter_table)
 }
 
-#' Check the number of Catchability and log_Fmort values of each fleet
+#' Check the number of Catchability, logit_asymptote and log_Fmort values of
+#' each fleet
 #'
-#' Each Catchability parameter, such as log_q, has 1 value or 1 per year.
-#' log_Fmort has 1 per year.
+#' Each Catchability parameter, such as log_q, and the Retention
+#' logit_asymptote have 1 value or 1 per year. log_Fmort has 1 per year.
 #'
 #' @inheritParams initialize_fims
 #' @param n_years Number of model years.
@@ -377,6 +381,26 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
           module_name, fleet, label)}."
         ))
       }
+    }
+    # logit_asymptote scales every age of its year (fleet_retention()), so it
+    # has 1 value or 1 per year, with no age. Rows by age would be read as
+    # years, and with as many ages as years the count alone would not show
+    # it.
+    is_asymptote <- parameters[["fleet"]] %in% fleet & is_value &
+      parameters[["module_name"]] %in% "Retention" &
+      parameters[["label"]] %in% "logit_asymptote"
+    n_asymptote <- count("logit_asymptote", "Retention")
+    has_age <- any(!is.na(parameters[["age"]][is_asymptote]))
+    if (has_age || !all(n_asymptote %in% c(0, 1, n_years))) {
+      by_age <- if (has_age) " by age" else ""
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has a logit_asymptote size mismatch:
+        {.val {n_asymptote}} Retention logit_asymptote value{?s}{by_age}.",
+        "i" = "logit_asymptote scales every age of its year, so it needs 1
+        value, or 1 value per year ({.val {n_years}}), with no age.",
+        "i" = "Count the rows with {.code dplyr::count(parameters,
+        module_name, fleet, label, age)}."
+      ))
     }
     n_log_fmort <- count("log_Fmort")
     # Every fleet reads its log_Fmort rows, in both cores. With axes,
@@ -440,12 +464,13 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 #' row by a column, setup_default_parameters() writes only the log_Fmort row
 #' by the column. An index of spawning biomass, which has 1 more value than
 #' the model years, would be read against the wrong years. With axes, a year
-#' can have a total and rows by level.
+#' can have a total and rows by level. Every other data type with 1 value per
+#' year (`layout` "year" in its entry) is checked the same way.
 #'
 #' @param data A FIMSFrame.
 #' @noRd
 check_catch_and_index_rows_by_year <- function(data) {
-  for (data_type in c("catch", "index")) {
+  for (data_type in data_types_with("layout", "year")) {
     type_rows <- dplyr::filter(get_data(data), .data[["type"]] == data_type)
     repeated <- type_rows |>
       dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
@@ -495,16 +520,17 @@ parameter_row_names <- function(rows) {
   )
 }
 
-#' The problem with the ages of the rows 1 category reads of 1 parameter
+#' The problem with the ages or years of 1 parameter's rows in 1 category
 #'
 #' Every category has the model's ages. The model reads values by age in
 #' order of age, so a value by age needs 1 row for each of the model's ages
 #' in each year. Rows at other ages would be read against the wrong ages, or
-#' recycled with no error. Both cores read log_M as a years-by-ages matrix,
-#' so each of its rows also needs a year. A row with no age gives 1 value for
-#' every age, which only proportion_female can have, and not mixed with rows
-#' by age. 2 rows at the same age and year are left to check_unique_rows()
-#' with no axes, and to category_rows() with axes.
+#' recycled with no error. A row with no age gives 1 value for every age,
+#' which only labels with the by_age rule "each_or_all" can have, such as
+#' log_M and proportion_female. The model reads all of 1 category's values
+#' with no age or all by age, and all with no year or all by year. 2 rows at
+#' the same age and year are left to check_unique_rows() with no axes, and to
+#' category_rows() with axes.
 #'
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
@@ -527,8 +553,7 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   } else {
     cli::format_inline(" for the category {.val {category}}")
   }
-  needs_year <- label_rule(label, "by_year") %in% "each"
-  in_each_year <- if (needs_year || any(!is.na(rows[["timing"]]))) {
+  in_each_year <- if (any(!is.na(rows[["timing"]]))) {
     " in each year"
   } else {
     ""
@@ -554,14 +579,17 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     "Find the rows with {.code dplyr::filter(parameters,
     label == \"{label}\"{fleet})}."
   )
-  if (needs_year && anyNA(rows[["timing"]])) {
-    n_rows <- sum(is.na(rows[["timing"]]))
+  # With axes, a category can read rows with no year from rows that cover
+  # every category and rows by year from its own rows.
+  if (anyNA(rows[["timing"]]) && !all(is.na(rows[["timing"]]))) {
     return(c(
       "x" = cli::format_inline(
-        "{.val {name}} has {n_rows} row{?s} with no year in
-        {.var timing}{of_category}."
+        "{.val {name}} has rows with no year and rows by year{of_category}."
       ),
-      "i" = needs,
+      "i" = cli::format_inline(
+        "Give {.val {label}} rows with no year in {.var timing}, or rows for
+        each year{of_category}."
+      ),
       "i" = find_rows
     ))
   }
@@ -616,6 +644,16 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     if (!is.null(problem)) {
       return(c("x" = problem, "i" = needs, "i" = find_rows))
     }
+  }
+  if (anyNA(rows[["age"]]) && !all(is.na(rows[["age"]]))) {
+    return(c(
+      "x" = cli::format_inline(
+        "{.val {name}} has rows with no age in some years and rows by age in
+        others{of_category}."
+      ),
+      "i" = needs,
+      "i" = find_rows
+    ))
   }
   NULL
 }
@@ -900,8 +938,8 @@ check_prior_rows <- function(parameters) {
 #' @inheritParams initialize_fims
 #' @noRd
 check_initialize_inputs <- function(parameters, data) {
-  # A catch of 0 is left out of the likelihood (initialize_catch()), so an
-  # estimated F in that year has nothing in the data to inform it. With
+  # A catch of 0 is left out of the likelihood (read_catch()),
+  # so an estimated F in that year has nothing in the data to inform it. With
   # catch by level, the F of each level matches its own catch.
   zero_catch <- get_data(data) |>
     dplyr::filter(.data[["type"]] == "catch", .data[["observed"]] == 0)

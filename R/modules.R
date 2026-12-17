@@ -168,9 +168,8 @@ can_vary_by_year <- function(label, module_name) {
 #   - by_age: "each" when the model reads 1 value per age, so each age needs
 #     a row. "each_or_all" when it takes 1 row per age or 1 row with no age
 #     for every age. NA otherwise.
-#   - by_year: "each" when every row needs a year, because the model reads a
-#     years-by-ages matrix. "no" when the model reads 1 value for all years.
-#     NA when the label may vary by year.
+#   - by_year: "no" when the model reads 1 value for all years. NA when the
+#     label may vary by year.
 #   - per_category: TRUE when each row must cover exactly 1 category in a
 #     model with axes. A shared row would give every category the whole
 #     value, such as all the initial numbers.
@@ -189,6 +188,7 @@ module_declarations <- function() {
     Fleet = fleet_declaration,
     Selectivity = selectivity_declaration,
     Catchability = catchability_declaration,
+    Retention = retention_declaration,
     NaturalMortality = natural_mortality_declaration,
     InitialNumbers = initial_numbers_declaration,
     Maturity = maturity_declaration,
@@ -276,7 +276,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
   )
   allowed <- list(
     by_age = c("each", "each_or_all", NA),
-    by_year = c("each", "no", NA),
+    by_year = c("no", NA),
     per_category = c(TRUE, FALSE),
     schedule_only = c(TRUE, FALSE),
     is_input = c(TRUE, FALSE)

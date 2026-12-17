@@ -27,8 +27,9 @@ partition_reserved_names <- c(
   "joint", "from", "to", "fraction", "transition_name"
 )
 
-# The data columns FIMS reads. Any other data column that is not an axis is
-# ignored, with a warning.
+# The data columns FIMS reads. A data type can also read columns of its own,
+# its `keys` (R/observations.R), such as a birth year. Any other data column
+# that is not an axis is ignored, with a warning.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
   "uncertainty", "fraction"
@@ -152,13 +153,15 @@ check_partition_axes <- function(axes) {
 #' @noRd
 check_category_table <- function(categories) {
   axes <- names(categories)
-  reserved <- intersect(axes, partition_reserved_names)
+  reserved <- intersect(axes, c(partition_reserved_names, data_type_keys()))
   if (length(reserved) > 0) {
     cli::cli_abort(c(
       "x" = "{.val {reserved}} cannot be {?an axis/axes}.",
-      "i" = "FIMS uses or reserves these names for its own columns.",
+      "i" = "FIMS uses or reserves these names for its own columns or for
+      data type keys.",
       "i" = "The reserved names are listed in
-      {.code FIMS:::partition_reserved_names}."
+      {.code FIMS:::partition_reserved_names}, and the keys in
+      {.code FIMS:::data_type_keys()}."
     ))
   }
   is_text <- vapply(categories, is.character, logical(1))
@@ -615,15 +618,16 @@ check_recruitment_shares <- function(parameters) {
 #' @noRd
 check_data_axes <- function(data_rows, categories) {
   axes <- names(categories)
-  ignored <- setdiff(names(data_rows), c(data_columns, axes))
+  read_columns <- c(data_columns, data_type_keys())
+  ignored <- setdiff(names(data_rows), c(read_columns, axes))
   if (length(ignored) > 0) {
     cli::cli_warn(c(
       "!" = "The data columns {.val {ignored}} are ignored.",
       "i" = if (length(axes) > 0) {
-        "FIMS reads {.val {data_columns}} and the axes of the partition
+        "FIMS reads {.val {read_columns}} and the axes of the partition
         ({.val {axes}}). A column for an axis needs the axis's name."
       } else {
-        "FIMS reads {.val {data_columns}}. A column becomes an axis through
+        "FIMS reads {.val {read_columns}}. A column becomes an axis through
         {.fn add_partition}."
       }
     ))
@@ -650,14 +654,13 @@ check_data_axes <- function(data_rows, categories) {
   }
   observation_rows <- dplyr::filter(
     data_rows,
-    .data[["type"]] %in% c(
-      "catch", "index", "age_comp", "length_comp", "conditional_age_at_length"
-    )
+    .data[["type"]] %in% names(observation_types())
   )
+  # Rows that differ in a data type's key, such as a birth year, are
+  # different observations.
+  shared <- c("type", "fleet", "timing", "age", "length", data_type_keys())
   repeated <- observation_rows |>
-    dplyr::count(dplyr::across(dplyr::any_of(c(
-      "type", "fleet", "timing", "age", "length", axes
-    )))) |>
+    dplyr::count(dplyr::across(dplyr::any_of(c(shared, axes)))) |>
     dplyr::filter(.data[["n"]] > 1)
   if (nrow(repeated) > 0) {
     # The ignored columns whose values differ among the first repeated rows.
@@ -669,10 +672,10 @@ check_data_axes <- function(data_rows, categories) {
       dplyr::n_distinct(first_rows[[column]]) > 1
     }, ignored)
     problems <- c(problems, cli::format_inline(
-      "{.val {nrow(repeated)}} catch, index or composition row{?s} share
-      type, fleet, timing, age, length and every axis level with another
-      row, such as {.val {repeated[['fleet']][1]}} {.val
-      {repeated[['type']][1]}} in {.val {repeated[['timing']][1]}}.",
+      "{.val {nrow(repeated)}} observation row{?s} share every axis level
+      and {.var {shared}} with another row, such as
+      {.val {repeated[['fleet']][1]}} {.val {repeated[['type']][1]}} in
+      {.val {repeated[['timing']][1]}}.",
       if (length(splitting) > 0) {
         " They differ in {.val {splitting}}, which FIMS does not read. Remove
         the column from the data if it is not an axis, or add it as one with

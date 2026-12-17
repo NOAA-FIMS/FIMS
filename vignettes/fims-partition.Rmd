@@ -227,7 +227,7 @@ The core applies the value of year y as fish enter year y, as recruitment uses t
 
 ## Overlapping rows
 
-`NA` on an axis means every level, so 2 rows can cover 1 category. The more specific row wins (discussion #2045). Here every category reads the default `log_M` rows, except males in the east, who read their own.
+`NA` on an axis means every level, so 2 rows can cover 1 category. The more specific row wins (discussion #2045). Here every category reads the default `log_M` row, except males in the east, who read their own.
 
 ```{r overlap}
 log_M_male_east <- sex_area |>

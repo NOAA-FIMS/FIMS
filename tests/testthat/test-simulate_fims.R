@@ -479,6 +479,36 @@ test_that("`simulate_fims()` returns correct error messages", {
     object = simulate_fims(fit, random_effects = "resample"),
     regexp = "should be one of"
   )
+
+  # A data type whose reader gives the index rows with an age they do not
+  # have, so none of its rows are found in the data (helper-data-types.R).
+  moved_rows <- survey_biomass_data_type
+  moved_rows[["read"]] <- function(data, fleet, data_type, fleet_data) {
+    index <- FIMS:::read_index(
+      data = data, fleet = fleet, data_type = data_type,
+      fleet_data = fleet_data
+    )
+    index[["rows"]][["age"]] <- 1
+    index
+  }
+  testthat::local_mocked_bindings(observation_types = function() {
+    c(fims_observation_types, list(survey_biomass = moved_rows))
+  })
+  # FIMSFrame() warns that survey_biomass is not in fims_input_types.
+  moved_data <- suppressWarnings(FIMSFrame(dplyr::mutate(
+    data_big,
+    type = dplyr::if_else(
+      fleet == "survey1" & type == "index", "survey_biomass", type
+    )
+  )))
+  moved_fit <- setup_default_parameters(moved_data) |>
+    initialize_fims(data = moved_data) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that `simulate_fims()` errors when a reader's rows are not the data's rows, so its simulated values would be lost.
+  expect_error(
+    object = simulate_fims(moved_fit),
+    regexp = "\"survey1_survey_biomass\" has 30 simulated values\\s+with no data\\s+row"
+  )
 })
 
 # run_fims_self_test ----

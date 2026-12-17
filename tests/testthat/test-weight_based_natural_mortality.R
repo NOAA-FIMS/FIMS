@@ -63,6 +63,133 @@ test_that("`age_specific_natural_mortality()` works with correct inputs", {
     object = FIMS:::age_specific_natural_mortality(1:3, log(c(0.1, 0.2, 0.3))),
     expected = c(0.1, 0.2, 0.3)
   )
+  #' @description Test that AgeSpecific natural mortality with 1 log_M is exp(log_M) at every age.
+  expect_equal(
+    object = FIMS:::age_specific_natural_mortality(1:3, log(0.2)),
+    expected = rep(0.2, 3)
+  )
+})
+
+test_that("the default 1 log_M is the same model as log_M given by age and year", {
+  m_row <- dplyr::filter(default_parameters, label == "log_M")
+  #' @description Test that the default log_M is 1 row with no age or year.
+  expect_equal(
+    object = m_row[c("age", "timing", "value")],
+    expected = tibble::tibble(age = NA_real_, timing = NA_integer_, value = log(0.2))
+  )
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  by_age_and_year <- dplyr::bind_rows(
+    dplyr::filter(default_parameters, label != "log_M"),
+    dplyr::mutate(m_row[rep(1, length(ages) * n_years), ],
+      age = rep(ages, n_years), timing = rep(years, each = length(ages))
+    )
+  )
+  for (core in c("catch_at_age", "schedule")) {
+    scalar <- joint_objective(default_parameters, core = core)
+    full <- joint_objective(by_age_and_year, core = core)
+    moved <- scalar[["par"]] +
+      withr::with_seed(1, stats::runif(length(scalar[["par"]]), -0.1, 0.1))
+    #' @description Test that the default 1 log_M gives M of 0.2 at every age in every year, in each core.
+    expect_equal(
+      object = mortality_at_age(scalar),
+      expected = matrix(0.2, n_years, length(ages)),
+      label = paste(core, "M at age")
+    )
+    #' @description Test that the default 1 log_M gives the objective of log_M of log(0.2) given by age and year, exactly, in each core.
+    expect_identical(
+      object = scalar[["fn"]](moved),
+      expected = full[["fn"]](moved),
+      label = paste(core, "objective")
+    )
+    #' @description Test that the default 1 log_M gives the gradient of log_M of log(0.2) given by age and year, exactly, in each core.
+    expect_identical(
+      object = scalar[["gr"]](moved),
+      expected = full[["gr"]](moved),
+      label = paste(core, "gradient")
+    )
+  }
+})
+
+test_that("a process on the default log_M gives M by year, by age, or scales M at age", {
+  constant_sd <- list(value = 0.1, estimation_type = "constant")
+  years <- get_start_year(data_4_model):get_end_year(data_4_model)
+  # 1 M per year for every age, with known values.
+  log_m_by_year <- log(0.2) + 0.05 * sin(seq_len(n_years))
+  by_year <- add_process(default_parameters, log_M ~ 1 + (1 | year),
+    module_name = "NaturalMortality", sd = constant_sd
+  ) |>
+    dplyr::mutate(value = dplyr::if_else(
+      module_name == "NaturalMortality" & label == "log_M",
+      log_m_by_year[match(timing, years)], value
+    ))
+  # 1 M per age for every year.
+  log_m_by_age <- log(0.2) + 0.1 * (max(ages) - ages) / max(ages)
+  by_age <- add_process(default_parameters, log_M ~ 1 + (1 | age),
+    module_name = "NaturalMortality", sd = constant_sd, data = data_4_model
+  ) |>
+    dplyr::mutate(value = dplyr::if_else(
+      module_name == "NaturalMortality" & label == "log_M",
+      log_m_by_age[match(age, ages)], value
+    ))
+  # M at age given by age and year and held constant, scaled in each year by
+  # a deviation shared by every age.
+  deviation_by_year <- 0.1 * cos(seq_len(n_years))
+  m_at_age <- dplyr::bind_rows(
+    dplyr::filter(default_parameters, label != "log_M"),
+    dplyr::filter(default_parameters, label == "log_M")[
+      rep(1, length(ages) * n_years),
+    ] |>
+      dplyr::mutate(
+        age = rep(ages, n_years), timing = rep(years, each = length(ages)),
+        value = log_m_by_age[match(age, ages)]
+      )
+  )
+  scaled <- add_process(m_at_age, log_M ~ factor(age) + (1 | year),
+    module_name = "NaturalMortality", sd = constant_sd
+  ) |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        module_name == "NaturalMortality" & label == "expected_mean",
+        "constant", estimation_type
+      ),
+      value = dplyr::if_else(
+        module_name == "NaturalMortality" & label == "deviation",
+        deviation_by_year[match(timing, years)], value
+      )
+    )
+  # The same M at age and year, given as constant rows with no process.
+  scaled_given <- dplyr::mutate(m_at_age, value = dplyr::if_else(
+    label == "log_M", value + deviation_by_year[match(timing, years)], value
+  ))
+  for (core in c("catch_at_age", "schedule")) {
+    #' @description Test that `log_M ~ 1 + (1 | year)` gives exp(log_M) of each year at every age, in each core.
+    expect_equal(
+      object = mortality_at_age(joint_objective(by_year, core = core)),
+      expected = matrix(exp(log_m_by_year), n_years, length(ages)),
+      label = paste(core, "M by year")
+    )
+    #' @description Test that `log_M ~ 1 + (1 | age)` gives exp(log_M) of each age in every year, in each core.
+    expect_equal(
+      object = mortality_at_age(joint_objective(by_age, core = core)),
+      expected = matrix(exp(log_m_by_age), n_years, length(ages), byrow = TRUE),
+      label = paste(core, "M by age")
+    )
+    scaled_objective <- joint_objective(scaled, core = core)
+    #' @description Test that `log_M ~ factor(age) + (1 | year)` with constant means gives the M at age given times exp(deviation) of each year, in each core.
+    expect_equal(
+      object = mortality_at_age(scaled_objective),
+      expected = exp(deviation_by_year) %o% exp(log_m_by_age),
+      label = paste(core, "scaled M at age")
+    )
+    given_objective <- joint_objective(scaled_given, core = core)
+    #' @description Test that `log_M ~ factor(age) + (1 | year)` scores each year's deviation once, not once per age, as a normal with mean 0 and sd 0.1, computed by hand, in each core.
+    expect_equal(
+      object = scaled_objective[["fn"]](scaled_objective[["par"]]) -
+        given_objective[["fn"]](given_objective[["par"]]),
+      expected = -sum(stats::dnorm(deviation_by_year, 0, 0.1, log = TRUE)),
+      label = paste(core, "process density")
+    )
+  }
 })
 
 ## Edge handling ----

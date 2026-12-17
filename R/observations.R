@@ -3,52 +3,329 @@
 # A data component is the data rows that 1 likelihood scores: 1 fleet, 1
 # data type and 1 level on each axis (NA sums over the axis). With no axes
 # it is 1 fleet's data of 1 type, as in the catch-at-age model.
-#
-# observation_types says, for each data type, where in the year its expected
-# values read the population and which function computes them. A new data
-# type is 1 entry here.
 
-# Each data type's entry:
-# - `source`: where the expected values read numbers. "survey" is an observe
-#   event at the component's fraction of the year (0 when the data give
-#   none), reading q * selectivity * numbers. "catch" is the catch the fleet
+# Data types ------------------------------------------------------------------
+#
+# A data type is the `type` of the data rows the model fits, such as
+# "index". Each has its own file, R/data_type_<type>.R, with the function
+# that reads it and, at the bottom, its entry, `<type>_data_type`. The model
+# reads the entry, not the type's name. observation_types() lists the
+# entries, and check_observation_types() checks them. A new data type is 1
+# file and 1 line in observation_types(). Also add it to
+# data-raw/fims_input_types.R, the list of data types users see.
+#
+# Each entry has these fields:
+# - `label`: its label in nll_components, after the fleet.
+# - `source`: where the expected values read numbers on the schedule core.
+#   "survey" is an observe event at the component's fraction of the year (0
+#   when the data give none), reading q * selectivity * numbers. Fleets with
+#   "survey" data estimate q by default. "catch" is the catch the fleet
 #   takes over the year. "fleet" is "catch" for a fleet with catch data and
 #   "survey" otherwise, as in the catch-at-age model, where a fishery's
 #   compositions come from its catch.
-# - `expected`: the quantities its expected values come from. Every
-#   component makes the catch, index and composition quantities of its fleet
-#   (fleet_totals() and composition_predictions()), and the data's
-#   uncertainty column names the one each density reads. FIMSFrame() checks
-#   the units of the "composition" types.
-# - `likelihood`: the default likelihood, for documentation. The data's
-#   uncertainty column names the one used.
-# - `reads_as`: the data type whose reader reads its rows (initialize_fleet()
-#   and initialize_likelihoods() in R/model_data.R). A new data type with
-#   the layout of an existing one reads as that one.
-# - `label`: its label in nll_components, after the fleet.
-observation_types <- list(
-  index = list(
-    source = "survey", expected = "catch_and_index", likelihood = "dlnorm",
-    reads_as = "index", label = "index"
-  ),
-  catch = list(
-    source = "catch", expected = "catch_and_index", likelihood = "dlnorm",
-    reads_as = "catch", label = "catch"
-  ),
-  age_comp = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom",
-    reads_as = "age_comp", label = "agecomp"
-  ),
-  length_comp = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom",
-    reads_as = "length_comp", label = "lengthcomp"
-  ),
-  conditional_age_at_length = list(
-    source = "fleet", expected = "composition", likelihood = "dmultinom",
-    reads_as = "conditional_age_at_length",
-    label = "conditional_age_at_length"
+# - `layout`: "year" for 1 value per year, "year_age" for 1 per year and age,
+#   and "year_length" for 1 per year and length bin. FIMSFrame() and
+#   component_frame() fill the missing values of these with -999. "keyed" is
+#   any other layout, such as conditional age-at-length by year and length
+#   bin, and its missing values are left out.
+# - `composition`: TRUE for counts, or proportions of a total, such as an age
+#   composition. FIMSFrame() checks their units, and that proportions by year
+#   sum to 1. Proportions need a sample size, and simulated values are given
+#   back as proportions of the simulated total. A composition has more than 1
+#   value per year, so its layout is not "year".
+# - `osa`: TRUE to mark its observations for OSA residuals (osa_observations()
+#   in R/model.R). OSA residuals are by year, so the layout must be "year".
+# - `keys`: NULL, or the names of data columns besides `data_columns`
+#   (R/partition.R) that its rows need, such as the birth year of a kin pair.
+#   FIMSFrame() stops when a row of the type has no value in one. A key is
+#   never an axis, and rows of other types can hold NA in it. Only a "keyed"
+#   layout has keys, as the others have 1 value per year, age or length bin.
+# - `read`: the function that reads 1 fleet's data set. It takes `data` (a
+#   FIMSFrame), `fleet`, `data_type` and `fleet_data` (the fleet's entry from
+#   initialize_fleet()). It returns a list with `observed` (a vector, or a
+#   matrix with 1 row per year, or per year and length bin for conditional
+#   age-at-length), `rows` (the data rows, in the order the uncertainty
+#   column is read) and `positions` (where each row's value falls in
+#   `c(t(observed))`, year by year). simulate_fims() and get_estimates()
+#   find each value's row with them.
+# - `expected`: NULL when the model's fleet predictions already make its
+#   expected values, as for the types in FIMS. Otherwise the
+#   function that makes them in both cores, catch at age and the schedule
+#   core (data_type_predictions()).
+# - `quantities`: NULL without `expected`. Otherwise the name and dimension
+#   of each quantity `expected` returns, as in quantity_dimensions
+#   (R/report.R). The dimension "observations" has 1 value per observation,
+#   labeled with the year, age and length of its row. A likelihood on the
+#   log scale reads `log_<name>`. Return `<name>` on the natural scale too,
+#   and get_estimates() puts the data on its rows, as it does for the index.
+
+#' The data types the model fits, by data type
+#'
+#' Each entry is at the bottom of its file, R/data_type_<type>.R. The order
+#' is the order of a fleet's data components in nll_components.
+#'
+#' @return A list of entries named by data type.
+#' @noRd
+observation_types <- function() {
+  list(
+    index = index_data_type,
+    catch = catch_data_type,
+    age_comp = age_comp_data_type,
+    length_comp = length_comp_data_type,
+    conditional_age_at_length = conditional_age_at_length_data_type
   )
-)
+}
+
+#' The data types with a value of 1 field of their entry
+#'
+#' @param field A field of the entries, such as "layout".
+#' @param values The values to keep, such as "year". The default keeps the
+#'   types whose field is TRUE, such as `composition`.
+#' @return The names of those data types, in the order of
+#'   observation_types().
+#' @noRd
+data_types_with <- function(field, values = TRUE) {
+  types <- observation_types()
+  is_kept <- vapply(types, function(entry) {
+    isTRUE(entry[[field]] %in% values)
+  }, logical(1))
+  names(types)[is_kept]
+}
+
+#' The quantities of the data types' own expected values
+#'
+#' @return A named character vector: the dimension of each quantity, named
+#'   by the quantity, or NULL when no data type makes its own.
+#' @noRd
+data_type_quantities <- function() {
+  unlist(unname(lapply(observation_types(), `[[`, "quantities")))
+}
+
+#' The key columns of the data types
+#'
+#' @return The names of the columns in the `keys` of any data type.
+#' @noRd
+data_type_keys <- function() {
+  unique(unlist(lapply(observation_types(), `[[`, "keys")))
+}
+
+#' The data rows of 1 fleet and 1 data type
+#'
+#' @param data A FIMSFrame.
+#' @param fleet The fleet name.
+#' @param data_type The data type.
+#' @return The rows, in the order of the data.
+#' @noRd
+data_type_rows <- function(data, fleet, data_type) {
+  dplyr::filter(
+    get_data(data),
+    .data[["fleet"]] %in% .env[["fleet"]],
+    .data[["type"]] == .env[["data_type"]]
+  )
+}
+
+#' Composition values as counts
+#'
+#' Proportions are multiplied by the multinomial `size` in the uncertainty
+#' column. Missing values (-999) stay -999.
+#'
+#' @param rows The data rows of 1 composition data set.
+#' @return 1 count per row.
+#' @noRd
+composition_counts <- function(rows) {
+  sample_size <- dplyr::if_else(
+    rows[["observed"]] == -999, 1,
+    unlist(
+      parse_data_distribution(rows[["uncertainty"]])[["size"]],
+      use.names = FALSE
+    )
+  )
+  dplyr::if_else(
+    rows[["unit"]] == "number", rows[["observed"]],
+    rows[["observed"]] * sample_size
+  )
+}
+
+#' Check the entries of observation_types()
+#'
+#' Each entry needs the fields described in "Data types" above, with
+#' allowed values. A reader takes the arguments `data`, `fleet`, `data_type`
+#' and `fleet_data`, and an expected-value function takes `data_set` and
+#' `state`. Labels and the names of the quantities must be unique, as
+#' nll_components and the report find them by name.
+#'
+#' @param types A list of data type entries, named by data type.
+#' @noRd
+check_observation_types <- function(types = observation_types()) {
+  layouts <- c("year", "year_age", "year_length", "keyed")
+  dimensions <- c(unique(quantity_dimensions), "observations")
+  problems <- character(0)
+  for (data_type in names(types)) {
+    entry <- types[[data_type]]
+    if (!rlang::is_string(entry[["label"]])) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var label} is not a string."
+      ))
+    }
+    if (!rlang::is_string(entry[["source"]], c("survey", "catch", "fleet"))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var source} is not {.val survey}, {.val catch} or
+        {.val fleet}."
+      ))
+    }
+    if (!rlang::is_string(entry[["layout"]], layouts)) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var layout} is not {.or {.val {layouts}}}."
+      ))
+    }
+    for (field in c("composition", "osa")) {
+      if (!rlang::is_bool(entry[[field]])) {
+        problems <- c(problems, cli::format_inline(
+          "{data_type}: {.var {field}} is not TRUE or FALSE."
+        ))
+      }
+    }
+    if (isTRUE(entry[["osa"]]) && !identical(entry[["layout"]], "year")) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var osa} is TRUE, but OSA residuals are by year and
+        the layout is not {.val year}."
+      ))
+    }
+    if (isTRUE(entry[["composition"]]) && identical(entry[["layout"]], "year")) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var composition} is TRUE, but a composition has more
+        than 1 value per year and the layout is {.val year}."
+      ))
+    }
+    keys <- entry[["keys"]]
+    if (!is.null(keys) && (!is.character(keys) ||
+      any(keys %in% c(data_columns, partition_reserved_names)))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var keys} is not a character vector, or names a
+        column in {.var data_columns} or {.var partition_reserved_names}."
+      ))
+    }
+    if (!is.null(keys) && !identical(entry[["layout"]], "keyed")) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var keys} is given, but the layout is not
+        {.val keyed}."
+      ))
+    }
+    read_arguments <- c("data", "fleet", "data_type", "fleet_data")
+    if (!is.function(entry[["read"]]) ||
+      !identical(names(formals(entry[["read"]])), read_arguments)) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var read} is not a function with the arguments
+        {.arg {read_arguments}}."
+      ))
+    }
+    expected <- entry[["expected"]]
+    quantities <- entry[["quantities"]]
+    if (!is.null(expected) && (!is.function(expected) ||
+      !identical(names(formals(expected)), c("data_set", "state")))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var expected} is not a function with the arguments
+        {.arg data_set} and {.arg state}."
+      ))
+    }
+    if (is.null(expected) != is.null(quantities)) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: only 1 of {.var expected} and {.var quantities} is
+        given."
+      ))
+    }
+    if (!is.null(quantities) && (!is.character(quantities) ||
+      !rlang::is_named(quantities) || !all(quantities %in% dimensions))) {
+      problems <- c(problems, cli::format_inline(
+        "{data_type}: {.var quantities} is not a named vector with the
+        values {.or {.val {dimensions}}}."
+      ))
+    }
+  }
+  labels <- unlist(lapply(types, `[[`, "label"))
+  repeated <- unique(labels[duplicated(labels)])
+  if (length(repeated) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "The label{?s} {.val {repeated}} {?is/are} used more than once."
+    ))
+  }
+  quantity_names <- unlist(lapply(types, function(entry) {
+    names(entry[["quantities"]])
+  }))
+  repeated <- unique(c(
+    quantity_names[duplicated(quantity_names)],
+    intersect(quantity_names, names(quantity_dimensions))
+  ))
+  if (length(repeated) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "The quantit{?y/ies} {.val {repeated}} {?is/are} made more than once."
+    ))
+  }
+  if (length(problems) > 0) {
+    cli::cli_abort(c(
+      stats::setNames(problems, rep("x", length(problems))),
+      "i" = "See \"Data types\" in {.file R/observations.R}."
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Add a data type's own expected values to the predictions of its data set
+#'
+#' A data type with an `expected` function makes its own expected values
+#' (see "Data types" above). Both cores, catch at age and the schedule core,
+#' call this for each data set after their fleet predictions. The function is
+#' given the data set (1 entry of the model data's `likelihoods`) and
+#' `state`, a list with the same names in both cores:
+#' - `years` and `ages`: the model years and ages. In the matrices below,
+#'   rows are years and columns are ages.
+#' - `fleet`: catch_numbers_at_age, catch_weight_at_age, index_numbers_at_age
+#'   and index_weight_at_age of the data set's fleet, in the model years.
+#' - `population`: numbers_at_age, biomass and spawning_biomass, with 1 more
+#'   year for the start of the year after the last model year.
+#' - `biology`: mortality_M, mortality_F and mortality_Z in the model years,
+#'   and proportion_mature_at_age and weight_at_age with 1 more year.
+#'
+#' The state is that of the data set's categories. A data set with no axis
+#' levels covers the whole population. On the schedule core, a data set by
+#' axis level, such as females, gets the state of its own categories
+#' (schedule_data_type_predictions()). Numbers and biomass are sums over its
+#' categories, and rates, proportions and weights are means weighted by
+#' numbers at age at the start of the year.
+#'
+#' The function runs on the RTMB tape, so it keeps AD values (no as.numeric()
+#' or branching on them).
+#'
+#' @param predictions The predictions of the data set: its fleet's, or on
+#'   the schedule core those of its categories.
+#' @param data_set 1 entry of the model data's likelihoods.
+#' @param model_data The `model_data` element of initialize_fims().
+#' @param population,biology The population quantities and the biology of
+#'   the data set's categories, with at least the names above.
+#' @return `predictions`, with the data type's quantities added by the names
+#'   in its `quantities`.
+#' @noRd
+data_type_predictions <- function(predictions, data_set, model_data,
+                                  population, biology) {
+  expected <- observation_types()[[data_set[["data_type"]]]][["expected"]]
+  if (is.null(expected)) {
+    return(predictions)
+  }
+  state <- list(
+    years = model_data[["start_year"]] + seq_len(model_data[["n_years"]]) - 1,
+    ages = model_data[["ages"]],
+    fleet = predictions[c(
+      "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
+      "index_weight_at_age"
+    )],
+    population = population[c("numbers_at_age", "biomass", "spawning_biomass")],
+    biology = biology[c(
+      "mortality_M", "mortality_F", "mortality_Z", "proportion_mature_at_age",
+      "weight_at_age"
+    )]
+  )
+  c(predictions, expected(data_set = data_set, state = state))
+}
 
 #' The data components: 1 per fleet, data type and set of axis levels
 #'
@@ -79,7 +356,7 @@ observation_components <- function(data, categories, fleet_names) {
   for (fleet in fleet_names) {
     fleet_rows <- dplyr::filter(data_rows, .data[["fleet"]] %in% .env[["fleet"]])
     has_catch <- "catch" %in% fleet_rows[["type"]]
-    data_types <- intersect(names(observation_types), fleet_rows[["type"]])
+    data_types <- intersect(names(observation_types()), fleet_rows[["type"]])
     for (data_type in data_types) {
       rows <- dplyr::filter(fleet_rows, .data[["type"]] == data_type)
       keys <- component_keys(rows, categories)
@@ -148,7 +425,8 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
   rows <- rows[is_key, , drop = FALSE]
   levels <- unlist(key[1, ], use.names = FALSE)
   levels <- levels[!is.na(levels)]
-  source <- observation_types[[data_type]][["source"]]
+  entry <- observation_types()[[data_type]]
+  source <- entry[["source"]]
   if (source == "fleet") {
     source <- if (has_catch) "catch" else "survey"
   }
@@ -169,7 +447,7 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
   list(
     name = make.names(paste(c(fleet, data_type, levels), collapse = "_")),
     nll_label = paste(
-      c(fleet, observation_types[[data_type]][["label"]], levels),
+      c(fleet, entry[["label"]], levels),
       collapse = "_"
     ),
     fleet = fleet,
@@ -200,15 +478,16 @@ pooled_frame <- function(data, axes) {
     return(data)
   }
   has_level <- rowSums(!is.na(as.matrix(rows[intersect(axes, names(rows))]))) > 0
-  data@data <- rows[!(rows[["type"]] %in% names(observation_types) & has_level), ]
+  is_observation <- rows[["type"]] %in% names(observation_types())
+  data@data <- rows[!(is_observation & has_level), ]
   data
 }
 
 #' A component's own data, as a FIMSFrame the data readers take
 #'
 #' Its rows, with missing years, ages and length bins filled with -999 as
-#' FIMSFrame() fills a fleet's data, and every row that is not an
-#' observation. Its rows are given the type they read as.
+#' FIMSFrame() fills a fleet's data (by the data type's `layout`), and every
+#' row that is not an observation.
 #'
 #' @param data A FIMSFrame.
 #' @param component 1 data component.
@@ -216,24 +495,25 @@ pooled_frame <- function(data, axes) {
 #' @noRd
 component_frame <- function(data, component, length_bins) {
   rows <- get_data(data)
-  reads_as <- observation_types[[component[["data_type"]]]][["reads_as"]]
+  data_type <- component[["data_type"]]
   component_rows <- component[["rows"]]
-  component_rows[["type"]] <- reads_as
   years <- get_start_year(data):get_end_year(data)
-  missing <- switch(reads_as,
-    index = ,
-    catch = create_missing_data(component_rows, timings = years, types = reads_as),
-    age_comp = create_missing_data(
+  missing <- switch(observation_types()[[data_type]][["layout"]],
+    year = create_missing_data(
+      component_rows,
+      timings = years, types = data_type
+    ),
+    year_age = create_missing_data(
       component_rows,
       bins = get_ages(data), timings = years, column = "age",
-      types = "age_comp"
+      types = data_type
     ),
-    length_comp = create_missing_data(
+    year_length = create_missing_data(
       component_rows,
       bins = length_bins, timings = years, column = "length",
-      types = "length_comp"
+      types = data_type
     ),
-    component_rows[0, ]
+    keyed = component_rows[0, ]
   )
   for (axis in names(component[["key"]])) {
     missing[[axis]] <- component[["key"]][[axis]]
@@ -242,7 +522,7 @@ component_frame <- function(data, component, length_bins) {
     c("fleet", "type", "timing", "age", "length"), names(rows)
   )
   data@data <- dplyr::bind_rows(
-    rows[!rows[["type"]] %in% names(observation_types), ],
+    rows[!rows[["type"]] %in% names(observation_types()), ],
     component_rows, missing
   ) |>
     dplyr::arrange(!!!rlang::syms(sort_order))

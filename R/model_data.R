@@ -1,9 +1,9 @@
 # Model data: what the model reads besides parameters
 #
-# The data are read with the FIMSFrame helpers (model_catch(),
-# model_age_comp(), resolve_*(), parse_data_distribution()), so the rules for
-# missing values, units and length bins are kept in 1 place. They are stored
-# by population and by fleet:
+# The data are read with the FIMSFrame helpers (resolve_*(),
+# parse_data_distribution()) and the reader of each data type
+# (R/data_type_<type>.R), so the rules for missing values, units and length
+# bins are kept in 1 place. They are stored by population and by fleet:
 # - `populations`: module types and growth inputs. The model has 1 population.
 # - `fleets`: per fleet, its selectivity type, data units, observed
 #   compositions, length bins, age-to-length key or rebin weights, and ageing
@@ -217,49 +217,40 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
       byrow = TRUE
     )[seq_len(n_years), ]
   }
+  # The cores scale the expected compositions to the observed total of each
+  # year, and predict conditional age-at-length for the years and length
+  # bins with data, so the fleet keeps these observations.
   if ("age_comp" %in% data_types) {
-    age_comp <- model_age_comp(data, fleet)
-    check_comp_dimensions(
-      age_comp, n_years, n_ages, "age_comp", fleet,
-      dplyr::filter(fleet_rows, .data[["type"]] == "age_comp")
-    )
-    fleet_data[["age_comp"]] <- matrix(
-      missing_to_na(age_comp), n_years, n_ages,
-      byrow = TRUE
-    )
+    fleet_data[["age_comp"]] <- read_age_comp(
+      data = data, fleet = fleet, data_type = "age_comp",
+      fleet_data = fleet_data
+    )[["observed"]]
   }
   # Age compositions and conditional age-at-length give read ages, so these
   # fleets use ageing error.
   if (any(c("age_comp", "conditional_age_at_length") %in% data_types)) {
     fleet_data[["ageing_error"]] <- ageing_error_matrices(data, fleet)
   }
+  warn_length_rows_outside_bins(fleet_rows, fleet, length_bins)
   if ("length_comp" %in% data_types) {
-    fleet_data[["length_comp"]] <- matrix(
-      missing_to_na(read_length_comp(data, fleet, length_bins)), n_years,
-      length(length_bins),
-      byrow = TRUE
-    )
+    fleet_data[["length_comp"]] <- read_length_comp(
+      data = data, fleet = fleet, data_type = "length_comp",
+      fleet_data = fleet_data
+    )[["observed"]]
   }
   if ("conditional_age_at_length" %in% data_types) {
-    if (length(length_bins) == 0) {
-      cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has conditional age-at-length data but no
-        length bins.",
-        "i" = "Conditional age-at-length needs length bins, from an
-        age-to-length conversion or a growth module that models length.",
-        "i" = "Check the data types of each fleet with
-        {.code dplyr::count(get_data(data), fleet, type)}."
-      ))
-    }
     fleet_data[["conditional_age_at_length"]] <- read_conditional_age_at_length(
-      fleet_rows, get_ages(data), length_bins, get_start_year(data)
-    )
+      data = data, fleet = fleet, data_type = "conditional_age_at_length",
+      fleet_data = fleet_data
+    )[c("observed", "year", "length_bin")]
   }
   # A fleet with length compositions or length_bin rows needs an
   # age-to-length key, and so does conditional age-at-length. The key comes
   # from growth when growth models length, otherwise from the fixed key in
   # the data.
-  has_length_bins <- any(c("length_comp", "length_bin") %in% data_types)
+  has_length_bins <- any(
+    c(data_types_with("layout", "year_length"), "length_bin") %in% data_types
+  )
   has_fixed_key <- any(get_data(data)[["type"]] == "age_to_length_conversion")
   needs_key <- has_length_bins || "conditional_age_at_length" %in% data_types
   if (needs_key && !is.null(rebin)) {
@@ -284,12 +275,13 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
 
 #' 1 likelihood entry per data set of a fleet
 #'
-#' Data sets are in the order index, catch, age composition, length
-#' composition, then conditional age-at-length. The data components of
-#' nll_components follow this order. Each entry has the observations, the
-#' likelihood family
-#' and its parameters from the data's uncertainty column, and the name of the
-#' predicted quantity it is compared with (`link`).
+#' Data sets are in the order of observation_types() (R/observations.R):
+#' index, catch, age composition, length composition, then conditional
+#' age-at-length. The data components of nll_components follow this order.
+#' Each data set is read by its data type's reader. Each entry has the
+#' observations, their data rows and the position of each row's value, the
+#' likelihood family and its parameters from the data's uncertainty column,
+#' and the name of the predicted quantity it is compared with (`link`).
 #'
 #' @param data A FIMSFrame.
 #' @param fleet The fleet name.
@@ -297,38 +289,17 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
 #' @noRd
 initialize_likelihoods <- function(data, fleet, fleet_data) {
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
-  data_types <- intersect(
-    c("index", "catch", "age_comp", "length_comp", "conditional_age_at_length"),
-    unique(fleet_rows[["type"]])
-  )
+  types <- observation_types()
+  data_types <- intersect(names(types), unique(fleet_rows[["type"]]))
   lapply(data_types, function(data_type) {
-    observed <- switch(data_type,
-      index = missing_to_na(model_index(data, fleet)),
-      catch = initialize_catch(data, fleet),
-      age_comp = fleet_data[["age_comp"]],
-      length_comp = fleet_data[["length_comp"]],
-      conditional_age_at_length =
-        fleet_data[["conditional_age_at_length"]][["observed"]]
+    observations <- types[[data_type]][["read"]](
+      data = data, fleet = fleet, data_type = data_type,
+      fleet_data = fleet_data
     )
-    data_type_rows <- dplyr::filter(fleet_rows, .data[["type"]] == data_type)
-    if (data_type == "length_comp") {
-      # The same rows, in the same order, as the length compositions.
-      data_type_rows <- data_type_rows |>
-        dplyr::filter(.data[["length"]] %in% fleet_data[["length_bins"]]) |>
-        dplyr::arrange(
-          .data[["timing"]],
-          match(.data[["length"]], fleet_data[["length_bins"]])
-        )
-    }
-    if (data_type == "conditional_age_at_length") {
-      # The same order as the observed matrix: by year and length bin, then
-      # by age.
-      data_type_rows <- dplyr::arrange(
-        data_type_rows,
-        .data[["timing"]], .data[["length"]], .data[["age"]]
-      )
-    }
-    uncertainty <- parse_data_distribution(data_type_rows[["uncertainty"]])
+    observed <- observations[["observed"]]
+    uncertainty <- parse_data_distribution(
+      observations[["rows"]][["uncertainty"]]
+    )
     likelihood_family <- unique(stats::na.omit(uncertainty[["family"]]))
     families <- data_families()
     if (is.null(families[[likelihood_family]])) {
@@ -355,7 +326,11 @@ initialize_likelihoods <- function(data, fleet, fleet_data) {
       parameters = shape_like_observed(
         families[[likelihood_family]][["formula"]][["values"]](uncertainty),
         observed
-      )
+      ),
+      # simulate_fims() puts simulated values back on these rows, and
+      # get_estimates() labels the "observations" dimension with them.
+      rows = observations[["rows"]],
+      positions = observations[["positions"]]
     )
   })
 }
@@ -387,73 +362,45 @@ shape_like_observed <- function(parameters, observed) {
 
 # Readers -----------------------------------------------------------------------
 
-#' Observed catch for a fleet, NA where missing
+#' Warn about length composition rows outside the fleet's length bins
 #'
-#' A catch of 0 is left out of the likelihood, because the lognormal is not
-#' defined at 0. setup_default_parameters() fixes F near 0 in that year.
-#' @noRd
-initialize_catch <- function(data, fleet) {
-  catch <- missing_to_na(model_catch(data, fleet))
-  catch[catch %in% 0] <- NA
-  catch
-}
-
-#' Read 1 fleet's length compositions in its length bins
+#' Only rows in the fleet's bins are read (read_length_comp()).
 #'
-#' Rows outside the fleet's bins are dropped with a warning, and the rest are
-#' ordered by year and bin. Proportions are turned into counts with the
-#' multinomial `size` in the uncertainty column.
-#'
-#' @param data A FIMSFrame.
+#' @param fleet_rows The fleet's data rows.
 #' @param fleet The fleet name.
 #' @param length_bins The fleet's length bins (lower edges).
-#' @return The counts by year, then length bin, with -999 where missing.
 #' @noRd
-read_length_comp <- function(data, fleet, length_bins) {
-  rows <- dplyr::filter(
-    get_data(data),
-    .data[["fleet"]] == .env[["fleet"]],
-    .data[["type"]] == "length_comp"
+warn_length_rows_outside_bins <- function(fleet_rows, fleet, length_bins) {
+  length_rows <- dplyr::filter(
+    fleet_rows,
+    .data[["type"]] %in% data_types_with("layout", "year_length")
   )
+  # Data with no length compositions can have no length column.
+  if (nrow(length_rows) == 0) {
+    return(invisible(TRUE))
+  }
   out_of_bin <- dplyr::filter(
-    rows,
+    length_rows,
     !is.na(.data[["length"]]),
     !(.data[["length"]] %in% length_bins),
     !is.na(.data[["observed"]]),
     .data[["observed"]] != -999
   )
-  if (nrow(out_of_bin) > 0) {
-    out_of_bin_lengths <- sort(unique(out_of_bin[["length"]]))
-    out_of_bin_timings <- sort(unique(out_of_bin[["timing"]]))
-    cli::cli_warn(c(
-      "!" = "Fleet {.val {fleet}} has {.val {nrow(out_of_bin)}}
-      {.val length_comp} row{?s} outside its resolved length bins, at lengths
-      {.val {out_of_bin_lengths}} in years {.val {out_of_bin_timings}}.",
-      "i" = "Only rows in the fleet's length bins are used.",
-      "i" = "Find the rows with {.code dplyr::filter(get_data(data),
-      type == \"length_comp\", fleet == \"{fleet}\")}."
-    ))
+  if (nrow(out_of_bin) == 0) {
+    return(invisible(TRUE))
   }
-  rows <- rows |>
-    dplyr::filter(.data[["length"]] %in% length_bins) |>
-    dplyr::arrange(.data[["timing"]], match(.data[["length"]], length_bins))
-  counts <- rows |>
-    dplyr::mutate(
-      sample_size = ifelse(
-        .data[["observed"]] == -999, 1,
-        unlist(parse_data_distribution(.data[["uncertainty"]])[["size"]])
-      ),
-      count = ifelse(
-        .data[["unit"]] == "number", .data[["observed"]],
-        .data[["observed"]] * .data[["sample_size"]]
-      )
-    ) |>
-    dplyr::pull(.data[["count"]])
-  check_comp_dimensions(
-    counts, get_n_years(data), length(length_bins), "length_comp", fleet,
-    rows
-  )
-  counts
+  out_of_bin_types <- unique(out_of_bin[["type"]])
+  out_of_bin_lengths <- sort(unique(out_of_bin[["length"]]))
+  out_of_bin_timings <- sort(unique(out_of_bin[["timing"]]))
+  cli::cli_warn(c(
+    "!" = "Fleet {.val {fleet}} has {.val {nrow(out_of_bin)}}
+    {.val {out_of_bin_types}} row{?s} outside its resolved length bins, at
+    lengths {.val {out_of_bin_lengths}} in years {.val {out_of_bin_timings}}.",
+    "i" = "Only rows in the fleet's length bins are used.",
+    "i" = "Find the rows with {.code dplyr::filter(get_data(data),
+    type == \"{out_of_bin_types[1]}\", fleet == \"{fleet}\")}."
+  ))
+  invisible(TRUE)
 }
 
 #' Stop when compositions given as proportions have no sample size
@@ -468,8 +415,7 @@ read_length_comp <- function(data, fleet, length_bins) {
 check_composition_sizes <- function(fleet_rows, fleet) {
   proportions <- dplyr::filter(
     fleet_rows,
-    .data[["type"]] %in%
-      c("age_comp", "length_comp", "conditional_age_at_length"),
+    .data[["type"]] %in% data_types_with("composition"),
     .data[["unit"]] != "number",
     .data[["observed"]] != -999
   )
@@ -564,67 +510,6 @@ check_weight_at_age_dimensions <- function(values, n_years, n_ages,
     "i" = "Count the weight-at-age rows in each year with
     {.code dplyr::count(get_data(data), type, fleet, timing)}."
   ))
-}
-
-#' Read 1 fleet's conditional age-at-length rows
-#'
-#' Each (year, length bin) with data becomes 1 row of an observed matrix
-#' with 1 column per age. Values given as proportions are turned into counts
-#' with the multinomial `size` in the uncertainty column, as for age and
-#' length compositions. Missing values (-999) become NA.
-#'
-#' @return A list with `observed` (rows by ages) and the `year` and
-#'   `length_bin` index of each row.
-#' @noRd
-read_conditional_age_at_length <- function(fleet_rows, ages, length_bins,
-                                           start_year) {
-  rows <- dplyr::filter(
-    fleet_rows, .data[["type"]] == "conditional_age_at_length"
-  )
-  if (!all(rows[["length"]] %in% length_bins)) {
-    cli::cli_abort(c(
-      "x" = "Conditional age-at-length lengths
-      {.val {setdiff(rows[['length']], length_bins)}} are not the fleet's
-      length bins.",
-      "i" = "Use the fleet's length bins: {.val {length_bins}}.",
-      "i" = "Find the rows with {.code dplyr::filter(get_data(data),
-      type == \"conditional_age_at_length\")}."
-    ))
-  }
-  repeated <- dplyr::filter(
-    dplyr::count(rows, .data[["timing"]], .data[["length"]], .data[["age"]]),
-    .data[["n"]] > 1
-  )
-  if (nrow(repeated) > 0) {
-    cli::cli_abort(c(
-      "x" = "Fleet {.val {unique(rows[['fleet']])}} has more than 1
-      conditional age-at-length row for the same year, length and age, in
-      the year{?s} {.val {unique(repeated[['timing']])}}.",
-      "i" = "Each year, length bin and age needs 1 row. A repeated row would
-      replace the other, and its sd would be paired with another cell.",
-      "i" = "Find the rows with {.code dplyr::count(get_data(data), fleet,
-      type, timing, length, age) |> dplyr::filter(n > 1)}."
-    ))
-  }
-  size <- unlist(parse_data_distribution(rows[["uncertainty"]])[["size"]])
-  rows[["count"]] <- dplyr::case_when(
-    rows[["observed"]] == -999 ~ NA_real_,
-    rows[["unit"]] == "proportion" ~ rows[["observed"]] * size,
-    .default = rows[["observed"]]
-  )
-  groups <- dplyr::distinct(rows, .data[["timing"]], .data[["length"]]) |>
-    dplyr::arrange(.data[["timing"]], .data[["length"]])
-  observed <- matrix(0, nrow(groups), length(ages))
-  row_index <- match(
-    paste(rows[["timing"]], rows[["length"]]),
-    paste(groups[["timing"]], groups[["length"]])
-  )
-  observed[cbind(row_index, match(rows[["age"]], ages))] <- rows[["count"]]
-  list(
-    observed = observed,
-    year = groups[["timing"]] - start_year + 1,
-    length_bin = match(groups[["length"]], length_bins)
-  )
 }
 
 #' FIMSFrame units "mt" and "number" become the model's "weight" and "number"

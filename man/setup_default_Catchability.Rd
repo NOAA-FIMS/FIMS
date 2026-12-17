@@ -37,8 +37,8 @@ starts as \code{"Linear"}. Set its \code{estimation_type} to \code{"fixed_effect
 estimate it.
 }
 
-A fleet with no index data has every catchability row constant, as its q
-scales no data.
+A fleet with no survey data, such as an index, has every catchability row
+constant, as its q scales no data.
 }
 \details{
 The function builds module-specific defaults by calling helper
@@ -55,6 +55,9 @@ length-composition data default to \code{"VonBertalanffySchnute"}.
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
 \code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
+
+No fleet has retention rows, so every fleet keeps every fish it catches.
+Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 }
 \examples{
 \dontrun{
