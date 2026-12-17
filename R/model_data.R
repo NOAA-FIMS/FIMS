@@ -4,7 +4,8 @@
 # parse_data_distribution()) and the reader of each data type
 # (R/data_type_<type>.R), so the rules for missing values, units and length
 # bins are kept in 1 place. They are stored by population and by fleet:
-# - `populations`: module types and growth inputs. The model has 1 population.
+# - `populations`: module types, and the growth, natural mortality and
+#   maturity inputs. The model has 1 population.
 # - `fleets`: per fleet, its selectivity type, data units, observed
 #   compositions, length bins, age-to-length key or rebin weights, and ageing
 #   error.
@@ -83,6 +84,9 @@ initialize_model_data <- function(parameters, data) {
     growth_inputs = growth_inputs,
     natural_mortality_inputs = natural_mortality_inputs(
       parameters, get_ages(data), growth_inputs
+    ),
+    maturity_inputs = maturity_inputs(
+      data, module_type(parameters, "Maturity")
     ),
     fleets = fleet_names
   ))

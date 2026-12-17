@@ -79,14 +79,18 @@ population_biology <- function(module_parameters, model_data, population_data) {
   ages <- model_data[["ages"]]
   module_types <- population_data[["module_types"]]
 
-  # Maturity in each model year. The year after the last model year repeats
-  # the last year, because maturity parameters are given for model years
-  # only.
-  maturity <- evaluate_by_year(
-    maturity_forms, module_types[["maturity"]], ages,
-    module_parameters[["Maturity"]], n_years
+  # Maturity in each model year and the year after the last
+  # (maturity_by_year()). Empirical maturity is data and has no parameters,
+  # so there is no Maturity group.
+  maturity_parameters <- if (utils::hasName(module_parameters, "Maturity")) {
+    module_parameters[["Maturity"]]
+  } else {
+    list()
+  }
+  proportion_mature_at_age <- maturity_by_year(
+    module_types[["maturity"]], maturity_parameters, ages, n_years,
+    population_data[["maturity_inputs"]]
   )
-  proportion_mature_at_age <- rbind(maturity, maturity[n_years, ])
 
   # Growth gives weight at age and, for length-based growth, the
   # distribution of length at age. Its non-parameter inputs (weight data, or

@@ -60,6 +60,43 @@ test_that("`setup_default_parameters()` defaults to EWAA when empirical weight-a
   clear()
 })
 
+test_that("`setup_default_parameters()` defaults to Empirical maturity when maturity-at-age is present", {
+  withr::local_options(rlib_message_verbosity = "default")
+  ages <- get_ages(data)
+  data_with_maturity <- dplyr::bind_rows(
+    data_big,
+    tibble::tibble(
+      type = "maturity_at_age", fleet = NA_character_, age = ages,
+      length = NA_real_, timing = NA_real_, observed = stats::plogis(ages - 2),
+      unit = "proportion", uncertainty = NA_character_
+    )
+  ) |>
+    FIMS::FIMSFrame()
+
+  #' @description Test that maturity-at-age data make Empirical the default Maturity form, with a message.
+  expect_message(
+    result <- setup_default_parameters(data = data_with_maturity),
+    regexp = "Maturity defaults to.*Empirical"
+  )
+  expect_equal(
+    object = result |>
+      dplyr::filter(module_name == "Maturity") |>
+      dplyr::pull("module_type") |>
+      unique(),
+    expected = "Empirical"
+  )
+  #' @description Test that the data without maturity-at-age rows keep Logistic maturity.
+  expect_equal(
+    object = setup_default_parameters(data = data) |>
+      dplyr::filter(module_name == "Maturity") |>
+      dplyr::pull("module_type") |>
+      unique(),
+    expected = "Logistic"
+  )
+
+  clear()
+})
+
 test_that("`setup_default_parameters()` defaults to VonBertalanffySchnute when weight-at-age is absent and length compositions are present", {
   data_without_weight_at_age <- FIMS::FIMSFrame(
     dplyr::filter(data_big, type != "weight_at_age")

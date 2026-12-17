@@ -11,7 +11,10 @@ setup_default_Maturity(data, module_type = "Logistic")
 your long input data.}
 
 \item{module_type}{A string specifying the type of maturity module. The
-available options are Logistic.}
+available options are Logistic, Empirical.
+\code{"Empirical"} reads the proportion mature at age from the
+\code{maturity_at_age} rows in \code{data}. It has no parameters, so it returns 1
+placeholder row.}
 }
 \value{
 A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}
@@ -31,6 +34,10 @@ updating maturity and selectivity parameter values).
 Growth defaults are chosen from the data. Models with empirical weight-at-age
 data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
 length-composition data default to \code{"VonBertalanffySchnute"}.
+
+Maturity defaults are also chosen from the data. Models with
+\code{maturity_at_age} data default to \code{"Empirical"} maturity, and all other
+models default to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the

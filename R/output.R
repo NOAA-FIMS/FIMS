@@ -40,7 +40,8 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
     derived_quantity_rows(
       input, report, sdreport, names(population_quantities(model))
     ),
-    weight_at_age_rows(input)
+    weight_at_age_rows(input),
+    maturity_at_age_rows(input)
   ) |>
     fill_data_columns(input, report, values, model) |>
     fill_process_columns(input, values, model) |>
@@ -448,6 +449,34 @@ weight_at_age_rows <- function(input) {
     type = "vector", year = dimensions[["year"]], age = dimensions[["age"]],
     input = weights,
     estimated = weights,
+    estimation_type = "constant"
+  )
+}
+
+#' 1 row per empirical proportion mature at age
+#'
+#' With Empirical maturity, the proportions from the data are listed as
+#' constant Maturity rows, by year (including the year after the last model
+#' year) and age, as the weights of EWAA growth are.
+#' @noRd
+maturity_at_age_rows <- function(input) {
+  model_data <- input[["model_data"]]
+  # The model has 1 population.
+  population <- model_data[["populations"]][[1]]
+  if (length(population[["maturity_inputs"]]) == 0) {
+    return(NULL)
+  }
+  maturity_at_age <- population[["maturity_inputs"]][["maturity_at_age"]]
+  dimensions <- value_dimensions(
+    "maturity_at_age", "year_age", length(maturity_at_age), model_data
+  )
+  proportions <- flatten_by_year(maturity_at_age)
+  tibble::tibble(
+    module_name = "Maturity", module_type = "Empirical",
+    label = "maturity_at_age", type = "vector", year = dimensions[["year"]],
+    age = dimensions[["age"]],
+    input = proportions,
+    estimated = proportions,
     estimation_type = "constant"
   )
 }

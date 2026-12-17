@@ -27,6 +27,32 @@ test_that("`setup_default_Maturity()` works with correct inputs", {
   clear()
 })
 
+test_that("`setup_default_Maturity()` writes 1 Empirical row when the data have maturity_at_age rows", {
+  maturity_rows <- tibble::tibble(
+    type = "maturity_at_age", fleet = NA_character_, age = get_ages(data),
+    length = NA_real_, timing = NA_real_,
+    observed = stats::plogis(get_ages(data) - 2), unit = "proportion",
+    uncertainty = NA_character_
+  )
+  result <- setup_default_Maturity(
+    data = FIMSFrame(dplyr::bind_rows(data_big, maturity_rows)),
+    module_type = "Empirical"
+  )
+
+  #' @description Test that Empirical maturity has 1 constant maturity_at_age row with no value, as the values come from the data.
+  expect_equal(
+    object = dplyr::select(
+      result, "module_name", "module_type", "label", "value", "estimation_type"
+    ),
+    expected = tibble::tibble(
+      module_name = "Maturity", module_type = "Empirical",
+      label = "maturity_at_age", value = NA_real_, estimation_type = "constant"
+    )
+  )
+
+  clear()
+})
+
 ## Edge handling ----
 # Please remove/comment out the test template below if no edge cases are being tested.
 # No additional edge cases to test.
@@ -37,6 +63,11 @@ test_that("`setup_default_Maturity()` returns correct error messages", {
   expect_error(
     object = setup_default_Maturity(data = "not_a_fimsframe"),
     regexp = "FIMSFrame"
+  )
+  #' @description Test that Empirical maturity errors when the data have no maturity_at_age rows.
+  expect_error(
+    object = setup_default_Maturity(data = data, module_type = "Empirical"),
+    regexp = "no .*maturity_at_age.* rows"
   )
 
   clear()

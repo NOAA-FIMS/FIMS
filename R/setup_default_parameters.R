@@ -28,6 +28,10 @@
 #' data default to `"EWAA"`. Models without empirical weight-at-age data but with
 #' length-composition data default to `"VonBertalanffySchnute"`.
 #'
+#' Maturity defaults are also chosen from the data. Models with
+#' `maturity_at_age` data default to `"Empirical"` maturity, and all other
+#' models default to `"Logistic"` maturity.
+#'
 #' By default, numbers at age in the first year are the unfished numbers at
 #' age, scaled by the recruitment deviations of the cohorts in them (the
 #' `"Equilibrium"` form of [setup_default_InitialNumbers()]).
@@ -153,8 +157,23 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
     initial_numbers = initial_numbers
   )
 
-  # Create maturity parameters
-  maturity_defaults <- setup_default_Maturity(data = data)
+  # Create maturity parameters, using empirical maturity-at-age data if present
+  has_maturity_at_age <- any(
+    get_data(data)[["type"]] == "maturity_at_age",
+    na.rm = TRUE
+  )
+  if (has_maturity_at_age) {
+    cli::cli_inform(c(
+      "Maturity-at-age rows found. Maturity defaults to {.val Empirical}.",
+      "i" = "For Logistic maturity, replace the Maturity rows:
+      {.code dplyr::filter(parameters, module_name != \"Maturity\") |>
+      dplyr::bind_rows(setup_default_Maturity(data, \"Logistic\"))}."
+    ))
+  }
+  maturity_defaults <- setup_default_Maturity(
+    data = data,
+    module_type = if (has_maturity_at_age) "Empirical" else "Logistic"
+  )
 
   # Create growth parameters
   growth_module_type <- choose_default_Growth_module_type(data = data)
@@ -997,6 +1016,9 @@ setup_default_InitialNumbers <- function(
 #' This function sets up default parameters for a maturity module.
 #' @param module_type A string specifying the type of maturity module. The
 #'   available options are `r toString(names(maturity_forms))`.
+#'   `"Empirical"` reads the proportion mature at age from the
+#'   `maturity_at_age` rows in `data`. It has no parameters, so it returns 1
+#'   placeholder row.
 #' @inherit setup_default_parameters
 #' @return
 #' A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}
@@ -1020,10 +1042,22 @@ setup_default_Maturity <- function(
   is.FIMSFrame(data)
   # The forms and their default rows are in maturity_forms in R/maturity.R.
   module_type <- rlang::arg_match(module_type, names(maturity_forms))
+  has_maturity_at_age <- any(
+    get_data(data)[["type"]] == "maturity_at_age",
+    na.rm = TRUE
+  )
+  if (module_type == "Empirical" && !has_maturity_at_age) {
+    cli::cli_abort(c(
+      "x" = "The data have no {.code type = \"maturity_at_age\"} rows.",
+      "i" = "{.val Empirical} maturity needs these rows. Add them, or use
+      {.code module_type = \"Logistic\"}.",
+      "i" = "Use {.code dplyr::count(get_data(data), type)} to see the types
+      in the data."
+    ))
+  }
   default <- form_rows(maturity_forms, module_type, data) |>
-    # We don't have an option to input maturity data into FIMS, so the maturity
-    # parameters aren't really estimable. The parameters should be constant for
-    # now. See more details from
+    # Maturity is not in the likelihood, so its parameters cannot be estimated
+    # and are set to constant. See
     # https://github.com/orgs/NOAA-FIMS/discussions/944.
     dplyr::mutate(
       estimation_type = "constant",

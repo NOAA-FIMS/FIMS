@@ -58,6 +58,7 @@ initialize_fims <- function(parameters, data) {
   check_fleet_log_q_rows(parameters)
   check_population_module_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
+  check_maturity_rows(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL

@@ -1285,13 +1285,13 @@ test_that("`initialize_fims()` returns correct error messages", {
   parameters_unknown_maturity <- default_parameters |>
     dplyr::mutate(
       module_type = dplyr::if_else(
-        module_name == "Maturity", "Empirical", module_type
+        module_name == "Maturity", "KnifeEdge", module_type
       )
     )
   #' @description Test that `initialize_fims()` stops on a maturity form FIMS does not have.
   expect_error(
     initialize_fims(parameters = parameters_unknown_maturity, data = data),
-    "\"Empirical\" is not a form of Maturity"
+    "\"KnifeEdge\" is not a form of Maturity"
   )
   parameters_no_growth <- default_parameters |>
     dplyr::filter(module_name != "Growth")

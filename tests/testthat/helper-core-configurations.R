@@ -9,7 +9,7 @@
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 29 configurations. Each is a list with
+#' @return A named list of 40 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -281,11 +281,12 @@ core_configurations <- function() {
   for (module_name in names(forms)) {
     for (module_type in names(forms[[module_name]])) {
       name <- paste0(FIMS:::pascal_to_snake(module_name), "_", module_type)
+      data <- with_form_data(data_big, module_name, module_type)
       configurations[[name]] <- list(
         parameters = with_form(
-          default_parameters, data_4_model, module_name, module_type
+          default_parameters, FIMSFrame(data), module_name, module_type
         ),
-        data = data_big
+        data = data
       )
     }
   }
