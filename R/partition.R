@@ -710,8 +710,8 @@ check_fecundity_rows <- function(data_rows, categories) {
   if (nrow(rows) == 0) {
     return(cli::format_inline(
       "The model has axes but no {.val fecundity_at_age} data. Give the
-      spawning output of 1 fish at each age for every category, 0 for a
-      category that does not spawn."
+      spawning output of 1 mature fish at each age for every category, 0 for
+      a category that does not spawn."
     ))
   }
   coverage <- row_coverage(rows, categories)

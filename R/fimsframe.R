@@ -2073,6 +2073,85 @@ validate_maturity_at_age <- function(data) {
   invisible(TRUE)
 }
 
+# Fecundity at age can differ by category, such as sex, and FIMSFrame() does
+# not know the categories. So these are the checks that need none. The model
+# build checks that each category has 1 row for each age in each year
+# (read_fecundity()).
+validate_fecundity_at_age <- function(data, ages, years) {
+  # Without ages there is no age dimension to fill
+  if (!"age" %in% colnames(data)) {
+    return(invisible(TRUE))
+  }
+  fecundity_rows <- dplyr::filter(data, .data[["type"]] == "fecundity_at_age")
+  if (NROW(fecundity_rows) == 0) {
+    return(invisible(TRUE))
+  }
+
+  outside_timings <- setdiff(
+    stats::na.omit(unique(fecundity_rows[["timing"]])),
+    years
+  )
+  if (length(outside_timings) > 0) {
+    cli::cli_abort(c(
+      "x" = "The {.var fecundity_at_age} type in your input data contains
+      information for years outside {min(years)}-{max(years)}, the model
+      years and the year after the last model year.",
+      "i" = "The invalid fecundity-at-age data occurs in the following
+      timings: {outside_timings}.",
+      "i" = "Remove these rows of fecundity-at-age data, or extend the modeled
+      years by adding a catch row for each of these years.",
+      "i" = "Only the model years and the year after the last model year are
+      allowed."
+    ))
+  }
+
+  # Fecundity is not fit to data, so -999 is not a missing observation. The
+  # model would use it as a number in spawning output. An infinite value
+  # would make spawning output, and the objective, not a number.
+  invalid_values <- fecundity_rows[["observed"]][
+    !is.finite(fecundity_rows[["observed"]]) | fecundity_rows[["observed"]] < 0
+  ]
+  if (length(invalid_values) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var fecundity_at_age} has values that are missing, negative or
+      infinite: {.val {unique(invalid_values)}}.",
+      "i" = "Fecundity at age is used to calculate spawning output, so every
+      row needs a finite value of 0 or more. Missing values, including -999,
+      are not allowed.",
+      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
+      !is.finite(observed) | observed < 0)} to find the rows."
+    ))
+  }
+
+  fecundity_fleets <- unique(stats::na.omit(fecundity_rows[["fleet"]]))
+  if (length(fecundity_fleets) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var fecundity_at_age} has rows for
+      {cli::qty(length(fecundity_fleets))}fleet{?s} {.val {fecundity_fleets}}.",
+      "i" = "{.var fecundity_at_age} is an input for the population, so its
+      rows need {.code fleet = NA}.",
+      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
+      !is.na(fleet))} to find the rows."
+    ))
+  }
+
+  # The rows do not set the model ages, so a row for another age would not be
+  # read.
+  other_ages <- setdiff(fecundity_rows[["age"]], ages)
+  if (length(other_ages) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.var fecundity_at_age} has rows for ages that are not model ages
+      ({min(ages)}-{max(ages)}): {.val {other_ages}}.",
+      "i" = "The model ages come from the age compositions ({.var age_comp})
+      and the population weight at age ({.var weight_at_age} with
+      {.code fleet = NA}).",
+      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
+      !age %in% {min(ages)}:{max(ages)})} to find the rows."
+    ))
+  }
+  invisible(TRUE)
+}
+
 # Each density checks the observations it scores (its `check` in
 # density_functions), so a value it cannot score, such as an index of 0 fit
 # with dlnorm, stops here rather than making the objective NaN. A catch of 0
@@ -2374,9 +2453,12 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' ## data
 #' The input data are both sorted (see the section below on sorting) and
 #' expanded to include -999 observations for all missing rows before returning
-#' them in the data slot. Weight-at-age and maturity-at-age rows are not
-#' expanded (see [model_weight_at_age()]). Maturity-at-age rows do not set the
-#' model ages, so they need 1 row for each model age.
+#' them in the data slot. Weight-at-age, maturity-at-age and
+#' fecundity-at-age rows are not expanded (see [model_weight_at_age()]).
+#' Maturity-at-age and fecundity-at-age rows do not set the model ages, so
+#' they need 1 row for each model age. Fecundity-at-age rows can differ by
+#' sex or area, so the schedule core checks that each has 1 row for each age
+#' in each year it gives.
 #' ### Ages
 #' Currently, ages must be integers, i.e., FIMS cannot accommodate numeric ages
 #' like age 1.5 but we hope that this is something that we will be able to
@@ -2607,6 +2689,11 @@ FIMSFrame <- function(data) {
     )
   }
   validate_maturity_at_age(data)
+  validate_fecundity_at_age(
+    data,
+    ages = ages,
+    years = start_year:(end_year + 1)
+  )
   validate_ageing_error(data, ages = ages, years = years)
   validate_conditional_age_at_length(data, ages = ages)
 

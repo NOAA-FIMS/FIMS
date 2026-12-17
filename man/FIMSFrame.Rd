@@ -29,9 +29,12 @@ needed for different types of models.
 
 The input data are both sorted (see the section below on sorting) and
 expanded to include -999 observations for all missing rows before returning
-them in the data slot. Weight-at-age and maturity-at-age rows are not
-expanded (see \code{\link[=model_weight_at_age]{model_weight_at_age()}}). Maturity-at-age rows do not set the
-model ages, so they need 1 row for each model age.
+them in the data slot. Weight-at-age, maturity-at-age and
+fecundity-at-age rows are not expanded (see \code{\link[=model_weight_at_age]{model_weight_at_age()}}).
+Maturity-at-age and fecundity-at-age rows do not set the model ages, so
+they need 1 row for each model age. Fecundity-at-age rows can differ by
+sex or area, so the schedule core checks that each has 1 row for each age
+in each year it gives.
 \subsection{Ages}{
 
 Currently, ages must be integers, i.e., FIMS cannot accommodate numeric ages
