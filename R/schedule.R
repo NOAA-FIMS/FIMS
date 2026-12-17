@@ -758,6 +758,18 @@ get_schedule <- function(x, data = NULL) {
       {.fn initialize_fims} for a model built with the schedule."
     ))
   }
+  print_schedule(build)
+}
+
+#' Print the categories and the schedule of a build
+#'
+#' Used by get_schedule() and inspect_fims().
+#'
+#' @param build The output of schedule_build(), or the `schedule` element of
+#'   the model data, each with `categories`, `events` and `years`.
+#' @return The schedule as a tibble with 1 row per event and year, invisibly.
+#' @noRd
+print_schedule <- function(build) {
   categories <- build[["categories"]]
   table <- schedule_table(build[["events"]], categories, build[["years"]])
   cat("Categories\n")
