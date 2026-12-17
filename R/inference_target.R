@@ -84,6 +84,8 @@ compile_inference_target <- function(graph, request, schema = NULL) {
       growth_mean_numerics = "1-exp(-k*age_offset) on AD tape; double reference uses -expm1(-k*age_offset)",
       inner_newton = list(tol = 1e-12, grad.tol = 1e-12, step.tol = 1e-12),
       nlminb = list(rel.tol = 1e-14, x.tol = 1e-12, sing.tol = 1e-20, iter.max = 300, eval.max = 500),
+      outer_refinement = list(method = "Newton from marginal Hessian after nlminb convergence", max_steps = 3L,
+        step_scales = c(1, .5, .25, .125), max_objective_roundoff = 1e-10),
       acceptance = list(max_outer_gradient = 1e-4, max_inner_gradient = 1e-6, min_marginal_hessian_rcond = 1e-10)
     ),
     factor_ids = vapply(graph$factors, function(f) f$id, character(1)),

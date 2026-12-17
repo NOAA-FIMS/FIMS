@@ -405,7 +405,13 @@ test_that("each likelihood family's tape matches plain R", {
     estimated_sd("survey1", "age_comp_log_sd")
   ) |>
     expect_tape_matches_plain_r(data_normal, "normal")
-  families <- list(data_4_model, data_normal) |>
+  data_mean <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(type == "index",
+      "~ dlnorm_mean(mean = index_expected, sdlog = 0.2)", uncertainty)) |>
+    FIMSFrame()
+  dplyr::bind_rows(default_parameters, estimated_sd("survey1", "index_log_sd")) |>
+    expect_tape_matches_plain_r(data_mean, "arithmetic-mean lognormal")
+  families <- list(data_4_model, data_normal, data_mean) |>
     purrr::map(\(data) get_data(data)[["uncertainty"]]) |>
     unlist() |>
     FIMS:::parse_data_distribution() |>

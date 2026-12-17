@@ -630,7 +630,15 @@ test_that("each likelihood family's tape is valid away from the start", {
       estimation_type = "fixed_effects"
     )
   }
+  data_mean <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(type == "index",
+      "~ dlnorm_mean(mean = index_expected, sdlog = 0.2)", uncertainty)) |>
+    FIMSFrame()
   family_cases <- list(
+    arithmetic_mean_lognormal = list(
+      parameters = dplyr::bind_rows(default_parameters, estimated_sd("survey1", "index_log_sd")),
+      data = data_mean, nonzero_gradient = "Data.survey1.index_log_sd"
+    ),
     lognormal_and_multinomial = list(
       parameters = dplyr::bind_rows(
         default_parameters,

@@ -188,6 +188,38 @@ fit_rtmb_model <- function(plan, control = list(), schema = NULL) {
   control <- utils::modifyList(plan$manifest$numerical_profile$nlminb, control)
   fit <- stats::nlminb(obj$par, obj$fn, obj$gr, control = control)
   gradient <- obj$gr(fit$par)
+  # nlminb may satisfy its objective criterion while the AD gradient remains
+  # above acceptance. Refine only successful, finite fits; retain all checks.
+  refinement <- plan$manifest$numerical_profile$outer_refinement
+  refinement_steps <- 0L
+  if (fit$convergence == 0 && all(is.finite(c(fit$objective, gradient)))) {
+    for (step in seq_len(refinement$max_steps)) {
+      if (max(abs(gradient)) <= plan$manifest$numerical_profile$acceptance$max_outer_gradient) break
+      curvature <- stats::optimHess(fit$par, obj$fn, obj$gr)
+      direction <- tryCatch({
+        chol(curvature)
+        solve(curvature, as.numeric(gradient))
+      }, error = function(e) NULL)
+      if (is.null(direction) || any(!is.finite(direction))) break
+      accepted <- FALSE
+      for (scale in refinement$step_scales) {
+        candidate <- fit$par - scale * direction
+        value <- obj$fn(candidate)
+        candidate_gradient <- obj$gr(candidate)
+        if (all(is.finite(c(value, candidate_gradient))) &&
+            value <= fit$objective + refinement$max_objective_roundoff &&
+            max(abs(candidate_gradient)) < max(abs(gradient))) {
+          fit$par <- candidate
+          fit$objective <- value
+          gradient <- candidate_gradient
+          refinement_steps <- refinement_steps + 1L
+          accepted <- TRUE
+          break
+        }
+      }
+      if (!accepted) break
+    }
+  }
   if (fit$convergence != 0 || any(!is.finite(c(fit$objective, gradient))) || max(abs(gradient)) > 1e-4) stop("fit: outer optimization or gradient check failed", call. = FALSE)
   H <- stats::optimHess(fit$par, obj$fn, obj$gr)
   covariance <- tryCatch(chol2inv(chol(H)), error = function(e) stop("fit: marginal Hessian is not positive definite; check identification and variance boundaries", call. = FALSE))
@@ -244,7 +276,7 @@ fit_rtmb_model <- function(plan, control = list(), schema = NULL) {
       max_abs_gradient = max(abs(gradient)), max_abs_inner_gradient = max(abs(inner_gradient)),
       marginal_hessian = H, latent_hessian = latent_hessian, marginal_hessian_rcond = rcond(H),
       marginal_hessian_method = "stats::optimHess central differences of Laplace AD gradient",
-      optimizer_control = control, inner_control = plan$manifest$numerical_profile$inner_newton
+      optimizer_control = control, outer_refinement_steps = refinement_steps, inner_control = plan$manifest$numerical_profile$inner_newton
     ),
     manifest = plan$manifest, backend_versions = obj$backend_versions
   )
