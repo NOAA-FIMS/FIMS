@@ -24,6 +24,8 @@ If you are adding a new module to FIMS (e.g., a new selectivity function, recrui
 
 That guide explains the current architecture in detail. The quick checklist below is intended to help you keep track of the files and workflows you will usually need to touch.
 
+[inst/architecture/README.md](inst/architecture/README.md) gives the layers of the package and the rules each follows, and [inst/architecture/decisions.md](inst/architecture/decisions.md) the design decisions made and still open.
+
 #### Quick checklist for new module work
 
 **R implementation**

@@ -1,0 +1,98 @@
+# FIMS decisions
+
+Decisions on how FIMS is built, newest first, and the decisions still open. The architecture and rules they shape are in [README.md](README.md). A PR that makes or changes a decision adds or moves its row here.
+
+## Decided
+
+Rows decided by Grant alone stay open to the team's review until the team agrees (O12).
+
+| Date | Decision | Who | Where recorded |
+|---|---|---|---|
+| 2026-12-17 | Design rule 12, which leaves files identical to C++ FIMS alone, ends when v1.0 is released and the RTMB backend replaces C++ FIMS. | Grant | Eric's comment on the architecture document (O22) |
+| 2026-12-17 | Readability, and what adding a form or module costs, decide design. C++ FIMS guides code style and names only (design rule 7). | Grant | Eric's comment on the architecture document (O7) |
+| 2026-12-17 | The architecture, rules and decisions are kept in this folder and updated in the PR that changes them. | Eric (proposed), Grant | Eric's comment on the architecture document, Grant's email of 2026-12-17 |
+| 2026-12-16 | Fecundity-at-age rows follow the timing rules of weight and maturity at age. A missing year after the last model year and a row that names a fleet stop. Fecundity stays a data input, not a module type, until spawning biomass with 2 sexes is settled. | Grant | [#2082](https://github.com/NOAA-FIMS/FIMS/pull/2082) |
+| 2026-12-16 | Maturity gains an Empirical form that reads the proportion mature at age from `maturity_at_age` data rows, the default when such rows exist. Rows with timing = NA apply to every year, and timed rows replace them in their year. | Grant | [#2081](https://github.com/NOAA-FIMS/FIMS/pull/2081) |
+| 2026-12-16 | A prior can use any data density except the multinomial. A density is 1 table entry, not a module type. The prior `distribution` column keeps "Dnorm" and "Dlnorm" until O1 is settled. | Grant | [#2080](https://github.com/NOAA-FIMS/FIMS/pull/2080) |
+| 2026-12-16 | Each data type is 1 file and 1 entry, with an optional hook for its own expected values. | Grant | [#2077](https://github.com/NOAA-FIMS/FIMS/pull/2077) |
+| 2026-12-16 | Projection years use recruitment deviations around the stock-recruit curve, or the mean recruitment of chosen years, not the `log_r` form. | Grant | [Discussion 2084](https://github.com/NOAA-FIMS/FIMS/discussions/2084) |
+| 2026-12-16 | v1.0 is released by September 30, 2027. | Kelli | [Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045) |
+| 2026-12-16 | In the initial draft due January 6, 2027, age, length and year are not axes. The team weighs in after (O16). | Grant, with Kelli's agreement for the draft | [Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045), [#2078](https://github.com/NOAA-FIMS/FIMS/pull/2078) |
+| 2026-12-16 | Ages FIMS cannot use stop with a message. The model ages come from the `age_comp` and `weight_at_age` rows. | Grant | [#2075](https://github.com/NOAA-FIMS/FIMS/pull/2075) |
+| 2026-12-15 | Retention is a module type with the selectivity forms. Catch data stay all catch. Reported F counts the fish that die, kept or discarded, and `discard_mortality` is fixed, 1 by default. | Grant | [#2076](https://github.com/NOAA-FIMS/FIMS/pull/2076) |
+| 2026-12-15 | The default `log_M` is 1 row for all ages and years. For M by age, use 1 row per age instead. | Grant | [#2070](https://github.com/NOAA-FIMS/FIMS/pull/2070) |
+| 2026-12-15 | NaturalMortality (AgeSpecific, WeightBased) and InitialNumbers (Equilibrium default, Free) become module types. | Grant | [#2066](https://github.com/NOAA-FIMS/FIMS/pull/2066), [#2068](https://github.com/NOAA-FIMS/FIMS/pull/2068), [#2069](https://github.com/NOAA-FIMS/FIMS/pull/2069) |
+| 2026-12-15 | Ricker and Mean stock-recruit forms. Ricker uses `logit_steep` with a constant `steep_max` row, default 5. | Grant | [#2067](https://github.com/NOAA-FIMS/FIMS/pull/2067) |
+| 2026-12-15 | Catchability is a module type with Linear (default) and Power forms. Analytical q is left out (O24). | Grant | [#2057](https://github.com/NOAA-FIMS/FIMS/pull/2057) |
+| 2026-12-15 | Processes can vary by sex or area. Fits do not stop for possible non-identifiability, as in glmmTMB. | Grant | [#2058](https://github.com/NOAA-FIMS/FIMS/pull/2058) |
+| 2026-12-14 | The backend moves from Grant's fork to NOAA-FIMS/FIMS. | FIMS-RTMB planning group | Dec 14 notes, [#2049](https://github.com/NOAA-FIMS/FIMS/pull/2049) |
+| 2026-12-13 | Each module type declares its forms, owner and label rules in its own file. Declarations, forms and densities are plain named lists, not S7 or R6 classes (O4), and FIMSFrame and FIMSFit stay S4. | Grant | [#2056](https://github.com/NOAA-FIMS/FIMS/pull/2056) |
+| 2026-12-13 | Processes by age. Constant rows are left out of process densities, but priors score them. | Grant | [#2054](https://github.com/NOAA-FIMS/FIMS/pull/2054), [#2055](https://github.com/NOAA-FIMS/FIMS/pull/2055) |
+| 2026-12-12 | F is estimated for each catch cell: a year plus the axis levels of that year's catch rows, so catch by area gives a fleet 1 F per area. `Fmort_multiplier` is a fixed input between 0 and 1. | Grant | [#2049](https://github.com/NOAA-FIMS/FIMS/pull/2049) |
+| 2026-12-11 | Each population's numbers are 1 \[category, age\] matrix. The schedule core is added beside catch at age, opt-in while it is reviewed. | Grant | [#2049](https://github.com/NOAA-FIMS/FIMS/pull/2049) |
+| 2026-12-10 | The FIMS backend moves to RTMB. | FIMS team | Kelli's email "FIMS - Summary of RTMB Decision" |
+| 2026-12-01 | Model parts are found by name: flat parameter names such as `Selectivity.fleet1.slope`, and quantity names declared per model type. Densities are 1 lookup table. | Grant | [#2049](https://github.com/NOAA-FIMS/FIMS/pull/2049) (first as PR 3 on Grant's fork) |
+| 2026-11-28 | JSON output is removed. The `get_estimates()` table is stored in the fit, and jsonlite is no longer a dependency. | Grant | Commit b46857c48 |
+| 2026-11-07 | The FIMS front end (FIMSFrame, the parameter table, `fit_fims()`, `get_estimates()`) and FIMS names are kept. | Grant | Tradeoffs doc |
+
+## Open
+
+E1 to E20 are the decisions in Eric's review of 2026-12-17, with Eric's preferred option under "Proposed" and timing under "When". O1 to O28 are the other open questions. The 7 questions in Grant's review request of 2026-12-16 are E1 (question 4), E2 (6), E10 (3 and 5), E11 (7), O1 (1) and O2 (2).
+
+### Eric's review
+
+| # | Decision | Proposed | When |
+|---|---|---|---|
+| E1 | Cores in v1.0 | The schedule core only, once it passes 4 gates: equivalence with the reference models and the C++ fixture, a cost limit (E17), readability (O6) and a schedule-core retape test. If cost or readability fails, keep both cores and share their equation functions. | After E14 and E17 |
+| E2 | How the core and model type are chosen | Declared at setup, such as `setup_default_parameters(model_type = )`, and stored in the parameter table and the fit, in place of the session option. | Before the backend branch merges |
+| E3 | The unfished run | A second schedule built at setup (M only, R0 recruitment, no fleet events), not a flag every event checks. Reference points and projections reuse it. | With E1 |
+| E4 | Records by category | \[category, age, year\] arrays in place of lists of year-by-age matrices. | With E1 |
+| E5 | Where checks run | Once at build, with a dry run of each form on plain numbers that reports every problem together. | With E1 |
+| E6 | Matching density inputs | Store each source's index at build, so the taped code reads `value[index]` and nothing is inferred from lengths. | Before the backend branch merges |
+| E7 | Sentinel values (general FIMS, in part) | Accept NA for missing data at input. Later, remove -999 and the -200 `log_Fmort` rows inside the package. | NA at input by v1.0, the rest after |
+| E8 | What makes an axis | Only declared axes. Other data columns are ignored with a message. | Before the backend branch merges |
+| E9 | Overlapping parameter rows | Keep "the more specific row wins, a tie stops", and add a summary of which row each category reads. | v1.0 |
+| E10 | Model ages, years and length bins (general FIMS) | Inferred from the data and printed, with optional arguments to `FIMSFrame()`. `setup_default_parameters()` prints each default it chose, including the 3 changed defaults: equilibrium initial numbers (#2069), 1 `log_M` row (#2070) and q in Catchability (#2057). | v1.0 |
+| E11 | Input transition matrices | Constant rows in the parameter table, written by a helper, with a check that each level's proportions sum to 1. #2062 adds an Empirical transition form that reads `transition_at_age` data rows instead. | Before #2062 merges |
+| E12 | Column names (general FIMS) | Rename `module_name` to module and `module_type` to form, together with `estimation_status` and `not_estimated` ([#1907](https://github.com/NOAA-FIMS/FIMS/pull/1907)), in 1 breaking change. Whether "derived" stays an estimation type is open too. | Before the backend branch merges, with the team |
+| E13 | Parameter scale for users (general FIMS) | Natural-scale setters, such as `q = 0.5` written as `log(0.5)` in the `log_q` row, and a natural-scale column in `get_estimates()`. Priors stay on the working scale. Kelli and Andrea want parameters and priors given on the natural scale, with the Jacobian handled by FIMS ([issue 431](https://github.com/NOAA-FIMS/FIMS/issues/431)). | v1.0, with the team |
+| E14 | C++ reference before C++ development stops | Record C++ FIMS objective and gradient snapshots at fixed parameter values, for each form and likelihood family, with the 3 changed defaults (E10) set back in each test. | 2026-12-31, owner not set |
+| E15 | Removing C++ | 1 release with both backends, then delete C++. | v1.0, with the team |
+| E16 | Lint coverage of taped code | A file-name prefix for every file that runs on the tape, so the lint test reads them by pattern. The Google Doc this folder replaces also asked about name prefixes for every file in the flat R/ folder. | Before the backend branch merges |
+| E17 | Performance gate | Measure peak memory, `sdreport()` time, taping and retaping, not only fit time, and agree a limit for each. | Before E1 |
+| E18 | v1.0 scope (general FIMS) | The stage-1 case studies, plus 1 real assessment fitted end to end as the gate. Areas, transitions, retention, new data types and forms with no case study (Ricker, Power q, WeightBased M) are labeled experimental. | Before the v1.0 list, with the team |
+| E19 | Age-only form contract (general FIMS, in part) | Decide now whether a form's first input is age or a neutral name that can hold length, and add a test-only toy model type. Build length-based models later. | v1.0 |
+| E20 | Adding features | Scaffolds such as `use_fims_form()` and `use_fims_data_type()`, 1 entry shape for every table (Growth and Transition included), declarations that hold their table of forms, and a Collate field. Discuss user-added forms after v1.0. | Scaffolds by v1.0, user-added forms after |
+
+### Other open questions
+
+| # | Question | Notes |
+|---|---|---|
+| O1 | Priors as data rows ([Discussion 1943](https://github.com/NOAA-FIMS/FIMS/discussions/1943)) or through `add_priors()` | Andrea proposed data rows. Eric: keep `add_priors()`, since a prior targets a parameter. Related: E13. |
+| O2 | Lookup by ID: a key table built at setup, or numeric IDs as in `variable_map` | Andrea's deck, slide 8, Fix now. Eric: a key table by name is enough, with E6. |
+| O3 | Quantities that declare their own dimensions | Andrea's deck, slide 8, Fix now. The `quantities` field of a data type (#2077) is the only declaration. |
+| O4 | Plain lists or S7 classes for modules | Plain lists since #2056. Andrea's deck lists this under Defer. |
+| O5 | Where each module type's rules live, and whether the lookup tables are the registries Eric's P4 rules out | Eric: lookup tables are fine when fixed in the package source and read directly, not by a string name. |
+| O6 | The readability test for the 2026-12-23 review | Grant's draft: example models, and the M, F and recruitment equations within 3 or 4 files (Dec 14 notes). Eric: a timed task for a new user on 1 agreed model. |
+| O7 | Which design rule wins when readability (rule 6) and following C++ FIMS patterns (the former rule 7) conflict | Decided 2026-12-17 (see Decided). |
+| O8 | What makes 1 population | Grant's proposal (2026-12-10): fish that can change from one category to another, such as by maturing or moving, or that share 1 stock-recruit curve (Dec 14 notes rule 1, Discussion 2045). |
+| O9 | Which quantities get standard errors ([issue 1241](https://github.com/NOAA-FIMS/FIMS/issues/1241)) | Only pooled population values get them. |
+| O10 | Whether a constant row inside a random walk or AR1 anchors the process (#2058) | |
+| O11 | OSA residuals for compositions ([issue 546](https://github.com/NOAA-FIMS/FIMS/issues/546)), and the residuals and columns stockplotr reads ([#1996](https://github.com/NOAA-FIMS/FIMS/pull/1996)) | |
+| O12 | Whether #2057, #2069 and #2070, which change what users type or get, need a Discussion, and whether additions do too | Eric: treat interface changes in the Decided table as provisional until the team agrees. |
+| O13 | Whether tools that read FIMS output, such as stockplotr, needed the JSON output (removed 2026-11-28) | Eric D9 |
+| O14 | `validate_parameters()` and a data dictionary for the parameter table | Eric D3 |
+| O15 | Formulas stored as text, such as in `fitted_uncertainty` | A package such as distributional would be a new dependency. |
+| O16 | Whether age, length and time become axes like sex and area in v1.0 or later ([Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045)) | Related: E19. |
+| O17 | How spawning biomass and output are defined with a sex axis, and whether fecundity becomes a module type with forms ([#2004](https://github.com/NOAA-FIMS/FIMS/issues/2004), [#1854](https://github.com/NOAA-FIMS/FIMS/issues/1854)) | |
+| O18 | The `log_sd` column of the data ([issue 1810](https://github.com/NOAA-FIMS/FIMS/issues/1810) asks to remove it) | |
+| O19 | Committing the identity-check scripts to the repository | Eric: commit them so reviewers can run them. |
+| O20 | The minimum R version | DESCRIPTION allows R (>= 4.2.0), and the automated checks use R 4.6. Before R 4.6, `which.max()` and `which.min()` give a wrong value on AD values instead of an error. Eric: test the minimum or raise it. |
+| O21 | A message for possible non-identifiability | Fits do not stop for it (#2058). Eric: warn, and point to `sanity_fims()`. |
+| O22 | When design rule 12 ends | Decided 2026-12-17 (see Decided). |
+| O23 | Whether each fleet names its population (Eric D5), or catch rows say where a fleet fishes, as now | See "Differences" in [README.md](README.md). |
+| O24 | Analytical q, left out of #2057 | |
+| O25 | What the data-type expected hook receives | Tagging and close-kin data need the type's own parameters, spawning output, values by category, and data with no fleet. |
+| O26 | Whether a year with -999 catch counts toward where a fleet fishes | It does not. |
+| O27 | Retained and discarded catch data ([Discussion 2083](https://github.com/NOAA-FIMS/FIMS/discussions/2083)) | |
+| O28 | Projections, reference points and control rules ([Discussion 2084](https://github.com/NOAA-FIMS/FIMS/discussions/2084)) | |
