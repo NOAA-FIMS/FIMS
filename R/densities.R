@@ -8,7 +8,8 @@
 #    and a number is a constant.
 # 2. resolve_densities() looks up each name at setup, in the table from
 #    density_name_table(): a parameter, a population quantity, a fleet
-#    prediction or a data set. So fims_model() only reads values by name
+#    prediction or a data set, and the positions each density reads. So
+#    fims_model() only reads values by name, at those positions
 #    (density_inputs() in R/model.R). Each density is linked to its values
 #    once, when the model is set up.
 #
@@ -88,17 +89,29 @@ prior_densities <- function(parameter_table) {
     check_density_parameter_rows(rows, target_rows, target)
     family <- prior_family(rows, target)
     hyperparameter_labels <- setdiff(unique(rows[["label"]]), "expected_mean")
+    expected <- name_of("expected_mean")
+    hyperparameters <- lapply(
+      stats::setNames(hyperparameter_labels, hyperparameter_labels),
+      name_of
+    )
+    # A mean or density parameter, such as an sd, with 1 row per target value
+    # is read at the target's positions, so each target value is scored with
+    # its own mean and sd. Its rows match the target's by year and age
+    # (check_density_parameter_rows()).
+    has_target_rows <- function(name) {
+      sum(rows[["name"]] %in% name) == nrow(target_rows)
+    }
     spec <- list(
       distribution_type = "prior",
       nll_label = target,
       family = family,
       target = target,
       positions = positions[!duplicated(shared_key)],
-      expected = name_of("expected_mean"),
-      hyperparameters = lapply(
-        stats::setNames(hyperparameter_labels, hyperparameter_labels),
-        name_of
-      ),
+      expected = expected,
+      hyperparameters = hyperparameters,
+      by_value = names(Filter(
+        has_target_rows, c(list(expected = expected), hyperparameters)
+      )),
       fleet = NA_character_
     )
     # The prior's rows must be its density's parameters, such as log_sd,
@@ -266,6 +279,23 @@ process_densities <- function(parameter_table) {
     density_parameters <- as.list(hyperparameter_name[intersect(
       c("log_sd", "logit_rho"), names(hyperparameter_name)
     )])
+    # A mean, sd or rho with 1 row per target value is read at the target's
+    # positions, so each target value is scored with its own. Its rows match
+    # the target's by year and age (check_density_parameter_rows()). When the
+    # mean is a population quantity, as for a recruitment process, it has 1
+    # value per process value: 1 per year from the 2nd model year.
+    has_target_rows <- function(name) {
+      sum(hyperparameter_rows[["name"]] %in% name) == nrow(target_rows)
+    }
+    is_mean_by_value <- if (!is.na(hyperparameter_name["expected_mean"])) {
+      has_target_rows(hyperparameter_name[["expected_mean"]])
+    } else {
+      is.character(expected)
+    }
+    by_value <- c(
+      if (is_mean_by_value) "expected",
+      names(Filter(has_target_rows, density_parameters))
+    )
     is_estimated <- target_rows[["estimation_type"]] != "constant"
     positions <- NULL
     if (!all(is_estimated)) {
@@ -318,6 +348,7 @@ process_densities <- function(parameter_table) {
       positions = positions,
       expected = expected,
       hyperparameters = density_parameters,
+      by_value = by_value,
       fleet = NA_character_
     )
   }
@@ -533,10 +564,16 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' module_name "Data", the fleet, and label "<data type>_<parameter>" (e.g.,
 #' "index_log_sd"), which replaces it so it can be estimated.
 #'
+#' A data set with 1 value per year (layout "year" in observation_types())
+#' is compared with the model years of a population quantity by year
+#' (`model_years`, used in resolve_densities()). Rows of any other layout
+#' are not years, so the quantity is read whole.
+#'
 #' @param likelihoods The `likelihoods` element of the model data.
 #' @param parameter_names The flat parameter names.
+#' @param n_years The number of model years.
 #' @noRd
-data_density_specs <- function(likelihoods, parameter_names) {
+data_density_specs <- function(likelihoods, parameter_names, n_years) {
   lapply(unname(likelihoods), function(likelihood) {
     hyperparameters <- likelihood[["parameters"]]
     for (name in names(hyperparameters)) {
@@ -549,6 +586,7 @@ data_density_specs <- function(likelihoods, parameter_names) {
         hyperparameters[[name]] <- flat_name
       }
     }
+    layout <- observation_types()[[likelihood[["data_type"]]]][["layout"]]
     list(
       distribution_type = "data",
       # A data component of the schedule core has its own label
@@ -567,6 +605,7 @@ data_density_specs <- function(likelihoods, parameter_names) {
       positions = NULL,
       expected = likelihood[["link"]],
       hyperparameters = hyperparameters,
+      model_years = if (identical(layout, "year")) seq_len(n_years),
       fleet = likelihood[["fleet"]],
       component = likelihood[["name"]]
     )
@@ -654,8 +693,11 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #' density, a name with no fleet, such as "log_catch_expected", is also its
 #' own fleet's prediction. A number is a constant, such as the steps of an
 #' AR1 process. The positions of a prior or process are those of its 1
-#' target. A density on several parameters has no positions and scores every
-#' value.
+#' target, and its mean and own parameters with 1 value per target value
+#' (`by_value`) are read at the same positions. A density on several
+#' parameters has no positions and scores every value. A data set with 1
+#' value per year reads a population quantity by year
+#' (population_quantities_by_year) at the model years (`model_years`).
 #'
 #' @param specs Density specs, from initialize_densities() and
 #'   data_density_specs().
@@ -665,12 +707,28 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #'   density_functions), and its `observed`, `expected` and `hyperparameters`
 #'   as lists of sources. A source has a `kind` ("parameter", "population",
 #'   "fleet", "data" or "constant"), a `name`, a `fleet` (of a fleet
-#'   prediction), a `value` (of a constant) and `positions` (the values a
-#'   prior or process scores, NULL for every value).
+#'   prediction), a `value` (of a constant) and `positions` (the values
+#'   density_inputs() reads, NULL for every value).
 #' @noRd
 resolve_densities <- function(specs, name_table) {
   densities <- lapply(specs, function(spec) {
     check_density_arguments(spec)
+    positions_of <- function(role) {
+      if (role %in% spec[["by_value"]]) spec[["positions"]]
+    }
+    expected <- resolve_sources(
+      spec[["expected"]], "expected value", spec, name_table,
+      positions_of("expected")
+    )
+    if (!is.null(spec[["model_years"]])) {
+      expected <- lapply(expected, function(density_source) {
+        if (density_source[["kind"]] == "population" &&
+          density_source[["name"]] %in% population_quantities_by_year) {
+          density_source[["positions"]] <- spec[["model_years"]]
+        }
+        density_source
+      })
+    }
     list(
       distribution_type = spec[["distribution_type"]],
       nll_label = spec[["nll_label"]],
@@ -678,11 +736,11 @@ resolve_densities <- function(specs, name_table) {
       observed = resolve_sources(
         spec[["target"]], "target", spec, name_table, spec[["positions"]]
       ),
-      expected = resolve_sources(
-        spec[["expected"]], "expected value", spec, name_table
-      ),
+      expected = expected,
       hyperparameters = Map(
-        function(value, name) resolve_sources(value, name, spec, name_table),
+        function(value, name) {
+          resolve_sources(value, name, spec, name_table, positions_of(name))
+        },
         spec[["hyperparameters"]], names(spec[["hyperparameters"]])
       )
     )

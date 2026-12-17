@@ -728,7 +728,7 @@ fill_data_columns <- function(estimates, input, report, values, model) {
     target <- which(estimates[["label"]] == row_label & is_owner)
     link_rows <- which(estimates[["label"]] == link & is_owner)
     # A population quantity by year can have 1 more year than the data,
-    # which are compared with its model years (density_inputs()).
+    # which are compared with its model years (resolve_densities()).
     if (expected_source[["kind"]] == "population") {
       target <- utils::head(target, n_observations)
       link_rows <- utils::head(link_rows, n_observations)

@@ -116,23 +116,43 @@ test_that("`density_inputs()` returns correct outputs for edge cases", {
     Fleet.fleet1.log_Fmort_prior_expected_mean = c(-1.1, -1.2, -2.3),
     Fleet.fleet1.log_Fmort_prior_log_sd = log(0.5)
   )
+  # resolve_densities() gives a mean with 1 value per target value the
+  # target's positions.
+  by_value_entry <- prior_entry
+  by_value_entry[["expected"]] <- list(source_of(
+    "parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean",
+    positions = c(1L, 3L)
+  ))
   inputs <- FIMS:::density_inputs(
-    prior_entry, parameters,
+    by_value_entry, parameters,
     model = NULL, model_data = NULL
   )
-  #' @description Test that `density_inputs()` subsets a prior mean with 1 value per target value at the same positions, so each mean stays with its value.
+  #' @description Test that `density_inputs()` reads a prior mean with 1 value per target value at the positions it is given, so each mean stays with its value.
   expect_equal(
     object = inputs[["expected"]],
     expected = c(-1.1, -2.3)
   )
   parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(c(0.5, 0.6, 0.7))
-  #' @description Test that `density_inputs()` subsets a prior log_sd with 1 value per target value at the same positions, so each sd stays with its value.
+  by_value_entry[["hyperparameters"]][["log_sd"]] <- list(source_of(
+    "parameter", "Fleet.fleet1.log_Fmort_prior_log_sd",
+    positions = c(1L, 3L)
+  ))
+  #' @description Test that `density_inputs()` reads a prior log_sd with 1 value per target value at the positions it is given, so each sd stays with its value.
   expect_equal(
     object = FIMS:::density_inputs(
-      prior_entry, parameters,
+      by_value_entry, parameters,
       model = NULL, model_data = NULL
     )[["hyperparameters"]][["log_sd"]],
     expected = log(c(0.5, 0.7))
+  )
+  parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(0.5)
+  #' @description Test that `density_inputs()` reads a source with no positions whole, whatever its length, so a mean the same length as the target is not subset unless setup says so.
+  expect_error(
+    object = FIMS:::density_inputs(
+      prior_entry, parameters,
+      model = NULL, model_data = NULL
+    ),
+    regexp = "Fleet.fleet1.log_Fmort.*3.*expected.*for.*2"
   )
 })
 
@@ -146,9 +166,10 @@ test_that("`density_inputs()` gives a process its estimated values and steps", {
     observed = list(
       source_of("parameter", "Catchability.survey1.log_q", positions = c(1L, 3L, 4L))
     ),
-    expected = list(
-      source_of("parameter", "Catchability.survey1.log_q_expected_mean")
-    ),
+    expected = list(source_of(
+      "parameter", "Catchability.survey1.log_q_expected_mean",
+      positions = c(1L, 3L, 4L)
+    )),
     hyperparameters = list(
       log_sd = list(source_of("parameter", "Catchability.survey1.log_q_log_sd")),
       logit_rho = list(source_of("parameter", "Catchability.survey1.log_q_logit_rho")),
@@ -170,7 +191,7 @@ test_that("`density_inputs()` gives a process its estimated values and steps", {
     object = inputs[["observed"]],
     expected = c(-0.1, 0.2, 0.3)
   )
-  #' @description Test that `density_inputs()` subsets a process mean with 1 value per target value at the same positions.
+  #' @description Test that `density_inputs()` reads a process mean with 1 value per target value at the positions it is given.
   expect_equal(
     object = inputs[["expected"]],
     expected = c(-0.2, 0.1, 0.1)

@@ -317,6 +317,8 @@ test_that("a hand-written prior mean for each value is matched by year", {
   prior <- FIMS:::prior_densities(table)[[1]]
   #' @description Test that a prior with 1 mean per year scores every year of its target.
   expect_equal(object = prior[["positions"]], expected = 1:6)
+  #' @description Test that `prior_densities()` reads a mean with 1 row per year of its target at the target's positions, and its 1 sd whole.
+  expect_equal(object = prior[["by_value"]], expected = "expected")
 
   #' @description Test that `initialize_parameters()` errors for a prior with 1 mean per year and no timing, because its 6 means share 1 timing and age.
   expect_error(

@@ -268,6 +268,11 @@ test_that("a data set can be compared with a population quantity", {
     expected = list(kind = "population", name = "spawning_biomass"),
     ignore_attr = TRUE
   )
+  #' @description Test that initialize_fims() has a data set by year read the model years of spawning biomass, which also has the year after the last.
+  expect_equal(
+    object = index_density[["expected"]][[1]][["positions"]],
+    expected = model_years
+  )
 
   fit <- fit_fims(input, optimize = TRUE, get_sd = FALSE)
   #' @description Test that a model with a data set compared with a population quantity fits.
@@ -394,6 +399,30 @@ test_that("the declared quantity names are the ones the model makes", {
     object = unique(made_fleet_names),
     expected = declared[["fleet"]]
   )
+})
+
+test_that("the population quantities by year have the year after the last model year", {
+  for (core in c("catch_at_age", "schedule")) {
+    input <- withr::with_options(
+      list(fims.core = core),
+      initialize_fims(default_parameters, data = data_4_model)
+    )
+    population <- FIMS:::model_predictions(
+      input[["parameters"]], input[["model_data"]]
+    )[["population"]]
+    is_next_year <- vapply(
+      population,
+      \(value) !is.matrix(value) && length(value) == n_years + 1,
+      logical(1)
+    )
+    #' @description Test that population_quantities_by_year lists every population quantity with 1 value per model year and the year after the last, and no other, in both cores, so a data set by year reads their model years.
+    expect_setequal(
+      object = intersect(
+        FIMS:::population_quantities_by_year, names(population)
+      ),
+      expected = names(population)[is_next_year]
+    )
+  }
 })
 
 ## Edge handling ----
@@ -555,6 +584,34 @@ test_that("a misspelled process mean, or a quantity not made, stops", {
   expect_error(
     object = fit_fims(input, optimize = FALSE),
     regexp = "survey1_index.*29.*expected values for.*30"
+  )
+
+  # A data type keyed by birth year, whose 30 rows (10 cohorts, each seen at
+  # ages 2 to 4) are not the 30 model years. Its rows cannot be matched to the
+  # years of spawning biomass by position.
+  cohort_biomass_type <- list(
+    label = "cohort_biomass", source = "survey", layout = "keyed",
+    composition = FALSE, osa = FALSE, keys = "birth_year",
+    read = FIMS:::read_index
+  )
+  fims_types <- FIMS:::observation_types()
+  testthat::local_mocked_bindings(observation_types = function() {
+    c(fims_types, list(cohort_biomass = cohort_biomass_type))
+  })
+  cohort_rows <- tidyr::expand_grid(birth_year = 1:10, age = 2:4) |>
+    dplyr::mutate(
+      type = "cohort_biomass", fleet = "survey1", timing = birth_year + age,
+      age = NA_real_, observed = 5000, unit = "mt",
+      uncertainty = "~ dnorm(mean = spawning_biomass, sd = 500)"
+    )
+  cohort_frame <- suppressWarnings(
+    FIMSFrame(dplyr::bind_rows(data_big, cohort_rows))
+  )
+  input <- initialize_fims(default_parameters, data = cohort_frame)
+  #' @description Test that fit_fims() stops when a data set that is not by year, with as many rows as model years, is compared with a population quantity by year, rather than reading its rows as years.
+  expect_error(
+    object = fit_fims(input, optimize = FALSE),
+    regexp = "survey1_cohort_biomass.*31.*expected values for.*30"
   )
 })
 

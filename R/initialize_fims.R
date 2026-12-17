@@ -119,7 +119,9 @@ initialize_fims <- function(parameters, data) {
   parameter_names <- unique(parameter_table[["name"]])
   density_specs <- c(
     initialize_densities(parameter_table),
-    data_density_specs(model_data[["likelihoods"]], parameter_names)
+    data_density_specs(
+      model_data[["likelihoods"]], parameter_names, model_data[["n_years"]]
+    )
   )
   # A density's mean and own parameters (sd, rho, an estimated data sd) are
   # read by flat name, not by module. as.character() gives character(0) for

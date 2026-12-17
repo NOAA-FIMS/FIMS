@@ -98,14 +98,22 @@ model_quantities[["Schedule"]] <- list(
   population = c(model_quantities[["CatchAtAge"]][["population"]], "spawning_output"),
   fleet = model_quantities[["CatchAtAge"]][["fleet"]]
 )
+# The population quantities by year, with 1 value per model year and 1 more
+# for the start of the year after the last. A data set with 1 value per year
+# is compared with their model years (resolve_densities()).
+# test-density-registry.R checks their lengths against what the model makes.
+population_quantities_by_year <- c(
+  "expected_recruitment", "spawning_biomass", "biomass", "unfished_biomass",
+  "unfished_spawning_biomass", "spawning_biomass_ratio", "spawning_output"
+)
 
 # Likelihood -----------------------------------------------------------------
 
 #' The values a density scores, its expected values and its own parameters
 #'
-#' Each source is read by the kind and name initialize_fims() found for it
-#' (resolve_densities()). What is read depends on names and lengths, never on
-#' parameter values, so the tape does not branch on an estimate.
+#' Each source is read by the kind, name and positions initialize_fims()
+#' found for it (resolve_densities()). What is read is set at setup, never by
+#' parameter values or lengths, so the tape does not branch on an estimate.
 #'
 #' @param density 1 entry of `model_data$densities`.
 #' @param parameters The flat parameter list.
@@ -119,55 +127,28 @@ model_quantities[["Schedule"]] <- list(
 density_inputs <- function(density, parameters, model, model_data) {
   # RTMB: lets c(x, value) keep AD values that depend on parameters.
   "c" <- RTMB::ADoverload("c")
-  value_of <- function(density_source) {
-    density_source_value(
+  # A source with positions, set by resolve_densities(), is read at them. A
+  # prior's or process's target, and a mean or sd with 1 value per target
+  # value, are read at the values the density scores. A population quantity
+  # by year is read at the model years. A source with no positions is read
+  # whole.
+  read <- function(density_source) {
+    value <- density_source_value(
       density_source, density, parameters, model, model_data
     )
+    positions <- density_source[["positions"]]
+    if (is.null(positions)) value else value[positions]
   }
   # Values from several sources, such as a prior on 2 parameters, are
   # joined. 1 source keeps its shape (a matrix of compositions, or of a
   # process by age and year).
-  join <- function(values) {
+  join <- function(sources) {
+    values <- lapply(sources, read)
     if (length(values) == 1) values[[1]] else do.call(c, unname(values))
   }
-  target_values <- lapply(density[["observed"]], value_of)
-  positions <- lapply(density[["observed"]], function(density_source) {
-    density_source[["positions"]]
-  })
-  expected <- join(lapply(density[["expected"]], value_of))
-  hyperparameters <- lapply(density[["hyperparameters"]], function(sources) {
-    join(lapply(sources, value_of))
-  })
-  # A prior scores the values in `positions` (prior_densities()): values
-  # that share 1 estimate once, and each constant value. A process scores
-  # its estimated values (process_densities()). A mean or sd with 1 value per
-  # target value is subset the same way, so each stays with its value. A
-  # density with no positions scores every value. A process's steps have 1
-  # value per step, never 1 per target value, so they are not subset.
-  if (length(target_values) == 1 && !is.null(positions[[1]])) {
-    n_values <- length(target_values[[1]])
-    if (length(expected) == n_values) {
-      expected <- expected[positions[[1]]]
-    }
-    hyperparameters <- lapply(hyperparameters, function(value) {
-      if (length(value) == n_values) value[positions[[1]]] else value
-    })
-  }
-  observed <- join(Map(function(value, position) {
-    if (is.null(position)) value else value[position]
-  }, target_values, positions))
-  # spawning_biomass and the other population quantities by year have 1 more
-  # value than the model years, for the start of the year after the last. A
-  # data set by year is compared with the first n_years values, the model
-  # years.
-  is_population_by_year <- density[["distribution_type"]] == "data" &&
-    density[["expected"]][[1]][["kind"]] == "population" &&
-    !is.matrix(expected) && !is.matrix(observed) &&
-    length(observed) == model_data[["n_years"]]
-  if (is_population_by_year &&
-    length(expected) == model_data[["n_years"]] + 1) {
-    expected <- expected[seq_len(model_data[["n_years"]])]
-  }
+  observed <- join(density[["observed"]])
+  expected <- join(density[["expected"]])
+  hyperparameters <- lapply(density[["hyperparameters"]], join)
   check_density_sizes(density, observed, expected, hyperparameters)
   list(
     observed = observed,
@@ -251,9 +232,10 @@ check_density_sizes <- function(density, observed, expected,
         "x" = "The data density {.val {density[['nll_label']]}} has
         {.val {length(expected)}} expected value{?s} for {.val {n_values}}
         observation{?s}.",
-        "i" = "Data need 1 expected value per observation. A population
-        quantity by year, with 1 more value for the start of the year after
-        the last model year, is read for the model years.",
+        "i" = "Data need 1 expected value per observation. A data set with 1
+        value per year reads spawning biomass, biomass and the other
+        quantities with a value for the year after the last model year at
+        the model years only.",
         "i" = "Check the uncertainty column with {.code
         dplyr::distinct(get_data(data), fleet, type, uncertainty)}."
       ))
