@@ -9,28 +9,37 @@
 
 # lint_model_code ----
 ## Setup ----
-# On AD values, ifelse() stops, approx() stops or warns, and var(),
-# as.integer(), which.max() and which.min() give a wrong value with a
-# warning. fit_fims() stops on that warning only when a fit runs the call and
-# the warning is not suppressed. In model code they are safe on data only.
-# This test lists each use of them in the model files and the files with
-# functions the model calls while RTMB records it, so each new use is checked
-# before it is added. The files are read with R's parser. Comments and
-# strings do not count. A function passed by name, as in
+# On AD values under R 4.6 and RTMB 3.0, approx(), var(), sd() and
+# as.integer() give a wrong value with a warning. sort(x, decreasing = TRUE)
+# gives increasing order with no warning. ifelse(), which.max(), which.min(),
+# pmax(), pmin(), round(), range(), median(), quantile() and rank() stop with
+# an error. A fit finds a warning or an error only when it runs the call
+# (fit_fims() stops on the warning unless it is suppressed), so a call in code
+# no test runs goes unnoticed. In model code these functions are safe on data
+# only. This test lists each use of them in every file that runs while RTMB
+# records the model, so a new use fails the test. max(), min(), abs(), floor()
+# and order() give the right value and derivative when RTMB replays the tape
+# at new parameter values, so they are not watched. Base R functions not named
+# here were not tested. The files are read with R's parser. Comments, strings
+# and fields after $ do not count. A function passed by name, as in
 # apply(x, 1, which.max), does.
+# The package's R files. They are not installed, so R CMD check, which
+# tests the installed package, skips the test of the model files.
+source_directory <- testthat::test_path("..", "..", "R")
+# Each data type's file is read by pattern, so a new data type is checked.
 model_files <- c(
   "model.R", "catch_at_age.R", "compositions.R", "selectivity.R",
   "maturity.R", "recruitment.R", "growth.R", "distributions.R",
   "age_to_length_conversion.R", "fims_math.R", "modules.R", "parameters.R",
   "report.R", "utils.R", "step_year.R", "events.R", "module_sets.R",
-  "transitions.R"
+  "transitions.R", "natural_mortality.R", "initial_numbers.R",
+  "index_catchability.R", "retention.R", "observations.R", "partition.R",
+  list.files(source_directory, pattern = "^data_type_.*[.]R$")
 )
 watched_calls <- c(
-  "approx", "var", "as.integer", "which.max", "which.min", "ifelse"
+  "approx", "var", "sd", "as.integer", "which.max", "which.min", "ifelse",
+  "pmax", "pmin", "round", "range", "sort", "median", "quantile", "rank"
 )
-# The package's R files. They are not installed, so R CMD check, which
-# tests the installed package, skips the test of the model files.
-source_directory <- testthat::test_path("..", "..", "R")
 
 #' Uses of the watched functions in an R file
 #'
@@ -40,8 +49,15 @@ source_directory <- testthat::test_path("..", "..", "R")
 #'   watched function (`call`).
 calls_in_file <- function(path) {
   parse_data <- utils::getParseData(parse(path, keep.source = TRUE))
+  # A name after $, as in settings$round, is a field, not a function.
+  tokens <- parse_data[parse_data[["terminal"]], ]
+  tokens <- tokens[order(tokens[["line1"]], tokens[["col1"]]), ]
+  after_dollar <- tokens[["id"]][
+    c(FALSE, tokens[["token"]][-nrow(tokens)] == "'$'")
+  ]
   is_call <- parse_data[["token"]] %in% c("SYMBOL_FUNCTION_CALL", "SYMBOL") &
-    parse_data[["text"]] %in% watched_calls
+    parse_data[["text"]] %in% watched_calls &
+    !parse_data[["id"]] %in% after_dollar
   # The top-level expression a call is in, such as `f <- function(x) {...}`,
   # is the one whose parent is 0. Its first symbol is the function's name.
   function_name <- vapply(parse_data[["id"]][is_call], function(id) {
@@ -93,9 +109,10 @@ test_that("`calls_in_file()` finds calls, not comments or text", {
     "  message(\"as.integer() in text\")",
     "  x[which.max(x)]",
     "}",
-    "lowest <- function(m) apply(m, 1, which.min)"
+    "lowest <- function(m) apply(m, 1, which.min)",
+    "digits <- function(settings) settings$round"
   ), path)
-  #' @description Test that `calls_in_file()` finds a call to a watched function and a watched function passed by name, with their lines and functions, and skips comments and strings.
+  #' @description Test that `calls_in_file()` finds a call to a watched function and a watched function passed by name, with their lines and functions, and skips comments, strings and fields after $.
   expect_equal(
     object = calls_in_file(path),
     expected = tibble::tibble(
@@ -121,23 +138,41 @@ test_that("`axis_literals_in_file()` finds levels in code, not in comments", {
 
 test_that("each use of a watched function in the model code is known", {
   skip_if_not(dir.exists(source_directory), "The R files are not installed.")
+  #' @description Test that the pattern finds at least 1 data-type file, so renaming those files cannot empty the check without a failure.
+  expect_true(object = any(startsWith(model_files, "data_type_")))
   calls <- purrr::map(
     file.path(source_directory, model_files),
     calls_in_file
   ) |>
     dplyr::bind_rows()
   # Uses known to be on data only, by file, function and call. Lines are left
-  # out, so an edit above a use does not change the list. All 5 are in code
-  # that RTMB does not record: map levels and the bullets of an input message.
+  # out, so an edit above a use does not change the list. The as.integer()
+  # and ifelse() uses are in code that RTMB does not record: map levels and
+  # the bullets of an input message. The pmax() and pmin() uses act on ages
+  # and length bin edges, round() on observed counts, sort() on timing
+  # labels, flow keys and row numbers, and median() on the ages for a
+  # starting value.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
+    "age_to_length_conversion.R", "rebin_weights", "pmax",
+    "age_to_length_conversion.R", "rebin_weights", "pmax",
+    "age_to_length_conversion.R", "rebin_weights", "pmin",
+    "distributions.R", "multinomial_draw", "round",
+    "growth.R", "delta_method_length_sd", "pmax",
+    "growth.R", "von_bertalanffy_length_at_age", "pmax",
+    "growth.R", "von_bertalanffy_schnute_growth", "pmax",
+    "growth.R", "von_bertalanffy_schnute_growth", "pmin",
     "parameters.R", "map_levels", "as.integer",
     "parameters.R", "check_shared_values", "as.integer",
     "parameters.R", "levels_from_map", "as.integer",
+    "partition.R", "category_rows", "sort",
+    "transitions.R", "transition_positions", "sort",
+    "transitions.R", "transition_proportions", "sort",
+    "transitions.R", "transition_starting_values", "median",
     "utils.R", "assert_numeric_length", "ifelse",
     "utils.R", "assert_numeric_length", "ifelse"
   )
-  #' @description Test that the model code uses approx(), var(), as.integer(), which.max(), which.min() and ifelse() only where the use is known to be on data.
+  #' @description Test that the model code uses approx(), var(), sd(), as.integer(), which.max(), which.min(), ifelse(), pmax(), pmin(), round(), range(), sort(), median(), quantile() and rank() only where the use is known to be on data.
   expect_equal(
     object = calls |>
       dplyr::select("file", "function_name", "call") |>
@@ -155,7 +190,7 @@ test_that("each use of a watched function in the model code is known", {
 
 test_that("the model code names no axis or level", {
   skip_if_not(dir.exists(source_directory), "The R files are not installed.")
-  files <- c(model_files, "schedule.R", "observations.R", "partition.R")
+  files <- c(model_files, "schedule.R")
   literals <- purrr::map(file.path(source_directory, files), axis_literals_in_file) |>
     unlist()
   #' @description Test that the model code, the schedule and the data components have no text constant that names an axis or a level, such as "sex" or "female".

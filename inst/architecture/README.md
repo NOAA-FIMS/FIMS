@@ -52,7 +52,7 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 ## Coding rules
 
 - **R only, on RTMB.** The package has no C++ code. DESCRIPTION imports RTMB (>= 3.0), the version the automated checks use, and TMB (>= 1.9.18). \[Kelli's email of 2026-12-10, tradeoffs\]
-- **AD values stay on the tape.** Functions that turn an AD value into a plain number, such as `ifelse()` and `which.max()`, are used on data only. The lint test (`tests/testthat/test-lint-model-code.R`) says which functions it watches and why, and lists each use in the model files. \[Andrea deck, Eric P7\]
+- **AD values stay on the tape.** Functions that turn an AD value into a plain number, such as `ifelse()` and `which.max()`, are used on data only. The lint test (`tests/testthat/test-lint-model-code.R`) says which functions it watches and why, and lists each use in every file that runs on the tape. \[Andrea deck, Eric P7\]
 - **Guards while taping.** `fit_fims()` stops with an error if R warns that an AD value became a plain number. A function that fills a vector with AD values first sets `"[<-" <- RTMB::ADoverload("[<-")`, as `step_year()` does.
 - **The tape is checked against plain R.** After a fit, `check_tape_matches_report()` compares the taped objective and `sdreport()` values with the report rerun in plain R. Tests repeat this for each module type of the catch-at-age model at values away from the start, and record a fresh tape there. \[Eric D12\]
 - **Stable forms.** No `if()` on an AD value. Smooth `ad_max()` and `ad_fabs()` stand in for `max()` and `abs()` where a smooth derivative matters. Densities use RTMB's own functions, such as `RTMB::dnorm()`, and the multinomial is written with `lgamma()`. \[Andrea doc\]
@@ -106,9 +106,6 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **Notes rule 3** (model code never tests whether axes exist): `schedule_model()` and the schedule core's helpers branch on the number of categories or transitions in 5 places (`R/step_year.R`).
 - **Notes rule 4** (each quantity stored by category): spawning output is kept only as the sum over categories (`R/events.R`).
 - **Retained and discarded catch data:** `catch_retained` and `catch_discarded` data types are proposed in [Discussion 2083](https://github.com/NOAA-FIMS/FIMS/discussions/2083) and not built.
-- **AD lint:**
-  - The lint test's file list leaves out `R/natural_mortality.R`, `R/initial_numbers.R`, `R/index_catchability.R`, `R/retention.R`, `R/observations.R`, `R/partition.R` and the data-type files. None uses a watched function today.
-  - Some functions that stop with an error or give a wrong value on AD values are not watched, such as `pmax()`, `round()`, `sd()` and `sort(decreasing = TRUE)`. A use in code no test runs is not found.
 - **Eric P3** (names, not symbols): the schedule core's state names Z and F (`R/step_year.R`).
 - **Eric D12** (a retape test for each model): `test-integration-retape.R` has no schedule-core case. No test loops over `transition_forms` or `event_functions`.
 
