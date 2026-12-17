@@ -96,9 +96,9 @@ test_that("fims_density() works with correct inputs", {
   expect_equal(
     object = fims_distributions,
     expected = tibble::tibble(
-      family = c("dnorm", "dlnorm", "dmultinom"),
-      central_parameter = c("mean", "meanlog", "prob"),
-      other_parameters = list(list("sd"), list("sdlog"), list("size"))
+      family = c("dnorm", "dlnorm", "dmultinom", "dlnorm_mean"),
+      central_parameter = c("mean", "meanlog", "prob", "mean"),
+      other_parameters = list(list("sd"), list("sdlog"), list("size"), list("sdlog"))
     )
   )
   #' @description Test that FIMS::fims_distributions has 1 row for each density with a formula in the table, so it is in step with the table.

@@ -1,0 +1,52 @@
+══ Skipped ═════════════════════════════════════════════════════════════════════
+1. (code run outside of `test_that()`) ('test-fims_likelihood.R:13:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+2. (code run outside of `test_that()`) ('test-fims_retrospective.R:13:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+3. fit_fims() errors when optimization fails to converge ('test-fimsfit.R:299:3') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+4. (code run outside of `test_that()`) ('test-integration-ageing-error.R:12:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+5. a fixed-effect fit reaches the C++ FIMS estimates ('test-integration-cpp-reference.R:230:3') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+6. (code run outside of `test_that()`) ('test-integration-fims-bayesian-prior-predictive.R:12:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+7. (code run outside of `test_that()`) ('test-integration-fims-estimation-random-effects-with-wrappers.R:1:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+8. (code run outside of `test_that()`) ('test-integration-projections.R:12:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+9. (code run outside of `test_that()`) ('test-integration-proportion-female.R:11:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+10. (code run outside of `test_that()`) ('test-integration-unfished-equilibrium.R:12:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+11. (code run outside of `test_that()`) ('test-integration-vonb-growth-convergence.R:12:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+12. run_modified_pars_fims() works with correct inputs ('test-run_modified_pars_fims.R:19:3') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+13. model code that recycles 2 values across 12 ages stops the model ('test-seeded-errors.R:335:3') - Reason: known gap: model code outside a module is not size-checked, and the tape and plain R recycle alike.
+
+14. `run_fims_self_test()` works with correct inputs ('test-simulate_fims.R:521:3') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+15. (code run outside of `test_that()`) ('test-slow-parallel-caa-mle-wrappers.R:22:1') - Reason: Skipping: RUN_SLOW_TESTS is not set to true.
+
+══ Warnings ════════════════════════════════════════════════════════════════════
+1. initialize_partition() returns correct error messages ('test-add_partition.R:873:3') - ! The data columns "vessel" are ignored.
+i FIMS reads "type", "fleet", "timing", "age", "length", "observed", "unit", "uncertainty", and "fraction" and the axes of the partition ("sex"). A column for an axis needs the axis's name.
+
+2. `fims_form()` returns correct error messages ('test-fims_form.R:109:3') - argument is not a function
+
+3. `fit_fims()` keeps only Newton steps that reduce the gradient ('test-fimsfit.R:92:5') - ! Optimization resulted in high gradients.
+i Maximum absolute gradient ("1.154256e-03") is 0.001 or higher. Model might not be converged.
+i Largest absolute gradients are on "Fleet.fleet1.log_Fmort.10", "Fleet.fleet1.log_Fmort.7", and "Fleet.fleet1.log_Fmort.8".
+i Results may be less reliable than results with a smaller gradient, where the target gradient is close to 0.
+i Consider adjusting model structure, control parameters, or starting values.
+i Model fit returned for diagnostic purposes only. Results might not be reliable.
+
+4. `fit_fims()` keeps only Newton steps that reduce the gradient ('test-fimsfit.R:92:5') - ! Optimization resulted in high gradients.
+i Maximum absolute gradient ("1.154256e-03") is 0.001 or higher. Model might not be converged.
+i Largest absolute gradients are on "Fleet.fleet1.log_Fmort.10", "Fleet.fleet1.log_Fmort.7", and "Fleet.fleet1.log_Fmort.8".
+i Results may be less reliable than results with a smaller gradient, where the target gradient is close to 0.
+i Consider adjusting model structure, control parameters, or starting values.
+i Model fit returned for diagnostic purposes only. Results might not be reliable.
+
+══ DONE ════════════════════════════════════════════════════════════════════════

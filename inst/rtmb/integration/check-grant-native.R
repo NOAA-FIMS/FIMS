@@ -5,7 +5,7 @@ local({
   args <- commandArgs(TRUE)
   if (length(args) != 2L) stop("Expected prepared backend source directory and output CSV")
   source_dir <- normalizePath(args[[1]], mustWork = TRUE)
-  revision <- "dea5216f25ff8c4650df4bd2e5b38e3e5d797e61"
+  revision <- "e83663a4448e7baac252a806592de9fd415c8040"
   marker <- file.path(source_dir, "SCIENTIFIC_INTEGRATION_BASE")
   if (file.exists(marker)) {
     stopifnot(identical(readLines(marker), revision))

@@ -1,0 +1,8 @@
+case,checks,passed,failed
+empirical_fixed_sd,71,71,0
+empirical_estimated_sd,71,71,0
+fixed_length_biology,80,80,0
+estimated_growth,80,80,0
+estimated_length_cv,80,80,0
+estimated_length_weight,80,80,0
+estimated_maturity,80,80,0

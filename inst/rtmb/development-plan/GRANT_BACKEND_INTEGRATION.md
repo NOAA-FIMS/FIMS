@@ -1,6 +1,9 @@
 # Integrating the RTMB backend and model architecture
 
-Reviewed 16 December 2026. Proposal; no integration branch has been merged.
+Initial review: 16 December 2026. The historical branch comparison below uses
+that pinned baseline. Integration was completed on 17 December on
+`dev-rtmb-architecture-integration` through backend revision `e83663a4`;
+[merged validation](../integration/MERGED_VALIDATION.md) records current results.
 
 [First executable slice](GRANT_SCHEDULE_FIRST_SLICE.md): the empirical reference
 now runs through pinned Grant year-step kernels with state, likelihood,

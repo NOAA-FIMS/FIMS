@@ -1,3 +1,92 @@
+diff --git a/DESCRIPTION b/DESCRIPTION
+index 03859591..931ffa4b 100644
+--- a/DESCRIPTION
++++ b/DESCRIPTION
+@@ -84,12 +84,13 @@ Imports:
+     ggplot2,
+     glue,
+     graphics,
++    jsonlite,
+     methods,
+     purrr,
+     rlang (>= 1.2.0),
+     RTMB (>= 1.9),
+     stats,
+-    stockplotr,
++    stockplotr (>= 0.17.0),
+     tibble,
+     TMB (>= 1.9.18),
+     utils,
+diff --git a/R/events.R b/R/events.R
+index d1c9cca0..ed506fb5 100644
+--- a/R/events.R
++++ b/R/events.R
+@@ -56,7 +56,8 @@ event_spawning_output <- function(state, event, biology) {
+   rows <- event[["categories"]]
+   at_age <- biology[["by_year"]][[year]]
+   in_rows <- function(values) values[rows, , drop = FALSE]
+-  mature_females <- in_rows(biology[["proportion_female"]]) *
++  sex_weight <- if (utils::hasName(biology, "spawning_sex_weight")) biology[["spawning_sex_weight"]] else biology[["proportion_female"]]
++  mature_females <- in_rows(sex_weight) *
+     in_rows(state[["numbers"]]) *
+     in_rows(at_age[["proportion_mature_at_age"]])
+   # By category.
+@@ -171,7 +172,7 @@ event_recruitment <- function(state, event, biology) {
+         recruitment_process_functions, recruitment[["process"]],
+         log_expected_recruitment = log_expected_recruitment,
+         process_value = recruitment[["process_values"]][entering - 1]
+-      ))
++      ) - if (utils::hasName(recruitment, "mean_correction")) recruitment[["mean_correction"]] else 0)
+     } else {
+       recruits <- from_curve
+     }
+diff --git a/R/fimsframe.R b/R/fimsframe.R
+index 87309b8b..54485a88 100644
+--- a/R/fimsframe.R
++++ b/R/fimsframe.R
+@@ -1728,7 +1728,7 @@ validate_catch_and_index_units <- function(data) {
+     dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
+     dplyr::select(dplyr::all_of(c("type", "fleet", "unit"))) |>
+     dplyr::distinct()
+-  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "number"))
++  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "kg", "relative", "number"))
+   if (length(unknown_units) > 0) {
+     cli::cli_abort(c(
+       "x" = "Catch and index data have the following units that FIMS does not
+@@ -1739,6 +1739,13 @@ validate_catch_and_index_units <- function(data) {
+       'index')), fleet, type, unit)} to find the rows with each unit."
+     ))
+   }
++  if (any(fleet_units$type == "catch" & fleet_units$unit == "relative")) stop("relative units are supported for indices only")
++  weight_units <- unique(data$unit[data$type == "weight_at_age"])
++  biomass_units <- unique(fleet_units$unit[fleet_units$unit %in% c("kg", "mt")])
++  # Existing mt models retain their behavior; kg/relative are explicit additions.
++  if (any(fleet_units$unit %in% c("kg", "relative"))) {
++    if (length(weight_units) != 1L || !weight_units %in% c("kg", "mt") || any(biomass_units != weight_units)) stop("weight_at_age and biomass observations must use one consistent mass unit")
++  }
+   mixed_units <- fleet_units |>
+     dplyr::filter(dplyr::n() > 1, .by = dplyr::all_of(c("type", "fleet"))) |>
+     dplyr::distinct(.data[["type"]], .data[["fleet"]])
+diff --git a/R/initial_numbers.R b/R/initial_numbers.R
+index 11677e98..7c148800 100644
+--- a/R/initial_numbers.R
++++ b/R/initial_numbers.R
+@@ -207,3 +207,13 @@ check_initial_numbers_rows <- function(parameters, ages) {
+   }
+   invisible(TRUE)
+ }
++
++# Equilibrium without latent deviations for initial cohorts or first-year recruits.
++unfished_equilibrium_initial_numbers <- function(unfished_numbers_at_age, log_init_rzero_offset) {
++  unfished_numbers_at_age * exp(log_init_rzero_offset)
++}
++initial_numbers_forms$UnfishedEquilibrium <- fims_form(
++  unfished_equilibrium_initial_numbers,
++  function(data) tibble::tibble(label = "log_init_rzero_offset", value = 0, estimation_type = "constant"),
++  inputs = "unfished_numbers_at_age"
++)
+diff --git a/R/initialize_fims.R b/R/initialize_fims.R
+index fc33ded8..16222de5 100644
 --- a/R/initialize_fims.R
 +++ b/R/initialize_fims.R
 @@ -16,6 +16,8 @@
@@ -24,7 +113,7 @@
    if (missing(parameters) || !tibble::is_tibble(parameters)) {
      cli::cli_abort(c(
        "x" = "The {.var parameters} argument must be a tibble.",
-@@ -105,6 +113,7 @@
+@@ -109,6 +117,7 @@ initialize_fims <- function(parameters, data) {
      model_data <- schedule_model_data(build, parameters, parameter_table, data)
      check_index_catchability_components(model_data)
    }
@@ -32,81 +121,50 @@
    model_data[["split_parameters"]] <- model_parameters[["splits"]]
    # Only a model with derived values has them, so the inputs of other models,
    # such as the packaged fits, do not change.
-@@ -960,6 +969,8 @@
+@@ -996,6 +1005,8 @@ check_initialize_inputs <- function(parameters, data) {
    check_recruitment_process(parameters)
    check_steep_max(parameters)
    check_form_names(parameters)
-+  empirical <- parameters[parameters$module_type %in% "Empirical" & parameters$module_name %in% c("Maturity", "Selectivity"), ]
++  empirical <- parameters[parameters$module_type %in% "Empirical" & parameters$module_name %in% "Selectivity", ]
 +  if (any(!empirical$estimation_type %in% "constant") || any(!is.finite(empirical$value) | empirical$value < 0 | empirical$value > 1)) stop("Empirical forms require constant fractions in [0, 1]")
    check_module_rows(parameters)
  
    growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
---- a/R/events.R
-+++ b/R/events.R
-@@ -56,7 +56,8 @@
-   rows <- event[["categories"]]
-   at_age <- biology[["by_year"]][[year]]
-   in_rows <- function(values) values[rows, , drop = FALSE]
--  mature_females <- in_rows(biology[["proportion_female"]]) *
-+  sex_weight <- if (utils::hasName(biology, "spawning_sex_weight")) biology[["spawning_sex_weight"]] else biology[["proportion_female"]]
-+  mature_females <- in_rows(sex_weight) *
-     in_rows(state[["numbers"]]) *
-     in_rows(at_age[["proportion_mature_at_age"]])
-   # By category.
-@@ -171,7 +172,7 @@
-         recruitment_process_functions, recruitment[["process"]],
-         log_expected_recruitment = log_expected_recruitment,
-         process_value = recruitment[["process_values"]][entering - 1]
--      ))
-+      ) - if (utils::hasName(recruitment, "mean_correction")) recruitment[["mean_correction"]] else 0)
-     } else {
-       recruits <- from_curve
-     }
---- a/R/step_year.R
-+++ b/R/step_year.R
-@@ -372,6 +372,11 @@
-       first_year_transitions
-     )
-   }
-+  contract <- if (utils::hasName(model_data, "scientific_contract")) model_data[["scientific_contract"]] else NULL
-+  biology[["spawning_sex_weight"]] <- if (!is.null(contract) && contract$reproductive_measure == "all_mature_biomass") {
-+    matrix(1, n_categories, length(ages))
-+  } else biology[["proportion_female"]]
-+  biology[["scientific_contract"]] <- contract
-   biology[["recruitment"]] <- recruitment_inputs(
-     module_parameters, population_data, schedule, biology
+diff --git a/R/model.R b/R/model.R
+index aa18ae63..9134aa02 100644
+--- a/R/model.R
++++ b/R/model.R
+@@ -39,6 +39,11 @@ model_predictions <- function(parameters, model_data) {
+     parameters,
+     skip = model_data[["not_module_parameter_names"]]
    )
-@@ -645,7 +650,7 @@
-     lapply(seq_along(biology[["categories"]]), function(category) {
-       by_category <- biology[["categories"]][[category]]
-       sum(biology[["per_recruit"]][category, , drop = FALSE] *
--        by_category[["proportion_female"]] *
-+        biology[["spawning_sex_weight"]][category, ] *
-         by_category[["proportion_mature_at_age"]][1, ] *
-         spawning_at_age(by_category))
-     })
-@@ -653,7 +658,7 @@
-     lapply(schedule[["recruits_enter"]], function(category) {
-       by_category <- biology[["categories"]][[category]]
-       per_recruit <- spawning_biomass_per_recruit(
--        by_category[["mortality_M"]][1, ], by_category[["proportion_female"]],
-+        by_category[["mortality_M"]][1, ], biology[["spawning_sex_weight"]][category, ],
-         by_category[["proportion_mature_at_age"]][1, ],
-         spawning_at_age(by_category)
-       )
-@@ -664,6 +669,9 @@
-   list(
-     type = population_data[["module_types"]][["recruitment"]],
-     process = recruitment_process,
-+    mean_correction = if (!is.null(biology[["scientific_contract"]]) && biology[["scientific_contract"]]$recruitment_mean == "arithmetic") {
-+      exp(2 * recruitment_parameters[["log_sd"]]) / 2
-+    } else 0,
-     lag = schedule[["recruitment_lag"]],
-     rzero = exp(recruitment_parameters[["log_rzero"]]),
-     stock_recruit_parameters = recruitment_parameters[setdiff(
++  # The declared arithmetic recruitment mean reads the same native SD as its
++  # process density; do not duplicate its value in a cached correction.
++  if (utils::hasName(model_data, "scientific_contract")) {
++    module_parameters[["Recruitment"]][["log_sd"]] <- parameters[["Recruitment.log_sd"]]
++  }
+   predictions <- model_functions[[model_data[["model_type"]]]](
+     module_parameters, model_data
+   )
+diff --git a/R/model_data.R b/R/model_data.R
+index 89106650..ccf17424 100644
+--- a/R/model_data.R
++++ b/R/model_data.R
+@@ -523,7 +523,7 @@ fleet_units <- function(fleet_rows, data_type) {
+   if (length(unit) == 0) {
+     return("weight")
+   }
+-  model_unit <- c(mt = "weight", number = "number")[unit]
++  model_unit <- c(mt = "weight", kg = "weight", relative = "weight", number = "number")[unit]
+   # A unit with no rule here would otherwise be fit as the wrong quantity.
+   if (anyNA(model_unit)) {
+     cli::cli_abort(c(
+diff --git a/R/scientific_contract.R b/R/scientific_contract.R
+new file mode 100644
+index 00000000..068370df
 --- /dev/null
 +++ b/R/scientific_contract.R
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,39 @@
 +# Explicit scientific variants for the first architecture integration slice.
 +# Configuration is data, supplied at initialization, never an R callback.
 +check_scientific_contract <- function(contract, parameters, core) {
@@ -131,25 +189,26 @@
 +empirical_fraction_rows <- function(data) {
 +  tibble::tibble(label = "fraction_at_age", age = get_ages(data), value = 1, estimation_type = "constant")
 +}
-+# s sorts after maturity.R and before selectivity.R; selectivity registration is
-+# placed in its own source file below to respect package collation order.
-+maturity_forms$Empirical <- fims_form(empirical_fraction, empirical_fraction_rows)
-+
 +arithmetic_lognormal_lpdf <- function(observed, expected, log_sd,
 +                                      osa_observed = log(observed[!is.na(observed)])) {
 +  lognormal_lpdf(observed, log(expected) - exp(2 * log_sd) / 2, log_sd, osa_observed)
 +}
-+arithmetic_lognormal_draw <- function(expected, log_sd) {
-+  lognormal_draw(log(expected) - exp(2 * log_sd) / 2, log_sd)
++arithmetic_lognormal_draw <- function(observed, expected, log_sd) {
++  lognormal_draw(observed, log(expected) - exp(2 * log_sd) / 2, log_sd)
 +}
-+density_functions$dlnorm_mean <- list(
++density_functions$dlnorm_mean <- fims_density(
 +  lpdf = arithmetic_lognormal_lpdf, draw = arithmetic_lognormal_draw,
-+  distribution = "log_normal", formula = list(expected = "mean", parameters = "sdlog",
-+    values = function(uncertainty) list(log_sd = log(unlist(uncertainty[["sdlog"]]))))
++  distribution = "log_normal_arithmetic_mean",
++  formula = list(expected = "mean", parameters = "sdlog",
++    values = function(uncertainty) list(log_sd = log(unlist(uncertainty[["sdlog"]]))),
++    write = function(parameters) list(sdlog = exp(parameters[["log_sd"]]))),
++  check = lognormal_check, osa = function(observed) log(observed)
 +)
+diff --git a/R/selectivity.R b/R/selectivity.R
+index a5669446..e57438f1 100644
 --- a/R/selectivity.R
 +++ b/R/selectivity.R
-@@ -110,6 +110,8 @@
+@@ -110,6 +110,8 @@ selectivity_forms <- list(
    )
  )
  
@@ -158,72 +217,80 @@
  # The rules of the Selectivity labels. The columns are described in "Module
  # declarations" in R/modules.R. AgeSpecific has 1 value per age.
  selectivity_declaration <- list(
---- a/R/initial_numbers.R
-+++ b/R/initial_numbers.R
-@@ -210,3 +210,13 @@
-   }
-   invisible(TRUE)
- }
-+
-+# Equilibrium without latent deviations for initial cohorts or first-year recruits.
-+unfished_equilibrium_initial_numbers <- function(unfished_numbers_at_age, log_init_rzero_offset) {
-+  unfished_numbers_at_age * exp(log_init_rzero_offset)
-+}
-+initial_numbers_forms$UnfishedEquilibrium <- fims_form(
-+  unfished_equilibrium_initial_numbers,
-+  function(data) tibble::tibble(label = "log_init_rzero_offset", value = 0, estimation_type = "constant"),
-+  inputs = "unfished_numbers_at_age"
-+)
---- a/R/fimsframe.R
-+++ b/R/fimsframe.R
-@@ -1692,7 +1692,7 @@
-     dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
-     dplyr::select(dplyr::all_of(c("type", "fleet", "unit"))) |>
-     dplyr::distinct()
--  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "number"))
-+  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "kg", "relative", "number"))
-   if (length(unknown_units) > 0) {
-     cli::cli_abort(c(
-       "x" = "Catch and index data have the following units that FIMS does not
-@@ -1702,6 +1702,13 @@
-       "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('catch',
-       'index')), fleet, type, unit)} to find the rows with each unit."
-     ))
-+  }
-+  if (any(fleet_units$type == "catch" & fleet_units$unit == "relative")) stop("relative units are supported for indices only")
-+  weight_units <- unique(data$unit[data$type == "weight_at_age"])
-+  biomass_units <- unique(fleet_units$unit[fleet_units$unit %in% c("kg", "mt")])
-+  # Existing mt models retain their behavior; kg/relative are explicit additions.
-+  if (any(fleet_units$unit %in% c("kg", "relative"))) {
-+    if (length(weight_units) != 1L || !weight_units %in% c("kg", "mt") || any(biomass_units != weight_units)) stop("weight_at_age and biomass observations must use one consistent mass unit")
-   }
-   mixed_units <- fleet_units |>
-     dplyr::filter(dplyr::n() > 1, .by = dplyr::all_of(c("type", "fleet"))) |>
---- a/R/model_data.R
-+++ b/R/model_data.R
-@@ -634,7 +634,7 @@
-   if (length(unit) == 0) {
-     return("weight")
-   }
--  model_unit <- c(mt = "weight", number = "number")[unit]
-+  model_unit <- c(mt = "weight", kg = "weight", relative = "weight", number = "number")[unit]
-   # A unit with no rule here would otherwise be fit as the wrong quantity.
-   if (anyNA(model_unit)) {
-     cli::cli_abort(c(
---- a/R/model.R
-+++ b/R/model.R
-@@ -39,6 +39,11 @@
-     parameters,
-     skip = model_data[["not_module_parameter_names"]]
+@@ -119,6 +121,7 @@ selectivity_declaration <- list(
+   by_year = TRUE,
+   labels = tibble::tribble(
+     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+-    "logit_sel_at_age", "each", NA, FALSE, FALSE, FALSE
++    "logit_sel_at_age", "each", NA, FALSE, FALSE, FALSE,
++    "fraction_at_age", "each", NA, FALSE, FALSE, FALSE
    )
-+  # The declared arithmetic recruitment mean reads the same native SD as its
-+  # process density; do not duplicate its value in a cached correction.
-+  if (utils::hasName(model_data, "scientific_contract")) {
-+    module_parameters[["Recruitment"]][["log_sd"]] <- parameters[["Recruitment.log_sd"]]
-+  }
-   predictions <- model_functions[[model_data[["model_type"]]]](
-     module_parameters, model_data
+ )
+diff --git a/R/step_year.R b/R/step_year.R
+index 36ea5ce2..71820a5f 100644
+--- a/R/step_year.R
++++ b/R/step_year.R
+@@ -387,6 +387,11 @@ schedule_biology <- function(module_parameters, model_data) {
+       first_year_transitions
+     )
+   }
++  contract <- if (utils::hasName(model_data, "scientific_contract")) model_data[["scientific_contract"]] else NULL
++  biology[["spawning_sex_weight"]] <- if (!is.null(contract) && contract$reproductive_measure == "all_mature_biomass") {
++    matrix(1, n_categories, length(ages))
++  } else biology[["proportion_female"]]
++  biology[["scientific_contract"]] <- contract
+   biology[["recruitment"]] <- recruitment_inputs(
+     module_parameters, population_data, schedule, biology
    )
+@@ -685,7 +690,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
+     lapply(seq_along(biology[["categories"]]), function(category) {
+       by_category <- biology[["categories"]][[category]]
+       sum(biology[["per_recruit"]][category, , drop = FALSE] *
+-        by_category[["proportion_female"]] *
++        biology[["spawning_sex_weight"]][category, ] *
+         by_category[["proportion_mature_at_age"]][1, ] *
+         spawning_at_age(by_category))
+     })
+@@ -693,7 +698,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
+     lapply(schedule[["recruits_enter"]], function(category) {
+       by_category <- biology[["categories"]][[category]]
+       per_recruit <- spawning_biomass_per_recruit(
+-        by_category[["mortality_M"]][1, ], by_category[["proportion_female"]],
++        by_category[["mortality_M"]][1, ], biology[["spawning_sex_weight"]][category, ],
+         by_category[["proportion_mature_at_age"]][1, ],
+         spawning_at_age(by_category)
+       )
+@@ -704,6 +709,9 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
+   list(
+     type = population_data[["module_types"]][["recruitment"]],
+     process = recruitment_process,
++    mean_correction = if (!is.null(biology[["scientific_contract"]]) && biology[["scientific_contract"]]$recruitment_mean == "arithmetic") {
++      exp(2 * recruitment_parameters[["log_sd"]]) / 2
++    } else 0,
+     lag = schedule[["recruitment_lag"]],
+     rzero = exp(recruitment_parameters[["log_rzero"]]),
+     stock_recruit_parameters = recruitment_parameters[setdiff(
+diff --git a/data/fims_distributions.rda b/data/fims_distributions.rda
+index a5bed91cfc77dff45d9cb633901bf4f5c2cc1239..95e3383aeab1d2aabd58e8ea564b99921e0c3a7a 100644
+GIT binary patch
+literal 263
+zcmV+i0r>txT4*^jL0KkKStXe0ZvX(X|G@vccmMza5C8-K5J11@-mpLb00poB+gKVY
+zl>J25lNy^zkOrGjdLU$l9+PM$LjZ=134{`wQz#y$hJXzNPf!eup-BM<l&OqL9n2Ik
+z9q@uIgc@9{<9ge!s9<sck2Pd~T!4r!_X}7QhX#mLycM3za1)^ipe!I@K!MYy07zyF
+zIyk{4J7Yan&o;WA$ryMs3&4<0GN4L1J9ojKrHqqTkdt&Z0lJxKVI(Jlg%w0}a=^n|
+z*cx-)kkv#JY{gyEEqID~F+}7tlH46Qwe1ryx#ER$SqR!3+Rr>#Dt+#$*dj8o(FPCr
+NyOJrwgn=x_LwGi#Yz_bb
+
+literal 265
+zcmV+k0rvhvT4*^jL0KkKSsD(jcmM#Q|G@vUcmMzc2tWk@7C^t}-mpLb00Xc9*t9iM
+z)b%!}sPU>~)6_PjL6L;okJ5nDnrH@q000002^1)gMw(0n(*~x~Mo80THU~nSz&2u@
+zM1pw+7Ljbqym2I<&Yo9ael&t+`WvDMS=mK-GDL$iz_t;$_UOzW%ofyvq>~S*B!Vpw
+zXcu3&B&6!H>@{`mw#uoqPWP+JK1Lx}Fslt<{S!;rtvAi~%*M$fAQq#P;ZM@^g_K8U
+z7)k6$I8!f5K$4|y0+`aRI_QI@fb7zSR1ZFIRs|C#N41;dwauLvL4c{?;&n<>3-%!a
+PAI02}P81{tgR0&DY-@JS
+
+diff --git a/man/initialize_fims.Rd b/man/initialize_fims.Rd
+index 25d59284..d45f0e06 100644
 --- a/man/initialize_fims.Rd
 +++ b/man/initialize_fims.Rd
 @@ -4,7 +4,7 @@
@@ -235,7 +302,7 @@
  }
  \arguments{
  \item{parameters}{A tibble of parameters, as from setup_default_parameters(),
-@@ -14,6 +14,10 @@
+@@ -14,6 +14,10 @@ appear in the tibble. So each row needs its own combination of \code{timing}
  and \code{age}.}
  
  \item{data}{A FIMSFrame, or a data frame that FIMSFrame() accepts.}
@@ -246,24 +313,65 @@
  }
  \value{
  A list with \code{parameters}, \code{map} and \code{random} for
---- a/tests/testthat/test-initialize_fims.R
-+++ b/tests/testthat/test-initialize_fims.R
-@@ -1285,13 +1285,13 @@
-   parameters_unknown_maturity <- default_parameters |>
-     dplyr::mutate(
-       module_type = dplyr::if_else(
--        module_name == "Maturity", "Empirical", module_type
-+        module_name == "Maturity", "UnknownMaturity", module_type
-       )
+diff --git a/tests/testthat/test-fims_density.R b/tests/testthat/test-fims_density.R
+index 2a21c693..d99455b5 100644
+--- a/tests/testthat/test-fims_density.R
++++ b/tests/testthat/test-fims_density.R
+@@ -96,9 +96,9 @@ test_that("fims_density() works with correct inputs", {
+   expect_equal(
+     object = fims_distributions,
+     expected = tibble::tibble(
+-      family = c("dnorm", "dlnorm", "dmultinom"),
+-      central_parameter = c("mean", "meanlog", "prob"),
+-      other_parameters = list(list("sd"), list("sdlog"), list("size"))
++      family = c("dnorm", "dlnorm", "dmultinom", "dlnorm_mean"),
++      central_parameter = c("mean", "meanlog", "prob", "mean"),
++      other_parameters = list(list("sd"), list("sdlog"), list("size"), list("sdlog"))
      )
-   #' @description Test that `initialize_fims()` stops on a maturity form FIMS does not have.
-   expect_error(
-     initialize_fims(parameters = parameters_unknown_maturity, data = data),
--    "\"Empirical\" is not a form of Maturity"
-+    "\"UnknownMaturity\" is not a form of Maturity"
    )
-   parameters_no_growth <- default_parameters |>
-     dplyr::filter(module_name != "Growth")
+   #' @description Test that FIMS::fims_distributions has 1 row for each density with a formula in the table, so it is in step with the table.
+diff --git a/tests/testthat/test-integration-retape.R b/tests/testthat/test-integration-retape.R
+index a91df2b9..bce73c23 100644
+--- a/tests/testthat/test-integration-retape.R
++++ b/tests/testthat/test-integration-retape.R
+@@ -631,7 +631,15 @@ test_that("each likelihood family's tape is valid away from the start", {
+       estimation_type = "fixed_effects"
+     )
+   }
++  data_mean <- data_big |>
++    dplyr::mutate(uncertainty = dplyr::if_else(type == "index",
++      "~ dlnorm_mean(mean = index_expected, sdlog = 0.2)", uncertainty)) |>
++    FIMSFrame()
+   family_cases <- list(
++    arithmetic_mean_lognormal = list(
++      parameters = dplyr::bind_rows(default_parameters, estimated_sd("survey1", "index_log_sd")),
++      data = data_mean, nonzero_gradient = "Data.survey1.index_log_sd"
++    ),
+     lognormal_and_multinomial = list(
+       parameters = dplyr::bind_rows(
+         default_parameters,
+diff --git a/tests/testthat/test-integration-tape-vs-r.R b/tests/testthat/test-integration-tape-vs-r.R
+index 3d6e3039..6d48d305 100644
+--- a/tests/testthat/test-integration-tape-vs-r.R
++++ b/tests/testthat/test-integration-tape-vs-r.R
+@@ -404,7 +404,13 @@ test_that("each likelihood family's tape matches plain R", {
+     estimated_sd("survey1", "age_comp_log_sd")
+   ) |>
+     expect_tape_matches_plain_r(data_normal, "normal")
+-  families <- list(data_4_model, data_normal) |>
++  data_mean <- data_big |>
++    dplyr::mutate(uncertainty = dplyr::if_else(type == "index",
++      "~ dlnorm_mean(mean = index_expected, sdlog = 0.2)", uncertainty)) |>
++    FIMSFrame()
++  dplyr::bind_rows(default_parameters, estimated_sd("survey1", "index_log_sd")) |>
++    expect_tape_matches_plain_r(data_mean, "arithmetic-mean lognormal")
++  families <- list(data_4_model, data_normal, data_mean) |>
+     purrr::map(\(data) get_data(data)[["uncertainty"]]) |>
+     unlist() |>
+     FIMS:::parse_data_distribution() |>
+diff --git a/tests/testthat/test-scientific-contract.R b/tests/testthat/test-scientific-contract.R
+new file mode 100644
+index 00000000..5e613dc6
 --- /dev/null
 +++ b/tests/testthat/test-scientific-contract.R
 @@ -0,0 +1,48 @@

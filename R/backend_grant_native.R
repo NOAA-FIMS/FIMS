@@ -95,8 +95,10 @@
       position = match(f$year, plan$graph$model$dimensions$years) - as.integer(f$kind == "process")
     )
   })
+  native_manifest <- inputs$lowering$manifest
+  native_manifest$backend_revision <- "e83663a4448e7baac252a806592de9fd415c8040"
   initialized$scientific_provenance <- list(
-    manifest = inputs$lowering$manifest,
+    manifest = native_manifest,
     native_interface = "initialize_fims / fit_fims", backend_extension = "scientific_contract_v0.1.0",
     native_coordinates = trace, native_latent_coordinates = latent, native_factors = factor_trace,
     units = plan$graph$model$units, scientific_contract = inputs$scientific_contract

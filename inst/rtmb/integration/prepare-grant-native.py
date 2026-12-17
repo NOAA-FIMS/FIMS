@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tarfile
 
-REVISION = "dea5216f25ff8c4650df4bd2e5b38e3e5d797e61"
+REVISION = "e83663a4448e7baac252a806592de9fd415c8040"
 
 def main():
     if len(sys.argv) != 2:
@@ -27,8 +27,9 @@ def main():
             if not target.is_relative_to(destination) or member.issym() or member.islnk():
                 raise SystemExit("Refusing archive link or path outside output directory")
         source.extractall(destination)
-    subprocess.run(["/usr/bin/patch", "-p1", "--batch", "--forward", "-i", str(patch)],
-                   cwd=destination, check=True)
+    # Git's patch reader preserves the generated distribution-catalogue binary.
+    subprocess.run(["git", "apply", "--check", str(patch)], cwd=destination, check=True)
+    subprocess.run(["git", "apply", str(patch)], cwd=destination, check=True)
     (destination / "SCIENTIFIC_INTEGRATION_BASE").write_text(REVISION + "\n")
     print(destination)
 

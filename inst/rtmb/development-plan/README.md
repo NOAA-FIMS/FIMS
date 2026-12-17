@@ -7,6 +7,8 @@ The [first executable Schedule slice](GRANT_SCHEDULE_FIRST_SLICE.md) records the
 initial adapter implementation and its numerical acceptance evidence.
 The [native integration slice](../integration/README.md) extends that evidence
 through native initialization, FIMSFit, sdreport and serialized-fit rebuilding.
+[The merged branch validation](../integration/MERGED_VALIDATION.md) records the
+17 December integration and full default-suite results.
 
 Requirements baseline reviewed **14 December 2026**; architecture priorities
 updated **15 December 2026**. Repository baseline commit
