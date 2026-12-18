@@ -664,8 +664,10 @@ growth_process_label <- function(parameters, target) {
         "x" = "A process or blocks by year on {.val {target}} need
         {.val mean_length_old} by year, because the estimated mean_length_old
         is mean_length_young + exp(log_difference_mean_length_old).",
-        "i" = "Before {.fn add_process}, give mean_length_old 1 row per model
-        year, sharing 1 estimate through {.var map_group}."
+        "i" = "Add the process on mean_length_old first, as
+        {.code log_difference_mean_length_old ~ ...}. Or, before
+        {.fn add_process}, give mean_length_old 1 row per model year that
+        share 1 estimate through {.var map_group}."
       ))
     }
     return(label)
@@ -732,24 +734,25 @@ growth_process_rows <- function(parameters, process, working_label) {
   parameters
 }
 
-#' Stop when a growth process names a scale its target no longer has
+#' Stop when a growth process or prior names a scale its target no longer
+#' has
 #'
-#' A process's own rows name the target by the working label it had when
-#' add_process() wrote them. The scale of L1 follows the estimation of L2
-#' (logit below a constant L2, log otherwise), so a change to L2 after
-#' add_process() would leave the process on a label the model does not have.
+#' The own rows of a process or prior name the target by the working label it
+#' had when add_process() or add_priors() wrote them. The scale of L1 follows
+#' the estimation of L1 and L2 (logit when L1 is estimated below a constant
+#' L2, log otherwise), and an estimated L2 is log_difference. So a change to
+#' their estimation afterward would leave the process or prior on a label the
+#' model does not have.
 #'
 #' @param growth The Growth rows of the parameter tibble.
 #' @noRd
 check_growth_process_labels <- function(growth) {
   growth <- add_process_columns(growth)
-  process_labels <- unique(growth[["target_label"]][
-    growth[["distribution_type"]] %in% "process" &
-      !is.na(growth[["target_label"]])
-  ])
+  is_own_row <- growth[["distribution_type"]] %in% c("process", "prior") &
+    !is.na(growth[["target_label"]])
   target_rows <- dplyr::filter(growth, is.na(.data[["target_label"]]))
   growth_type <- unique(stats::na.omit(target_rows[["module_type"]]))
-  if (length(process_labels) == 0 || length(growth_type) != 1) {
+  if (!any(is_own_row) || length(growth_type) != 1) {
     return(invisible(TRUE))
   }
   scale <- growth_modules[[growth_type]][["working_scale"]](target_rows)
@@ -757,17 +760,31 @@ check_growth_process_labels <- function(growth) {
     is.na(scale), target_rows[["label"]],
     paste(scale, target_rows[["label"]], sep = "_")
   )
-  stale <- setdiff(process_labels, working_labels)
-  if (length(stale) > 0) {
-    is_target <- endsWith(stale[1], paste0("_", target_rows[["label"]]))
-    cli::cli_abort(c(
-      "x" = "The process on {.val {target_rows[['label']][is_target][1]}}
-      names it {.val {stale[1]}}, but the model now estimates it as
-      {.val {working_labels[is_target][1]}}.",
-      "i" = "The scale of mean_length_young follows the estimation of
-      mean_length_old. Set the estimation of both before
-      {.fn add_process}, then add the process again."
-    ))
+  # A prior can also be on a process's own parameter, by its flat name, such
+  # as log_growth_coefficient_log_sd.
+  is_process_row <- is_own_row & growth[["distribution_type"]] == "process"
+  model_labels <- c(working_labels, flat_label(growth)[is_process_row])
+  for (kind in c("process", "prior")) {
+    labels <- unique(growth[["target_label"]][
+      is_own_row & growth[["distribution_type"]] == kind
+    ])
+    for (label in setdiff(labels, model_labels)) {
+      is_target <- endsWith(label, paste0("_", target_rows[["label"]]))
+      # A label that names no growth parameter, such as one written by hand,
+      # is left to the density checks, which stop on it.
+      if (!any(is_target)) {
+        next
+      }
+      add_function <- if (kind == "process") "add_process" else "add_priors"
+      cli::cli_abort(c(
+        "x" = "The {kind} on {.val {target_rows[['label']][is_target][1]}}
+        names it {.val {label}}, but the model now estimates it as
+        {.val {working_labels[is_target][1]}}.",
+        "i" = "The scales of mean_length_young and mean_length_old follow
+        how both are estimated. Set the estimation of both before
+        {.fn {add_function}}, then add the {kind} again."
+      ))
+    }
   }
   invisible(TRUE)
 }

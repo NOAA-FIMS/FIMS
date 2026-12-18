@@ -140,8 +140,8 @@ log(L2 - L1). L1 is \code{logit_mean_length_young} below a constant L2 and
 \code{log_mean_length_young} otherwise, so set the estimation of
 \code{mean_length_young} and \code{mean_length_old} before \code{add_process()}. A
 process or blocks by year on L1 with an estimated L2 need L2 by year too:
-give \code{mean_length_old} 1 row per model year, sharing 1 estimate through
-\code{map_group}, before \code{add_process()}.
+add the process on L2 first, or give \code{mean_length_old} 1 row per model
+year that share 1 estimate through \code{map_group} before \code{add_process()}.
 
 With a partition, the axes are variables too:
 \itemize{

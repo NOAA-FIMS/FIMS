@@ -104,8 +104,8 @@
 #' `log_mean_length_young` otherwise, so set the estimation of
 #' `mean_length_young` and `mean_length_old` before `add_process()`. A
 #' process or blocks by year on L1 with an estimated L2 need L2 by year too:
-#' give `mean_length_old` 1 row per model year, sharing 1 estimate through
-#' `map_group`, before `add_process()`.
+#' add the process on L2 first, or give `mean_length_old` 1 row per model
+#' year that share 1 estimate through `map_group` before `add_process()`.
 #'
 #' With a partition, the axes are variables too:
 #' - `log_M ~ sex`: 1 M per sex.
@@ -744,7 +744,9 @@ write_deviation_process <- function(parameters, process, estimation_type,
 #'   as `log_mean_length_young ~ normal(mean = log(280), sd = 0.1)`, so the
 #'   prior's scale is the one the label says. An estimated `mean_length_old`
 #'   is `log_difference_mean_length_old`, the log of `mean_length_old -
-#'   mean_length_young`.
+#'   mean_length_young`. An estimated `mean_length_young` below a constant
+#'   `mean_length_old` is `logit_mean_length_young`, so set the estimation of
+#'   both before `add_priors()`.
 #' - A process's own parameter by its flat name, such as `log_q_log_sd` for
 #'   the sd of a process on `log_q`, or `log_growth_coefficient_log_sd` on
 #'   growth, and the recruitment `log_sd` as `log_sd`.

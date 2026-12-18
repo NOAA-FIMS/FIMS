@@ -83,6 +83,37 @@ test_that("`growth_process_label()` returns correct outputs for edge cases", {
     object = growth_label(constant_old, "log_difference_mean_length_old"),
     expected = "mean_length_old"
   )
+  # A process on L2 gives it 1 row per year, so a process on L1 can follow.
+  # Fixed effects with a constant sd, as random effects on growth by year
+  # are costly to build.
+  penalized_process <- function(parameters, formula) {
+    add_process(
+      parameters, formula,
+      module_name = "Growth", estimation_type = "fixed_effects",
+      sd = list(value = 0.1, estimation_type = "constant")
+    )
+  }
+  both_lengths <- von_bertalanffy_parameters |>
+    penalized_process(log_difference_mean_length_old ~ (1 | year)) |>
+    penalized_process(log_mean_length_young ~ (1 | year))
+  length_rows <- dplyr::filter(
+    both_lengths, is.na(target_label), grepl("^mean_length", label)
+  )
+  #' @description Test that a process on L1 follows a process on the estimated L2, with 1 row per year for each and own rows named by their working labels.
+  expect_equal(
+    object = list(
+      dplyr::count(length_rows, label)[["n"]],
+      sort(unique(stats::na.omit(both_lengths[["target_label"]])))
+    ),
+    expected = list(
+      c(n_years, n_years),
+      c("log_difference_mean_length_old", "log_mean_length_young")
+    )
+  )
+  #' @description Test that `initialize_fims()` takes a process on L1 that follows a process on the estimated L2.
+  expect_no_error(
+    object = initialize_fims(both_lengths, data_von_bertalanffy)
+  )
 })
 
 ## Error handling ----
@@ -125,13 +156,13 @@ test_that("`growth_process_label()` returns correct error messages", {
     regexp = "has a prior"
   )
   # An estimated L2 is L1 + exp(x), so its 1 row cannot follow L1 by year.
-  #' @description Test that `add_process()` stops on L1 by year while the estimated L2 has 1 row, and says to give L2 1 row per year.
+  #' @description Test that `add_process()` stops on L1 by year while the estimated L2 has 1 row, and says to add the process on L2 first or give L2 1 row per year.
   expect_error(
     object = add_process(
       von_bertalanffy_parameters, log_mean_length_young ~ (1 | year),
       module_name = "Growth", estimation_type = "fixed_effects"
     ),
-    regexp = "need.*mean_length_old.*by year.*1 row per model"
+    regexp = "by year.*mean_length_old\\s+first.*1\\s+row\\s+per\\s+model"
   )
 })
 
@@ -334,7 +365,8 @@ test_that("`growth_process_rows()` returns correct error messages", {
 # with_old_length_by_year() is in the setup of growth_process_label above.
 
 ## IO correctness ----
-# The models above build with a process on growth, so the check passes them.
+# The models above build with a process on growth and a prior on its sd, so
+# the check passes them.
 
 ## Edge handling ----
 # No edge cases to test.
@@ -373,5 +405,30 @@ test_that("`check_growth_process_labels()` returns correct error messages", {
   expect_error(
     object = initialize_fims(log_then_logit, data_von_bertalanffy),
     regexp = "names it.*\"log_mean_length_young\".*logit_mean_length_young"
+  )
+
+  # A prior on L1 names it by its scale in the same way.
+  prior_logit_then_log <- von_bertalanffy_parameters |>
+    with_constant_mean_length_old() |>
+    add_priors(
+      logit_mean_length_young ~ normal(mean = logit(0, 725, 275), sd = 0.1),
+      module_name = "Growth"
+    ) |>
+    with_old_length_by_year()
+  #' @description Test that `initialize_fims()` stops when a prior names L1 by its logit scale and a later change to L2 puts L1 on the log scale.
+  expect_error(
+    object = initialize_fims(prior_logit_then_log, data_von_bertalanffy),
+    regexp = "prior on.*logit_mean_length_young.*log_mean_length_young"
+  )
+  prior_log_then_logit <- von_bertalanffy_parameters |>
+    add_priors(
+      log_mean_length_young ~ normal(mean = log(275), sd = 0.1),
+      module_name = "Growth"
+    ) |>
+    with_constant_mean_length_old()
+  #' @description Test that `initialize_fims()` stops when a prior names L1 by its log scale and a later change to L2 puts L1 on the logit scale.
+  expect_error(
+    object = initialize_fims(prior_log_then_logit, data_von_bertalanffy),
+    regexp = "\"log_mean_length_young\".*logit_mean_length_young.*add_priors"
   )
 })
