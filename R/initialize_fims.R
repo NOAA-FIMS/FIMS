@@ -718,8 +718,8 @@ check_parameters_not_by_year <- function(parameters) {
 #' would move every later value to the year before. A parameter with 1 row
 #' and a timing of NA has the same value in every year. 1 module row with a
 #' timing is an error unless the model has 1 year, because it is neither 1
-#' value for every year nor 1 value for each year. A density's own parameters
-#' (data sds, process and prior rows) are read as 1 value whatever their
+#' value for every year nor 1 value for each year. 1 row of a density's own
+#' parameter (a data sd, or a process or prior row) is 1 value whatever its
 #' timing.
 #'
 #' Recruitment deviations (log_devs or log_r) start in the 2nd model year
@@ -767,6 +767,8 @@ check_parameter_years <- function(parameters, years, ages,
       sep = "."
     )
   )
+  # The rows of every set of levels of a parameter share this name.
+  parameters[["parameter_name"]] <- parameters[["name"]]
   if (length(axes) > 0) {
     parameters[["name"]] <- paste(
       parameters[["name"]], axis_key(parameters, axes)
@@ -790,9 +792,10 @@ check_parameter_years <- function(parameters, years, ages,
     # them, which are matched to the log_Fmort rows when the process is read
     # (check_density_parameter_rows(), derived_parameter_specs()).
     is_fmort_by_level <- length(axes) > 0 && target == "log_Fmort"
-    # Module parameters need a timing of NA or 1 row per year, and a
-    # density's own parameters (data sds, process and prior rows) are read as
-    # 1 value (check_density_parameter_rows(), data_density_specs()).
+    # Module parameters need a timing of NA or 1 row per year. 1 row of a
+    # density's own parameter (a data sd, or a process or prior row) is 1
+    # value whatever its timing (check_density_parameter_rows(),
+    # data_density_specs()).
     is_density_parameter <- !is.na(rows[["target_label"]][1]) ||
       (is_deviation && !is_deviation_value) ||
       rows[["module_name"]][1] == "Data"
@@ -806,14 +809,38 @@ check_parameter_years <- function(parameters, years, ages,
     # ignore its timing. It is a full set only in a model of 1 year.
     if (nrow(rows) == 1 && !is_deviation_value &&
       !identical(as.numeric(rows[["timing"]]), as.numeric(years))) {
+      # Rows by year with NA for some of this row's levels, such as sex NA
+      # for a female row, give its level a value in every year, where the
+      # most specific row wins (category_rows()). A timing of NA would add a
+      # 2nd value to each year.
+      is_covering <- parameters[["parameter_name"]] ==
+        rows[["parameter_name"]] & parameters[["name"]] != name &
+        !is.na(parameters[["timing"]])
+      for (axis in axes) {
+        is_covering <- is_covering & (is.na(parameters[[axis]]) |
+          parameters[[axis]] %in% rows[[axis]])
+      }
+      covering_levels <- unique(axis_key(parameters[is_covering, ], axes))
+      fix <- if (any(is_covering)) {
+        "Its rows by year with {.val {covering_levels}} give this level a
+        value in every year. Give it 1 row for each model year, or remove
+        its row."
+      } else {
+        "Give it a {.var timing} of {.code NA} for 1 value in every year, or
+        1 row for each model year."
+      }
+      fleet_condition <- if (is.na(rows[["fleet"]])) {
+        ""
+      } else {
+        paste0(" fleet == \"", rows[["fleet"]], "\",")
+      }
       cli::cli_abort(c(
         "x" = "{.val {name}} has 1 row, with a {.var timing} of
         {.val {rows[['timing']]}}.",
-        "i" = "Give it a {.var timing} of {.code NA} for 1 value in every year,
-        or 1 row for each model year.",
+        "i" = fix,
         "i" = "Find the row with {.code dplyr::filter(parameters,
-        module_name == \"{rows[['module_name']][1]}\",
-        label == \"{rows[['label']][1]}\")}."
+        module_name == \"{rows[['module_name']]}\",{fleet_condition}
+        label == \"{rows[['label']]}\", !is.na(timing))}."
       ))
     }
     expected_years <- if (is_deviation) deviation_years else years

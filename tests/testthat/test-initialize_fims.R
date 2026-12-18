@@ -1247,7 +1247,7 @@ test_that("`initialize_fims()` steps a process by year when every row has the sa
   )
 })
 
-test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model and for a density's own parameter", {
+test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for a density's own parameter and for log_Fmort by level", {
   # A model of year 1 only, with weight at age for year 2, the year after.
   # Its default log_Fmort has 1 row per fleet, for year 1.
   one_year_frame <- data_big |>
@@ -1332,6 +1332,41 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model and f
       with_dated_own_rows(q_process), data
     )[["obj"]][["fn"]](),
     expected = rtmb_objective(q_process, data)[["obj"]][["fn"]]()
+  )
+  # With 2 sexes, fleet1's catch by sex in year 5 gives each sex 1 log_Fmort
+  # row, for that year. log_Fmort follows the years with catch of each set
+  # of levels (check_fishing_rows()).
+  axis_data <- data_with_axis()
+  is_catch_5 <- axis_data[["type"]] == "catch" &
+    axis_data[["fleet"]] == "fleet1" & axis_data[["timing"]] %in% 5
+  catch_by_sex <- purrr::map(c("female", "male"), \(level) {
+    dplyr::mutate(
+      axis_data[is_catch_5, ],
+      sex = level, observed = observed / 2
+    )
+  }) |>
+    dplyr::bind_rows()
+  split_frame <- FIMSFrame(
+    dplyr::bind_rows(axis_data[!is_catch_5, ], catch_by_sex)
+  )
+  split_parameters <- uniform_partition(
+    setup_default_parameters(split_frame, initial_numbers = "Free")
+  )
+  f_by_sex <- dplyr::filter(
+    split_parameters, label == "log_Fmort", fleet %in% "fleet1", !is.na(sex)
+  )
+  #' @description Test that catch by sex in 1 year gives each sex 1 log_Fmort row with that year's timing.
+  expect_equal(
+    object = dplyr::select(f_by_sex, "sex", "timing"),
+    expected = tibble::tibble(sex = c("female", "male"), timing = c(5L, 5L)),
+    ignore_attr = TRUE
+  )
+  #' @description Test that the schedule core takes 1 log_Fmort row with a timing for each sex.
+  expect_no_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(split_parameters, data = split_frame)
+    )
   )
 })
 
@@ -1491,13 +1526,42 @@ test_that("`initialize_fims()` returns correct error messages", {
     ),
     "Selectivity.fleet1.inflection_point\"\\s+has\\s+1\\s+row.*timing.*of\\s+5"
   )
-  #' @description Test that `initialize_fims()` errors for log_q with 1 row and a timing, rather than using it in every year.
+  #' @description Test that `initialize_fims()` errors for log_q with 1 row and a timing, rather than using it in every year, and gives a filter for the fleet's dated rows.
   expect_error(
     initialize_fims(
       parameters = with_timing_5("Catchability", "survey1", "log_q"),
       data = data
     ),
-    "Catchability.survey1.log_q\"\\s+has\\s+1\\s+row.*timing.*NA"
+    paste0(
+      "Catchability.survey1.log_q\"\\s+has\\s+1\\s+row(.|\n)*timing(.|\n)*NA",
+      "(.|\n)*fleet\\s+==\\s+\"survey1\",\\s+label\\s+==\\s+\"log_q\",\\s+",
+      "!is.na\\(timing\\)"
+    )
+  )
+  # With 2 sexes, inflection point rows by year with sex NA give females a
+  # value in every year. 1 female row with a timing overrides 1 year, and a
+  # timing of NA would give females 2 values a year.
+  two_sex <- uniform_partition(default_parameters)
+  is_inflection_point <- two_sex[["module_name"]] == "Selectivity" &
+    two_sex[["fleet"]] %in% "fleet1" & two_sex[["label"]] == "inflection_point"
+  inflection_point <- two_sex[is_inflection_point, ]
+  female_override <- dplyr::bind_rows(
+    two_sex[!is_inflection_point, ],
+    inflection_point |>
+      dplyr::slice(rep(1, get_n_years(data))) |>
+      dplyr::mutate(timing = get_start_year(data):get_end_year(data)),
+    dplyr::mutate(inflection_point, sex = "female", timing = 5L)
+  )
+  #' @description Test that the schedule core stops for 1 female row with a timing over rows by year with sex NA, and says to give females 1 row per year or remove the row, not a timing of NA.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(female_override, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = paste0(
+      "sex=female\"\\s+has\\s+1\\s+row(.|\n)*\"sex=NA\"\\s+give\\s+this\\s+",
+      "level(.|\n)*1\\s+row\\s+for\\s+each\\s+model\\s+year,\\s+or\\s+remove"
+    )
   )
 
   # 1 row per model year for a parameter the model reads by age only
@@ -1670,6 +1734,17 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
   expect_error(
     initialize_fims(parameters = log_devs_from_year_1, data = data),
     "needs rows for each year from the 2nd model\\s+year"
+  )
+  one_log_dev <- dplyr::filter(
+    default_parameters, !(label == "log_devs" & !timing %in% 5)
+  )
+  #' @description Test that `initialize_fims()` errors for 1 recruitment deviation with a timing as for deviations missing other years, not as for 1 module row with a timing.
+  expect_error(
+    initialize_fims(parameters = one_log_dev, data = data),
+    paste0(
+      "log_devs\"\\s+has\\s+1\\s+row\\s+for\\s+the\\s+year\\s+5(.|\n)*",
+      "needs rows for each year from the 2nd model\\s+year"
+    )
   )
   #' @description Test that `initialize_fims()` errors for recruitment deviations with no timing, which could not be matched to their years.
   expect_error(
