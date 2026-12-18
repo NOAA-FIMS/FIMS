@@ -296,6 +296,14 @@ bound_ar1_paths <- function(path_rows, parameters) {
 #'
 #' @param x A parameter tibble, or the output of [initialize_fims()].
 #' @return The path text, invisibly.
+#' @references
+#' Thorson, J.T., Andrews, A.G., Essington, T.E., and Large, S.I. 2024.
+#' Dynamic structural equation models synthesize ecosystem dynamics
+#' constrained by ecological mechanisms. Methods in Ecology and Evolution
+#' 15(4): 744-755. https://doi.org/10.1111/2041-210X.14289.
+#'
+#' Thorson, J.T. dsem: Dynamic structural equation models. R package version
+#' 3.0.0. https://github.com/James-Thorson-NOAA/dsem.
 #' @seealso [add_sem()]
 #' @keywords fit_fims
 #' @export
