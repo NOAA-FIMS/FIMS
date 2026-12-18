@@ -42,7 +42,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 - `observed = -999` is missing and adds nothing to the likelihood. `FIMSFrame()` adds -999 rows for the missing years of each catch, index, `age_comp` and `length_comp` data set a fleet has.
 - `NA` in `observed` is also missing in index rows and in compositions given as counts. An `NA` catch stops in `initialize_fims()` with a message about `log_Fmort` (see "Not yet true" in [README.md](README.md)), so give an unknown catch as -999.
 - In `age_comp` and `length_comp` rows, a year with some bin rows absent stops. In counts, a -999 or `NA` bin drops that whole year from the likelihood. In proportions, the other bins then usually no longer sum to 1, so `FIMSFrame()` stops. If they still do, the year is dropped, as for counts. Set every bin of the year to -999 to leave it out.
-- `conditional_age_at_length` rows sum to 1 within each length bin, and `FIMSFrame()` does not check this. It does not add -999 rows for their missing years. An absent age row is a count of 0, and a -999 or `NA` drops that length bin in that year.
+- `conditional_age_at_length` rows in proportions sum to 1 within each length bin, and `FIMSFrame()` does not check this. Counts (`number`) need not. It does not add -999 rows for their missing years. An absent age row is a count of 0, and a -999 or `NA` drops that length bin in that year.
 - Weight, maturity, fecundity, ageing-error and age-to-length rows cannot be -999. `FIMSFrame()` stops on them.
 - A catch of 0 means no fishing that year, and it is left out of the likelihood.
 - A data set with no `uncertainty` formula stops in `initialize_fims()`, with an R error that does not say what is wrong (see "Not yet true" in [README.md](README.md)).
