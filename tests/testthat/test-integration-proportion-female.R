@@ -83,7 +83,7 @@ test_that("proportion_female by age reaches spawning biomass", {
   spawning_biomass_old <- spawning_biomass_for_age_vector(as.numeric(!is_young))
   spawning_biomass_all <- spawning_biomass_for_age_vector(rep(1, length(ages)))
 
-  #' @description Test that a constant proportion_female vector by age gives the same spawning biomass as the scalar.
+  #' @description Test that a fixed proportion_female vector by age gives the same spawning biomass as the scalar.
   expect_equal(spawning_biomass_vector, spawning_biomass_scalar)
   # Year-1 numbers at age come from the initial numbers, not from spawning
   # biomass, so year-1 spawning biomass is additive over ages.
