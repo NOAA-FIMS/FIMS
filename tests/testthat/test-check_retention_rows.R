@@ -57,6 +57,39 @@ shared_discard_mortality <- dplyr::bind_rows(
   retention_of_sex("male"),
   discard_mortality_row(0.5)
 )
+two_sex_categories <- FIMS:::category_table(two_sex)
+# fleet1's Retention rows for both sexes, with discard mortality 1, and an
+# estimated asymptote row of 1 sex, which that sex reads in place of
+# the row for both.
+asymptote_of_sex <- function(sex) {
+  dplyr::bind_rows(
+    two_sex,
+    retention_of_sex(NA_character_),
+    retention_of_sex(sex, "asymptote") |>
+      dplyr::filter(label == "asymptote"),
+    discard_mortality_row(1)
+  )
+}
+# fleet1's catch of both sexes, and its retained catch of males only.
+# catch_part() is in helper-data-types.R.
+males_retained_data <- data_with_axis(
+  fecundity = list(female = 1, male = 1), data = data_big
+) |>
+  dplyr::bind_rows(
+    dplyr::mutate(catch_part("retained", share = 0.5), sex = "male")
+  ) |>
+  FIMSFrame()
+years <- get_start_year(data_4_model):get_end_year(data_4_model)
+# fleet1's Retention rows with 1 estimated asymptote row per year.
+is_asymptote <- retention_parameters[["module_name"]] %in% "Retention" &
+  retention_parameters[["label"]] %in% "asymptote"
+asymptote_by_year <- dplyr::bind_rows(
+  retention_parameters[!is_asymptote, ],
+  retention_parameters[is_asymptote, ] |>
+    dplyr::select(-"timing") |>
+    dplyr::cross_join(tibble::tibble(timing = years))
+) |>
+  with_estimated(labels = "asymptote")
 # The parameters with fleet1's Retention rows of `labels`, by default every
 # row, given `module_type`.
 with_module_type <- function(module_type,
@@ -98,6 +131,30 @@ test_that("`check_retention_rows()` works with correct inputs", {
       initialize_fims(shared, two_sex_data)
     ),
     message = "Nothing in the data informs"
+  )
+  # fleet1's catch as retained catch, which informs retention whatever the
+  # discard mortality. catch_part() and with_catch_rows() are in
+  # helper-data-types.R.
+  retained_data <- with_catch_rows(catch_part("retained"))
+  #' @description Test that `check_retention_rows()` does not warn for retention estimated with discard mortality 1 when the fleet has retained catch data.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_estimated("asymptote"),
+      data = retained_data
+    )
+  )
+  #' @description Test that `check_retention_rows()` does not warn for asymptote by year, estimated with discard mortality 1, when the fleet has retained catch in every year.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      asymptote_by_year,
+      data = retained_data
+    )
+  )
+  #' @description Test that `check_retention_rows()` does not warn for an estimated male asymptote with discard mortality 1 when the fleet has retained catch of males.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      asymptote_of_sex("male"), two_sex_categories, males_retained_data
+    )
   )
   #' @description Test that `initialize_fims()` does not warn for a female asymptote when females read a discard mortality row of 0.5 for both sexes, in the schedule core.
   expect_no_warning(
@@ -165,7 +222,10 @@ test_that("`check_retention_rows()` returns correct error messages", {
   #' @description Test that `check_retention_rows()` warns when retention is estimated with discard mortality 1, where its gradient is 0.
   expect_warning(
     object = FIMS:::check_retention_rows(with_estimated("asymptote")),
-    regexp = "informs the estimated Retention .*asymptote.* of fleet .*fleet1"
+    regexp = paste0(
+      "informs the estimated Retention .*asymptote.* of fleet .*fleet1",
+      "(.|\n)*retained or discarded catch(.|\n)*disposition"
+    )
   )
   # Female rows with asymptote estimated and discard mortality 1, and
   # male rows with discard mortality 0.5.
@@ -196,6 +256,24 @@ test_that("`check_retention_rows()` returns correct error messages", {
       )
     ),
     regexp = "asymptote.* of fleet .*fleet1.* for sex .*female"
+  )
+  #' @description Test that `check_retention_rows()` warns for an estimated female asymptote with discard mortality 1 when the retained catch is of males only, and names the sex.
+  expect_warning(
+    object = FIMS:::check_retention_rows(
+      asymptote_of_sex("female"), two_sex_categories, males_retained_data
+    ),
+    regexp = "asymptote.* of fleet .*fleet1.* for sex .*female"
+  )
+  #' @description Test that `check_retention_rows()` warns for asymptote by year, estimated with discard mortality 1, in the years with no retained or discarded catch, and names those years.
+  expect_warning(
+    object = FIMS:::check_retention_rows(
+      asymptote_by_year,
+      data = with_catch_rows(catch_part("retained", years = years[1:10]))
+    ),
+    regexp = paste0(
+      "asymptote(.|\n)*fleet1(.|\n)*in\\s+years\\s+",
+      years[11], "-", max(years)
+    )
   )
   #' @description Test that `check_retention_rows()` stops Retention rows with no fleet, which the model would leave out.
   expect_error(

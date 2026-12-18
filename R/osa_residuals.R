@@ -21,8 +21,8 @@
 #'   data and random effects are jointly normal. With no random effects, that
 #'   holds exactly for data that are normal on the marked scale.
 #' @return A tibble with 1 row per marked observation: fleet, 1 column per
-#'   axis in a model with a partition, type, year, observed (on the natural
-#'   scale) and residual.
+#'   axis in a model with a partition, type, disposition when the data have
+#'   that column, year, observed (on the natural scale) and residual.
 #' @noRd
 osa_residuals <- function(fit, method = "fullGaussian") {
   model_data <- get_input(fit)[["model_data"]]
@@ -83,11 +83,17 @@ osa_residuals <- function(fit, method = "fullGaussian") {
       key <- components[[names(likelihoods)[i]]][["key"]]
       key[rep(1, n_observed), , drop = FALSE]
     }
+    # The type and disposition of its rows, such as "catch" and "retained",
+    # not its data set type, "catch_retained" (data_set_type()).
+    data_set <- dplyr::select(
+      component[["rows"]][rep(1, n_observed), ],
+      dplyr::any_of(c("type", "disposition"))
+    )
     dplyr::bind_cols(
       tibble::tibble(fleet = component[["fleet"]], .rows = n_observed),
       axis_levels,
+      data_set,
       tibble::tibble(
-        type = component[["data_type"]],
         year = model_data[["start_year"]] + which(is_observed) - 1L,
         observed = component[["observed"]][is_observed]
       )

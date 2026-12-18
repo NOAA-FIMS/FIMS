@@ -87,6 +87,10 @@ model_quantities <- list(
       "catch_retained_numbers", "catch_retained_weight",
       "catch_discarded_numbers", "catch_discarded_weight",
       "catch_discarded_dead_numbers", "catch_discarded_dead_weight",
+      # retained_and_discarded_expected(), for a fleet with retained or
+      # discarded catch data
+      "catch_retained_expected", "log_catch_retained_expected",
+      "catch_discarded_expected", "log_catch_discarded_expected",
       "agecomp_expected",
       "agecomp_proportion", "age_to_length_conversion_derived",
       "growth_derived_mean_WAA", "lengthcomp_expected",
@@ -292,8 +296,8 @@ evaluate_density <- function(density, inputs) {
     list(inputs[["observed"]], inputs[["expected"]]),
     inputs[["hyperparameters"]]
   )
-  # The index and catch observations marked for OSA residuals
-  # (model_likelihood()).
+  # The index and catch observations, retained and discarded catch included,
+  # marked for OSA residuals (model_likelihood()).
   if (!is.null(inputs[["osa_observed"]])) {
     arguments[["osa_observed"]] <- inputs[["osa_observed"]]
   }
@@ -398,11 +402,12 @@ label_nll_components <- function(model_data) {
 
 #' Observations marked for OSA residuals
 #'
-#' Data sets whose type has `osa` TRUE in its entry (index and catch), with
-#' a density that has an `osa` function (the normal and lognormal), are
-#' marked. Their non-missing observations are joined data set by data set,
-#' then by year. Each is on the scale where its density is normal (log for
-#' lognormal), which the fullGaussian method of RTMB::oneStepPredict() needs.
+#' Data sets whose type has `osa` TRUE in its entry (index, catch, and
+#' retained and discarded catch), with a density that has an `osa` function
+#' (the normal and lognormal), are marked. Their non-missing observations
+#' are joined data set by data set, then by year. Each is on the scale where
+#' its density is normal (log for lognormal), which the fullGaussian method
+#' of RTMB::oneStepPredict() needs.
 #' Compositions are not marked, whatever their density.
 #'
 #' @param likelihoods The `likelihoods` element of the model data.

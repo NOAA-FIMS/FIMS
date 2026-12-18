@@ -220,15 +220,18 @@ density_draw <- function(density) {
 #'
 #' Each data set's simulated values are put on its data rows: its reader
 #' gave the position of each row's value (`read` in its entry). A row is
-#' found by fleet, type, year, age, length and every other column, such as an
-#' axis or a data type's key. Compositions given as proportions are returned
-#' as proportions of the simulated row total. Values that were missing stay
-#' as they were.
+#' found by fleet, type, disposition, year, age, length and every other
+#' column, such as an axis or a data type's key. Compositions given as
+#' proportions are returned as proportions of the simulated row total. Values
+#' that were missing stay as they were.
 #' @noRd
 write_simulated_data <- function(input, simulated) {
   data <- get_data(input[["frame"]])
   key_columns <- c(
-    intersect(c("fleet", "type", "timing", "age", "length"), names(data)),
+    intersect(
+      c("fleet", "type", "disposition", "timing", "age", "length"),
+      names(data)
+    ),
     setdiff(names(data), data_columns)
   )
   # A separator no value holds, so rows that differ in any key column never

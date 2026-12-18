@@ -20,23 +20,42 @@ for full column descriptions.
 This function sets up default parameters for a fleet module, including
 fishing mortality (Fmort) for fleets. Fmort is the annual F, estimated on
 the log scale. Catchability is a module of its own (see
-\code{\link[=setup_default_Catchability]{setup_default_Catchability()}}). Fleets with catch data have Fmort set to
-"fixed_effects" at exp(-3), even if they also have index data. Fleets
-without catch data, including composition-only fleets, have Fmort set to
-"constant" at exp(-200). For a year with a catch of 0, Fmort is also set
-to "constant" at exp(-200), so fishing mortality is effectively 0 that
-year.
+\code{\link[=setup_default_Catchability]{setup_default_Catchability()}}).
 
-Fmort follows the catch rows. Every data column that FIMS does not
-read itself, such as \code{area}, is taken as an axis, except a name
-\code{\link[=add_partition]{add_partition()}} reserves, such as \code{season}. Remove a column that is not
-an axis. A fleet gets 1 Fmort for each year and set of levels in
-that year's catch rows, in a column of the same name. A catch of 0 sets
-only the Fmort of its year and levels to exp(-200). A year with catch by
-area and a sum over areas gets Fmort by area only. \code{\link[=add_partition]{add_partition()}} keeps these levels. A fleet
-with catch data also gets 1 \code{Fmort_multiplier} row, fixed at 1 with \code{NA} on
-every axis: the fleet fishes every category its catch rows cover at its
-full F until more specific rows set 0 or a fraction.
+Fleets with catch data (\code{catch} rows of any \code{disposition}) have Fmort set
+to "fixed_effects" at exp(-3), even if they also have index data. Fleets
+without catch data, including composition-only fleets, have Fmort set to
+"constant" at exp(-200).
+
+In a year and level in which the fleet caught nothing, a catch of 0 or
+retained and discarded catch both 0, Fmort is also "constant" at
+exp(-200), so fishing mortality is effectively 0 there. A retained catch
+of 0 alone keeps Fmort estimated, because a fleet with Retention
+parameters (rows from \code{\link[=setup_default_Retention]{setup_default_Retention()}}) that keeps nothing,
+such as a bycatch fleet, still fished. \code{\link[=initialize_fims]{initialize_fims()}} warns there,
+because no catch data inform F in that year. For a fleet with no Retention
+parameters, whose retained catch is its catch, set that Fmort to
+"constant" at exp(-200) by hand.
+
+A fleet gets 1 Fmort per year, and per sex or area, from its total catch
+rows, the \code{catch} rows with \code{disposition} \code{NA}. With none, it gets them
+from its retained and discarded catch rows. So retained catch of males
+only, with a catch of both sexes, still gives 1 Fmort a year.
+
+For F by sex, give \code{catch} by sex, or write Fmort rows by level with
+\code{\link[=add_process]{add_process()}}. Every data column that FIMS does not read itself, such as
+\code{area}, is taken as an axis, except a name \code{\link[=add_partition]{add_partition()}} reserves, such
+as \code{season}. Remove a column that is not an axis.
+
+A fleet gets 1 Fmort for each year and set of levels in that year's catch
+rows, in a column of the same name. A catch of 0 sets only the Fmort of
+its year and levels to exp(-200). A year with catch by area and a sum over
+areas gets Fmort by area only.
+
+\code{\link[=add_partition]{add_partition()}} keeps these levels. A fleet with catch data also gets 1
+\code{Fmort_multiplier} row, fixed at 1 with \code{NA} on every axis: the fleet
+fishes every category its catch rows cover at its full F until more
+specific rows set 0 or a fraction.
 }
 \details{
 The function builds module-specific defaults by calling helper

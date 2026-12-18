@@ -134,6 +134,36 @@ test_that("`osa_residuals()` gives the levels of each data set in a model with a
   )
 })
 
+test_that("`osa_residuals()` gives the type and disposition of catch rows", {
+  # fleet1's catch given as retained and discarded catch, with Retention
+  # rows, and the recruitment deviations as fixed effects. catch_part() and
+  # with_catch_rows() are in helper-data-types.R, and with_retention() is in
+  # helper-retention.R.
+  data_parts <- with_catch_rows(
+    catch_part("retained", share = 0.8),
+    catch_part("discarded", share = 0.2)
+  )
+  fit_parts <- setup_default_parameters(data = data_parts) |>
+    with_retention(data_parts) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      estimation_type %in% "random_effects", "fixed_effects", estimation_type
+    )) |>
+    initialize_fims(data = data_parts) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that `osa_residuals()` gives the type "catch" and the disposition of each retained and discarded catch residual.
+  expect_equal(
+    object = dplyr::count(
+      FIMS:::osa_residuals(fit_parts), fleet, type, disposition
+    ),
+    expected = tibble::tibble(
+      fleet = c("fleet1", "fleet1", "survey1"),
+      type = c("catch", "catch", "index"),
+      disposition = c("discarded", "retained", NA),
+      n = 30L
+    )
+  )
+})
+
 ## Edge handling ----
 test_that("`osa_residuals()` returns correct outputs for edge cases", {
   index_years <- osa_table[["year"]][osa_table[["type"]] == "index"]

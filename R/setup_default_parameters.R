@@ -684,7 +684,8 @@ setup_default_Catchability <- function(
 #' * `discard_mortality`: from 0 to 1, as 1 row for all ages or 1 per age. It
 #'   starts at 1. Give rows by year (`timing`) for a share that changes, such
 #'   as after a change in how fish are released. It comes from studies
-#'   outside the model, so it is always constant.
+#'   outside the model, so it is always constant. Keep it at 1 when the
+#'   discarded catch data count only the discards that die.
 #'
 #' A fleet with retention has 2 F. Capture F is the rate at which it catches
 #' fish, from `Fmort` and selectivity. The catch data are fit to the
@@ -696,10 +697,21 @@ setup_default_Catchability <- function(
 #' age and d the `discard_mortality`. Total mortality Z adds removal F. With
 #' `discard_mortality` 1, removal F is capture F.
 #'
-#' Every row starts constant. With `discard_mortality` 1, catch data say
+#' Every row starts constant. With `discard_mortality` 1, `catch` data say
 #' nothing about retention. Below 1 they inform it only through Z.
 #' [initialize_fims()] warns when a fleet estimates retention with
-#' `discard_mortality` 1.
+#' `discard_mortality` 1 and no retained or discarded catch above 0 in the
+#' years and levels it covers.
+#'
+#' Retained and discarded catch data, `catch` rows with the `disposition`
+#' "retained" or "discarded", inform retention directly: the expected retained
+#' catch is R times the catch at age, and the expected discarded catch, every
+#' discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
+#' needs these rows to fit discarded catch, or catch and retained catch in the
+#' same year, and [initialize_fims()] stops otherwise. To estimate
+#' `asymptote`, start it below `plogis(20)`, such as at 0.5: on the logit
+#' scale it is estimated on, the share kept barely changes near
+#' `plogis(20)`, so its gradient is about 0.
 #'
 #' [get_estimates()] reports, by year and age:
 #' * `mortality_F`: removal F, summed over the fleets.
@@ -777,23 +789,42 @@ setup_default_Retention <- function(
 #' This function sets up default parameters for a fleet module, including
 #' fishing mortality (Fmort) for fleets. Fmort is the annual F, estimated on
 #' the log scale. Catchability is a module of its own (see
-#' [setup_default_Catchability()]). Fleets with catch data have Fmort set to
-#' "fixed_effects" at exp(-3), even if they also have index data. Fleets
-#' without catch data, including composition-only fleets, have Fmort set to
-#' "constant" at exp(-200). For a year with a catch of 0, Fmort is also set
-#' to "constant" at exp(-200), so fishing mortality is effectively 0 that
-#' year.
+#' [setup_default_Catchability()]).
 #'
-#' Fmort follows the catch rows. Every data column that FIMS does not
-#' read itself, such as `area`, is taken as an axis, except a name
-#' [add_partition()] reserves, such as `season`. Remove a column that is not
-#' an axis. A fleet gets 1 Fmort for each year and set of levels in
-#' that year's catch rows, in a column of the same name. A catch of 0 sets
-#' only the Fmort of its year and levels to exp(-200). A year with catch by
-#' area and a sum over areas gets Fmort by area only. [add_partition()] keeps these levels. A fleet
-#' with catch data also gets 1 `Fmort_multiplier` row, fixed at 1 with `NA` on
-#' every axis: the fleet fishes every category its catch rows cover at its
-#' full F until more specific rows set 0 or a fraction.
+#' Fleets with catch data (`catch` rows of any `disposition`) have Fmort set
+#' to "fixed_effects" at exp(-3), even if they also have index data. Fleets
+#' without catch data, including composition-only fleets, have Fmort set to
+#' "constant" at exp(-200).
+#'
+#' In a year and level in which the fleet caught nothing, a catch of 0 or
+#' retained and discarded catch both 0, Fmort is also "constant" at
+#' exp(-200), so fishing mortality is effectively 0 there. A retained catch
+#' of 0 alone keeps Fmort estimated, because a fleet with Retention
+#' parameters (rows from [setup_default_Retention()]) that keeps nothing,
+#' such as a bycatch fleet, still fished. [initialize_fims()] warns there,
+#' because no catch data inform F in that year. For a fleet with no Retention
+#' parameters, whose retained catch is its catch, set that Fmort to
+#' "constant" at exp(-200) by hand.
+#'
+#' A fleet gets 1 Fmort per year, and per sex or area, from its total catch
+#' rows, the `catch` rows with `disposition` `NA`. With none, it gets them
+#' from its retained and discarded catch rows. So retained catch of males
+#' only, with a catch of both sexes, still gives 1 Fmort a year.
+#'
+#' For F by sex, give `catch` by sex, or write Fmort rows by level with
+#' [add_process()]. Every data column that FIMS does not read itself, such as
+#' `area`, is taken as an axis, except a name [add_partition()] reserves, such
+#' as `season`. Remove a column that is not an axis.
+#'
+#' A fleet gets 1 Fmort for each year and set of levels in that year's catch
+#' rows, in a column of the same name. A catch of 0 sets only the Fmort of
+#' its year and levels to exp(-200). A year with catch by area and a sum over
+#' areas gets Fmort by area only.
+#'
+#' [add_partition()] keeps these levels. A fleet with catch data also gets 1
+#' `Fmort_multiplier` row, fixed at 1 with `NA` on every axis: the fleet
+#' fishes every category its catch rows cover at its full F until more
+#' specific rows set 0 or a fraction.
 #'
 #' @param fleet A character. Name of the fleet.
 #' @inherit setup_default_parameters
@@ -828,9 +859,17 @@ setup_default_Fleet <- function(
 
   # Set up default parameters for fishing mortality: 1 per year for a fleet
   # without catch, and 1 per catch cell for a fleet with catch
-  # (fishing_cells()).
+  # (fishing_cells()), from the catch rows named in the roxygen above.
   cells <- if (has_catch) {
-    fishing_cells(dplyr::filter(fleet_rows, .data$type == "catch"))
+    amount_rows <- fleet_rows |>
+      dplyr::filter(.data[["type"]] == "catch") |>
+      with_data_set_types()
+    cell_rows <- if ("catch" %in% amount_rows[["type"]]) {
+      dplyr::filter(amount_rows, .data[["type"]] == "catch")
+    } else {
+      amount_rows
+    }
+    fishing_cells(cell_rows, amount_rows)
   } else {
     tibble::tibble(
       timing = get_start_year(data):get_end_year(data), is_zero = FALSE
@@ -851,10 +890,10 @@ setup_default_Fleet <- function(
     ) |>
     dplyr::bind_cols(dplyr::select(cells, -dplyr::any_of(c("timing", "is_zero"))))
 
-  # A catch of 0 means the fleet did not fish that year. Nothing in the data
-  # informs F then, so F is fixed at effectively 0 with the same exp(-200)
-  # used for fleets without catch, rather than estimated. It is above 0, the
-  # lower bound of F.
+  # A cell in which the fleet caught nothing (caught_nothing()) means the
+  # fleet did not fish there. Nothing in the data informs F then, so F is
+  # fixed at effectively 0 with the same exp(-200) used for fleets without
+  # catch, rather than estimated. It is above 0, the lower bound of F.
   fmort_default <- fmort_default |>
     dplyr::mutate(
       value = dplyr::if_else(cells[["is_zero"]], exp(-200), .data$value),
@@ -886,33 +925,57 @@ setup_default_Fleet <- function(
 
 #' The catch cells of 1 fleet: 1 fishing mortality per cell
 #'
-#' F follows the catch rows. A cell is a year and the axis levels of that
-#' year's catch rows, so catch by area gives the fleet its own F in each area
-#' that year. FIMSFrame() gives every year a catch row, with -999 and NA on
-#' every axis for a missing year, so a year with no catch keeps 1 F over the
-#' categories the fleet fishes. In a year with a total and rows by area, only
-#' the rows by area are cells, and the total is their sum, so a year has no
-#' cell that a more specific one splits. This runs before add_partition()
-#' names the axes. It treats as an axis each data column that FIMS does not
-#' read, that has a level in the catch rows, and whose name add_partition()
-#' allows. check_fishing_columns() stops the build when such a column is not
-#' named in add_partition() and changes the cells.
+#' The rows that set the cells are named in setup_default_Fleet(). A cell is a
+#' year and the axis levels of that year's rows, so catch by area gives the
+#' fleet its own F in each area that year. FIMSFrame() gives every year a row
+#' of each of the fleet's catch dispositions, with -999 and NA on every axis
+#' for a missing year, so a year with no catch keeps 1 F over the categories
+#' the fleet fishes.
 #'
-#' @param catch_rows The catch rows of 1 fleet.
+#' In a year with a total and rows by area, only the rows by area are cells,
+#' and the total is their sum, so a year has no cell that a more specific one
+#' splits. This runs before add_partition() names the axes. It treats as an
+#' axis each data column that FIMS does not read, that has a level in the
+#' rows, and whose name add_partition() allows. check_fishing_columns() stops
+#' the build when such a column is not named in add_partition() and changes
+#' the cells.
+#'
+#' @param cell_rows The rows that set the cells: the fleet's catch rows with
+#'   no disposition, or all its catch rows when it has none with no
+#'   disposition. Their `type` is the data set type (with_data_set_types()).
+#' @param amount_rows All the fleet's catch rows, with the data set type in
+#'   `type`. Those at a cell's exact levels say whether the fleet caught
+#'   nothing there.
 #' @return A tibble with 1 row per cell: `timing`, 1 column per axis with
-#'   levels, and `is_zero`, whether every catch of the cell is 0.
+#'   levels, and `is_zero`, whether the fleet caught nothing in the cell
+#'   (caught_nothing()).
 #' @noRd
-fishing_cells <- function(catch_rows) {
+fishing_cells <- function(cell_rows, amount_rows) {
   # A reserved name, such as season, can never be an axis.
-  axes <- Filter(function(column) {
-    any(!is.na(catch_rows[[column]]))
-  }, setdiff(names(catch_rows), c(data_columns, partition_reserved_names)))
-  cells <- catch_rows |>
+  axes_of <- function(rows) {
+    Filter(function(column) {
+      any(!is.na(rows[[column]]))
+    }, setdiff(names(rows), c(data_columns, partition_reserved_names)))
+  }
+  axes <- axes_of(cell_rows)
+  # Whether the fleet caught nothing in each cell, from its rows at the
+  # cell's exact levels, which are NA on any other axis.
+  # TODO: A cell from a -999 catch row stays estimated, and nothing warns,
+  # when parts at other levels say the fleet caught nothing there: parts at
+  # finer levels that are all 0, or a catch of -999 in each area with
+  # retained and discarded catch both 0 at area NA. It could count as caught
+  # nothing when parts of 0 cover every category of the cell.
+  other_axes <- setdiff(axes_of(amount_rows), axes)
+  is_at_cell_levels <- rowSums(!is.na(as.matrix(amount_rows[other_axes]))) == 0
+  is_zero <- amount_rows[is_at_cell_levels, ] |>
     dplyr::summarize(
-      is_zero = all(.data[["observed"]] == 0),
+      is_zero = caught_nothing(.data[["type"]], .data[["observed"]]),
       .by = dplyr::all_of(c("timing", axes))
-    ) |>
-    dplyr::arrange(.data[["timing"]])
+    )
+  cells <- cell_rows |>
+    dplyr::distinct(dplyr::across(dplyr::all_of(c("timing", axes)))) |>
+    dplyr::arrange(.data[["timing"]]) |>
+    dplyr::left_join(is_zero, by = c("timing", axes))
   levels <- as.matrix(cells[axes])
   # A cell is split when another cell of its year has its levels and more.
   is_split <- vapply(seq_len(nrow(cells)), function(cell) {

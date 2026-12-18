@@ -169,17 +169,17 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
             c("weight_at_age", "maturity_at_age", "fecundity_at_age") &
             .data[["timing"]] == last_year + 1)
       )
-    # A data type of a fleet with only -999 rows left, e.g., age compositions
+    # A data set of a fleet with only -999 rows left, e.g., age compositions
     # that started after the last year, is removed as if it were never
-    # collected. The likelihood is set up from the observed rows, so it cannot
-    # be set up from -999 rows alone. Only observations have a likelihood, so
-    # other rows, such as length_bin rows, are kept whatever their observed
-    # value.
+    # collected. Each disposition of catch is its own data set. The
+    # likelihood is set up from the observed rows, so it cannot be set up
+    # from -999 rows alone. Only observations have a likelihood, so other
+    # rows, such as length_bin rows, are kept whatever their observed value.
     data_mod <- data_mod |>
       dplyr::filter(
         !(.data[["type"]] %in% names(observation_types()) &
           all(.data[["observed"]] %in% -999)),
-        .by = c("fleet", "type")
+        .by = dplyr::any_of(c("fleet", "type", "disposition"))
       )
     # Parameters with a timing, e.g., Fmort, log_devs, and M, keep
     # only their values for the years of the peel

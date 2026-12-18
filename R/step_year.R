@@ -1219,6 +1219,9 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
       )
     })
   }
+  catch_and_index <- retained_and_discarded_expected(
+    catch_and_index, fleet_data
+  )
   numbers_for_composition <- if (fleet_data[["has_catch"]]) {
     catch_and_index[["catch_numbers_at_age"]]
   } else {

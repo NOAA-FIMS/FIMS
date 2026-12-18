@@ -488,6 +488,53 @@ test_that("`FIMSFrame()` orders the fleets slot to match the sorted data", {
   )
 })
 
+test_that("`FIMSFrame()` keeps catch of each disposition apart", {
+  # catch_part() and with_catch_rows() are in helper-data-types.R.
+  retained_only <- with_catch_rows(catch_part("retained", 1:20))
+  retained_rows <- dplyr::filter(get_data(retained_only), type == "catch")
+  #' @description Test that `FIMSFrame()` fills the missing years of a fleet with only retained catch with missing retained catch, not missing catch.
+  expect_equal(
+    object = dplyr::filter(retained_rows, observed == -999) |>
+      dplyr::pull(timing),
+    expected = 21:30
+  )
+  expect_true(all(retained_rows[["disposition"]] %in% "retained"))
+
+  # Catch in mt in years 1 to 10, then retained catch in mt and discarded
+  # catch in numbers. The catch in years 11 to 30 and the retained and
+  # discarded catch in years 1 to 10 are filled as missing.
+  catch_then_parts <- with_catch_rows(
+    catch_part(NA, 1:10),
+    catch_part("retained", 11:30, share = 0.8),
+    catch_part("discarded", 11:30, share = 0.2, unit = "number")
+  )
+  #' @description Test that `FIMSFrame()` fills each disposition of catch on its own and keeps its unit.
+  expect_equal(
+    object = get_data(catch_then_parts) |>
+      dplyr::filter(type == "catch") |>
+      dplyr::count(disposition, unit, is_missing = observed == -999),
+    expected = tibble::tibble(
+      disposition = c("discarded", "discarded", "retained", "retained", NA, NA),
+      unit = c("number", "number", "mt", "mt", "mt", "mt"),
+      is_missing = c(FALSE, TRUE, FALSE, TRUE, FALSE, TRUE),
+      n = c(20L, 10L, 20L, 10L, 10L, 20L)
+    )
+  )
+  #' @description Test that `model_catch()` returns all of the catch, not the retained or discarded catch.
+  expect_equal(
+    object = model_catch(catch_then_parts, "fleet1"),
+    expected = c(
+      dplyr::filter(data_big, type == "catch", timing <= 10)[["observed"]],
+      rep(-999, 20)
+    )
+  )
+  #' @description Test that `FIMSFrame()` accepts catch and retained catch in the same year, which are not repeats.
+  expect_no_error(with_catch_rows(
+    catch_part(NA),
+    catch_part("retained", share = 0.8)
+  ))
+})
+
 ## Error handling ----
 test_that("`FIMSFrame()` warns about weight-at-age rows for a fleet", {
   legacy_data <- dplyr::mutate(
@@ -564,6 +611,27 @@ test_that("`FIMSFrame()` returns correct error messages", {
       unit = ifelse(type == "catch" & timing == 1, "number", unit)
     )),
     regexp = "more than one unit:\\s+\"fleet1 catch\""
+  )
+
+  retained_in_2_units <- dplyr::bind_rows(
+    dplyr::filter(data_big, type != "catch"),
+    catch_part("retained", 1:10),
+    catch_part("retained", 11:30, unit = "number")
+  )
+  #' @description Test that `FIMSFrame()` returns an error when a fleet has more than 1 unit for its retained catch.
+  expect_error(
+    FIMSFrame(retained_in_2_units),
+    regexp = "more than one unit:\\s+\"fleet1 catch retained\""
+  )
+
+  #' @description Test that `FIMSFrame()` returns an error when a retained catch row is repeated for a fleet and timing, and names the disposition.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      catch_part("retained"),
+      catch_part("retained", 3)
+    )),
+    regexp = "than 1 row:\\s+\"type\\s+=\\s+catch,\\s+fleet\\s+=\\s+fleet1,\\s+timing\\s+=\\s+3,\\s+disposition\\s+=\\s+retained\"\\."
   )
 
   #' @description Test that `FIMSFrame()` returns an error when a catch row is repeated for a fleet and timing.

@@ -374,9 +374,9 @@ draw <- function() {
   box(56, 97, 88.9, 97.3, "Data",
     file = "R/fimsframe.R",
     body = paste(
-      "FIMSFrame() reads and checks the rows of each data type, with axis and",
-      "key columns, timing and a survey's fraction of the year, and inputs",
-      "such as weight, maturity and fecundity at age."
+      "FIMSFrame() reads and checks the rows of each data type, with axis,",
+      "key and disposition columns, timing and a survey's fraction of the",
+      "year, and inputs such as weight, maturity and fecundity at age."
     ),
     col = user
   )

@@ -14,15 +14,27 @@
 # file and 1 line in observation_types(). Also add it to
 # data-raw/fims_input_types.R, the list of data types users see.
 #
+# Catch rows can also give a `disposition`, the part of the catch they
+# measure: "retained", the catch kept, or "discarded", the catch returned
+# to the water, alive or dead. NA is all of the catch. The rows of 1 fleet,
+# type and disposition are 1 data set, whose type is the `type` with the
+# disposition after it, such as "catch_retained" (data_set_type()).
+#
+# Each data set type has its entry here, so the entries catch_retained and
+# catch_discarded are for catch rows with a disposition. Users never give
+# those names as a `type`, and FIMSFrame() stops for them. The steps to add
+# a disposition are in "Adding a data type" in
+# vignettes/adding-new-module.Rmd.
+#
 # Each entry has these fields:
 # - `label`: its label in nll_components, after the fleet.
 # - `source`: where the expected values read numbers on the schedule core.
 #   "survey" is an observe event at the component's fraction of the year (0
 #   when the data give none), reading q * selectivity * numbers. Fleets with
 #   "survey" data estimate q by default. "catch" is the catch the fleet
-#   takes over the year. "fleet" is "catch" for a fleet with catch data and
-#   "survey" otherwise, as in the catch-at-age model, where a fishery's
-#   compositions come from its catch.
+#   takes over the year. "fleet" is "catch" for a fleet with catch data, of
+#   any disposition, and "survey" otherwise, as in the catch-at-age model,
+#   where a fishery's compositions come from its catch.
 # - `layout`: "year" for 1 value per year, "year_age" for 1 per year and age,
 #   and "year_length" for 1 per year and length bin. FIMSFrame() and
 #   component_frame() fill the missing values of these with -999. "keyed" is
@@ -70,10 +82,53 @@ observation_types <- function() {
   list(
     index = index_data_type,
     catch = catch_data_type,
+    catch_retained = catch_retained_data_type,
+    catch_discarded = catch_discarded_data_type,
     age_comp = age_comp_data_type,
     length_comp = length_comp_data_type,
     conditional_age_at_length = conditional_age_at_length_data_type
   )
+}
+
+#' The values of `disposition` each data type takes, besides NA
+#'
+#' NA is all of the catch. A data type not listed takes NA only.
+#' @noRd
+data_dispositions <- list(catch = c("retained", "discarded"))
+
+#' The data set type of each data row
+#'
+#' The row's `type`, with its `disposition` after it when it has one, such
+#' as "catch_retained" for catch rows with the disposition "retained". The
+#' rows of 1 fleet and 1 data set type are 1 data set.
+#'
+#' @param rows Data rows, with a `type` column and optionally a
+#'   `disposition` column.
+#' @return A character vector, 1 value per row.
+#' @noRd
+data_set_type <- function(rows) {
+  disposition <- rows[["disposition"]]
+  if (is.null(disposition)) {
+    return(rows[["type"]])
+  }
+  dplyr::if_else(
+    is.na(disposition), rows[["type"]],
+    paste(rows[["type"]], disposition, sep = "_")
+  )
+}
+
+#' Data rows with their data set type in `type`
+#'
+#' For code that sorts a fleet's catch by disposition: `type` becomes the
+#' data set type (data_set_type()), such as "catch_retained", and
+#' `disposition` is dropped.
+#'
+#' @param rows Data rows.
+#' @noRd
+with_data_set_types <- function(rows) {
+  rows[["type"]] <- data_set_type(rows)
+  rows[["disposition"]] <- NULL
+  rows
 }
 
 #' The data types with a value of 1 field of their entry
@@ -109,18 +164,19 @@ data_type_keys <- function() {
   unique(unlist(lapply(observation_types(), `[[`, "keys")))
 }
 
-#' The data rows of 1 fleet and 1 data type
+#' The data rows of 1 fleet and 1 data set type
 #'
 #' @param data A FIMSFrame.
 #' @param fleet The fleet name.
-#' @param data_type The data type.
+#' @param data_type The data set type (data_set_type()).
 #' @return The rows, in the order of the data.
 #' @noRd
 data_type_rows <- function(data, fleet, data_type) {
   dplyr::filter(
     get_data(data),
     .data[["fleet"]] %in% .env[["fleet"]],
-    .data[["type"]] == .env[["data_type"]]
+    data_set_type(dplyr::pick(dplyr::any_of(c("type", "disposition")))) ==
+      .env[["data_type"]]
   )
 }
 
@@ -327,11 +383,11 @@ data_type_predictions <- function(predictions, data_set, model_data,
   c(predictions, expected(data_set = data_set, state = state))
 }
 
-#' The data components: 1 per fleet, data type and set of axis levels
+#' The data components: 1 per fleet, data set type and set of axis levels
 #'
 #' Components are in the order of the catch-at-age model's likelihoods: by
-#' fleet, then index, catch, age composition, length composition and
-#' conditional age-at-length, then by the first category each covers.
+#' fleet, then by data set type (data_set_type()) in the order of
+#' observation_types(), then by the first category each covers.
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.
@@ -356,9 +412,13 @@ observation_components <- function(data, categories, fleet_names) {
   for (fleet in fleet_names) {
     fleet_rows <- dplyr::filter(data_rows, .data[["fleet"]] %in% .env[["fleet"]])
     has_catch <- "catch" %in% fleet_rows[["type"]]
-    data_types <- intersect(names(observation_types()), fleet_rows[["type"]])
+    data_set_types <- data_set_type(fleet_rows)
+    data_types <- intersect(names(observation_types()), data_set_types)
     for (data_type in data_types) {
-      rows <- dplyr::filter(fleet_rows, .data[["type"]] == data_type)
+      rows <- dplyr::filter(
+        fleet_rows,
+        .env[["data_set_types"]] == .env[["data_type"]]
+      )
       keys <- component_keys(rows, categories)
       for (key_row in seq_len(nrow(keys))) {
         key <- keys[key_row, , drop = FALSE]
@@ -516,21 +576,23 @@ component_frame <- function(data, component, length_bins) {
   rows <- get_data(data)
   data_type <- component[["data_type"]]
   component_rows <- component[["rows"]]
+  # The `type` of the rows, such as "catch" for a "catch_retained" data set.
+  row_type <- unique(component_rows[["type"]])
   years <- get_start_year(data):get_end_year(data)
   missing <- switch(observation_types()[[data_type]][["layout"]],
     year = create_missing_data(
       component_rows,
-      timings = years, types = data_type
+      timings = years, types = row_type
     ),
     year_age = create_missing_data(
       component_rows,
       bins = get_ages(data), timings = years, column = "age",
-      types = data_type
+      types = row_type
     ),
     year_length = create_missing_data(
       component_rows,
       bins = length_bins, timings = years, column = "length",
-      types = data_type
+      types = row_type
     ),
     keyed = component_rows[0, ]
   )

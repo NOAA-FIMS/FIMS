@@ -39,7 +39,8 @@ that discards every fish. It has 1 value, or 1 per year.
 \item \code{discard_mortality}: from 0 to 1, as 1 row for all ages or 1 per age. It
 starts at 1. Give rows by year (\code{timing}) for a share that changes, such
 as after a change in how fish are released. It comes from studies
-outside the model, so it is always constant.
+outside the model, so it is always constant. Keep it at 1 when the
+discarded catch data count only the discards that die.
 }
 
 A fleet with retention has 2 F. Capture F is the rate at which it catches
@@ -52,10 +53,21 @@ discards that die: capture F * (d + (1 - d) * R), with R the retention at
 age and d the \code{discard_mortality}. Total mortality Z adds removal F. With
 \code{discard_mortality} 1, removal F is capture F.
 
-Every row starts constant. With \code{discard_mortality} 1, catch data say
+Every row starts constant. With \code{discard_mortality} 1, \code{catch} data say
 nothing about retention. Below 1 they inform it only through Z.
 \code{\link[=initialize_fims]{initialize_fims()}} warns when a fleet estimates retention with
-\code{discard_mortality} 1.
+\code{discard_mortality} 1 and no retained or discarded catch above 0 in the
+years and levels it covers.
+
+Retained and discarded catch data, \code{catch} rows with the \code{disposition}
+"retained" or "discarded", inform retention directly: the expected retained
+catch is R times the catch at age, and the expected discarded catch, every
+discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
+needs these rows to fit discarded catch, or catch and retained catch in the
+same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To estimate
+\code{asymptote}, start it below \code{plogis(20)}, such as at 0.5: on the logit
+scale it is estimated on, the share kept barely changes near
+\code{plogis(20)}, so its gradient is about 0.
 
 \code{\link[=get_estimates]{get_estimates()}} reports, by year and age:
 \itemize{

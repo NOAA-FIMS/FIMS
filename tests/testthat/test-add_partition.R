@@ -1169,3 +1169,56 @@ test_that("initialize_partition() returns correct error messages", {
   #' @description Test that setup_default_parameters() does not split Fmort rows by a column with a name add_partition() refuses, such as season.
   expect_equal(object = fishing_16[["area"]], expected = "west")
 })
+
+test_that("initialize_partition() checks Fmort rows written from retained and discarded catch", {
+  # fleet1 gives retained catch by area and discarded catch summed over the
+  # areas (area NA). catch_part() is in helper-data-types.R.
+  area_frame <- function(...) {
+    data_with_axis(
+      axis = "area", fecundity = list(west = 1, east = 1),
+      data = dplyr::filter(data_big, type != "catch")
+    ) |>
+      dplyr::bind_rows(...) |>
+      FIMSFrame()
+  }
+  retained_by_area <- purrr::map(c("west", "east"), \(area) {
+    dplyr::mutate(catch_part("retained", share = 0.35), area = .env[["area"]])
+  })
+  discarded <- catch_part("discarded", share = 0.3)
+  area_parameters <- function(data) {
+    setup_default_parameters(data) |>
+      uniform_partition(axis = "area", levels = c("west", "east"))
+  }
+  parts_data <- area_frame(retained_by_area, discarded)
+  #' @description Test that initialize_partition() takes Fmort rows by area written from retained catch by area, with no total catch, and the disposition column splits no Fmort row.
+  expect_no_error(
+    object = FIMS:::initialize_partition(area_parameters(parts_data), parts_data)
+  )
+  # A source column on the discarded rows alone keeps them as their own
+  # catch cell, with NA on the area, whose F the east area would read.
+  data_split_by_source <- area_frame(
+    retained_by_area, dplyr::mutate(discarded, source = "observer")
+  )
+  #' @description Test that initialize_partition() stops when Fmort rows written from retained and discarded catch differ in a column that is not an axis, and names that column only.
+  expect_error(
+    object = suppressWarnings(FIMS:::initialize_partition(
+      area_parameters(data_split_by_source), data_split_by_source
+    )),
+    regexp = "differ\\s+in\\s+\"source\",\\s+which\\s+is\\s+not\\s+an\\s+axis"
+  )
+  # With catch summed over the areas, Fmort follows the catch rows, so a
+  # source column on the retained rows does not split them.
+  data_source_on_parts <- area_frame(
+    dplyr::mutate(catch_part(NA), area = NA_character_),
+    purrr::map(retained_by_area, \(rows) {
+      dplyr::mutate(rows, source = "logbook")
+    })
+  )
+  #' @description Test that initialize_partition() only warns that a column on the retained catch rows is ignored when the fleet also gives catch, as its Fmort rows follow the catch rows.
+  expect_warning(
+    object = FIMS:::initialize_partition(
+      area_parameters(data_source_on_parts), data_source_on_parts
+    ),
+    regexp = "The data columns \"source\" are ignored"
+  )
+})

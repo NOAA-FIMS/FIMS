@@ -208,7 +208,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   n_years <- get_n_years(data)
   n_ages <- get_n_ages(data)
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
-  data_types <- unique(fleet_rows[["type"]])
+  data_types <- unique(data_set_type(fleet_rows))
   observed_rows <- dplyr::filter(
     get_data(observations), .data[["fleet"]] %in% .env[["fleet"]]
   )
@@ -216,11 +216,19 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   check_composition_sizes(fleet_rows, fleet)
   fleet_data <- list(
     module_types = owned_module_types(parameters, "fleet", fleet),
-    has_catch = "catch" %in% data_types,
+    has_catch = "catch" %in% fleet_rows[["type"]],
     observed_catch_units = fleet_units(fleet_rows, "catch"),
     observed_index_units = fleet_units(fleet_rows, "index"),
     length_bins = length_bins
   )
+  # Only a fleet with retained or discarded catch data predicts them, so the
+  # report of other fleets does not change.
+  for (data_type in intersect(
+    setdiff(catch_amount_types, "catch"), data_types
+  )) {
+    units_name <- paste0("observed_", data_type, "_units")
+    fleet_data[[units_name]] <- fleet_units(fleet_rows, data_type)
+  }
   if (!is.null(edges)) {
     fleet_data[["length_bin_midpoints"]] <- (edges[-1] + edges[-length(edges)]) / 2
   }
@@ -297,9 +305,12 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
 #' 1 likelihood entry per data set of a fleet
 #'
 #' Data sets are in the order of observation_types() (R/observations.R):
-#' index, catch, age composition, length composition, then conditional
-#' age-at-length. The data components of nll_components follow this order.
-#' Each data set is read by its data type's reader. Each entry has the
+#' index, catch, retained catch, discarded catch, age composition, length
+#' composition, then conditional age-at-length. A data set is the rows of 1
+#' data set type (data_set_type()), so a fleet's catch rows with no
+#' disposition and those with the disposition "retained" are 2 data sets.
+#' The data components of nll_components follow this order. Each data set is
+#' read by its data type's reader. Each entry has the
 #' observations, their data rows and the position of each row's value, the
 #' likelihood family and its parameters from the data's uncertainty column,
 #' and the name of the predicted quantity it is compared with (`link`).
@@ -311,7 +322,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
 initialize_likelihoods <- function(data, fleet, fleet_data) {
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
   types <- observation_types()
-  data_types <- intersect(names(types), unique(fleet_rows[["type"]]))
+  data_types <- intersect(names(types), unique(data_set_type(fleet_rows)))
   lapply(data_types, function(data_type) {
     observations <- types[[data_type]][["read"]](
       data = data, fleet = fleet, data_type = data_type,
@@ -559,9 +570,13 @@ check_weight_at_age_dimensions <- function(values, n_years, n_ages,
 }
 
 #' FIMSFrame units "mt" and "number" become the model's "weight" and "number"
+#'
+#' @param fleet_rows The data rows of 1 fleet.
+#' @param data_type A data set type (data_set_type()), such as
+#'   "catch_retained".
 #' @noRd
 fleet_units <- function(fleet_rows, data_type) {
-  unit <- unique(fleet_rows[["unit"]][fleet_rows[["type"]] == data_type])
+  unit <- unique(fleet_rows[["unit"]][data_set_type(fleet_rows) == data_type])
   if (length(unit) == 0) {
     return("weight")
   }

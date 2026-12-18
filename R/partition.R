@@ -25,16 +25,18 @@ partition_reserved_names <- c(
   "rtmb_level", "input", "estimated", "expected", "input_type", "lpdf",
   "likelihood", "log_sd", "log_like_cv", "fitted_uncertainty", "gradient",
   "axis_key", "category", "year", "season", "population", "joint", "from",
-  "to", "fraction", "transition_name"
+  "to", "fraction", "transition_name", "disposition"
 )
 
-# The data columns FIMS reads. A data type can also read columns of its own,
-# its `keys` (R/observations.R), such as a birth year. Any other data column
-# that is not an axis is ignored with a warning. check_fishing_columns()
-# stops the build instead when setup split the Fmort rows by it.
+# The data columns FIMS reads. `disposition` is the part of the catch a
+# catch row measures (data_set_type() in R/observations.R), so it is never
+# an axis. A data type can also read columns of its own, its `keys`
+# (R/observations.R), such as a birth year. Any other data column that is
+# not an axis is ignored with a warning. check_fishing_columns() stops the
+# build instead when setup split the Fmort rows by it.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
-  "uncertainty", "fraction"
+  "uncertainty", "fraction", "disposition"
 )
 
 #' Split the population into categories
@@ -710,9 +712,13 @@ check_data_axes <- function(data_rows, categories) {
     data_rows,
     .data[["type"]] %in% names(observation_types())
   )
-  # Rows that differ in a data type's key, such as a birth year, are
-  # different observations.
-  shared <- c("type", "fleet", "timing", "age", "length", data_type_keys())
+  # Rows that differ in a data type's key, such as a birth year, or in
+  # disposition, such as retained and discarded catch, are different
+  # observations.
+  shared <- c(
+    "type", "fleet", "timing", "age", "length", "disposition",
+    data_type_keys()
+  )
   repeated <- observation_rows |>
     dplyr::count(dplyr::across(dplyr::any_of(c(shared, axes)))) |>
     dplyr::filter(.data[["n"]] > 1)
@@ -775,12 +781,12 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
   }, setdiff(names(fishing_rows), c(partition_reserved_names, axes)))
   problems <- character(0)
   for (fleet in unique(fishing_rows[["fleet"]])) {
-    # fishing_cells() reads each row as 1 catch row. observed = 1 keeps a row
-    # from being read as zero catch.
+    # fishing_cells() reads each row as 1 catch row with no disposition.
+    # observed = 1 keeps a row from being read as zero catch.
     cells <- fishing_rows |>
       dplyr::filter(.data[["fleet"]] == .env[["fleet"]]) |>
       dplyr::select(dplyr::all_of(c("timing", axes, columns))) |>
-      dplyr::mutate(observed = 1)
+      dplyr::mutate(type = "catch", observed = 1)
     splitting <- Filter(function(column) {
       length(years_split_by_columns(cells, column)) > 0
     }, columns)
@@ -832,7 +838,8 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
 #' which tied_fishing_rows() reports with its own message, so they do not
 #' count here.
 #'
-#' @param catch_rows Catch rows of 1 fleet, or its Fmort rows as cells.
+#' @param catch_rows Catch rows of 1 fleet with no disposition, or its Fmort
+#'   rows as such rows, with `type` "catch". Each row sets a cell.
 #' @param columns Columns that FIMS does not read and that are not axes.
 #' @return The years in which leaving out `columns` changes the axis levels
 #'   of the cells from fishing_cells().
@@ -841,12 +848,11 @@ years_split_by_columns <- function(catch_rows, columns) {
   if (length(columns) == 0) {
     return(numeric(0))
   }
-  without_columns <- fishing_cells(
-    dplyr::select(catch_rows, -dplyr::all_of(columns))
-  )
+  rows_without_columns <- dplyr::select(catch_rows, -dplyr::all_of(columns))
+  without_columns <- fishing_cells(rows_without_columns, rows_without_columns)
   keys <- setdiff(names(without_columns), "is_zero")
   with_columns <- dplyr::distinct(
-    fishing_cells(catch_rows), dplyr::across(dplyr::all_of(keys))
+    fishing_cells(catch_rows, catch_rows), dplyr::across(dplyr::all_of(keys))
   )
   without_columns <- dplyr::distinct(
     without_columns, dplyr::across(dplyr::all_of(keys))

@@ -158,13 +158,14 @@ test_that("each use of a watched function in the model code is known", {
   # the bullets of an input message. The pmax() and pmin() uses act on ages,
   # such as the default AgeSpecific selectivity values, and length bin edges,
   # round() on observed counts, sort() on timing labels, flow keys, row
-  # numbers and the years in a message, and median() on the ages for a
-  # starting value.
+  # numbers and the years in a message, median() on the ages for a starting
+  # value, and which.max() on the lengths of the names of catch quantities.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
     "age_to_length_conversion.R", "rebin_weights", "pmax",
     "age_to_length_conversion.R", "rebin_weights", "pmax",
     "age_to_length_conversion.R", "rebin_weights", "pmin",
+    "data_type_catch.R", "check_catch_link", "which.max",
     "distributions.R", "multinomial_draw", "round",
     "growth.R", "delta_method_length_sd", "pmax",
     "growth.R", "von_bertalanffy_length_at_age", "pmax",
@@ -175,6 +176,7 @@ test_that("each use of a watched function in the model code is known", {
     "parameters.R", "levels_from_map", "as.integer",
     "partition.R", "category_rows", "sort",
     "partition.R", "check_fishing_columns", "sort",
+    "retention.R", "check_discard_data", "sort",
     "selectivity.R", "selectivity_forms", "pmin",
     "transitions.R", "transition_positions", "sort",
     "transitions.R", "transition_proportions", "sort",

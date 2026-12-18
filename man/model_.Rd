@@ -87,7 +87,7 @@ a way to fit length data without estimating growth.
 \subsection{\code{model_catch()}}{
 
 Returns a numeric vector of catch data (type \code{"catch"}) for the
-specified fleet(s).
+specified fleet(s): all of the catch, the rows with no \code{disposition}.
 }
 
 \subsection{\code{model_index()}}{

@@ -84,6 +84,124 @@ test_that("`setup_default_Fleet()` writes 1 Fmort per catch cell", {
   clear()
 })
 
+test_that("`setup_default_Fleet()` writes Fmort from retained and discarded catch rows", {
+  # fleet1's catch as discarded catch only in years 1-10, as retained and
+  # discarded catch in years 11-29, and as catch in year 30. Discarded catch
+  # is 0 in year 2, retained catch is 0 in year 12, both are 0 in year 14,
+  # and the catch is 0 in year 30. catch_part() and with_catch_rows() are in
+  # helper-data-types.R.
+  parts_data <- with_catch_rows(
+    catch_part("discarded", 1:29, zero_years = c(2, 14)),
+    catch_part("retained", 11:29, zero_years = c(12, 14)),
+    catch_part(NA, 30, zero_years = 30)
+  )
+  result <- setup_default_Fleet(data = parts_data, fleet = "fleet1")
+  mortality <- dplyr::filter(result, label == "Fmort")
+
+  #' @description Test that setup_default_Fleet() gives 1 estimated F per year, and 1 constant Fmort_multiplier, to a fleet with only discarded catch in some years.
+  expect_equal(
+    object = list(
+      mortality[["timing"]],
+      dplyr::filter(result, label == "Fmort_multiplier")[["estimation_type"]]
+    ),
+    expected = list(1:30, "constant")
+  )
+  #' @description Test that setup_default_Fleet() fixes F at exp(-200) only in years with a catch of 0, or retained and discarded catch both 0, not when only 1 of the 2 parts is 0.
+  expect_equal(
+    object = dplyr::filter(mortality, estimation_type == "constant")[
+      c("timing", "value")
+    ],
+    expected = tibble::tibble(timing = c(14L, 30L), value = exp(-200))
+  )
+  retained_only <- setup_default_Fleet(
+    data = with_catch_rows(catch_part("retained", zero_years = 3)),
+    fleet = "fleet1"
+  ) |>
+    dplyr::filter(label == "Fmort", timing == 3)
+  #' @description Test that setup_default_Fleet() keeps F estimated in a year with a retained catch of 0 alone, as a fleet with Retention rows that keeps nothing still fished.
+  expect_equal(
+    object = retained_only[["estimation_type"]],
+    expected = "fixed_effects"
+  )
+
+  clear()
+})
+
+test_that("`setup_default_Fleet()` writes Fmort from the catch rows when the fleet gives them", {
+  withr::local_options(fims.core = "schedule")
+  # Catch for both sexes (sex NA) in every year, as for a crab fishery, and
+  # retained catch by sex. data_with_axis() and uniform_partition() are in
+  # helper-partition.R, and with_retention() in helper-retention.R.
+  retained_by_sex <- function(sexes) {
+    purrr::map(sexes, \(sex) {
+      catch_part("retained", share = 0.3) |>
+        dplyr::mutate(sex = .env[["sex"]])
+    }) |>
+      dplyr::bind_rows()
+  }
+  sex_data <- function(...) {
+    data_with_axis(fecundity = list(female = 1, male = 1)) |>
+      dplyr::bind_rows(...) |>
+      FIMSFrame()
+  }
+  log_fmort <- function(data) {
+    setup_default_Fleet(data = data, fleet = "fleet1") |>
+      dplyr::filter(label == "Fmort")
+  }
+  male_retained <- sex_data(retained_by_sex("male"))
+  male_retained_fmort <- log_fmort(male_retained)
+  #' @description Test that setup_default_Fleet() writes 1 Fmort a year, for both sexes, from catch with sex NA and retained catch of males only.
+  expect_equal(
+    object = male_retained_fmort[["timing"]],
+    expected = 1:30
+  )
+  #' @description Test that the Fmort rows from catch with sex NA have no sex level, so they cover both sexes.
+  expect_true(
+    object = !"sex" %in% names(male_retained_fmort) ||
+      all(is.na(male_retained_fmort[["sex"]]))
+  )
+  crab <- with_retention(
+    uniform_partition(setup_default_parameters(male_retained)),
+    male_retained
+  )
+  #' @description Test that the schedule core builds a 2-sex model from catch with sex NA and retained catch of males only.
+  expect_no_error(object = initialize_fims(crab, male_retained))
+  #' @description Test that setup_default_Fleet() writes 1 Fmort a year, not 1 per sex, from catch with sex NA and retained catch of each sex.
+  expect_equal(
+    object = log_fmort(sex_data(retained_by_sex(c("female", "male"))))[[
+      "timing"
+    ]],
+    expected = 1:30
+  )
+  males_zero <- sex_data(
+    dplyr::mutate(catch_part("retained", 7, share = 0), sex = "male"),
+    dplyr::mutate(catch_part("discarded", 7, share = 0), sex = "male")
+  )
+  #' @description Test that setup_default_Fleet() keeps F estimated in a year with catch above 0 for both sexes and retained and discarded catch of males both 0, as the fleet may have caught females.
+  expect_equal(
+    object = dplyr::filter(log_fmort(males_zero), timing == 7)[[
+      "estimation_type"
+    ]],
+    expected = "fixed_effects"
+  )
+  discards_by_sex <- data_with_axis(
+    fecundity = list(female = 1, male = 1),
+    data = dplyr::filter(data_big, type != "catch")
+  ) |>
+    dplyr::bind_rows(
+      dplyr::mutate(catch_part("discarded", share = 0.5), sex = "female"),
+      dplyr::mutate(catch_part("discarded", share = 0.5), sex = "male")
+    ) |>
+    FIMSFrame()
+  #' @description Test that setup_default_Fleet() writes Fmort by sex from the discarded catch by sex of a fleet with no catch rows.
+  expect_equal(
+    object = dplyr::count(log_fmort(discards_by_sex), sex)[["n"]],
+    expected = c(30, 30)
+  )
+
+  clear()
+})
+
 ## Edge handling ----
 test_that("`setup_default_Fleet()` bases defaults on catch and index independently", {
   index_data <- data_big |>
@@ -150,6 +268,28 @@ test_that("`setup_default_Fleet()` returns correct error messages", {
   expect_error(
     object = setup_default_Fleet(data = data, fleet = "not_a_fleet"),
     regexp = "Available fleet names"
+  )
+  withr::local_options(fims.core = "schedule")
+  # Catch in area a and retained catch in area b. Fmort follows the
+  # catch rows, so the fleet has no Fmort row for area b, where its
+  # retained catch says it fishes.
+  area_data <- data_with_axis(axis = "area", fecundity = list(a = 1, b = 1)) |>
+    dplyr::mutate(area = dplyr::if_else(type == "catch", "a", area)) |>
+    dplyr::bind_rows(
+      dplyr::mutate(catch_part("retained", share = 0.3), area = "b")
+    ) |>
+    FIMSFrame()
+  area_parameters <- with_retention(
+    uniform_partition(
+      setup_default_parameters(area_data),
+      axis = "area", levels = c("a", "b")
+    ),
+    area_data
+  )
+  #' @description Test that the schedule core stops for retained catch in an area with no catch rows, as Fmort follows the catch rows.
+  expect_error(
+    object = initialize_fims(area_parameters, area_data),
+    regexp = "no \"Fmort\" row for\\s+\"b\""
   )
 
   clear()

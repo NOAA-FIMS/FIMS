@@ -15,34 +15,8 @@ ages <- get_ages(data_4_model)
 n_ages <- length(ages)
 n_years <- get_n_years(data_4_model)
 years <- get_start_year(data_4_model):get_end_year(data_4_model)
-cores <- c("catch_at_age", "schedule")
-
-# The parameter tibble with Retention rows for fleet1, with the given
-# values of the Retention labels.
-with_retention <- function(parameters = default_parameters,
-                           asymptote = stats::plogis(20),
-                           discard_mortality = 1,
-                           module_type = "Logistic", data = data_4_model) {
-  retention <- setup_default_Retention(data, "fleet1", module_type) |>
-    dplyr::mutate(value = dplyr::case_when(
-      label == "asymptote" ~ asymptote,
-      label == "discard_mortality" ~ discard_mortality,
-      label == "inflection_point" ~ 4,
-      label == "slope" ~ 1.5,
-      .default = value
-    ))
-  dplyr::bind_rows(parameters, retention)
-}
-# The report of a model at its starting values, with every value treated as
-# fixed.
-model_report <- function(parameters, data = data_4_model,
-                         core = "catch_at_age") {
-  withr::local_options(fims.core = core)
-  input <- initialize_fims(parameters, data)
-  input[["random"]] <- character(0)
-  obj <- get_obj(fit_fims(input, optimize = FALSE))
-  obj[["report"]](obj[["par"]])
-}
+# cores, with_retention(), model_report() and by_year_age() are in
+# helper-retention.R.
 # The objective, gradient and report of a model at a point moved from its
 # starting values, with every value treated as fixed.
 at_moved_point <- function(parameters, data = data_4_model,
@@ -60,7 +34,10 @@ at_moved_point <- function(parameters, data = data_4_model,
 }
 # `parameters` with fleet1's Retention rows of `label` replaced by `rows`, a
 # tibble of their timing, age and value.
-with_retention_rows <- function(label, rows, parameters = with_retention()) {
+with_retention_rows <- function(label, rows,
+                                parameters = with_retention(
+                                  default_parameters, data_4_model
+                                )) {
   is_label <- parameters[["module_name"]] %in% "Retention" &
     parameters[["label"]] %in% label
   label_rows <- parameters[is_label, ] |>
@@ -85,11 +62,6 @@ retention_by_sex <- dplyr::bind_rows(
   dplyr::mutate(value = dplyr::if_else(
     sex == "female" & label == "asymptote", stats::plogis(-20), value
   ))
-# A quantity of the report by year and age, which it lists by year, then
-# age.
-by_year_age <- function(values) {
-  matrix(values, ncol = n_ages, byrow = TRUE)
-}
 # Retention at age of fleet1 in with_retention(): asymptote times a logistic
 # curve with inflection point 4 and slope 1.5.
 retention_by_hand <- function(asymptote) {
@@ -126,6 +98,7 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
   asymptote <- stats::plogis(0.5)
   discard_mortality <- 0.4
   parameters <- with_retention(
+    default_parameters, data_4_model,
     asymptote = asymptote, discard_mortality = discard_mortality
   )
   year <- 10
@@ -136,37 +109,39 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
   capture_f <- exp(-3) * stats::plogis(age - 2)
   removal_f <- capture_f * (retention + (1 - retention) * discard_mortality)
   for (core in cores) {
-    report <- model_report(parameters, core = core)
-    mortality_M <- by_year_age(report[["mortality_M"]][[1]])[year, age]
+    report <- model_report(parameters, data_4_model, core = core)
+    mortality_M <- by_year_age(report[["mortality_M"]][[1]], n_ages)[year, age]
     mortality_Z <- mortality_M + removal_f
-    numbers <- by_year_age(report[["numbers_at_age"]][[1]])[year, age]
+    numbers <- by_year_age(report[["numbers_at_age"]][[1]], n_ages)[year, age]
     share_dead <- numbers * (1 - exp(-mortality_Z)) / mortality_Z
     catch <- capture_f * share_dead
     #' @description Test that mortality_F_capture is capture F and mortality_F is removal F, capture F times R + (1 - R) d, by hand, in each core.
     expect_equal(
       object = c(
-        by_year_age(report[["mortality_F_capture"]][[1]])[year, age],
-        by_year_age(report[["mortality_F"]][[1]])[year, age]
+        by_year_age(report[["mortality_F_capture"]][[1]], n_ages)[year, age],
+        by_year_age(report[["mortality_F"]][[1]], n_ages)[year, age]
       ),
       expected = c(capture_f, removal_f),
       tolerance = 1e-12
     )
     #' @description Test that Z is M plus removal F, by hand, in each core.
     expect_equal(
-      object = by_year_age(report[["mortality_Z"]][[1]])[year, age],
+      object = by_year_age(report[["mortality_Z"]][[1]], n_ages)[year, age],
       expected = mortality_Z,
       tolerance = 1e-12
     )
     #' @description Test that the catch at age is every fish caught, capture F / Z N (1 - exp(-Z)), by hand, in each core.
     expect_equal(
-      object = by_year_age(report[["catch_numbers_at_age"]][[1]])[year, age],
+      object = by_year_age(
+        report[["catch_numbers_at_age"]][[1]], n_ages
+      )[year, age],
       expected = catch,
       tolerance = 1e-12
     )
     #' @description Test that the retained catch at age is the catch times R, from asymptote and the logistic form, by hand, in each core.
     expect_equal(
       object = by_year_age(
-        report[["catch_retained_numbers_at_age"]][[1]]
+        report[["catch_retained_numbers_at_age"]][[1]], n_ages
       )[year, age],
       expected = retention * catch,
       tolerance = 1e-12
@@ -174,7 +149,7 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
     #' @description Test that the discarded catch at age is the catch times 1 - R, by hand, in each core.
     expect_equal(
       object = by_year_age(
-        report[["catch_discarded_numbers_at_age"]][[1]]
+        report[["catch_discarded_numbers_at_age"]][[1]], n_ages
       )[year, age],
       expected = (1 - retention) * catch,
       tolerance = 1e-12
@@ -182,9 +157,9 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
     #' @description Test that the retained catch and the dead discards at age are the fish the fleet kills, removal F / Z N (1 - exp(-Z)), by hand, in each core.
     expect_equal(
       object = by_year_age(
-        report[["catch_retained_numbers_at_age"]][[1]]
+        report[["catch_retained_numbers_at_age"]][[1]], n_ages
       )[year, age] + by_year_age(
-        report[["catch_discarded_dead_numbers_at_age"]][[1]]
+        report[["catch_discarded_dead_numbers_at_age"]][[1]], n_ages
       )[year, age],
       expected = removal_f * share_dead,
       tolerance = 1e-12
@@ -202,7 +177,10 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
 test_that("with discard mortality 1, retention splits the catch and changes nothing else", {
   for (core in cores) {
     without <- at_moved_point(default_parameters, core = core)
-    with <- at_moved_point(with_retention(asymptote = 0.5), core = core)
+    with <- at_moved_point(
+      with_retention(default_parameters, data_4_model, asymptote = 0.5),
+      core = core
+    )
     #' @description Test that with discard mortality 1, the objective away from the starting values is exactly that with no retention, in each core.
     expect_identical(object = with[["fn"]], expected = without[["fn"]])
     #' @description Test that with discard mortality 1, the gradient away from the starting values is exactly that with no retention, in each core.
@@ -262,10 +240,14 @@ test_that("with discard mortality 0, a fleet with retention R kills as a fleet w
   )
   for (core in cores) {
     with <- model_report(
-      with_retention(asymptote = 0.5, discard_mortality = 0),
+      with_retention(
+        default_parameters, data_4_model,
+        asymptote = 0.5, discard_mortality = 0
+      ),
+      data_4_model,
       core = core
     )
-    kept <- model_report(selected_and_kept, core = core)
+    kept <- model_report(selected_and_kept, data_4_model, core = core)
     #' @description Test that with discard mortality 0, Z is that of a fleet with selectivity S * R, in each core.
     expect_equal(
       object = with[["mortality_Z"]],
@@ -286,6 +268,7 @@ test_that("the schedule core gives each sex its own retention", {
     dplyr::bind_rows(
       default_parameters, setup_default_Retention(data_4_model, "fleet1")
     ),
+    data_4_model,
     core = "schedule"
   )
   by_sex <- model_report(
@@ -342,18 +325,24 @@ test_that("discard_mortality by year sets the share of discards that die in each
   parameters <- with_retention_rows(
     "discard_mortality",
     tibble::tibble(timing = years, value = discard_mortality),
-    with_retention(asymptote = 0.5)
+    with_retention(default_parameters, data_4_model, asymptote = 0.5)
   )
   age <- 6
   retention <- retention_by_hand(0.5)[age]
   for (core in cores) {
-    report <- model_report(parameters, core = core)
-    capture_f <- by_year_age(report[["mortality_F_capture"]][[1]])[, age]
-    dead <- by_year_age(report[["catch_discarded_dead_numbers_at_age"]][[1]])
-    discarded <- by_year_age(report[["catch_discarded_numbers_at_age"]][[1]])
+    report <- model_report(parameters, data_4_model, core = core)
+    capture_f <- by_year_age(
+      report[["mortality_F_capture"]][[1]], n_ages
+    )[, age]
+    dead <- by_year_age(
+      report[["catch_discarded_dead_numbers_at_age"]][[1]], n_ages
+    )
+    discarded <- by_year_age(
+      report[["catch_discarded_numbers_at_age"]][[1]], n_ages
+    )
     #' @description Test that with discard_mortality by year, removal F at 1 age is capture F times R + (1 - R) d of each year, in each core.
     expect_equal(
-      object = by_year_age(report[["mortality_F"]][[1]])[, age],
+      object = by_year_age(report[["mortality_F"]][[1]], n_ages)[, age],
       expected = capture_f *
         (retention + (1 - retention) * discard_mortality),
       tolerance = 1e-12
@@ -374,9 +363,11 @@ test_that("asymptote by year sets the highest share kept in each year", {
   )
   age <- 6
   for (core in cores) {
-    report <- model_report(parameters, core = core)
-    retained <- by_year_age(report[["catch_retained_numbers_at_age"]][[1]])
-    catch <- by_year_age(report[["catch_numbers_at_age"]][[1]])
+    report <- model_report(parameters, data_4_model, core = core)
+    retained <- by_year_age(
+      report[["catch_retained_numbers_at_age"]][[1]], n_ages
+    )
+    catch <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
     #' @description Test that with asymptote by year, the share of the catch at 1 age that is kept is asymptote of each year times the logistic form, in each core.
     expect_equal(
       object = retained[, age] / catch[, age],
@@ -389,7 +380,8 @@ test_that("asymptote by year sets the highest share kept in each year", {
 test_that("a random effect on a Retention label builds in both cores", {
   # With discard mortality 0.5, the retention form changes Z, so the data
   # inform it.
-  parameters <- with_retention(discard_mortality = 0.5) |>
+  parameters <- default_parameters |>
+    with_retention(data_4_model, discard_mortality = 0.5) |>
     add_process(
       inflection_point ~ 1 + (1 | year),
       module_name = "Retention", fleet = "fleet1"
@@ -418,15 +410,18 @@ test_that("a random effect on a Retention label builds in both cores", {
   )
 })
 
-# A test that simulates retained and discarded catch and refits retention
-# needs data types for them. The catch data are every fish caught, so a
-# refit to them alone cannot recover retention.
+# A fit to retained and discarded catch that recovers retention is in
+# test-integration-retained-discarded-catch.R.
 
 ## Edge handling ----
 test_that("`fleet_retention()` returns correct outputs for edge cases", {
   for (core in cores) {
     report <- model_report(
-      with_retention(asymptote = stats::plogis(-20)),
+      with_retention(
+        default_parameters, data_4_model,
+        asymptote = stats::plogis(-20)
+      ),
+      data_4_model,
       core = core
     )
     #' @description Test that with asymptote plogis(-20), almost nothing is kept, in each core.
@@ -443,7 +438,7 @@ test_that("`fleet_retention()` returns correct outputs for edge cases", {
       tolerance = 2.1e-9
     )
   }
-  report <- model_report(default_parameters)
+  report <- model_report(default_parameters, data_4_model)
   #' @description Test that a model with no Retention rows reports no retention quantities and no capture F.
   expect_false(any(c(
     "mortality_F_capture", "catch_retained_numbers", "catch_discarded_numbers"
@@ -470,7 +465,7 @@ test_that("Retention returns correct error messages", {
   )
   #' @description Test that initialize_fims() stops Retention rows with no asymptote, and names the fleet.
   expect_error(
-    object = with_retention() |>
+    object = with_retention(default_parameters, data_4_model) |>
       dplyr::filter(label != "asymptote") |>
       initialize_fims(data = data_4_model),
     regexp = "fleet1.* has Retention rows but no .*asymptote"

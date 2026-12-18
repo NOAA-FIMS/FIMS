@@ -1455,8 +1455,9 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' name) against the predicted quantity named in its uncertainty formula
 #' (`expected`, the `link`). Its own parameters (e.g., log_sd) come from the
 #' uncertainty column, unless the parameter tibble has a row with
-#' module_name "Data", the fleet, and label "<data type>_<parameter>" (e.g.,
-#' "index_log_sd"), which replaces it so it can be estimated. A row for a
+#' module_name "Data", the fleet, and label "<data set type>_<parameter>"
+#' (e.g., "index_log_sd", or "catch_retained_log_sd" for retained catch, see
+#' data_set_type()), which replaces it so it can be estimated. A row for a
 #' parameter the log density takes but a fit never changes, such as a
 #' multinomial offset, stops.
 #'
@@ -1471,6 +1472,7 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' @noRd
 data_density_specs <- function(likelihoods, parameter_names, n_years) {
   lapply(unname(likelihoods), function(likelihood) {
+    check_catch_link(likelihood)
     hyperparameters <- likelihood[["parameters"]]
     # A parameter a fit never changes, such as a multinomial offset, keeps
     # the value its formula gives, which get_estimates() reports. The
