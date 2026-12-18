@@ -1271,7 +1271,7 @@ draw_structure <- function() {
       title = "Biology",
       file = "R/natural_mortality.R, R/growth.R, R/maturity.R",
       body = paste(
-        "M: AgeSpecific or WeightBased. Growth: EWAA or von Bertalanffy.",
+        "M: AgeSpecific or WeightBased. Growth: EWAA or VonBertalanffySchnute.",
         "Maturity: Logistic or Empirical."
       )
     ),
