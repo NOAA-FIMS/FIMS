@@ -8,7 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
-| 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored with a warning. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |
+| 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored, with a warning on the schedule core. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |
 | 2026-12-17 | Each prior, process and data likelihood reads its values at positions set at setup, not by comparing lengths on the tape. | Eric (proposed), Grant | Eric's review (E6) |
 | 2026-12-17 | FIMS requires RTMB 3.0, the version the automated checks use. | Eric (proposed), Grant | Eric's comment on the architecture document |
 | 2026-12-17 | Design rule 12, which leaves files identical to C++ FIMS alone, ends when v1.0 is released and the RTMB backend replaces C++ FIMS. | Grant | Eric's comment on the architecture document (O22) |
