@@ -379,13 +379,13 @@ draw <- function() {
 
   # 2. Build: 1 layer, so the band is its box. Its steps run left to right,
   # with the checks before, between and after them.
-  band(66.2, 86.3, "2  Build, once, before taping (plain R)", build,
+  band(65.9, 86.3, "2  Build, once, before taping (plain R)", build,
     file = paste(
-      "R/initialize_fims.R, R/transitions.R, R/schedule.R, R/module_sets.R,",
-      "R/densities.R"
+      "R/initialize_fims.R, R/transitions.R, R/schedule.R, R/parameters.R,",
+      "R/module_sets.R, R/densities.R"
     )
   )
-  box(3, 97, 77.8, 82.6, "Checks",
+  box(3, 97, 78.1, 82.6, "Checks",
     body = paste(
       "4 kinds, listed in README.md: structure (axes, forms, estimation",
       "types, required modules), rows (sized by age and year, F follows the",
@@ -399,22 +399,29 @@ draw <- function() {
     list(
       title = "Transitions", file = "transition_flows()",
       body = paste(
-        "Each transition becomes its flows: pairs of categories that differ",
-        "on 1 axis. The shares that move are computed on the tape."
+        "Each transition becomes its flows, pairs of categories that differ",
+        "on 1 axis. 2 transitions cannot share a category."
       )
     ),
     list(
       title = "Schedule", file = "build_schedule()",
       body = paste(
-        "Events sorted by fraction of the year, ties by a fixed order. 2",
-        "transitions cannot share a category. get_schedule() prints it."
+        "Events sorted by fraction of the year, ties by a fixed order.",
+        "get_schedule() prints it."
       )
     ),
     list(
       title = "Schedule check", file = "check_schedule()",
       body = paste(
-        "Each event's inputs come from a module or an earlier event, and each",
-        "data set has an event every year. Lists all that is missing."
+        "Each event's inputs come from a module or an earlier event, and",
+        "each data set has an event each year. Lists what is missing."
+      )
+    ),
+    list(
+      title = "Parameter list", file = "initialize_parameters()",
+      body = paste(
+        "Each row becomes a value of 1 flat list for RTMB, with the map",
+        "(constant or shared values) and the random effects."
       )
     ),
     list(
@@ -433,25 +440,25 @@ draw <- function() {
       )
     )
   )
-  step_width <- 16.8
+  step_width <- 14.4
   for (i in seq_along(build_steps)) {
-    x0 <- 3 + (i - 1) * (step_width + 2.5)
+    x0 <- 3 + (i - 1) * (step_width + 1.52)
     do.call(box, c(
       list(
-        x0 = x0, x1 = x0 + step_width, y0 = 66.8, y1 = 77,
+        x0 = x0, x1 = x0 + step_width, y0 = 66.2, y1 = 77.6,
         col = build, fill = build[["fill"]], body_size = 6.8
       ),
       build_steps[[i]]
     ))
-    if (i > 1) arrow_path(c(x0 - 2.4, x0 - 0.1), c(71.9, 71.9))
+    if (i > 1) arrow_path(c(x0 - 1.42, x0 - 0.1), c(71.9, 71.9))
   }
-  arrow_path(c(14, 14), c(66.1, 63.9))
+  arrow_path(c(14, 14), c(65.8, 63.9))
   arrow_label(
     paste(
       "fit_fims() tapes the model: RTMB::MakeADFun(function(parameters)",
       "fims_model(parameters, model_data), parameters, map, random)"
     ),
-    15.5, 65
+    15.5, 64.85
   )
 
   # 3. Run: 6 layers, and the fitting loop around them.
