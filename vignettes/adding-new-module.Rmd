@@ -249,9 +249,9 @@ A part of the catch is the exception to the rule that a data type needs no edits
 - Add the value to `data_dispositions` in `R/observations.R`, and an entry named for its data set type to `observation_types()`, as `catch_discarded` has in `R/data_type_catch_discarded.R`.
 - Add the data set type to `catch_amount_types` and `catch_amount_words` in `R/data_type_catch.R`.
 - Write the fleet's prediction, as `retained_and_discarded_expected()` in `R/retention.R` does.
-- Call it in the schedule core in `observation_predictions()` in `R/step_year.R`, with its units set in `schedule_model_data()` in `R/schedule.R`.
-- Call it in the catch-at-age core in `catch_and_index_predictions()`, with its units set in `initialize_fleet()` in `R/model_data.R`.
+- Call it in the schedule core in `observation_predictions()` in `R/step_year.R`, and in the catch-at-age core in `catch_and_index_predictions()` in `R/catch_at_age.R`. Both cores read its units, which `initialize_fleet()` in `R/model_data.R` sets.
 - Add the expected values and their logs to `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`, and the log to `estimate_row_for_link` in `R/output.R`.
+- Decide how the part enters the checks of catch: `caught_nothing()` and the `parts` of `check_catch_link()` in `R/data_type_catch.R`, the rules in `check_discard_data()` in `R/retention.R`, and the zero-catch warnings in `check_initialize_inputs()` in `R/initialize_fims.R`.
 
 # Adding a growth type
 

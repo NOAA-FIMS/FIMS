@@ -262,7 +262,7 @@ The same rule picks the row of a transition flow and of an `Fmort_multiplier`. `
 
 ## Where a fleet fishes
 
-F follows the catch rows. For each fleet and year, `setup_default_parameters()` writes 1 `Fmort` row per set of axis levels in that year's catch rows. In a year with a total and rows by level, it writes the rows by level only. Here `fleet1`'s catch is summed over areas through year 10 and given by area from year 11.
+F follows the catch rows. For each fleet and year, `setup_default_parameters()` writes 1 `Fmort` row per set of axis levels in that year's catch rows with no `disposition`, or in its retained and discarded catch rows when it has none (see `vignette("fims-input-data", package = "FIMS")`). So retained catch by sex, with a catch of both sexes, gives 1 `Fmort` a year. In a year with a total and rows by level, it writes the rows by level only. Here `fleet1`'s catch is summed over areas through year 10 and given by area from year 11.
 
 ```{r catch-by-area}
 # From year 11, split the catch 70% west and 30% east, as the recruits are.

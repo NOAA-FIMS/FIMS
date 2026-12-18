@@ -343,7 +343,7 @@ Capture F is the rate at which the fleet catches fish, and the catch data are fi
 
 Removal F is the rate at which the fleet kills fish, which is less when some discards survive. Total mortality Z adds removal F.
 
-With `discard_mortality` 1, total catch data say nothing about retention, and below 1 they inform it only through Z, so the example keeps every Retention row constant. Retained and discarded catch, catch rows with the `disposition` `"retained"` or `"discarded"`, inform retention directly. With them, the Retention rows can be estimated (see `vignette("fims-input-data", package = "FIMS")`).
+With `discard_mortality` 1, total catch data say nothing about retention. Below 1, they inform it only through Z, so the example keeps every Retention row constant. Catch rows with the `disposition` `"retained"` or `"discarded"` inform retention directly, and with them the Retention rows can be estimated (see `vignette("fims-input-data", package = "FIMS")`).
 
 `get_estimates()` reports removal F as `mortality_F`, capture F as `mortality_F_capture`, and each fleet's retained, discarded and dead discarded catch.
 
