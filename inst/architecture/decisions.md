@@ -8,8 +8,8 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
-| 2026-12-17 | Each fit stores the `utils::sessionInfo()` of the session that made it: the versions of R, FIMS, RTMB, TMB and the other loaded packages, the operating system, and the FIMS commit of a GitHub install. `print()` shows the R, RTMB and TMB versions and the FIMS commit. | Grant | The PR that added `get_session_info()` |
-| 2026-12-17 | The rules of the data and the parameter table are listed in [inputs.md](inputs.md) and updated in the PR that changes them (O14). | Grant | The PR that added inputs.md |
+| 2026-12-17 | Each fit stores the `utils::sessionInfo()` of the session that made it: the versions of R, FIMS, RTMB, TMB and the other loaded packages, the operating system, and the FIMS commit of a GitHub install. `print()` shows the R, RTMB and TMB versions and the FIMS commit. | Grant | [#2093](https://github.com/NOAA-FIMS/FIMS/pull/2093) |
+| 2026-12-17 | The rules of the data and the parameter table are listed in [inputs.md](inputs.md) and updated in the PR that changes them (O14). | Grant | [#2092](https://github.com/NOAA-FIMS/FIMS/pull/2092) |
 | 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored, with a warning on the schedule core. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |
 | 2026-12-17 | Each prior, process and data likelihood reads its values at positions set at setup, not by comparing lengths on the tape. | Eric (proposed), Grant | Eric's review (E6) |
 | 2026-12-17 | FIMS requires RTMB 3.0, the version the automated checks use. | Eric (proposed), Grant | Eric's comment on the architecture document |
