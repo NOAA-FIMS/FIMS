@@ -99,6 +99,17 @@ test_that("`check_retention_rows()` works with correct inputs", {
     ),
     message = "Nothing in the data informs"
   )
+  # fleet1's catch as retained catch, which informs retention whatever the
+  # discard mortality. catch_part() and with_catch_rows() are in
+  # helper-data-types.R.
+  retained_data <- with_catch_rows(catch_part("retained"))
+  #' @description Test that `check_retention_rows()` does not warn for retention estimated with discard mortality 1 when the fleet has retained catch data.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_estimated("logit_asymptote"),
+      data = retained_data
+    )
+  )
   #' @description Test that `initialize_fims()` does not warn for a female logit_asymptote when females read a discard mortality row of 0.5 for both sexes, in the schedule core.
   expect_no_warning(
     object = withr::with_options(
@@ -165,7 +176,10 @@ test_that("`check_retention_rows()` returns correct error messages", {
   #' @description Test that `check_retention_rows()` warns when retention is estimated with discard mortality 1, where its gradient is 0.
   expect_warning(
     object = FIMS:::check_retention_rows(with_estimated("logit_asymptote")),
-    regexp = "informs the estimated Retention .*logit_asymptote.* of fleet .*fleet1"
+    regexp = paste0(
+      "informs the estimated Retention .*logit_asymptote.* of fleet .*fleet1",
+      "(.|\n)*retained or discarded catch(.|\n)*disposition"
+    )
   )
   # Female rows with logit_asymptote estimated and discard mortality 1, and
   # male rows with discard mortality 0.5.

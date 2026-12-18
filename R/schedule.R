@@ -231,10 +231,14 @@ fleet_reach <- function(parameters, components, categories, fleet_names) {
 }
 
 #' A fleet's catch components with at least 1 catch that is not missing
+#'
+#' Catch of any disposition, all of it, retained or discarded
+#' (`catch_amount_types`), says where and when the fleet fishes.
 #' @noRd
 catch_components <- function(components, fleet) {
   Filter(function(component) {
-    component[["fleet"]] == fleet && component[["data_type"]] == "catch" &&
+    component[["fleet"]] == fleet &&
+      component[["data_type"]] %in% catch_amount_types &&
       any(component[["rows"]][["observed"]] != -999)
   }, components)
 }
@@ -285,7 +289,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     parameters, .data[["label"]] %in% "Fmort_multiplier"
   )
   fishing_fleets <- unique(vapply(Filter(function(component) {
-    component[["data_type"]] == "catch"
+    component[["data_type"]] %in% catch_amount_types
   }, components), `[[`, character(1), "fleet"))
   # A fleet whose catch is all -999 fishes no category (fleet_reach()), so
   # nothing reads its F, catch or compositions. Without catch rows, its
@@ -904,6 +908,13 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
       "catch" %in% fleet_rows[["type"]]
     model_data[["fleets"]][[fleet]][["observed_catch_units"]] <-
       fleet_units(fleet_rows, "catch")
+    for (data_type in intersect(
+      setdiff(catch_amount_types, "catch"), data_set_type(fleet_rows)
+    )) {
+      units_name <- paste0("observed_", data_type, "_units")
+      model_data[["fleets"]][[fleet]][[units_name]] <-
+        fleet_units(fleet_rows, data_type)
+    }
   }
   build[["components"]] <- read_components(
     build[["components"]], data, parameters, model_data[["fleets"]]

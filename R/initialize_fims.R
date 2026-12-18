@@ -80,7 +80,8 @@ initialize_fims <- function(parameters, data) {
   }
   check_initialize_inputs(parameters, data)
   check_catchability_rows(parameters, axes)
-  check_retention_rows(parameters, categories)
+  check_retention_rows(parameters, categories, data)
+  check_discard_data(parameters, data)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
@@ -457,13 +458,16 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 #' by the column. An index of spawning biomass, which has 1 more value than
 #' the model years, would be read against the wrong years. With axes, a year
 #' can have a total and rows by level. Every other data type with 1 value per
-#' year (`layout` "year" in its entry) is checked the same way.
+#' year (`layout` "year" in its entry) is checked the same way. Each
+#' disposition of catch is its own data set (data_set_type()), so a year can
+#' have catch and retained catch.
 #'
 #' @param data A FIMSFrame.
 #' @noRd
 check_catch_and_index_rows_by_year <- function(data) {
+  data_rows <- get_data(data)
   for (data_type in data_types_with("layout", "year")) {
-    type_rows <- dplyr::filter(get_data(data), .data[["type"]] == data_type)
+    type_rows <- data_rows[data_set_type(data_rows) == data_type, ]
     repeated <- type_rows |>
       dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
       dplyr::filter(.data[["n"]] > 1)
@@ -482,17 +486,30 @@ check_catch_and_index_rows_by_year <- function(data) {
       any(tapply(rows[[column]], rows[["timing"]], dplyr::n_distinct) > 1)
     }, setdiff(names(rows), data_columns))
     keep_hint <- if (data_type == "catch") ", such as the total" else ""
+    # The data set in words, such as "retained catch", and as a filter on
+    # the data. Rows with no disposition are all of the catch.
+    row_type <- rows[["type"]][1]
+    disposition <- c(rows[["disposition"]], NA)[1]
+    data_set <- paste(c(stats::na.omit(disposition), row_type), collapse = " ")
+    condition <- sprintf("type == \"%s\"", row_type)
+    if (utils::hasName(rows, "disposition")) {
+      condition <- paste0(condition, ", ", if (is.na(disposition)) {
+        "is.na(disposition)"
+      } else {
+        sprintf("disposition == \"%s\"", disposition)
+      })
+    }
     cli::cli_abort(c(
-      "x" = "Fleet {.val {fleet}} has more than 1 {data_type} row in
+      "x" = "Fleet {.val {fleet}} has more than 1 {data_set} row in
       {cli::qty(length(years))}year{?s} {year_ranges(years)}.",
-      "i" = "With no partition, the model predicts 1 {data_type} per fleet and
-      year, so it reads 1 {data_type} row a year. Keep 1 row in each
+      "i" = "With no partition, the model predicts 1 {data_set} per fleet and
+      year, so it reads 1 {data_set} row a year. Keep 1 row in each
       year{keep_hint}.",
       "i" = if (length(columns) > 0) {
         "The rows differ in {.val {columns}}, which FIMS does not read."
       },
       "i" = "Count the rows with {.code dplyr::count(dplyr::filter(get_data(data),
-      type == \"{data_type}\"), fleet, timing) |> dplyr::filter(n > 1)}."
+      {condition}), fleet, timing) |> dplyr::filter(n > 1)}."
     ))
   }
   invisible(TRUE)
@@ -927,35 +944,100 @@ check_prior_rows <- function(parameters) {
 #' @inheritParams initialize_fims
 #' @noRd
 check_initialize_inputs <- function(parameters, data) {
-  # A catch of 0 is left out of the likelihood (read_catch()),
-  # so an estimated F in that year has nothing in the data to inform it. With
-  # catch by level, the F of each level matches its own catch.
-  zero_catch <- get_data(data) |>
-    dplyr::filter(.data[["type"]] == "catch", .data[["observed"]] == 0)
+  # A cell in which a fleet caught nothing (caught_nothing()) is left out of
+  # the likelihood (read_catch()), so an estimated F there has nothing in the
+  # data to inform it. A fleet with no Retention rows keeps every fish, so
+  # its retained catch is its catch, and a retained catch of 0 is no catch
+  # too. A fleet with Retention rows whose only catch given in a year is a
+  # retained or a discarded catch of 0 may still have fished, so its F stays
+  # estimated, but no catch data inform it either. With catch by level, the
+  # F of each level matches its own catch.
+  retention_fleets <- parameters[["fleet"]][
+    parameters[["module_name"]] %in% "Retention"
+  ]
+  catch_rows <- get_data(data) |>
+    dplyr::filter(.data[["type"]] == "catch") |>
+    with_data_set_types() |>
+    dplyr::mutate(kept_type = dplyr::if_else(
+      .data[["type"]] == "catch_retained" &
+        !.data[["fleet"]] %in% retention_fleets,
+      "catch", .data[["type"]]
+    ))
   join_columns <- c(
     "fleet", "timing",
-    intersect(setdiff(names(zero_catch), data_columns), names(parameters))
+    intersect(setdiff(names(catch_rows), data_columns), names(parameters))
   )
+  is_given_zero <- function(observed) {
+    given <- observed[observed != -999]
+    length(given) > 0 && all(given == 0)
+  }
+  zero_catch <- catch_rows |>
+    dplyr::summarize(
+      is_zero = caught_nothing(.data[["type"]], .data[["observed"]]),
+      is_zero_kept = caught_nothing(.data[["kept_type"]], .data[["observed"]]),
+      is_zero_part = is_given_zero(.data[["observed"]]),
+      .by = dplyr::all_of(join_columns)
+    ) |>
+    dplyr::filter(
+      .data[["is_zero"]] | .data[["is_zero_kept"]] | .data[["is_zero_part"]]
+    )
   estimated_zero_catch_fmort <- parameters |>
     dplyr::filter(
       .data[["label"]] == "log_Fmort",
       .data[["estimation_type"]] != "constant"
     ) |>
-    dplyr::semi_join(
-      dplyr::select(zero_catch, dplyr::all_of(join_columns)),
-      by = join_columns
-    )
-  if (NROW(estimated_zero_catch_fmort) > 0) {
-    zero_catch_labels <- paste(
-      estimated_zero_catch_fmort[["fleet"]],
-      estimated_zero_catch_fmort[["timing"]]
-    )
+    dplyr::inner_join(zero_catch, by = join_columns)
+  zero_part_fmort <- dplyr::filter(
+    estimated_zero_catch_fmort,
+    !.data[["is_zero"]], !.data[["is_zero_kept"]]
+  )
+  estimated_zero_catch_fmort <- dplyr::filter(
+    estimated_zero_catch_fmort,
+    .data[["is_zero"]] | .data[["is_zero_kept"]]
+  )
+  axes <- setdiff(join_columns, c("fleet", "timing"))
+  with_levels <- if (length(axes) > 0) ", with their axis levels," else ""
+  # "fleet1 3 area north" for fleet1 in year 3 in the north.
+  cell_labels <- function(rows) {
+    labels <- paste(rows[["fleet"]], rows[["timing"]])
+    for (axis in axes) {
+      level <- rows[[axis]]
+      labels[!is.na(level)] <- paste(
+        labels[!is.na(level)], axis, level[!is.na(level)]
+      )
+    }
+    labels
+  }
+  if (NROW(zero_part_fmort) > 0) {
+    zero_part_labels <- cell_labels(zero_part_fmort)
     cli::cli_warn(c(
       "!" = "{.var log_Fmort} is estimated for the following {.var fleet} and
-      {.var timing} combinations with a catch of 0: {.val {zero_catch_labels}}.",
-      "i" = "A catch of 0 is left out of the likelihood, so nothing in the
-      data informs fishing mortality in those years.
-      {.fn setup_default_parameters} fixes {.var log_Fmort} at -200 for them.",
+      {.var timing} combinations{with_levels} whose only catch given is a
+      retained or a discarded catch of 0: {.val {zero_part_labels}}.",
+      "i" = "A catch of 0 is left out of the likelihood, so no catch data
+      inform F in those years. The fleet may still have fished, so F is not
+      fixed there.",
+      "i" = "Give the other part of the catch in those years if it is known.",
+      "i" = "Use {.code dplyr::filter(get_data(data), type == 'catch',
+      observed == 0)} to find the rows."
+    ))
+  }
+  if (NROW(estimated_zero_catch_fmort) > 0) {
+    zero_catch_labels <- cell_labels(estimated_zero_catch_fmort)
+    cli::cli_warn(c(
+      "!" = "{.var log_Fmort} is estimated for the following {.var fleet} and
+      {.var timing} combinations{with_levels} in which the fleet caught
+      nothing: {.val {zero_catch_labels}}.",
+      "i" = "A catch of 0, or retained and discarded catch both 0, is left
+      out of the likelihood, so nothing informs F in those years.",
+      "i" = if (!all(estimated_zero_catch_fmort[["is_zero"]])) {
+        "A fleet with no Retention parameters (rows from
+        {.fn setup_default_Retention}) keeps every fish, so its retained
+        catch of 0 is a catch of 0."
+      },
+      "i" = "Set the {.var estimation_type} of those {.var log_Fmort} rows to
+      {.val constant} and their {.var value} to -200, as
+      {.fn setup_default_parameters} does for a catch of 0.",
       "i" = "Use {.code dplyr::filter(parameters, label == 'log_Fmort',
       estimation_type != 'constant')} to find the rows."
     ))

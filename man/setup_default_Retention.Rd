@@ -52,10 +52,19 @@ discards that die: capture F * (d + (1 - d) * R), with R the retention at
 age and d the \code{discard_mortality}. Total mortality Z adds removal F. With
 \code{discard_mortality} 1, removal F is capture F.
 
-Every row starts constant. With \code{discard_mortality} 1, catch data say
+Every row starts constant. With \code{discard_mortality} 1, \code{catch} data say
 nothing about retention. Below 1 they inform it only through Z.
 \code{\link[=initialize_fims]{initialize_fims()}} warns when a fleet estimates retention with
-\code{discard_mortality} 1.
+\code{discard_mortality} 1 and no retained or discarded catch data.
+
+Retained and discarded catch data, \code{catch} rows with the \code{disposition}
+"retained" or "discarded", inform retention directly: the expected retained
+catch is R times the catch, and the expected discarded catch is (1 - R) times
+the catch, and counts every discarded fish, alive or dead. A fleet needs
+these rows to fit discarded catch, or catch and retained catch in the
+same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To estimate
+\code{logit_asymptote}, start it below 20, such as at 0: at 20 the share kept
+barely changes with it, so its gradient is about 0.
 
 \code{\link[=get_estimates]{get_estimates()}} reports, by year and age:
 \itemize{

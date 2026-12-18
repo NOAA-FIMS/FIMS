@@ -24,15 +24,18 @@ partition_reserved_names <- c(
   "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
   "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
   "fitted_uncertainty", "gradient", "axis_key", "category", "year", "season",
-  "population", "joint", "from", "to", "fraction", "transition_name"
+  "population", "joint", "from", "to", "fraction", "transition_name",
+  "disposition"
 )
 
-# The data columns FIMS reads. A data type can also read columns of its own,
-# its `keys` (R/observations.R), such as a birth year. Any other data column
-# that is not an axis is ignored, with a warning.
+# The data columns FIMS reads. `disposition` is the part of the catch a
+# catch row measures (data_set_type() in R/observations.R), so it is never
+# an axis. A data type can also read columns of its own, its `keys`
+# (R/observations.R), such as a birth year. Any other data column that is
+# not an axis is ignored, with a warning.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
-  "uncertainty", "fraction"
+  "uncertainty", "fraction", "disposition"
 )
 
 #' Split the population into categories
@@ -656,9 +659,13 @@ check_data_axes <- function(data_rows, categories) {
     data_rows,
     .data[["type"]] %in% names(observation_types())
   )
-  # Rows that differ in a data type's key, such as a birth year, are
-  # different observations.
-  shared <- c("type", "fleet", "timing", "age", "length", data_type_keys())
+  # Rows that differ in a data type's key, such as a birth year, or in
+  # disposition, such as retained and discarded catch, are different
+  # observations.
+  shared <- c(
+    "type", "fleet", "timing", "age", "length", "disposition",
+    data_type_keys()
+  )
   repeated <- observation_rows |>
     dplyr::count(dplyr::across(dplyr::any_of(c(shared, axes)))) |>
     dplyr::filter(.data[["n"]] > 1)

@@ -396,7 +396,8 @@ fleet_predictions <- function(catchability, model_data, biology, population) {
 #' @param numbers_at_age Numbers at age in the model years.
 #' @return A list of catch and index quantities, by year or by year and age,
 #'   and, for a fleet with retention, its retained and discarded catch
-#'   (retention_quantities()).
+#'   (retention_quantities()), and the expected values of its retained and
+#'   discarded catch data (retained_and_discarded_expected()).
 #' @noRd
 catch_and_index_predictions <- function(fleet, fleet_data, catchability,
                                         biology, numbers_at_age, n_years) {
@@ -443,7 +444,7 @@ catch_and_index_predictions <- function(fleet, fleet_data, catchability,
       function(numbers) numbers[[1]] * fleet_weight
     ))
   }
-  quantities
+  retained_and_discarded_expected(quantities, fleet_data)
 }
 
 #' The age-to-length key and conditional age-at-length of 1 fleet

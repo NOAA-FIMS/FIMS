@@ -57,3 +57,52 @@ as_survey_biomass <- function(data, sdlog = NULL) {
   data[["type"]][is_index] <- "survey_biomass"
   data
 }
+
+# Helpers for the tests of retained and discarded catch ----
+# fleet1's catch in data_big given as any mix of catch, retained catch and
+# discarded catch: catch rows with no disposition, or the disposition
+# "retained" or "discarded".
+
+#' fleet1's catch rows of data_big with 1 disposition
+#'
+#' @param disposition NA for all of the catch, "retained" or "discarded".
+#' @param years The years of the rows, or NULL for every year.
+#' @param share The share of each catch given as `observed`.
+#' @param unit "mt" or "number".
+#' @param values NULL, or the values of `observed` in place of the catch.
+#' @param zero_years The years whose `observed` is 0.
+#' @param sdlog The sdlog of the lognormal in the `uncertainty` column.
+#' @return A data frame of data rows, compared with the expected value of
+#'   their disposition, such as log_catch_retained_expected.
+catch_part <- function(disposition, years = NULL, share = 1, unit = "mt",
+                       values = NULL, zero_years = NULL, sdlog = 0.1) {
+  rows <- dplyr::filter(data_big, type == "catch")
+  if (!is.null(years)) {
+    rows <- dplyr::filter(rows, timing %in% years)
+  }
+  data_set <- paste(c("catch", stats::na.omit(disposition)), collapse = "_")
+  rows <- dplyr::mutate(
+    rows,
+    disposition = .env[["disposition"]],
+    unit = .env[["unit"]],
+    observed = .env[["share"]] * observed,
+    uncertainty = paste0(
+      "~ dlnorm(meanlog = log_", data_set, "_expected, sdlog = ", sdlog, ")"
+    )
+  )
+  if (!is.null(values)) {
+    rows[["observed"]] <- values
+  }
+  rows[["observed"]][rows[["timing"]] %in% zero_years] <- 0
+  rows
+}
+
+#' A FIMSFrame of data_big with fleet1's catch rows replaced
+#'
+#' @param ... Data rows of catch, from catch_part().
+with_catch_rows <- function(...) {
+  data_big |>
+    dplyr::filter(type != "catch") |>
+    dplyr::bind_rows(...) |>
+    FIMSFrame()
+}

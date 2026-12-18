@@ -56,7 +56,8 @@ box <- function(x0, x1, y0, y1, title, body, col, body_size = 7.6) {
     x = unit((x0 + x1) / 2, "native"), y = unit(y1 - 1.5, "native"),
     gp = gpar(fontsize = 8.3, fontface = "bold", col = "#222222")
   )
-  width_chars <- floor((x_in(x1 - x0) - 0.12) / char_in)
+  # char_in is for 7.6 pt, and a character's width scales with the size.
+  width_chars <- floor((x_in(x1 - x0) - 0.12) / (char_in * body_size / 7.6))
   lines <- unlist(lapply(body, strwrap, width = width_chars))
   grid.text(paste(lines, collapse = "\n"),
     x = unit((x0 + x1) / 2, "native"), y = unit(y1 - 3.0, "native"),
@@ -109,8 +110,9 @@ draw <- function() {
   )
   box(
     67, 97, 85.5, 96.5, "Data, FIMSFrame()",
-    "Rows of each data type, read by its own file, and inputs such as maturity or fecundity at age, with axis and key columns, timing and a survey's fraction of the year.",
-    bands[["user"]]
+    "Rows of each data type, read by its own file, and inputs such as maturity or fecundity at age, with axis, key and disposition columns, timing and a survey's fraction of the year.",
+    bands[["user"]],
+    body_size = 7
   )
   arrow_v(50, 84.4, 82.6, "initialize_fims()")
 

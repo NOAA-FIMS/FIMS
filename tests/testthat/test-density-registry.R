@@ -357,15 +357,20 @@ test_that("the declared quantity names are the ones the model makes", {
       dplyr::filter(type != "weight_at_age") |>
       dplyr::bind_rows(caal_rows)
   )
-  # fleet1 with retention makes its retained and discarded catch.
+  # fleet1 with retention makes its retained and discarded catch, and with
+  # its catch given as retained and discarded catch data, their expected
+  # values. catch_part() and with_catch_rows() are in helper-data-types.R.
+  data_parts <- with_catch_rows(
+    catch_part("retained"), catch_part("discarded")
+  )
   models <- list(
     default = list(default_parameters, data_4_model),
     growth = list(setup_default_parameters(data = data_growth), data_growth),
     retention = list(
       dplyr::bind_rows(
-        default_parameters, setup_default_Retention(data_4_model, "fleet1")
+        default_parameters, setup_default_Retention(data_parts, "fleet1")
       ),
-      data_4_model
+      data_parts
     )
   )
   declared <- FIMS:::model_quantities[["CatchAtAge"]]

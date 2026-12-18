@@ -25,25 +25,37 @@ test_that("`check_observation_types()` works with correct inputs", {
   expect_true(FIMS:::check_observation_types())
   #' @description Test that a new data type with its own expected values passes the check.
   expect_true(FIMS:::check_observation_types(with_entry()))
-  #' @description Test that index and catch are the data types with 1 value per year.
+  #' @description Test that index, catch, retained catch and discarded catch are the data types with 1 value per year.
   expect_equal(
     object = FIMS:::data_types_with("layout", "year"),
-    expected = c("index", "catch")
+    expected = c("index", "catch", "catch_retained", "catch_discarded")
   )
   #' @description Test that the age and length compositions and conditional age-at-length are the composition types.
   expect_equal(
     object = FIMS:::data_types_with("composition"),
     expected = c("age_comp", "length_comp", "conditional_age_at_length")
   )
-  #' @description Test that index and catch are the data types marked for OSA residuals.
+  #' @description Test that index, catch, retained catch and discarded catch are the data types marked for OSA residuals.
   expect_equal(
     object = FIMS:::data_types_with("osa"),
-    expected = c("index", "catch")
+    expected = c("index", "catch", "catch_retained", "catch_discarded")
   )
-  #' @description Test that every data type the model fits is listed in fims_input_types, which users see.
+  # The data set types users can give: each type, and each type with a
+  # disposition after it, such as "catch_retained" (data_set_type()).
+  user_data_sets <- c(
+    FIMS::fims_input_types,
+    unlist(purrr::imap(FIMS:::data_dispositions, \(values, type) {
+      paste(type, values, sep = "_")
+    }), use.names = FALSE)
+  )
+  #' @description Test that every data set type the model fits is a type in fims_input_types, which users see, or 1 of those types with a disposition.
   expect_contains(
-    object = FIMS::fims_input_types,
+    object = user_data_sets,
     expected = names(FIMS:::observation_types())
+  )
+  #' @description Test that retained and discarded catch are given as catch rows with a disposition, not as types of their own.
+  expect_false(
+    any(c("catch_retained", "catch_discarded") %in% FIMS::fims_input_types)
   )
 })
 

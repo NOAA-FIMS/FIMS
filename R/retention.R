@@ -136,6 +136,49 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
   quantities
 }
 
+#' Expected retained and discarded catch of 1 fleet, in its data's units
+#'
+#' Only for the dispositions the fleet has data of
+#' (`observed_catch_retained_units` and `observed_catch_discarded_units` in its
+#' fleet data), so the report of other fleets does not change. The discards are
+#' all discarded fish, alive or dead, so discard mortality does not change them.
+#' A fleet with no Retention rows keeps every fish, so its retained catch is its
+#' catch. check_discard_data() stops a fleet with no Retention rows that has
+#' discarded catch data, so a fleet with them has retention_quantities(). The
+#' schedule core calls this in observation_predictions() (R/step_year.R), and
+#' the catch-at-age core in catch_and_index_predictions().
+#'
+#' @param quantities The fleet's catch quantities, with its
+#'   retention_quantities() when it has retention.
+#' @param fleet_data The fleet's data and settings (initialize_fleet()).
+#' @return `quantities`, with `catch_retained_expected` and its log, and
+#'   `catch_discarded_expected` and its log, for the types the fleet has.
+#' @noRd
+retained_and_discarded_expected <- function(quantities, fleet_data) {
+  in_units <- function(name, units) {
+    quantities[[paste0(name, if (units == "number") "_numbers" else "_weight")]]
+  }
+  if (utils::hasName(fleet_data, "observed_catch_retained_units")) {
+    kept <- if (utils::hasName(quantities, "catch_retained_numbers")) {
+      "catch_retained"
+    } else {
+      "catch"
+    }
+    quantities[["catch_retained_expected"]] <-
+      in_units(kept, fleet_data[["observed_catch_retained_units"]])
+    quantities[["log_catch_retained_expected"]] <-
+      log(quantities[["catch_retained_expected"]])
+  }
+  if (utils::hasName(fleet_data, "observed_catch_discarded_units")) {
+    quantities[["catch_discarded_expected"]] <- in_units(
+      "catch_discarded", fleet_data[["observed_catch_discarded_units"]]
+    )
+    quantities[["log_catch_discarded_expected"]] <-
+      log(quantities[["catch_discarded_expected"]])
+  }
+  quantities
+}
+
 # Checks ----------------------------------------------------------------------
 
 #' Check the Retention rows
@@ -148,19 +191,21 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' model, so it is constant. A missing value is left to the check of finite
 #' values, which names the row.
 #'
-#' No data in the model give retained or discarded catch. So with
-#' `discard_mortality` 1, which leaves Z unchanged, nothing informs retention,
-#' and an estimated Retention value has a gradient of 0. This warns, as
-#' check_initialize_inputs() does for log_Fmort in a year with a catch of 0.
-#' With axes, each category reads the more specific of 2 rows
+#' Retained and discarded catch data inform retention. A fleet without them
+#' and with `discard_mortality` 1, which leaves Z unchanged, has nothing that
+#' informs retention, and an estimated Retention value has a gradient of 0.
+#' This warns, as check_initialize_inputs() does for log_Fmort in a year with
+#' a catch of 0. With axes, each category reads the more specific of 2 rows
 #' (category_rows()), so a value is informed when any category that reads it
 #' has `discard_mortality` below 1.
 #'
 #' @param parameters The parameter tibble.
 #' @param categories The category table (category_table()).
+#' @param data A FIMSFrame, or NULL for no retained or discarded catch data.
 #' @noRd
 check_retention_rows <- function(parameters,
-                                 categories = tibble::tibble(.rows = 1)) {
+                                 categories = tibble::tibble(.rows = 1),
+                                 data = NULL) {
   parameters <- add_process_columns(parameters)
   rows <- parameters[parameters[["module_name"]] %in% "Retention", ]
   if (any(is.na(rows[["fleet"]]))) {
@@ -175,6 +220,12 @@ check_retention_rows <- function(parameters,
   }
   is_value <- is.na(rows[["target_label"]])
   is_estimated <- !rows[["estimation_type"]] %in% c("constant", NA)
+  # Fleets whose retained or discarded catch data inform their retention.
+  data_rows <- if (!is.null(data)) get_data(data)
+  informed_fleets <- unique(data_rows[["fleet"]][
+    data_set_type(data_rows) %in% setdiff(catch_amount_types, "catch") &
+      data_rows[["observed"]] != -999
+  ])
   for (fleet in unique(rows[["fleet"]])) {
     find_rows <- "Find the rows with {.code dplyr::filter(parameters,
       module_name == \"Retention\", fleet == \"{fleet}\")}."
@@ -248,7 +299,7 @@ check_retention_rows <- function(parameters,
       is_estimated_value[row] && any(readers) && !any(is_informed[readers])
     }, logical(1))
     uninformed <- values[is_uninformed, ]
-    if (nrow(uninformed) > 0) {
+    if (nrow(uninformed) > 0 && !fleet %in% informed_fleets) {
       levels <- unlist(lapply(names(categories), function(axis) {
         level <- unique(stats::na.omit(uninformed[[axis]]))
         if (length(level) > 0) cli::format_inline("{axis} {.val {level}}")
@@ -265,11 +316,262 @@ check_retention_rows <- function(parameters,
         "i" = "With {.val discard_mortality} 1, every discard dies, so
         retention does not change Z or any prediction the data are fit to.
         The gradient is 0.",
-        "i" = "Set {.var estimation_type} to {.val constant}, or set
-        {.val discard_mortality} below 1 from a study of discard survival.",
+        "i" = "Set {.var estimation_type} to {.val constant}, set
+        {.val discard_mortality} below 1 from a study of discard survival,
+        or fit the fleet's retained or discarded catch: catch rows with the
+        {.var disposition} {.val retained} or {.val discarded}.",
         "i" = find_rows
       ))
     }
+  }
+  invisible(TRUE)
+}
+
+#' Check the catch, retained and discarded catch data of each fleet
+#'
+#' Retained and discarded catch are catch rows with the `disposition`
+#' "retained" or "discarded", and they are parts of the catch, the catch
+#' rows with no disposition. So in a year, a catch of 0 stops when it covers
+#' retained or discarded catch above 0, and a catch above 0 stops when a
+#' retained and a discarded catch of 0 both cover it.
+#'
+#' On an axis, NA is the sum over the levels, so a row covers another when,
+#' on every axis, its level is NA or the same. A catch of 0 in 1 area does
+#' not contradict retained catch in another. Nor does a catch above 0 of
+#' both sexes with retained and discarded catch of males both 0, as the
+#' fleet may have caught females.
+#'
+#' A fleet with no Retention rows keeps every fish, so it has no discards,
+#' and data that imply discards cannot be fit. This stops for:
+#' - discarded catch rows, whose expected value would be 0.
+#' - catch and retained catch given in the same year, 0 included, which
+#'   would both be its whole catch when they are at the same axis levels.
+#' A fleet with only catch, or only retained catch, never stops here.
+#'
+#' A fleet with Retention rows and catch, retained and discarded catch above
+#' 0 in the same year gets a warning: the catch may be counted twice in the
+#' likelihood, as it is when the discards are the catch minus the retained
+#' catch. A fleet with discarded catch data and `discard_mortality` 1 in
+#' every row gets a message, as every discarded fish then dies.
+#'
+#' The stop for discards and the warning are by fleet and year, whatever the
+#' axis levels of the rows. Rows of -999 are missing, so they do not count,
+#' apart from the stop for discarded catch rows. A 0 is left out of the
+#' likelihood (read_catch()), so it does not count as fit.
+#'
+#' @param parameters The parameter tibble.
+#' @param data A FIMSFrame.
+#' @noRd
+check_discard_data <- function(parameters, data) {
+  parameters <- add_process_columns(parameters)
+  retention_rows <- parameters[parameters[["module_name"]] %in% "Retention", ]
+  data_rows <- get_data(data)
+  # Below, `type` is the data set type: "catch", "catch_retained" or
+  # "catch_discarded".
+  catch_rows <- with_data_set_types(
+    data_rows[data_rows[["type"]] %in% "catch", ]
+  )
+  for (fleet in unique(catch_rows[["fleet"]])) {
+    find_data_rows <- "Find the rows with {.code dplyr::filter(get_data(data),
+      fleet == \"{fleet}\", type == \"catch\")}."
+    fleet_rows <- catch_rows[catch_rows[["fleet"]] %in% fleet, ]
+    given_rows <- fleet_rows[fleet_rows[["observed"]] != -999, ]
+    # The axes with a level in the fleet's catch rows.
+    axes <- Filter(function(column) {
+      any(!is.na(fleet_rows[[column]]))
+    }, setdiff(names(fleet_rows), data_columns))
+    # Each catch row with the retained and discarded rows of its year.
+    pairs <- dplyr::inner_join(
+      given_rows[given_rows[["type"]] == "catch", ],
+      given_rows[given_rows[["type"]] != "catch", ],
+      by = "timing", suffix = c("", "_part"), relationship = "many-to-many"
+    )
+    # The axis levels of the rows of each pair, such as ' with sex "male"',
+    # with braces doubled for cli.
+    with_levels <- function(suffix) {
+      if (length(axes) == 0 || nrow(pairs) == 0) {
+        return(rep("", nrow(pairs)))
+      }
+      levels <- lapply(axes, function(axis) {
+        level <- as.character(pairs[[paste0(axis, suffix)]])
+        paste(axis, encodeString(level, quote = "\""))
+      })
+      text <- paste0(" with ", do.call(paste, c(levels, sep = ", ")))
+      gsub("([{}])", "\\1\\1", text)
+    }
+    pairs[["catch_levels"]] <- with_levels("")
+    pairs[["part_levels"]] <- with_levels("_part")
+    # Whether the catch row of each pair covers the other row, or the reverse.
+    # On an axis, NA is the sum over the levels, so a row covers another when,
+    # on every axis, its level is NA or the same.
+    covers <- function(outer, inner) {
+      Reduce(`&`, lapply(axes, function(axis) {
+        outer_level <- pairs[[paste0(axis, outer)]]
+        inner_level <- pairs[[paste0(axis, inner)]]
+        is.na(outer_level) | (!is.na(inner_level) & outer_level == inner_level)
+      }), rep(TRUE, nrow(pairs)))
+    }
+    # A catch of 0 that covers retained or discarded catch above 0.
+    zero_catch <- pairs[pairs[["observed"]] == 0 &
+      pairs[["observed_part"]] > 0 & covers("", "_part"), ]
+    # A catch above 0 that a retained and a discarded catch of 0 both cover.
+    zero_parts <- pairs[pairs[["observed"]] > 0 &
+      pairs[["observed_part"]] == 0 & covers("_part", ""), ] |>
+      dplyr::summarize(
+        retained_levels = .data[["part_levels"]][
+          .data[["type_part"]] == "catch_retained"
+        ][1],
+        discarded_levels = .data[["part_levels"]][
+          .data[["type_part"]] == "catch_discarded"
+        ][1],
+        .by = c("timing", "catch_levels")
+      ) |>
+      dplyr::filter(
+        !is.na(.data[["retained_levels"]]),
+        !is.na(.data[["discarded_levels"]])
+      )
+    # Each contradiction as a line of the message, in each of its years.
+    contradictions <- dplyr::bind_rows(
+      tibble::tibble(
+        timing = zero_catch[["timing"]],
+        line = sprintf(
+          "Catch%s is 0, and %s%s is above 0",
+          zero_catch[["catch_levels"]],
+          catch_amount_words[zero_catch[["type_part"]]],
+          zero_catch[["part_levels"]]
+        )
+      ),
+      tibble::tibble(
+        timing = zero_parts[["timing"]],
+        line = sprintf(
+          "Catch%s is above 0, and retained catch%s and discarded catch%s
+          are both 0",
+          zero_parts[["catch_levels"]], zero_parts[["retained_levels"]],
+          zero_parts[["discarded_levels"]]
+        )
+      )
+    )
+    if (nrow(contradictions) > 0) {
+      in_years <- function(years) {
+        years <- sort(unique(years))
+        paste(if (length(years) > 1) "years" else "year", year_ranges(years))
+      }
+      lines <- dplyr::summarize(
+        contradictions,
+        years = in_years(.data[["timing"]]),
+        .by = "line"
+      )
+      bullets <- stats::setNames(
+        sprintf("%s, in %s.", lines[["line"]], lines[["years"]]),
+        rep("*", nrow(lines))
+      )
+      part_types <- c("catch_retained", "catch_discarded")
+      parts <- catch_amount_words[part_types[
+        part_types %in% zero_catch[["type_part"]] | nrow(zero_parts) > 0
+      ]]
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has catch that contradicts its
+        {.or {parts}}.",
+        bullets,
+        "i" = "Retained and discarded catch are parts of the catch, so they
+        are 0 where the catch is 0, and the catch is 0 where both are 0. A row
+        with NA on an axis is the sum over its levels.",
+        "i" = "Correct the values, or use -999 for a value that is not known.",
+        "i" = find_data_rows
+      ))
+    }
+    # In each year, the types given above 0, which are fit, and the types
+    # given only as 0.
+    # TODO: To check by axis level, group by year and overlapping levels: the
+    # same level, or a level and NA, which sums over the axis.
+    years <- given_rows |>
+      dplyr::summarize(
+        fit = list(unique(.data[["type"]][.data[["observed"]] > 0])),
+        zero = list(setdiff(
+          .data[["type"]], .data[["type"]][.data[["observed"]] > 0]
+        )),
+        .by = "timing"
+      ) |>
+      dplyr::arrange(.data[["timing"]])
+    has <- function(types, data_type) {
+      vapply(types, `%in%`, logical(1), x = data_type)
+    }
+    if (!fleet %in% retention_rows[["fleet"]]) {
+      has_discards <- "catch_discarded" %in% fleet_rows[["type"]]
+      is_given <- function(data_type) {
+        has(years[["fit"]], data_type) | has(years[["zero"]], data_type)
+      }
+      both_years <- years[["timing"]][
+        is_given("catch") & is_given("catch_retained")
+      ]
+      if (has_discards || length(both_years) > 0) {
+        cli::cli_abort(c(
+          "x" = "Fleet {.val {fleet}} has data that imply discards, but no
+          Retention parameters (rows from {.fn setup_default_Retention}).",
+          "i" = "Retention parameters set the share of the catch a fleet
+          keeps. Without them, it keeps every fish.",
+          "i" = if (has_discards) {
+            "It has discarded catch, catch rows with the {.var disposition}
+            {.val discarded}."
+          },
+          "i" = if (length(both_years) > 0) {
+            "It has catch and retained catch for
+            {cli::qty(length(both_years))}year{?s} {year_ranges(both_years)}."
+          },
+          "i" = "To fit discards, add Retention parameters:
+          {.code parameters <- dplyr::bind_rows(parameters,
+          setup_default_Retention(data, \"{fleet}\"))}.",
+          "i" = if (has_discards) {
+            "Or give dead discards as the {.val catch} of a separate fleet."
+          },
+          "i" = if (length(both_years) > 0) {
+            "Or give catch or retained catch in each year, not both."
+          },
+          "i" = find_data_rows
+        ))
+      }
+      next
+    }
+    all_years <- years[["timing"]][has(years[["fit"]], "catch") &
+      has(years[["fit"]], "catch_retained") &
+      has(years[["fit"]], "catch_discarded")]
+    if (length(all_years) > 0) {
+      cli::cli_warn(c(
+        "!" = "Fleet {.val {fleet}} has catch, retained catch and discarded
+        catch for {cli::qty(length(all_years))}year{?s}
+        {year_ranges(all_years)}.",
+        "i" = "Catch is retained plus discarded catch. If the discards are the
+        catch minus the retained catch, the catch is counted twice in the
+        likelihood.",
+        "i" = "If so, leave out 1 of the 3 in those years.",
+        "i" = find_data_rows
+      ))
+    }
+    discard_mortality <- retention_rows[["value"]][
+      retention_rows[["fleet"]] %in% fleet &
+        retention_rows[["label"]] %in% "discard_mortality" &
+        is.na(retention_rows[["target_label"]])
+    ]
+    has_discard_values <- any(
+      fleet_rows[["type"]] == "catch_discarded" &
+        fleet_rows[["observed"]] != -999
+    )
+    if (has_discard_values && all(discard_mortality %in% 1)) {
+      cli::cli_inform(c(
+        "i" = "Fleet {.val {fleet}} fits discarded catch with
+        {.val discard_mortality} 1, which means every discarded fish dies.",
+        "i" = "Discarded catch data count every discarded fish, alive or
+        dead, so they do not tell how many die. Set {.val discard_mortality}
+        below 1, from a study of discard survival, when some discards live.",
+        "i" = "Find the rows with {.code dplyr::filter(parameters,
+        module_name == \"Retention\", fleet == \"{fleet}\",
+        label == \"discard_mortality\")}."
+      ))
+    }
+    # TODO: Once compositions take a disposition, tell a fleet with Retention
+    # rows, retained catch and no catch that its compositions with no
+    # disposition are compared with all of its catch, and suggest the
+    # disposition "retained" for samples of the catch kept.
   }
   invisible(TRUE)
 }

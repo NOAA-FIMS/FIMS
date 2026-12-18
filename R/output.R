@@ -593,6 +593,8 @@ observation_dimensions <- function(name, n_values, model_data, fleet,
 # natural-scale expected values, not the quantity the likelihood uses.
 estimate_row_for_link <- c(
   log_catch_expected = "catch_expected",
+  log_catch_retained_expected = "catch_retained_expected",
+  log_catch_discarded_expected = "catch_discarded_expected",
   log_index_expected = "index_expected",
   agecomp_proportion = "agecomp_expected",
   lengthcomp_proportion = "lengthcomp_expected"

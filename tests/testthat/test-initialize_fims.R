@@ -330,6 +330,62 @@ test_that("`initialize_fims()` fits catch and index to the expected quantity mat
   )))
 })
 
+test_that("`initialize_fims()` gives each disposition of catch its own data set and data sd", {
+  # fleet1 gives its catch and its retained catch in every year, and has
+  # Retention rows. catch_part() and with_catch_rows() are in
+  # helper-data-types.R, and cores and with_retention() are in
+  # helper-retention.R.
+  catch_and_retained <- with_catch_rows(
+    catch_part(NA),
+    catch_part("retained", share = 0.8)
+  )
+  parameters <- setup_default_parameters(data = catch_and_retained) |>
+    with_retention(catch_and_retained)
+  #' @description Test that `setup_default_parameters()` gives 1 log_Fmort row a year to a fleet with catch and retained catch, as `disposition` is not an axis.
+  expect_equal(
+    object = parameters |>
+      dplyr::filter(label == "log_Fmort", fleet == "fleet1") |>
+      dplyr::pull(timing),
+    expected = 1:30
+  )
+  #' @description Test that the schedule core reads the `disposition` column, so it does not warn that the column is ignored.
+  withr::with_options(
+    list(fims.core = "schedule"),
+    expect_no_warning(initialize_fims(parameters, catch_and_retained))
+  )
+  # The sd of the retained catch as a Data row, 3 times the sdlog of its
+  # formula.
+  retained_sd <- tibble::tibble(
+    module_name = "Data", fleet = "fleet1", label = "catch_retained_log_sd",
+    value = log(0.3), estimation_type = "fixed_effects"
+  )
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    # run_deterministic() is in helper-integration-tests-properties.R.
+    nll <- run_deterministic(parameters, catch_and_retained)[[
+      "nll_components"
+    ]]
+    nll_wider_sd <- run_deterministic(
+      dplyr::bind_rows(parameters, retained_sd), catch_and_retained
+    )[["nll_components"]]
+    #' @description Test that `initialize_fims()` fits a fleet's catch and retained catch as 2 data sets, named by fleet, type and disposition, in each core.
+    expect_true(
+      all(c("fleet1_catch", "fleet1_catch_retained") %in% names(nll)),
+      label = core
+    )
+    #' @description Test that a Data row labeled catch_retained_log_sd sets the sd of the retained catch and not that of the catch, in each core.
+    expect_equal(
+      object = nll_wider_sd[["fleet1_catch"]],
+      expected = nll[["fleet1_catch"]],
+      label = core
+    )
+    expect_false(isTRUE(all.equal(
+      nll_wider_sd[["fleet1_catch_retained"]],
+      nll[["fleet1_catch_retained"]]
+    )))
+  }
+})
+
 test_that("`initialize_fims()` passes a fleet's own weight at age to the model", {
   fleet_default_rows <- dplyr::filter(
     data_big,
@@ -1187,7 +1243,104 @@ test_that("`initialize_fims()` treats a catch of 0 as a year with no fishing", {
       parameters = setup_default_parameters(data),
       data = zero_catch_frame
     ),
-    regexp = "catch of 0:\\s+\"fleet1 3\""
+    regexp = "caught\\s+nothing:\\s+\"fleet1 3\""
+  )
+  # Retained and discarded catch both 0 in year 3, with F estimated there.
+  parts_frame <- with_catch_rows(
+    catch_part("retained", share = 0.6, zero_years = 3),
+    catch_part("discarded", share = 0.4, zero_years = 3)
+  )
+  #' @description Test that `initialize_fims()` warns when F is estimated in a year with retained and discarded catch both 0.
+  expect_warning(
+    initialize_fims(
+      parameters = dplyr::bind_rows(
+        setup_default_parameters(data),
+        setup_default_Retention(parts_frame, "fleet1")
+      ),
+      data = parts_frame
+    ),
+    regexp = "caught\\s+nothing:\\s+\"fleet1 3\""
+  )
+  # A trawl fleet that keeps none of its catch: a retained catch of 0 in
+  # years 1-10 and discarded catch in years 11-30.
+  trawl_frame <- with_catch_rows(
+    catch_part("retained", 1:10, share = 0),
+    catch_part("discarded", 11:30)
+  )
+  trawl_parameters <- setup_default_parameters(trawl_frame) |>
+    dplyr::bind_rows(
+      setup_default_Retention(trawl_frame, "fleet1") |>
+        dplyr::mutate(value = dplyr::if_else(
+          label == "logit_asymptote", -20, value
+        ))
+    )
+  #' @description Test that `setup_default_parameters()` keeps F estimated in a year with a retained catch of 0 alone, as a fleet that keeps nothing still fished.
+  expect_equal(
+    object = dplyr::filter(
+      trawl_parameters,
+      label == "log_Fmort", fleet == "fleet1", timing %in% 1:10
+    )[["estimation_type"]],
+    expected = rep("fixed_effects", 10)
+  )
+  #' @description Test that `initialize_fims()` warns for an estimated F in a year whose only catch given is a retained catch of 0, for a fleet with Retention rows, as no catch data inform F there.
+  expect_warning(
+    initialize_fims(parameters = trawl_parameters, data = trawl_frame),
+    regexp = paste0(
+      "only\\s+catch\\s+given(.|\n)*\"fleet1 1\"(.|\n)*\"fleet1 10\"",
+      "(.|\n)*other\\s+part"
+    )
+  )
+  # The same fleet with its discarded catch given in years 1-10 too.
+  discards_frame <- with_catch_rows(
+    catch_part("retained", 1:10, share = 0),
+    catch_part("discarded")
+  )
+  #' @description Test that `initialize_fims()` does not warn for a retained catch of 0 when the discarded catch of that year is above 0, as the discards inform F.
+  expect_no_warning(
+    object = initialize_fims(
+      parameters = setup_default_parameters(discards_frame) |>
+        dplyr::bind_rows(
+          setup_default_Retention(discards_frame, "fleet1") |>
+            dplyr::mutate(value = dplyr::if_else(
+              label == "logit_asymptote", -20, value
+            ))
+        ),
+      data = discards_frame
+    )
+  )
+  # A fleet with no Retention rows and only retained catch, which is 0 in
+  # year 3.
+  retained_frame <- with_catch_rows(
+    catch_part("retained", zero_years = 3)
+  )
+  #' @description Test that `initialize_fims()` warns when F is estimated in a year with a retained catch of 0 for a fleet with no Retention rows, as its retained catch is its catch.
+  expect_warning(
+    initialize_fims(
+      parameters = setup_default_parameters(retained_frame),
+      data = retained_frame
+    ),
+    regexp = paste0(
+      "caught\\s+nothing:\\s+\"fleet1 3\"(.|\n)*no\\s+Retention\\s+parameters",
+      "(.|\n)*keeps\\s+every\\s+fish"
+    )
+  )
+  # 1 catch row a year with an area, so F has the area too, and F
+  # estimated in year 3, whose catch is 0.
+  area_frame <- data_big |>
+    dplyr::mutate(
+      area = dplyr::if_else(type == "catch", "north", NA_character_),
+      observed = dplyr::if_else(type == "catch" & timing == 3, 0, observed)
+    ) |>
+    FIMSFrame()
+  area_parameters <- setup_default_parameters(area_frame) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_Fmort" & fleet %in% "fleet1", "fixed_effects",
+      estimation_type
+    ))
+  #' @description Test that the warning for an estimated F in a year in which the fleet caught nothing names the axis levels.
+  expect_warning(
+    FIMS:::check_initialize_inputs(area_parameters, area_frame),
+    regexp = "caught\\s+nothing:\\s+\"fleet1 3 area north\""
   )
 })
 
