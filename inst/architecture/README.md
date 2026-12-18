@@ -21,7 +21,9 @@ A PR that changes what these files describe updates them in the same PR. Places 
 
 ## Architecture
 
-The figure draws the schedule core: the user's code, the build, 1 evaluation on the tape with the fitting loop around it, and the report. Each layer in the table below has 1 box, with its name and main files. Bands 2 and 4 each hold 1 layer, so the band is its box. The figure does not draw the catch-at-age core, the default.
+Page 1 of the figure draws the schedule core: the user's code, the build, 1 evaluation on the tape with the fitting loop around it, and the report. Each layer in the table below has 1 box, with its name and main files. Bands 2 and 4 each hold 1 layer, so the band is its box. The figure does not draw the catch-at-age core, the default.
+
+Page 2 shows what adding a form, a density, a data type or a module type touches, layer by layer, from `vignettes/adding-new-module.Rmd`, with a recent example of each.
 
 Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what stops a change that breaks the "Must not" column. "Review" means nothing checks it automatically.
 

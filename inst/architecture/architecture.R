@@ -2,7 +2,8 @@
 # the build before taping, each evaluation on the RTMB tape, and the report.
 # Each layer of the table in README.md has 1 box, titled with its name, with
 # its main files in grey. Bands 2 and 4 each hold 1 layer, so the band is its
-# box.
+# box. Page 2 shows what adding a form, a density, a data type or a module
+# type touches, by layer.
 #
 # Rebuild the PDF from the package root with
 #   Rscript inst/architecture/architecture.R
@@ -631,9 +632,285 @@ draw <- function() {
   popViewport()
 }
 
+# Page 2: what adding a form, a density, a data type or a module type
+# touches, by layer of page 1, from vignette("adding-new-module"). Each cell
+# is named by its kind: "edit" is a file to edit, "no_edit" says why no edit
+# is needed, and "fact" is a count or an example.
+adding_columns <- c(
+  form = "A form", density = "A density", data_type = "A data type",
+  module_type = "A module type"
+)
+adding_examples <- c(
+  form = "such as Logistic selectivity", density = "such as a Student-t",
+  data_type = "such as close-kin pairs", module_type = "such as Retention"
+)
+adding_rows <- list(
+  list(
+    layer = "Data", band = "user",
+    data_type = c(edit = paste(
+      "data-raw/fims_input_types.R: add the type and run it. FIMSFrame()",
+      "warns about a type not in the list."
+    ))
+  ),
+  list(
+    layer = "Parameter table", band = "user",
+    form = c(
+      no_edit = "No edit: setup_default_<type>() writes the entry's rows."
+    ),
+    density = c(edit = paste(
+      "A process structure: is_random_term() and parse_random_term() in",
+      "R/processes.R, for add_process()."
+    )),
+    module_type = c(
+      edit = "setup_default_<type>() in R/setup_default_parameters.R."
+    )
+  ),
+  list(
+    layer = "Build", band = "build",
+    form = c(no_edit = paste(
+      "No edit: initialize_fims() stops on a form not in the table. A rule",
+      "of the form's own needs a check, as Ricker's check_steep_max()."
+    )),
+    density = c(
+      no_edit = "No edit: resolve_densities() finds its inputs by name."
+    ),
+    data_type = c(no_edit = "No edit: the build reads the entry."),
+    module_type = c(edit = paste(
+      "A check in initialize_fims(), only for a rule its declaration cannot",
+      "hold, as check_retention_rows()."
+    ))
+  ),
+  list(
+    layer = "Parameter assembly", band = "run",
+    all = c(no_edit = "No edit for any of the 4.")
+  ),
+  list(
+    layer = "Module types and forms", band = "run",
+    form = c(edit = paste(
+      "R/<type>.R: the function and 1 fims_form() entry with its default",
+      "rows. A label by age also needs a by_age rule in the declaration."
+    )),
+    module_type = c(edit = paste(
+      "R/<type>.R: its declaration and table of forms. 1 line in",
+      "module_declarations() in R/modules.R."
+    ))
+  ),
+  list(
+    layer = "Cores", band = "run",
+    form = c(no_edit = paste(
+      "No edit: call_module() and evaluate_by_year() call it through the",
+      "table."
+    )),
+    data_type = c(
+      no_edit = "No edit: the schedule core reads the entry, not its name."
+    ),
+    module_type = c(edit = paste(
+      "Code in each core that reads its parameters and calls its form:",
+      "R/step_year.R and R/catch_at_age.R."
+    ))
+  ),
+  list(
+    layer = "Data types", band = "run",
+    data_type = c(edit = paste(
+      "R/data_type_<type>.R: its reader, expected values and entry. 1 line",
+      "in observation_types() in R/observations.R."
+    ))
+  ),
+  list(
+    layer = "Densities", band = "run",
+    density = c(edit = paste(
+      "R/distributions.R: <name>_lpdf(), <name>_draw() and 1",
+      "fims_density() entry."
+    )),
+    data_type = c(edit = "A density, only if none in FIMS fits the data.")
+  ),
+  list(
+    layer = "Report and output", band = "report",
+    module_type = c(edit = paste(
+      "Its new outputs, in model_quantities (R/model.R) and",
+      "quantity_dimensions (R/report.R)."
+    ))
+  ),
+  list(
+    layer = "Tests to write", band = "tests",
+    form = c(edit = paste(
+      "A test file of known values, such as 0.5 at the inflection point. A",
+      "value that must not be estimated, as Ricker's steep_max, is kept",
+      "constant in the 2 tape tests."
+    )),
+    density = c(edit = paste(
+      "Known values and a fit. A case in test-integration-retape.R, which",
+      "fails without one, and test values in test-call_module.R."
+    )),
+    data_type = c(edit = paste(
+      "Known values and a fit. A case in test-integration-retape.R."
+    )),
+    module_type = c(edit = paste(
+      "A test file. Its file in model_files of test-lint-model-code.R. A",
+      "branch in with_form() if its defaults give its form no effect, as",
+      "Retention's do."
+    ))
+  ),
+  list(
+    layer = "Tests with no edit", band = "tests",
+    form = c(no_edit = paste(
+      "test-call_module.R, test-integration-retape.R and",
+      "test-integration-tape-vs-r.R loop over the table."
+    )),
+    density = c(no_edit = "test-fims_density.R loops over the densities."),
+    data_type = c(no_edit = paste(
+      "test-check_observation_types.R checks the entry. The lint test",
+      "reads every data_type_ file."
+    )),
+    module_type = c(
+      no_edit = "The tape tests run each form through with_form()."
+    )
+  ),
+  list(
+    layer = "Cost to add", band = "tests",
+    form = c(fact = "1 entry. At least 2 files, with its test."),
+    density = c(fact = "1 entry. At least 3 files, with its tests."),
+    data_type = c(fact = "6 or 7 files."),
+    module_type = c(fact = paste(
+      "At least 7 files. The target is its own file and a test file."
+    ))
+  ),
+  list(
+    layer = "Recent example", band = "tests",
+    form = c(fact = paste(
+      "Ricker and Mean (#2067): 3 R files, with help text in",
+      "setup_default_Recruitment() and check_steep_max()."
+    )),
+    density = c(fact = paste(
+      "None since fims_density(). The Student-t of",
+      "test-density-registry.R is 1 entry, with no package edit."
+    )),
+    data_type = c(fact = paste(
+      "None since each type got its own file. The type in",
+      "test-data_type_predictions.R needs no package edit."
+    )),
+    module_type = c(fact = "Retention (#2076): 9 R files and 6 test files.")
+  )
+)
+
+# The height, in native units, of a cell whose wrapped text is drawn as
+# box() draws a body: 0.07 in above the text and 0.06 in below it.
+cell_height <- function(text, x0, x1, fontsize) {
+  lines <- wrap(text, inner_width(x0, x1), fontsize)
+  (0.13 + text_height(lines, fontsize)) * 100 / fig_h
+}
+
+# A cell with no box: grey italic for no edit, plain for a fact.
+draw_cell_text <- function(text, x0, x1, top, kind, fontsize) {
+  lines <- wrap(text, inner_width(x0, x1), fontsize)
+  grid.text(paste(lines, collapse = "\n"),
+    x = native(x0) + unit(0.06, "in"), y = native(top) - unit(0.07, "in"),
+    just = c("left", "top"),
+    gp = gpar(
+      fontsize = fontsize, lineheight = 1.05,
+      col = if (kind == "no_edit") file_col else text_col,
+      fontface = if (kind == "no_edit") "italic" else "plain"
+    )
+  )
+}
+
+draw_adding <- function() {
+  grid.newpage()
+  pushViewport(viewport(xscale = c(0, 100), yscale = c(0, 100)))
+  row_bands <- c(bands, list(tests = list(fill = "#F3F3F3", line = "#777777")))
+  fontsize <- 6.8
+
+  grid.text("What adding each piece touches",
+    x = native(1.5), y = native(98.2), just = c("left", "center"),
+    gp = gpar(fontsize = 12, fontface = "bold", col = "#222222")
+  )
+  intro <- wrap(
+    paste(
+      "The files to edit, by layer of page 1, from",
+      "vignette(\"adding\u00adnew\u00admodule\"). Grey italic text says why",
+      "no edit is needed."
+    ),
+    0.97 * fig_w, 7.5
+  )
+  grid.text(paste(intro, collapse = "\n"),
+    x = native(1.5), y = native(96.9), just = c("left", "top"),
+    gp = gpar(fontsize = 7.5, col = text_col, lineheight = 1.05)
+  )
+
+  column_width <- (99 - 18) / length(adding_columns)
+  column_x0 <- 18 + (seq_along(adding_columns) - 1) * column_width
+  column_x1 <- column_x0 + column_width - 0.8
+  names(column_x0) <- names(column_x1) <- names(adding_columns)
+  for (column in names(adding_columns)) {
+    grid.text(adding_columns[[column]],
+      x = native(column_x0[[column]] + 0.8), y = native(93.2),
+      just = c("left", "center"),
+      gp = gpar(fontsize = 9, fontface = "bold", col = "#222222")
+    )
+    grid.text(hyphen(adding_examples[[column]]),
+      x = native(column_x0[[column]] + 0.8), y = native(91.8),
+      just = c("left", "center"),
+      gp = gpar(fontsize = 6.8, fontface = "italic", col = file_col)
+    )
+  }
+
+  top <- 90.6
+  for (row in adding_rows) {
+    col <- row_bands[[row[["band"]]]]
+    cells <- c(row[names(adding_columns)], list(all = row[["all"]]))
+    cells <- cells[!vapply(cells, is.null, logical(1))]
+    cell_x0 <- c(column_x0, all = column_x0[[1]])
+    cell_x1 <- c(column_x1, all = column_x1[[length(column_x1)]])
+    heights <- vapply(names(cells), function(column) {
+      cell_height(
+        hyphen(unname(cells[[column]])), cell_x0[[column]],
+        cell_x1[[column]], fontsize
+      )
+    }, numeric(1))
+    label_lines <- wrap(row[["layer"]], inner_width(1.5, 17), 8)
+    height <- max(
+      heights, (0.09 + length(label_lines) * 0.125) * 100 / fig_h
+    )
+    box(1.5, 17, top - height, top, row[["layer"]],
+      col = col, fill = col[["fill"]]
+    )
+    for (column in names(cells)) {
+      kind <- names(cells[[column]])
+      text <- hyphen(unname(cells[[column]]))
+      x0 <- cell_x0[[column]]
+      x1 <- cell_x1[[column]]
+      if (kind == "edit") {
+        box(x0, x1, top - height, top, NULL,
+          col = col, body = text, body_size = fontsize
+        )
+      } else {
+        draw_cell_text(text, x0, x1, top, kind, fontsize)
+      }
+    }
+    top <- top - height - 0.7
+  }
+
+  if (top < 2.4) {
+    warning("The rows of page 2 do not fit.", call. = FALSE)
+  }
+
+  grid.roundrect(
+    x = native(4), y = native(1.1), width = native(3.2),
+    height = native(1.3), r = unit(0.03, "in"),
+    gp = gpar(fill = "white", col = "#555555")
+  )
+  grid.text("a file to edit",
+    x = native(6.2), y = native(1.1), just = c("left", "center"),
+    gp = gpar(fontsize = 6.8, col = text_col)
+  )
+  draw_stamp()
+  popViewport()
+}
+
 grDevices::pdf(file.path(out_dir, "fims-architecture.pdf"),
   width = fig_w, height = fig_h, bg = "white",
   title = "FIMS architecture"
 )
 draw()
+draw_adding()
 invisible(grDevices::dev.off())
