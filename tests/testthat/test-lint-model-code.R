@@ -9,13 +9,14 @@
 
 # lint_model_code ----
 ## Setup ----
-# On AD values under R 4.6 and RTMB 3.0, approx(), var(), sd() and
-# as.integer() give a wrong value with a warning. sort(x, decreasing = TRUE)
-# gives increasing order with no warning. ifelse(), which.max(), which.min(),
-# pmax(), pmin(), round(), range(), median(), quantile() and rank() stop with
-# an error. A fit finds a warning or an error only when it runs the call
-# (fit_fims() stops on the warning unless it is suppressed), so a call in code
-# no test runs goes unnoticed. In model code these functions are safe on data
+# On AD values under R 4.6 and RTMB 3.0, approx() stops or gives a wrong
+# value with a warning, and var(), sd() and as.integer() give a wrong value
+# with a warning. sort(x, decreasing = TRUE) gives increasing order with no
+# warning. ifelse(), which.max(), which.min(), pmax(), pmin(), round(),
+# range(), median(), quantile() and rank() stop with an error. A fit finds a
+# warning or an error only when it runs the call (fit_fims() stops on the
+# warning unless it is suppressed), so a call in code no test runs goes
+# unnoticed. In model code these functions are safe on data
 # only. This test lists each use of them in every file that runs while RTMB
 # records the model, so a new use fails the test. max(), min(), abs(), floor()
 # and order() give the right value and derivative when RTMB replays the tape
