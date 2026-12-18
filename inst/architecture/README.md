@@ -21,7 +21,7 @@ A PR that changes what these files describe updates them in the same PR. Places 
 
 ## Architecture
 
-The figure draws the schedule core: the user's code, the build, 1 evaluation on the tape and the report. It does not draw the catch-at-age core.
+The figure draws the schedule core: the user's code, the build, 1 evaluation on the tape with the fitting loop around it, and the report. Each layer in the table below has 1 box, with its name and main files. Bands 2 and 4 each hold 1 layer, so the band is its box. The figure does not draw the catch-at-age core, the default.
 
 Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what stops a change that breaks the "Must not" column. "Review" means nothing checks it automatically.
 
@@ -29,7 +29,7 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 |---|---|---|---|---|
 | Data | `R/fimsframe.R` (`FIMSFrame()`) | Reading and checking data rows, and the model ages from the `age_comp` and population `weight_at_age` rows. | Read parameters or run model code. | `FIMSFrame()` takes data only. |
 | Parameter table | `R/setup_default_parameters.R`, `R/processes.R` (`add_process()`, `add_priors()`), `R/partition.R` (`add_partition()`, `add_recruitment_split()`), `R/transitions.R` (`add_transition()`) | Every value, its estimation type (constant, fixed effect, random effect or derived) and its axis columns. | Compute what the model computes. | Review |
-| Build | `R/initialize_fims.R`, `R/schedule.R` (`get_schedule()`), `R/densities.R`, `parameter_sets()` in `R/module_sets.R`, `check_unique_rows()` in `R/parameters.R` | Input checks, matching rows to categories, the schedule of events, and finding each density's inputs by name and the positions it reads. Runs once, in plain R. | Run on the tape. | Review |
+| Build | `R/initialize_fims.R`, `transition_flows()` in `R/transitions.R`, `R/schedule.R` (`get_schedule()`), `R/densities.R`, `parameter_sets()` in `R/module_sets.R`, `initialize_parameters()` and `check_unique_rows()` in `R/parameters.R` | Input checks, matching rows to categories, the schedule of events, and finding each density's inputs by name and the positions it reads. Runs once, in plain R. | Run on the tape. | Review |
 | Parameter assembly | `R/parameters.R` (`group_parameters()`, `assemble_split_parameters()`, `derive_parameters()`), `R/module_sets.R` (`module_sets()`, `set_value()`) | Turning the vector of estimated values into each module's parameters, in each evaluation on the tape. | Check inputs, or use a function that is unsafe on AD values. | Unsafe functions: lint test (`tests/testthat/test-lint-model-code.R`). Input checks: review. |
 | Cores | `R/model.R` (`fims_model()`, `model_functions`), `R/catch_at_age.R` (`catch_at_age()`), `R/step_year.R` (`schedule_model()`) | Dynamics and expected values. RTMB tapes `fims_model()`, and `model_functions` picks the core. | Add likelihood terms, check inputs, or branch on a parameter value. | Branching: RTMB stops a comparison of AD values. Unsafe functions: lint test. The rest: review. |
 | Schedule core | `R/events.R` (`event_functions`), `R/step_year.R` (`step_year()`) | Events at fractions of the year, run in order. Between events, numbers decline by exp(-Z dt), where dt is the time between events, and fleets take Baranov catch. Each population's state is 1 \[category, age\] matrix. | Name an axis or level. | Lint test ("the model code names no axis or level") |
@@ -37,6 +37,15 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 | Data types | `R/observations.R` (`observation_types()`), 1 `R/data_type_<type>.R` file per type | How each type is read, its layout, whether it is a composition or gets residuals, and optionally its own expected values. | Score its own likelihood. | Review |
 | Densities | `R/distributions.R` (`fims_density()`, `density_functions`), `R/densities.R`, `model_likelihood()` in `R/model.R` | Turning observed and expected values into a log density, and simulation draws. | Know which model made the expected values. | Review |
 | Report and output | `R/report.R` (`report_model()`), `R/output.R`, `R/fimsfit.R` (`fit_fims()`) | Reported values and standard errors from the tape, the report rerun in plain R after the fit, the `get_estimates()` table, and the R session that made each fit (`get_session_info()`). | Differ from the tape. | `check_tape_matches_report()`: `fit_fims()` stops if they differ. |
+
+### Build checks
+
+The checks of the build, in the 4 kinds the figure names. Each stops the build with a message, except the 3 that warn.
+
+- **Structure:** estimation types the model knows (`check_estimation_types()`), the axis columns of the parameters and the data (`check_parameter_axes()`, `check_data_axes()`), a form on each row of a module type with a table of forms (`check_form_names()`), rows for each required module type of each fleet and the population (`check_module_rows()`), 1 row per value (`check_unique_rows()`), no rows that only the schedule core reads in a catch-at-age model (`check_catch_at_age_inputs()`), no density that reads a module's parameter as its mean or own parameter (`check_density_parameters()`), and no 2 data sets with the same expected values (`check_shared_expected_rows()`).
+- **Rows:** values by year and age that match the model years and ages (`check_parameter_years()`, `check_parameter_ages()`, `check_fleet_parameter_sizes()`, `check_parameters_not_by_year()`), F that follows the catch rows (`check_fishing_rows()`, `check_fishing_columns()`, `check_missing_catch()`), constant rows of a prior (`check_prior_rows()`), derived rows that stay derived (`check_derived_rows()`), a process or prior for each random effect (`check_random_effect_densities()`), and an event for every input and every data set (`check_schedule()`). A fleet whose F is finer than its catch warns (`check_f_finer_than_catch()`), as does an estimated `log_Fmort` in a year with a catch of 0 (`check_initialize_inputs()`).
+- **Values:** parameter values that are numbers (`check_initialize_inputs()`), recruitment shares that are constant, from 0 to 1 and sum to 1 (`check_recruitment_shares()`), constant schedule inputs with `NA` on every axis, a `spawning_fraction` from 0 up to 1 and a whole `recruitment_lag` (`read_schedule_inputs()`), 1 fraction per survey data set from 0 up to 1 (`new_component()` in `R/observations.R`), a constant `steep_max` above 0.2 (`check_steep_max()`), and a recruitment process that agrees with its parameters (`check_recruitment_process()`).
+- **Module rules:** no Fleet `log_q` rows (`check_fleet_log_q_rows()`), no Population `log_M` or `log_init_naa` rows (`check_population_module_rows()`), the rows Equilibrium initial numbers read (`check_initial_numbers_rows()`), 1 Maturity form (`check_maturity_rows()`), Retention rows with 1 form per fleet and a constant `discard_mortality` from 0 to 1 (`check_retention_rows()`, which warns when no data inform retention), and for a q form that reads the index, no rows or survey data by axis level (`check_catchability_rows()`, `check_index_catchability_components()`).
 
 ## Design rules
 
@@ -98,7 +107,7 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **Design rule 3, module types:** a new module type touches both cores, the report, the checks in `initialize_fims()` and the setup defaults. Retention (#2076) changed 9 R files.
 - **Design rule 3, forms:**
   - Growth forms are a separate list with default arguments (`growth_modules` in `R/growth.R`).
-  - Transition forms are picked by an `if` on the form name, on the tape (`R/transitions.R`), and Transition has no declaration.
+  - Transition forms are picked by name with `if`, on the tape (`transition_proportions()` in `R/transitions.R`), and Transition has no declaration.
   - Recruitment keeps 2 tables outside `fims_form()`: `recruitment_process_functions` and `recruitment_process_means` (`R/recruitment.R`).
 - **Design rule 5:** the cores read module parameters by module name, such as `module_parameters[["Selectivity"]]` (`R/catch_at_age.R`). `initialize_fims()` calls checks for named modules.
 - **Design rule 8:**
