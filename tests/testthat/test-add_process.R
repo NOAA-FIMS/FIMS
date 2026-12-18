@@ -481,6 +481,65 @@ test_that("a hand-written process log_sd for each year is matched by year", {
   )
 })
 
+test_that("a process log_sd for each year skips the sd of a constant year", {
+  # As above, with year 2 of log_Fmort held constant. The process leaves that
+  # year out, so its log_sd rows are read at the 5 estimated years and each
+  # value keeps the sd of its own year. Reading the sds in another order, or
+  # the first 5, would give a different sum.
+  log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
+  sd_by_year <- c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
+  process_parameters <- small_parameters |>
+    dplyr::mutate(
+      value = dplyr::if_else(
+        label == "log_Fmort", log_Fmort_values[timing], value
+      ),
+      estimation_type = dplyr::if_else(
+        label == "log_Fmort" & timing == 2, "constant", estimation_type
+      )
+    ) |>
+    add_process(
+      log_Fmort ~ 1 + (1 | year),
+      module_name = "Fleet",
+      fleet = "fleet1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.3, estimation_type = "constant")
+    ) |>
+    # A constant mean, as constant values cannot inform an estimated one.
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "expected_mean", "constant", estimation_type
+    ))
+  log_sd_rows <- process_parameters |>
+    dplyr::filter(label == "log_sd") |>
+    dplyr::slice(rep(1, 6)) |>
+    dplyr::mutate(timing = 6:1, value = log(rev(sd_by_year)))
+  initialized <- FIMS:::initialize_parameters(
+    process_parameters |>
+      dplyr::filter(label != "log_sd") |>
+      dplyr::bind_rows(log_sd_rows)
+  )
+  process <- FIMS:::resolve_densities(
+    FIMS:::process_densities(initialized[["parameter_table"]]),
+    FIMS:::density_name_table(
+      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      fleets = character(0), data_sets = character(0)
+    )
+  )[[1]]
+  inputs <- FIMS:::density_inputs(
+    process, initialized[["parameters"]],
+    model = NULL, model_data = NULL
+  )
+  estimated <- -2
+  #' @description Test that a process with 1 log_sd per year and a constant year scores each estimated value with the sd of its own year.
+  expect_equal(
+    object = sum(FIMS:::evaluate_density(process, inputs)),
+    expected = sum(stats::dnorm(
+      log_Fmort_values[estimated], mean(log_Fmort_values[estimated]),
+      sd_by_year[estimated],
+      log = TRUE
+    ))
+  )
+})
+
 ## Error handling ----
 test_that("`add_process()` returns correct error messages", {
   #' @description Test that `add_process()` errors for a random walk around time blocks.

@@ -456,10 +456,9 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 #' FIMSFrame() lets such rows through, since with a partition they can be rows
 #' by level. A size check can miss them. In a year with a total and 1 catch
 #' row by a column, setup_default_parameters() writes only the log_Fmort row
-#' by the column. An index of spawning biomass, which has 1 more value than
-#' the model years, would be read against the wrong years. With axes, a year
-#' can have a total and rows by level. Every other data type with 1 value per
-#' year (`layout` "year" in its entry) is checked the same way.
+#' by the column. With axes, a year can have a total and rows by level. Every
+#' other data type with 1 value per year (`layout` "year" in its entry) is
+#' checked the same way.
 #'
 #' @param data A FIMSFrame.
 #' @noRd
