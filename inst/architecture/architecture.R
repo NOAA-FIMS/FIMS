@@ -3,7 +3,8 @@
 # Each layer of the table in README.md has 1 box, titled with its name, with
 # its main files in grey. Bands 2 and 4 each hold 1 layer, so the band is its
 # box. Page 2 shows what adding a form, a density, a data type or a module
-# type touches, by layer.
+# type touches, by layer. Page 3 follows 1 parameter row from the parameter
+# table to get_estimates().
 #
 # Rebuild the PDF from the package root with
 #   Rscript inst/architecture/architecture.R
@@ -106,9 +107,11 @@ native <- function(value) unit(value, "native")
 inner_width <- function(x0, x1) (x1 - x0) / 100 * fig_w - 0.12
 
 # Lines are wrapped by their printed width, so no line runs past its box.
-text_width <- function(text, fontsize) {
+text_width <- function(text, fontsize, fontfamily = "") {
   convertWidth(
-    grobWidth(textGrob(text, gp = gpar(fontsize = fontsize))),
+    grobWidth(textGrob(text,
+      gp = gpar(fontsize = fontsize, fontfamily = fontfamily)
+    )),
     "in",
     valueOnly = TRUE
   )
@@ -911,10 +914,199 @@ draw_adding <- function() {
   popViewport()
 }
 
+# Page 3: the life of 1 parameter row, the female slope of fleet1's
+# selectivity. The model is the 2-sex model of vignette("fims-partition"),
+# two_sex and data_two_sex, on the schedule core, with 1 row added:
+#   options(fims.core = "schedule")
+#   female_slope <- two_sex |>
+#     dplyr::filter(
+#       module_name == "Selectivity", fleet == "fleet1", label == "slope"
+#     ) |>
+#     dplyr::mutate(sex = "female", value = 1.5)
+#   input <- dplyr::bind_rows(two_sex, female_slope) |>
+#     initialize_fims(data_two_sex)
+#   fit <- fit_fims(input)
+# Each table is copied from input[["parameter_table"]],
+# input[["model_data"]][["schedule"]][["sets"]] or get_estimates(fit).
+row_steps <- list(
+  list(
+    band = "user", layer = "Parameter table",
+    file = "setup_default_parameters(), add_partition()",
+    table = c(
+      "module_name fleet  label sex    value estimation_type",
+      "Selectivity fleet1 slope NA     1.0   fixed_effects",
+      "Selectivity fleet1 slope female 1.5   fixed_effects"
+    ),
+    text = paste(
+      "add_partition() adds a sex column, NA on every row, and NA covers",
+      "every level. The user adds the female row, and males still read the",
+      "default row. A value is given on the scale its label names: slope as",
+      "it is, log_q as log(q)."
+    )
+  ),
+  list(
+    band = "build", layer = "Build",
+    file = "initialize_parameters() in R/parameters.R",
+    table = c(
+      "name                     axis_key   parameter_id rtmb_level",
+      "Selectivity.fleet1.slope sex=NA     2            1",
+      "Selectivity.fleet1.slope sex=female 3            2",
+      "",
+      "RTMB parameter Selectivity.fleet1.slope = c(1.0, 1.5)"
+    ),
+    text = paste(
+      "Rows are named module.fleet.label and sorted by their levels. Each",
+      "value gets an id. Estimated values get a map level, and the map fixes",
+      "constant values."
+    )
+  ),
+  list(
+    band = "build", layer = "Build",
+    file = "parameter_sets() in R/module_sets.R",
+    table = c(
+      "category set reads",
+      "female   1   position 2, the sex = female row",
+      "male     2   position 1, the sex = NA row"
+    ),
+    text = paste(
+      "Kept in the schedule of the model data. A category reads the rows",
+      "whose levels cover it, and where 2 rows cover it, the more specific",
+      "one. If neither is more specific, the build stops."
+    )
+  ),
+  list(
+    band = "run", layer = "Parameter assembly",
+    file = "model_predictions() in R/model.R",
+    table = c(
+      "assemble_split_parameters() |> derive_parameters()",
+      "group_parameters():",
+      "module_parameters[[\"Selectivity\"]][[\"fleet1\"]][[\"slope\"]]",
+      "  c(1.0, 1.5) at the start, AD values on the tape"
+    ),
+    text = paste(
+      "Each evaluation starts from the optimizer's values. Split parameters",
+      "are put back together, derived values computed, and the flat names",
+      "grouped by module, owner and label. Model code finds a value by its",
+      "name, not by an id. A prior on the row would read the value at the",
+      "positions resolve_densities() set at the build."
+    )
+  ),
+  list(
+    band = "run", layer = "Module types and forms",
+    file = "fleet_biology() in R/step_year.R",
+    table = c(
+      "module_sets(): 2 sets of inflection_point and slope",
+      "set 1, female: logistic_selectivity(age, 2, 1.5)",
+      "set 2, male:   logistic_selectivity(age, 2, 1.0)"
+    ),
+    text = paste(
+      "evaluate_by_year() calls the Logistic form once per set, and each",
+      "category reads its set's selectivity at age. Shown at the starting",
+      "values."
+    )
+  ),
+  list(
+    band = "report", layer = "Report and output",
+    file = "get_estimates() in R/fimsfit.R",
+    table = c(
+      "label sex    parameter_id input estimated uncertainty",
+      "slope NA     2            1.0   0.992     0.411",
+      "slope female 3            1.5   0.993     0.411"
+    ),
+    text = paste(
+      "estimated is element rtmb_level of the RTMB parameter at the fit, and",
+      "uncertainty its standard error from sdreport(). The data are pooled",
+      "over sex, so the 2 slopes are about equal. Only males read the NA",
+      "row. Growth values are shown on the natural scale, and other log_ and",
+      "logit_ labels, such as log_q, on their own scale."
+    )
+  )
+)
+
+draw_parameter_row <- function() {
+  grid.newpage()
+  pushViewport(viewport(xscale = c(0, 100), yscale = c(0, 100)))
+  fontsize <- 7.6
+  table_size <- 7.2
+  grid.text("Life of 1 parameter row",
+    x = native(1.5), y = native(98.2), just = c("left", "center"),
+    gp = gpar(fontsize = 12, fontface = "bold", col = "#222222")
+  )
+  intro <- wrap(
+    hyphen(paste(
+      "The female slope of fleet1's selectivity, in the 2-sex model of",
+      "vignette(\"fims-partition\") on the schedule core, from the parameter",
+      "table to get_estimates(). Tables 1, 2 and 6 are copied from the",
+      "model's output, and tables 3 to 5 show what the code computes."
+    )),
+    0.97 * fig_w, 7.5
+  )
+  grid.text(paste(intro, collapse = "\n"),
+    x = native(1.5), y = native(96.9), just = c("left", "top"),
+    gp = gpar(fontsize = 7.5, col = text_col, lineheight = 1.05)
+  )
+
+  label_x <- c(1.5, 19)
+  detail_x <- c(20.5, 98.5)
+  detail_width <- inner_width(detail_x[1], detail_x[2])
+  top <- 92.2
+  for (i in seq_along(row_steps)) {
+    step <- row_steps[[i]]
+    col <- bands[[step[["band"]]]]
+    table_lines <- step[["table"]]
+    if (any(text_width(table_lines, table_size, "mono") > detail_width)) {
+      warning("A table of page 3 is wider than its box.", call. = FALSE)
+    }
+    text_lines <- wrap(hyphen(step[["text"]]), detail_width, fontsize)
+    table_height <- text_height(table_lines, table_size, 1.1)
+    detail_height <- (0.16 + table_height + text_height(text_lines, fontsize)) *
+      100 / fig_h
+    title <- paste0(i, "  ", step[["layer"]])
+    label_width <- inner_width(label_x[1], label_x[2])
+    label_height <- (0.13 + length(wrap(title, label_width, 8)) * 0.125 +
+      length(wrap(step[["file"]], label_width, 6.5)) * 0.1) * 100 / fig_h
+    height <- max(label_height, detail_height)
+
+    box(label_x[1], label_x[2], top - height, top, title,
+      col = col, file = step[["file"]], fill = col[["fill"]]
+    )
+    grid.roundrect(
+      x = native(mean(detail_x)), y = native(top - height / 2),
+      width = native(diff(detail_x)), height = native(height),
+      r = unit(0.05, "in"), gp = gpar(fill = "white", col = col[["line"]])
+    )
+    grid.text(paste(table_lines, collapse = "\n"),
+      x = native(detail_x[1]) + unit(0.06, "in"),
+      y = native(top) - unit(0.07, "in"), just = c("left", "top"),
+      gp = gpar(
+        fontsize = table_size, fontfamily = "mono", col = "#222222",
+        lineheight = 1.1
+      )
+    )
+    grid.text(paste(text_lines, collapse = "\n"),
+      x = native(detail_x[1]) + unit(0.06, "in"),
+      y = native(top) - unit(0.12 + table_height, "in"),
+      just = c("left", "top"),
+      gp = gpar(fontsize = fontsize, col = text_col, lineheight = 1.05)
+    )
+    if (i < length(row_steps)) {
+      arrow_path(c(10, 10), c(top - height - 0.1, top - height - 2.3))
+    }
+    top <- top - height - 2.4
+  }
+  if (top < 3) {
+    warning("The steps of page 3 do not fit.", call. = FALSE)
+  }
+
+  draw_stamp()
+  popViewport()
+}
+
 grDevices::pdf(file.path(out_dir, "fims-architecture.pdf"),
   width = fig_w, height = fig_h, bg = "white",
   title = "FIMS architecture"
 )
 draw()
 draw_adding()
+draw_parameter_row()
 invisible(grDevices::dev.off())
