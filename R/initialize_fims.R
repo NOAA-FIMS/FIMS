@@ -1000,6 +1000,7 @@ check_initialize_inputs <- function(parameters, data) {
   check_module_rows(parameters)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
+  check_growth_process_labels(growth)
   if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {
     validate_von_bertalanffy_schnute_growth_inputs(growth)
   }

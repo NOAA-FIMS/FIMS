@@ -16,7 +16,9 @@
 #'
 #' Rules:
 #' 1. The left side of the formula is the target `label`, keyed by
-#'    `module_name` and `fleet`.
+#'    `module_name` and `fleet`. A growth parameter is named by the scale the
+#'    model estimates it on, as in [add_priors()], such as
+#'    `log_growth_coefficient`.
 #' 2. 1 call per target. A second call is an error.
 #' 3. Formula variables are the target's index columns: `year` (from
 #'    `timing`) and `age`. A random term groups by `year`, `age` or
@@ -89,6 +91,21 @@
 #' - `logit_sel_at_age ~ rw(1 | age)`: a random walk from each age to the next,
 #'   for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)` give iid
 #'   and AR1 processes by age.
+#' - `log_growth_coefficient ~ (1 | year)` with `module_name = "Growth"` and
+#'   `estimation_type = "fixed_effects"`: log k of von Bertalanffy growth by
+#'   year around 1 mean, with length carried along cohorts (see
+#'   [setup_default_Growth()]). The mean and sd are on the log scale. As
+#'   random effects, k by year can take a lot of memory to build, because k
+#'   in 1 year changes the length keys of every later year.
+#'
+#' A growth parameter's label follows the scale the model estimates it on.
+#' An estimated L2 is `log_difference_mean_length_old`, so its process is on
+#' log(L2 - L1). L1 is `logit_mean_length_young` below a constant L2 and
+#' `log_mean_length_young` otherwise, so set the estimation of
+#' `mean_length_young` and `mean_length_old` before `add_process()`. A
+#' process or blocks by year on L1 with an estimated L2 need L2 by year too:
+#' give `mean_length_old` 1 row per model year, sharing 1 estimate through
+#' `map_group`, before `add_process()`.
 #'
 #' With a partition, the axes are variables too:
 #' - `log_M ~ sex`: 1 M per sex.
@@ -227,11 +244,22 @@ add_process <- function(parameters,
   sd[["estimation_type"]] <- hyperparameter_estimation_type(sd)
   rho[["estimation_type"]] <- hyperparameter_estimation_type(rho)
   parameters <- add_process_columns(parameters)
+  # A growth parameter is named by the scale the model estimates it on, and
+  # its tibble label finds its rows (growth_process_label()).
+  working_label <- NULL
+  if (identical(module_name, "Growth") && length(formula) == 3) {
+    working_label <- as.character(formula[[2]])
+    formula[[2]] <- as.name(growth_process_label(parameters, working_label))
+  }
   process <- check_process(
     parameters, formula, module_name, fleet, estimation_type, sd, rho,
     transition_name, data
   )
-  write_process(parameters, process, estimation_type, sd, rho)
+  parameters <- write_process(parameters, process, estimation_type, sd, rho)
+  if (!is.null(working_label)) {
+    parameters <- growth_process_rows(parameters, process, working_label)
+  }
+  parameters
 }
 
 #' Check a process request and find the rows it writes
@@ -718,7 +746,8 @@ write_deviation_process <- function(parameters, process, estimation_type,
 #'   is `log_difference_mean_length_old`, the log of `mean_length_old -
 #'   mean_length_young`.
 #' - A process's own parameter by its flat name, such as `log_q_log_sd` for
-#'   the sd of a process on `log_q`, and the recruitment `log_sd` as `log_sd`.
+#'   the sd of a process on `log_q`, or `log_growth_coefficient_log_sd` on
+#'   growth, and the recruitment `log_sd` as `log_sd`.
 #' - An estimated likelihood parameter by its Data label, such as
 #'   `index_log_sd`.
 #'
@@ -884,7 +913,10 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     !is.na(parameters[["target_label"]])
   is_target <- in_module & flat_label(parameters) == target & !is_prior_row
   if (module_name == "Growth") {
-    is_target <- growth_prior_target(parameters, target, in_module)
+    # A growth process's own rows keep their flat names, such as
+    # log_growth_coefficient_log_sd (growth_process_rows()).
+    is_target <- (is_target & !is.na(parameters[["target_label"]])) |
+      growth_prior_target(parameters, target, in_module)
   }
   check_target_rows(parameters, is_target, target, module_name, fleet)
   # A transition is found by its name, which add_priors() does not take.

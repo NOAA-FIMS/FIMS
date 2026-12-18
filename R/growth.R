@@ -611,6 +611,167 @@ von_bertalanffy_schnute_working_scale <- function(rows) {
   working_scale
 }
 
+#' The tibble label of the growth parameter a process names
+#'
+#' A process on a growth parameter acts on the scale the model estimates it
+#' on, so add_process() names it by its working label, as add_priors() names
+#' a prior (growth_prior_target()), such as log_growth_coefficient. The
+#' scale is the one the parameter has once the process estimates it, so a
+#' process on L2 names log_difference_mean_length_old. The tibble label, or
+#' another scale's prefix, is an error, so the scale is never guessed.
+#'
+#' @param parameters The parameter tibble.
+#' @param target The left side of the add_process() formula.
+#' @return The tibble label, such as "growth_coefficient".
+#' @noRd
+growth_process_label <- function(parameters, target) {
+  growth <- dplyr::filter(
+    parameters,
+    .data[["module_name"]] %in% "Growth", is.na(.data[["target_label"]])
+  )
+  growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+  # With no Growth rows, check_process() says so.
+  if (length(growth_type) != 1) {
+    return(target)
+  }
+  labels <- unique(growth[["label"]])
+  # The working label of each tibble label once it is estimated.
+  working_labels <- vapply(labels, function(label) {
+    is_label <- growth[["label"]] == label
+    estimated <- growth
+    estimated[["estimation_type"]][is_label] <- "fixed_effects"
+    scale <- growth_modules[[growth_type]][["working_scale"]](estimated)
+    scale <- scale[is_label][1]
+    if (is.na(scale)) label else paste(scale, label, sep = "_")
+  }, character(1))
+  if (has_prior(parameters, target, "Growth", NA_character_)) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} has a prior, so it cannot also take a process.",
+      "i" = "Add the process first, then put priors on its parameters, such
+      as {.code {target}_log_sd ~ normal(...)}."
+    ))
+  }
+  if (target %in% working_labels) {
+    label <- labels[working_labels == target]
+    # An estimated L2 is L1 + exp(x), so with L1 by year its 1 row would
+    # change every year, which initialize_fims() refuses
+    # (validate_von_bertalanffy_schnute_growth_inputs()).
+    old_rows <- growth[growth[["label"]] == "mean_length_old", ]
+    if (label == "mean_length_young" && nrow(old_rows) == 1 &&
+      !standard_estimation_type(old_rows[["estimation_type"]]) %in%
+        c("constant", NA)) {
+      cli::cli_abort(c(
+        "x" = "A process or blocks by year on {.val {target}} need
+        {.val mean_length_old} by year, because the estimated mean_length_old
+        is mean_length_young + exp(log_difference_mean_length_old).",
+        "i" = "Before {.fn add_process}, give mean_length_old 1 row per model
+        year, sharing 1 estimate through {.var map_group}."
+      ))
+    }
+    return(label)
+  }
+  # The tibble label, or the label with the prefix of another scale.
+  is_named <- target == labels | endsWith(target, paste0("_", labels))
+  if (any(is_named)) {
+    working_label <- working_labels[is_named][1]
+    cli::cli_abort(c(
+      "x" = "A process on {.val {labels[is_named][1]}} acts on the scale the
+      model estimates it on, so it is named {.val {working_label}}, not
+      {.val {target}}.",
+      "i" = "Write the formula as {.code {working_label} ~ ...}. Its mean and
+      sd are on that scale."
+    ))
+  }
+  can_vary <- can_vary_by_year(labels, "Growth")
+  cli::cli_abort(c(
+    "x" = "There are no {.val {target}} rows for {.val Growth}.",
+    "i" = "A process names a growth parameter by the scale the model
+    estimates it on: {.or {.val {unname(working_labels[can_vary])}}}."
+  ))
+}
+
+#' Name a growth process's own rows by the target's working label
+#'
+#' add_process() writes a process on the tibble label, whose values are on
+#' the natural scale. The model estimates the target on its working scale
+#' (growth_to_working_scale()), so the process's own rows name it by its
+#' working label, which process_densities() and add_priors() read. Each
+#' expected_mean starts from the mean, on that scale, of the estimated
+#' values of its block, as add_process() starts it for other parameters.
+#'
+#' @param parameters The parameter tibble with the process written.
+#' @param process The output of check_process().
+#' @param working_label The target's working label, such as
+#'   "log_growth_coefficient".
+#' @return The parameter tibble.
+#' @noRd
+growth_process_rows <- function(parameters, process, working_label) {
+  is_own_row <- parameters[["module_name"]] %in% "Growth" &
+    parameters[["target_label"]] %in% process[["target"]]
+  parameters[["target_label"]][is_own_row] <- working_label
+  is_mean <- is_own_row & parameters[["label"]] == "expected_mean"
+  if (!any(is_mean)) {
+    return(parameters)
+  }
+  # The target's rows in the order add_process() wrote them, and so in the
+  # order of its blocks and of the expected_mean rows.
+  target_rows <- growth_to_working_scale(parameters) |>
+    dplyr::filter(
+      .data[["module_name"]] %in% "Growth",
+      .data[["original_label"]] == process[["target"]],
+      is.na(.data[["target_label"]])
+    )
+  estimated_value <- dplyr::if_else(
+    target_rows[["estimation_type"]] == "constant", NA_real_,
+    target_rows[["value"]]
+  )
+  parameters[["value"]][is_mean] <- stats::ave(
+    estimated_value, process[["group"]],
+    FUN = function(block_values) mean(block_values, na.rm = TRUE)
+  )
+  parameters
+}
+
+#' Stop when a growth process names a scale its target no longer has
+#'
+#' A process's own rows name the target by the working label it had when
+#' add_process() wrote them. The scale of L1 follows the estimation of L2
+#' (logit below a constant L2, log otherwise), so a change to L2 after
+#' add_process() would leave the process on a label the model does not have.
+#'
+#' @param growth The Growth rows of the parameter tibble.
+#' @noRd
+check_growth_process_labels <- function(growth) {
+  growth <- add_process_columns(growth)
+  process_labels <- unique(growth[["target_label"]][
+    growth[["distribution_type"]] %in% "process" &
+      !is.na(growth[["target_label"]])
+  ])
+  target_rows <- dplyr::filter(growth, is.na(.data[["target_label"]]))
+  growth_type <- unique(stats::na.omit(target_rows[["module_type"]]))
+  if (length(process_labels) == 0 || length(growth_type) != 1) {
+    return(invisible(TRUE))
+  }
+  scale <- growth_modules[[growth_type]][["working_scale"]](target_rows)
+  working_labels <- dplyr::if_else(
+    is.na(scale), target_rows[["label"]],
+    paste(scale, target_rows[["label"]], sep = "_")
+  )
+  stale <- setdiff(process_labels, working_labels)
+  if (length(stale) > 0) {
+    is_target <- endsWith(stale[1], paste0("_", target_rows[["label"]]))
+    cli::cli_abort(c(
+      "x" = "The process on {.val {target_rows[['label']][is_target][1]}}
+      names it {.val {stale[1]}}, but the model now estimates it as
+      {.val {working_labels[is_target][1]}}.",
+      "i" = "The scale of mean_length_young follows the estimation of
+      mean_length_old. Set the estimation of both before
+      {.fn add_process}, then add the process again."
+    ))
+  }
+  invisible(TRUE)
+}
+
 #' Stop when a growth module returns an output of the wrong size
 #'
 #' The model calls growth directly, not through call_module(), because growth

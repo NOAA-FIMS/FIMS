@@ -49,7 +49,9 @@ process's hyperparameter rows added.
 Rules:
 \enumerate{
 \item The left side of the formula is the target \code{label}, keyed by
-\code{module_name} and \code{fleet}.
+\code{module_name} and \code{fleet}. A growth parameter is named by the scale the
+model estimates it on, as in \code{\link[=add_priors]{add_priors()}}, such as
+\code{log_growth_coefficient}.
 \item 1 call per target. A second call is an error.
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}. A random term groups by \code{year}, \code{age} or
@@ -124,7 +126,22 @@ mean starts from the mean over years.
 \item \code{logit_sel_at_age ~ rw(1 | age)}: a random walk from each age to the next,
 for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)} give iid
 and AR1 processes by age.
+\item \code{log_growth_coefficient ~ (1 | year)} with \code{module_name = "Growth"} and
+\code{estimation_type = "fixed_effects"}: log k of von Bertalanffy growth by
+year around 1 mean, with length carried along cohorts (see
+\code{\link[=setup_default_Growth]{setup_default_Growth()}}). The mean and sd are on the log scale. As
+random effects, k by year can take a lot of memory to build, because k
+in 1 year changes the length keys of every later year.
 }
+
+A growth parameter's label follows the scale the model estimates it on.
+An estimated L2 is \code{log_difference_mean_length_old}, so its process is on
+log(L2 - L1). L1 is \code{logit_mean_length_young} below a constant L2 and
+\code{log_mean_length_young} otherwise, so set the estimation of
+\code{mean_length_young} and \code{mean_length_old} before \code{add_process()}. A
+process or blocks by year on L1 with an estimated L2 need L2 by year too:
+give \code{mean_length_old} 1 row per model year, sharing 1 estimate through
+\code{map_group}, before \code{add_process()}.
 
 With a partition, the axes are variables too:
 \itemize{
