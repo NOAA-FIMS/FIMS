@@ -496,7 +496,7 @@ test_that("`get_estimates()` works with time-varying log_q", {
   get_survey_index <- function(fit) {
     get_report(fit)[["index_expected"]][[2]]
   }
-  constant_fit <- set_survey_log_q(-10) |>
+  constant_fit <- set_survey_log_q(rep(-10, length(years))) |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
   constant_index <- get_survey_index(constant_fit)

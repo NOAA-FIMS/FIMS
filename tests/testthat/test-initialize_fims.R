@@ -1247,6 +1247,94 @@ test_that("`initialize_fims()` steps a process by year when every row has the sa
   )
 })
 
+test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model and for a density's own parameter", {
+  # A model of year 1 only, with weight at age for year 2, the year after.
+  # Its default log_Fmort has 1 row per fleet, for year 1.
+  one_year_frame <- data_big |>
+    dplyr::filter(
+      is.na(timing) | timing == 1 | (type == "weight_at_age" & timing == 2)
+    ) |>
+    FIMSFrame()
+  one_year_parameters <- setup_default_parameters(one_year_frame)
+  dated_slope <- dplyr::mutate(
+    one_year_parameters,
+    timing = dplyr::if_else(
+      module_name == "Selectivity" & fleet %in% "fleet1" & label == "slope",
+      1L, timing
+    )
+  )
+  #' @description Test that `initialize_fims()` reads 1 row with the timing of the only year of a 1-year model as the value of that year.
+  expect_equal(
+    object = rtmb_objective(dated_slope, one_year_frame)[["obj"]][["fn"]](),
+    expected = rtmb_objective(
+      one_year_parameters, one_year_frame
+    )[["obj"]][["fn"]]()
+  )
+  # The recruitment log_sd is the process's own sd, read as 1 value.
+  dated_log_sd <- dplyr::mutate(
+    default_parameters,
+    timing = dplyr::if_else(
+      module_name == "Recruitment" & label == "log_sd", 5L, timing
+    )
+  )
+  #' @description Test that `initialize_fims()` reads 1 recruitment log_sd row with a timing as the 1 sd of the process.
+  expect_equal(
+    object = rtmb_objective(dated_log_sd, data)[["obj"]][["fn"]](),
+    expected = rtmb_objective(default_parameters, data)[["obj"]][["fn"]]()
+  )
+  # An estimated sd of the survey index is the data density's own sd.
+  index_sd <- tibble::tibble(
+    module_name = "Data", fleet = "survey1", label = "index_log_sd",
+    value = log(0.2), estimation_type = "fixed_effects"
+  )
+  #' @description Test that `initialize_fims()` reads 1 estimated data sd row with a timing as the 1 sd of the data set.
+  expect_equal(
+    object = rtmb_objective(
+      dplyr::bind_rows(
+        default_parameters, dplyr::mutate(index_sd, timing = 5L)
+      ),
+      data
+    )[["obj"]][["fn"]](),
+    expected = rtmb_objective(
+      dplyr::bind_rows(default_parameters, index_sd), data
+    )[["obj"]][["fn"]]()
+  )
+  # The rows of a prior or a process name their target in target_label. Each
+  # of its parameters with 1 row, such as the sd, gets a timing of 5.
+  with_dated_own_rows <- function(parameters) {
+    dplyr::mutate(
+      parameters,
+      timing = dplyr::if_else(
+        !is.na(target_label) & is.na(timing), 5L, timing
+      )
+    )
+  }
+  q_prior <- add_priors(
+    default_parameters, log_q ~ normal(mean = 0, sd = 1),
+    module_name = "Catchability", fleet = "survey1"
+  )
+  #' @description Test that `initialize_fims()` reads each row of a prior with a timing as 1 value of the prior.
+  expect_equal(
+    object = rtmb_objective(
+      with_dated_own_rows(q_prior), data
+    )[["obj"]][["fn"]](),
+    expected = rtmb_objective(q_prior, data)[["obj"]][["fn"]]()
+  )
+  q_process <- add_process(
+    default_parameters, log_q ~ (1 | year),
+    module_name = "Catchability", fleet = "survey1",
+    estimation_type = "fixed_effects",
+    sd = list(value = 0.3, estimation_type = "constant")
+  )
+  #' @description Test that `initialize_fims()` reads each own row of a process with a timing as 1 value of the process.
+  expect_equal(
+    object = rtmb_objective(
+      with_dated_own_rows(q_process), data
+    )[["obj"]][["fn"]](),
+    expected = rtmb_objective(q_process, data)[["obj"]][["fn"]]()
+  )
+})
+
 ## Error handling ----
 test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` handles missing parameters input correctly.
@@ -1383,6 +1471,33 @@ test_that("`initialize_fims()` returns correct error messages", {
   expect_error(
     initialize_fims(parameters = missing_year, data = data),
     "needs rows for each year from model\\s+year"
+  )
+
+  # 1 row with a timing is neither 1 value for every year nor 1 per year.
+  with_timing_5 <- function(module, fleet_name, label_name) {
+    dplyr::mutate(
+      default_parameters,
+      timing = dplyr::if_else(
+        module_name == module & fleet %in% fleet_name & label == label_name,
+        5L, timing
+      )
+    )
+  }
+  #' @description Test that `initialize_fims()` errors for a selectivity parameter with 1 row and a timing, naming the parameter and the timing.
+  expect_error(
+    initialize_fims(
+      parameters = with_timing_5("Selectivity", "fleet1", "inflection_point"),
+      data = data
+    ),
+    "Selectivity.fleet1.inflection_point\"\\s+has\\s+1\\s+row.*timing.*of\\s+5"
+  )
+  #' @description Test that `initialize_fims()` errors for log_q with 1 row and a timing, rather than using it in every year.
+  expect_error(
+    initialize_fims(
+      parameters = with_timing_5("Catchability", "survey1", "log_q"),
+      data = data
+    ),
+    "Catchability.survey1.log_q\"\\s+has\\s+1\\s+row.*timing.*NA"
   )
 
   # 1 row per model year for a parameter the model reads by age only

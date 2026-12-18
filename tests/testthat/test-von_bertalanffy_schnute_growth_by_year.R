@@ -377,14 +377,14 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` returns correct error mess
       initialize_fims(data = data_von_bertalanffy),
     regexp = "varies by year, and the estimated"
   )
-  #' @description Test that `initialize_fims()` stops when a growth parameter has 1 row with a timing, which is neither 1 value for every year nor 1 row per year.
+  #' @description Test that `initialize_fims()` stops when a growth parameter has 1 row with a timing, as for a parameter of any module.
   expect_error(
     object = von_bertalanffy_parameters |>
       dplyr::mutate(timing = dplyr::if_else(
         module_name == "Growth" & label == "growth_coefficient", 5, timing
       )) |>
       initialize_fims(data = data_von_bertalanffy),
-    regexp = "growth_coefficient.*has 1 row, with a.*timing.*of 5"
+    regexp = "Growth.growth_coefficient\"\\s+has\\s+1\\s+row.*timing.*of\\s+5"
   )
   #' @description Test that `initialize_fims()` stops when a reference age has rows by year, which the model reads once.
   expect_error(

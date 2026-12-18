@@ -716,7 +716,11 @@ check_parameters_not_by_year <- function(parameters) {
 #'
 #' The model reads a parameter's values by year in order, so a missing year
 #' would move every later value to the year before. A parameter with 1 row
-#' has the same value in every year.
+#' and a timing of NA has the same value in every year. 1 module row with a
+#' timing is an error unless the model has 1 year, because it is neither 1
+#' value for every year nor 1 value for each year. A density's own parameters
+#' (data sds, process and prior rows) are read as 1 value whatever their
+#' timing.
 #'
 #' Recruitment deviations (log_devs or log_r) start in the 2nd model year
 #' with Free initial numbers, whose values include the first year's recruits.
@@ -780,15 +784,37 @@ check_parameter_years <- function(parameters, years, ages,
       target %in% c("log_devs", "log_r", "expected_mean", "log_sd", "logit_rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
       target %in% c("log_devs", "log_r")
-    # 1 value, with or without a timing, is the same in every year. With
-    # axes, log_Fmort rows of 1 set of levels cover only the years with catch
-    # by those levels (check_fishing_rows()). So do the rows of a process on
+    # 1 value with a timing of NA is the same in every year. With axes,
+    # log_Fmort rows of 1 set of levels cover only the years with catch by
+    # those levels (check_fishing_rows()). So do the rows of a process on
     # them, which are matched to the log_Fmort rows when the process is read
     # (check_density_parameter_rows(), derived_parameter_specs()).
     is_fmort_by_level <- length(axes) > 0 && target == "log_Fmort"
-    if (is_fmort_by_level || (!is_deviation_value &&
-      (all(is.na(rows[["timing"]])) || nrow(rows) == 1))) {
+    # Module parameters need a timing of NA or 1 row per year, and a
+    # density's own parameters (data sds, process and prior rows) are read as
+    # 1 value (check_density_parameter_rows(), data_density_specs()).
+    is_density_parameter <- !is.na(rows[["target_label"]][1]) ||
+      (is_deviation && !is_deviation_value) ||
+      rows[["module_name"]][1] == "Data"
+    is_one_value <- all(is.na(rows[["timing"]])) ||
+      (nrow(rows) == 1 && is_density_parameter)
+    if (is_fmort_by_level || (!is_deviation_value && is_one_value)) {
       next
+    }
+    # 1 row with a timing is a matrix of 1 year (shape_parameter()), with no
+    # values for the other years. Reading it as 1 value for every year would
+    # ignore its timing. It is a full set only in a model of 1 year.
+    if (nrow(rows) == 1 && !is_deviation_value &&
+      !identical(as.numeric(rows[["timing"]]), as.numeric(years))) {
+      cli::cli_abort(c(
+        "x" = "{.val {name}} has 1 row, with a {.var timing} of
+        {.val {rows[['timing']]}}.",
+        "i" = "Give it a {.var timing} of {.code NA} for 1 value in every year,
+        or 1 row for each model year.",
+        "i" = "Find the row with {.code dplyr::filter(parameters,
+        module_name == \"{rows[['module_name']][1]}\",
+        label == \"{rows[['label']][1]}\")}."
+      ))
     }
     expected_years <- if (is_deviation) deviation_years else years
     given_years <- sort(unique(stats::na.omit(rows[["timing"]])))
@@ -1112,28 +1138,6 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       "i" = "Give {.val length_at_age_sd_young} and
       {.val length_at_age_sd_old} rows, each with an {.var age} of NA. Their
       ages are the reference ages.",
-      "i" = check_growth_rows
-    ))
-  }
-  # 1 row with a timing would be read as a matrix of 1 year
-  # (shape_parameter()), not as 1 value for every year. Reference ages are
-  # left to check_parameters_not_by_year(), which names them.
-  target_rows <- dplyr::filter(
-    add_process_columns(growth), is.na(.data[["target_label"]])
-  )
-  rows_per_label <- table(target_rows[["label"]])
-  one_dated_row <- dplyr::filter(
-    target_rows,
-    .data[["label"]] %in% names(rows_per_label)[rows_per_label == 1],
-    !is.na(.data[["timing"]]),
-    can_vary_by_year(.data[["label"]], "Growth")
-  )
-  if (nrow(one_dated_row) > 0) {
-    cli::cli_abort(c(
-      "x" = "Growth {.val {one_dated_row[['label']][1]}} has 1 row, with a
-      {.var timing} of {.val {one_dated_row[['timing']][1]}}.",
-      "i" = "Give it a {.var timing} of {.code NA} for 1 value in every year,
-      or 1 row per model year.",
       "i" = check_growth_rows
     ))
   }
