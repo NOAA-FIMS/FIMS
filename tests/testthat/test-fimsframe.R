@@ -357,6 +357,33 @@ test_that("`FIMSFrame()` accepts population length bins that cover the fleet len
 })
 
 ## Edge handling ----
+test_that("`FIMSFrame()` gives no message for defaults outside a dated series", {
+  # The test helpers set messages to quiet, so turn them on for these checks.
+  withr::local_options(rlib_message_verbosity = "default")
+  default_weight_rows <- dplyr::filter(
+    data_big,
+    type == "weight_at_age",
+    timing == 1
+  ) |>
+    dplyr::mutate(timing = NA_integer_)
+  #' @description Test that `FIMSFrame()` gives no message for a weight-at-age default with 1 override.
+  expect_no_message(FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(data_big, type != "weight_at_age"),
+    default_weight_rows,
+    dplyr::mutate(default_weight_rows, timing = 5L)
+  )))
+  #' @description Test that `FIMSFrame()` gives no message for a fleet with weight-at-age rows for 1 year.
+  expect_no_message(FIMSFrame(dplyr::bind_rows(
+    data_big,
+    dplyr::mutate(default_weight_rows, fleet = "fleet1", timing = 5L)
+  )))
+  #' @description Test that `FIMSFrame()` gives no message when a weight-at-age default fills only the years after the last dated year.
+  expect_no_message(FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(data_big, !(type == "weight_at_age" & timing > 10)),
+    default_weight_rows
+  )))
+})
+
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   #' @description Test that `get_data()` retrieves the data slot as a data frame when passed a data frame rather than a FIMSFrame object.
   expect_s3_class(get_data(data_big), "data.frame")
@@ -466,6 +493,116 @@ test_that("`FIMSFrame()` warns about weight-at-age rows for a fleet", {
     regexp = "used as the population weight at\\s+age"
   )
   expect_equal(model_weight_at_age(legacy_frame), model_weight_at_age(fims_frame))
+})
+
+test_that("`FIMSFrame()` gives a message for years between dated rows that read other rows", {
+  # The test helpers set messages to quiet, so turn them on for these checks.
+  withr::local_options(rlib_message_verbosity = "default")
+  # cli wraps long lines, so line breaks are compared as single spaces.
+  fims_frame_message <- function(data) {
+    capture_messages(FIMSFrame(data)) |>
+      paste(collapse = "") |>
+      gsub(pattern = "\\s+", replacement = " ")
+  }
+  weight_rows <- dplyr::filter(data_big, type == "weight_at_age")
+  default_weight_rows <- dplyr::filter(weight_rows, timing == 1) |>
+    dplyr::mutate(timing = NA_integer_)
+
+  population_gap_message <- fims_frame_message(dplyr::bind_rows(
+    dplyr::filter(data_big, !(type == "weight_at_age" & timing == 12)),
+    default_weight_rows
+  ))
+  #' @description Test that the message names the type when a weight-at-age year between dated rows is filled from other rows.
+  expect_match(
+    population_gap_message,
+    "`weight_at_age` has years between dated rows that are filled",
+    fixed = TRUE
+  )
+  #' @description Test that a population year without rows between dated years is named with the `timing = NA` rows it reads and the dated years on either side.
+  expect_match(
+    population_gap_message,
+    "fleet = NA: year 12 has no rows and reads its timing = NA rows, between its dated years 11 and 13.",
+    fixed = TRUE
+  )
+
+  fleet_gap_message <- fims_frame_message(dplyr::bind_rows(
+    data_big,
+    dplyr::filter(weight_rows, timing != 12) |>
+      dplyr::mutate(fleet = "fleet1", observed = observed * 1.1)
+  ))
+  #' @description Test that the message names the type when a fleet's weight-at-age year between dated rows reads the population rows.
+  expect_match(
+    fleet_gap_message,
+    "`weight_at_age` has years between dated rows that are filled",
+    fixed = TRUE
+  )
+  #' @description Test that a fleet year without rows between the fleet's dated years is named with the population rows it reads and the dated years on either side.
+  expect_match(
+    fleet_gap_message,
+    "fleet \"fleet1\": year 12 has no rows and reads the fleet = NA rows, between its dated years 11 and 13.",
+    fixed = TRUE
+  )
+  #' @description Test that the population, which has rows for every year, is not named.
+  expect_no_match(fleet_gap_message, "fleet = NA:", fixed = TRUE)
+
+  # cli reads braces in a message as code, so a fleet name with braces has to
+  # be passed through as text.
+  brace_fleet_message <- fims_frame_message(
+    dplyr::bind_rows(
+      data_big,
+      dplyr::filter(weight_rows, timing != 12) |>
+        dplyr::mutate(fleet = "fleet1", observed = observed * 1.1)
+    ) |>
+      dplyr::mutate(
+        fleet = dplyr::if_else(fleet == "fleet1", "fleet{x}", fleet)
+      )
+  )
+  #' @description Test that a fleet name with braces is printed as written in the message.
+  expect_match(
+    brace_fleet_message,
+    "fleet \"fleet{x}\": year 12 has no rows and reads the fleet = NA rows",
+    fixed = TRUE
+  )
+
+  several_overrides_message <- fims_frame_message(dplyr::bind_rows(
+    dplyr::filter(data_big, type != "weight_at_age"),
+    default_weight_rows,
+    dplyr::mutate(default_weight_rows, timing = 5L),
+    dplyr::mutate(default_weight_rows, timing = 10L)
+  ))
+  #' @description Test that the message for a default with overrides in years 5 and 10 names the years between them.
+  expect_match(
+    several_overrides_message,
+    "fleet = NA: years 6-9 have no rows and read its timing = NA rows, between its dated years 5 and 10.",
+    fixed = TRUE
+  )
+  #' @description Test that the years before the first override and after the last override are not named.
+  expect_equal(
+    lengths(regmatches(
+      several_overrides_message,
+      gregexpr("no rows and read", several_overrides_message)
+    )),
+    1
+  )
+
+  conversion_rows <- dplyr::filter(data_big, type == "age_to_length_conversion")
+  conversion_gap_message <- fims_frame_message(dplyr::bind_rows(
+    data_big,
+    dplyr::mutate(conversion_rows, timing = 5),
+    dplyr::mutate(conversion_rows, timing = 7)
+  ))
+  #' @description Test that the message names age-to-length conversion when a year between its dated rows reads the `timing = NA` rows.
+  expect_match(
+    conversion_gap_message,
+    "`age_to_length_conversion` has years between dated rows that are filled",
+    fixed = TRUE
+  )
+  #' @description Test that year 6, between dated years 5 and 7, is named with the `timing = NA` rows it reads.
+  expect_match(
+    conversion_gap_message,
+    "fleet = NA: year 6 has no rows and reads its timing = NA rows, between its dated years 5 and 7.",
+    fixed = TRUE
+  )
 })
 
 test_that("`FIMSFrame()` returns correct error messages", {
