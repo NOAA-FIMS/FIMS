@@ -267,8 +267,10 @@ transition_flows <- function(parameters, categories) {
   parameters <- add_process_columns(parameters)
   # The flows are the transition's own rows. A process's rows on them, such
   # as its mean and deviations, name the transition's label in target_label.
+  # SEM paths (add_sem()) name a node in `to`, not a level.
   rows <- parameters[!is.na(parameters[["to"]]) &
-    is.na(parameters[["target_label"]]), ]
+    is.na(parameters[["target_label"]]) &
+    !parameters[["module_name"]] %in% "SEM", ]
   axes <- names(categories)
   if (nrow(rows) > 0 && length(axes) == 0) {
     cli::cli_abort(c(

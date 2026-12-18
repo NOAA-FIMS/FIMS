@@ -111,6 +111,8 @@ navbar:
           href: articles/RD-re-sparsity.html
         - text: Categories and transitions in the schedule core
           href: articles/fims-partition.html
+        - text: Covariates and a structural equation model
+          href: articles/fims-sem.html
     website:
       text: fims website
       href: https://noaa-fims.github.io/

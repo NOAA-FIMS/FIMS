@@ -24,7 +24,7 @@ partition_reserved_names <- c(
   "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
   "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
   "fitted_uncertainty", "gradient", "axis_key", "category", "year", "season",
-  "population", "joint", "from", "to", "fraction", "transition_name"
+  "population", "joint", "from", "to", "fraction", "transition_name", "lag"
 )
 
 # The data columns FIMS reads. A data type can also read columns of its own,

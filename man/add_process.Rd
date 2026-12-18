@@ -184,6 +184,9 @@ An estimated process SD on \code{logit_sel_at_age} needs selectivity that is
 not near 1 at most ages. Near 1, the data hardly inform the logit values,
 so the SD and those values can drift together. For such a curve, hold the
 SD constant with \code{sd = list(value = 0.5, estimation_type = "constant")}.
+
+A covariate (\code{\link[=add_covariate]{add_covariate()}}) is not a formula variable. Its effect on a
+parameter with a random term by year is a path, added with \code{\link[=add_sem]{add_sem()}}.
 }
 \examples{
 \dontrun{

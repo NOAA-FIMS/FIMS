@@ -1,8 +1,9 @@
-# Densities: priors, processes and data, by name
+# Densities: priors, processes, the SEM and data, by name
 #
 # initialize_fims() builds the densities in 2 steps:
 # 1. initialize_densities() writes 1 spec per prior and process from the
-#    parameter tibble, and data_density_specs() 1 per data set. A spec names
+#    parameter tibble and 1 for the SEM (sem_density_spec()), and
+#    data_density_specs() 1 per data set. A spec names
 #    what the density scores (`target`), its expected values (`expected`)
 #    and its own parameters (`hyperparameters`). A character value is a name
 #    and a number is a constant.
@@ -12,12 +13,13 @@
 #    (density_inputs() in R/model.R). Each density is linked to its values
 #    once, when the model is set up.
 #
-# Densities are in the order of nll_components: priors, processes, then data
-# sets.
+# Densities are in the order of nll_components: priors, processes, the SEM,
+# then data sets.
 
-#' 1 density spec per parameter with a prior or a process
+#' 1 density spec per parameter with a prior or a process, and 1 for the SEM
 #'
-#' Priors come first, as they are first in nll_components.
+#' Priors come first, as they are first in nll_components, then processes and
+#' the SEM (sem_density_spec()).
 #'
 #' @param parameter_table The `parameter_table` from initialize_parameters().
 #' @return A list of density specs, each with its type, nll_components label,
@@ -25,7 +27,10 @@
 #'   name.
 #' @noRd
 initialize_densities <- function(parameter_table) {
-  c(prior_densities(parameter_table), process_densities(parameter_table))
+  c(
+    prior_densities(parameter_table), process_densities(parameter_table),
+    sem_density_spec(parameter_table)
+  )
 }
 
 #' 1 density spec per prior
@@ -47,24 +52,29 @@ prior_densities <- function(parameter_table) {
     .data[["distribution_type"]] %in% "prior",
     !is.na(.data[["target_label"]])
   )
+  # The target is named as in the model, after its fleet or transition, such
+  # as SEM.SexChange.inflection_point_logit_rho for a transition's AR1 path.
+  prior_owner <- parameter_owner(prior_rows)
   groups <- dplyr::distinct(
-    prior_rows, .data[["module_name"]], .data[["fleet"]], .data[["target_label"]]
+    dplyr::mutate(prior_rows, owner = prior_owner),
+    .data[["module_name"]], .data[["owner"]], .data[["target_label"]]
   )
   lapply(seq_len(nrow(groups)), function(group) {
     module_name <- groups[["module_name"]][group]
-    fleet <- groups[["fleet"]][group]
+    owner <- groups[["owner"]][group]
     target_label <- groups[["target_label"]][group]
-    target <- if (is.na(fleet)) {
+    target <- if (is.na(owner)) {
       paste(module_name, target_label, sep = ".")
     } else {
-      paste(module_name, fleet, target_label, sep = ".")
+      paste(module_name, owner, target_label, sep = ".")
     }
     target_rows <- dplyr::filter(parameter_table, .data[["name"]] == target)
     if (nrow(target_rows) == 0) {
       cli::cli_abort(c(
         "x" = "The prior on {.val {target}} has no target in the model.",
         "i" = "A prior's {.var target_label} names a parameter of the same
-        module and fleet. {.fn add_priors} writes priors and checks the name.",
+        module and fleet or transition. {.fn add_priors} writes priors and
+        checks the name.",
         "i" = "Find the prior rows with {.code dplyr::filter(parameters,
         distribution_type == \"prior\")}."
       ))
@@ -81,7 +91,7 @@ prior_densities <- function(parameter_table) {
     rows <- dplyr::filter(
       prior_rows,
       .data[["module_name"]] == .env[["module_name"]],
-      .data[["fleet"]] %in% .env[["fleet"]],
+      .env[["prior_owner"]] %in% .env[["owner"]],
       .data[["target_label"]] == .env[["target_label"]]
     )
     name_of <- function(label) rows[["name"]][rows[["label"]] == label][1]
@@ -166,13 +176,22 @@ prior_family <- function(rows, target) {
 #' its entry of density_functions (an AR1 process or random walk) steps
 #' across the constant ones (process_steps()). Positions are left out when
 #' every value is estimated, and steps when every step is 1.
+#'
+#' The nodes of the SEM are read the same way from the rows whose
+#' distribution_type is "sem" (sem_density_spec()), leaving out the path
+#' rows (module_name "SEM"). The SEM scores every value of a node, so a node
+#' has no positions or steps, and only a covariate's node can have constant
+#' values (its data).
+#'
+#' @param distribution_type The distribution_type of the rows to read.
 #' @noRd
-process_densities <- function(parameter_table) {
+process_densities <- function(parameter_table, distribution_type = "process") {
   hyperparameter_labels <- c("expected_mean", "log_sd", "logit_rho")
-  is_process <- parameter_table[["distribution_type"]] %in% "process"
+  is_process <- parameter_table[["distribution_type"]] %in% distribution_type
   targets <- dplyr::filter(
     parameter_table,
-    is_process & !.data[["label"]] %in% hyperparameter_labels
+    is_process & !.data[["label"]] %in% hyperparameter_labels &
+      !.data[["module_name"]] %in% "SEM"
   )
   densities <- list()
   owner <- parameter_owner(parameter_table)
@@ -228,7 +247,40 @@ process_densities <- function(parameter_table) {
           label %in% names(recruitment_process_means)))
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
-    check_estimated_process(target_rows, hyperparameter_rows, target)
+    # A process leaves its constant values out, so it needs enough estimated
+    # values. The SEM scores every value of a node, so it would score a
+    # process's constant value, such as a log_Fmort of -200 in a year with no
+    # catch, as if it were drawn. Only a covariate's constant values, its data,
+    # belong in the SEM, and they inform the paths.
+    is_process_density <- distribution_type == "process"
+    is_constant <- target_rows[["estimation_type"]] == "constant"
+    if (is_process_density) {
+      check_estimated_process(target_rows, hyperparameter_rows, target)
+    } else if (!rows[["module_name"]][1] %in% "Covariate" && any(is_constant)) {
+      # Name the node as add_sem() reads it, and find its values by its owner,
+      # so the filter leaves out other fleets' values of the same label.
+      node <- sem_node_name(label, target_owner)
+      owner_filter <- if (is.na(target_owner)) {
+        ""
+      } else if (!is.na(target_rows[["fleet"]][1])) {
+        paste0(", fleet == \"", target_owner, "\"")
+      } else {
+        paste0(", transition_name == \"", target_owner, "\"")
+      }
+      cli::cli_abort(c(
+        "x" = "The SEM node {.val {node}} has {sum(is_constant)} constant
+        value{?s}.",
+        "i" = "The SEM scores every value of a node, so it would score a
+        constant value as if it were drawn. In the SEM, only a covariate's
+        data are constant.",
+        "i" = "Leave {.val {node}} out of {.fn add_sem}, or make every value
+        of its process estimated.",
+        "i" = "Find the constant values with {.code dplyr::filter(parameters,
+        module_name == \"{target_rows[['module_name']][1]}\", label ==
+        \"{target_rows[['original_label']][1]}\"{owner_filter},
+        estimation_type == \"constant\")}."
+      ))
+    }
     hyperparameters <- dplyr::distinct(
       hyperparameter_rows, .data[["label"]], .data[["name"]]
     )
@@ -268,12 +320,12 @@ process_densities <- function(parameter_table) {
     )])
     is_estimated <- target_rows[["estimation_type"]] != "constant"
     positions <- NULL
-    if (!all(is_estimated)) {
+    if (is_process_density && !all(is_estimated)) {
       position <- value_position(target_rows, shape_parameter(target_rows))
       positions <- sort(position[is_estimated])
     }
     # Steps are a constant of the density, read like any number in a spec.
-    if (isTRUE(density_functions[[family]][["steps"]])) {
+    if (is_process_density && isTRUE(density_functions[[family]][["steps"]])) {
       density_parameters[["steps"]] <- process_steps(
         target_rows, is_estimated, target
       )
@@ -283,8 +335,9 @@ process_densities <- function(parameter_table) {
     # process does (check_random_effect_densities()). add_process() makes it
     # a fixed effect, but a value set constant after add_process() can leave
     # a random effect first. This runs after process_steps(), because a walk
-    # by year and by age has no first value.
-    first <- which(is_estimated)[1]
+    # by year and by age has no first value. In the SEM the first year has no
+    # density whatever its estimation type, so the check uses the first row.
+    first <- if (is_process_density) which(is_estimated)[1] else 1
     if (process_structure == "rw" &&
       target_rows[["estimation_type"]][first] == "random_effects") {
       first_row <- target_rows[first, ]
@@ -311,7 +364,7 @@ process_densities <- function(parameter_table) {
       ))
     }
     densities[[length(densities) + 1]] <- list(
-      distribution_type = "process",
+      distribution_type = distribution_type,
       nll_label = target,
       family = family,
       target = target,
@@ -670,6 +723,9 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #' @noRd
 resolve_densities <- function(specs, name_table) {
   densities <- lapply(specs, function(spec) {
+    if (spec[["distribution_type"]] == "sem") {
+      return(resolve_sem_density(spec, name_table))
+    }
     check_density_arguments(spec)
     list(
       distribution_type = spec[["distribution_type"]],
@@ -899,9 +955,9 @@ check_shared_expected_rows <- function(densities, components = NULL) {
 #' A density's mean and own parameters are read by flat name and are not
 #' passed to the modules (not_module_parameter_names in initialize_fims()),
 #' so the module would no longer get one of its parameters. A density's own
-#' rows have a target_label, are Data rows, or are a process's
-#' expected_mean, log_sd or logit_rho, such as the recruitment log_sd from
-#' setup_default_parameters().
+#' rows have a target_label, are Data rows, covariates or SEM paths, or are
+#' a process's expected_mean, log_sd or logit_rho, such as the recruitment
+#' log_sd from setup_default_parameters().
 #'
 #' @param specs Density specs, from initialize_densities() and
 #'   data_density_specs().
@@ -909,7 +965,7 @@ check_shared_expected_rows <- function(densities, components = NULL) {
 #' @noRd
 check_density_parameters <- function(specs, parameter_table) {
   is_module_row <- is.na(parameter_table[["target_label"]]) &
-    !parameter_table[["module_name"]] %in% "Data" &
+    !parameter_table[["module_name"]] %in% c("Data", "Covariate", "SEM") &
     !parameter_table[["label"]] %in% c("expected_mean", "log_sd", "logit_rho")
   module_parameter_names <- parameter_table[["name"]][is_module_row]
   for (spec in specs) {

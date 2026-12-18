@@ -49,6 +49,16 @@ multiple years, you must have age-2, age-3, and age-4 not just age-2 and
 age-4 fish in your composition data.
 }
 
+\subsection{Covariates}{
+
+A covariate, such as sea surface temperature, has rows with
+\code{type = "covariate"} and its name in \code{fleet}. It is not a fleet, so it is
+not in \code{\link[=get_fleets]{get_fleets()}}. Its \code{uncertainty} is \code{NA}, or the SD of its
+measurement in that year, as \code{"~dnorm(mean = SST, sd = 0.3)"} with the
+covariate's name as the mean and the SD in the units of the data. See
+\code{\link[=add_covariate]{add_covariate()}} for its rows and how its family reads the SD.
+}
+
 \subsection{Uncertainty}{
 
 Uncertainty information for your data contains information for fitting the
