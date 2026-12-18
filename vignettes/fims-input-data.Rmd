@@ -39,6 +39,8 @@ Two drawbacks of the long format are (1) some information is duplicated, and (2)
 
 The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "fecundity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
 
+An optional `disposition` column is described in [Retained and discarded catch](#retained-and-discarded-catch) below.
+
 The individual data types are described in more detail below after introducing the example data set that is included in the package. See `?data_big` for documentation on each required column of your data object. Though, if you are building your long data frame with individual pieces, there is no reason to include columns that you do not need in your individual pieces. For example, `age` and `length` are not needed for your catch data.
 
 ## `data_big`
@@ -159,7 +161,7 @@ The input has 1 fewer row than `data_big`. The stored data have that row restore
 
 ## Catch (`type == "catch"`)
 
-The catch data type contains the total catch in weight or numbers for each time step. Each fleet can have only 1 catch row per time step. With a partition, it can also have 1 for each level of an axis, such as an area (see `vignette("fims-partition", package = "FIMS")`). Catch should account for all catch, kept and discarded. A fleet can discard part of its catch with Retention rows (see `?setup_default_Retention`), but its catch and composition data are still of all catch, and kept or discarded catch is not yet a data type. The catch are not associated with an age or length so those columns should only contain `NA` values. The `unit` column should be `mt` for catch in weight or `number` for catch in numbers, and all catch rows of a fleet must use the same unit. FIMS fits `mt` catch to the expected catch in weight and `number` catch to the expected catch in numbers. FIMS does not rescale catch, so catch in numbers must be on the same scale as numbers at age in the model. For example, when weight at age is in mt per fish, catch in numbers is the number of fish, not thousands of fish. The `uncertainty` column should be the standard deviation of the logged observations if you are using the lognormal distribution to fit your data. `log_Fmort` parameters for each fleet and time step with catch can be estimated to fit the model to the catch data, informed by the uncertainty values. Common practice is to set the uncertainty to a small number, like 0.001, so the catch data are fit closely. A catch of 0 means the fleet did not fish in that time step. `setup_default_parameters()` fixes `log_Fmort` for that fleet and year at -200, so fishing mortality is effectively 0, and the 0 is left out of the likelihood. It is reported as `NA` in the output, the same as missing data. If you estimate `log_Fmort` in that year instead, `initialize_fims()` warns, because nothing in the data informs it. A fleet with a catch of 0 in every year and no composition data gives no information on its selectivity. Use -999, not 0, for a missing catch. A fleet with catch rows is fished every year. If its catch is -999 in every year and its `log_Fmort` is estimated, `initialize_fims()` stops, because no catch data inform it. Give a fishery known catch, or 0, in at least 1 year. For a fleet that does not fish, such as a survey, remove its catch rows and rerun `setup_default_parameters()`.
+The catch data type contains the total catch in weight or numbers for each time step. Each fleet can have only 1 catch row per time step. With a partition, it can also have 1 for each level of an axis, such as an area (see `vignette("fims-partition", package = "FIMS")`). Catch should account for all catch, kept and discarded. Catch rows can instead give the part kept or the part discarded, with the `disposition` column described in the next section. Composition data are of all catch. The catch are not associated with an age or length so those columns should only contain `NA` values. The `unit` column should be `mt` for catch in weight or `number` for catch in numbers, and all catch rows of a fleet with the same `disposition` must use the same unit. FIMS fits `mt` catch to the expected catch in weight and `number` catch to the expected catch in numbers. FIMS does not rescale catch, so catch in numbers must be on the same scale as numbers at age in the model. For example, when weight at age is in mt per fish, catch in numbers is the number of fish, not thousands of fish. The `uncertainty` column should be the standard deviation of the logged observations if you are using the lognormal distribution to fit your data. `log_Fmort` parameters for each fleet and time step with catch can be estimated to fit the model to the catch data, informed by the uncertainty values. Common practice is to set the uncertainty to a small number, like 0.001, so the catch data are fit closely. A catch of 0 means the fleet did not fish in that time step. `setup_default_parameters()` fixes `log_Fmort` for that fleet and year at -200, so fishing mortality is effectively 0, and the 0 is left out of the likelihood. It is reported as `NA` in the output, the same as missing data. If you estimate `log_Fmort` in that year instead, `initialize_fims()` warns, because nothing in the data informs it. A fleet with a catch of 0 in every year and no composition data gives no information on its selectivity. Use -999, not 0, for a missing catch. A fleet with catch rows is fished every year. If its catch is -999 in every year and its `log_Fmort` is estimated, `initialize_fims()` stops, because no catch data inform it. Give a fishery known catch, or 0, in at least 1 year. For a fleet that does not fish, such as a survey, remove its catch rows and rerun `setup_default_parameters()`.
 
 ```{r data_big-catch}
 # first three rows of the catch data
@@ -178,6 +180,47 @@ FIMS::data_big |>
   ggplot(aes(x = timing, y = observed)) +
   geom_bar(stat = "identity") +
   ggtitle("Catch time series in data_big example data set")
+```
+
+## Retained and discarded catch
+
+Retention is the share of a fleet's catch at each age that it keeps, set by the fleet's Retention parameters (rows from `setup_default_Retention()`). Retained catch is the part of the catch a fleet keeps, such as landings, and discarded catch is the part it returns to the water, alive or dead. The expected retained catch is the catch at age times retention, and the expected discarded catch is the rest.
+
+The `disposition` column says which part of the catch a `catch` row measures. `NA` is all of the catch, `"retained"` is the retained catch and `"discarded"` is the discarded catch. Leave the column out, or `NA`, for all other rows, and `FIMSFrame()` stops for any other value.
+
+Each part is compared with its own expected value in the `uncertainty` formula: `log_catch_retained_expected` for retained catch and `log_catch_discarded_expected` for discarded catch. `initialize_fims()` stops when a row names the expected value of another part, such as retained catch compared with `log_catch_expected`.
+
+Each part has 1 row per fleet and time step, or 1 for each level of an axis, with `NA` for age and length, as catch does. Each takes `mt` or `number` for `unit`, with 1 unit for all rows of a fleet and disposition, so a fleet can give its retained catch in weight and its discards in numbers.
+
+`FIMSFrame()` fills the missing years of each part a fleet gives with -999. A 0 of either part is left out of the likelihood, as a catch of 0 is.
+
+A fleet with Retention parameters can give any mix of its catch, retained catch and discarded catch in a year. For example, a fishery can give its retained and discarded catch, and a bycatch fishery only its discarded catch. A fishery with observer counts of all fish caught can give its catch and its retained catch, and the model estimates the discards from the difference.
+
+A fleet gets `log_Fmort` for each year and level of its catch rows with no disposition, its total catch, or of its retained and discarded catch when it gives no total catch. So retained catch of males only, with a catch of both sexes, still gives 1 `log_Fmort` a year.
+
+`setup_default_parameters()` fixes `log_Fmort` at -200 in a year and level with a catch of 0, or with retained and discarded catch both 0. A retained catch of 0 alone keeps `log_Fmort` estimated, because a bycatch fleet that keeps nothing still fished. `initialize_fims()` warns in that year, because no catch data inform F there.
+
+Retained and discarded catch are parts of the catch, so `initialize_fims()` stops when they contradict it in a year. That is a catch of 0 that contains retained or discarded catch above 0, or a catch above 0 inside retained and discarded catch both 0. A row with `NA` on an axis, the sum over that axis, contains each level.
+
+`initialize_fims()` warns when a fleet has its catch, retained catch and discarded catch in 1 year. If the discards are the catch minus the retained catch, the catch is counted twice in the likelihood.
+
+A fleet with no Retention parameters keeps every fish, so its retained catch is its catch. `initialize_fims()` stops when it has discarded catch, or catch and retained catch for the same year, and warns when its `log_Fmort` is estimated in a year with a retained catch of 0. Without Retention parameters, give dead discards as the `catch` of a fleet of their own.
+
+`logit_asymptote` is the highest share kept at any age, on the logit scale. Its default of 20 keeps almost every fish, and a bycatch fleet that keeps none of its catch, such as the trawl fleet below, needs `logit_asymptote` -20. To estimate it, start it at 0, because at 20 its gradient is about 0.
+
+`discard_mortality` is the share of discarded fish that die. It changes total mortality but not the expected discarded catch, which counts every discarded fish. With discarded catch data and `discard_mortality` 1, `initialize_fims()` gives a message, because then every discarded fish dies.
+
+Retention is by age, so kept and discarded fish of 1 age have the same body weight in the model. When the smaller fish of an age are discarded, the model gives each discarded fish too much body weight. Discards in numbers avoid this.
+
+```{r retained-discarded-catch}
+# A pot fishery keeps 1,200 mt and discards 300 mt in 2020, and a trawl
+# fishery discards 45,000 crabs it catches as bycatch.
+tibble::tribble(
+  ~type, ~fleet, ~timing, ~disposition, ~observed, ~unit, ~uncertainty,
+  "catch", "pot", 2020, "retained", 1200, "mt", "~ dlnorm(meanlog = log_catch_retained_expected, sdlog = 0.05)",
+  "catch", "pot", 2020, "discarded", 300, "mt", "~ dlnorm(meanlog = log_catch_discarded_expected, sdlog = 0.2)",
+  "catch", "trawl", 2020, "discarded", 45000, "number", "~ dlnorm(meanlog = log_catch_discarded_expected, sdlog = 0.3)"
+)
 ```
 
 ## Indices (`type == "index"`)
