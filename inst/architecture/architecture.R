@@ -739,8 +739,9 @@ adding_rows <- list(
       "constant in the 2 tape tests."
     )),
     density = c(edit = paste(
-      "Known values and a fit. A case in test-integration-retape.R, which",
-      "fails without one, and test values in test-call_module.R."
+      "Known values and a fit. A case in test-integration-retape.R and",
+      "test-integration-tape-vs-r.R, which fail without one, and test",
+      "values in test-call_module.R."
     )),
     data_type = c(edit = paste(
       "Known values and a fit. A case in test-integration-retape.R."
@@ -759,8 +760,9 @@ adding_rows <- list(
     )),
     density = c(no_edit = "test-fims_density.R loops over the densities."),
     data_type = c(no_edit = paste(
-      "test-check_observation_types.R checks the entry. The lint test",
-      "reads every data_type_ file."
+      "test-check_observation_types.R checks the entry, and lists the",
+      "types by year, compositions and types with OSA residuals. The lint",
+      "test reads every data_type_ file."
     )),
     module_type = c(
       no_edit = "The tape tests run each form through with_form()."
@@ -768,12 +770,13 @@ adding_rows <- list(
   ),
   list(
     layer = "Cost to add", band = "tests",
-    form = c(fact = "1 entry. At least 2 files, with its test."),
-    density = c(fact = "1 entry. At least 3 files, with its tests."),
+    form = c(fact = paste(
+      "1 entry. At least 2 files, with its test. Growth and transition",
+      "forms have no fims_form() table and need more."
+    )),
+    density = c(fact = "1 entry. At least 4 files, with its tests."),
     data_type = c(fact = "6 or 7 files."),
-    module_type = c(fact = paste(
-      "At least 7 files. The target is its own file and a test file."
-    ))
+    module_type = c(fact = "At least 7 files.")
   ),
   list(
     layer = "Recent example", band = "tests",
