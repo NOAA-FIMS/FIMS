@@ -197,8 +197,8 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' catch of 0. Each category reads the more specific of 2 rows
 #' (category_rows()), and a row with a timing of NA is read in every year. So
 #' a value is informed when a category that reads it has retained or
-#' discarded catch, or a `discard_mortality` below 1, in a year it is read. A
-#' data row with NA on an axis covers every level of it.
+#' discarded catch above 0, or a `discard_mortality` below 1, in a year it is
+#' read. A data row with NA on an axis covers every level of it.
 #'
 #' @param parameters The parameter tibble.
 #' @param categories The category table (category_table()).
@@ -221,11 +221,12 @@ check_retention_rows <- function(parameters,
   }
   is_value <- is.na(rows[["target_label"]])
   is_estimated <- !rows[["estimation_type"]] %in% c("constant", NA)
-  # Retained and discarded catch rows that inform retention.
+  # Retained and discarded catch rows that inform retention. A 0 is left out
+  # of the likelihood (read_catch()), so it informs nothing.
   fit_rows <- if (is.null(data)) tibble::tibble() else get_data(data)
   fit_rows <- fit_rows[
     data_set_type(fit_rows) %in% setdiff(catch_amount_types, "catch") &
-      fit_rows[["observed"]] != -999,
+      fit_rows[["observed"]] > 0,
   ]
   # Whether 2 timings share a year. A timing of NA is every year.
   shares_year <- function(timing, other) {
@@ -293,7 +294,7 @@ check_retention_rows <- function(parameters,
     )[["rows"]]
     is_dead <- values[["label"]] %in% "discard_mortality"
     # The years in which each category has the fleet's retained or discarded
-    # catch. On an axis, a data row with NA covers every level.
+    # catch above 0. On an axis, a data row with NA covers every level.
     fleet_fit_rows <- fit_rows[fit_rows[["fleet"]] %in% fleet, ]
     fit_years <- lapply(seq_len(nrow(categories)), function(category) {
       is_covering <- vapply(seq_len(nrow(fleet_fit_rows)), function(row) {
@@ -302,8 +303,8 @@ check_retention_rows <- function(parameters,
       fleet_fit_rows[["timing"]][is_covering]
     })
     # A row is informed when a category that reads it has retained or
-    # discarded catch in a year it is read, or reads a discard_mortality
-    # below 1 then, through which retention changes Z.
+    # discarded catch above 0 in a year it is read, or reads a
+    # discard_mortality below 1 then, through which retention changes Z.
     is_estimated_value <- is_estimated[of_fleet & is_value]
     is_uninformed <- vapply(seq_len(nrow(values)), function(row) {
       timing <- values[["timing"]][row]

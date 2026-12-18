@@ -1338,6 +1338,37 @@ test_that("`initialize_fims()` treats a catch of 0 as a year with no fishing", {
       data = discards_frame
     )
   )
+  # Catch in years 1-10, retained catch with area NA in every year, 0 in year
+  # 15, and discarded catch in the north in years 11-30, so F is by year
+  # with area NA.
+  overlap_rows <- function(discard_years) {
+    dplyr::bind_rows(
+      catch_part(NA, 1:10),
+      catch_part("retained", share = 0.7, zero_years = 15),
+      catch_part("discarded", discard_years, share = 0.3) |>
+        dplyr::mutate(area = "north")
+    )
+  }
+  overlap_parameters <- function(frame) {
+    setup_default_parameters(frame) |>
+      dplyr::bind_rows(setup_default_Retention(frame, "fleet1")) |>
+      dplyr::mutate(area = NA_character_)
+  }
+  informed_frame <- with_catch_rows(overlap_rows(11:30))
+  #' @description Test that `check_initialize_inputs()` does not warn for a retained catch of 0 with area NA when discarded catch in an area is above 0 in that year, as the discards inform F there.
+  expect_no_warning(
+    object = FIMS:::check_initialize_inputs(
+      overlap_parameters(informed_frame), informed_frame
+    )
+  )
+  uninformed_frame <- with_catch_rows(overlap_rows(setdiff(11:30, 15)))
+  #' @description Test that `check_initialize_inputs()` warns for a retained catch of 0 with area NA when no catch above 0 at any area is given in that year.
+  expect_warning(
+    FIMS:::check_initialize_inputs(
+      overlap_parameters(uninformed_frame), uninformed_frame
+    ),
+    regexp = "only\\s+catch\\s+given(.|\n)*\"fleet1 15\""
+  )
   # A fleet with no Retention rows and only retained catch, which is 0 in
   # year 3.
   retained_frame <- with_catch_rows(

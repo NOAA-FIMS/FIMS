@@ -168,6 +168,17 @@ test_that("`check_retention_rows()` works with correct inputs", {
 
 ## Edge handling ----
 test_that("`check_retention_rows()` returns correct outputs for edge cases", {
+  # fleet1's catch as retained catch of 0 in every year, which is left out of
+  # the likelihood.
+  zero_retained_data <- with_catch_rows(catch_part("retained", share = 0))
+  #' @description Test that `check_retention_rows()` warns for retention estimated with discard mortality 1 when every retained catch is 0, as a 0 informs nothing.
+  expect_warning(
+    FIMS:::check_retention_rows(
+      with_estimated("asymptote"),
+      data = zero_retained_data
+    ),
+    regexp = "Nothing\\s+in\\s+the\\s+data\\s+informs"
+  )
   #' @description Test that `check_retention_rows()` passes a discard mortality of 0, where every discard survives.
   expect_true(
     object = FIMS:::check_retention_rows(with_discard_mortality(0))

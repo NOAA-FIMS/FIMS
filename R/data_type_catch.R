@@ -56,8 +56,12 @@ check_catch_link <- function(likelihood) {
   fleet <- likelihood[["fleet"]]
   words <- catch_amount_words[[data_type]]
   # Catch rows of 1 part, such as disposition "retained" for
-  # "catch_retained".
-  find_rows <- if (data_type == "catch") {
+  # "catch_retained". Rows with no disposition are all of the catch.
+  find_rows <- if (data_type == "catch" &&
+    utils::hasName(likelihood[["rows"]], "disposition")) {
+    "Find the rows with {.code dplyr::filter(get_data(data),
+    fleet == \"{fleet}\", type == \"catch\", is.na(disposition))}."
+  } else if (data_type == "catch") {
     "Find the rows with {.code dplyr::filter(get_data(data),
     fleet == \"{fleet}\", type == \"catch\")}."
   } else {

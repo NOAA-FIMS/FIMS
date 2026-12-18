@@ -580,7 +580,9 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 check_catch_and_index_rows_by_year <- function(data) {
   data_rows <- get_data(data)
   for (data_type in data_types_with("layout", "year")) {
-    type_rows <- data_rows[data_set_type(data_rows) == data_type, ]
+    type_rows <- dplyr::filter(
+      data_rows, data_set_type(data_rows) == .env[["data_type"]]
+    )
     repeated <- type_rows |>
       dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
       dplyr::filter(.data[["n"]] > 1)
@@ -1212,11 +1214,8 @@ check_initialize_inputs <- function(parameters, data) {
   # A cell in which a fleet caught nothing (caught_nothing()) is left out of
   # the likelihood (read_catch()), so an estimated F there has nothing in the
   # data to inform it. A fleet with no Retention rows keeps every fish, so
-  # its retained catch is its catch, and a retained catch of 0 is no catch
-  # too. A fleet with Retention rows whose only catch given in a year is a
-  # retained or a discarded catch of 0 may still have fished, so its F stays
-  # estimated, but no catch data inform it either. With catch by level, the
-  # F of each level matches its own catch.
+  # its retained catch of 0 is a catch of 0. A retained or a discarded catch
+  # of 0 alone gets its own warning, as the fleet may still have fished.
   retention_fleets <- parameters[["fleet"]][
     parameters[["module_name"]] %in% "Retention"
   ]
@@ -1261,6 +1260,20 @@ check_initialize_inputs <- function(parameters, data) {
     .data[["is_zero"]] | .data[["is_zero_kept"]]
   )
   axes <- setdiff(join_columns, c("fleet", "timing"))
+  # Catch above 0 at an overlapping level, such as discards by sex under a
+  # retained catch of 0 for both sexes, informs F there.
+  is_informed <- vapply(seq_len(NROW(zero_part_fmort)), function(row) {
+    is_overlapping <-
+      catch_rows[["fleet"]] == zero_part_fmort[["fleet"]][row] &
+        catch_rows[["timing"]] == zero_part_fmort[["timing"]][row]
+    for (axis in axes) {
+      level <- zero_part_fmort[[axis]][row]
+      is_overlapping <- is_overlapping & (is.na(level) |
+        is.na(catch_rows[[axis]]) | catch_rows[[axis]] %in% level)
+    }
+    any(catch_rows[["observed"]][is_overlapping] > 0)
+  }, logical(1))
+  zero_part_fmort <- dplyr::filter(zero_part_fmort, !.env[["is_informed"]])
   with_levels <- if (length(axes) > 0) ", with their axis levels," else ""
   # "fleet1 3 area north" for fleet1 in year 3 in the north.
   cell_labels <- function(rows) {
@@ -1277,12 +1290,12 @@ check_initialize_inputs <- function(parameters, data) {
     zero_part_labels <- cell_labels(zero_part_fmort)
     cli::cli_warn(c(
       "!" = "{.var Fmort} is estimated for the following {.var fleet} and
-      {.var timing} combinations{with_levels} whose only catch given is a
-      retained or a discarded catch of 0: {.val {zero_part_labels}}.",
-      "i" = "A catch of 0 is left out of the likelihood, so no catch data
-      inform F in those years. The fleet may still have fished, so F is not
-      fixed there.",
-      "i" = "Give the other part of the catch in those years if it is known.",
+      {.var timing} combinations{with_levels} in which the only catch given
+      is a retained or discarded catch of 0: {.val {zero_part_labels}}.",
+      "i" = "A retained or discarded catch of 0 is left out of the likelihood,
+      so no catch data inform F there. The fleet may still have fished, so F
+      stays estimated.",
+      "i" = "Give the other part of the catch there if it is known.",
       "i" = "Use {.code dplyr::filter(get_data(data), type == 'catch',
       observed == 0)} to find the rows."
     ))
@@ -1294,7 +1307,7 @@ check_initialize_inputs <- function(parameters, data) {
       {.var timing} combinations{with_levels} in which the fleet caught
       nothing: {.val {zero_catch_labels}}.",
       "i" = "A catch of 0, or retained and discarded catch both 0, is left
-      out of the likelihood, so nothing informs F in those years.",
+      out of the likelihood, so nothing informs F there.",
       "i" = if (!all(estimated_zero_catch_fmort[["is_zero"]])) {
         "A fleet with no Retention parameters (rows from
         {.fn setup_default_Retention}) keeps every fish, so its retained

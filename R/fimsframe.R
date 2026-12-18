@@ -2270,7 +2270,10 @@ validate_disposition <- function(data) {
     )
   }) |>
     dplyr::bind_rows()
-  wrong <- set_types[set_types[["set_type"]] %in% data[["type"]], ]
+  data_types <- unique(data[["type"]])
+  wrong <- dplyr::filter(
+    set_types, .data[["set_type"]] %in% .env[["data_types"]]
+  )
   if (nrow(wrong) > 0) {
     cli::cli_abort(c(
       "x" = "Some rows have the type {.val {wrong[['set_type']]}}, which is
@@ -2290,9 +2293,9 @@ validate_disposition <- function(data) {
   if (all(is_allowed)) {
     return(invisible(TRUE))
   }
-  wrong <- dplyr::distinct(
-    data[!is_allowed, ], .data[["type"]], .data[["disposition"]]
-  )
+  wrong <- data |>
+    dplyr::filter(!.env[["is_allowed"]]) |>
+    dplyr::distinct(.data[["type"]], .data[["disposition"]])
   # Such as "catch: landed".
   wrong_labels <- paste(wrong[["type"]], wrong[["disposition"]], sep = ": ")
   cli::cli_abort(c(

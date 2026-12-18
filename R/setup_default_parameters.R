@@ -688,17 +688,18 @@ setup_default_Catchability <- function(
 #'   discarded catch data count only the discards that die.
 #'
 #' A fleet with retention has 2 F. Capture F is the rate at which it catches
-#' fish, from `Fmort` and selectivity. The catch data are fit to the
-#' catch from capture F, every fish caught, so total catch and compositions
-#' are of all catch, including fish released alive.
+#' fish, from `Fmort` and selectivity. Total catch data (`catch` rows
+#' with no `disposition`) are fit to the catch from capture F, every fish
+#' caught, so total catch and compositions are of all catch, including fish
+#' released alive.
 #'
 #' Removal F is the rate at which the fleet kills fish, the kept fish and the
 #' discards that die: capture F * (d + (1 - d) * R), with R the retention at
 #' age and d the `discard_mortality`. Total mortality Z adds removal F. With
 #' `discard_mortality` 1, removal F is capture F.
 #'
-#' Every row starts constant. With `discard_mortality` 1, `catch` data say
-#' nothing about retention. Below 1 they inform it only through Z.
+#' Every row starts constant. With `discard_mortality` 1, total catch data
+#' say nothing about retention. Below 1 they inform it only through Z.
 #' [initialize_fims()] warns when a fleet estimates retention with
 #' `discard_mortality` 1 and no retained or discarded catch above 0 in the
 #' years and levels it covers.
@@ -707,8 +708,8 @@ setup_default_Catchability <- function(
 #' "retained" or "discarded", inform retention directly: the expected retained
 #' catch is R times the catch at age, and the expected discarded catch, every
 #' discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
-#' needs these rows to fit discarded catch, or catch and retained catch in the
-#' same year, and [initialize_fims()] stops otherwise. To estimate
+#' needs Retention rows to fit discarded catch, or catch and retained catch in
+#' the same year, and [initialize_fims()] stops otherwise. To estimate
 #' `asymptote`, start it below `plogis(20)`, such as at 0.5: on the logit
 #' scale it is estimated on, the share kept barely changes near
 #' `plogis(20)`, so its gradient is about 0.
@@ -798,33 +799,34 @@ setup_default_Retention <- function(
 #'
 #' In a year and level in which the fleet caught nothing, a catch of 0 or
 #' retained and discarded catch both 0, Fmort is also "constant" at
-#' exp(-200), so fishing mortality is effectively 0 there. A retained catch
-#' of 0 alone keeps Fmort estimated, because a fleet with Retention
-#' parameters (rows from [setup_default_Retention()]) that keeps nothing,
-#' such as a bycatch fleet, still fished. [initialize_fims()] warns there,
-#' because no catch data inform F in that year. For a fleet with no Retention
-#' parameters, whose retained catch is its catch, set that Fmort to
-#' "constant" at exp(-200) by hand.
+#' exp(-200), so fishing mortality is effectively 0 there. A retained or
+#' discarded catch of 0 alone keeps Fmort estimated, because the fleet may
+#' still have fished, as a bycatch fleet that keeps nothing does.
+#' [initialize_fims()] warns there, because no catch data inform F in that
+#' year.
 #'
-#' A fleet gets 1 Fmort per year, and per sex or area, from its total catch
-#' rows, the `catch` rows with `disposition` `NA`. With none, it gets them
-#' from its retained and discarded catch rows. So retained catch of males
-#' only, with a catch of both sexes, still gives 1 Fmort a year.
+#' A fleet with no Retention parameters (rows from [setup_default_Retention()])
+#' keeps every fish, so its retained catch is its catch. Set its Fmort in a
+#' year with a retained catch of 0 to "constant" at exp(-200) by hand.
+#'
+#' A fleet gets 1 Fmort for each year and set of levels, such as a sex or an
+#' area, in its total catch rows (`catch` rows with `disposition` `NA`). Each
+#' level goes in a column of the same name, such as `sex`. With no total
+#' catch rows, it gets them from its retained and discarded catch rows. So
+#' retained catch of males only, with a catch of both sexes, still gives 1
+#' Fmort a year.
+#'
+#' A year with catch by area and a sum over areas gets Fmort by area only.
 #'
 #' For F by sex, give `catch` by sex, or write Fmort rows by level with
 #' [add_process()]. Every data column that FIMS does not read itself, such as
 #' `area`, is taken as an axis, except a name [add_partition()] reserves, such
 #' as `season`. Remove a column that is not an axis.
 #'
-#' A fleet gets 1 Fmort for each year and set of levels in that year's catch
-#' rows, in a column of the same name. A catch of 0 sets only the Fmort of
-#' its year and levels to exp(-200). A year with catch by area and a sum over
-#' areas gets Fmort by area only.
-#'
-#' [add_partition()] keeps these levels. A fleet with catch data also gets 1
-#' `Fmort_multiplier` row, fixed at 1 with `NA` on every axis: the fleet
-#' fishes every category its catch rows cover at its full F until more
-#' specific rows set 0 or a fraction.
+#' [add_partition()] keeps the levels of the Fmort rows. A fleet with
+#' catch data also gets 1 `Fmort_multiplier` row, fixed at 1 with `NA` on
+#' every axis: the fleet fishes every category its catch rows cover at its
+#' full F until more specific rows set 0 or a fraction.
 #'
 #' @param fleet A character. Name of the fleet.
 #' @inherit setup_default_parameters

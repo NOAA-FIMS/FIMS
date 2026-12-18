@@ -44,17 +44,18 @@ discarded catch data count only the discards that die.
 }
 
 A fleet with retention has 2 F. Capture F is the rate at which it catches
-fish, from \code{Fmort} and selectivity. The catch data are fit to the
-catch from capture F, every fish caught, so total catch and compositions
-are of all catch, including fish released alive.
+fish, from \code{Fmort} and selectivity. Total catch data (\code{catch} rows
+with no \code{disposition}) are fit to the catch from capture F, every fish
+caught, so total catch and compositions are of all catch, including fish
+released alive.
 
 Removal F is the rate at which the fleet kills fish, the kept fish and the
 discards that die: capture F * (d + (1 - d) * R), with R the retention at
 age and d the \code{discard_mortality}. Total mortality Z adds removal F. With
 \code{discard_mortality} 1, removal F is capture F.
 
-Every row starts constant. With \code{discard_mortality} 1, \code{catch} data say
-nothing about retention. Below 1 they inform it only through Z.
+Every row starts constant. With \code{discard_mortality} 1, total catch data
+say nothing about retention. Below 1 they inform it only through Z.
 \code{\link[=initialize_fims]{initialize_fims()}} warns when a fleet estimates retention with
 \code{discard_mortality} 1 and no retained or discarded catch above 0 in the
 years and levels it covers.
@@ -63,8 +64,8 @@ Retained and discarded catch data, \code{catch} rows with the \code{disposition}
 "retained" or "discarded", inform retention directly: the expected retained
 catch is R times the catch at age, and the expected discarded catch, every
 discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
-needs these rows to fit discarded catch, or catch and retained catch in the
-same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To estimate
+needs Retention rows to fit discarded catch, or catch and retained catch in
+the same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To estimate
 \code{asymptote}, start it below \code{plogis(20)}, such as at 0.5: on the logit
 scale it is estimated on, the share kept barely changes near
 \code{plogis(20)}, so its gradient is about 0.
