@@ -1,0 +1,82 @@
+{
+  "repo_notes": [
+    {
+      "content": "Prioritize the R user workflow. Use examples from the vignettes and link to relevant R functions and package documentation. Check paths, names and links against the indexed revision."
+    },
+    {
+      "content": "The migration to RTMB is planned. Describe only the backend in the indexed revision. Keep implementation details brief and explain modeling concepts through the R interface."
+    }
+  ],
+  "pages": [
+    {
+      "title": "Overview",
+      "purpose": "Introduce the Fisheries Integrated Modeling System, its role in stock assessment and where to find the introductory vignette, reference documentation and support."
+    },
+    {
+      "title": "Getting Started in R",
+      "purpose": "Cover installation from README.md and vignettes/fims-user-setup-guide.Rmd. Walk through a first fit with data_big from vignettes/fims-demo.Rmd."
+    },
+    {
+      "title": "Preparing Data with FIMSFrame",
+      "purpose": "Use vignettes/fims-input-data.Rmd to show how to organize observations in long format, handle missing values and inspect the object returned by FIMSFrame().",
+      "parent": "Getting Started in R"
+    },
+    {
+      "title": "Configuring Parameters",
+      "purpose": "Explain how to choose modules and build a parameter table with setup_default_parameters(). Show how to set starting values and choose which parameters to estimate.",
+      "parent": "Getting Started in R"
+    },
+    {
+      "title": "Fitting Models and Inspecting Results",
+      "purpose": "Follow vignettes/fims-demo.Rmd through initialize_fims() and fit_fims(). Explain optimization, convergence and how to inspect a FIMSFit object with get_estimates() and get_report().",
+      "parent": "Getting Started in R"
+    },
+    {
+      "title": "Model Diagnostics",
+      "purpose": "Show how to investigate a poor fit with sanity_fims(). Follow vignettes/fims-demo.Rmd to capture the output of get_log() before clear() erases the log. Use vignettes/fims-diagnostics.Rmd for likelihood profiles and retrospective analysis.",
+      "parent": "Getting Started in R"
+    },
+    {
+      "title": "Projections",
+      "purpose": "Use vignettes/fims-demo-projections.Rmd to show how FIMS calculates projections during model fitting. Extend the time series, set fishing mortality for future years and interpret projected spawning biomass.",
+      "parent": "Getting Started in R"
+    },
+    {
+      "title": "Core Modeling Concepts",
+      "purpose": "Explain how population dynamics, fleets and statistical distributions work together in a catch-at-age model, from observed data to predicted quantities."
+    },
+    {
+      "title": "Population Dynamics",
+      "purpose": "Connect recruitment, mortality, growth and maturity to numbers at age, biomass and spawning biomass. Illustrate growth options with vignettes/fims-growth-vonb-schnute.Rmd.",
+      "parent": "Core Modeling Concepts"
+    },
+    {
+      "title": "Fleets and Selectivity",
+      "purpose": "Explain how fishing and survey fleets relate to the population. Show how selectivity shapes predicted catches, indices and compositions, and how catchability scales the expected index for each fleet.",
+      "parent": "Core Modeling Concepts"
+    },
+    {
+      "title": "Statistical Distributions",
+      "purpose": "Explain observation and process distributions and their contributions to the likelihood. Use examples from R/setup_default_parameters.R and R/distribution_formulas.R.",
+      "parent": "Core Modeling Concepts"
+    },
+    {
+      "title": "Package Structure",
+      "purpose": "Map R/, data/, man/, vignettes/ and tests/. Briefly trace how the R interface passes inputs to the backend and returns results. Cover src/ and inst/include/ only where they contribute to model evaluation in the indexed revision."
+    },
+    {
+      "title": "Development and Documentation",
+      "purpose": "Use CONTRIBUTING.md to outline the development environment, build steps and contributor checks. Point to the pkgdown site, roxygen2 and Doxygen references and developer vignettes.",
+      "parent": "Package Structure"
+    },
+    {
+      "title": "Testing and Validation",
+      "purpose": "Use tests/README.md to explain running testthat tests, writing tests with templates and validating fits with integration tests and fixtures. Summarize GoogleTest and the checks in .github/workflows/.",
+      "parent": "Package Structure"
+    },
+    {
+      "title": "Glossary",
+      "purpose": "Define recurring stock assessment terms and abbreviations and connect them to the names used in FIMS data, parameters and model outputs."
+    }
+  ]
+}

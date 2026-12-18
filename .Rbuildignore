@@ -13,6 +13,7 @@ tests/test_plan
 .covrignore
 ^data-raw$
 ^\.devcontainer$
+^\.devin$
 CONTRIBUTING.md
 fims.log
 ^doc$
