@@ -27,6 +27,8 @@ Page 2 shows what adding a form, a density, a data type or a module type touches
 
 Page 3 follows 1 parameter row, the female slope of a fleet's selectivity in a 2-sex model, from the parameter table through the build and the tape to `get_estimates()`. Tables 1, 2 and 6 are copied from the model's output, and tables 3 to 5 show what the code computes.
 
+Page 4 shows the parts of a model in the order they run: the data, the parameters, the events of 1 year of the schedule core with what each computes, the objective function, and what follows `fit_fims()`.
+
 Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what stops a change that breaks the "Must not" column. "Review" means nothing checks it automatically.
 
 | Layer | Main files and functions | Owns | Must not | Checked by |

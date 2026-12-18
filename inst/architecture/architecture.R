@@ -4,7 +4,9 @@
 # its main files in grey. Bands 2 and 4 each hold 1 layer, so the band is its
 # box. Page 2 shows what adding a form, a density, a data type or a module
 # type touches, by layer. Page 3 follows 1 parameter row from the parameter
-# table to get_estimates().
+# table to get_estimates(). Page 4 shows the parts of a model, from the data
+# and parameters through each model year to the objective function and
+# output.
 #
 # Rebuild the PDF from the package root with
 #   Rscript inst/architecture/architecture.R
@@ -1102,6 +1104,287 @@ draw_parameter_row <- function() {
   popViewport()
 }
 
+# Page 4: the parts of a model, from the data and parameters through each
+# model year to the objective function and the output.
+
+# The events of 1 year of the schedule core, in the order of the default
+# schedule, at their fractions of the year.
+structure_events <- list(
+  list(
+    title = "Ageing", at = "at 0",
+    text = "Each age moves up 1. The plus group keeps its own survivors."
+  ),
+  list(
+    title = "Transitions", at = "at 0",
+    text = paste(
+      "Fish move between levels of an axis, such as areas or maturity",
+      "stages, by the proportion that takes each flow."
+    )
+  ),
+  list(
+    title = "Recruitment", at = "at 0",
+    text = paste(
+      "The stock\u00adrecruit curve at the spawning output of year y - lag,",
+      "times exp(deviation), split among categories. A process on log_r",
+      "estimates R around the curve instead."
+    )
+  ),
+  list(
+    title = "Mortality", at = "at 0",
+    text = paste(
+      "Z = M + the sum of removal F over fleets, constant within the year.",
+      "F at age is F times selectivity. Removal F is less when discarded",
+      "fish survive."
+    )
+  ),
+  list(
+    title = "Spawning, surveys", at = "at their fractions",
+    text = paste(
+      "Spawning output sums proportion female \u00d7 N \u00d7 maturity \u00d7",
+      "fecundity at age. A survey reads q \u00d7 selectivity \u00d7 N."
+    )
+  ),
+  list(
+    title = "Catch", at = "at 1",
+    text = paste(
+      "Each fleet's Baranov catch, F / Z \u00d7 N \u00d7 (1 - exp(-Z dt)),",
+      "taken between events and summed at the end of the year."
+    )
+  )
+)
+
+# Boxes of equal width side by side, from a list of the arguments of box().
+box_row <- function(x0, x1, y0, y1, boxes, col, gap = 1) {
+  width <- (x1 - x0 - gap * (length(boxes) - 1)) / length(boxes)
+  for (i in seq_along(boxes)) {
+    left <- x0 + (i - 1) * (width + gap)
+    do.call(box, c(
+      list(x0 = left, x1 = left + width, y0 = y0, y1 = y1, col = col),
+      boxes[[i]]
+    ))
+  }
+}
+
+# The events of the year, top down from `top`, with a loop to the next year.
+# Returns the bottom of the last event.
+draw_events <- function(top, col) {
+  row_h <- 2.8
+  row_gap <- 0.8
+  tops <- top - (seq_along(structure_events) - 1) * (row_h + row_gap)
+  for (i in seq_along(structure_events)) {
+    event <- structure_events[[i]]
+    grid.roundrect(
+      x = native(48), y = native(tops[i] - row_h / 2),
+      width = native(90), height = native(row_h), r = unit(0.04, "in"),
+      gp = gpar(fill = "white", col = col[["line"]])
+    )
+    grid.text(paste0(i, "  ", event[["title"]]),
+      x = native(4), y = native(tops[i]) - unit(0.1, "in"),
+      just = c("left", "center"),
+      gp = gpar(fontsize = 7.5, fontface = "bold", col = "#222222")
+    )
+    grid.text(event[["at"]],
+      x = native(4), y = native(tops[i]) - unit(0.22, "in"),
+      just = c("left", "center"),
+      gp = gpar(fontsize = 6.5, fontface = "italic", col = file_col)
+    )
+    lines <- wrap(event[["text"]], 5.3, 6.8)
+    grid.text(paste(lines, collapse = "\n"),
+      x = native(20), y = native(tops[i]) - unit(0.06, "in"),
+      just = c("left", "top"),
+      gp = gpar(fontsize = 6.8, col = text_col, lineheight = 1.05)
+    )
+    if (0.09 + text_height(lines, 6.8) > row_h / 10) {
+      warning("The text of the event \"", event[["title"]], "\" does not fit.",
+        call. = FALSE
+      )
+    }
+    if (i > 1) arrow_path(c(10, 10), c(tops[i - 1] - row_h, tops[i]))
+  }
+  first <- tops[1] - row_h / 2
+  last <- tops[length(tops)] - row_h / 2
+  grid.lines(
+    x = native(c(93, 95, 95, 93)), y = native(c(last, last, first, first)),
+    arrow = arrow(length = unit(0.07, "in"), type = "closed"),
+    gp = gpar(col = col[["line"]], fill = col[["line"]], lwd = 1.3)
+  )
+  grid.text("next year",
+    x = native(96.3), y = native((first + last) / 2), rot = 90,
+    gp = gpar(fontsize = 7, fontface = "italic", col = "#444444")
+  )
+  last - row_h / 2
+}
+
+draw_structure <- function() {
+  grid.newpage()
+  pushViewport(viewport(xscale = c(0, 100), yscale = c(0, 100)))
+  user <- bands[["user"]]
+  run <- bands[["run"]]
+  report <- bands[["report"]]
+  grid.text("How FIMS models a stock",
+    x = native(1.5), y = native(98.2), just = c("left", "center"),
+    gp = gpar(fontsize = 12, fontface = "bold", col = "#222222")
+  )
+  grid.text(
+    paste(
+      "From the data and parameters, through each year of the schedule core",
+      "(options(fims.core = \"schedule\")), to the objective function and the",
+      "output."
+    ),
+    x = native(1.5), y = native(96.6), just = c("left", "center"),
+    gp = gpar(fontsize = 7.5, col = text_col)
+  )
+
+  band(82.3, 95.3, "Observed data, by fleet and year", user,
+    file = "FIMSFrame() in R/fimsframe.R, and 1 R/data_type_<type>.R per type",
+    note = paste(
+      "Inputs read as data: weight, maturity and fecundity at age, ageing",
+      "error, length bins and the age\u00adto\u00adlength conversion."
+    )
+  )
+  box_row(3, 97, 82.9, 89.8, list(
+    list(title = "Catch", body = "Weight or numbers, over the year"),
+    list(title = "Index", body = "Weight or numbers, at a time of the year"),
+    list(title = "Age comp", body = "Proportions at age, through ageing error"),
+    list(
+      title = "Length comp",
+      body = "Proportions at length, through an age\u00adto\u00adlength key"
+    ),
+    list(title = "Age at length", body = "Ages in each length bin")
+  ), col = user)
+
+  band(62.4, 81.1, "Parameters", user,
+    file = paste(
+      "R/setup_default_parameters.R, R/partition.R, R/transitions.R,",
+      "R/processes.R"
+    )
+  )
+  box_row(3, 97, 70.4, 77.3, list(
+    list(
+      title = "Recruitment", file = "R/recruitment.R",
+      body = paste(
+        "log R0 and steepness: BevertonHolt, Ricker or Mean. Deviations by",
+        "year, as fixed or random effects."
+      )
+    ),
+    list(
+      title = "Biology",
+      file = "R/natural_mortality.R, R/growth.R, R/maturity.R",
+      body = paste(
+        "M: AgeSpecific or WeightBased. Growth: EWAA or von Bertalanffy.",
+        "Maturity: Logistic or Empirical."
+      )
+    ),
+    list(
+      title = "Fleets",
+      file = paste(
+        "R/fleet.R, R/selectivity.R, R/index_catchability.R,",
+        "R/retention.R"
+      ),
+      body = paste(
+        "log F by year. Selectivity: Logistic, DoubleLogistic or",
+        "AgeSpecific. q: Linear or Power. Retention."
+      )
+    )
+  ), col = user)
+  box_row(3, 97, 63, 69.8, list(
+    list(
+      title = "Initial numbers", file = "R/initial_numbers.R",
+      body = paste(
+        "Equilibrium, from R0 and first\u00adyear M, or free numbers at",
+        "age."
+      )
+    ),
+    list(
+      title = "Partition and transitions",
+      file = "R/partition.R, R/transitions.R",
+      body = paste(
+        "Axes such as sex, area or maturity, and flows between levels:",
+        "Logistic or AdditiveLogistic."
+      )
+    ),
+    list(
+      title = "Priors and processes", file = "R/processes.R",
+      body = paste(
+        "Priors on any value. A process lets a value vary by year, age or",
+        "level: iid, AR1 or random walk."
+      )
+    )
+  ), col = user)
+  arrow_path(c(10, 10), c(62.2, 60.4))
+  arrow_label(
+    "initialize_fims(): checks the inputs and builds the schedule", 11.2, 61.3
+  )
+
+  band(25.5, 60.2, "Each model year, in schedule order", run,
+    file = "step_year() in R/step_year.R, each event in R/events.R"
+  )
+  grid.text(
+    paste(
+      "Year 1 starts from the initial numbers. Between events, N declines",
+      "by exp(-Z dt), where dt is the time since the last event (decline())."
+    ),
+    x = native(3), y = native(55.6), just = c("left", "center"),
+    gp = gpar(fontsize = 6.8, col = text_col)
+  )
+  events_bottom <- draw_events(54.4, run)
+  box(3, 97, 26.1, events_bottom - 0.8,
+    "After the last year: expected values",
+    body = paste(
+      "Each data set sums the categories its rows cover, at its time of the",
+      "year, through ageing error and the age\u00adto\u00adlength key. An",
+      "unfished history runs beside the model, with no fishing",
+      "(run_history() in R/step_year.R)."
+    ),
+    col = run, body_size = 6.8
+  )
+
+  arrow_path(c(10, 10), c(25.3, 23.7))
+  band(14.8, 23.5, "Objective function", run,
+    file = paste(
+      "model_likelihood() in R/model.R, densities in R/distributions.R,",
+      "add_priors() and add_process() in R/processes.R"
+    )
+  )
+  box_row(3, 97, 15.4, 19.9, list(
+    list(title = "Priors", body = "On any value, from add_priors()"),
+    list(
+      title = "Processes",
+      body = "iid, AR1 or random walk, by year, age or level"
+    ),
+    list(title = "Data", body = "dnorm, dlnorm or dmultinom on each data set")
+  ), col = run)
+
+  arrow_path(c(10, 10), c(14.6, 13.4))
+  band(2.4, 13.2, "fit_fims(), then output and diagnostics", report,
+    file = paste(
+      "R/fimsfit.R: RTMB::MakeADFun(), nlminb(), any Newton steps,",
+      "RTMB::sdreport(), check_tape_matches_report()"
+    )
+  )
+  box_row(3, 97, 3, 9.6, list(
+    list(
+      title = "Estimates", file = "R/fimsfit.R, R/output.R",
+      body = "get_estimates(): values and standard errors"
+    ),
+    list(
+      title = "Simulation", file = "R/simulate_fims.R",
+      body = "simulate_fims() and run_fims_self_test()"
+    ),
+    list(
+      title = "Retrospectives", file = "R/fims_retro.R",
+      body = "run_fims_retrospective()"
+    ),
+    list(
+      title = "Likelihood profiles", file = "R/fims_likelihood.R",
+      body = "run_fims_likelihood()"
+    )
+  ), col = report)
+
+  draw_stamp()
+  popViewport()
+}
+
 grDevices::pdf(file.path(out_dir, "fims-architecture.pdf"),
   width = fig_w, height = fig_h, bg = "white",
   title = "FIMS architecture"
@@ -1109,4 +1392,5 @@ grDevices::pdf(file.path(out_dir, "fims-architecture.pdf"),
 draw()
 draw_adding()
 draw_parameter_row()
+draw_structure()
 invisible(grDevices::dev.off())
