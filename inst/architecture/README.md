@@ -93,7 +93,7 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **Design rule 3, module types:** a new module type touches both cores, the report, the checks in `initialize_fims()` and the setup defaults. Retention (#2076) changed 9 R files.
 - **Design rule 3, forms:**
   - Growth forms are a separate list with default arguments (`growth_modules` in `R/growth.R`).
-  - Transition forms are picked with a `switch()` on the form name, on the tape (`R/transitions.R`), and Transition has no declaration.
+  - Transition forms are picked by an `if` on the form name, on the tape (`R/transitions.R`), and Transition has no declaration.
   - Recruitment keeps 2 tables outside `fims_form()`: `recruitment_process_functions` and `recruitment_process_means` (`R/recruitment.R`).
 - **Design rule 5:** the cores read module parameters by module name, such as `module_parameters[["Selectivity"]]` (`R/catch_at_age.R`). `initialize_fims()` calls checks for named modules.
 - **Design rule 8:**
