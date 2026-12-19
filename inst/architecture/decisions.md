@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-19 | `max()`, `min()`, `abs()`, `floor()` and `order()` may be used on AD values, as the lint test allows. Where an estimated value can reach the point where the derivative of `max()` or `abs()` jumps, model code uses the smooth `ad_max()` or `ad_fabs()`. | Eric (proposed), Grant | The PR that matched the stable-forms rule to the lint test |
 | 2026-12-19 | Only the values the model reads by age, such as `log_M` and `logit_sel_at_age`, take an `age`. `initialize_fims()` stops on a row with an `age` for any other value, such as a growth value or a selectivity inflection point, in every model. Rows by age of such a value would be read as several values of 1 parameter, or an age on 1 row ignored, with no error. | Grant | [#2106](https://github.com/NOAA-FIMS/FIMS/pull/2106) |
 | 2026-12-18 | This folder is public. It cites only sources any reader can open, such as PRs, issues and Discussions, and describes the code as it is. | Grant | [#2110](https://github.com/NOAA-FIMS/FIMS/pull/2110) |
 | 2026-12-18 | With 2 or more penalized (fixed effects) targets of a correlated process, `initialize_fims()` warns unless every correlation row is constant or has a prior. A prior bounds the objective as a correlation goes to 1 or -1, and its sd sets how near 1 or -1 the estimate can go. | Grant | [#2105](https://github.com/NOAA-FIMS/FIMS/pull/2105) |
