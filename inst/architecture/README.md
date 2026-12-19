@@ -99,10 +99,11 @@ These warn and do not stop the build:
 
 These are the rules for PRs into the `dev-rtmb-backend` branch.
 
+- **Roles.** Grant builds the backend and merges each PR. The FIMS team checks the merged work and opens an issue or a PR for what it finds.
 - **Small PRs.** A PR does 1 thing and aims for under 300 changed lines. Larger work goes up as a stack, each PR on the one below.
 - **Git history.** Branches update by rebase, never with merge commits, and PRs into `dev-rtmb-backend` merge by fast-forward. Commit titles follow Conventional Commits, such as `feat(retention): add the Retention module type`, with `!` for a breaking change. A commit message says what the code does, not the old bug.
 - **Full suite at the exact head.** Tests and identity checks come in the same PR as the change. A PR merges after the full test suite passes on its last commit, under R 4.6 and RTMB 3.0, the versions the automated checks use. R CMD check, which also builds the vignettes, is watched after the merge.
 - **This folder on every new head.** After each push, rebase or merge, re-run `inst/architecture/architecture.R` and check each box against the code. If no box changes, the PR says so.
 - **PR text for FIMS users.** PRs use the FIMS template's 3 headings and a scoped title, written for a fisheries scientist who fits models. Each new feature shows a short R example run on the branch, and a breaking change shows the user's code before and after. Reviewer evidence goes in a collapsed block.
-- **Interface changes go to the team.** A change to what users type or see needs team agreement.
+- **Interface changes go to the team.** A change to what users type or see gets a row in [decisions.md](decisions.md). It merges like other work, and stays open to change until the team agrees.
 - **Problems found in C++ FIMS** are logged for their own PRs, not fixed in passing.

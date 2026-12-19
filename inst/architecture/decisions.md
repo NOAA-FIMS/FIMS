@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-19 | Work merges into `dev-rtmb-backend` once its full suite passes, and the team checks it after the merge. What the team finds comes back as issues or PRs. | Grant, with Kelli's agreement | The PR that added the roles rule |
 | 2026-12-19 | `max()`, `min()`, `abs()`, `floor()` and `order()` may be used on AD values, as the lint test allows. Where an estimated value can reach the point where the derivative of `max()` or `abs()` jumps, model code uses the smooth `ad_max()` or `ad_fabs()`. | Eric (proposed), Grant | The PR that matched the stable-forms rule to the lint test |
 | 2026-12-19 | Only the values the model reads by age, such as `log_M` and `logit_sel_at_age`, take an `age`. `initialize_fims()` stops on a row with an `age` for any other value, such as a growth value or a selectivity inflection point, in every model. Rows by age of such a value would be read as several values of 1 parameter, or an age on 1 row ignored, with no error. | Grant | [#2106](https://github.com/NOAA-FIMS/FIMS/pull/2106) |
 | 2026-12-18 | This folder is public. It cites only sources any reader can open, such as PRs, issues and Discussions, and describes the code as it is. | Grant | [#2110](https://github.com/NOAA-FIMS/FIMS/pull/2110) |
@@ -91,7 +92,7 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 | O9 | Which quantities get standard errors ([issue 1241](https://github.com/NOAA-FIMS/FIMS/issues/1241)) | Only pooled population values get them. |
 | O10 | Whether a constant row inside a random walk or AR1 anchors the process (#2058) | |
 | O11 | OSA residuals for compositions ([issue 546](https://github.com/NOAA-FIMS/FIMS/issues/546)), and the residuals and columns stockplotr reads ([#1996](https://github.com/NOAA-FIMS/FIMS/pull/1996)) | |
-| O12 | Whether #2057, #2069 and #2070, which change what users type or get, need a Discussion, and whether additions do too | Eric: treat interface changes in the Decided table as provisional until the team agrees. |
+| O12 | Whether #2057, #2069 and #2070, which change what users type or get, need a Discussion, and whether additions do too | Eric: treat interface changes in the Decided table as provisional until the team agrees. Grant, with Kelli's agreement (2026-12-19): interface changes merge with a row in the Decided table, and the team reviews them after the merge. |
 | O13 | Whether tools that read FIMS output, such as stockplotr, needed the JSON output (removed 2026-11-28) | Raised by Eric. |
 | O14 | `validate_parameters()` and a data dictionary for the parameter table | Raised by Eric. [inputs.md](inputs.md) lists the columns and rules (2026-12-17). `validate_parameters()` is open. |
 | O15 | Formulas stored as text, such as in `fitted_uncertainty` | A package such as distributional would be a new dependency. |
