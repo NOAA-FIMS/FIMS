@@ -744,7 +744,9 @@ adding_rows <- list(
       "values in test-call_module.R."
     )),
     data_type = c(edit = paste(
-      "Known values and a fit. A case in test-integration-retape.R."
+      "Known values and a fit. A case in test-integration-retape.R.",
+      "test-check_observation_types.R lists the types by year, compositions",
+      "and types with OSA residuals, so a new one of these joins its list."
     )),
     module_type = c(edit = paste(
       "A test file. Its file in model_files of test-lint-model-code.R. A",
@@ -760,9 +762,8 @@ adding_rows <- list(
     )),
     density = c(no_edit = "test-fims_density.R loops over the densities."),
     data_type = c(no_edit = paste(
-      "test-check_observation_types.R checks the entry, and lists the",
-      "types by year, compositions and types with OSA residuals. The lint",
-      "test reads every data_type_ file."
+      "test-check_observation_types.R checks the entry. The lint test reads",
+      "every data_type_ file."
     )),
     module_type = c(
       no_edit = "The tape tests run each form through with_form()."
@@ -775,7 +776,7 @@ adding_rows <- list(
       "forms have no fims_form() table and need more."
     )),
     density = c(fact = "1 entry. At least 4 files, with its tests."),
-    data_type = c(fact = "6 or 7 files."),
+    data_type = c(fact = "6 or 7 files, or 1 more for a type in a list."),
     module_type = c(fact = "At least 7 files.")
   ),
   list(
