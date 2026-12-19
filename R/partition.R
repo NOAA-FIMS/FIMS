@@ -769,7 +769,8 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
           "{.val {in_parameters}} {?is/are} in the parameters but not the data.
           Rerun {.fn setup_default_parameters} to write the {.val log_Fmort}
           rows from the data, or remove {?it/them} from the parameters to keep
-          the rows as they are."
+          the rows as they are. A row with {.code NA} on an axis then gives its
+          F to every level that has no row of its own."
         )
       }
     )
