@@ -439,10 +439,9 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
   # complex numbers), and fit_fims() stops on that warning while RTMB records
   # the model. as.integer() in a selectivity module is tested in
   # test-fimsfit.R.
-  # The module rescales a dome to peak at 1. Before R 4.6, which.max() on AD
-  # values gives the last age rather than the peak at age 3, with the
-  # imaginary-parts warning. In R 4.6 it stops, and fit_fims() gives the
-  # message it gives for that warning.
+  # The module rescales a dome to peak at 1 with which.max(), which stops
+  # with "cannot xtfrm 'x'" on AD values. fit_fims() gives the message it
+  # gives for the imaginary-parts warning.
   local({
     local_mocked_bindings(
       selectivity_forms = with_selectivity_function(

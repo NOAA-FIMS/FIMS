@@ -3,7 +3,7 @@
 {
   "name": "Default: FIMS Developer",
   // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-  "image": "ghcr.io/rocker-org/devcontainer/r-ver:4.3", //commma needed if other sections are used.
+  "image": "ghcr.io/rocker-org/devcontainer/r-ver:4.6", //commma needed if other sections are used.
   // Add capAdd and securityOpt to allow debugging with lldb
   "capAdd": [
     "SYS_PTRACE"
