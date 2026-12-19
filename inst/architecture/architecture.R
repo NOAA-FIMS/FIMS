@@ -548,8 +548,8 @@ draw <- function() {
     body = paste(
       "model_likelihood() scores priors, processes, then data.",
       "density_inputs() reads each value at its positions from setup.",
-      "1 fims_density() entry per family, such as dnorm. Processes skip",
-      "constant rows."
+      "1 fims_density() entry per family, such as dnorm. Most processes",
+      "skip constant rows."
     ),
     col = run
   )
@@ -664,7 +664,8 @@ adding_rows <- list(
     ),
     density = c(edit = paste(
       "A process structure: is_random_term() and parse_random_term() in",
-      "R/processes.R, for add_process()."
+      "R/processes.R, for add_process(). New labels join",
+      "prior_target_rows()."
     )),
     module_type = c(
       edit = "setup_default_<type>() in R/setup_default_parameters.R."
@@ -676,9 +677,10 @@ adding_rows <- list(
       "No edit: initialize_fims() stops on a form not in the table. A rule",
       "of the form's own needs a check, as Ricker's check_steep_max()."
     )),
-    density = c(
-      no_edit = "No edit: resolve_densities() finds its inputs by name."
-    ),
+    density = c(edit = paste(
+      "No edit for a data density. A process density with new labels",
+      "joins the label lists in R/densities.R and R/initialize_fims.R."
+    )),
     data_type = c(no_edit = "No edit: the build reads the entry."),
     module_type = c(edit = paste(
       "A check in initialize_fims(), only for a rule its declaration cannot",
@@ -731,6 +733,7 @@ adding_rows <- list(
   ),
   list(
     layer = "Report and output", band = "report",
+    density = c(edit = "New process labels: parameter_rows() in R/output.R."),
     module_type = c(edit = paste(
       "Its new outputs, in model_quantities (R/model.R) and",
       "quantity_dimensions (R/report.R)."
@@ -791,8 +794,7 @@ adding_rows <- list(
       "setup_default_Recruitment() and check_steep_max()."
     )),
     density = c(fact = paste(
-      "dmvnorm (#2103): 2 R files and 5 test files. Its tape test",
-      "cases came with add_process() in #2104."
+      "AR1 across ages (#2119): 5 R files and 5 test files."
     )),
     data_type = c(fact = paste(
       "None since each type got its own file. The type in",
@@ -1309,9 +1311,9 @@ draw_structure <- function() {
     list(
       title = "Priors and processes", file = "R/processes.R",
       body = paste(
-        "Priors, penalties on quantities, and processes by year, age or",
-        "level: iid, AR1 or random walk. cbind() correlates the yearly",
-        "deviations of several values."
+        "Priors, penalties on quantities, and processes: iid, AR1, 2D AR1",
+        "or random walk, by year, age or level. cbind() correlates yearly",
+        "deviations."
       )
     )
   ), col = user)
@@ -1361,8 +1363,8 @@ draw_structure <- function() {
     list(
       title = "Processes",
       body = paste(
-        "iid, AR1 or random walk, by year, age or level. dmvnorm for",
-        "correlated deviations"
+        "iid, AR1, 2D AR1 or random walk, by year, age or level. dmvnorm",
+        "for correlated deviations"
       )
     ),
     list(title = "Data", body = "dnorm, dlnorm or dmultinom on each data set")
