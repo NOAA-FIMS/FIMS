@@ -622,7 +622,8 @@ von_bertalanffy_schnute_working_scale <- function(rows) {
 #' a prior (growth_prior_target()), such as log_growth_coefficient. The
 #' scale is the one the parameter has once the process estimates it, so a
 #' process on L2 names log_difference_mean_length_old. The tibble label, or
-#' another scale's prefix, is an error, so the scale is never guessed.
+#' another scale's prefix, is an error, so the scale is never guessed. A
+#' growth type with no parameters, such as EWAA, is an error too.
 #'
 #' @param parameters The parameter tibble.
 #' @param target The left side of the add_process() formula.
@@ -637,6 +638,21 @@ growth_process_label <- function(parameters, target) {
   # With no Growth rows, check_process() says so.
   if (length(growth_type) != 1) {
     return(target)
+  }
+  # A growth type with no parameters has no by_year function
+  # (growth_modules). EWAA reads weight at age from the data, and its 1 row
+  # only names the type.
+  growth_module <- growth_modules[[growth_type]]
+  if (!is.null(growth_module) && is.null(growth_module[["by_year"]])) {
+    cli::cli_abort(c(
+      "x" = "{.val {growth_type}} growth has no growth parameters for a
+      process to vary, so it cannot take a process on {.val {target}}.",
+      "i" = "It reads weight at age from the {.val weight_at_age} data rows,
+      which can differ by year.",
+      "i" = "To estimate growth parameters, replace the Growth rows with
+      {.code setup_default_Growth(data, module_type =
+      \"VonBertalanffySchnute\")}."
+    ))
   }
   labels <- unique(growth[["label"]])
   # The working label of each tibble label once it is estimated.

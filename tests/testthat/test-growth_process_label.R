@@ -164,6 +164,21 @@ test_that("`growth_process_label()` returns correct error messages", {
     ),
     regexp = "by year.*mean_length_old\\s+first.*1\\s+row\\s+per\\s+model"
   )
+  # data_big has weight at age, so growth defaults to EWAA, whose 1 row
+  # names the type and holds no value.
+  ewaa_parameters <- setup_default_parameters(FIMSFrame(data_big))
+  formulas <- list(
+    weight_at_age ~ (1 | year),
+    log_growth_coefficient ~ (1 | year)
+  )
+  for (formula in formulas) {
+    #' @description Test that `add_process()` stops on a growth parameter of EWAA growth and says EWAA has no growth parameters to vary.
+    expect_error(
+      object = add_process(ewaa_parameters, formula, module_name = "Growth"),
+      regexp = "\"EWAA\"\\s+growth\\s+has\\s+no\\s+growth\\s+parameters",
+      info = deparse(formula)
+    )
+  }
 })
 
 # growth_process_rows ----
