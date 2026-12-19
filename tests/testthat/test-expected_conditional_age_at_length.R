@@ -51,6 +51,51 @@ test_that("`expected_conditional_age_at_length()` works with correct inputs", {
   )
 })
 
+test_that("`expected_conditional_age_at_length()` reads each year's key from a key by year", {
+  # 2 years with their own numbers at age and keys. Each CAAL row reads the
+  # numbers and key of its year.
+  numbers_by_year <- rbind(c(100, 50, 25), c(10, 20, 30))
+  key_by_year <- list(
+    age_to_length,
+    matrix(c(0.6, 0.4, 0.3, 0.7, 0.2, 0.8), 3, 2, byrow = TRUE)
+  )
+  # Year 1, bin 1: (100 * 0.8, 50 * 0.5, 25 * 0.1) / 107.5.
+  # Year 2, bin 1: (10 * 0.6, 20 * 0.3, 30 * 0.2) = (6, 6, 6) / 18.
+  # Year 2, bin 2: (10 * 0.4, 20 * 0.7, 30 * 0.8) = (4, 14, 24) / 42.
+  expected <- rbind(c(80, 25, 2.5) / 107.5, rep(1 / 3, 3), c(4, 14, 24) / 42)
+  conditional_age_at_length <- FIMS:::expected_conditional_age_at_length(
+    numbers_by_year, key_by_year,
+    year = c(1, 2, 2), length_bin = c(1, 1, 2)
+  )
+  #' @description Test that `expected_conditional_age_at_length()` matches a hand calculation of P(age | length) with a key by year.
+  expect_equal(
+    object = conditional_age_at_length,
+    expected = expected,
+    tolerance = 1e-12
+  )
+
+  # A key by year from growth parameters holds AD values. Here the year-2 key
+  # is taped from its P(bin 1 | age), with P(bin 2 | age) = 1 - P(bin 1 |
+  # age).
+  caal_from_bin_1 <- function(bin_1_probability) {
+    keys <- list(
+      age_to_length,
+      cbind(bin_1_probability, 1 - bin_1_probability)
+    )
+    as.vector(FIMS:::expected_conditional_age_at_length(
+      numbers_by_year, keys,
+      year = c(1, 2, 2), length_bin = c(1, 1, 2)
+    ))
+  }
+  tape <- RTMB::MakeTape(caal_from_bin_1, c(0.6, 0.3, 0.2))
+  #' @description Test that `expected_conditional_age_at_length()` tapes a key by year built from AD values and gives the hand calculation.
+  expect_equal(
+    object = as.vector(tape(c(0.6, 0.3, 0.2))),
+    expected = as.vector(expected),
+    tolerance = 1e-12
+  )
+})
+
 ## Edge handling ----
 # No edge cases to test.
 

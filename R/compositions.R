@@ -83,6 +83,7 @@ by_row <- function(rows, matrices, year) {
 #' @param numbers_at_age Expected numbers at age for the fleet, years by ages
 #'   (the same numbers the age composition uses).
 #' @param age_to_length The fleet's age-to-length key (1, or 1 per year).
+#'   A key by year can hold AD values, when it comes from growth parameters.
 #' @param year,length_bin Model-year index (1 = first model year) and
 #'   length-bin index of each CAAL row.
 #' @param ageing_error The fleet's ageing-error matrix or matrices, or NULL.
@@ -91,13 +92,18 @@ by_row <- function(rows, matrices, year) {
 expected_conditional_age_at_length <- function(numbers_at_age, age_to_length,
                                                year, length_bin,
                                                ageing_error = NULL) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   numbers <- numbers_at_age[year, , drop = FALSE]
   probability_of_bin <- if (is.matrix(age_to_length)) {
     t(age_to_length[, length_bin, drop = FALSE])
   } else {
-    t(vapply(seq_along(year), function(i) {
-      age_to_length[[year[i]]][, length_bin[i]]
-    }, numeric(nrow(age_to_length[[1]]))))
+    # P(length bin | age) of each CAAL row, from the key of its year.
+    rows <- matrix(0, length(year), nrow(age_to_length[[1]]))
+    for (i in seq_along(year)) {
+      rows[i, ] <- age_to_length[[year[i]]][, length_bin[i]]
+    }
+    rows
   }
   at_age_and_length <- numbers * probability_of_bin
   proportion <- at_age_and_length / RTMB::rowSums(at_age_and_length)
