@@ -91,12 +91,13 @@
 #' - `logit_sel_at_age ~ rw(1 | age)`: a random walk from each age to the next,
 #'   for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)` give iid
 #'   and AR1 processes by age.
-#' - `log_growth_coefficient ~ (1 | year)` with `module_name = "Growth"` and
-#'   `estimation_type = "fixed_effects"`: log k of von Bertalanffy growth by
-#'   year around 1 mean, with length carried along cohorts (see
-#'   [setup_default_Growth()]). The mean and sd are on the log scale. As
-#'   random effects, k by year can take a lot of memory to build, because k
-#'   in 1 year changes the length keys of every later year.
+#' - `log_growth_coefficient ~ (1 | year)` with `module_name = "Growth"`,
+#'   `estimation_type = "fixed_effects"` and a constant `sd`, as
+#'   `sd = list(value = 0.1, estimation_type = "constant")`: log k of von
+#'   Bertalanffy growth by year around 1 mean, with length carried along
+#'   cohorts (see [setup_default_Growth()]). The mean and sd are on the log
+#'   scale. As random effects, k by year can take a lot of memory to build,
+#'   because k in 1 year changes the length keys of every later year.
 #'
 #' A growth parameter's label follows the scale the model estimates it on.
 #' An estimated L2 is `log_difference_mean_length_old`, so its process is on
@@ -105,7 +106,9 @@
 #' `mean_length_young` and `mean_length_old` before `add_process()`. A
 #' process or blocks by year on L1 with an estimated L2 need L2 by year too:
 #' add the process on L2 first, or give `mean_length_old` 1 row per model
-#' year that share 1 estimate through `map_group` before `add_process()`.
+#' year before `add_process()`. Rows that share 1 estimate through
+#' `map_group` keep L2 - L1 the same every year, not L2. To keep L2 the same,
+#' hold it constant, which puts L1 on the logit scale.
 #'
 #' With a partition, the axes are variables too:
 #' - `log_M ~ sex`: 1 M per sex.

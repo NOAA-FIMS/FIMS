@@ -666,8 +666,10 @@ growth_process_label <- function(parameters, target) {
         is mean_length_young + exp(log_difference_mean_length_old).",
         "i" = "Add the process on mean_length_old first, as
         {.code log_difference_mean_length_old ~ ...}. Or, before
-        {.fn add_process}, give mean_length_old 1 row per model year that
-        share 1 estimate through {.var map_group}."
+        {.fn add_process}, give mean_length_old 1 row per model year. Rows
+        that share 1 estimate through {.var map_group} keep the difference
+        from mean_length_young, not mean_length_old, the same every year. To
+        keep mean_length_old the same, hold it constant."
       ))
     }
     return(label)

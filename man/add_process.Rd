@@ -126,12 +126,13 @@ mean starts from the mean over years.
 \item \code{logit_sel_at_age ~ rw(1 | age)}: a random walk from each age to the next,
 for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)} give iid
 and AR1 processes by age.
-\item \code{log_growth_coefficient ~ (1 | year)} with \code{module_name = "Growth"} and
-\code{estimation_type = "fixed_effects"}: log k of von Bertalanffy growth by
-year around 1 mean, with length carried along cohorts (see
-\code{\link[=setup_default_Growth]{setup_default_Growth()}}). The mean and sd are on the log scale. As
-random effects, k by year can take a lot of memory to build, because k
-in 1 year changes the length keys of every later year.
+\item \code{log_growth_coefficient ~ (1 | year)} with \code{module_name = "Growth"},
+\code{estimation_type = "fixed_effects"} and a constant \code{sd}, as
+\code{sd = list(value = 0.1, estimation_type = "constant")}: log k of von
+Bertalanffy growth by year around 1 mean, with length carried along
+cohorts (see \code{\link[=setup_default_Growth]{setup_default_Growth()}}). The mean and sd are on the log
+scale. As random effects, k by year can take a lot of memory to build,
+because k in 1 year changes the length keys of every later year.
 }
 
 A growth parameter's label follows the scale the model estimates it on.
@@ -141,7 +142,9 @@ log(L2 - L1). L1 is \code{logit_mean_length_young} below a constant L2 and
 \code{mean_length_young} and \code{mean_length_old} before \code{add_process()}. A
 process or blocks by year on L1 with an estimated L2 need L2 by year too:
 add the process on L2 first, or give \code{mean_length_old} 1 row per model
-year that share 1 estimate through \code{map_group} before \code{add_process()}.
+year before \code{add_process()}. Rows that share 1 estimate through
+\code{map_group} keep L2 - L1 the same every year, not L2. To keep L2 the same,
+hold it constant, which puts L1 on the logit scale.
 
 With a partition, the axes are variables too:
 \itemize{

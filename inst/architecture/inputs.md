@@ -95,7 +95,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 ### Scales and special values
 
 - A label that starts with `log_` or `logit_` holds its value on that scale. For example, `logit_steep` is steepness on a logit scale, from 0.2 to 1 for Beverton-Holt and from 0.2 to `steep_max` for Ricker.
-- Growth values are on the natural scale, and `initialize_fims()` moves them to the scale they are estimated on.
+- Growth values are on the natural scale, and `initialize_fims()` moves them to the scale they are estimated on. A process or prior on a growth value names it on that scale, such as `log_growth_coefficient` or `log_difference_mean_length_old`, and acts there. `initialize_fims()` stops when a prior names a scale its value is no longer estimated on.
 - `add_process()` takes an sd and a correlation on the natural scale and writes `log_sd` and `logit_rho`. A prior applies on the scale the value is estimated on.
 - `log_Fmort` starts at -3, estimated. It is fixed at -200, which makes F effectively 0, where the catch is 0 and in every year of a fleet with no catch.
 - Rows with `module_name = "Data"`, such as `index_log_sd`, replace a value in the `uncertainty` formula, so it can be estimated.
