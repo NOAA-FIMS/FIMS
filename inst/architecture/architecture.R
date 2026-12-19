@@ -791,8 +791,8 @@ adding_rows <- list(
       "setup_default_Recruitment() and check_steep_max()."
     )),
     density = c(fact = paste(
-      "dmvnorm (#2103): 2 R files and 5 test files. It is not an",
-      "re_structure, so the tape tests need no case for it."
+      "dmvnorm (#2103): 2 R files and 5 test files. Its tape test",
+      "cases came with add_process() in #2104."
     )),
     data_type = c(fact = paste(
       "None since each type got its own file. The type in",
@@ -1307,7 +1307,8 @@ draw_structure <- function() {
       title = "Priors and processes", file = "R/processes.R",
       body = paste(
         "Priors on any value. A process lets a value vary by year, age or",
-        "level: iid, AR1 or random walk."
+        "level: iid, AR1 or random walk. cbind() correlates the yearly",
+        "deviations of several values."
       )
     )
   ), col = user)
@@ -1350,7 +1351,10 @@ draw_structure <- function() {
     list(title = "Priors", body = "On any value, from add_priors()"),
     list(
       title = "Processes",
-      body = "iid, AR1 or random walk, by year, age or level"
+      body = paste(
+        "iid, AR1 or random walk, by year, age or level. dmvnorm for",
+        "correlated deviations"
+      )
     ),
     list(title = "Data", body = "dnorm, dlnorm or dmultinom on each data set")
   ), col = run)
