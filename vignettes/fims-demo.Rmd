@@ -295,7 +295,7 @@ correlated_parameters |>
   dplyr::count(label, target_label, estimation_type)
 ```
 
-The `cholesky_correlation` row sets the correlation. It starts at 0, the same as 1 iid process per parameter. Its value x is not the correlation itself: with 2 parameters the correlation is `x / sqrt(1 + x^2)`, so x = 0.75 is a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`). `get_estimates()` reports x on that row, and the correlation with its standard error on the `inflection_point:slope_correlation` row. Only `(1 | year)` is supported. In simulation tests with 30 years of data, an estimated correlation often went to 1, so check an estimated correlation by simulation, or hold it constant.
+The `cholesky_correlation` row sets the correlation. It starts at 0, the same as 1 iid process per parameter. Its value x is not the correlation itself: with 2 parameters the correlation is `x / sqrt(1 + x^2)`, so x = 0.75 is a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`). `get_estimates()` reports x on that row, and the correlation with its standard error on the `inflection_point:slope_correlation` row. Only `(1 | year)` is supported. In simulation tests with 30 years of data, estimated yearly fixed effects, such as `log_Fmort`, pulled the estimate of a correlation toward 1. Check an estimated correlation by simulation, give it a prior, or hold it constant.
 
 ### Catchability
 

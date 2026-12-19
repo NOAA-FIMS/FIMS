@@ -171,12 +171,10 @@
 #' parameter needs 1 estimated value in each of the same years. `ar1()` and
 #' `rw()` with `cbind()` are not supported. With 2 or more penalized (fixed
 #' effects) parameters, [initialize_fims()] warns unless the correlation rows
-#' are constant or have a prior. Yearly fixed effects, such as `log_Fmort` by
-#' year, bias the maximum likelihood estimate of a correlation toward 1. In
-#' simulation tests with 30 years of data, an estimated correlation often
-#' went to 1, and fits that also integrated out those fixed effects gave
-#' estimates centered on the true value. Check an estimated correlation by
-#' simulation, give it a prior, or hold it constant.
+#' are constant or have a prior. In simulation tests with 30 years of data,
+#' estimated yearly fixed effects, such as `log_Fmort`, pulled the estimate
+#' of a correlation toward 1. Check an estimated correlation by simulation,
+#' give it a prior, or hold it constant.
 #'
 #' A process by age is for a target with 1 row per age and no years, such as
 #' `logit_sel_at_age`, `log_init_naa`, or the default `log_M`, which it gives
