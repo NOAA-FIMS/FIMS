@@ -1046,10 +1046,15 @@ test_that("initialize_partition() returns correct error messages", {
   # Rows edited by hand: in year 16, a row with NA on the area, which east
   # reads, and a west row.
   edited_by_hand <- dplyr::select(split_by_source, -source)
-  #' @description Test that initialize_partition() passes log_Fmort rows edited by hand to remove a column, with only the warning that the data column is ignored.
-  expect_warning(
-    object = FIMS:::initialize_partition(edited_by_hand, data_split_by_source),
-    regexp = "\"source\"\\s+are\\s+ignored"
+  hand_edited_warnings <- withr::with_options(
+    list(fims.core = "schedule"),
+    capture_warnings(initialize_fims(edited_by_hand, data_split_by_source))
+  )
+  #' @description Test that initialize_fims() builds log_Fmort rows edited by hand to remove a column, and its only warning is that the data column is ignored.
+  expect_match(
+    object = hand_edited_warnings,
+    regexp = "\"source\"\\s+are\\s+ignored",
+    all = TRUE
   )
   with_note <- edited_by_hand |>
     dplyr::mutate(note = dplyr::if_else(
