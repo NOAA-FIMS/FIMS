@@ -119,7 +119,6 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **Design rule 8:**
   - Some checks stop at their first problem, such as `check_module_rows()` (`R/modules.R`) and `check_form_names()` (`R/forms.R`). The partition, fishing, schedule, data-type and declaration checks collect every problem.
   - Size checks also run on the tape: `check_density_sizes()` (`R/model.R`), `category_age_matrix()` (`R/step_year.R`) and `check_growth_output()` (`R/growth.R`, called by both cores).
-  - A parameter with only 1 row, given a year such as `timing = 5`, is not checked against the model years (`check_parameter_years()` in `R/initialize_fims.R`). Catchability `log_q` then ignores the year, and Selectivity `slope` stops the fit with "subscript out of bounds".
 - **Errors teach:**
   - A data set with no `uncertainty` formula stops with base R's "attempt to select less than one element" (`initialize_likelihoods()` in `R/model_data.R`). Data with no `uncertainty` column stop with ".arg must be a character vector, expression, call, or formula." (`R/parse_data_distribution.R`).
   - An `NA` catch stops with a message that a `log_Fmort` row has no finite value, not that the catch is `NA` (`fishing_cells()` in `R/setup_default_parameters.R`).

@@ -115,7 +115,9 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 
 - Recruitment deviations (`log_devs`) cover every model year after the first. With an InitialNumbers form that reads cohort deviations, they start in the first model year or up to the number of ages minus 2 years before it, 1 for each cohort in the first-year numbers at age except the plus group.
 - With axes, the `log_Fmort` rows of 1 set of levels cover only the years with catch at those levels.
-- A parameter with only 1 row, given a year such as `timing = 5`, is not checked against the model years (see "Not yet true" in [README.md](README.md)). Some, such as Catchability `log_q`, ignore the year and use the value in every year. Others, such as Selectivity `slope`, stop the fit with "subscript out of bounds". Give the row `timing = NA` to use 1 value in every year.
+- 1 row of a density's own parameter, a data sd or a process or prior row, is 1 value whatever its timing.
+
+A module parameter with 1 row and a timing, such as Catchability `log_q` with `timing = 5`, stops unless that timing is the only model year. Give it `timing = NA` for 1 value in every year, or 1 row per model year.
 
 Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
 
