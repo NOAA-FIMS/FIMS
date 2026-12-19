@@ -2,9 +2,16 @@
 % Please edit documentation in R/processes.R
 \name{add_priors}
 \alias{add_priors}
-\title{Add a prior on 1 parameter}
+\title{Add a prior on 1 parameter, or a penalty on a model quantity}
 \usage{
-add_priors(parameters, formula, module_name, fleet = NA_character_)
+add_priors(
+  parameters,
+  formula,
+  module_name,
+  fleet = NA_character_,
+  years = NULL,
+  ages = NULL
+)
 }
 \arguments{
 \item{parameters}{The parameter tibble.}
@@ -14,6 +21,10 @@ distribution with its arguments. Each argument is 1 number, and the
 distribution scores the target on the scale the model estimates it.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
+
+\item{years, ages}{For a penalty, the years it scores, and for a quantity
+by age, the ages. A prior on a parameter scores each of its values and
+takes neither.}
 }
 \value{
 The parameter tibble with the prior's rows added.
@@ -24,14 +35,16 @@ a constant expected_mean row, and its other parameters as constant rows by
 the names the distribution uses, such as a log_sd row for the sd. Each row's
 \code{target_label} is the parameter's name in the model. \code{\link[=initialize_fims]{initialize_fims()}}
 stops if a row is not constant, as an estimated prior sd would shrink
-toward 0. A prior on a parameter with 1 value per year, age or category
-applies to each value, and its rows have \code{NA} on every axis.
-Values that share 1 estimate, such as a time block, are scored once, so the
-prior's weight does not depend on how many years share the estimate.
-Constant values are scored too, which adds a constant to the objective but
-does not change the estimates.
+toward 0.
 }
 \details{
+A prior on a parameter with 1 value per year, age or category applies to
+each value, and its rows have \code{NA} on every axis. Values that share 1
+estimate, such as a time block, are scored once, so the prior's weight does
+not depend on how many years share the estimate. Constant values are scored
+too, which adds a constant to the objective but does not change the
+estimates.
+
 A prior can use any distribution of the data's \code{uncertainty} column except
 \code{dmultinom}, written the same way, such as
 \code{inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5)}.
@@ -56,6 +69,43 @@ growth, and the recruitment \code{log_sd} as \code{log_sd}.
 \item An estimated likelihood parameter by its Data label, such as
 \code{index_log_sd}.
 }
+
+\code{add_priors()} also adds a penalty on a model quantity: a term in the
+objective that pulls the quantity toward the mean you give. Give
+\code{module_name = "Population"} and the years it scores in \code{years}, such as
+\code{spawning_biomass ~ normal(mean = 50000, sd = 10000)} with \code{years = 2010}.
+The quantities are:
+\itemize{
+\item By year: \code{spawning_biomass}, \code{spawning_biomass_ratio} (depletion, the
+spawning biomass over the unfished spawning biomass of the first year),
+\code{biomass}, \code{expected_recruitment}, \code{unfished_biomass},
+\code{unfished_spawning_biomass} and, in the schedule core, \code{spawning_output}.
+\item By year and age: \code{numbers_at_age} and \code{unfished_numbers_at_age}, which
+also need the ages in \code{ages}.
+}
+
+Each year, or each year and age, is 1 value, with its own expected_mean
+and log_sd rows that hold it in \code{timing} and \code{age}. The penalty reads the
+total over every category, such as both sexes, so its rows have no fleet or
+axis level. A 2nd call on the same quantity adds other values with their
+own mean and sd. For a quantity by age, the rows of all calls form 1 grid
+of years and ages, so a 2nd call gives the same ages in other years, or
+the same years at other ages. \code{\link[=initialize_fims]{initialize_fims()}} stops on a year that is
+not a model year.
+
+\code{\link[=run_modified_data_fims]{run_modified_data_fims()}} drops the rows after a retrospective peel's last
+year, so the peel drops the penalty in those years. In \code{\link[=get_estimates]{get_estimates()}},
+the penalty's expected_mean rows hold the log density of each value in
+\code{likelihood}.
+
+A normal penalty is the same as 1 more observation of the quantity with a
+known sd. The quantity is not a parameter, so no Jacobian is added. To give
+the penalty a CV, set sd to the mean times the CV.
+
+A lognormal prior or penalty scores x with \code{dlnorm()}, which includes
+-log(x). With no other data, it pulls the value toward the lognormal's
+mode, exp(meanlog - sdlog^2), not its median, exp(meanlog). That is 4\%
+lower at an sdlog of 0.2 and 22\% lower at 0.5.
 }
 \examples{
 \dontrun{
@@ -67,6 +117,11 @@ parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
 parameters |>
   add_priors(logit_steep ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
     module_name = "Recruitment"
+  )
+# A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05
+parameters |>
+  add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
+    module_name = "Population", years = 30
   )
 }
 }

@@ -22,13 +22,17 @@
 #'
 #' @param parameter_table The `parameter_table` from initialize_parameters().
 #' @param axes The axes of the partition.
+#' @param model_data The model data, for the model type, years and ages that
+#'   a penalty on a model quantity reads (quantity_prior_density()), or NULL
+#'   for a model with no penalty.
 #' @return A list of density specs, each with its type, nll_components label,
 #'   family, target, positions, expected values and hyperparameters, by flat
 #'   name.
 #' @noRd
-initialize_densities <- function(parameter_table, axes = character(0)) {
+initialize_densities <- function(parameter_table, axes = character(0),
+                                 model_data = NULL) {
   c(
-    prior_densities(parameter_table),
+    prior_densities(parameter_table, model_data),
     process_densities(parameter_table, axes)
   )
 }
@@ -44,9 +48,12 @@ initialize_densities <- function(parameter_table, axes = character(0)) {
 #' process's own sd. A prior on a constant value is still scored, so a
 #' likelihood profile, which holds the profiled parameter constant, includes
 #' the prior in its objective. A process leaves constant values out instead,
-#' because a constant is not a process value (process_densities()).
+#' because a constant is not a process value (process_densities()). A
+#' penalty on a model quantity, such as spawning_biomass, scores it in the
+#' years of its rows (quantity_prior_density()).
+#' @inheritParams initialize_densities
 #' @noRd
-prior_densities <- function(parameter_table) {
+prior_densities <- function(parameter_table, model_data = NULL) {
   prior_rows <- dplyr::filter(
     parameter_table,
     .data[["distribution_type"]] %in% "prior",
@@ -59,6 +66,16 @@ prior_densities <- function(parameter_table) {
     module_name <- groups[["module_name"]][group]
     fleet <- groups[["fleet"]][group]
     target_label <- groups[["target_label"]][group]
+    rows <- dplyr::filter(
+      prior_rows,
+      .data[["module_name"]] == .env[["module_name"]],
+      .data[["fleet"]] %in% .env[["fleet"]],
+      .data[["target_label"]] == .env[["target_label"]]
+    )
+    if (module_name == "Population" && target_label %in% prior_quantities &&
+      !is.null(model_data)) {
+      return(quantity_prior_density(rows, target_label, model_data))
+    }
     target <- if (is.na(fleet)) {
       paste(module_name, target_label, sep = ".")
     } else {
@@ -83,12 +100,6 @@ prior_densities <- function(parameter_table) {
       paste(target_rows[["rtmb_name"]], target_rows[["rtmb_level"]])
     )
     positions <- value_position(target_rows, shape_parameter(target_rows))
-    rows <- dplyr::filter(
-      prior_rows,
-      .data[["module_name"]] == .env[["module_name"]],
-      .data[["fleet"]] %in% .env[["fleet"]],
-      .data[["target_label"]] == .env[["target_label"]]
-    )
     name_of <- function(label) rows[["name"]][rows[["label"]] == label][1]
     check_density_parameter_rows(rows, target_rows, target)
     family <- prior_family(rows, target)
@@ -153,6 +164,110 @@ prior_family <- function(rows, target) {
     ))
   }
   distribution
+}
+
+#' The density spec of a penalty on a model quantity
+#'
+#' The quantity, such as spawning_biomass, has no parameter rows, so the
+#' penalty's expected_mean rows say which values it scores: 1 per row, at its
+#' `timing` and, for a quantity by year and age, its `age`. A quantity has 1
+#' row per model year and 1 more for the year after the last, so the value at
+#' year index y and age index a is at position y + (a - 1) * (n_years + 1),
+#' by column, as density_inputs() reads it. The penalty's mean and sd are read
+#' whole, so the positions follow the order of the mean's values. The
+#' quantity is the population total over every category, so the rows have no
+#' axis level or fleet.
+#'
+#' @param rows The penalty's own rows, from the parameter table.
+#' @param quantity The quantity's name.
+#' @inheritParams initialize_densities
+#' @noRd
+quantity_prior_density <- function(rows, quantity, model_data) {
+  name <- paste("Population", quantity, sep = ".")
+  model_type <- model_data[["model_type"]]
+  find_rows <- "Find the penalty's rows with {.code dplyr::filter(parameters,
+    target_label == \"{quantity}\")}."
+  if (!quantity %in% model_quantities[[model_type]][["population"]]) {
+    cli::cli_abort(c(
+      "x" = "The penalty on {.val {quantity}} names a quantity the
+      {.val {model_type}} model does not make.",
+      "i" = "Its population quantities are
+      {.val {intersect(prior_quantities,
+      model_quantities[[model_type]][['population']])}}.",
+      "i" = find_rows
+    ))
+  }
+  # A row with a fleet or an axis level, such as sex, would still score the
+  # total over every category.
+  level_columns <- Filter(
+    function(column) any(!is.na(rows[[column]])),
+    c("fleet", setdiff(names(rows), partition_reserved_names))
+  )
+  if (length(level_columns) > 0) {
+    cli::cli_abort(c(
+      "x" = "The penalty on {.val {quantity}} has rows with a level in
+      {.var {level_columns}}.",
+      "i" = "A penalty reads the population total over every fleet and
+      category, so its rows need {.code NA} in {.var {level_columns}}.",
+      "i" = find_rows
+    ))
+  }
+  mean_rows <- dplyr::filter(rows, .data[["label"]] == "expected_mean")
+  check_density_parameter_rows(rows, mean_rows, name)
+  # Every quantity a penalty reads, such as biomass, numbers at age or
+  # depletion, is positive by construction, so a lognormal density can score
+  # it. Its values are not known before the fit, so check_prior_values() has
+  # nothing to check.
+  family <- prior_family(rows, name)
+  years <- model_data[["start_year"]] + seq_len(model_data[["n_years"]]) - 1
+  ages <- model_data[["ages"]]
+  is_by_age <- quantity %in% population_quantities_by_year_age
+  year_index <- match(mean_rows[["timing"]], years)
+  age_index <- if (is_by_age) {
+    match(mean_rows[["age"]], ages)
+  } else {
+    dplyr::if_else(is.na(mean_rows[["age"]]), 1L, NA_integer_)
+  }
+  is_outside <- is.na(year_index) | is.na(age_index)
+  if (any(is_outside)) {
+    outside <- mean_rows[is_outside, ]
+    cells <- dplyr::if_else(
+      is.na(outside[["age"]]), paste("year", outside[["timing"]]),
+      paste("year", outside[["timing"]], "at age", outside[["age"]])
+    )
+    at_ages <- if (is_by_age) {
+      cli::format_inline(" at the model ages {year_ranges(ages)}")
+    } else {
+      ", with no age"
+    }
+    cli::cli_abort(c(
+      "x" = "The penalty on {.val {quantity}} has {cli::qty(length(cells))}
+      row{?s} for {.val {cells}}, which the model does not have.",
+      "i" = "A penalty scores a model quantity in the model years
+      {year_ranges(years)}{at_ages}, given in {.var timing}.",
+      "i" = find_rows
+    ))
+  }
+  position <- year_index + (age_index - 1) * (model_data[["n_years"]] + 1)
+  positions <- integer(length(position))
+  positions[value_position(mean_rows, shape_parameter(mean_rows))] <- position
+  hyperparameter_labels <- setdiff(unique(rows[["label"]]), "expected_mean")
+  spec <- list(
+    distribution_type = "prior",
+    nll_label = name,
+    family = family,
+    target = quantity,
+    positions = positions,
+    expected = mean_rows[["name"]][1],
+    hyperparameters = lapply(
+      stats::setNames(hyperparameter_labels, hyperparameter_labels),
+      function(label) rows[["name"]][rows[["label"]] == label][1]
+    ),
+    by_value = character(0),
+    fleet = NA_character_
+  )
+  check_density_arguments(spec)
+  spec
 }
 
 #' 1 density spec per process

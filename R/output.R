@@ -45,6 +45,7 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
   ) |>
     fill_data_columns(input, report, values, model) |>
     fill_process_columns(input, values, model) |>
+    fill_quantity_prior_columns(input, values, model) |>
     dplyr::mutate(
       # Fleet rows, and the rows of each fleet's selectivity and data
       # modules, are numbered by fleet order. The model has 1 population, so
@@ -368,6 +369,34 @@ fill_process_columns <- function(estimates, input, values, model) {
     estimates[["lpdf"]][target] <- dplyr::if_else(
       is.na(scored), NA_real_, sum(log_density)
     )
+  }
+  estimates
+}
+
+#' Add each value's log density to the rows of a penalty on a model quantity
+#'
+#' A penalty on a model quantity, such as spawning biomass in 1 year, has 1
+#' expected_mean row per value it scores (quantity_prior_density()). Each
+#' gets that value's log density in `likelihood`, and the penalty's total in
+#' `lpdf`. The quantity's own rows keep their estimate and standard error,
+#' and the `observed` and `likelihood` of any data fit to the quantity.
+#' @noRd
+fill_quantity_prior_columns <- function(estimates, input, values, model) {
+  for (density in input[["model_data"]][["densities"]]) {
+    is_quantity_prior <- density[["distribution_type"]] == "prior" &&
+      density[["observed"]][[1]][["kind"]] == "population"
+    if (!is_quantity_prior) {
+      next
+    }
+    inputs <- density_inputs(density, values, model, input[["model_data"]])
+    log_density <- as.vector(evaluate_density(density, inputs))
+    mean_name <- density[["expected"]][[1]][["name"]]
+    rows <- which(estimates[["name"]] %in% mean_name)
+    # The rows are in timing and age order, and the log densities in the
+    # order of the mean's values (by column).
+    position <- value_position(estimates[rows, ], values[[mean_name]])
+    estimates[["likelihood"]][rows] <- log_density[position]
+    estimates[["lpdf"]][rows] <- sum(log_density)
   }
   estimates
 }

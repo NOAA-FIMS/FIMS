@@ -319,7 +319,181 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   )
 })
 
+test_that("`add_priors()` puts a penalty on a model quantity in chosen years and ages", {
+  data_4_model <- FIMSFrame(data_big)
+  n_years <- get_n_years(data_4_model)
+  # 2 calls on spawning biomass, each with its own mean and sd.
+  quantity_priors <- parameters_big |>
+    add_priors(
+      spawning_biomass ~ normal(mean = 5000, sd = 1000),
+      module_name = "Population",
+      years = 10
+    ) |>
+    add_priors(
+      spawning_biomass ~ normal(mean = 7000, sd = 500),
+      module_name = "Population",
+      years = 12
+    ) |>
+    add_priors(
+      numbers_at_age ~ normal(mean = 1000, sd = 300),
+      module_name = "Population",
+      years = c(5, 6),
+      ages = c(3, 7)
+    )
+  spawning_biomass_rows <- quantity_priors |>
+    dplyr::filter(target_label %in% "spawning_biomass") |>
+    dplyr::select("label", "timing", "age", "value")
+  #' @description Test that 2 penalties on spawning biomass, in years 10 and 12, write an expected_mean and a log_sd row for each year, with the year in timing.
+  expect_equal(
+    object = spawning_biomass_rows,
+    expected = tibble::tibble(
+      label = rep(c("expected_mean", "log_sd"), 2),
+      timing = c(10, 10, 12, 12),
+      age = NA_real_,
+      value = c(5000, log(1000), 7000, log(500))
+    )
+  )
+  #' @description Test that a penalty on numbers at age in 2 years and 2 ages writes an expected_mean and a log_sd row for each of the 4 values.
+  expect_equal(
+    object = quantity_priors |>
+      dplyr::filter(target_label %in% "numbers_at_age") |>
+      dplyr::count(label, timing, age) |>
+      nrow(),
+    expected = 8
+  )
+
+  report_of <- function(parameters) {
+    initialize_fims(parameters, data_4_model) |>
+      fit_fims(optimize = FALSE) |>
+      get_report()
+  }
+  for (core in c("catch_at_age", "schedule")) {
+    withr::local_options(list(fims.core = core))
+    report <- report_of(quantity_priors)
+    spawning_biomass <- report[["spawning_biomass"]][[1]]
+    # The report lists numbers at age by year, then age.
+    numbers_at_age <- matrix(
+      report[["numbers_at_age"]][[1]],
+      nrow = n_years + 1, byrow = TRUE
+    )
+    spawning_biomass_nll <- -stats::dnorm(
+      spawning_biomass[10], 5000, 1000,
+      log = TRUE
+    ) - stats::dnorm(spawning_biomass[12], 7000, 500, log = TRUE)
+    numbers_at_age_nll <- -sum(stats::dnorm(
+      numbers_at_age[c(5, 6), c(3, 7)], 1000, 300,
+      log = TRUE
+    ))
+    #' @description Test that the penalty on spawning biomass is the normal negative log density of the model's spawning biomass in year 10, with the 1st call's mean and sd, plus year 12, with the 2nd call's, on both cores.
+    expect_equal(
+      object = report[["nll_components"]][["Population.spawning_biomass"]],
+      expected = spawning_biomass_nll,
+      label = core
+    )
+    #' @description Test that the penalty on numbers at age is the normal negative log density of the model's numbers at ages 3 and 7 in years 5 and 6, on both cores.
+    expect_equal(
+      object = report[["nll_components"]][["Population.numbers_at_age"]],
+      expected = numbers_at_age_nll,
+      label = core
+    )
+    #' @description Test that the 2 penalties add their negative log densities to the objective and change nothing else, on both cores.
+    expect_equal(
+      object = report[["jnll"]] - report_of(parameters_big)[["jnll"]],
+      expected = spawning_biomass_nll + numbers_at_age_nll,
+      label = core
+    )
+  }
+
+  # The schedule core, the last in the loop, is still set, so numbers_at_age
+  # is from the same core.
+  estimates <- quantity_priors |>
+    initialize_fims(data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates() |>
+    dplyr::filter(label == "numbers_at_age_prior_expected_mean") |>
+    dplyr::arrange(year, age)
+  #' @description Test that `get_estimates()` gives each value of a penalty on numbers at age its own log density in `likelihood`, at its year and age.
+  expect_equal(
+    object = estimates[["likelihood"]],
+    expected = stats::dnorm(
+      numbers_at_age[cbind(c(5, 5, 6, 6), c(3, 7, 3, 7))], 1000, 300,
+      log = TRUE
+    )
+  )
+  #' @description Test that `get_estimates()` gives each value of a penalty on numbers at age the penalty's total log density in `lpdf`.
+  expect_equal(
+    object = estimates[["lpdf"]],
+    expected = rep(-numbers_at_age_nll, 4)
+  )
+})
+
+test_that("a lognormal penalty is the lognormal log density of the quantity", {
+  data_4_model <- FIMSFrame(data_big)
+  lognormal_priors <- parameters_big |>
+    add_priors(
+      spawning_biomass_ratio ~ dlnorm(meanlog = log(0.4), sdlog = 0.2),
+      module_name = "Population",
+      years = c(10, 30)
+    )
+  for (core in c("catch_at_age", "schedule")) {
+    withr::local_options(list(fims.core = core))
+    fit <- initialize_fims(lognormal_priors, data_4_model) |>
+      fit_fims(optimize = FALSE)
+    report <- get_report(fit)
+    depletion <- report[["spawning_biomass_ratio"]][[1]][c(10, 30)]
+    log_density <- stats::dlnorm(depletion, log(0.4), 0.2, log = TRUE)
+    #' @description Test that a lognormal penalty on depletion in years 10 and 30 is the negative of `stats::dlnorm()` at the model's depletion, on both cores.
+    expect_equal(
+      object = report[["nll_components"]][[
+        "Population.spawning_biomass_ratio"
+      ]],
+      expected = -sum(log_density),
+      label = core
+    )
+    #' @description Test that `get_estimates()` gives each year of a lognormal penalty its `stats::dlnorm()` log density in `likelihood`, on both cores.
+    expect_equal(
+      object = get_estimates(fit) |>
+        dplyr::filter(label == "spawning_biomass_ratio_prior_expected_mean") |>
+        dplyr::arrange(year) |>
+        dplyr::pull(likelihood),
+      expected = log_density,
+      label = core
+    )
+  }
+})
+
 ## Edge handling ----
+test_that("a penalty reads the total over every category", {
+  # data_with_axis() and uniform_partition() are in helper-partition.R.
+  data_two_sex <- FIMSFrame(data_with_axis())
+  two_sex <- uniform_partition(parameters_big) |>
+    add_priors(
+      spawning_biomass ~ normal(mean = 5000, sd = 1000),
+      module_name = "Population",
+      years = 10
+    )
+  withr::local_options(list(fims.core = "schedule"))
+  report <- initialize_fims(two_sex, data_two_sex) |>
+    fit_fims(optimize = FALSE) |>
+    get_report()
+  #' @description Test that a penalty on spawning biomass in a 2-sex model scores the population total over both sexes.
+  expect_equal(
+    object = report[["nll_components"]][["Population.spawning_biomass"]],
+    expected = -stats::dnorm(
+      report[["spawning_biomass"]][[1]][10], 5000, 1000,
+      log = TRUE
+    )
+  )
+  female_rows <- dplyr::mutate(two_sex, sex = dplyr::if_else(
+    target_label %in% "spawning_biomass", "female", sex
+  ))
+  #' @description Test that `initialize_fims()` stops on a penalty row with a sex, because the penalty reads the total over both sexes.
+  expect_error(
+    object = initialize_fims(female_rows, data_two_sex),
+    regexp = "rows\\s+with\\s+a\\s+level\\s+in"
+  )
+})
+
 test_that("a hand-written prior mean for each value is matched by year", {
   # A hand-written prior on fleet1's log_Fmort (years 1 to 6) with 1 mean
   # per year, given with the target's timing so each mean stays with its year.
@@ -381,6 +555,42 @@ test_that("a hand-written prior mean for each value is matched by year", {
       FIMS:::initialize_parameters(per_year_sd_prior)[["parameter_table"]]
     ),
     regexp = "do not\\s+match"
+  )
+})
+
+test_that("a tight penalty on depletion holds it at its mean, and a peel drops it", {
+  skip_if(Sys.getenv("RUN_SLOW_TESTS") != "true", "Skipping: RUN_SLOW_TESTS is not set to true.")
+  data_4_model <- FIMSFrame(data_big)
+  n_years <- get_n_years(data_4_model)
+  fit_of <- function(parameters) {
+    initialize_fims(parameters, data_4_model) |>
+      fit_fims(optimize = TRUE, get_sd = FALSE)
+  }
+  last_depletion <- function(fit) {
+    get_report(fit)[["spawning_biomass_ratio"]][[1]][n_years]
+  }
+  base_depletion <- last_depletion(fit_of(parameters_big))
+  # A target 20% below the fitted depletion, with a CV of 0.1%.
+  target <- 0.8 * base_depletion
+  penalized <- parameters_big |>
+    add_priors(
+      spawning_biomass_ratio ~ normal(mean = target, sd = 0.001 * target),
+      module_name = "Population",
+      years = n_years
+    )
+  #' @description Test that a penalty on depletion in the last year with a CV of 0.1% holds the fitted depletion within 1% of its mean, 20% below the fit without it.
+  expect_equal(
+    object = last_depletion(fit_of(penalized)),
+    expected = target,
+    tolerance = 0.01
+  )
+  peel <- suppressMessages(run_modified_data_fims(
+    years_to_remove = 1, data = data_4_model, parameters = penalized
+  ))
+  #' @description Test that a retrospective peel of 1 year drops a penalty in the last year, which is after the peel's last year.
+  expect_false(
+    object = "Population.spawning_biomass_ratio" %in%
+      FIMS:::label_nll_components(get_input(peel)[["model_data"]])
   )
 })
 
@@ -632,5 +842,141 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
       "\"Catchability.survey1.log_q_prior_expected_mean\"\\s+and\\s+",
       "\"Catchability.survey1.log_q_prior_log_sd\"\\s+are\\s+not\\s+constant"
     )
+  )
+})
+
+test_that("a penalty on a model quantity stops on years, ages, fleets or rows it cannot score", {
+  add_spawning_biomass_prior <- function(formula = spawning_biomass ~
+                                           normal(mean = 5000, sd = 1000),
+                                         ...) {
+    add_priors(parameters_big, formula, module_name = "Population", ...)
+  }
+  #' @description Test that `add_priors()` stops on a penalty on a model quantity with no years.
+  expect_error(
+    object = add_spawning_biomass_prior(),
+    regexp = "in\\s+the\\s+years\\s+given"
+  )
+  #' @description Test that `add_priors()` stops on a year that is not a whole number.
+  expect_error(
+    object = add_spawning_biomass_prior(years = 10.5),
+    regexp = "in\\s+the\\s+years\\s+given"
+  )
+  #' @description Test that `add_priors()` stops on ages for a quantity with 1 value per year.
+  expect_error(
+    object = add_spawning_biomass_prior(years = 10, ages = 3),
+    regexp = "has 1 value per year"
+  )
+  #' @description Test that `add_priors()` stops on a quantity by year and age with no ages.
+  expect_error(
+    object = add_spawning_biomass_prior(
+      numbers_at_age ~ normal(mean = 1000, sd = 300),
+      years = 10
+    ),
+    regexp = "needs\\s+the\\s+ages"
+  )
+  #' @description Test that `add_priors()` stops on a penalty that names a fleet, because it reads the population total.
+  expect_error(
+    object = add_spawning_biomass_prior(years = 10, fleet = "fleet1"),
+    regexp = "takes\\s+no"
+  )
+  #' @description Test that `add_priors()` stops on a prior on the log of a model quantity.
+  expect_error(
+    object = add_spawning_biomass_prior(
+      log(spawning_biomass) ~ normal(mean = log(5000), sd = 0.2),
+      years = 10
+    ),
+    regexp = "function\\s+of\\s+a\\s+quantity"
+  )
+  #' @description Test that `add_priors()` stops on years for a prior on a parameter, which scores each of its values.
+  expect_error(
+    object = add_priors(
+      parameters_big,
+      log_rzero ~ normal(mean = 13, sd = 1),
+      module_name = "Recruitment",
+      years = 10
+    ),
+    regexp = "a\\s+parameter"
+  )
+  #' @description Test that `add_priors()` stops on a 2nd penalty on a year that already has 1.
+  expect_error(
+    object = add_spawning_biomass_prior(years = c(10, 12)) |>
+      add_priors(
+        spawning_biomass ~ normal(mean = 6000, sd = 1000),
+        module_name = "Population",
+        years = c(12, 14)
+      ),
+    regexp = "already\\s+has\\s+a\\s+penalty\\s+in\\s+year\\s+12"
+  )
+  #' @description Test that `add_priors()` stops on a 2nd penalty on numbers at age whose ages and years do not form 1 grid with the 1st.
+  expect_error(
+    object = add_spawning_biomass_prior(
+      numbers_at_age ~ normal(mean = 1000, sd = 300),
+      years = 5,
+      ages = 3
+    ) |>
+      add_priors(
+        numbers_at_age ~ normal(mean = 1000, sd = 300),
+        module_name = "Population",
+        years = 6,
+        ages = 7
+      ),
+    regexp = "not\\s+each\\s+age\\s+in\\s+each"
+  )
+  #' @description Test that `add_priors()` stops on a 2nd penalty on a quantity with another distribution than the 1st.
+  expect_error(
+    object = add_spawning_biomass_prior(years = 10) |>
+      add_priors(
+        spawning_biomass ~ dlnorm(meanlog = log(5000), sdlog = 0.2),
+        module_name = "Population",
+        years = 12
+      ),
+    regexp = "same\\s+distribution"
+  )
+
+  data_4_model <- FIMSFrame(data_big)
+  #' @description Test that `initialize_fims()` stops on a penalty in a year after the model years, and names it.
+  expect_error(
+    object = initialize_fims(
+      add_spawning_biomass_prior(years = c(10, 31)),
+      data_4_model
+    ),
+    regexp = "row\\s+for\\s+\"year\\s+31\""
+  )
+  #' @description Test that `initialize_fims()` stops on a penalty on numbers at an age the model does not have, and names it.
+  expect_error(
+    object = initialize_fims(
+      add_spawning_biomass_prior(
+        numbers_at_age ~ normal(mean = 1000, sd = 300),
+        years = 10,
+        ages = 20
+      ),
+      data_4_model
+    ),
+    regexp = "\"year\\s+10\\s+at\\s+age\\s+20\""
+  )
+  #' @description Test that `initialize_fims()` stops on a hand-written age on a penalty on spawning biomass, which has 1 value per year.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(
+        add_spawning_biomass_prior(years = 10),
+        age = dplyr::if_else(target_label %in% "spawning_biomass", 3, age)
+      ),
+      data_4_model
+    ),
+    regexp = "with\\s+no\\s+age"
+  )
+  #' @description Test that the catch-at-age model stops on a penalty on spawning output, which only the schedule core makes.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "catch_at_age"),
+      initialize_fims(
+        add_spawning_biomass_prior(
+          spawning_output ~ normal(mean = 5000, sd = 1000),
+          years = 10
+        ),
+        data_4_model
+      )
+    ),
+    regexp = "does\\s+not\\s+make"
   )
 })

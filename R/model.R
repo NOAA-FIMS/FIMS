@@ -106,6 +106,14 @@ population_quantities_by_year <- c(
   "expected_recruitment", "spawning_biomass", "biomass", "unfished_biomass",
   "unfished_spawning_biomass", "spawning_biomass_ratio", "spawning_output"
 )
+# The population quantities by year and age: [year, age] matrices with the
+# same rows, 1 per model year and 1 more for the year after the last. A
+# penalty on 1 of them reads its values at a year and age
+# (quantity_prior_density()).
+# test-density-registry.R checks their shapes against what the model makes.
+population_quantities_by_year_age <- c(
+  "numbers_at_age", "unfished_numbers_at_age"
+)
 
 # Likelihood -----------------------------------------------------------------
 

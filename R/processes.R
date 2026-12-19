@@ -1041,19 +1041,21 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
   ))
 }
 
-#' Add a prior on 1 parameter
+#' Add a prior on 1 parameter, or a penalty on a model quantity
 #'
 #' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
 #' a constant expected_mean row, and its other parameters as constant rows by
 #' the names the distribution uses, such as a log_sd row for the sd. Each row's
 #' `target_label` is the parameter's name in the model. [initialize_fims()]
 #' stops if a row is not constant, as an estimated prior sd would shrink
-#' toward 0. A prior on a parameter with 1 value per year, age or category
-#' applies to each value, and its rows have `NA` on every axis.
-#' Values that share 1 estimate, such as a time block, are scored once, so the
-#' prior's weight does not depend on how many years share the estimate.
-#' Constant values are scored too, which adds a constant to the objective but
-#' does not change the estimates.
+#' toward 0.
+#'
+#' A prior on a parameter with 1 value per year, age or category applies to
+#' each value, and its rows have `NA` on every axis. Values that share 1
+#' estimate, such as a time block, are scored once, so the prior's weight does
+#' not depend on how many years share the estimate. Constant values are scored
+#' too, which adds a constant to the objective but does not change the
+#' estimates.
 #'
 #' A prior can use any distribution of the data's `uncertainty` column except
 #' `dmultinom`, written the same way, such as
@@ -1079,10 +1081,48 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' - An estimated likelihood parameter by its Data label, such as
 #'   `index_log_sd`.
 #'
+#' `add_priors()` also adds a penalty on a model quantity: a term in the
+#' objective that pulls the quantity toward the mean you give. Give
+#' `module_name = "Population"` and the years it scores in `years`, such as
+#' `spawning_biomass ~ normal(mean = 50000, sd = 10000)` with `years = 2010`.
+#' The quantities are:
+#' - By year: `spawning_biomass`, `spawning_biomass_ratio` (depletion, the
+#'   spawning biomass over the unfished spawning biomass of the first year),
+#'   `biomass`, `expected_recruitment`, `unfished_biomass`,
+#'   `unfished_spawning_biomass` and, in the schedule core, `spawning_output`.
+#' - By year and age: `numbers_at_age` and `unfished_numbers_at_age`, which
+#'   also need the ages in `ages`.
+#'
+#' Each year, or each year and age, is 1 value, with its own expected_mean
+#' and log_sd rows that hold it in `timing` and `age`. The penalty reads the
+#' total over every category, such as both sexes, so its rows have no fleet or
+#' axis level. A 2nd call on the same quantity adds other values with their
+#' own mean and sd. For a quantity by age, the rows of all calls form 1 grid
+#' of years and ages, so a 2nd call gives the same ages in other years, or
+#' the same years at other ages. [initialize_fims()] stops on a year that is
+#' not a model year.
+#'
+#' [run_modified_data_fims()] drops the rows after a retrospective peel's last
+#' year, so the peel drops the penalty in those years. In [get_estimates()],
+#' the penalty's expected_mean rows hold the log density of each value in
+#' `likelihood`.
+#'
+#' A normal penalty is the same as 1 more observation of the quantity with a
+#' known sd. The quantity is not a parameter, so no Jacobian is added. To give
+#' the penalty a CV, set sd to the mean times the CV.
+#'
+#' A lognormal prior or penalty scores x with `dlnorm()`, which includes
+#' -log(x). With no other data, it pulls the value toward the lognormal's
+#' mode, exp(meanlog - sdlog^2), not its median, exp(meanlog). That is 4%
+#' lower at an sdlog of 0.2 and 22% lower at 0.5.
+#'
 #' @inheritParams add_process
 #' @param formula `target ~ normal(mean = , sd = )`, or `target ~` another
 #'   distribution with its arguments. Each argument is 1 number, and the
 #'   distribution scores the target on the scale the model estimates it.
+#' @param years,ages For a penalty, the years it scores, and for a quantity
+#'   by age, the ages. A prior on a parameter scores each of its values and
+#'   takes neither.
 #' @return The parameter tibble with the prior's rows added.
 #' @keywords setup_default_parameters
 #' @export
@@ -1097,11 +1137,47 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   add_priors(logit_steep ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
 #'     module_name = "Recruitment"
 #'   )
+#' # A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05
+#' parameters |>
+#'   add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
+#'     module_name = "Population", years = 30
+#'   )
 #' }
-add_priors <- function(parameters, formula, module_name, fleet = NA_character_) {
+add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
+                       years = NULL, ages = NULL) {
   parameters <- add_process_columns(parameters)
+  if (length(formula) == 3 && is.call(formula[[2]])) {
+    cli::cli_abort(c(
+      "x" = "The prior is on {.code {deparse1(formula[[2]])}}.",
+      "i" = "A prior names 1 parameter, on the scale the model estimates it,
+      or 1 model quantity, such as {.code spawning_biomass}.",
+      "i" = "A prior on a function of a quantity, such as its log, is not
+      supported. Use {.code dlnorm()} on the quantity, or {.code normal()}
+      with an sd of the mean times a CV."
+    ))
+  }
   target <- as.character(formula[[2]])
   prior <- read_prior(formula[[3]], target, environment(formula))
+  if (module_name %in% "Population" && target %in% prior_quantities) {
+    if (!all(is.na(fleet))) {
+      cli::cli_abort(c(
+        "x" = "The penalty on {.val {target}} names the fleet
+        {.val {fleet}}.",
+        "i" = "A penalty reads the population total over every fleet and
+        category, so it takes no {.arg fleet}."
+      ))
+    }
+    return(add_quantity_prior(parameters, target, prior, years, ages))
+  }
+  if (!is.null(years) || !is.null(ages)) {
+    cli::cli_abort(c(
+      "x" = "{.arg years} or {.arg ages} is given for a prior on
+      {.val {target}}, a parameter.",
+      "i" = "They pick the values of a model quantity, such as
+      {.val spawning_biomass}. A prior on a parameter scores each of its
+      values."
+    ))
+  }
   is_target <- prior_target_rows(parameters, target, module_name, fleet)
   target_fleets <- unique(parameters[["fleet"]][is_target])
   if (has_prior(parameters, target, module_name, target_fleets)) {
@@ -1128,6 +1204,117 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_) 
     dplyr::mutate(template, label = "expected_mean", value = prior[["mean"]]),
     unname(parameter_rows)
   )
+}
+
+# The model quantities a prior can name, with module_name "Population": the
+# population quantities by year, and by year and age (R/model.R).
+prior_quantities <- c(
+  population_quantities_by_year, population_quantities_by_year_age
+)
+
+#' Write the rows of a penalty on a model quantity
+#'
+#' A model quantity, such as spawning biomass, has no rows of its own, so the
+#' penalty's rows say which of its values are scored: 1 expected_mean row and
+#' 1 row per density parameter, such as log_sd, for each year, or each year
+#' and age, in `timing` and `age`. quantity_prior_density() reads the
+#' quantity there.
+#'
+#' @inheritParams add_priors
+#' @param target The quantity's name.
+#' @param prior The output of read_prior().
+#' @noRd
+add_quantity_prior <- function(parameters, target, prior, years, ages) {
+  is_by_age <- target %in% population_quantities_by_year_age
+  is_whole <- function(values) {
+    is.numeric(values) && length(values) > 0 && all(is.finite(values)) &&
+      all(values == round(values)) && anyDuplicated(values) == 0
+  }
+  if (!is_whole(years)) {
+    cli::cli_abort(c(
+      "x" = "{.arg years} is {.val {deparse1(years)}} for the penalty on
+      {.val {target}}.",
+      "i" = "A penalty scores a model quantity in the years given in
+      {.arg years}, whole numbers on the scale of the data's {.var timing},
+      such as {.code years = 2010}."
+    ))
+  }
+  if (is_by_age && !is_whole(ages)) {
+    cli::cli_abort(c(
+      "x" = "{.arg ages} is {.val {deparse1(ages)}} for the penalty on
+      {.val {target}}.",
+      "i" = "{.val {target}} has 1 value per year and age, so the penalty
+      needs the ages it scores in {.arg ages}, such as {.code ages = 3}."
+    ))
+  }
+  if (!is_by_age && !is.null(ages)) {
+    cli::cli_abort(c(
+      "x" = "{.arg ages} is given for the penalty on {.val {target}}.",
+      "i" = "{.val {target}} has 1 value per year. Only
+      {.val {population_quantities_by_year_age}} take {.arg ages}."
+    ))
+  }
+  values <- expand.grid(
+    timing = as.integer(years), age = if (is_by_age) ages else NA_real_
+  )
+  is_mean_row <- parameters[["distribution_type"]] %in% "prior" &
+    parameters[["module_name"]] %in% "Population" &
+    parameters[["target_label"]] %in% target &
+    parameters[["label"]] %in% "expected_mean"
+  scored <- dplyr::semi_join(
+    values, parameters[is_mean_row, ],
+    by = c("timing", "age")
+  )
+  if (nrow(scored) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} already has a penalty in
+      {cli::qty(nrow(scored))}year{?s} {.val {unique(scored[['timing']])}}.",
+      "i" = "Each value of a model quantity takes 1 penalty. Give the other
+      years, or remove the rows with {.code dplyr::filter(parameters,
+      !target_label %in% \"{target}\")}."
+    ))
+  }
+  earlier_distribution <- unique(parameters[["distribution"]][is_mean_row])
+  if (!all(earlier_distribution %in% prior[["distribution"]])) {
+    cli::cli_abort(c(
+      "x" = "The penalty on {.val {target}} is {.code {prior[['family']]}},
+      and an earlier call's is {.val {earlier_distribution}}.",
+      "i" = "Every call on 1 quantity uses the same distribution."
+    ))
+  }
+  # The mean and sd of a quantity by age are read as 1 matrix by year and age
+  # (shape_parameter()), so the rows of every call need each age in each
+  # year.
+  cells <- dplyr::bind_rows(
+    parameters[is_mean_row, c("timing", "age")], values
+  )
+  is_grid <- nrow(cells) == length(unique(cells[["timing"]])) *
+    length(unique(cells[["age"]]))
+  if (is_by_age && !is_grid) {
+    earlier <- parameters[is_mean_row, ]
+    cli::cli_abort(c(
+      "x" = "The penalty on {.val {target}} would score years
+      {.val {sort(unique(cells[['timing']]))}} and ages
+      {.val {sort(unique(cells[['age']]))}}, but not each age in each
+      year.",
+      "i" = "The rows of every call on a quantity by age form 1 grid of
+      years and ages. Give the ages {.val {sort(unique(earlier[['age']]))}}
+      in other years, or the years
+      {.val {sort(unique(earlier[['timing']]))}} at other ages."
+    ))
+  }
+  # The mean, then each density parameter, such as log_sd, for every value.
+  row_values <- c(list(expected_mean = prior[["mean"]]), prior[["rows"]])
+  rows <- lapply(row_values, function(value) {
+    tibble::tibble(values, value = value)
+  })
+  rows <- dplyr::bind_rows(rows, .id = "label") |>
+    dplyr::mutate(
+      module_name = "Population", estimation_type = "constant",
+      distribution_type = "prior", distribution = prior[["distribution"]],
+      target_label = target
+    )
+  dplyr::bind_rows(parameters, rows)
 }
 
 #' Read a prior's density and its values

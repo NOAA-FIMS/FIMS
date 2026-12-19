@@ -119,7 +119,7 @@ initialize_fims <- function(parameters, data) {
   }
   parameter_names <- unique(parameter_table[["name"]])
   density_specs <- c(
-    initialize_densities(parameter_table, axes),
+    initialize_densities(parameter_table, axes, model_data),
     data_density_specs(
       model_data[["likelihoods"]], parameter_names, model_data[["n_years"]]
     )
@@ -758,7 +758,8 @@ check_parameters_not_by_year <- function(parameters) {
 #' timing is an error unless the model has 1 year, because it is neither 1
 #' value for every year nor 1 value for each year. 1 row of a density's own
 #' parameter (a data sd, or a process or prior row) is 1 value whatever its
-#' timing.
+#' timing. A penalty on a model quantity, such as spawning biomass, has rows
+#' only in the years it scores, which quantity_prior_density() checks.
 #'
 #' Recruitment deviations (log_devs or log_r) start in the 2nd model year
 #' with Free initial numbers, whose values include the first year's recruits.
@@ -839,7 +840,13 @@ check_parameter_years <- function(parameters, years, ages,
       rows[["module_name"]][1] == "Data"
     is_one_value <- all(is.na(rows[["timing"]])) ||
       (nrow(rows) == 1 && is_density_parameter)
-    if (is_fmort_by_level || (!is_deviation_value && is_one_value)) {
+    # A penalty on a model quantity, such as spawning biomass, has rows only
+    # in the years it scores (quantity_prior_density()).
+    is_quantity_prior <- rows[["module_name"]][1] == "Population" &&
+      any(rows[["distribution_type"]] %in% "prior") &&
+      rows[["target_label"]][1] %in% prior_quantities
+    if (is_fmort_by_level || is_quantity_prior ||
+      (!is_deviation_value && is_one_value)) {
       next
     }
     # 1 row with a timing is a matrix of 1 year (shape_parameter()), with no

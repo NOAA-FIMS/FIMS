@@ -318,10 +318,10 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
       FIMS:::density_functions,
       list(dmvnorm_covariance = multivariate_normal)
     ),
-    initialize_densities = function(parameter_table, axes) {
+    initialize_densities = function(parameter_table, axes, model_data) {
       c(
         list(multivariate_prior),
-        original_initialize_densities(parameter_table, axes)
+        original_initialize_densities(parameter_table, axes, model_data)
       )
     }
   )
@@ -423,6 +423,15 @@ test_that("the population quantities by year have the year after the last model 
       ),
       expected = names(population)[is_next_year]
     )
+    by_year_age <- population[FIMS:::population_quantities_by_year_age]
+    #' @description Test that each population quantity by year and age is a matrix with 1 row per model year and the year after the last, and 1 column per age, in both cores, so a prior reads its value at a year and age.
+    expect_equal(
+      object = lapply(by_year_age, dim),
+      expected = lapply(
+        by_year_age, \(value) c(n_years + 1, length(get_ages(data_4_model)))
+      ),
+      label = core
+    )
   }
 })
 
@@ -522,8 +531,11 @@ test_that("a misspelled name in any density stops, naming it", {
     hyperparameters = list(log_sd = log(0.5)), fleet = NA_character_
   )
   local_mocked_bindings(
-    initialize_densities = function(parameter_table, axes) {
-      c(list(misspelled_target), original_initialize_densities(parameter_table, axes))
+    initialize_densities = function(parameter_table, axes, model_data) {
+      c(
+        list(misspelled_target),
+        original_initialize_densities(parameter_table, axes, model_data)
+      )
     }
   )
   #' @description Test that initialize_fims() stops on a misspelled target of a density, naming the density and the name.
