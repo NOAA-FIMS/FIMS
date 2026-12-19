@@ -273,13 +273,16 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #' 1 density spec per process
 #'
 #' Target rows have `distribution_type` "process". Their hyperparameters are
-#' rows labeled expected_mean, log_sd and logit_rho with the target's label
+#' rows labeled expected_mean, log_sd and logit_rho (logit_rho_age and
+#' logit_rho_year for an AR1 process across ages) with the target's label
 #' in `target_label`. The recruitment process rows from
 #' setup_default_parameters() have no target_label: their log_sd belongs to
 #' log_devs or log_r.
 #'
 #' An iid process is normal, each value on its own (the dnorm density). An
-#' AR1 process or random walk is the density its `re_structure` names. The
+#' AR1 process or random walk is the density its `re_structure` names. An
+#' AR1 process across ages, by itself or with years linked too, scores the
+#' [year, age] matrix of the target, so every value must be estimated. The
 #' mean of the density is the expected_mean parameter if there is one.
 #' Otherwise it is the population quantity recruitment_process_means names
 #' for log_r, or 0 (log_devs, other deviations, random walks).
@@ -308,7 +311,8 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #' @noRd
 process_densities <- function(parameter_table, axes = character(0)) {
   hyperparameter_labels <- c(
-    "expected_mean", "log_sd", "logit_rho", "cholesky_correlation"
+    "expected_mean", "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year",
+    "cholesky_correlation"
   )
   is_process <- parameter_table[["distribution_type"]] %in% "process"
   targets <- dplyr::filter(
@@ -354,6 +358,9 @@ process_densities <- function(parameter_table, axes = character(0)) {
         {.code dplyr::filter(parameters, distribution_type == \"process\")}."
       ))
     }
+    if (process_structure %in% c("ar1_age", "ar1_age_year")) {
+      check_age_year_grid(target_rows, target)
+    }
     # A process's own rows name their target in target_label. The 1
     # exception is the default recruitment process from
     # setup_default_parameters(), whose log_sd row has no target_label and
@@ -388,12 +395,15 @@ process_densities <- function(parameter_table, axes = character(0)) {
         distribution_type == \"process\")}."
       ))
     }
-    if (process_structure == "ar1" && is.na(hyperparameter_name["logit_rho"])) {
+    rho_labels <- process_rho_labels[[process_structure]]
+    missing_rho <- rho_labels[is.na(hyperparameter_name[rho_labels])]
+    if (length(missing_rho) > 0) {
       cli::cli_abort(c(
-        "x" = "The AR1 process on {.val {target}} has no {.val logit_rho}
+        "x" = "The AR1 process on {.val {target}} has no {.val {missing_rho}}
         row.",
-        "i" = "An AR1 process needs a {.val logit_rho} row whose
-        {.var target_label} is the target. {.fn add_process} adds it.",
+        "i" = "An AR1 process needs {cli::qty(length(rho_labels))}
+        {?a/the} {.val {rho_labels}} row{?s} whose {.var target_label} is the
+        target. {.fn add_process} adds {?it/them}.",
         "i" = "Find the process rows with {.code dplyr::filter(parameters,
         distribution_type == \"process\")}."
       ))
@@ -408,7 +418,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
     }
     family <- if (process_structure == "iid") "dnorm" else process_structure
     density_parameters <- as.list(hyperparameter_name[intersect(
-      c("log_sd", "logit_rho"), names(hyperparameter_name)
+      c("log_sd", rho_labels), names(hyperparameter_name)
     )])
     # A mean, sd or rho with 1 row per target value is read at the target's
     # positions, so each target value is scored with its own. Its rows match
@@ -712,7 +722,8 @@ process_steps <- function(target_rows, is_estimated, target) {
       "x" = "The AR1 process or random walk on {.val {target}} has values
       that vary by year and by age.",
       "i" = "An AR1 process or random walk varies by year or by age, not
-      both. Use {.code (1 | age:year)} for an iid process by age and year.",
+      both. By age and year, use {.code (1 | age:year)},
+      {.code ar1(0 + age | year)} or {.code ar1(ar1(0 + age | year))}.",
       "i" = count_rows
     ))
   }
@@ -736,6 +747,40 @@ process_steps <- function(target_rows, is_estimated, target) {
     return(NULL)
   }
   steps
+}
+
+#' Stop unless an AR1 process across ages has 1 estimated value per year and
+#' age
+#'
+#' Its density scores the target as 1 [year, age] matrix, so every year and
+#' age needs 1 value, and each value must be estimated. A constant value, or
+#' 2 values for 1 year and age, such as rows by sex, has no place in it.
+#'
+#' @inheritParams process_steps
+#' @noRd
+check_age_year_grid <- function(target_rows, target) {
+  is_estimated <- target_rows[["estimation_type"]] != "constant"
+  cells <- target_rows[c("timing", "age")]
+  is_grid <- !anyNA(cells) && anyDuplicated(cells) == 0 &&
+    nrow(cells) == dplyr::n_distinct(cells[["timing"]]) *
+      dplyr::n_distinct(cells[["age"]])
+  if (is_grid && all(is_estimated)) {
+    return(invisible(TRUE))
+  }
+  problem <- if (!is_grid) {
+    "rows that are not 1 per year and age"
+  } else {
+    "constant values"
+  }
+  cli::cli_abort(c(
+    "x" = "The AR1 process across ages on {.val {target}} has {problem}.",
+    "i" = "It scores the values as 1 matrix by year and age, so it needs 1
+    estimated value for each year and age.",
+    "i" = "Count the rows with {.code dplyr::filter(parameters, module_name ==
+    \"{target_rows[['module_name']][1]}\", label ==
+    \"{target_rows[['original_label']][1]}\") |> dplyr::count(timing, age,
+    estimation_type)}."
+  ))
 }
 
 #' Check that a process has estimated values
@@ -1428,7 +1473,9 @@ check_shared_expected_rows <- function(densities, components = NULL) {
 check_density_parameters <- function(specs, parameter_table) {
   is_module_row <- is.na(parameter_table[["target_label"]]) &
     !parameter_table[["module_name"]] %in% "Data" &
-    !parameter_table[["label"]] %in% c("expected_mean", "log_sd", "logit_rho")
+    !parameter_table[["label"]] %in% c(
+      "expected_mean", "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year"
+    )
   module_parameter_names <- parameter_table[["name"]][is_module_row]
   for (spec in specs) {
     names_read <- unlist(Filter(

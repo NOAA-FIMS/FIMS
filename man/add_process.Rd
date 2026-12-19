@@ -34,7 +34,8 @@ rows when there is a random term, or of its estimated rows when some are
 constant.}
 
 \item{sd, rho}{Starting value and estimation type of the process SD (on the
-natural scale, > 0) and AR1 correlation (between -1 and 1).}
+natural scale, > 0) and AR1 correlation (between -1 and 1). Each rho of
+an AR1 process across ages starts from \code{rho}.}
 
 \item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
 for the model ages when the formula uses age and the target has 1 row
@@ -123,6 +124,10 @@ process around 2 block means.
 age, the 1 mean starts from the mean of the values given.
 \item \code{log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)}: an iid process by
 age and year.
+\item \code{log_M ~ 1 + ar1(0 + age | year)}: an AR1 process across the ages of
+each year, with the years independent, as the term is in glmmTMB.
+\item \code{log_M ~ 1 + ar1(ar1(0 + age | year))}: the 2D AR1 by age and year. The
+outer \code{ar1()} links the years with an AR1 process too.
 \item \code{log_M ~ factor(age) + (1 | year)} on M given by age: 1 mean per age, and
 1 deviation per year shared by every age, so each year's deviation
 scales M at every age by the same factor. To keep the M at age given,
@@ -220,6 +225,22 @@ fixed effects of other parameters, such as \code{log_Fmort}, pulled the
 estimate of a correlation toward 1. Check an estimated correlation by
 simulation, and give it a prior or hold it constant.
 
+An AR1 process across ages writes a \code{logit_rho_age} row, and the 2D AR1
+also a \code{logit_rho_year} row, each starting from \code{rho}. 2 values k ages and
+j years apart then have correlation rho_age^k * rho_year^j.
+
+Their sd is the innovation sd: the sd of e, the part of each value that its
+neighbors do not predict. With x the deviation from the mean in year y and
+age a, x\link{y, a} = rho_age x\link{y, a - 1} + rho_year x\link{y - 1, a} -
+rho_age rho_year x\link{y - 1, a - 1} + e. The sd of each value is then
+sd / sqrt((1 - rho_age^2) * (1 - rho_year^2)). glmmTMB's \code{ar1()} gives the
+sd of each value instead.
+
+Both forms work on any target with 1 row per year and age, such as \code{log_M}
+or \code{log_survival_devs}. Each value must be estimated, with \code{NA} on every
+axis. Other glmmTMB structures, such as \code{us()}, and \code{rw()} around
+\code{0 + age | year} are not implemented.
+
 A process by age is for a target with 1 row per age and no years, such as
 \code{logit_sel_at_age}, \code{log_init_naa}, or the default \code{log_M}, which it gives
 1 row per age. Give \code{data} for the model's ages, e.g.,
@@ -242,16 +263,18 @@ stronger there.
 \code{log_survival_devs ~ (1 | age:year)} with \code{module_name = "Population"} and
 \code{data} adds survival process error. The survival of each cohort from 1
 year to the next is exp(-Z) times exp(deviation), with Z the total
-mortality. The deviations are iid normal with mean 0 and the process
-sd. With every deviation at 0 the model is the one without them. Only
-\code{(1 | age:year)} is supported.
+mortality. The deviations are normal with mean 0 and the process sd.
+With every deviation at 0 the model is the one without them.
+\code{ar1(0 + age | year)} correlates the deviations of neighboring ages in a
+year, and \code{ar1(ar1(0 + age | year))} those of neighboring years too.
 
 The tibble has no rows for survival deviations, so \code{add_process()} writes
 1 per year from the 2nd model year and per age above the youngest, each 0.
 The plus group, the oldest age, holds all older fish, and its deviation
 multiplies its own survivors and the fish ageing into it. Each row has
-\code{NA} on every axis, so every category has the same deviation. Set a row
-constant after \code{add_process()} to leave it out of the process.
+\code{NA} on every axis, so every category has the same deviation. With
+\code{(1 | age:year)}, set a row constant after \code{add_process()} to leave it out
+of the process.
 
 There is no \code{expected_mean}, because a mean deviation would be confounded
 with M. There is no bias correction either. That term, -sd^2/2, would

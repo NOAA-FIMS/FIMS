@@ -243,6 +243,8 @@ test_that("each add_process() structure's tape is valid away from the start", {
   # in each block share 1 estimate through the map. The iid process by age
   # and year is on natural mortality, which is constant by default. The
   # random walk by age is on initial numbers at age, plus group included.
+  # The AR1 across ages is on natural mortality too, and the 2D AR1 on
+  # survival deviations, whose rows add_process() writes from the data.
   # The correlated process is on maturity, constant by default, and its
   # correlation rows make it dmvnorm. add_process() estimates the sd, mean,
   # rho and correlation.
@@ -267,6 +269,14 @@ test_that("each add_process() structure's tape is valid away from the start", {
       formula = log_init_naa ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
     ),
+    ar1_across_ages = list(
+      formula = log_M ~ 1 + ar1(0 + age | year),
+      module_name = "NaturalMortality", fleet = NA_character_
+    ),
+    ar1_by_age_and_year = list(
+      formula = log_survival_devs ~ ar1(ar1(0 + age | year)),
+      module_name = "Population", fleet = NA_character_, data = data_4_model
+    ),
     correlated = list(
       formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
       module_name = "Maturity", fleet = NA_character_
@@ -284,7 +294,8 @@ test_that("each add_process() structure's tape is valid away from the start", {
       add_process(
         process_case[["formula"]],
         module_name = process_case[["module_name"]],
-        fleet = process_case[["fleet"]]
+        fleet = process_case[["fleet"]],
+        data = process_case[["data"]]
       )
     is_correlated <- any(parameters[["label"]] == "cholesky_correlation")
     structures <- c(

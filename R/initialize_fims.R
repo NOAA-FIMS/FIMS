@@ -311,7 +311,10 @@ check_missing_catch <- function(parameters, data) {
 #' @noRd
 hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   is_unused <- parameter_table[["original_label"]] %in%
-    c("expected_mean", "log_sd", "logit_rho") &
+    c(
+      "expected_mean", "log_sd", "logit_rho", "logit_rho_age",
+      "logit_rho_year"
+    ) &
     !parameter_table[["distribution_type"]] %in% "prior" &
     !parameter_table[["name"]] %in% used_names &
     parameter_table[["estimation_type"]] != "constant"

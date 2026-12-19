@@ -1008,7 +1008,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
     ),
     regexp = "groups\\s+by"
   )
-  #' @description Test that `add_process()` errors for an AR1 process by age and year, because an AR1 process by age and year is not implemented.
+  #' @description Test that `add_process()` errors for ar1(1 | age:year), which is 1 series by age and year, and names ar1(0 + age | year) for an AR1 process across ages.
   expect_error(
     object = add_process(
       small_parameters,
@@ -1016,7 +1016,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
       module_name = "Catchability",
       fleet = "survey1"
     ),
-    regexp = "year\\s+or\\s+by\\s+age,\\s+not\\s+both"
+    regexp = "cannot\\s+group\\s+by(.|\n)*ar1\\(0\\s+\\+\\s+age"
   )
   #' @description Test that `add_process()` errors for `(1 | age:year)` on a target that does not vary by age.
   expect_error(

@@ -38,6 +38,11 @@ population_declaration <- list(
 # mortality.
 zero_mean_labels <- "log_survival_devs"
 
+# The process structures of survival deviations: iid by age and year
+# ((1 | age:year)), an AR1 process across the ages of each year
+# (ar1(0 + age | year)) and the 2D AR1 (ar1(ar1(0 + age | year))).
+survival_deviation_structures <- c("iid", "ar1_age", "ar1_age_year")
+
 #' Write the rows of survival deviations for their process
 #'
 #' Survival deviations let the survival of a cohort from 1 year to the next
@@ -51,8 +56,10 @@ zero_mean_labels <- "log_survival_devs"
 #' category has the same deviation. Rows already in the tibble are kept, and
 #' check_survival_deviation_rows() checks them as initialize_fims() does.
 #'
-#' The process is iid by age and year, with mean 0 and no bias correction, so
-#' a deviation of 0 is the median survival, as for recruitment log_devs.
+#' The process is iid by age and year, an AR1 process across the ages of
+#' each year, or the 2D AR1 by age and year (survival_deviation_structures).
+#' It has mean 0 and no bias correction, so a deviation of 0 is the median
+#' survival, as for recruitment log_devs.
 #'
 #' @inheritParams add_process
 #' @param formula_terms The output of parse_process_formula().
@@ -60,14 +67,16 @@ zero_mean_labels <- "log_survival_devs"
 #' @noRd
 add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   random_term <- formula_terms[["random"]]
-  is_iid_by_age_and_year <- identical(random_term[["structure"]], "iid") &&
-    setequal(formula_terms[["random_variables"]], c("age", "year"))
-  if (!is_iid_by_age_and_year || !identical(formula_terms[["fixed"]], 1)) {
+  is_by_age_and_year <- isTRUE(
+    random_term[["structure"]] %in% survival_deviation_structures
+  ) && setequal(formula_terms[["random_variables"]], c("age", "year"))
+  if (!is_by_age_and_year || !identical(formula_terms[["fixed"]], 1)) {
     cli::cli_abort(c(
       "x" = "The process on {.val log_survival_devs} is not
-      {.code (1 | age:year)}.",
-      "i" = "Survival deviations are an iid process by age and year with mean
-      0: {.code log_survival_devs ~ (1 | age:year)}."
+      {.code (1 | age:year)}, {.code ar1(0 + age | year)} or
+      {.code ar1(ar1(0 + age | year))}.",
+      "i" = "Survival deviations are a process by age and year with mean 0,
+      such as {.code log_survival_devs ~ (1 | age:year)}."
     ))
   }
   is_deviation_row <- parameters[["module_name"]] %in% "Population" &
@@ -100,13 +109,12 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   dplyr::bind_rows(parameters, deviation_rows)
 }
 
-#' Stop on survival deviations other than 1 iid process with mean 0, the
-#' same in every category
+#' Stop on survival deviations with another process, a mean or a level
 #'
 #' add_process() writes the process of survival deviations. A saved or
-#' edited table with another `re_structure`, an expected_mean row, or a
-#' deviation row with an axis level or a map_group would fit another process
-#' with no error.
+#' edited table with another `re_structure`, such as a random walk, an
+#' expected_mean row, or a deviation row with an axis level or a map_group
+#' would fit another process with no error.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
@@ -139,20 +147,22 @@ check_survival_deviation_rows <- function(parameters) {
   has_mean <- any(is_population &
     parameters[["target_label"]] %in% "log_survival_devs" &
     parameters[["label"]] %in% "expected_mean")
-  if (all(structures %in% "iid") && !has_mean) {
+  is_supported <- structures %in% survival_deviation_structures
+  if (all(is_supported) && !has_mean) {
     return(invisible(TRUE))
   }
   found <- c(
-    if (!all(structures %in% "iid")) {
+    if (!all(is_supported)) {
       cli::format_inline("the {.var re_structure} {.val {structures}}")
     },
     if (has_mean) "an expected_mean row"
   )
   cli::cli_abort(c(
     "x" = "The process on {.val log_survival_devs} has {found}.",
-    "i" = "Survival deviations are an iid process with mean 0 and no
-    expected_mean row. Write it with {.code add_process(log_survival_devs ~
-    (1 | age:year), module_name = \"Population\", data = data)}.",
+    "i" = "Survival deviations are an iid or AR1 process by age and year
+    with mean 0 and no expected_mean row. Write it with
+    {.code add_process(log_survival_devs ~ (1 | age:year), module_name =
+    \"Population\", data = data)}.",
     "i" = "Find the rows with {.code dplyr::filter(parameters,
     label == \"log_survival_devs\" | target_label ==
     \"log_survival_devs\")}."

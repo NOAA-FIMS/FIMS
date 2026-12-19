@@ -5,9 +5,9 @@
 # The helpers only write rows. initialize_fims() builds the map and the
 # densities from the tibble, so a hand-edited tibble works the same way.
 # Columns used: map_group (rows with the same integer share 1 estimate),
-# re_structure (iid, ar1, rw on the target rows) and target_label (on the
-# hyperparameter rows expected_mean, log_sd, logit_rho and
-# cholesky_correlation).
+# re_structure (iid, ar1, rw, ar1_age or ar1_age_year on the target rows) and
+# target_label (on the hyperparameter rows expected_mean, log_sd, logit_rho,
+# logit_rho_age, logit_rho_year and cholesky_correlation).
 #
 # Estimation status: "not_estimated" is accepted as another name for
 # "constant", and `estimation_status` for `estimation_type`. Both are
@@ -87,6 +87,10 @@
 #'   age, the 1 mean starts from the mean of the values given.
 #' - `log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
 #'   age and year.
+#' - `log_M ~ 1 + ar1(0 + age | year)`: an AR1 process across the ages of
+#'   each year, with the years independent, as the term is in glmmTMB.
+#' - `log_M ~ 1 + ar1(ar1(0 + age | year))`: the 2D AR1 by age and year. The
+#'   outer `ar1()` links the years with an AR1 process too.
 #' - `log_M ~ factor(age) + (1 | year)` on M given by age: 1 mean per age, and
 #'   1 deviation per year shared by every age, so each year's deviation
 #'   scales M at every age by the same factor. To keep the M at age given,
@@ -180,6 +184,22 @@
 #' estimate of a correlation toward 1. Check an estimated correlation by
 #' simulation, and give it a prior or hold it constant.
 #'
+#' An AR1 process across ages writes a `logit_rho_age` row, and the 2D AR1
+#' also a `logit_rho_year` row, each starting from `rho`. 2 values k ages and
+#' j years apart then have correlation rho_age^k * rho_year^j.
+#'
+#' Their sd is the innovation sd: the sd of e, the part of each value that its
+#' neighbors do not predict. With x the deviation from the mean in year y and
+#' age a, x[y, a] = rho_age x[y, a - 1] + rho_year x[y - 1, a] -
+#' rho_age rho_year x[y - 1, a - 1] + e. The sd of each value is then
+#' sd / sqrt((1 - rho_age^2) * (1 - rho_year^2)). glmmTMB's `ar1()` gives the
+#' sd of each value instead.
+#'
+#' Both forms work on any target with 1 row per year and age, such as `log_M`
+#' or `log_survival_devs`. Each value must be estimated, with `NA` on every
+#' axis. Other glmmTMB structures, such as `us()`, and `rw()` around
+#' `0 + age | year` are not implemented.
+#'
 #' A process by age is for a target with 1 row per age and no years, such as
 #' `logit_sel_at_age`, `log_init_naa`, or the default `log_M`, which it gives
 #' 1 row per age. Give `data` for the model's ages, e.g.,
@@ -203,16 +223,18 @@
 #' `log_survival_devs ~ (1 | age:year)` with `module_name = "Population"` and
 #' `data` adds survival process error. The survival of each cohort from 1
 #' year to the next is exp(-Z) times exp(deviation), with Z the total
-#' mortality. The deviations are iid normal with mean 0 and the process
-#' sd. With every deviation at 0 the model is the one without them. Only
-#' `(1 | age:year)` is supported.
+#' mortality. The deviations are normal with mean 0 and the process sd.
+#' With every deviation at 0 the model is the one without them.
+#' `ar1(0 + age | year)` correlates the deviations of neighboring ages in a
+#' year, and `ar1(ar1(0 + age | year))` those of neighboring years too.
 #'
 #' The tibble has no rows for survival deviations, so `add_process()` writes
 #' 1 per year from the 2nd model year and per age above the youngest, each 0.
 #' The plus group, the oldest age, holds all older fish, and its deviation
 #' multiplies its own survivors and the fish ageing into it. Each row has
-#' `NA` on every axis, so every category has the same deviation. Set a row
-#' constant after `add_process()` to leave it out of the process.
+#' `NA` on every axis, so every category has the same deviation. With
+#' `(1 | age:year)`, set a row constant after `add_process()` to leave it out
+#' of the process.
 #'
 #' There is no `expected_mean`, because a mean deviation would be confounded
 #' with M. There is no bias correction either. That term, -sd^2/2, would
@@ -244,7 +266,8 @@
 #'   rows when there is a random term, or of its estimated rows when some are
 #'   constant.
 #' @param sd,rho Starting value and estimation type of the process SD (on the
-#'   natural scale, > 0) and AR1 correlation (between -1 and 1).
+#'   natural scale, > 0) and AR1 correlation (between -1 and 1). Each rho of
+#'   an AR1 process across ages starts from `rho`.
 #' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `log_M`. Without it, the ages come from
@@ -386,7 +409,7 @@ check_process <- function(parameters, formula, module_name, fleet,
       "i" = "Give it as {.code sd = list(value = 0.5)}."
     ))
   }
-  if (identical(random_term[["structure"]], "ar1") &&
+  if (isTRUE(random_term[["structure"]] %in% names(process_rho_labels)) &&
     (!is_single_number(rho[["value"]]) || abs(rho[["value"]]) >= 1)) {
     cli::cli_abort(c(
       "x" = "The process rho is {.val {rho[['value']]}}.",
@@ -456,8 +479,10 @@ check_process <- function(parameters, formula, module_name, fleet,
     )
     year_term <- if (random_term[["structure"]] == "iid") {
       paste0("(1 | ", year_grouping, ")")
-    } else {
+    } else if (random_term[["structure"]] %in% c("ar1", "rw")) {
       paste0(random_term[["structure"]], "(1 | ", year_grouping, ")")
+    } else {
+      paste0("ar1(1 | ", year_grouping, ")")
     }
     cli::cli_abort(c(
       "x" = "{.val {target}} does not vary by age.",
@@ -521,6 +546,25 @@ check_process <- function(parameters, formula, module_name, fleet,
   shares_ages <- !"age" %in% formula_terms[["random_variables"]] &&
     all(!is.na(rows[["age"]]))
   is_deviation <- !is.null(random_term) && (has_levels || shares_ages)
+  # An AR1 process across ages scores the target as 1 [year, age] matrix
+  # (check_age_year_grid()).
+  is_across_ages <- isTRUE(
+    random_term[["structure"]] %in% c("ar1_age", "ar1_age_year")
+  )
+  if (is_across_ages && (is_deviation || has_mixed_rows)) {
+    problem <- if (is_deviation) {
+      "rows by axis level"
+    } else {
+      "some constant values and some estimated"
+    }
+    cli::cli_abort(c(
+      "x" = "{.val {target}} has {problem}.",
+      "i" = "An AR1 process across ages, {.code ar1(0 + age | year)} or
+      {.code ar1(ar1(0 + age | year))}, scores 1 estimated value per year and
+      age, with {.code NA} on every axis.",
+      "i" = if (!is_deviation) count_by_estimation_type
+    ))
+  }
   if (is_deviation) {
     check_shared_random_term(
       random_term, target, c(names(categories), if (is_transition) c("from", "to"))
@@ -722,18 +766,30 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
         re_structure = NA_character_, target_label = target
       )
   }
-  if (process_structure == "ar1") {
-    hyperparameters[[3]] <- dplyr::mutate(template,
-      label = "logit_rho",
+  # 1 rho row per AR1 of the process, each starting from rho.
+  rho_labels <- process_rho_labels[[process_structure]]
+  rho_rows <- lapply(rho_labels, function(rho_label) {
+    dplyr::mutate(template,
+      label = rho_label,
       value = logit(-1, 1, rho[["value"]]),
       estimation_type = rho[["estimation_type"]]
     )
-  }
+  })
   replace_rows(
     parameters, process[["is_target"]],
-    dplyr::bind_rows(rows, hyperparameters)
+    dplyr::bind_rows(rows, hyperparameters, rho_rows)
   )
 }
+
+# The rho rows of each AR1 process structure. ar1(1 | year) has 1 rho. The
+# AR1 across ages, ar1(0 + age | year), has 1 rho for neighboring ages in a
+# year, and the 2D AR1, ar1(ar1(0 + age | year)), 1 more for 1 age in
+# neighboring years.
+process_rho_labels <- list(
+  ar1 = "logit_rho",
+  ar1_age = "logit_rho_age",
+  ar1_age_year = c("logit_rho_age", "logit_rho_year")
+)
 
 #' The row a process's own parameters (log_sd, logit_rho) start from
 #'
@@ -1490,7 +1546,8 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     ))
   }
   hyperparameter_labels <- c(
-    "expected_mean", "log_sd", "logit_rho", "cholesky_correlation"
+    "expected_mean", "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year",
+    "cholesky_correlation"
   )
   if (any(parameters[["distribution_type"]][is_target] %in% "process") &&
     !any(parameters[["label"]][is_target] %in% hyperparameter_labels)) {
@@ -1606,13 +1663,30 @@ split_plus <- function(formula_part) {
 }
 
 #' Is a formula term a random term: `(1 | g)`, `ar1(1 | g)` or `rw(1 | g)`?
+#'
+#' glmmTMB's other covariance structures around a `|` term, such as
+#' `us(0 + age | year)`, are random terms too, so add_process() stops on them
+#' with a message rather than reading them as a fixed term. Around anything
+#' else, such as `exp(x)`, the call is a fixed term.
 #' @noRd
 is_random_term <- function(formula_term) {
-  if (!is.call(formula_term)) {
+  if (!is.call(formula_term) || !is.name(formula_term[[1]])) {
     return(FALSE)
   }
-  as.character(formula_term[[1]]) %in% c("(", "ar1", "rw")
+  wrapper <- as.character(formula_term[[1]])
+  if (wrapper %in% c("(", "ar1", "rw")) {
+    return(TRUE)
+  }
+  wrapper %in% unsupported_random_structures && length(formula_term) == 2 &&
+    is.call(formula_term[[2]]) &&
+    identical(formula_term[[2]][[1]], as.name("|"))
 }
+
+# glmmTMB's covariance structures that add_process() does not fit.
+unsupported_random_structures <- c(
+  "us", "cs", "diag", "toep", "ou", "hetar1", "rr", "homdiag", "exp", "gau",
+  "mat"
+)
 
 # The tibble column that each grouping variable of a random term indexes.
 # `year` is the `timing` column. Any other variable is its own column.
@@ -1621,23 +1695,64 @@ process_index_columns <- c(year = "timing", age = "age")
 #' (1 | year) gives iid, ar1(1 | year) AR1, and rw(1 | year) a random walk,
 #' and the same by age. (1 | area) gives iid deviations by axis level.
 #'
+#' ar1(0 + age | year) means what it does in glmmTMB: an AR1 correlation
+#' across the ages of each year, with the years independent (re_structure
+#' "ar1_age"). An ar1() around it links the years with an AR1 process too, so
+#' ar1(ar1(0 + age | year)) is the 2D AR1 by age and year (re_structure
+#' "ar1_age_year"). Both group by age and year, as (1 | age:year) does. Their
+#' sd is the innovation sd, not the sd of each value that glmmTMB reports.
+#'
 #' Whether a grouping's other variables are axes of the model is checked with
 #' the parameter tibble (check_process(), check_shared_random_term()).
 #' @noRd
 parse_random_term <- function(formula_term) {
-  process_structure <- switch(as.character(formula_term[[1]]),
+  wrapper <- as.character(formula_term[[1]])
+  inner <- formula_term[[2]]
+  is_ar1 <- function(term) is.call(term) && identical(term[[1]], as.name("ar1"))
+  if (is_ar1(formula_term) && is_age_within_year(inner)) {
+    return(list(structure = "ar1_age", grouping = "age:year"))
+  }
+  if (is_ar1(formula_term) && is_ar1(inner) &&
+    is_age_within_year(inner[[2]])) {
+    return(list(structure = "ar1_age_year", grouping = "age:year"))
+  }
+  # Other glmmTMB structures, a term around another random term, and () or
+  # rw() around 0 + age | year are terms that FIMS does not fit.
+  if (wrapper %in% unsupported_random_structures || is_random_term(inner) ||
+    is_age_within_year(inner)) {
+    term_text <- deparse1(formula_term)
+    is_across_ages <- grepl("0 + age | year", term_text, fixed = TRUE) ||
+      grepl("0 + factor(age) | year", term_text, fixed = TRUE)
+    cli::cli_abort(c(
+      "x" = "The random term {.code {term_text}} is not implemented.",
+      "i" = if (is_across_ages) {
+        "Across the ages of each year, a process is
+        {.code ar1(0 + age | year)}, with the years independent, or
+        {.code ar1(ar1(0 + age | year))}, with the years linked by an AR1
+        process too. Other structures around such a term, such as
+        {.code us()} or {.code rw()}, are not implemented."
+      } else {
+        "Random terms are {.code (1 | year)}, {.code ar1(1 | year)} or
+        {.code rw(1 | year)}, or the same by age. By age and year, they are
+        {.code (1 | age:year)}, {.code ar1(0 + age | year)} or
+        {.code ar1(ar1(0 + age | year))}."
+      }
+    ))
+  }
+  process_structure <- switch(wrapper,
     "(" = "iid",
     ar1 = "ar1",
     rw = "rw"
   )
-  bar <- formula_term[[2]]
+  bar <- inner
   if (!is.call(bar) || !identical(bar[[1]], as.name("|")) ||
     !identical(bar[[2]], 1)) {
     cli::cli_abort(c(
       "x" = "The random term {.code {deparse(formula_term)}} is not understood.",
       "i" = "Write random terms as {.code (1 | year)}, {.code ar1(1 | year)} or
       {.code rw(1 | year)}, or the same by age, such as
-      {.code rw(1 | age)}."
+      {.code rw(1 | age)}. By age and year, write {.code (1 | age:year)},
+      {.code ar1(0 + age | year)} or {.code ar1(ar1(0 + age | year))}."
     ))
   }
   random_grouping <- paste(deparse(bar[[3]]), collapse = "")
@@ -1649,13 +1764,24 @@ parse_random_term <- function(formula_term) {
     cli::cli_abort(c(
       "x" = "{.code {process_structure}()} cannot group by
       {.val {random_grouping}}.",
-      "i" = "An AR1 process or random walk is 1 series, by year or by age,
-      not both. A 2D AR1 process, or 1 series per level, is not
-      implemented.",
+      "i" = "An AR1 process or random walk is 1 series, by year or by age.
+      By age and year, {.code ar1(0 + age | year)} is an AR1 process across
+      the ages of each year, and {.code ar1(ar1(0 + age | year))} links the
+      years too. 1 series per level is not implemented.",
       "i" = "Use {.code (1 | {random_grouping})} for an iid process."
     ))
   }
   list(structure = process_structure, grouping = random_grouping)
+}
+
+#' Is a term `0 + age | year`, the ages of each year as in glmmTMB?
+#'
+#' `0 + factor(age)` is the same term, as age is a factor there.
+#' @noRd
+is_age_within_year <- function(term) {
+  is.call(term) && identical(term[[1]], as.name("|")) &&
+    deparse1(term[[2]]) %in% c("0 + age", "0 + factor(age)") &&
+    identical(term[[3]], as.name("year"))
 }
 
 #' The tibble rows of a process's target, by label, module and fleet or

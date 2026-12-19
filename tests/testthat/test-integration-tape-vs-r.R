@@ -158,6 +158,14 @@ test_that("each add_process() structure's tape matches plain R", {
       formula = log_init_naa ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
     ),
+    ar1_across_ages = list(
+      formula = log_M ~ 1 + ar1(0 + age | year),
+      module_name = "NaturalMortality", fleet = NA_character_
+    ),
+    ar1_by_age_and_year = list(
+      formula = log_survival_devs ~ ar1(ar1(0 + age | year)),
+      module_name = "Population", fleet = NA_character_, data = data_4_model
+    ),
     correlated = list(
       formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
       module_name = "Maturity", fleet = NA_character_
@@ -175,7 +183,8 @@ test_that("each add_process() structure's tape matches plain R", {
       add_process(
         process_case[["formula"]],
         module_name = process_case[["module_name"]],
-        fleet = process_case[["fleet"]]
+        fleet = process_case[["fleet"]],
+        data = process_case[["data"]]
       )
     # A process's correlation rows make it dmvnorm (process_densities()).
     structures <- c(

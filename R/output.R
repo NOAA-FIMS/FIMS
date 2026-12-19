@@ -210,7 +210,10 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
   # recruitment process, is not part of the model, so it is not listed.
   # initialize_fims() holds it constant (hold_unused_process_parameters()).
   is_unused_hyperparameter <- parameter_table[["original_label"]] %in%
-    c("expected_mean", "log_sd", "logit_rho") &
+    c(
+      "expected_mean", "log_sd", "logit_rho", "logit_rho_age",
+      "logit_rho_year"
+    ) &
     !parameter_table[["distribution_type"]] %in% "prior" &
     !parameter_table[["name"]] %in%
       input[["model_data"]][["used_parameter_names"]]

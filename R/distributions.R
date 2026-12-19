@@ -459,9 +459,9 @@ ar1_process_lpdf <- function(values, expected_mean, log_sd, logit_rho,
     cli::cli_abort(c(
       "x" = "This parameter has {.val {ncol(values)}} columns (ages), so it
       varies by year and by age.",
-      "i" = "An AR1 process varies by year or by age, not both. Use an iid
-      process, {.code (1 | age:year)}, for a parameter that varies by age and
-      year.",
+      "i" = "An AR1 process varies by year or by age, not both. For a
+      parameter that varies by age and year, use {.code (1 | age:year)},
+      {.code ar1(0 + age | year)} or {.code ar1(ar1(0 + age | year))}.",
       "i" = "Check the target rows with {.code dplyr::filter(parameters,
       re_structure == \"ar1\")}."
     ))
@@ -517,9 +517,9 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
     cli::cli_abort(c(
       "x" = "This parameter has {.val {ncol(values)}} columns (ages), so it
       varies by year and by age.",
-      "i" = "A random walk varies by year or by age, not both. Use an iid
-      process, {.code (1 | age:year)}, for a parameter that varies by age and
-      year.",
+      "i" = "A random walk varies by year or by age, not both. For a
+      parameter that varies by age and year, use {.code (1 | age:year)},
+      {.code ar1(0 + age | year)} or {.code ar1(ar1(0 + age | year))}.",
       "i" = "Check the target rows with {.code dplyr::filter(parameters,
       re_structure == \"rw\")}."
     ))
@@ -542,6 +542,71 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
     step_sd <- step_sd * sqrt(steps)
   }
   sum(RTMB::dnorm(values[-1], values[-n_values], step_sd, log = TRUE))
+}
+
+#' AR1 process across ages and years (2D AR1)
+#'
+#' The values are a [year, age] matrix. With x = values - expected_mean,
+#' x[y, a] = rho_age x[y, a - 1] + rho_year x[y - 1, a] -
+#' rho_age rho_year x[y - 1, a - 1] + e, e ~ Normal(0, sd). sd is the
+#' innovation sd, the sd of the part of each value that its neighbors do not
+#' predict. 2 values k ages and j years apart have correlation
+#' rho_age^k rho_year^j, so the covariance of the values by column is scale^2
+#' times the Kronecker product of the AR1 correlation matrix by age and the
+#' one by year, with scale = sd / sqrt((1 - rho_age^2) (1 - rho_year^2)) the
+#' marginal sd of each value. RTMB::dseparable() scores it without the dense
+#' covariance.
+#'
+#' @inheritParams ar1_process_lpdf
+#' @param values The process values, a [year, age] matrix.
+#' @param logit_rho_age The correlation of neighboring ages in a year, on the
+#'   logit scale.
+#' @param logit_rho_year The correlation of 1 age in neighboring years, on the
+#'   logit scale.
+#' @noRd
+ar1_age_year_process_lpdf <- function(values, expected_mean, log_sd,
+                                      logit_rho_age, logit_rho_year) {
+  if (!is.matrix(values) || length(log_sd) != 1 ||
+    length(logit_rho_age) != 1 || length(logit_rho_year) != 1) {
+    cli::cli_abort(c(
+      "x" = "An AR1 process across ages got values that are not a matrix by
+      year and age, or more than 1 sd or rho of a kind.",
+      "i" = "It scores a [year, age] matrix of values with 1 sd and 1 rho of
+      each kind. Give 1 {.val log_sd} row and 1 row of each rho with no
+      {.var timing}, as {.fn add_process} does."
+    ))
+  }
+  check_process_lengths(length(values), expected_mean = expected_mean)
+  deviation <- RTMB::matrix(
+    values - rep_len(as.vector(expected_mean), length(values)),
+    nrow(values), ncol(values)
+  )
+  rho_age <- inv_logit(-1, 1, logit_rho_age)
+  rho_year <- inv_logit(-1, 1, logit_rho_year)
+  scale <- exp(log_sd) / sqrt((1 - rho_age^2) * (1 - rho_year^2))
+  # The 1st function scores each column (an age across years) and the 2nd
+  # each row (a year across ages), each with unit marginal variance.
+  separable <- RTMB::dseparable(
+    function(by_year) RTMB::dautoreg(by_year, phi = rho_year, log = TRUE),
+    function(by_age) RTMB::dautoreg(by_age, phi = rho_age, log = TRUE)
+  )
+  separable(deviation, scale = scale)
+}
+
+#' AR1 process across the ages of each year, with the years independent
+#'
+#' glmmTMB's ar1(0 + age | year): the 2D AR1 with rho_year = 0, which is
+#' logit_rho_year = 0. Its sd is the innovation sd, not glmmTMB's sd of each
+#' value.
+#'
+#' @inheritParams ar1_age_year_process_lpdf
+#' @noRd
+ar1_age_process_lpdf <- function(values, expected_mean, log_sd,
+                                 logit_rho_age) {
+  ar1_age_year_process_lpdf(
+    values, expected_mean, log_sd, logit_rho_age,
+    logit_rho_year = 0
+  )
 }
 
 #' Multivariate normal process across several targets
@@ -650,6 +715,34 @@ random_walk_process_draw <- function(values, expected_mean, log_sd,
   values[] <- values[1] +
     c(0, cumsum(stats::rnorm(n_values - 1, 0, step_sd)))
   values
+}
+
+#' Draws a [year, age] matrix as L Z U, with Z standard normals, L L' the
+#' AR1 correlation by year and U'U the one by age, so its covariance by column
+#' is the Kronecker product of the 2.
+#' @noRd
+ar1_age_year_process_draw <- function(values, expected_mean, log_sd,
+                                      logit_rho_age, logit_rho_year) {
+  rho_age <- inv_logit(-1, 1, logit_rho_age)
+  rho_year <- inv_logit(-1, 1, logit_rho_year)
+  scale <- exp(log_sd) / sqrt((1 - rho_age^2) * (1 - rho_year^2))
+  ar1_correlation <- function(n, rho) {
+    rho^abs(outer(seq_len(n), seq_len(n), "-"))
+  }
+  standard_normals <- matrix(stats::rnorm(length(values)), nrow(values))
+  deviation <- t(chol(ar1_correlation(nrow(values), rho_year))) %*%
+    standard_normals %*% chol(ar1_correlation(ncol(values), rho_age))
+  values[] <- rep_len(as.vector(expected_mean), length(values)) +
+    scale * as.vector(deviation)
+  values
+}
+
+ar1_age_process_draw <- function(values, expected_mean, log_sd,
+                                 logit_rho_age) {
+  ar1_age_year_process_draw(
+    values, expected_mean, log_sd, logit_rho_age,
+    logit_rho_year = 0
+  )
 }
 
 multivariate_normal_process_draw <- function(values, expected_mean, log_sd,
@@ -878,6 +971,19 @@ density_functions <- list(
     draw = random_walk_process_draw,
     distribution = "normal",
     steps = TRUE
+  ),
+  # An AR1 process across the ages of each year, ar1(0 + age | year), and
+  # the 2D AR1 that links the years too, ar1(ar1(0 + age | year)). Each
+  # scores the target's [year, age] matrix as a whole.
+  ar1_age = fims_density(
+    lpdf = ar1_age_process_lpdf,
+    draw = ar1_age_process_draw,
+    distribution = "normal"
+  ),
+  ar1_age_year = fims_density(
+    lpdf = ar1_age_year_process_lpdf,
+    draw = ar1_age_year_process_draw,
+    distribution = "normal"
   ),
   # Several targets whose values in each year are correlated. It is not an
   # re_structure: a process's correlation rows choose it.
