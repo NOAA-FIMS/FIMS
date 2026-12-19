@@ -414,6 +414,17 @@ test_that("`add_priors()` returns correct error messages", {
     ),
     regexp = "There are no"
   )
+  # data_big has weight at age, so growth defaults to EWAA, whose 1 row
+  # names the type and holds no value.
+  #' @description Test that `add_priors()` stops on a growth parameter of EWAA growth and says EWAA has no growth parameters to vary.
+  expect_error(
+    object = add_priors(
+      setup_default_parameters(FIMSFrame(data_big)),
+      weight_at_age ~ normal(mean = 1, sd = 0.5),
+      module_name = "Growth"
+    ),
+    regexp = "\"EWAA\"\\s+growth\\s+has\\s+no\\s+growth\\s+parameters"
+  )
   #' @description Test that `add_priors()` errors for a parameter with its own process.
   expect_error(
     object = add_priors(
