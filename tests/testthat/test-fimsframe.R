@@ -420,6 +420,61 @@ test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   ))
 })
 
+test_that("`FIMSFrame()` allows age-to-length conversion lengths that are all 0 when they cannot give an expected length composition of 0 to fit", {
+  conversion <- dplyr::filter(data_big, type == "age_to_length_conversion")
+
+  #' @description Test that `FIMSFrame()` accepts an age-to-length conversion length that is all 0 when every length composition at that length is 0 or missing.
+  no_fish_at_200 <- data_big |>
+    dplyr::mutate(
+      observed = dplyr::case_when(
+        type == "age_to_length_conversion" & length == 200 ~ 0,
+        type == "length_comp" & length == 200 & observed != -999 ~ 0,
+        .default = observed
+      )
+    ) |>
+    # Each length composition row still sums to 1
+    dplyr::mutate(
+      observed = dplyr::if_else(
+        type == "length_comp" & observed != -999,
+        observed / sum(observed[observed != -999]),
+        observed
+      ),
+      .by = c("type", "fleet", "timing")
+    )
+  # Age 1 has 16% of its fish at length 200, so its other lengths are rescaled
+  # to sum to 1
+  expect_warning(
+    FIMSFrame(no_fish_at_200),
+    regexp = "rescaled to sum to 1"
+  )
+
+  #' @description Test that `FIMSFrame()` accepts an age-to-length conversion length that is all 0 below the first length bin, because it is added to the first bin.
+  zero_below_bins <- conversion |>
+    dplyr::filter(length == min(length)) |>
+    dplyr::mutate(length = min(length) - 50, observed = 0)
+  expect_no_error(FIMSFrame(dplyr::bind_rows(data_big, zero_below_bins)))
+
+  #' @description Test that `FIMSFrame()` accepts a year-specific age-to-length conversion table that is all 0 for a length in a year with no length compositions above 0 at that length.
+  year_5_conversion <- conversion |>
+    dplyr::mutate(
+      fleet = "fleet1",
+      timing = 5,
+      observed = ifelse(length == 100, 0, observed)
+    )
+  no_fleet1_fish_at_100_in_year_5 <- data_big |>
+    dplyr::mutate(
+      observed = ifelse(
+        type == "length_comp" & fleet == "fleet1" & timing == 5 &
+          length == 100 & observed != -999,
+        0,
+        observed
+      )
+    )
+  expect_no_error(
+    FIMSFrame(dplyr::bind_rows(no_fleet1_fish_at_100_in_year_5, year_5_conversion))
+  )
+})
+
 test_that("`FIMSFrame()` orders the fleets slot to match the sorted data", {
   unsorted_data <- data_big |>
     dplyr::mutate(
@@ -724,7 +779,20 @@ test_that("`FIMSFrame()` returns correct error messages", {
         observed
       )
     )),
-    regexp = "Length 100 is all 0\\."
+    regexp = "Length 100 is all 0, and fleet \"fleet1\" has length\\s+compositions above 0 there in 30 year\\(s\\), starting in year 1\\."
+  )
+
+  #' @description Test that `FIMSFrame()` errors when a year-specific age-to-length conversion table is all 0 for a length in a year with length compositions above 0.
+  year_5_conversion <- data_big |>
+    dplyr::filter(type == "age_to_length_conversion") |>
+    dplyr::mutate(
+      fleet = "fleet1",
+      timing = 5,
+      observed = ifelse(length == 100, 0, observed)
+    )
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(data_big, year_5_conversion)),
+    regexp = "Length 100 is all 0, and fleet \"fleet1\" has length\\s+compositions above 0 there in 1 year\\(s\\), starting in year 5\\."
   )
 
   weight_rows <- dplyr::filter(data_big, type == "weight_at_age")
