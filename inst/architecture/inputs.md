@@ -110,6 +110,10 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 - `proportion_female`, `recruitment_proportion` and `log_init_naa` take 1 category per row. `initialize_fims()` stops otherwise.
 - In the data, `NA` on an axis is the sum over its levels.
 
+### Rows by age
+
+Only the values the model reads by age take an `age`. `log_M`, `proportion_female` and `discard_mortality` take 1 row with no age or 1 per model age, and `logit_sel_at_age` and `log_init_naa` take 1 per model age. `initialize_fims()` stops on a module row with an `age` for any other value, such as a selectivity inflection point, a transition parameter or a growth value, with or without axes. Process and prior rows are checked against their target. EWAA growth reads weight at age from the `weight_at_age` data rows, so its row has no age.
+
 ### Rows by year
 
 A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover every model year, and `initialize_fims()` stops when they do not, except in these cases:
@@ -121,8 +125,6 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 A module parameter with 1 row and a timing, such as Catchability `log_q` with `timing = 5`, stops unless that timing is the only model year. Give it `timing = NA` for 1 value in every year, or 1 row per model year.
 
 Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1. In year y, the ages up to the young reference age a1 are on year y's curve, and so is the youngest age above a1 when a1 is not a model age, such as 1.5 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
-
-Growth rows have no age. `initialize_fims()` stops on a Growth row with an `age`, because the model reads no growth value by age. EWAA reads weight at age from the `weight_at_age` data rows.
 
 ## Axes
 
