@@ -208,9 +208,14 @@ labeled \code{inflection_point:slope_correlation}. To set the correlations,
 set the rows' \code{value} and \code{estimation_type} before \code{\link[=initialize_fims]{initialize_fims()}}. A
 prior on a row is a prior on x. Only \code{(1 | year)} is supported, so every
 parameter needs 1 estimated value in each of the same years. \code{ar1()} and
-\code{rw()} with \code{cbind()} are not supported. In simulation tests with 30 years
-of data, an estimated correlation often went to 1, and the cause is not
-known. Check an estimated correlation by simulation, or hold it constant.
+\code{rw()} with \code{cbind()} are not supported. With 2 or more penalized (fixed
+effects) parameters, \code{\link[=initialize_fims]{initialize_fims()}} warns unless the correlation rows
+are constant or have a prior. Yearly fixed effects, such as \code{log_Fmort} by
+year, bias the maximum likelihood estimate of a correlation toward 1. In
+simulation tests with 30 years of data, an estimated correlation often
+went to 1, and fits that also integrated out those fixed effects gave
+estimates centered on the true value. Check an estimated correlation by
+simulation, give it a prior, or hold it constant.
 
 A process by age is for a target with 1 row per age and no years, such as
 \code{logit_sel_at_age}, \code{log_init_naa}, or the default \code{log_M}, which it gives
