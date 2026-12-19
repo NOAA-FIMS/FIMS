@@ -221,8 +221,7 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #' year, when the fish of each age move up 1 age. Every event of the year
 #' reads it. In the first year every age is on that year's curve. After it,
 #' a cohort keeps its length and adds 1 year of growth (as in Stock
-#' Synthesis). Year y's parameters set growth from year y to y + 1, so k in
-#' year 20 first shows in lengths in year 21:
+#' Synthesis). Year y's parameters grow each cohort from year y to y + 1:
 #'   L(a, y) = L(a - 1, y - 1) + (L(a - 1, y - 1) - Linf) (exp(-k) - 1)
 #' with L1, L2 and k of year y - 1, and Linf = L1 + (L2 - L1) /
 #' (1 - exp(-k (a2 - a1))) the length that year's curve approaches. A curve
@@ -236,9 +235,14 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #' cohort lengths are the curve.
 #'
 #' The first age, and an age whose cohort was below the young reference age
-#' a year earlier, take the year's curve, so with whole-year ages every age
-#' up to a1 is on year y's curve in year y. Below a1 the curve is the line
-#' from 0 to L1, which the increment does not follow. The oldest age is a
+#' a1 a year earlier, take year y's curve in year y. These are the ages up
+#' to a1 and, when a1 is not a model age, the youngest age above a1. Below
+#' a1 the curve is the line from 0 to L1, which the increment does not
+#' follow. So when a1 is a model age, as by default, k and L2 of year 20
+#' first show in mean lengths in year 21. When a1 is between 2 ages, such as
+#' 1.5, or below the first age, such as 0 with ages from 1, they show in year
+#' 20 at the youngest age above a1, here age 2 or age 1. The SD of length at
+#' age reads the year's own values (below). The oldest age is a
 #' plus group. It takes the length of the fish that enter it, the age before
 #' it grown 1 year, and does not average in the fish already in it, so its
 #' length can drop from 1 year to the next when no fish shrink.
