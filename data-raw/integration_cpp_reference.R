@@ -1,10 +1,13 @@
 #' Reference values from the C++ build of FIMS
 #'
-#' Saves the objective, its gradient, reports and a fit from the C++ build of
-#' FIMS (NOAA-FIMS main at the commit the RTMB model starts from) to
-#' tests/testthat/fixtures/integration_cpp_reference.RDS. The tests in
+#' Saves C++ FIMS results to
+#' tests/testthat/fixtures/integration_cpp_reference.RDS: the objective, its
+#' gradient and every report for each C++ form and likelihood family, at the
+#' starting values and at 1 perturbed point, and 1 fit. The tests in
 #' test-integration-cpp-reference.R check that the RTMB model gives the same
-#' numbers.
+#' numbers. Run it again with `cpp_sha` set to the last commit with C++ FIMS,
+#' so these values stay the reference for the RTMB model once the C++ code is
+#' removed.
 #'
 #' @details
 #' * Run from the package root in a new R session:
@@ -15,24 +18,53 @@
 #'   into a temporary library, which takes a few minutes. To skip that, set
 #'   the environment variable FIMS_CPP_LIBRARY to a library that already has
 #'   FIMS built from `cpp_sha`.
-#' * Configurations, all on `data_big`:
-#'   * `default`: setup_default_parameters(), with recruitment deviations as
-#'     random effects, at the starting values.
+#' * Configurations, all on `data_big`. Each keeps the data and the parameter
+#'   tibble C++ FIMS was given.
+#'   * `default`: setup_default_parameters(): logistic selectivity and
+#'     maturity, empirical weight at age, Beverton-Holt recruitment with
+#'     recruitment deviations (`log_devs`) as random effects, lognormal catch
+#'     and index, and multinomial age and length compositions. Also saves the
+#'     Laplace approximation.
 #'   * `von_bertalanffy`: the defaults without weight-at-age data, so growth
-#'     is von Bertalanffy-Schnute with a growth-derived age-to-length key, at
-#'     the starting values.
+#'     is von Bertalanffy-Schnute with a growth-derived age-to-length key.
+#'   * `double_logistic`: double logistic selectivity for fleet1.
+#'   * `age_specific`: age-specific selectivity for survey1.
+#'   * `selectivity_by_year`: the fleet1 inflection point estimated in each
+#'     year.
+#'   * `log_r`: log recruitment (`log_r`) as random effects in place of the
+#'     deviations, starting at `log_rzero`. Also saves the Laplace
+#'     approximation.
+#'   * `normal`: normal catch and index. The sd of each row is its observed
+#'     value times the sdlog of the default, so each row keeps about the same
+#'     CV. The survey q starts at its operating-model value, so that the index
+#'     does not dwarf the catch in the objective.
+#'   * `catch_in_numbers`: the catch read as numbers of fish, not weight.
+#'   * `missing_compositions`: no fleet1 age or length composition in year 3.
+#'   * `ageing_error`: ageing error matrices for the age compositions. Every
+#'     fleet reads each age correctly with probability 0.7 and 1 year too old
+#'     with probability 0.3, and the plus group correctly. fleet1 and every
+#'     fleet in year 10 read ages without error, so a matrix for 1 fleet or 1
+#'     year takes precedence over the matrix for every fleet and year.
+#'   * `multinomial_offsets`: the defaults with the multinomial offsets C++
+#'     FIMS uses when a formula gives none.
 #'   * `fixed_effects_fit`: the operating-model values with recruitment
 #'     deviations as fixed effects (fit_age_length_comp_fixed_effects in
 #'     tests/testthat/helper-integration-tests-setup-run.R), fit with
 #'     fit_fims().
+#' * Every configuration but `multinomial_offsets` sets both multinomial
+#'   offsets to 0, because the RTMB multinomial has no offset.
+#' * The perturbed point adds a uniform draw between -0.1 and 0.1 to each
+#'   estimated value. Default starting values repeat, such as -3 for
+#'   log_Fmort in every year, so a value read from the wrong year or age would
+#'   still match at the starting values but not at the perturbed point.
 #' * Parameters are keyed by `module_name`, `fleet`, `label` and their
 #'   position among the estimated values of that parameter, the vocabulary of
 #'   the parameter tibble, because C++ and RTMB order and name them
 #'   differently.
 #'
 
-# The C++ build: NOAA-FIMS main at the commit the RTMB model starts from.
-cpp_sha <- "2fe4a67cb4f23376574e5f024a72ae0c69d35fae"
+# The C++ FIMS commit the reference values come from.
+cpp_sha <- "4cf3258367b04c58496c015cfba0fdba30d90c00"
 
 ###############################################################################
 # Load the C++ build
@@ -133,54 +165,77 @@ cpp_parameters <- function(obj, parameters) {
     )
 }
 
-# Report quantities compared with the RTMB model. They cover population
-# dynamics, growth and every prediction a likelihood reads. Each is a list
-# with 1 element per population or fleet, stored as 1 vector.
-report_names <- c(
-  "numbers_at_age", "biomass", "spawning_biomass", "expected_recruitment",
-  "mortality_Z", "unfished_spawning_biomass", "growth_mean_WAA",
-  "growth_mean_LAA", "growth_sd_LAA", "catch_numbers_at_age",
-  "catch_expected", "index_expected", "agecomp_proportion",
-  "lengthcomp_proportion"
-)
-
-# The objective with every parameter treated as fixed (random = NULL), so the
-# gradient covers the random effects, and its reports at the starting values.
-cpp_at_start <- function(parameters, data) {
-  input <- initialize_fims(parameters = parameters, data = data)
-  obj <- TMB::MakeADFun(
-    data = list(), parameters = input[["parameters"]], random = NULL,
-    DLL = "FIMS", silent = TRUE
-  )
-  values <- cpp_parameters(obj, parameters)
-  jnll <- obj[["fn"]](obj[["par"]])
-  values[["gradient"]] <- as.vector(obj[["gr"]](obj[["par"]]))
-  report <- obj[["report"]]()
-  clear()
+# The objective, its gradient and every report at the given parameter values.
+# Each report is a list with 1 element per population or fleet, stored as 1
+# vector.
+cpp_point <- function(obj, parameter_values) {
+  report <- obj[["report"]](parameter_values)
   list(
-    parameters = parameters,
-    values = values,
-    jnll = jnll,
+    jnll = obj[["fn"]](parameter_values),
+    gradient = as.vector(obj[["gr"]](parameter_values)),
     nll_components = report[["nll_components"]],
     reports = purrr::map(
-      report[report_names], \(x) unlist(x, use.names = FALSE)
+      report, \(quantity) unlist(quantity, use.names = FALSE)
     )
   )
 }
 
-# The Laplace approximation of the marginal likelihood (recruitment deviations
-# integrated out) and its gradient at the starting values.
-cpp_laplace_at_start <- function(parameters, data) {
-  input <- initialize_fims(parameters = parameters, data = data)
+# The joint objective, with every parameter treated as fixed (random = NULL)
+# so the gradient covers the random effects, at the starting values and at
+# the perturbed point. With laplace = TRUE, also the Laplace approximation of
+# the marginal likelihood (random effects integrated out) and its gradient at
+# the fixed effects of both points.
+cpp_configuration <- function(data, parameters, laplace = FALSE) {
+  frame <- FIMSFrame(data)
+  input <- initialize_fims(parameters = parameters, data = frame)
   obj <- TMB::MakeADFun(
-    data = list(), parameters = input[["parameters"]], random = "re",
+    data = list(), parameters = input[["parameters"]], random = NULL,
     DLL = "FIMS", silent = TRUE
   )
-  objective <- obj[["fn"]](obj[["par"]])
   values <- cpp_parameters(obj, parameters) |>
-    mutate(gradient = as.vector(obj[["gr"]](obj[["par"]])))
+    rename(start = value)
+  set.seed(1)
+  values[["perturbed"]] <- values[["start"]] +
+    stats::runif(nrow(values), -0.1, 0.1)
+  configuration <- list(
+    data = data,
+    parameters = parameters,
+    values = values,
+    start = cpp_point(obj, values[["start"]]),
+    perturbed = cpp_point(obj, values[["perturbed"]])
+  )
   clear()
-  list(objective = objective, values = values)
+  if (laplace) {
+    input <- initialize_fims(parameters = parameters, data = frame)
+    obj <- TMB::MakeADFun(
+      data = list(), parameters = input[["parameters"]], random = "re",
+      DLL = "FIMS", silent = TRUE
+    )
+    # The fixed effects come first in the joint vector, in the same order.
+    is_fixed <- values[["estimation"]] == "fixed_effects"
+    configuration[["laplace"]] <- purrr::map(
+      c(start = "start", perturbed = "perturbed"),
+      \(point) {
+        fixed_effects <- values[[point]][is_fixed]
+        list(
+          objective = obj[["fn"]](fixed_effects),
+          gradient = as.vector(obj[["gr"]](fixed_effects))
+        )
+      }
+    )
+    clear()
+  }
+  configuration
+}
+
+# Both multinomial offsets set to 0 in every multinomial formula.
+with_zero_offsets <- function(data) {
+  is_multinomial <- grepl("dmultinom", data[["uncertainty"]], fixed = TRUE)
+  data[["uncertainty"]][is_multinomial] <- sub(
+    "\\)\\s*$", ", offset_expected = 0, offset_observed = 0)",
+    data[["uncertainty"]][is_multinomial]
+  )
+  data
 }
 
 # CI runners give 1 of 2 fixed-effect fits, which differ by up to about 6e-6
@@ -201,11 +256,12 @@ reference_changed <- function(reference, file) {
     return(TRUE)
   }
   saved <- readRDS(file)
-  # Everything but the fit is the C++ commit and runs at the starting values,
-  # which do not use the optimizer and match across runners.
+  # Everything but the fit and the session comes from fixed parameter values.
+  # These runs do not use the optimizer, so they match across runners.
+  is_fixed_point <- !names(reference) %in% c("fixed_effects_fit", "session")
   if (!isTRUE(all.equal(
-    reference[names(reference) != "fixed_effects_fit"],
-    saved[names(saved) != "fixed_effects_fit"],
+    reference[is_fixed_point],
+    saved[!names(saved) %in% c("fixed_effects_fit", "session")],
     tolerance = sqrt(.Machine[["double.eps"]])
   ))) {
     return(TRUE)
@@ -241,30 +297,154 @@ reference_changed <- function(reference, file) {
 # Configurations
 ###############################################################################
 data("data_big", package = "FIMS")
-data_4_model <- FIMSFrame(data_big)
-
-## Defaults ----
+data_zero_offsets <- with_zero_offsets(data_big)
+data_4_model <- FIMSFrame(data_zero_offsets)
 parameters_default <- setup_default_parameters(data = data_4_model)
-default <- cpp_at_start(parameters_default, data_4_model)
-default[["laplace"]] <- cpp_laplace_at_start(parameters_default, data_4_model)
-
-## von Bertalanffy-Schnute growth ----
-# Without weight-at-age data, setup_default_parameters() chooses
-# von Bertalanffy-Schnute growth (choose_default_Growth_module_type()).
-data_von_bertalanffy <- data_big |>
-  filter(type != "weight_at_age") |>
-  FIMSFrame()
-von_bertalanffy <- cpp_at_start(
-  setup_default_parameters(data = data_von_bertalanffy),
-  data_von_bertalanffy
-)
-
-## Fixed-effect fit ----
+years <- get_start_year(data_4_model):get_end_year(data_4_model)
 # The operating-model values from the Model Comparison Project, as in
 # prepare_test_data() in tests/testthat/helper-integration-tests-setup-run.R.
 load(file.path("tests", "testthat", "fixtures", "integration_test_data.RData"))
 om_input <- om_input_list[[1]]
 om_output <- om_output_list[[1]]
+
+## Defaults ----
+default <- cpp_configuration(
+  data_zero_offsets, parameters_default,
+  laplace = TRUE
+)
+
+## von Bertalanffy-Schnute growth ----
+# Without weight-at-age data, setup_default_parameters() chooses
+# von Bertalanffy-Schnute growth (choose_default_Growth_module_type()).
+data_von_bertalanffy <- filter(data_zero_offsets, type != "weight_at_age")
+von_bertalanffy <- cpp_configuration(
+  data_von_bertalanffy,
+  setup_default_parameters(data = FIMSFrame(data_von_bertalanffy))
+)
+
+## Selectivity forms ----
+with_selectivity <- function(fleet_name, module_type) {
+  parameters_default |>
+    filter(!(module_name == "Selectivity" & fleet %in% fleet_name)) |>
+    bind_rows(
+      setup_default_Selectivity(
+        data = data_4_model, fleet = fleet_name, module_type = module_type
+      )
+    )
+}
+double_logistic <- cpp_configuration(
+  data_zero_offsets, with_selectivity("fleet1", "DoubleLogistic")
+)
+age_specific <- cpp_configuration(
+  data_zero_offsets, with_selectivity("survey1", "AgeSpecific")
+)
+
+## Selectivity by year ----
+is_inflection_point <- parameters_default[["module_name"]] == "Selectivity" &
+  parameters_default[["fleet"]] %in% "fleet1" &
+  parameters_default[["label"]] == "inflection_point"
+inflection_point_by_year <- parameters_default[is_inflection_point, ] |>
+  slice(rep(1, length(years))) |>
+  mutate(timing = years)
+selectivity_by_year <- cpp_configuration(
+  data_zero_offsets,
+  bind_rows(
+    parameters_default[!is_inflection_point, ], inflection_point_by_year
+  )
+)
+
+## Log recruitment as random effects ----
+log_rzero <- parameters_default |>
+  filter(label == "log_rzero") |>
+  pull(value)
+log_r <- cpp_configuration(
+  data_zero_offsets,
+  parameters_default |>
+    mutate(
+      is_log_devs = module_name == "Recruitment" & label == "log_devs",
+      value = if_else(is_log_devs, log_rzero, value),
+      label = if_else(is_log_devs, "log_r", label)
+    ) |>
+    select(-is_log_devs),
+  laplace = TRUE
+)
+
+## Normal catch and index ----
+is_lognormal <- data_zero_offsets[["type"]] %in% c("catch", "index")
+sdlog <- as.numeric(sub(
+  ".*sdlog = *([-+0-9.eE]+).*", "\\1",
+  data_zero_offsets[["uncertainty"]][is_lognormal]
+))
+data_normal <- data_zero_offsets
+data_normal[["uncertainty"]][is_lognormal] <- paste0(
+  "~ dnorm(mean = ", data_normal[["type"]][is_lognormal], "_expected, sd = ",
+  data_normal[["observed"]][is_lognormal] * sdlog, ")"
+)
+# At the default q of 1 the expected index is millions of times the observed
+# index. With an sd that is a fraction of the observed value, the index alone
+# would then set the objective.
+normal <- cpp_configuration(
+  data_normal,
+  rows_update(
+    parameters_default,
+    tibble::tibble(
+      fleet = "survey1",
+      label = "log_q",
+      value = log(om_output[["survey_q"]][["survey1"]])
+    ),
+    by = c("fleet", "label")
+  )
+)
+
+## Catch in numbers ----
+data_catch_in_numbers <- data_zero_offsets |>
+  mutate(unit = if_else(type == "catch", "number", unit))
+catch_in_numbers <- cpp_configuration(data_catch_in_numbers, parameters_default)
+
+## Missing compositions ----
+missing_compositions <- cpp_configuration(
+  filter(
+    data_zero_offsets,
+    !(type %in% c("age_comp", "length_comp") & fleet == "fleet1" & timing == 3)
+  ),
+  parameters_default
+)
+
+## Ageing error ----
+ages <- get_ages(data_4_model)
+n_ages <- length(ages)
+# Rows are true ages and columns are observed ages. The matrix is not
+# symmetric, so using it transposed would give different compositions.
+reads_older <- diag(0.7, n_ages)
+reads_older[cbind(1:(n_ages - 1), 2:n_ages)] <- 0.3
+reads_older[n_ages, n_ages] <- 1
+ageing_error_rows <- function(matrix, fleet = NA_character_,
+                              timing = NA_real_) {
+  tibble::tibble(
+    type = "ageing_error",
+    fleet = fleet,
+    age = rep(ages, times = n_ages),
+    length = NA_real_,
+    timing = timing,
+    observed = as.vector(t(matrix)),
+    unit = "proportion",
+    uncertainty = as.character(rep(ages, each = n_ages))
+  )
+}
+ageing_error <- cpp_configuration(
+  bind_rows(
+    data_zero_offsets,
+    ageing_error_rows(reads_older),
+    ageing_error_rows(diag(n_ages), fleet = "fleet1"),
+    ageing_error_rows(diag(n_ages), timing = years[10])
+  ),
+  parameters_default
+)
+
+## Multinomial offsets ----
+multinomial_offsets <- cpp_configuration(data_big, parameters_default)
+
+## Fixed-effect fit ----
 n_years <- get_n_years(data_4_model)
 parameters_fixed_effects <- parameters_default |>
   rows_update(
@@ -351,6 +531,7 @@ derived <- tibble::tibble(
   filter(name %in% derived_names) |>
   mutate(position = seq_len(n()), .by = name)
 fixed_effects_fit <- list(
+  data = data_zero_offsets,
   parameters = parameters_fixed_effects,
   values = fit_values,
   objective = opt[["objective"]],
@@ -365,14 +546,30 @@ clear()
 integration_cpp_reference <- list(
   cpp_sha = cpp_sha,
   cpp_version = as.character(utils::packageVersion("FIMS")),
+  session = list(
+    r = R.version.string,
+    platform = R.version[["platform"]],
+    tmb = as.character(utils::packageVersion("TMB")),
+    matrix = as.character(utils::packageVersion("Matrix"))
+  ),
   default = default,
   von_bertalanffy = von_bertalanffy,
+  double_logistic = double_logistic,
+  age_specific = age_specific,
+  selectivity_by_year = selectivity_by_year,
+  log_r = log_r,
+  normal = normal,
+  catch_in_numbers = catch_in_numbers,
+  missing_compositions = missing_compositions,
+  ageing_error = ageing_error,
+  multinomial_offsets = multinomial_offsets,
   fixed_effects_fit = fixed_effects_fit
 )
 
 fixture_file <- file.path(
   "tests", "testthat", "fixtures", "integration_cpp_reference.RDS"
 )
+# xz makes the file about a third of the default gzip size.
 if (reference_changed(integration_cpp_reference, fixture_file)) {
-  saveRDS(integration_cpp_reference, file = fixture_file)
+  saveRDS(integration_cpp_reference, file = fixture_file, compress = "xz")
 }

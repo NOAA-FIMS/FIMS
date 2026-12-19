@@ -10,20 +10,25 @@
 # integration_cpp_reference ----
 ## Setup ----
 # Values from the C++ build of FIMS, made by
-# data-raw/integration_cpp_reference.R. Each configuration keeps the parameter
-# tibble C++ FIMS was given, so both models start from the same input, with
-# the Fleet log_q rows as Catchability rows and the Population log_M and
-# log_init_naa rows as NaturalMortality and InitialNumbers rows
-# (with_module_types()).
+# data-raw/integration_cpp_reference.R. Each configuration keeps the data and
+# the parameter tibble C++ FIMS was given, so both models start from the same
+# input. q, M and the initial numbers keep the C++ FIMS defaults: the Fleet
+# log_q rows become Linear Catchability rows, and the Population log_M and
+# log_init_naa rows become AgeSpecific NaturalMortality and Free
+# InitialNumbers rows (with_module_types()).
 cpp_reference <- readRDS(
   testthat::test_path("fixtures", "integration_cpp_reference.RDS")
 ) |>
   with_module_types()
-data("data_big")
-data_4_model <- FIMSFrame(data_big)
-data_von_bertalanffy <- data_big |>
-  dplyr::filter(type != "weight_at_age") |>
-  FIMSFrame()
+
+# The configurations compared at the starting values and a perturbed point.
+# multinomial_offsets is left out because the RTMB multinomial has no offsets.
+configurations <- c(
+  "default", "von_bertalanffy", "double_logistic", "age_specific",
+  "selectivity_by_year", "log_r", "normal", "catch_in_numbers",
+  "missing_compositions", "ageing_error"
+)
+points <- c(start = "starting values", perturbed = "perturbed point")
 
 # At the same parameter values the 2 models differ by at most about 5e-13
 # relative, from the order of floating-point operations. 1e-10 leaves room for
@@ -47,149 +52,117 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     parameters[!is_log_M | seq_along(is_log_M) == first, ]
   }
   for (configuration in c("default", "von_bertalanffy")) {
-    cpp_log_M <- dplyr::filter(
-      cpp_reference[[configuration]][["parameters"]], label == "log_M"
-    )
+    cpp <- cpp_reference[[configuration]]
+    cpp_log_M <- dplyr::filter(cpp[["parameters"]], label == "log_M")
     #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, the value of the 1 default log_M row.
     expect_equal(
       object = dplyr::distinct(cpp_log_M, value, estimation_type),
       expected = tibble::tibble(value = log(0.2), estimation_type = "constant"),
       label = configuration
     )
+    # C++ FIMS has Free initial numbers.
+    #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row, with and without weight-at-age data.
+    expect_equal(
+      object = without_multiplier(
+        setup_default_parameters(
+          data = cpp_reference_data(cpp[["data"]]),
+          initial_numbers = "Free"
+        )
+      ),
+      expected = with_one_log_M(cpp[["parameters"]]),
+      label = configuration
+    )
   }
-  # C++ FIMS has Free initial numbers.
-  #' @description Test that the default parameters for data_big, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row.
-  expect_equal(
-    object = without_multiplier(
-      setup_default_parameters(data = data_4_model, initial_numbers = "Free")
-    ),
-    expected = with_one_log_M(cpp_reference[["default"]][["parameters"]])
-  )
-  #' @description Test that the default parameters without weight-at-age data, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row.
-  expect_equal(
-    object = without_multiplier(
-      setup_default_parameters(
-        data = data_von_bertalanffy,
-        initial_numbers = "Free"
+})
+
+test_that("each form and likelihood family matches C++ FIMS", {
+  for (configuration in configurations) {
+    differences <- compare_with_cpp(cpp_reference[[configuration]])
+    #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model, in each configuration.
+    expect_equal(
+      object = differences[["n_unmatched"]],
+      expected = 0,
+      label = configuration
+    )
+    if (differences[["n_unmatched"]] > 0) {
+      next
+    }
+    # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007, so
+    # the starting values agree to 1e-14, not exactly.
+    #' @description Test that the RTMB model starts from the C++ FIMS starting values, in each configuration.
+    expect_lt(
+      object = differences[["starting_values"]],
+      expected = 1e-14,
+      label = configuration
+    )
+    for (point in names(points)) {
+      at_point <- differences[[point]]
+      label <- paste(configuration, "at the", points[[point]])
+      #' @description Test that the joint negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point, in each configuration.
+      expect_lt(
+        object = at_point[["jnll"]],
+        expected = tolerance,
+        label = label
       )
-    ),
-    expected = with_one_log_M(cpp_reference[["von_bertalanffy"]][["parameters"]])
-  )
+      #' @description Test that each negative log-likelihood component equals C++ FIMS at both points, in each configuration.
+      expect_lt(
+        object = at_point[["nll_components"]],
+        expected = tolerance,
+        label = label
+      )
+      #' @description Test that the gradient over fixed and random effects equals C++ FIMS at both points, in each configuration.
+      expect_lt(
+        object = at_point[["gradient"]],
+        expected = tolerance,
+        label = label
+      )
+      # Written as "not less than" so that a NaN difference is listed too.
+      #' @description Test that every C++ FIMS report, such as numbers at age, F at age and expected compositions, equals the RTMB report of the same name at both points, in each configuration.
+      expect_equal(
+        object = names(which(!(at_point[["reports"]] < tolerance))),
+        expected = character(0),
+        label = label
+      )
+    }
+  }
 })
 
-test_that("the default model matches C++ FIMS at the starting values", {
-  differences <- compare_with_cpp(cpp_reference[["default"]], data_4_model)
-
-  #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model.
-  expect_equal(
-    object = differences[["n_unmatched"]],
-    expected = 0
-  )
-  # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007, so
-  # the starting values agree to 1e-14, not exactly.
-  #' @description Test that the RTMB model starts from the C++ FIMS starting values.
-  expect_lt(
-    object = differences[["start"]],
-    expected = 1e-14
-  )
-  #' @description Test that the joint negative log-likelihood equals C++ FIMS.
-  expect_lt(
-    object = differences[["jnll"]],
-    expected = tolerance
-  )
-  #' @description Test that each negative log-likelihood component equals C++ FIMS.
-  expect_lt(
-    object = differences[["nll_components"]],
-    expected = tolerance
-  )
-  #' @description Test that the gradient over fixed and random effects equals C++ FIMS.
-  expect_lt(
-    object = differences[["gradient"]],
-    expected = tolerance
-  )
-  # Written as "not less than" so that a NaN difference is listed too.
-  #' @description Test that population, fleet and composition reports equal C++ FIMS.
-  expect_equal(
-    object = names(which(!(differences[["reports"]] < tolerance))),
-    expected = character(0)
-  )
-})
-
-test_that("the default model's Laplace approximation matches C++ FIMS", {
-  cpp <- cpp_reference[["default"]][["laplace"]]
-  rtmb <- rtmb_objective(
-    cpp_reference[["default"]][["parameters"]], data_4_model,
-    laplace = TRUE
-  )
-  obj <- rtmb[["obj"]]
-  cpp_order <- order_like_cpp(
-    rtmb_parameter_keys(
-      names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
-    ),
-    cpp[["values"]]
-  )
-  #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model.
-  expect_equal(
-    object = sort(cpp_order),
-    expected = seq_along(obj[["par"]])
-  )
-  cpp_values <- numeric(length(cpp_order))
-  cpp_values[cpp_order] <- cpp[["values"]][["value"]]
-
-  #' @description Test that the Laplace approximation of the marginal negative log-likelihood equals C++ FIMS.
-  expect_lt(
-    object = max_relative_difference(obj[["fn"]](cpp_values), cpp[["objective"]]),
-    expected = tolerance
-  )
-  #' @description Test that the gradient of the Laplace approximation equals C++ FIMS.
-  expect_lt(
-    object = max_relative_difference(
-      as.vector(obj[["gr"]](cpp_values))[cpp_order], cpp[["values"]][["gradient"]]
-    ),
-    expected = tolerance
-  )
-})
-
-test_that("von Bertalanffy-Schnute growth matches C++ FIMS at the start", {
-  differences <- compare_with_cpp(
-    cpp_reference[["von_bertalanffy"]], data_von_bertalanffy
-  )
-
-  #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model with von Bertalanffy-Schnute growth.
-  expect_equal(
-    object = differences[["n_unmatched"]],
-    expected = 0
-  )
-  #' @description Test that the RTMB model with von Bertalanffy-Schnute growth starts from the C++ FIMS starting values.
-  expect_lt(
-    object = differences[["start"]],
-    expected = 1e-14
-  )
-  #' @description Test that the joint negative log-likelihood with von Bertalanffy-Schnute growth equals C++ FIMS.
-  expect_lt(
-    object = differences[["jnll"]],
-    expected = tolerance
-  )
-  #' @description Test that each negative log-likelihood component with von Bertalanffy-Schnute growth equals C++ FIMS.
-  expect_lt(
-    object = differences[["nll_components"]],
-    expected = tolerance
-  )
-  #' @description Test that the gradient with von Bertalanffy-Schnute growth, including the growth parameters, equals C++ FIMS.
-  expect_lt(
-    object = differences[["gradient"]],
-    expected = tolerance
-  )
-  #' @description Test that growth, population, fleet and composition reports with von Bertalanffy-Schnute growth equal C++ FIMS.
-  expect_equal(
-    object = names(which(!(differences[["reports"]] < tolerance))),
-    expected = character(0)
-  )
+test_that("the Laplace approximation matches C++ FIMS", {
+  for (configuration in c("default", "log_r")) {
+    differences <- compare_laplace_with_cpp(cpp_reference[[configuration]])
+    #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model, with recruitment deviations or log recruitment as random effects.
+    expect_equal(
+      object = differences[["n_unmatched"]],
+      expected = 0,
+      label = configuration
+    )
+    if (differences[["n_unmatched"]] > 0) {
+      next
+    }
+    for (point in names(points)) {
+      at_point <- differences[[point]]
+      label <- paste(configuration, "at the", points[[point]])
+      #' @description Test that the Laplace approximation of the marginal negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point.
+      expect_lt(
+        object = at_point[["objective"]],
+        expected = tolerance,
+        label = label
+      )
+      #' @description Test that the gradient of the Laplace approximation equals C++ FIMS at both points.
+      expect_lt(
+        object = at_point[["gradient"]],
+        expected = tolerance,
+        label = label
+      )
+    }
+  }
 })
 
 test_that("the fixed-effect model matches C++ FIMS at the C++ estimates", {
   cpp <- cpp_reference[["fixed_effects_fit"]]
-  rtmb <- rtmb_objective(cpp[["parameters"]], data_4_model)
+  rtmb <- rtmb_objective(
+    cpp[["parameters"]], cpp_reference_data(cpp[["data"]])
+  )
   obj <- rtmb[["obj"]]
   cpp_order <- order_like_cpp(
     rtmb_parameter_keys(
@@ -232,7 +205,10 @@ test_that("a fixed-effect fit reaches the C++ FIMS estimates", {
     "Skipping: RUN_SLOW_TESTS is not set to true."
   )
   cpp <- cpp_reference[["fixed_effects_fit"]]
-  input <- initialize_fims(cpp[["parameters"]], data = data_4_model)
+  input <- initialize_fims(
+    cpp[["parameters"]],
+    data = cpp_reference_data(cpp[["data"]])
+  )
   fit <- fit_fims(input, optimize = TRUE)
   opt <- get_opt(fit)
   cpp_order <- order_like_cpp(

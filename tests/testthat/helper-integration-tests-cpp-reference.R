@@ -45,13 +45,24 @@ with_module_types <- function(cpp_reference) {
     }
     configuration[["parameters"]] <- convert(configuration[["parameters"]], TRUE)
     configuration[["values"]] <- convert(configuration[["values"]], FALSE)
-    if (utils::hasName(configuration, "laplace")) {
-      configuration[["laplace"]][["values"]] <- convert(
-        configuration[["laplace"]][["values"]], FALSE
-      )
-    }
     configuration
   })
+}
+
+#' The data C++ FIMS was given, without multinomial offsets of 0
+#'
+#' The C++ reference gives every multinomial formula
+#' `offset_expected = 0, offset_observed = 0`. Offsets of 0 give the same model
+#' as the RTMB multinomial, whose formulas take no offset argument.
+#'
+#' @param data The `data` of a configuration in the C++ reference fixture.
+#' @return A FIMSFrame.
+cpp_reference_data <- function(data) {
+  data[["uncertainty"]] <- gsub(
+    ", offset_expected = 0, offset_observed = 0", "", data[["uncertainty"]],
+    fixed = TRUE
+  )
+  FIMSFrame(data)
 }
 
 #' Build the RTMB objective for a parameter tibble
@@ -147,18 +158,20 @@ max_relative_difference <- function(object, expected, floor = 0) {
 
 #' Differences between the RTMB model and C++ FIMS at the C++ parameter values
 #'
-#' Builds the RTMB objective from the parameter tibble that C++ FIMS was given
-#' and evaluates it at the C++ values of the estimated parameters.
+#' Builds the RTMB objective from the data and parameter tibble that C++ FIMS
+#' was given, with every parameter treated as fixed, and evaluates it at the
+#' starting values and at the perturbed point of the C++ reference.
 #'
-#' @param cpp A configuration from the C++ reference fixture, with
-#'   `parameters`, `values`, `jnll`, `nll_components` and `reports`.
-#' @param data The FIMSFrame that C++ FIMS was given.
+#' @param cpp A configuration from the C++ reference fixture, with `data`,
+#'   `parameters`, `values`, `start` and `perturbed`.
 #' @return A list with the number of C++ values that have no RTMB value
-#'   (`n_unmatched`), and the largest relative difference in the starting
-#'   values (`start`), `jnll`, `nll_components`, `gradient` and each report
-#'   quantity (`reports`, named).
-compare_with_cpp <- function(cpp, data) {
-  rtmb <- rtmb_objective(cpp[["parameters"]], data)
+#'   (`n_unmatched`), the largest relative difference in the starting values
+#'   (`starting_values`), and for `start` and `perturbed` the largest relative
+#'   difference in `jnll`, `nll_components`, `gradient` and each C++ report
+#'   quantity (`reports`, named). A report C++ gives as empty and RTMB does not
+#'   give has a difference of 0.
+compare_with_cpp <- function(cpp) {
+  rtmb <- rtmb_objective(cpp[["parameters"]], cpp_reference_data(cpp[["data"]]))
   obj <- rtmb[["obj"]]
   rtmb_keys <- rtmb_parameter_keys(
     names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
@@ -169,30 +182,88 @@ compare_with_cpp <- function(cpp, data) {
   if (n_unmatched > 0) {
     return(list(n_unmatched = n_unmatched))
   }
-  x <- numeric(length(cpp_order))
-  x[cpp_order] <- cpp[["values"]][["value"]]
-  jnll <- obj[["fn"]](x)
-  gradient <- as.vector(obj[["gr"]](x))[cpp_order]
-  report <- obj[["report"]]()
+  differences_at <- function(point) {
+    parameter_values <- numeric(length(cpp_order))
+    parameter_values[cpp_order] <- cpp[["values"]][[point]]
+    expected <- cpp[[point]]
+    report <- obj[["report"]](parameter_values)
+    list(
+      jnll = max_relative_difference(
+        obj[["fn"]](parameter_values), expected[["jnll"]]
+      ),
+      nll_components = max_relative_difference(
+        report[["nll_components"]], expected[["nll_components"]]
+      ),
+      gradient = max_relative_difference(
+        as.vector(obj[["gr"]](parameter_values))[cpp_order],
+        expected[["gradient"]]
+      ),
+      reports = purrr::map_dbl(
+        purrr::set_names(names(expected[["reports"]])),
+        \(name) {
+          max_relative_difference(
+            unlist(report[[name]], use.names = FALSE),
+            expected[["reports"]][[name]]
+          )
+        }
+      )
+    )
+  }
   list(
     n_unmatched = n_unmatched,
-    start = max_relative_difference(
-      obj[["par"]][cpp_order], cpp[["values"]][["value"]]
+    starting_values = max_relative_difference(
+      obj[["par"]][cpp_order], cpp[["values"]][["start"]]
     ),
-    jnll = max_relative_difference(jnll, cpp[["jnll"]]),
-    nll_components = max_relative_difference(
-      report[["nll_components"]], cpp[["nll_components"]]
+    start = differences_at("start"),
+    perturbed = differences_at("perturbed")
+  )
+}
+
+#' Differences between the RTMB and C++ FIMS Laplace approximations
+#'
+#' Builds the RTMB objective with the random effects integrated out and
+#' evaluates it at the fixed effects of the starting values and of the
+#' perturbed point of the C++ reference.
+#'
+#' @param cpp A configuration from the C++ reference fixture, with `laplace`.
+#' @return A list with the number of C++ fixed effects that have no RTMB fixed
+#'   effect (`n_unmatched`), and for `start` and `perturbed` the largest
+#'   relative difference in the `objective` and its `gradient`.
+compare_laplace_with_cpp <- function(cpp) {
+  rtmb <- rtmb_objective(
+    cpp[["parameters"]], cpp_reference_data(cpp[["data"]]),
+    laplace = TRUE
+  )
+  obj <- rtmb[["obj"]]
+  fixed_values <- dplyr::filter(cpp[["values"]], estimation == "fixed_effects")
+  cpp_order <- order_like_cpp(
+    rtmb_parameter_keys(
+      names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
     ),
-    gradient = max_relative_difference(
-      gradient, cpp[["values"]][["gradient"]]
-    ),
-    reports = purrr::map_dbl(
-      purrr::set_names(names(cpp[["reports"]])),
-      \(name) {
-        max_relative_difference(
-          unlist(report[[name]], use.names = FALSE), cpp[["reports"]][[name]]
-        )
-      }
+    fixed_values
+  )
+  n_unmatched <- sum(is.na(cpp_order)) +
+    abs(length(obj[["par"]]) - length(cpp_order))
+  if (n_unmatched > 0) {
+    return(list(n_unmatched = n_unmatched))
+  }
+  differences_at <- function(point) {
+    fixed_effects <- numeric(length(cpp_order))
+    fixed_effects[cpp_order] <- fixed_values[[point]]
+    expected <- cpp[["laplace"]][[point]]
+    list(
+      objective = max_relative_difference(
+        obj[["fn"]](fixed_effects), expected[["objective"]]
+      ),
+      gradient = max_relative_difference(
+        as.vector(obj[["gr"]](fixed_effects))[cpp_order],
+        expected[["gradient"]]
+      )
     )
+  }
+  list(
+    n_unmatched = n_unmatched,
+    start = differences_at("start"),
+    perturbed = differences_at("perturbed")
   )
 }

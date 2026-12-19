@@ -92,7 +92,7 @@ These warn and do not stop the build:
 - **Tidyverse style.** Code uses `|>` and `[[ ]]` for fields, with no `%>%`. Most `$` uses are in R code kept from C++ FIMS or are dplyr's `.data$` and `.env$`. Names are descriptive, with symbols only in equations.
 - **Errors teach.** Most `cli::cli_abort()` calls give an "x" line with the problem and an "i" line with what to do or where to look.
 - **Tests use known values.** New test files come from `FIMS:::use_testthat_template()`. Tests check values a reader can verify, such as 0.5 at the inflection point.
-- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 at equal parameters, and the fitted objective to 1e-8.
+- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 for each C++ form and likelihood family, at the starting values and at shifted values. It matches the fitted objective to 1e-8.
 - **Identity checks for refactors.** A refactor, a change that rewrites code without changing what it computes, gives the same objective, gradient and report as the commit before it, over the models of `core_configurations()` on both cores (catch-at-age and schedule). The scripts in `tools/identity/` save these values for 2 source trees and compare them.
 - **No new dependencies without the team's agreement.**
 
