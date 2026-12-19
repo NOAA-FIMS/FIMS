@@ -95,7 +95,6 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 ### Scales and special values
 
 - A label that starts with `log_` or `logit_` holds its value on that scale. For example, `logit_steep` is steepness on a logit scale, from 0.2 to 1 for Beverton-Holt and from 0.2 to `steep_max` for Ricker.
-- Growth rows have no age. `initialize_fims()` stops on a Growth row with an `age`, because the model reads no growth value by age. EWAA reads weight at age from the `weight_at_age` data rows.
 - Growth values are on the natural scale, and `initialize_fims()` moves them to the scale they are estimated on. A process or prior on a growth value names it on that scale, such as `log_growth_coefficient` or `log_difference_mean_length_old`, and acts there. `initialize_fims()` stops when a prior names a scale its value is no longer estimated on.
 - `add_process()` takes an sd and a correlation on the natural scale and writes `log_sd` and `logit_rho`. A prior applies on the scale the value is estimated on.
 - `add_process()` with `cbind()` writes 1 `cholesky_correlation` row per pair of targets, named by the pair in `target_label`, such as `inflection_point:slope`. Its value x is a free value of `RTMB::unstructured()`, not a correlation: with 2 targets the correlation is x / sqrt(1 + x^2). Every target needs 1 estimated value in each of the same years, and a constant value stops. With 2 or more penalized (fixed effects) targets, `initialize_fims()` warns unless the correlation rows are constant, as the objective is unbounded as a correlation goes to 1 or -1. `get_estimates()` reports each pair's correlation.
@@ -122,6 +121,8 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 A module parameter with 1 row and a timing, such as Catchability `log_q` with `timing = 5`, stops unless that timing is the only model year. Give it `timing = NA` for 1 value in every year, or 1 row per model year.
 
 Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1. In year y, the ages up to the young reference age a1 are on year y's curve, and so is the youngest age above a1 when a1 is not a model age, such as 1.5 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
+
+Growth rows have no age. `initialize_fims()` stops on a Growth row with an `age`, because the model reads no growth value by age. EWAA reads weight at age from the `weight_at_age` data rows.
 
 ## Axes
 

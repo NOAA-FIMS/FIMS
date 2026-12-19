@@ -1055,9 +1055,9 @@ check_initialize_inputs <- function(parameters, data) {
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
   check_growth_process_labels(growth)
   # No growth value is read by age. The VonBertalanffySchnute values are 1
-  # value for every age, and EWAA reads weight at age from the data. A row
-  # with an age would be read as 1 value per age, or not at all, with no
-  # error.
+  # value for every age, or 1 per year, and EWAA reads weight at age from the
+  # data. A row with an age has its age ignored, and rows by age are read as
+  # 1 value per age, with no error.
   growth_by_age <- growth[!is.na(growth[["age"]]), ]
   if (nrow(growth_by_age) > 0) {
     labels <- unique(paste0("Growth.", growth_by_age[["label"]]))
