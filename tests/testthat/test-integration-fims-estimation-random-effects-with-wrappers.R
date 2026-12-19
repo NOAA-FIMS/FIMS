@@ -205,7 +205,7 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
   # Fleet1's selectivity spans the ages (inflection point 5, slope 0.8), so
   # the age compositions inform the deviations of both parameters. The
   # deviations are simulated with sds 0.5 and 0.15 and a correlation of -0.6,
-  # a free value of -0.75 / sqrt(1 + 0.75^2). The sds are held at those
+  # a free value of -0.75, as -0.75 / sqrt(1 + 0.75^2) = -0.6. The sds are held at those
   # values and the correlation is estimated from 0, for 3 data sets. The test
   # checks the sign of each estimate, and how get_estimates() reports the
   # estimate of seed 1.
@@ -295,6 +295,8 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
   )
   #' @description Test that each of the 3 estimated correlations has the sign of the -0.6 the deviations were simulated with.
   expect_lt(object = max(correlations), expected = 0)
+  #' @description Test that none of the 3 estimated correlations went to -1.
+  expect_gt(object = min(correlations), expected = -0.95)
 
   clear()
 })
