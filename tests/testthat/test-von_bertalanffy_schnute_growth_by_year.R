@@ -315,6 +315,67 @@ test_that("a model with growth by year gives the known objective and lengths", {
   )
 })
 
+test_that("a model with growth by year gives each year's expected conditional age-at-length", {
+  # Conditional age-at-length of fleet1 in every year, in the length bins at
+  # 300, 400 and 500 mm, as in helper-core-configurations.R.
+  ages <- get_ages(data_von_bertalanffy)
+  caal_rows <- tidyr::expand_grid(
+    timing = years, length = c(300, 400, 500), age = ages
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length", fleet = "fleet1",
+      observed = 1 / length(ages), unit = "proportion",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "size = 50)"
+      )
+    )
+  caal_data <- FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(data_big, type != "weight_at_age"), caal_rows
+  ))
+  # The expected proportions at age at the starting values, 1 row per year
+  # and length bin. The recruitment deviations are random effects, so the
+  # report reads the full parameter vector.
+  expected_caal <- function(parameters) {
+    obj <- initialize_fims(parameters, caal_data) |>
+      fit_fims(optimize = FALSE, get_sd = FALSE) |>
+      get_obj()
+    report <- obj[["report"]](obj[["env"]][["par"]])
+    matrix(
+      report[["conditional_age_at_length_proportion"]][[1]],
+      ncol = length(ages), byrow = TRUE
+    )
+  }
+  caal_year <- rep(years, each = 3)
+  fixed_caal <- expected_caal(von_bertalanffy_parameters)
+  equal_caal <- von_bertalanffy_parameters |>
+    with_growth_by_year("growth_coefficient", 0.18) |>
+    expected_caal()
+  #' @description Test that k given by year, the same in every year, gives the expected conditional age-at-length of the model with 1 k.
+  expect_equal(object = equal_caal, expected = fixed_caal, tolerance = 1e-12)
+
+  # k raised to 0.3 in year 20. The young reference age, 1, is a model age,
+  # so year 20's k first moves mean length at age in year 21. The keys and
+  # numbers at age of years 1 to 20 are those of the model with 1 k.
+  raised_caal <- von_bertalanffy_parameters |>
+    with_growth_by_year(
+      "growth_coefficient", replace(rep(0.18, length(years)), 20, 0.3)
+    ) |>
+    expected_caal()
+  is_early <- caal_year <= years[20]
+  #' @description Test that k raised in year 20 leaves the expected conditional age-at-length of years 1 to 20 as in the model with 1 k.
+  expect_equal(
+    object = raised_caal[is_early, ],
+    expected = fixed_caal[is_early, ],
+    tolerance = 1e-12
+  )
+  largest_change <- tapply(
+    apply(abs(raised_caal - fixed_caal), 1, max), caal_year, max
+  )
+  #' @description Test that k raised in year 20 changes the expected conditional age-at-length of every year from year 21 on.
+  expect_true(all(largest_change[years > years[20]] > 1e-4))
+})
+
 ## Edge handling ----
 test_that("`von_bertalanffy_schnute_growth_by_year()` returns correct outputs for edge cases", {
   # L2 drops from 725 to 700 mm in year 20. Linf of year 20 is 768.1 mm,
