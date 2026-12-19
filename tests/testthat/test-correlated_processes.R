@@ -449,4 +449,21 @@ test_that("`correlated_processes()` returns correct error messages", {
     object = initialize_fims(one_slope, data_10_years),
     regexp = "other\\s+years"
   )
+  # Both targets penalized, with their sds held so that only the correlation
+  # can make the objective unbounded.
+  penalized <- default_parameters |>
+    add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity", fleet = "fleet1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.3, estimation_type = "constant")
+    )
+  #' @description Test that `initialize_fims()` warns for penalized (fixed effects) correlated targets whose correlation is estimated, as the objective is unbounded as it goes to 1 or -1.
+  expect_warning(
+    object = initialize_fims(penalized, data_10_years),
+    regexp = "correlations\\s+are\\s+estimated"
+  )
+  #' @description Test that `initialize_fims()` does not warn for penalized correlated targets whose correlation is held constant.
+  expect_no_warning(
+    object = initialize_fims(with_correlation(penalized, 0), data_10_years)
+  )
 })

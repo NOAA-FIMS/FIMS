@@ -521,9 +521,14 @@ test_that("`add_process()` with `cbind()` names growth parameters by the scale t
       "log_difference_mean_length_old:log_growth_coefficient"
     )
   )
+  # The correlations are held, as estimated correlations of penalized targets
+  # make the objective unbounded.
+  held <- dplyr::mutate(correlated, estimation_type = dplyr::if_else(
+    label == "cholesky_correlation", "constant", estimation_type
+  ))
   process <- Filter(
     function(density) density[["family"]] == "dmvnorm",
-    initialize_fims(correlated, data_von_bertalanffy)[["model_data"]][[
+    initialize_fims(held, data_von_bertalanffy)[["model_data"]][[
       "densities"
     ]]
   )

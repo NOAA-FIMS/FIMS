@@ -469,6 +469,22 @@ correlated_processes <- function(parameter_table) {
         "i" = count_rows
       ))
     }
+    # The penalized values of 2 targets can line up year by year. An
+    # estimated correlation then goes to 1 or -1, as an estimated sd goes to
+    # 0 on 1 penalized target, and the objective has no lower bound.
+    is_penalized <- vapply(target_rows, function(target) {
+      any(target[["estimation_type"]] == "fixed_effects")
+    }, logical(1))
+    if (sum(is_penalized) > 1 && any(rows[["estimation_type"]] != "constant")) {
+      cli::cli_warn(c(
+        "!" = "{.val {labels[is_penalized]}} of {.val {group}} are penalized
+        (fixed effects), and their correlations are estimated.",
+        "i" = "The penalized objective is unbounded as a correlation goes to 1
+        or -1. Make the targets random effects, or hold the
+        {.val cholesky_correlation} rows constant.",
+        "i" = count_rows
+      ))
+    }
     check_correlated_rows(
       target_rows, labels, c("axis_key", "timing", "age"), module_name
     )
