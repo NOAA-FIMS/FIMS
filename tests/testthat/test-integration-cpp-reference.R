@@ -23,9 +23,10 @@ cpp_reference <- readRDS(
 
 # The configurations compared at the starting values and a perturbed point.
 # multinomial_offsets is left out because the RTMB multinomial has no offsets.
+# It keeps the composition likelihoods C++ FIMS users get by default.
 configurations <- c(
   "default", "von_bertalanffy", "double_logistic", "age_specific",
-  "selectivity_by_year", "log_r", "normal", "catch_in_numbers",
+  "selectivity_by_year", "log_r", "normal", "in_numbers", "inputs_by_year",
   "missing_compositions", "ageing_error"
 )
 points <- c(start = "starting values", perturbed = "perturbed point")

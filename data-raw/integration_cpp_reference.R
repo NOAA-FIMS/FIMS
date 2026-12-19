@@ -36,17 +36,23 @@
 #'     approximation.
 #'   * `normal`: normal catch and index. The sd of each row is its observed
 #'     value times the sdlog of the default, so each row keeps about the same
-#'     CV. The survey q starts at its operating-model value, so that the index
-#'     does not dwarf the catch in the objective.
-#'   * `catch_in_numbers`: the catch read as numbers of fish, not weight.
+#'     CV. The survey q starts at its operating-model value.
+#'   * `in_numbers`: the catch and the index read as numbers of fish, not
+#'     weight.
+#'   * `inputs_by_year`: weight at age that grows by 1% a year, and M that
+#'     differs in each age and year. In `data_big` both are the same in every
+#'     year, so a value read from the wrong year would still match.
 #'   * `missing_compositions`: no fleet1 age or length composition in year 3.
 #'   * `ageing_error`: ageing error matrices for the age compositions. Every
 #'     fleet reads each age correctly with probability 0.7 and 1 year too old
-#'     with probability 0.3, and the plus group correctly. fleet1 and every
-#'     fleet in year 10 read ages without error, so a matrix for 1 fleet or 1
-#'     year takes precedence over the matrix for every fleet and year.
+#'     with probability 0.3, and the plus group correctly. fleet1, and every
+#'     fleet in year 10, read ages without error. This checks that a matrix
+#'     for 1 fleet or 1 year takes precedence over the matrix for every fleet
+#'     and year.
 #'   * `multinomial_offsets`: the defaults with the multinomial offsets C++
-#'     FIMS uses when a formula gives none.
+#'     FIMS uses when a formula gives none. These are the composition
+#'     likelihoods C++ FIMS users get by default, which cannot be recorded
+#'     once the C++ code is gone.
 #'   * `fixed_effects_fit`: the operating-model values with recruitment
 #'     deviations as fixed effects (fit_age_length_comp_fixed_effects in
 #'     tests/testthat/helper-integration-tests-setup-run.R), fit with
@@ -396,10 +402,30 @@ normal <- cpp_configuration(
   )
 )
 
-## Catch in numbers ----
-data_catch_in_numbers <- data_zero_offsets |>
-  mutate(unit = if_else(type == "catch", "number", unit))
-catch_in_numbers <- cpp_configuration(data_catch_in_numbers, parameters_default)
+## Catch and index in numbers ----
+in_numbers <- cpp_configuration(
+  mutate(
+    data_zero_offsets,
+    unit = if_else(type %in% c("catch", "index"), "number", unit)
+  ),
+  parameters_default
+)
+
+## Inputs that change by year ----
+data_inputs_by_year <- data_zero_offsets |>
+  mutate(
+    observed = if_else(
+      type == "weight_at_age", observed * (1 + 0.01 * (timing - 1)), observed
+    )
+  )
+is_log_M <- parameters_default[["label"]] == "log_M"
+set.seed(2)
+parameters_inputs_by_year <- parameters_default
+parameters_inputs_by_year[["value"]][is_log_M] <- log(0.2) +
+  stats::runif(sum(is_log_M), -0.1, 0.1)
+inputs_by_year <- cpp_configuration(
+  data_inputs_by_year, parameters_inputs_by_year
+)
 
 ## Missing compositions ----
 missing_compositions <- cpp_configuration(
@@ -559,7 +585,8 @@ integration_cpp_reference <- list(
   selectivity_by_year = selectivity_by_year,
   log_r = log_r,
   normal = normal,
-  catch_in_numbers = catch_in_numbers,
+  in_numbers = in_numbers,
+  inputs_by_year = inputs_by_year,
   missing_compositions = missing_compositions,
   ageing_error = ageing_error,
   multinomial_offsets = multinomial_offsets,
