@@ -112,7 +112,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 
 ### Rows by age
 
-Only the values the model reads by age take an `age`. `log_M`, `proportion_female` and `discard_mortality` take 1 row with no age or 1 per model age, and `logit_sel_at_age` and `log_init_naa` take 1 per model age. `initialize_fims()` stops on a module row with an `age` for any other value, such as a selectivity inflection point, a transition parameter or a growth value, with or without axes. Process and prior rows are checked against their target. EWAA growth reads weight at age from the `weight_at_age` data rows, so its row has no age.
+Only the values the model reads by age take an `age`. `log_M`, `proportion_female` and `discard_mortality` take 1 row with no age or 1 per model age, and `logit_sel_at_age` and `log_init_naa` take 1 per model age. `initialize_fims()` stops on a module row with an `age` for any other value, such as a selectivity inflection point, a transition parameter or a growth value, with or without axes. Process and prior rows are checked against their target. A penalty on `numbers_at_age` or `unfished_numbers_at_age` has no target rows, so its rows take the model ages it scores. EWAA growth reads weight at age from the `weight_at_age` data rows, so its row has no age.
 
 ### Rows by year
 
@@ -121,6 +121,7 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 - Recruitment deviations (`log_devs`) cover every model year after the first. With an InitialNumbers form that reads cohort deviations, they start in the first model year or up to the number of ages minus 2 years before it, 1 for each cohort in the first-year numbers at age except the plus group.
 - With axes, the `log_Fmort` rows of 1 set of levels cover only the years with catch at those levels.
 - 1 row of a density's own parameter, a data sd or a process or prior row, is 1 value whatever its timing.
+- A penalty on a model quantity, such as `spawning_biomass` from `add_priors(module_name = "Population")`, has its own rows only in the years it scores, with the year in `timing` and, for `numbers_at_age` and `unfished_numbers_at_age`, the age in `age`. Each expected_mean row is 1 scored value. The rows have no fleet or axis level, as the penalty reads the population total. `initialize_fims()` stops on a year that is not a model year, an age that is not a model age, an age on a quantity by year, or a fleet or axis level.
 
 A module parameter with 1 row and a timing, such as Catchability `log_q` with `timing = 5`, stops unless that timing is the only model year. Give it `timing = NA` for 1 value in every year, or 1 row per model year.
 

@@ -15,6 +15,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 | 2026-12-19 | `initialize_fims()` warns, and points to `sanity_fims()`, when a process has 1 estimated value, or an estimated mean for each, as in `log_q ~ sex + (1 \| sex)`, and estimates its sd or rho with no prior on them. The values then give little or no information about the sd or rho. The fit still runs, as in glmmTMB (#2058). | Eric (proposed), Grant | [#2114](https://github.com/NOAA-FIMS/FIMS/pull/2114) (O21) |
 | 2026-12-19 | TMB moves from Imports to Suggests (>= 1.9.18). RTMB installs it, no FIMS function calls it, and the tests call `TMB::config()`. | Eric (proposed), Grant | [#2113](https://github.com/NOAA-FIMS/FIMS/pull/2113) |
 | 2026-12-19 | `max()`, `min()`, `abs()`, `floor()` and `order()` may be used on AD values, as the lint test allows. Where an estimated value can reach the point where the derivative of `max()` or `abs()` jumps, model code uses the smooth `ad_max()` or `ad_fabs()`. | Eric (proposed), Grant | [#2111](https://github.com/NOAA-FIMS/FIMS/pull/2111) |
+| 2026-12-19 | `add_priors()` adds a penalty on a model quantity, such as spawning biomass in 2010 or depletion in the last year: a term in the objective that pulls the quantity toward the mean you give, scored through the densities as a prior is. The quantity is not a parameter, so no Jacobian is added. | Grant | [#2117](https://github.com/NOAA-FIMS/FIMS/pull/2117) |
 | 2026-12-19 | Only the values the model reads by age, such as `log_M` and `logit_sel_at_age`, take an `age`. `initialize_fims()` stops on a row with an `age` for any other value, such as a growth value or a selectivity inflection point, in every model. Rows by age of such a value would be read as several values of 1 parameter, or an age on 1 row ignored, with no error. | Grant | [#2106](https://github.com/NOAA-FIMS/FIMS/pull/2106) |
 | 2026-12-18 | This folder is public. It cites only sources any reader can open, such as PRs, issues and Discussions, and describes the code as it is. | Grant | [#2110](https://github.com/NOAA-FIMS/FIMS/pull/2110) |
 | 2026-12-18 | With 2 or more penalized (fixed effects) targets of a correlated process, `initialize_fims()` warns unless every correlation row is constant or has a prior. A prior bounds the objective as a correlation goes to 1 or -1, and its sd sets how near 1 or -1 the estimate can go. | Grant | [#2105](https://github.com/NOAA-FIMS/FIMS/pull/2105) |
@@ -55,7 +56,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 ## Open
 
-E1 to E20 are the decision points Eric Ward raised in a review of the backend on 2026-12-17, with Eric's preferred option under "Proposed" and timing under "When". O1 to O28 are the other open questions.
+E1 to E20 are the decision points Eric Ward raised in a review of the backend on 2026-12-17, with Eric's preferred option under "Proposed" and timing under "When". O1 to O29 are the other open questions.
 
 ### Eric's review
 
@@ -114,3 +115,4 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 | O26 | Whether a year with -999 catch counts toward where a fleet fishes | It does not. |
 | O27 | Retained and discarded catch data ([Discussion 2083](https://github.com/NOAA-FIMS/FIMS/discussions/2083)) | |
 | O28 | Projections, reference points and control rules ([Discussion 2084](https://github.com/NOAA-FIMS/FIMS/discussions/2084)) | |
+| O29 | How a penalty on a model quantity is written | `years` and `ages` in `add_priors()` pick the values, 1 row each, and a 2nd call on a quantity adds values where a 2nd call on a parameter stops. The quantities are the population quantities by year and numbers at age, not F, fleet quantities or sums over years, and the year after the last model year is not scored. |

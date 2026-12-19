@@ -1306,7 +1306,7 @@ draw_structure <- function() {
     list(
       title = "Priors and processes", file = "R/processes.R",
       body = paste(
-        "Priors on any value. A process lets a value vary by year, age or",
+        "Priors, penalties on quantities, and processes by year, age or",
         "level: iid, AR1 or random walk. cbind() correlates the yearly",
         "deviations of several values."
       )
@@ -1348,7 +1348,13 @@ draw_structure <- function() {
     )
   )
   box_row(3, 97, 15.4, 19.9, list(
-    list(title = "Priors", body = "On any value, from add_priors()"),
+    list(
+      title = "Priors",
+      body = paste(
+        "On any value, and penalties on model quantities, from",
+        "add_priors()"
+      )
+    ),
     list(
       title = "Processes",
       body = paste(
