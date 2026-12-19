@@ -1112,7 +1112,10 @@ draw_parameter_row <- function() {
 structure_events <- list(
   list(
     title = "Ageing", at = "at 0",
-    text = "Each age moves up 1. The plus group keeps its own survivors."
+    text = paste(
+      "Each age moves up 1. The plus group keeps its own survivors. Survival",
+      "deviations, if any, then scale each age above the youngest."
+    )
   ),
   list(
     title = "Transitions", at = "at 0",
