@@ -912,6 +912,22 @@ test_that("`add_process()` returns correct error messages when finding the targe
     ),
     regexp = "not indexed by year"
   )
+  with_log_rzero <- small_parameters |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Recruitment",
+      label = "log_rzero",
+      value = 13,
+      estimation_type = "fixed_effects"
+    ))
+  #' @description Test that `add_process()` errors for a process in year on log_rzero, and says it is 1 value for every year and age rather than suggesting age blocks.
+  expect_error(
+    object = add_process(
+      with_log_rzero,
+      log_rzero ~ 1 + (1 | year),
+      module_name = "Recruitment"
+    ),
+    regexp = "1\\s+value\\s+for\\s+every\\s+year\\s+and\\s+age"
+  )
   #' @description Test that `add_process()` errors for a target with no rows in the module.
   expect_error(
     object = add_process(

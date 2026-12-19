@@ -59,6 +59,7 @@ initialize_fims <- function(parameters, data) {
   check_population_module_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
   check_maturity_rows(parameters)
+  check_values_not_by_age(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
   build <- NULL
@@ -377,19 +378,13 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
       }
     }
     # logit_asymptote scales every age of its year (fleet_retention()), so it
-    # has 1 value or 1 per year, with no age. Rows by age would be read as
-    # years, and with as many ages as years the count alone would not show
-    # it.
-    is_asymptote <- parameters[["fleet"]] %in% fleet & is_value &
-      parameters[["module_name"]] %in% "Retention" &
-      parameters[["label"]] %in% "logit_asymptote"
+    # has 1 value or 1 per year. check_values_not_by_age() has already
+    # stopped rows with an age.
     n_asymptote <- count("logit_asymptote", "Retention")
-    has_age <- any(!is.na(parameters[["age"]][is_asymptote]))
-    if (has_age || !all(n_asymptote %in% c(0, 1, n_years))) {
-      by_age <- if (has_age) " by age" else ""
+    if (!all(n_asymptote %in% c(0, 1, n_years))) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has a logit_asymptote size mismatch:
-        {.val {n_asymptote}} Retention logit_asymptote value{?s}{by_age}.",
+        {.val {n_asymptote}} Retention logit_asymptote value{?s}.",
         "i" = "logit_asymptote scales every age of its year, so it needs 1
         value, or 1 value per year ({.val {n_years}}), with no age.",
         "i" = "Count the rows with {.code dplyr::count(parameters,
@@ -520,10 +515,12 @@ parameter_row_names <- function(rows) {
 #' in each year. Rows at other ages would be read against the wrong ages, or
 #' recycled with no error. A row with no age gives 1 value for every age,
 #' which only labels with the by_age rule "each_or_all" can have, such as
-#' log_M and proportion_female. The model reads all of 1 category's values
-#' with no age or all by age, and all with no year or all by year. 2 rows at
-#' the same age and year are left to check_unique_rows() with no axes, and to
-#' category_rows() with axes.
+#' log_M and proportion_female. A label with no by_age rule is not read by
+#' age, and check_values_not_by_age() has already stopped its rows with an
+#' age. The model reads all of 1 category's values with no age or all by age,
+#' and all with no year or all by year. 2 rows at the same age and year are
+#' left to check_unique_rows() with no axes, and to category_rows() with
+#' axes.
 #'
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
@@ -537,8 +534,7 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   # The label's by_age rule: "each", "each_or_all" or NA.
   by_age <- label_rule(label, "by_age")
   is_by_age <- by_age %in% "each"
-  if (!is_by_age && !by_age %in% "each_or_all" &&
-    all(is.na(rows[["age"]]))) {
+  if (is.na(by_age)) {
     return(NULL)
   }
   of_category <- if (is.null(category)) {
@@ -673,6 +669,48 @@ check_parameter_ages <- function(parameters, ages) {
     if (!is.null(problem)) {
       cli::cli_abort(problem)
     }
+  }
+  invisible(TRUE)
+}
+
+#' Stop when a value the model does not read by age has rows with an age
+#'
+#' Only labels with a by_age rule, such as log_M and logit_sel_at_age, are
+#' read by age. Any other value, such as a selectivity inflection point, a
+#' transition parameter or a growth value, is 1 value for every age. Its rows
+#' by age would be read as several values of 1 parameter, or only the first
+#' would be read, and an age on 1 row would be ignored, with no error.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_values_not_by_age <- function(parameters) {
+  parameters <- add_process_columns(parameters)
+  # A process's or prior's own rows (with a target_label) are checked
+  # against their target in initialize_densities().
+  by_age <- dplyr::filter(
+    parameters,
+    is.na(.data[["target_label"]]),
+    !is.na(.data[["age"]]),
+    is.na(label_rule(.data[["label"]], "by_age"))
+  )
+  if (nrow(by_age) > 0) {
+    names <- unique(parameter_row_names(by_age))
+    read_by_age <- unique(labels_with("by_age", c("each", "each_or_all")))
+    is_ewaa <- by_age[["module_name"]] == "Growth" &
+      by_age[["label"]] == "weight_at_age"
+    cli::cli_abort(c(
+      "x" = "{.val {names}} {?has/have} rows with an {.var age}, but the
+      model does not read {?it/them} by age.",
+      "i" = "Keep 1 row of each, or 1 per year, with an {.var age} of
+      {.code NA}. The model reads only {.val {read_by_age}} by age.",
+      "i" = if (any(is_ewaa)) {
+        "EWAA growth reads weight at age from the {.val weight_at_age} data
+        rows."
+      },
+      "i" = "Find the rows with {.code dplyr::filter(parameters,
+      module_name == \"{by_age[['module_name']][1]}\",
+      label == \"{by_age[['label']][1]}\", !is.na(age))}."
+    ))
   }
   invisible(TRUE)
 }
@@ -1054,23 +1092,6 @@ check_initialize_inputs <- function(parameters, data) {
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
   check_growth_process_labels(growth)
-  # No growth value is read by age. The VonBertalanffySchnute values are 1
-  # value for every age, or 1 per year, and EWAA reads weight at age from the
-  # data. A row with an age has its age ignored, and rows by age are read as
-  # 1 value per age, with no error.
-  growth_by_age <- growth[!is.na(growth[["age"]]), ]
-  if (nrow(growth_by_age) > 0) {
-    labels <- unique(paste0("Growth.", growth_by_age[["label"]]))
-    cli::cli_abort(c(
-      "x" = "{.val {labels}} {?has/have} rows with an {.var age}, but the
-      model does not read growth by age.",
-      "i" = "Give these rows an {.var age} of {.code NA}. VonBertalanffySchnute
-      values are 1 value for every age, or 1 per year, and EWAA reads weight
-      at age from the {.val weight_at_age} data rows.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters,
-      module_name == \"Growth\", !is.na(age))}."
-    ))
-  }
   if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {
     validate_von_bertalanffy_schnute_growth_inputs(growth)
   }
@@ -1171,8 +1192,8 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       "i" = check_growth_rows
     ))
   }
-  # Each SD may have 1 row, or 1 row per year (check_parameter_years()). Rows
-  # with an age stopped in check_initialize_inputs().
+  # Each SD may have 1 row, or 1 row per year (check_parameter_years()).
+  # check_values_not_by_age() has already stopped rows with an age.
   if (has_interpolation &&
     !setequal(sd_rows[["label"]], interpolation_labels)) {
     cli::cli_abort(c(

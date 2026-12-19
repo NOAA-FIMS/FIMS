@@ -449,8 +449,13 @@ check_process <- function(parameters, formula, module_name, fleet,
     if (!can_vary_by_year(target, module_name)) {
       cli::cli_abort(c(
         "x" = "{.val {target}} is not indexed by year in the model.",
-        "i" = "It can take blocks or a process by age only, e.g.,
-        {.code {target} ~ cut(age, c(-Inf, 5, Inf))}."
+        "i" = if (is.na(label_rule(target, "by_age"))) {
+          "It is 1 value for every year and age, so it takes no blocks or
+          process."
+        } else {
+          "It can take blocks or a process by age only, e.g.,
+          {.code {target} ~ cut(age, c(-Inf, 5, Inf))}."
+        }
       ))
     }
     rows <- expand_by_year(

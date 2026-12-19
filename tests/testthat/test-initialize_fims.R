@@ -1218,35 +1218,6 @@ test_that("`initialize_fims()` reads log_Fmort rows by a data column with 1 catc
   expect_no_error(object = initialize_fims(with_prior, comment_frame))
 })
 
-test_that("`initialize_fims()` steps a process by year when every row has the same age", {
-  # 1 log_q per year, all with age 1, and year 5 constant.
-  parameters <- setup_default_parameters(data_10_years) |>
-    add_process(
-      log_q ~ rw(1 | year),
-      module_name = "Catchability",
-      fleet = "survey1",
-      sd = list(value = 0.3, estimation_type = "constant")
-    ) |>
-    dplyr::mutate(
-      is_survey_log_q = label == "log_q" & fleet %in% "survey1",
-      age = dplyr::if_else(is_survey_log_q, 1, age),
-      estimation_type = dplyr::if_else(
-        is_survey_log_q & timing == 5, "constant", estimation_type
-      )
-    ) |>
-    dplyr::select(-"is_survey_log_q")
-  input <- initialize_fims(parameters, data = data_10_years)
-  log_q_density <- Filter(
-    function(density) density[["nll_label"]] == "Catchability.survey1.log_q",
-    input[["model_data"]][["densities"]]
-  )[[1]]
-  #' @description Test that `initialize_fims()` steps a random walk by year across a constant year when every row has the same age.
-  expect_equal(
-    object = log_q_density[["hyperparameters"]][["steps"]][[1]][["value"]],
-    expected = c(1, 1, 1, 2, 1, 1, 1, 1)
-  )
-})
-
 test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for a density's own parameter and for log_Fmort by level", {
   # A model of year 1 only, with weight at age for year 2, the year after.
   # Its default log_Fmort has 1 row per fleet, for year 1.
@@ -2255,7 +2226,7 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
   }
 })
 
-test_that("`initialize_fims()` errors for Growth rows with an age", {
+test_that("`initialize_fims()` errors for rows with an age of a value not read by age", {
   growth <- setup_default_Growth(
     data = data,
     module_type = "VonBertalanffySchnute"
@@ -2296,11 +2267,70 @@ test_that("`initialize_fims()` errors for Growth rows with an age", {
       initialize_fims(parameters = cases[[case]][["parameters"]], data = data),
       regexp = paste0(
         "Growth.", cases[[case]][["label"]],
-        "\".*does\\s+not\\s+read\\s+growth\\s+by\\s+age"
+        "\".*does\\s+not\\s+read\\s+it\\s+by\\s+age"
       ),
       info = case
     )
   }
+  # A selectivity value is 1 value for every age, so rows by age stop, as 1
+  # row at 1 age does.
+  is_inflection <- default_parameters[["module_name"]] == "Selectivity" &
+    default_parameters[["fleet"]] %in% "fleet1" &
+    default_parameters[["label"]] == "inflection_point"
+  inflection_by_age <- dplyr::bind_rows(
+    default_parameters[!is_inflection, ],
+    dplyr::slice(
+      default_parameters[is_inflection, ], rep(1, length(get_ages(data)))
+    ) |>
+      dplyr::mutate(age = get_ages(data))
+  )
+  inflection_at_age <- dplyr::mutate(
+    default_parameters,
+    age = dplyr::if_else(is_inflection, 4, age)
+  )
+  #' @description Test that `initialize_fims()` errors for selectivity rows by age, or 1 row at 1 age, and names the parameter.
+  for (parameters in list(inflection_by_age, inflection_at_age)) {
+    expect_error(
+      object = initialize_fims(parameters = parameters, data = data),
+      regexp = paste0(
+        "Selectivity.fleet1.inflection_point\".*does\\s+not\\s+read\\s+",
+        "it\\s+by\\s+age"
+      )
+    )
+  }
+  # With 2 sexes, the stop comes before the schedule core checks the rows
+  # each category reads.
+  two_sex_ewaa_at_age <- uniform_partition(default_parameters) |>
+    dplyr::mutate(age = dplyr::if_else(module_name == "Growth", 4, age))
+  #' @description Test that with 2 sexes in the schedule core `initialize_fims()` says a Growth row with an age is not read by age.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(two_sex_ewaa_at_age, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = paste0(
+      "Growth.weight_at_age\"(.|\n)*does\\s+not\\s+read\\s+it\\s+by\\s+age"
+    )
+  )
+  # A transition parameter is 1 value for every age, and the model reads
+  # only the first row of each flow.
+  sex_change_at_age <- uniform_partition(default_parameters) |>
+    add_transition(
+      transition_name = "SexChange", axis = "sex", from = "female",
+      to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
+      estimation_type = "constant"
+    ) |>
+    dplyr::mutate(age = dplyr::if_else(
+      module_name == "Transition" & label == "inflection_point", 4, age
+    ))
+  #' @description Test that `initialize_fims()` errors for a transition parameter row with an age.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(sex_change_at_age, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = "inflection_point\"(.|\n)*does\\s+not\\s+read\\s+it\\s+by\\s+age"
+  )
 })
 
 test_that("`initialize_fims()` rejects growth correlations that are not a correlation matrix", {

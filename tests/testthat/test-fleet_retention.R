@@ -453,7 +453,8 @@ test_that("`fleet_retention()` returns correct outputs for edge cases", {
 ## Error handling ----
 test_that("Retention returns correct error messages", {
   # fleet_retention() reads logit_asymptote as 1 value per year, so a row by
-  # age would be read as a year. check_retention_rows() has its own tests.
+  # age would be read as a year. check_retention_rows() has its own tests, and
+  # check_values_not_by_age() stops the rows by age.
   by_age <- tibble::tibble(age = ages, value = 20)
   by_year_and_age <- tidyr::expand_grid(timing = years, age = ages, value = 20)
   #' @description Test that initialize_fims() stops logit_asymptote rows for 2 of the years.
@@ -478,7 +479,7 @@ test_that("Retention returns correct error messages", {
       object = initialize_fims(
         with_retention_rows("logit_asymptote", by_age), data_4_model
       ),
-      regexp = "logit_asymptote size mismatch(.|\n)*by age"
+      regexp = "Retention.fleet1.logit_asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
     )
     #' @description Test that initialize_fims() stops logit_asymptote rows by year and age, in each core.
     expect_error(
@@ -486,7 +487,7 @@ test_that("Retention returns correct error messages", {
         with_retention_rows("logit_asymptote", by_year_and_age),
         data_4_model
       ),
-      regexp = "logit_asymptote size mismatch(.|\n)*by age"
+      regexp = "Retention.fleet1.logit_asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
     )
   }
 })

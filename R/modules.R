@@ -167,7 +167,8 @@ can_vary_by_year <- function(label, module_name) {
 #   FALSE).
 #   - by_age: "each" when the model reads 1 value per age, so each age needs
 #     a row. "each_or_all" when it takes 1 row per age or 1 row with no age
-#     for every age. NA otherwise.
+#     for every age. NA otherwise: the label is 1 value for every age, and
+#     initialize_fims() stops on its rows with an age.
 #   - by_year: "no" when the model reads 1 value for all years. NA when the
 #     label may vary by year.
 #   - per_category: TRUE when each row must cover exactly 1 category in a
