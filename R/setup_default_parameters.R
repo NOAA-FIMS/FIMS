@@ -354,12 +354,16 @@ choose_default_Growth_module_type <- function(data) {
 #' reference ages and the delta-method SDs and correlations. Give 1 row per
 #' model year, with the year in `timing`. Length is then carried along each
 #' cohort: fish keep their length from the year before and add 1 year of
-#' growth, as in Stock Synthesis. Year y's parameters set growth from year y
-#' to y + 1, so k in year 20 first shows in lengths in year 21. A change in 1
-#' year changes the length of each cohort in every later year, rather than
-#' redrawing the growth curve for every age. In the first model year every
-#' age is on that year's curve, and in every year the ages up to the young
-#' reference age are on that year's curve.
+#' growth, as in Stock Synthesis. Year y's parameters grow each cohort from
+#' year y to y + 1. A change in 1 year changes the length of each cohort in
+#' every later year, rather than redrawing the growth curve for every age.
+#' In the first model year every age is on that year's curve. In every year
+#' the ages up to the young reference age a1 are on that year's curve, and
+#' so is the youngest age above a1 when a1 is not a model age. So when a1 is
+#' a model age, as by default, k in year 20 first shows in mean length at
+#' age in year 21. When a1 is 1.5, k in year 20 already shows in year 20 at
+#' age 2. The SD of length at age and the length-weight values act in their
+#' own year.
 #'
 #' The oldest age is a plus group. It takes the length of the fish that
 #' enter it, the age before it grown 1 year, and does not average in the

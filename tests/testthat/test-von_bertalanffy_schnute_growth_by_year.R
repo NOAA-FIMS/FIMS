@@ -354,6 +354,32 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` returns correct outputs fo
     object = below[["sd_length_at_age"]][20, 12],
     expected = 73
   )
+
+  # With a1 = 1.5, between ages 1 and 2, age 2 was below a1 a year earlier,
+  # so it takes year 20's curve in year 20. With k raised to 0.3 in year 20
+  # only, age 2 is 275 + 450 (1 - exp(-0.3 * 0.5)) / (1 - exp(-0.3 * 10.5))
+  # = 340.5 mm in year 20, not 320.6 mm. Age 1 is on the line from 0 to L1,
+  # and the older ages grew in year 19 with k = 0.18.
+  between_inputs <- list(
+    age = 1:12, reference_ages = c(1.5, 12), length_edges = NULL
+  )
+  between_curve <- function(growth_coefficient) {
+    c(
+      275 / 1.5,
+      275 + 450 * (1 - exp(-growth_coefficient * (2:12 - 1.5))) /
+        (1 - exp(-growth_coefficient * 10.5))
+    )
+  }
+  raised_between <- growth_by_year(
+    between_inputs,
+    log_growth_coefficient = by_year(log(replace(rep(0.18, n_years), 20, 0.3)))
+  )
+  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with a young reference age between 2 ages puts the youngest age above it on the year's curve, so k raised in year 20 moves only that age in year 20.
+  expect_equal(
+    object = raised_between[["mean_length_at_age"]][20, ],
+    expected = replace(between_curve(0.18), 2, between_curve(0.3)[2]),
+    tolerance = 1e-12
+  )
 })
 
 ## Error handling ----
