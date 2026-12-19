@@ -179,11 +179,11 @@ test_that("`correlated_processes()` scores each year's deviations with the bivar
       (z[[1]]^2 - 2 * correlation * z[[1]] * z[[2]] + z[[2]]^2) /
         (2 * (1 - correlation^2))
   )
-  component <- FIMS:::label_nll_components(rtmb[["input"]][["model_data"]]) ==
-    "Selectivity.fleet1.inflection_point:slope"
   #' @description Test that the correlated process's negative log density is the bivariate normal one with correlation 0.6 and each target's own sd, at a point away from the means.
   expect_equal(
-    object = obj[["report"]](point)[["nll_components"]][component],
+    object = obj[["report"]](point)[["nll_components"]][[
+      "Selectivity.fleet1.inflection_point:slope"
+    ]],
     expected = -bivariate_lpdf,
     tolerance = 1e-12
   )
@@ -216,8 +216,6 @@ test_that("`correlated_processes()` scores 3 targets with the correlations of L 
     -0.5 * (3 * log(2 * pi) + log(det(covariance)) +
       drop(deviation %*% solve(covariance, deviation)))
   }))
-  component <- FIMS:::label_nll_components(rtmb[["input"]][["model_data"]]) ==
-    paste0("Selectivity.fleet1.", paste(three_targets, collapse = ":"))
   #' @description Test that the free values (0.3, -0.5, 0.2) of 3 targets give the pair correlations 0.287, -0.440 and 0.042 of L L'.
   expect_equal(
     object = pair_correlations(three_free_values),
@@ -226,7 +224,9 @@ test_that("`correlated_processes()` scores 3 targets with the correlations of L 
   )
   #' @description Test that the correlated process on 3 targets scores each year's deviations with the multivariate normal density of those correlations and each target's own sd, at a point away from the means.
   expect_equal(
-    object = obj[["report"]](point)[["nll_components"]][component],
+    object = obj[["report"]](point)[["nll_components"]][[
+      paste0("Selectivity.fleet1.", paste(three_targets, collapse = ":"))
+    ]],
     expected = -lpdf,
     tolerance = 1e-12
   )

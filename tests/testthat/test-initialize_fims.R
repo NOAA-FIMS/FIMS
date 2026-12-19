@@ -227,7 +227,7 @@ test_that("`initialize_fims()` reads the recruitment log_sd rows in any order", 
   reversed_report <- get_log_sd_report(log_sd_rows[nrow(log_sd_rows):1, ])
   #' @description Test that `initialize_fims()` scores each recruitment deviation with the log_sd of its own year.
   expect_equal(
-    object = sorted_report[["nll_components"]][1],
+    object = sorted_report[["nll_components"]][[1]],
     expected = -sum(stats::dnorm(
       log_devs[["value"]], 0, log_sd_by_year,
       log = TRUE

@@ -621,25 +621,6 @@ check_sdreport_convergence <- function(
   ))
 }
 
-#' Label negative log-likelihood components
-#'
-#' Names each value of `nll_components` in the report. The model adds the
-#' components in the order priors, processes (random effects), then data
-#' ([initialize_fims()] keeps that order in `model_data`). A prior or process
-#' is named by its target, such as `"Recruitment.log_devs"`, and a data set by
-#' its fleet and type, such as `"fleet1_agecomp"`.
-#'
-#' @param model_data The `model_data` element of the list from
-#'   [initialize_fims()].
-#' @return A character vector with 1 label per negative log-likelihood
-#'   component.
-#' @noRd
-label_nll_components <- function(model_data) {
-  # Each density's label is set with the density (prior_densities(),
-  # process_densities() and data_density_specs()).
-  unname(purrr::map_chr(model_data[["densities"]], "nll_label"))
-}
-
 #' Check the negative log-likelihood
 #'
 #' Checks that the objective from nlminb, the total negative log-likelihood,

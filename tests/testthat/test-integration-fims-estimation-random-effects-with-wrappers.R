@@ -193,7 +193,8 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
 
   # Compare log_r and log_devs outputs
   #' @description Test that the `nll_components` from both `fit_log_r` and `fit_log_devs` runs are approximately equal within a tolerance of 0.001.
-  expect_equal(fit_log_r@report[["nll_components"]], fit_log_devs@report[["nll_components"]], tolerance = .001)
+  # The recruitment process is named by its target, log_r or log_devs.
+  expect_equal(unname(fit_log_r@report[["nll_components"]]), unname(fit_log_devs@report[["nll_components"]]), tolerance = .001)
   #' @description Test that the `expected_recruitment` from both `fit_log_r` and `fit_log_devs` runs are approximately equal within a tolerance of 0.001.
   expect_equal(fit_log_r@report[["expected_recruitment"]], fit_log_devs@report[["expected_recruitment"]], tolerance = .001)
 

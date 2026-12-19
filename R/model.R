@@ -301,8 +301,9 @@ evaluate_density <- function(density, inputs) {
 #'   by flat name ("Catchability.survey1.log_q").
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param model Output of model_predictions().
-#' @return A list with `jnll`, `nll_components` (1 per density) and
-#'   `observation_lpdf` (the log density of each observation).
+#' @return A list with `jnll`, `nll_components` (1 per density, named by
+#'   its `nll_label`) and `observation_lpdf` (the log density of each
+#'   observation).
 #' @noRd
 model_likelihood <- function(parameters, model_data, model) {
   # RTMB: lets c(x, value) keep AD values that depend on parameters.
@@ -350,11 +351,33 @@ model_likelihood <- function(parameters, model_data, model) {
       observation_lpdf <- c(observation_lpdf, flatten_by_year(log_density))
     }
   }
+  # Each component is named by its density, so the report says which prior,
+  # process or data set each one is.
+  names(nll_components) <- label_nll_components(model_data)
   list(
     jnll = sum(nll_components),
     nll_components = nll_components,
     observation_lpdf = observation_lpdf
   )
+}
+
+#' Label negative log-likelihood components
+#'
+#' Names each value of `nll_components` in the report. The model adds the
+#' components in the order priors, processes (random effects), then data
+#' ([initialize_fims()] keeps that order in `model_data`). A prior or process
+#' is named by its target, such as `"Recruitment.log_devs"`, and a data set by
+#' its fleet and type, such as `"fleet1_agecomp"`.
+#'
+#' @param model_data The `model_data` element of the list from
+#'   [initialize_fims()].
+#' @return A character vector with 1 label per negative log-likelihood
+#'   component.
+#' @noRd
+label_nll_components <- function(model_data) {
+  # Each density's label is set with the density (prior_densities(),
+  # process_densities() and data_density_specs()).
+  unname(purrr::map_chr(model_data[["densities"]], "nll_label"))
 }
 
 #' Observations marked for OSA residuals

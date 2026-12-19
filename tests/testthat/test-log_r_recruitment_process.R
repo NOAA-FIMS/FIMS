@@ -85,12 +85,12 @@ test_that("log_r and log_devs give the same model for the same recruitment", {
   )
   #' @description Test that the recruitment process negative log-likelihood of the log_devs model is that of Normal(0, sd) deviations.
   expect_equal(
-    object = log_devs_report[["nll_components"]][1],
+    object = log_devs_report[["nll_components"]][[1]],
     expected = -sum(stats::dnorm(deviations, 0, recruitment_sd, log = TRUE))
   )
   #' @description Test that the recruitment process negative log-likelihood of the log_r model equals that of the same deviations from log(R_hat).
   expect_equal(
-    object = log_r_report[["nll_components"]][1],
+    object = log_r_report[["nll_components"]][[1]],
     expected = -sum(stats::dnorm(deviations, 0, recruitment_sd, log = TRUE))
   )
   #' @description Test that log_r = log(R_hat) + deviation gives the same joint negative log-likelihood as log_devs = deviation.

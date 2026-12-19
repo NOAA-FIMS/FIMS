@@ -284,14 +284,9 @@ test_that("add_process() shares year deviations across pooled and by-area log_Fm
   likelihood <- FIMS:::model_likelihood(
     model[["parameters"]], input[["model_data"]], model
   )
-  density_labels <- vapply(
-    input[["model_data"]][["densities"]], `[[`, character(1), "nll_label"
-  )
   #' @description Test that the process scores each year's deviation once, as a normal with mean 0 and sd 0.5, computed by hand.
   expect_equal(
-    object = likelihood[["nll_components"]][
-      density_labels == paste0(name, "_deviation")
-    ],
+    object = likelihood[["nll_components"]][[paste0(name, "_deviation")]],
     expected = -sum(stats::dnorm(deviations, 0, 0.5, log = TRUE)),
     tolerance = 1e-12
   )
@@ -369,14 +364,9 @@ test_that("add_process() gives each axis level its own iid deviation", {
   likelihood <- FIMS:::model_likelihood(
     model[["parameters"]], input[["model_data"]], model
   )
-  density_labels <- vapply(
-    input[["model_data"]][["densities"]], `[[`, character(1), "nll_label"
-  )
   #' @description Test that the process scores each sex's deviation once, as a normal with mean 0 and sd 0.3, computed by hand.
   expect_equal(
-    object = likelihood[["nll_components"]][
-      density_labels == paste0(name, "_deviation")
-    ],
+    object = likelihood[["nll_components"]][[paste0(name, "_deviation")]],
     expected = -sum(stats::dnorm(deviations, 0, 0.3, log = TRUE)),
     tolerance = 1e-12
   )
