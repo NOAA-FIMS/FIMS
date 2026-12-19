@@ -7,7 +7,7 @@ This folder describes how FIMS is built and changed:
 - [decisions.md](decisions.md) lists the decisions made and the open ones.
 - [architecture.R](architecture.R) draws [fims-architecture.pdf](fims-architecture.pdf).
 
-A PR that changes what these files describe updates them in the same PR. Places where the code breaks a rule are listed under "Not yet true". Labels in brackets, such as \[Eric P4\], name the document a rule came from, listed under "Sources".
+A PR that changes what these files describe updates them in the same PR.
 
 ## Terms
 
@@ -46,46 +46,58 @@ Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what
 
 ### Build checks
 
-The checks of the build, in the 4 kinds the figure names. Each stops the build with a message, except the 3 that warn.
+The checks of the build, in the 4 kinds the figure names, stop the build with a message. The warnings listed after them do not.
 
 - **Structure:** estimation types the model knows (`check_estimation_types()`), the axis columns of the parameters and the data (`check_parameter_axes()`, `check_data_axes()`), a form on each row of a module type with a table of forms (`check_form_names()`), rows for each required module type of each fleet and the population (`check_module_rows()`), 1 row per value (`check_unique_rows()`), no rows that only the schedule core reads in a catch-at-age model (`check_catch_at_age_inputs()`), no density that reads a module's parameter as its mean or own parameter (`check_density_parameters()`), and no 2 data sets with the same expected values (`check_shared_expected_rows()`).
-- **Rows:** values by year and age that match the model years and ages (`check_parameter_years()`, `check_parameter_ages()`, `check_values_not_by_age()`, `check_fleet_parameter_sizes()`, `check_parameters_not_by_year()`), F that follows the catch rows (`check_fishing_rows()`, `check_fishing_columns()`, `check_missing_catch()`), constant rows of a prior (`check_prior_rows()`), derived rows that stay derived (`check_derived_rows()`), a process or prior for each random effect (`check_random_effect_densities()`), and an event for every input and every data set (`check_schedule()`). A fleet whose F is finer than its catch warns (`check_f_finer_than_catch()`), as does an estimated `log_Fmort` in a year with a catch of 0 (`check_initialize_inputs()`).
+- **Rows:** values by year and age that match the model years and ages (`check_parameter_years()`, `check_parameter_ages()`, `check_values_not_by_age()`, `check_fleet_parameter_sizes()`, `check_parameters_not_by_year()`), F that follows the catch rows (`check_fishing_rows()`, `check_fishing_columns()`, `check_missing_catch()`), constant rows of a prior (`check_prior_rows()`), derived rows that stay derived (`check_derived_rows()`), a process or prior for each random effect (`check_random_effect_densities()`), at least 1 estimated value in each process (`check_estimated_process()`), and an event for every input and every data set (`check_schedule()`).
 - **Values:** parameter values that are numbers (`check_initialize_inputs()`), recruitment shares that are constant, from 0 to 1 and sum to 1 (`check_recruitment_shares()`), constant schedule inputs with `NA` on every axis, a `spawning_fraction` from 0 up to 1 and a whole `recruitment_lag` (`read_schedule_inputs()`), 1 fraction per survey data set from 0 up to 1 (`new_component()` in `R/observations.R`), a constant `steep_max` above 0.2 (`check_steep_max()`), and a recruitment process that agrees with its parameters (`check_recruitment_process()`).
-- **Module rules:** no Fleet `log_q` rows (`check_fleet_log_q_rows()`), no Population `log_M` or `log_init_naa` rows (`check_population_module_rows()`), the rows Equilibrium initial numbers read (`check_initial_numbers_rows()`), 1 Maturity form (`check_maturity_rows()`), Retention rows with 1 form per fleet and a constant `discard_mortality` from 0 to 1 (`check_retention_rows()`, which warns when no data inform retention), and for a q form that reads the index, no rows or survey data by axis level (`check_catchability_rows()`, `check_index_catchability_components()`).
+- **Module rules:** no Fleet `log_q` rows (`check_fleet_log_q_rows()`), no Population `log_M` or `log_init_naa` rows (`check_population_module_rows()`), the rows Equilibrium initial numbers read (`check_initial_numbers_rows()`), 1 Maturity form (`check_maturity_rows()`), Retention rows with 1 form per fleet and a constant `discard_mortality` from 0 to 1 (`check_retention_rows()`), and for a q form that reads the index, no rows or survey data by axis level (`check_catchability_rows()`, `check_index_catchability_components()`).
+
+These warn and do not stop the build:
+
+- On the schedule core, a data column FIMS does not read, which is ignored (`check_data_axes()`).
+- On the schedule core, a fleet whose F is finer than its catch (`check_f_finer_than_catch()`).
+- An estimated `log_Fmort` in a year with a catch of 0 (`check_initialize_inputs()`).
+- A process that leaves out constant values while its mean, sd or rho is estimated (`check_estimated_process()`).
+- An estimated correlation with no prior, between parameters whose yearly deviations are fixed effects (`correlated_processes()`).
+- An estimated Retention parameter that no data inform (`check_retention_rows()`).
+- Population length bins when growth gives no lengths (`initialize_model_data()`).
+- Length rows outside a fleet's length bins, which are ignored (`warn_length_rows_outside_bins()`).
+- Both `log_devs` and `log_r` rows in Recruitment. The model uses `log_devs` (`recruitment_process_type()`).
 
 ## Design rules
 
-1. **Every fixed dimension and input is a user input.** It comes from data rows, constant parameter rows such as `steep_max` for steepness, or `add_*()` arguments, never from a constant in model code. A hidden value would fit a different model for the next stock without warning. \[Grant, Eric D3\]
-2. **The parameter table and the data are the model.** Each `add_*()` function writes rows, so a saved table and the data rebuild the model. A default chosen from the data, such as Empirical maturity when `maturity_at_age` rows exist, is printed by `setup_default_parameters()`. \[Eric D3, tradeoffs\]
-3. **Each extension point is 1 entry.** A form is 1 `fims_form()` entry, a density 1 `fims_density()` entry, a data type 1 file and 1 line in `observation_types()`, and a module type 1 file with its declaration. \[Eric P2 and D4, Andrea doc, notes rule 8\]
-4. **Judge each change by what it costs to add** a form, a module type, or a data type such as close-kin mark-recapture or tagging data. A form is 1 entry, a data type 6 or 7 files by the steps in `vignettes/adding-new-module.Rmd`, and a module type 7 to 12 files. The target for a module type is its own file and a test file. \[Grant, Dec 14 notes\]
-5. **Each module type states its own rules** in its declaration, and 1 generic check reads the declarations. \[Andrea deck slide 6\]
-6. **Readability comes first.** Plain functions and explicit lists, read top to bottom. A reader starting at `get_schedule()` or `catch_at_age()` finds the M, F and recruitment equations in a few files. The test for this is open (O6 in [decisions.md](decisions.md)). \[Eric P1 to P4, tradeoffs, notes rule 11\]
-7. **C++ FIMS guides style, not design.** Follow FIMS code style and names: tidyverse R, roxygen, the test templates and the names users know. A design choice is judged by readability (rule 6) and by what adding a form or module costs (rule 4), not by how C++ FIMS does it. \[Grant\]
-8. **Check inputs once, before the model is taped.** `FIMSFrame()`, the `add_*()` functions and `initialize_fims()` check inputs in plain R. The taped model never branches on a parameter value. \[notes rule 10, Andrea deck\]
-9. **Derivatives are part of correctness.** Estimated values stay on the tape, and a numerically stable form is never swapped for an algebraically equal one. \[Andrea doc, Eric P7\]
-10. **Model code names no axis or level.** Sex, area and their levels come from the user's `add_partition()`. \[notes rule 3\]
-11. **Functions get their inputs as arguments.** Nothing is kept in the R session between calls, and a misspelled name stops with an error. \[Eric P4 and P5, Andrea deck\]
-12. **Leave files identical to C++ FIMS alone.** They are not tidied, so fixes made in C++ FIMS merge into them with few conflicts. The rule ends when v1.0 is released and the RTMB backend replaces C++ FIMS. \[Grant\]
-13. **Documents describe the code as it is.** Vignettes, help pages and comments say what the code does and why, with no plan stages or bug history. \[Grant, Eric P1\]
+1. **Every fixed dimension and input is a user input.** It comes from data rows, constant parameter rows such as `steep_max` for steepness, or `add_*()` arguments, never from a constant in model code. A hidden value would fit a different model for the next stock without warning.
+2. **The parameter table and the data are the model.** Each `add_*()` function writes rows, so a saved table and the data rebuild the model. A default chosen from the data, such as Empirical maturity when `maturity_at_age` rows exist, is printed by `setup_default_parameters()`.
+3. **Each extension point is 1 entry.** A form is 1 `fims_form()` entry, a density 1 `fims_density()` entry, a data type 1 file and 1 line in `observation_types()`, and a module type 1 file with its declaration.
+4. **Judge each change by what it costs to add** a form, a module type, or a data type such as close-kin mark-recapture or tagging data. A form is 1 entry, a data type 6 or 7 files by the steps in `vignettes/adding-new-module.Rmd`, and a module type 7 to 12 files. The target for a module type is its own file and a test file.
+5. **Each module type states its own rules** in its declaration, and 1 generic check reads the declarations.
+6. **Readability comes first.** Plain functions and explicit lists, read top to bottom. A reader starting at `get_schedule()` or `catch_at_age()` finds the M, F and recruitment equations in a few files. The test for this is open (O6 in [decisions.md](decisions.md)).
+7. **C++ FIMS guides style, not design.** Follow FIMS code style and names: tidyverse R, roxygen, the test templates and the names users know. A design choice is judged by readability (rule 6) and by what adding a form or module costs (rule 4), not by how C++ FIMS does it.
+8. **Check inputs once, before the model is taped.** `FIMSFrame()`, the `add_*()` functions and `initialize_fims()` check inputs in plain R. The taped model never branches on a parameter value.
+9. **Derivatives are part of correctness.** Estimated values stay on the tape, and a numerically stable form is never swapped for an algebraically equal one.
+10. **Model code names no axis or level.** Sex, area and their levels come from the user's `add_partition()`.
+11. **Functions get their inputs as arguments.** Nothing is kept in the R session between calls, and a misspelled name stops with an error.
+12. **Leave files identical to C++ FIMS alone.** They are not tidied, so fixes made in C++ FIMS merge into them with few conflicts. The rule ends when v1.0 is released and the RTMB backend replaces C++ FIMS.
+13. **Documents describe the code as it is.** Vignettes, help pages and comments say what the code does and why, with no plan stages or bug history.
 
 ## Coding rules
 
-- **R only, on RTMB.** The package has no C++ code. DESCRIPTION imports RTMB (>= 3.0), the version the automated checks use, and TMB (>= 1.9.18). \[Kelli's email of 2026-12-10, tradeoffs\]
-- **AD values stay on the tape.** Functions that turn an AD value into a plain number, such as `ifelse()` and `which.max()`, are used on data only. The lint test (`tests/testthat/test-lint-model-code.R`) says which functions it watches and why, and lists each use in every file that runs on the tape. \[Andrea deck, Eric P7\]
+- **R only, on RTMB.** The package has no C++ code. DESCRIPTION imports RTMB (>= 3.0), the version the automated checks use, and TMB (>= 1.9.18).
+- **AD values stay on the tape.** Functions that turn an AD value into a plain number, such as `ifelse()` and `which.max()`, are used on data only. The lint test (`tests/testthat/test-lint-model-code.R`) says which functions it watches and why, and lists each use in every file that runs on the tape.
 - **Guards while taping.** `fit_fims()` stops with an error if R warns that an AD value became a plain number. A function that fills a vector with AD values first sets `"[<-" <- RTMB::ADoverload("[<-")`, as `step_year()` does.
-- **The tape is checked against plain R.** After a fit, `check_tape_matches_report()` compares the taped objective and `sdreport()` values with the report rerun in plain R. Tests repeat this for each module type of the catch-at-age model at values away from the start, and record a fresh tape there. \[Eric D12\]
-- **Stable forms.** No `if()` on an AD value. Smooth `ad_max()` and `ad_fabs()` stand in for `max()` and `abs()` where a smooth derivative matters. Densities use RTMB's own functions, such as `RTMB::dnorm()`, and the multinomial is written with `lgamma()`. \[Andrea doc\]
-- **Tidyverse style.** Code uses `|>` and `[[ ]]` for fields, with no `%>%`. Most `$` uses are in R code kept from C++ FIMS or are dplyr's `.data$` and `.env$`. Names are descriptive, with symbols only in equations. \[Eric D10 and D11\]
-- **Errors teach.** Most `cli::cli_abort()` calls give an "x" line with the problem and an "i" line with what to do or where to look. \[Eric P6\]
-- **Tests use known values.** New test files come from `FIMS:::use_testthat_template()`. Tests check values a reader can verify, such as 0.5 at the inflection point. \[Eric P9\]
-- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 at equal parameters, and the fitted objective to 1e-8. \[Eric D7 and D12\]
-- **Identity checks for refactors.** A refactor gives the same objective, gradient and report as the commit before it, over a set of models on both cores. The scripts run outside the package and are not in the repository (O19). \[Grant\]
-- **No new dependencies without the team's agreement.** \[CONTRIBUTING\]
+- **The tape is checked against plain R.** After a fit, `check_tape_matches_report()` compares the taped objective and `sdreport()` values with the report rerun in plain R. Tests repeat this for each module type of the catch-at-age model at values away from the start, and record a fresh tape there.
+- **Stable forms.** No `if()` on an AD value. Smooth `ad_max()` and `ad_fabs()` stand in for `max()` and `abs()` where a smooth derivative matters. Densities use RTMB's own functions, such as `RTMB::dnorm()`, and the multinomial is written with `lgamma()`.
+- **Tidyverse style.** Code uses `|>` and `[[ ]]` for fields, with no `%>%`. Most `$` uses are in R code kept from C++ FIMS or are dplyr's `.data$` and `.env$`. Names are descriptive, with symbols only in equations.
+- **Errors teach.** Most `cli::cli_abort()` calls give an "x" line with the problem and an "i" line with what to do or where to look.
+- **Tests use known values.** New test files come from `FIMS:::use_testthat_template()`. Tests check values a reader can verify, such as 0.5 at the inflection point.
+- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 at equal parameters, and the fitted objective to 1e-8.
+- **Identity checks for refactors.** A refactor gives the same objective, gradient and report as the commit before it, over a set of models on both cores. The scripts run outside the package and are not in the repository (O19).
+- **No new dependencies without the team's agreement.**
 
 ## How changes are made
 
-These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
+These are the rules for PRs into the `dev-rtmb-backend` branch.
 
 - **Small PRs.** A PR does 1 thing and aims for under 300 changed lines. Larger work goes up as a stack, each PR on the one below.
 - **Git history.** Branches update by rebase, never with merge commits, and PRs into `dev-rtmb-backend` merge by fast-forward. Commit titles follow Conventional Commits, such as `feat(retention): add the Retention module type`, with `!` for a breaking change. A commit message says what the code does, not the old bug.
@@ -94,50 +106,3 @@ These are the rules for PRs into the `dev-rtmb-backend` branch. \[Grant\]
 - **PR text for FIMS users.** PRs use the FIMS template's 3 headings and a scoped title, written for a fisheries scientist who fits models. Each new feature shows a short R example run on the branch, and a breaking change shows the user's code before and after. Reviewer evidence goes in a collapsed block.
 - **Interface changes go to the team.** A change to what users type or see needs team agreement.
 - **Problems found in C++ FIMS** are logged for their own PRs, not fixed in passing.
-
-## Differences from the background documents
-
-- **Events run from a table (Eric P4).** The year's events run in the order of a printed schedule and `event_functions`, because each model needs a set order for spawning, surveys and transitions.
-- **Built before a 3rd use (Andrea deck slide 8, Defer, and the rule of three in Andrea's doc).** Axes, transitions, Catchability, NaturalMortality, InitialNumbers and Retention came early. Snow crab, plaice and the discards design the FIMS Council reviewed in 2025 use them. Ricker, Power q and WeightBased M have no case study.
-- **Separate tables, not 1 `fims_module()` (Eric D4).** Forms, densities and data types each have their own table, and forms and densities their own constructor, because they share few fields.
-- **Fleets link to populations through data (Eric D5, Andrea doc).** Eric has each fleet name its population, and Andrea's doc links each population to its fleets. Here catch rows and `Fmort_multiplier` rows say where a fleet fishes, so 1 fleet could catch from 2 populations once more than 1 is supported.
-- **New defaults (tradeoffs: keep the user inputs).** Equilibrium initial numbers (#2069) and 1 `log_M` row (#2070) are new defaults, so every default fit changes. Equilibrium follows an open C++ FIMS PR, [#1942](https://github.com/NOAA-FIMS/FIMS/pull/1942).
-
-## Not yet true
-
-- **Design rule 1:**
-  - `spawning_fraction` defaults to 0 and `recruitment_lag` to 1 in code, with no visible rows (`R/schedule.R`).
-  - A survey's fraction of the year defaults to 0 in code (`R/observations.R`). The catch-at-age model reads the index and spawning at the start of the year.
-  - F is not scaled when a fleet has no `Fmort_multiplier` row (`R/step_year.R`).
-  - If some rows of a data set have an `uncertainty` formula and others do not, the rows without one use an sd of 1, or a multinomial sample size of 1, with no message (`R/parse_data_distribution.R`).
-- **Design rule 3, module types:** a new module type touches both cores, the report, the checks in `initialize_fims()` and the setup defaults. Retention (#2076) changed 9 R files.
-- **Design rule 3, forms:**
-  - Growth forms are a separate list with default arguments (`growth_modules` in `R/growth.R`).
-  - Transition forms are picked by name with `if`, on the tape (`transition_proportions()` in `R/transitions.R`), and Transition has no declaration.
-  - Recruitment keeps 2 tables outside `fims_form()`: `recruitment_process_functions` and `recruitment_process_means` (`R/recruitment.R`).
-- **Design rule 5:** the cores read module parameters by module name, such as `module_parameters[["Selectivity"]]` (`R/catch_at_age.R`). `initialize_fims()` calls checks for named modules.
-- **Design rule 8:**
-  - Some checks stop at their first problem, such as `check_module_rows()` (`R/modules.R`) and `check_form_names()` (`R/forms.R`). The partition, fishing, schedule, data-type and declaration checks collect every problem.
-  - Size checks also run on the tape: `check_density_sizes()` (`R/model.R`), `category_age_matrix()` (`R/step_year.R`) and `check_growth_output()` (`R/growth.R`, called by both cores).
-- **Errors teach:**
-  - A data set with no `uncertainty` formula stops with base R's "attempt to select less than one element" (`initialize_likelihoods()` in `R/model_data.R`). Data with no `uncertainty` column stop with ".arg must be a character vector, expression, call, or formula." (`R/parse_data_distribution.R`).
-  - An `NA` catch stops with a message that a `log_Fmort` row has no finite value, not that the catch is `NA` (`fishing_cells()` in `R/setup_default_parameters.R`).
-- **Design rule 11:** the core is chosen by the session option `options(fims.core = "schedule")`, not an argument (E2). `run_fims_self_test()` refits with the option as it is set, not the core of the fit it is given. Biology, population and fleet predictions are plain lists, so a misspelled name returns `NULL` (`R/catch_at_age.R`).
-- **Notes rule 9** (history, equilibrium and projections use the same year step): unfished numbers per recruit are solved in closed form outside `step_year()` (`R/recruitment.R`). Projections run by adding years with -999 catch. There is no projection code of their own and no reference points.
-- **Notes rule 2** (a model with no axes runs on the same code path): the default model runs `catch_at_age()`, and the schedule core is opt-in.
-- **Notes rule 3** (model code never tests whether axes exist): `schedule_model()` and the schedule core's helpers branch on the number of categories or transitions in 5 places (`R/step_year.R`).
-- **Notes rule 4** (each quantity stored by category): spawning output is kept only as the sum over categories (`R/events.R`).
-- **Retained and discarded catch data:** `catch_retained` and `catch_discarded` data types are proposed in [Discussion 2083](https://github.com/NOAA-FIMS/FIMS/discussions/2083) and not built.
-- **Eric P3** (names, not symbols): the schedule core's state names Z and F (`R/step_year.R`).
-- **Eric D12** (a retape test for each model): `test-integration-retape.R` has no schedule-core case. No test loops over `transition_forms` or `event_functions`.
-
-## Sources
-
-- **Eric P1 to P9, D1 to D13:** the principles and decisions in Eric Ward's "Example FIMS RTMB design document" (2026-12-10).
-- **Andrea doc:** Andrea Havron's "FIMS backend" document. **Andrea deck:** "Building a generic modeling system in R", with "Fix now" and "Defer" on slide 8.
-- **Tradeoffs:** "RTMB for FIMS tradeoffs".
-- **Notes rule N, Dec 14 notes:** Grant Adams's numbered rules and the team notes of the 2026-12-14 FIMS-RTMB Planning meeting.
-- **Eric's review:** "FIMS RTMB backend: decision points" (2026-12-17), 20 decisions, cited in [decisions.md](decisions.md) as E1 to E20.
-- **Kelli:** Kelli Johnson, FIMS project lead. **Grant:** a rule that is Grant Adams's alone.
-
-These are Google Docs and slides shared within the FIMS-RTMB planning group. Ask a member for access.

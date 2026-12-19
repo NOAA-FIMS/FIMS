@@ -20,7 +20,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | `observed` | The value. | See "Missing and special values" below. |
 | `unit` | The unit of `observed`. | Catch and index take `mt` or `number`, 1 per fleet and type. Compositions take `number` or `proportion`, and proportions sum to 1 within 1e-3. Maturity and ageing error take `proportion`. `FIMSFrame()` stops on other units. |
 | `uncertainty` | The density, as a formula such as `~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)`. The families are `dnorm`, `dlnorm` and `dmultinom`. For `ageing_error` rows, it holds the true age. | A number, or a formula that does not parse, stops. |
-| `fraction` | The fraction of the year, from 0 to under 1, at which a survey is read. | Read by the schedule core only, and the catch-at-age model stops on it. Each data set has 1 fraction, and catch and its compositions take none. A survey's compositions with no axis levels need the same fraction as its index, or the schedule core stops. With no `fraction`, a survey is read at the start of the year (see "Not yet true" in [README.md](README.md)). |
+| `fraction` | The fraction of the year, from 0 to under 1, at which a survey is read. | Read by the schedule core only, and the catch-at-age model stops on it. Each data set has 1 fraction, and catch and its compositions take none. A survey's compositions with no axis levels need the same fraction as its index, or the schedule core stops. With no `fraction`, a survey is read at the start of the year. |
 
 ### What a row holds, by type
 
@@ -40,13 +40,13 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 ### Missing and special values
 
 - `observed = -999` is missing and adds nothing to the likelihood. `FIMSFrame()` adds -999 rows for the missing years of each catch, index, `age_comp` and `length_comp` data set a fleet has.
-- `NA` in `observed` is also missing in index rows and in compositions given as counts. An `NA` catch stops in `initialize_fims()` with a message about `log_Fmort` (see "Not yet true" in [README.md](README.md)), so give an unknown catch as -999.
+- `NA` in `observed` is also missing in index rows and in compositions given as counts. An `NA` catch stops in `initialize_fims()` with a message about `log_Fmort`, so give an unknown catch as -999.
 - In `age_comp` and `length_comp` rows, a year with some bin rows absent stops. In counts, a -999 or `NA` bin drops that whole year from the likelihood. In proportions, the other bins then usually no longer sum to 1, so `FIMSFrame()` stops. If they still do, the year is dropped, as for counts. Set every bin of the year to -999 to leave it out.
 - `conditional_age_at_length` rows in proportions sum to 1 within each length bin, and `FIMSFrame()` does not check this. Counts (`number`) need not. It does not add -999 rows for their missing years. An absent age row is a count of 0, and a -999 or `NA` drops that length bin in that year.
 - Weight, maturity, fecundity, ageing-error and age-to-length rows cannot be -999. `FIMSFrame()` stops on them.
 - A catch of 0 means no fishing that year, and it is left out of the likelihood.
-- A data set with no `uncertainty` formula stops in `initialize_fims()`, with an R error that does not say what is wrong (see "Not yet true" in [README.md](README.md)).
-- If some rows of a data set have an `uncertainty` formula and others do not, the rows without one use an sd of 1, or a multinomial sample size of 1. No message says so (see "Not yet true" in [README.md](README.md)).
+- A data set with no `uncertainty` formula stops in `initialize_fims()`, with an R error that does not say what is wrong.
+- If some rows of a data set have an `uncertainty` formula and others do not, the rows without one use an sd of 1, or a multinomial sample size of 1. No message says so.
 - `timing = NA` in weight, maturity, fecundity, ageing-error and age-to-length rows applies to every year. A row with a timing replaces it in that year.
 - `fleet = NA` in ageing-error and age-to-length rows applies to every fleet. Each fleet and year reads the first match of: its fleet and year, its fleet with no timing, no fleet and its year, then no fleet and no timing.
 
@@ -100,7 +100,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 - `add_process()` with `cbind()` writes 1 `cholesky_correlation` row per pair of targets, named by the pair in `target_label`, such as `inflection_point:slope`. Its value x is a free value of `RTMB::unstructured()`, not a correlation: with 2 targets the correlation is x / sqrt(1 + x^2). Every target needs 1 estimated value in each of the same years, and a constant value stops. With 2 or more penalized (fixed effects) targets, `initialize_fims()` warns unless the correlation rows are constant or have a prior. Without either, the objective has no lower bound as a correlation goes to 1 or -1. With a prior, its sd sets how near 1 or -1 the estimate can go. `get_estimates()` reports each pair's correlation.
 - `log_Fmort` starts at -3, estimated. It is fixed at -200, which makes F effectively 0, where the catch is 0 and in every year of a fleet with no catch.
 - Rows with `module_name = "Data"`, such as `index_log_sd`, replace a value in the `uncertainty` formula, so it can be estimated.
-- `spawning_fraction` (Population) and `recruitment_lag` (Recruitment) are schedule inputs. They are constant, with `NA` on every axis, and `initialize_fims()` stops otherwise. With no row, the schedule core uses 0 and 1 (see "Not yet true" in [README.md](README.md)).
+- `spawning_fraction` (Population) and `recruitment_lag` (Recruitment) are schedule inputs. They are constant, with `NA` on every axis, and `initialize_fims()` stops otherwise. With no row, the schedule core uses 0 and 1.
 
 ## Which row a category reads
 
@@ -141,7 +141,7 @@ Growth values of `VonBertalanffySchnute` can be given by year, except the refere
 
 - `setup_default_parameters()` writes 1 `log_Fmort` row per year and set of axis levels in that year's catch rows. In a year with a total row (`NA` on the axis) and rows by level, only the rows by level get one.
 - A year with no catch data, which `FIMSFrame()` fills with -999, gets 1 estimated `log_Fmort` over the categories the fleet fishes.
-- A fleet with catch gets 1 constant `Fmort_multiplier` row of 1. The multiplier scales the fleet's F in each category. The catch-at-age model does not read it. With no row, the schedule core does not scale F (see "Not yet true" in [README.md](README.md)).
+- A fleet with catch gets 1 constant `Fmort_multiplier` row of 1. The multiplier scales the fleet's F in each category. The catch-at-age model does not read it. With no row, the schedule core does not scale F.
 - In the schedule core, a fleet fishes a category when a catch row that covers it is not -999 and the category's multiplier is above 0. `initialize_fims()` stops unless all of these hold:
   - Every category the fleet fishes has `log_Fmort` in every year.
   - No `log_Fmort` is estimated where the fleet does not fish.
@@ -151,4 +151,4 @@ Growth values of `VonBertalanffySchnute` can be given by year, except the refere
 ## The core
 
 - `options(fims.core)` is `"catch_at_age"`, the default, or `"schedule"`. `initialize_fims()` reads it and records the core in the model data as `model_type`, `"CatchAtAge"` or `"Schedule"`. `get_input(fit)[["model_data"]][["model_type"]]` returns it.
-- `run_fims_self_test()` refits with the option as it is set, not the core of the fit it is given (see "Not yet true" in [README.md](README.md)).
+- `run_fims_self_test()` refits with the option as it is set, not the core of the fit it is given.
