@@ -466,4 +466,59 @@ test_that("`correlated_processes()` returns correct error messages", {
   expect_no_warning(
     object = initialize_fims(with_correlation(penalized, 0), data_10_years)
   )
+  # A normal prior on the free value x costs about x^2 / (2 sd^2), which grows
+  # faster than the process gains as the correlation goes to 1 or -1.
+  #' @description Test that `initialize_fims()` does not warn for penalized correlated targets whose estimated correlation has a prior, which bounds the objective.
+  expect_no_warning(
+    object = penalized |>
+      add_priors(
+        `inflection_point:slope_cholesky_correlation` ~
+          normal(mean = 0, sd = 0.5),
+        module_name = "Selectivity", fleet = "fleet1"
+      ) |>
+      initialize_fims(data_10_years)
+  )
+  # With 3 targets, each row without a prior still leaves the objective
+  # unbounded.
+  three_penalized <- default_parameters |>
+    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "fleet1")) |>
+    dplyr::bind_rows(
+      setup_default_Selectivity(data_10_years, "fleet1", "DoubleLogistic")
+    ) |>
+    add_process(
+      cbind(inflection_point_asc, slope_asc, inflection_point_desc) ~
+        1 + (1 | year),
+      module_name = "Selectivity", fleet = "fleet1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.3, estimation_type = "constant")
+    )
+  #' @description Test that `initialize_fims()` warns for 3 penalized correlated targets when only 1 of the 3 estimated correlation rows has a prior.
+  expect_warning(
+    object = three_penalized |>
+      add_priors(
+        `inflection_point_asc:slope_asc_cholesky_correlation` ~
+          normal(mean = 0, sd = 0.5),
+        module_name = "Selectivity", fleet = "fleet1"
+      ) |>
+      initialize_fims(data_10_years),
+    regexp = "correlations\\s+are\\s+estimated"
+  )
+  # A prior on fleet1's correlation leaves survey1's correlation unbounded.
+  two_fleets_penalized <- penalized |>
+    add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
+      module_name = "Selectivity", fleet = "survey1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.3, estimation_type = "constant")
+    ) |>
+    add_priors(
+      `inflection_point:slope_cholesky_correlation` ~
+        normal(mean = 0, sd = 0.5),
+      module_name = "Selectivity", fleet = "fleet1"
+    )
+  warnings <- testthat::capture_warnings(
+    initialize_fims(two_fleets_penalized, data_10_years)
+  )
+  #' @description Test that `initialize_fims()` warns only for the fleet whose penalized correlated targets have an estimated correlation with no prior.
+  expect_length(object = warnings, n = 1)
+  expect_match(object = warnings, regexp = "Selectivity\\.survey1")
 })

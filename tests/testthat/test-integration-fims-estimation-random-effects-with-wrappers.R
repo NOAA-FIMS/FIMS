@@ -19,7 +19,12 @@ test_that("1. estimation test with recruitment re on log_r", {
   # Clear any previous FIMS settings
   clear()
 
-  parameters <- setup_default_parameters(data = fims_data) |>
+  # The initial numbers at age are set from the operating model below, so
+  # they are Free.
+  parameters <- setup_default_parameters(
+    data = fims_data,
+    initial_numbers = "Free"
+  ) |>
     dplyr::mutate(
       label = dplyr::if_else(
         module_name == "Recruitment" & label == "log_devs",
@@ -87,8 +92,13 @@ test_that("1. estimation test with recruitment re on log_r", {
 
   # make sure random effects are turned on: one deviation per recruitment year after the first
   #' @description Test that the random effects parameters are correctly set up for log_r.
-  re_log_r <- fit_log_r@obj[["env"]][["parameters"]][["re"]]
+  env <- fit_log_r@obj[["env"]]
+  re_log_r <- env[["parList"]](par = env[["last.par.best"]])[["Recruitment.log_r"]]
   expect_length(re_log_r, get_n_years(fims_data) - 1)
+  expect_equal(
+    object = unique(names(env[["par"]])[env[["random"]]]),
+    expected = "Recruitment.log_r"
+  )
   expect_true(all(is.finite(re_log_r)))
 
   clear()
@@ -100,7 +110,12 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
 
   # Fit log_r and log_devs with the same OM starting values
   clear()
-  parameters_log_devs <- setup_default_parameters(data = fims_data) |>
+  # The initial numbers at age are set from the operating model below, so
+  # they are Free.
+  parameters_log_devs <- setup_default_parameters(
+    data = fims_data,
+    initial_numbers = "Free"
+  ) |>
     dplyr::rows_update(
       y = tibble::tibble(
         module_name = "Fleet",
@@ -190,11 +205,10 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
   # Fleet1's selectivity spans the ages (inflection point 5, slope 0.8), so
   # the age compositions inform the deviations of both parameters. The
   # deviations are simulated with sds 0.5 and 0.15 and a correlation of -0.6,
-  # a free value of -0.75 / sqrt(1 + 0.75^2). The sds are held at those
-  # values and the correlation is estimated from 0. The estimate is not
-  # close to the truth for every seed: seeds 1 and 2 give -0.62 and -0.84,
-  # and a true correlation of +0.6 is estimated at +1. So the test checks
-  # its sign, and how get_estimates() reports it.
+  # a free value of -0.75, as -0.75 / sqrt(1 + 0.75^2) = -0.6. The sds are held at those
+  # values and the correlation is estimated from 0, for 3 data sets. The test
+  # checks the sign of each estimate, and how get_estimates() reports the
+  # estimate of seed 1.
   sds <- c(inflection_point = 0.5, slope = 0.15)
   truth <- setup_default_parameters(data = fims_data) |>
     dplyr::rows_update(
@@ -223,32 +237,50 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
         "constant", estimation_type
       )
     )
-  simulated <- withr::with_seed(1, {
-    truth |>
-      dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "cholesky_correlation", "constant", estimation_type
+  # 1 data set per seed. Only the convergence code and estimates are kept, so
+  # 1 fit is in memory at a time.
+  fits <- lapply(1:3, function(seed) {
+    simulated <- withr::with_seed(seed, {
+      truth |>
+        dplyr::mutate(estimation_type = dplyr::if_else(
+          label == "cholesky_correlation", "constant", estimation_type
+        )) |>
+        initialize_fims(data = fims_data) |>
+        fit_fims(optimize = FALSE) |>
+        simulate_fims(random_effects = "redraw")
+    })
+    fit <- truth |>
+      dplyr::mutate(value = dplyr::if_else(
+        label == "cholesky_correlation", 0, value
       )) |>
-      initialize_fims(data = fims_data) |>
-      fit_fims(optimize = FALSE) |>
-      simulate_fims(random_effects = "redraw")
+      # Estimated yearly log_Fmort pull the ML correlation estimate toward +1.
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        label == "log_Fmort", "constant", estimation_type
+      )) |>
+      initialize_fims(data = FIMSFrame(simulated[[1]][["data"]])) |>
+      fit_fims(optimize = TRUE)
+    list(
+      convergence = get_opt(fit)[["convergence"]],
+      estimates = get_estimates(fit)
+    )
   })
-  fit <- truth |>
-    dplyr::mutate(value = dplyr::if_else(
-      label == "cholesky_correlation", 0, value
-    )) |>
-    initialize_fims(data = FIMSFrame(simulated[[1]][["data"]])) |>
-    fit_fims(optimize = TRUE)
-  estimates <- get_estimates(fit)
+  convergence <- vapply(fits, function(fit) fit[["convergence"]], numeric(1))
+  correlations <- vapply(fits, function(fit) {
+    dplyr::filter(
+      fit[["estimates"]], label == "inflection_point:slope_correlation"
+    )[["estimated"]]
+  }, numeric(1))
   free_row <- dplyr::filter(
-    estimates, label == "inflection_point:slope_cholesky_correlation"
+    fits[[1]][["estimates"]],
+    label == "inflection_point:slope_cholesky_correlation"
   )
   correlation_row <- dplyr::filter(
-    estimates, label == "inflection_point:slope_correlation"
+    fits[[1]][["estimates"]], label == "inflection_point:slope_correlation"
   )
   free_value <- free_row[["estimated"]]
 
-  #' @description Test that a fit with a correlated process on 2 selectivity parameters converges.
-  expect_equal(object = get_opt(fit)[["convergence"]], expected = 0L)
+  #' @description Test that the fits with a correlated process on 2 selectivity parameters converge for the 3 data sets.
+  expect_equal(object = convergence, expected = rep(0, 3))
   #' @description Test that get_estimates() lists the estimated free value of the correlation with a finite standard error.
   expect_equal(object = nrow(free_row), expected = 1)
   expect_true(is.finite(free_row[["uncertainty"]]))
@@ -261,8 +293,10 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
     ),
     tolerance = 1e-8
   )
-  #' @description Test that the estimated correlation has the sign of the -0.6 the deviations were simulated with.
-  expect_lt(object = correlation_row[["estimated"]], expected = 0)
+  #' @description Test that each of the 3 estimated correlations has the sign of the -0.6 the deviations were simulated with.
+  expect_lt(object = max(correlations), expected = 0)
+  #' @description Test that none of the 3 estimated correlations went to -1.
+  expect_gt(object = min(correlations), expected = -0.95)
 
   clear()
 })

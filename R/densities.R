@@ -471,17 +471,29 @@ correlated_processes <- function(parameter_table) {
     }
     # The penalized values of 2 targets can line up year by year. An
     # estimated correlation then goes to 1 or -1, as an estimated sd goes to
-    # 0 on 1 penalized target, and the objective has no lower bound.
+    # 0 on 1 penalized target, and the objective has no lower bound. With 2
+    # targets over n years, the process gains about (n / 2) log(1 + x^2) as
+    # the free value x grows, and a normal prior on x costs about
+    # x^2 / (2 sd^2). So a prior on each estimated correlation row bounds the
+    # objective, and the prior's sd then sets how near 1 the estimate goes.
     is_penalized <- vapply(target_rows, function(target) {
       any(target[["estimation_type"]] == "fixed_effects")
     }, logical(1))
-    if (sum(is_penalized) > 1 && any(rows[["estimation_type"]] != "constant")) {
+    has_correlation_prior <- vapply(seq_len(nrow(rows)), function(row) {
+      has_prior(
+        parameter_table, flat_label(rows[row, ]), module_name,
+        rows[["fleet"]][row]
+      )
+    }, logical(1))
+    is_unbounded <- rows[["estimation_type"]] != "constant" &
+      !has_correlation_prior
+    if (sum(is_penalized) > 1 && any(is_unbounded)) {
       cli::cli_warn(c(
         "!" = "{.val {labels[is_penalized]}} of {.val {group}} are penalized
         (fixed effects), and their correlations are estimated.",
         "i" = "The penalized objective is unbounded as a correlation goes to 1
-        or -1. Make the targets random effects, or hold the
-        {.val cholesky_correlation} rows constant.",
+        or -1. Make the targets random effects, hold the
+        {.val cholesky_correlation} rows constant, or give them a prior.",
         "i" = count_rows
       ))
     }
