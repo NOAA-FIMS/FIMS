@@ -1054,6 +1054,23 @@ check_initialize_inputs <- function(parameters, data) {
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
   check_growth_process_labels(growth)
+  # No growth value is read by age. The VonBertalanffySchnute values are 1
+  # value for every age, and EWAA reads weight at age from the data. A row
+  # with an age would be read as 1 value per age, or not at all, with no
+  # error.
+  growth_by_age <- growth[!is.na(growth[["age"]]), ]
+  if (nrow(growth_by_age) > 0) {
+    labels <- unique(paste0("Growth.", growth_by_age[["label"]]))
+    cli::cli_abort(c(
+      "x" = "{.val {labels}} {?has/have} rows with an {.var age}, but the
+      model does not read growth by age.",
+      "i" = "Give these rows an {.var age} of {.code NA}. VonBertalanffySchnute
+      values are 1 value for every age, or 1 per year, and EWAA reads weight
+      at age from the {.val weight_at_age} data rows.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters,
+      module_name == \"Growth\", !is.na(age))}."
+    ))
+  }
   if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {
     validate_von_bertalanffy_schnute_growth_inputs(growth)
   }
@@ -1154,17 +1171,16 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       "i" = check_growth_rows
     ))
   }
-  # Each SD may have 1 row, or 1 row per year (check_parameter_years()).
+  # Each SD may have 1 row, or 1 row per year (check_parameter_years()). Rows
+  # with an age stopped in check_initialize_inputs().
   if (has_interpolation &&
-    (!setequal(sd_rows[["label"]], interpolation_labels) ||
-      any(!is.na(sd_rows[["age"]])))) {
+    !setequal(sd_rows[["label"]], interpolation_labels)) {
     cli::cli_abort(c(
       "x" = "VonBertalanffySchnute interpolation-based variability inputs are
       malformed: {.val {nrow(sd_rows)}} row{?s} with labels
-      {.val {sd_rows[['label']]}} and ages {.val {sd_rows[['age']]}}.",
-      "i" = "Give {.val length_at_age_sd_young} and
-      {.val length_at_age_sd_old} rows, each with an {.var age} of NA. Their
-      ages are the reference ages.",
+      {.val {sd_rows[['label']]}}.",
+      "i" = "Give both {.val length_at_age_sd_young} and
+      {.val length_at_age_sd_old} rows. Their ages are the reference ages.",
       "i" = check_growth_rows
     ))
   }

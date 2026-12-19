@@ -2236,17 +2236,13 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
   duplicate <- growth
   duplicate[["label"]][old] <- "length_at_age_sd_young"
 
-  age_labeled <- growth
-  age_labeled[["age"]][young] <- 4
-
   cases <- list(
     missing_young = growth[-young, ],
     missing_old = growth[-old, ],
-    duplicate_young = duplicate,
-    unexpected_age = age_labeled
+    duplicate_young = duplicate
   )
 
-  #' @description Test that interpolation requires rows of both SDs and no separate age labels.
+  #' @description Test that interpolation requires rows of both SDs.
   for (case in names(cases)) {
     parameters <- default_parameters |>
       dplyr::filter(module_name != "Growth") |>
@@ -2254,6 +2250,54 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
     expect_error(
       initialize_fims(parameters = parameters, data = data),
       regexp = "interpolation-based variability inputs are malformed",
+      info = case
+    )
+  }
+})
+
+test_that("`initialize_fims()` errors for Growth rows with an age", {
+  growth <- setup_default_Growth(
+    data = data,
+    module_type = "VonBertalanffySchnute"
+  )
+  is_k <- growth[["label"]] == "growth_coefficient"
+  # k given as 1 value per model age, the layout of a value by age.
+  k_by_age <- dplyr::bind_rows(
+    growth[!is_k, ],
+    dplyr::slice(growth[is_k, ], rep(1, length(get_ages(data)))) |>
+      dplyr::mutate(age = get_ages(data))
+  )
+  sd_at_age <- dplyr::mutate(growth, age = dplyr::if_else(
+    label == "length_at_age_sd_young", 4, age
+  ))
+  with_growth <- function(growth_rows) {
+    default_parameters |>
+      dplyr::filter(module_name != "Growth") |>
+      dplyr::bind_rows(growth_rows)
+  }
+  cases <- list(
+    k_by_age = list(
+      parameters = with_growth(k_by_age), label = "growth_coefficient"
+    ),
+    sd_at_age = list(
+      parameters = with_growth(sd_at_age), label = "length_at_age_sd_young"
+    ),
+    # EWAA reads weight at age from the data, so its 1 row is a placeholder.
+    ewaa_at_age = list(
+      parameters = dplyr::mutate(default_parameters, age = dplyr::if_else(
+        module_name == "Growth", 4, age
+      )),
+      label = "weight_at_age"
+    )
+  )
+  for (case in names(cases)) {
+    #' @description Test that `initialize_fims()` errors for a Growth row with an age, for von Bertalanffy and EWAA growth, and names its label.
+    expect_error(
+      initialize_fims(parameters = cases[[case]][["parameters"]], data = data),
+      regexp = paste0(
+        "Growth.", cases[[case]][["label"]],
+        "\".*does\\s+not\\s+read\\s+growth\\s+by\\s+age"
+      ),
       info = case
     )
   }
