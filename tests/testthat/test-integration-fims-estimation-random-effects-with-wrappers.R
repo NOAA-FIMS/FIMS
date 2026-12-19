@@ -19,7 +19,12 @@ test_that("1. estimation test with recruitment re on log_r", {
   # Clear any previous FIMS settings
   clear()
 
-  parameters <- setup_default_parameters(data = fims_data) |>
+  # The initial numbers at age are set from the operating model below, so
+  # they are Free.
+  parameters <- setup_default_parameters(
+    data = fims_data,
+    initial_numbers = "Free"
+  ) |>
     dplyr::mutate(
       label = dplyr::if_else(
         module_name == "Recruitment" & label == "log_devs",
@@ -87,8 +92,13 @@ test_that("1. estimation test with recruitment re on log_r", {
 
   # make sure random effects are turned on: one deviation per recruitment year after the first
   #' @description Test that the random effects parameters are correctly set up for log_r.
-  re_log_r <- fit_log_r@obj[["env"]][["parameters"]][["re"]]
+  env <- fit_log_r@obj[["env"]]
+  re_log_r <- env[["parList"]](par = env[["last.par.best"]])[["Recruitment.log_r"]]
   expect_length(re_log_r, get_n_years(fims_data) - 1)
+  expect_equal(
+    object = unique(names(env[["par"]])[env[["random"]]]),
+    expected = "Recruitment.log_r"
+  )
   expect_true(all(is.finite(re_log_r)))
 
   clear()
@@ -100,7 +110,12 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
 
   # Fit log_r and log_devs with the same OM starting values
   clear()
-  parameters_log_devs <- setup_default_parameters(data = fims_data) |>
+  # The initial numbers at age are set from the operating model below, so
+  # they are Free.
+  parameters_log_devs <- setup_default_parameters(
+    data = fims_data,
+    initial_numbers = "Free"
+  ) |>
     dplyr::rows_update(
       y = tibble::tibble(
         module_name = "Fleet",
