@@ -9,7 +9,7 @@
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 40 configurations. Each is a list with
+#' @return A named list of 41 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -93,6 +93,17 @@ core_configurations <- function() {
       module_name == "Growth" & !startsWith(label, "reference_age"),
       "fixed_effects", estimation_type
     ))
+  # k by year, 0.3 in the 20th year and 0.18 in the others, so lengths are
+  # carried along cohorts.
+  is_k <- von_bertalanffy_parameters[["module_name"]] %in% "Growth" &
+    von_bertalanffy_parameters[["label"]] == "growth_coefficient"
+  growth_by_year_parameters <- dplyr::bind_rows(
+    von_bertalanffy_parameters[!is_k, ],
+    dplyr::slice(von_bertalanffy_parameters[is_k, ], rep(1, length(years))) |>
+      dplyr::mutate(
+        timing = years, value = dplyr::if_else(years == years[20], 0.3, 0.18)
+      )
+  )
   estimated_sd <- function(fleet, label) {
     tibble::tibble(
       module_name = "Data", fleet = fleet, label = label, value = log(0.2),
@@ -266,6 +277,9 @@ core_configurations <- function() {
     ),
     caal_key_from_growth = list(
       parameters = von_bertalanffy_parameters, data = data_caal_growth
+    ),
+    growth_by_year = list(
+      parameters = growth_by_year_parameters, data = data_von_bertalanffy
     ),
     caal_key_from_data = list(
       parameters = default_parameters, data = data_caal_key_from_data

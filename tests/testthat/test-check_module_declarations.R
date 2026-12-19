@@ -57,19 +57,20 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = FIMS:::labels_with("by_age", "each_or_all"),
     expected = c("log_M", "proportion_female", "discard_mortality")
   )
-  #' @description Test that growth, the stock-recruit parameters, the initial numbers and the proportion female cannot vary by year, and natural mortality and selectivity can.
+  #' @description Test that the growth reference ages and delta-method SDs, the stock-recruit parameters, the initial numbers and the proportion female cannot vary by year, and L1, natural mortality and selectivity can.
   expect_equal(
     object = FIMS:::can_vary_by_year(
       label = c(
-        "mean_length_young", "log_rzero", "logit_steep", "log_init_naa",
-        "proportion_female", "log_M", "inflection_point"
+        "reference_age_for_length_young", "log_sd_growth_coefficient",
+        "log_rzero", "logit_steep", "log_init_naa", "proportion_female",
+        "mean_length_young", "log_M", "inflection_point"
       ),
       module_name = c(
-        "Growth", "Recruitment", "Recruitment", "InitialNumbers", "Population",
-        "NaturalMortality", "Selectivity"
+        "Growth", "Growth", "Recruitment", "Recruitment", "InitialNumbers",
+        "Population", "Growth", "NaturalMortality", "Selectivity"
       )
     ),
-    expected = c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE)
+    expected = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE)
   )
   #' @description Test that the upper bound of Ricker steepness cannot vary by year, as steepness cannot.
   expect_false(FIMS:::can_vary_by_year("steep_max", "Recruitment"))

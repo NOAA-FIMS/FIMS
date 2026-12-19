@@ -3,9 +3,10 @@
 # A growth module returns a list with weight at age: a vector by age when
 # growth is the same every year, or a matrix with 1 row per year (n_years + 1
 # rows, including the start of the year after the last model year) when it is
-# data that change by year. Weight is in the units of the weight-at-age data
-# (mt per fish in data_big). Modules that model length also return the
-# distribution of length at age, which the age-to-length key uses.
+# data that change by year, or when growth parameters vary by year. Weight is
+# in the units of the weight-at-age data (mt per fish in data_big). Modules
+# that model length also return the distribution of length at age, which the
+# age-to-length key uses.
 #
 # Growth modules need inputs that are not parameters (weight data, ages, a
 # length grid), so each type also has an inputs function. Both are listed in
@@ -86,19 +87,12 @@ von_bertalanffy_schnute_growth <- function(age,
                                            mean_length_young_mean_length_old_logit_corr = NULL,
                                            mean_length_young_growth_coefficient_logit_corr = NULL,
                                            mean_length_old_growth_coefficient_logit_corr = NULL) {
-  # Which arguments are given is set by the tibble (data), not by an
-  # estimated value, so these `if`s are safe on the tape.
-  if (is.null(log_difference_mean_length_old)) {
-    mean_length_old <- exp(log_mean_length_old)
-    mean_length_young <- if (is.null(logit_mean_length_young)) {
-      exp(log_mean_length_young)
-    } else {
-      inv_logit(0, mean_length_old, logit_mean_length_young)
-    }
-  } else {
-    mean_length_young <- exp(log_mean_length_young)
-    mean_length_old <- mean_length_young + exp(log_difference_mean_length_old)
-  }
+  reference_lengths <- von_bertalanffy_reference_lengths(
+    log_mean_length_old, log_difference_mean_length_old,
+    log_mean_length_young, logit_mean_length_young
+  )
+  mean_length_young <- reference_lengths[["young"]]
+  mean_length_old <- reference_lengths[["old"]]
   growth_coefficient <- exp(log_growth_coefficient)
   length_weight_a <- exp(log_length_weight_a)
   length_weight_b <- exp(log_length_weight_b)
@@ -138,9 +132,54 @@ von_bertalanffy_schnute_growth <- function(age,
     )
   }
 
-  # With no length bins there is no length distribution, so weight at age is
-  # the weight at mean length. Whether there are bins is data, so this `if`
-  # is safe on the tape.
+  growth_at_length(
+    mean_length, sd_length, length_weight_a, length_weight_b, length_edges
+  )
+}
+
+#' L1 and L2 from the scales they are estimated on
+#'
+#' See von_bertalanffy_schnute_growth() for the scales. Which arguments are
+#' given is set by the tibble (data), not by an estimated value, so these
+#' `if`s are safe on the tape.
+#'
+#' @inheritParams von_bertalanffy_schnute_growth
+#' @return A list with L1 (`young`) and L2 (`old`).
+#' @noRd
+von_bertalanffy_reference_lengths <- function(log_mean_length_old,
+                                              log_difference_mean_length_old,
+                                              log_mean_length_young,
+                                              logit_mean_length_young) {
+  if (is.null(log_difference_mean_length_old)) {
+    mean_length_old <- exp(log_mean_length_old)
+    mean_length_young <- if (is.null(logit_mean_length_young)) {
+      exp(log_mean_length_young)
+    } else {
+      inv_logit(0, mean_length_old, logit_mean_length_young)
+    }
+  } else {
+    mean_length_young <- exp(log_mean_length_young)
+    mean_length_old <- mean_length_young + exp(log_difference_mean_length_old)
+  }
+  list(young = mean_length_young, old = mean_length_old)
+}
+
+#' Weight at age and the length distribution, from length at age
+#'
+#' With no length bins there is no length distribution, so weight at age is
+#' the weight at mean length. Otherwise it is the weight at each population
+#' length bin's midpoint, averaged over P(length bin | age). Whether there
+#' are bins is data, so the `if` is safe on the tape.
+#'
+#' @param mean_length,sd_length Mean and SD of length at each age.
+#' @param length_weight_a,length_weight_b alpha and beta of W = alpha L^beta,
+#'   on the natural scale.
+#' @param length_edges Edges of the population length bins, or NULL.
+#' @return The growth outputs that von_bertalanffy_schnute_growth()
+#'   describes.
+#' @noRd
+growth_at_length <- function(mean_length, sd_length, length_weight_a,
+                             length_weight_b, length_edges) {
   if (is.null(length_edges)) {
     return(list(
       weight_at_age = weight_at_length(
@@ -173,6 +212,182 @@ von_bertalanffy_schnute_growth <- function(age,
     sd_length_at_age = sd_length,
     length_probability = length_probability
   )
+}
+
+#' von Bertalanffy growth with parameters that vary by year, carried along
+#' cohorts
+#'
+#' Mean length at age is the length at exact age a, at the start of the
+#' year, when the fish of each age move up 1 age. Every event of the year
+#' reads it. In the first year every age is on that year's curve. After it,
+#' a cohort keeps its length and adds 1 year of growth (as in Stock
+#' Synthesis). Year y's parameters set growth from year y to y + 1, so k in
+#' year 20 first shows in lengths in year 21:
+#'   L(a, y) = L(a - 1, y - 1) + (L(a - 1, y - 1) - Linf) (exp(-k) - 1)
+#' with L1, L2 and k of year y - 1, and Linf = L1 + (L2 - L1) /
+#' (1 - exp(-k (a2 - a1))) the length that year's curve approaches. A curve
+#' drawn anew each year would instead move the length of every age, so old
+#' fish would shrink in a year with a low L2. Here a cohort shrinks only if
+#' it is longer than that year's Linf. The increment is written as
+#'   (L(a - 1, y - 1) - L1) expm1(-k) + (L2 - L1) expm1(-k) / expm1(-k (a2 -
+#'   a1))
+#' which equals the form above but stays finite as k approaches 0, where Linf
+#' does not (growth_fraction()). With the same parameters in every year, the
+#' cohort lengths are the curve.
+#'
+#' The first age, and an age whose cohort was below the young reference age
+#' a year earlier, take the year's curve, so with whole-year ages every age
+#' up to a1 is on year y's curve in year y. Below a1 the curve is the line
+#' from 0 to L1, which the increment does not follow. The oldest age is a
+#' plus group. It takes the length of the fish that enter it, the age before
+#' it grown 1 year, and does not average in the fish already in it, so its
+#' length can drop from 1 year to the next when no fish shrink.
+#'
+#' The SD of length at age follows the mean length of the cohort. With
+#' interpolation, it is linear in mean length from sd1 at the year's L1
+#' toward sd2 at its L2 from a1 up to a2, sd1 below a1, and sd2 from a2 on,
+#' as in von_bertalanffy_schnute_growth(). The fraction of the way from L1 to
+#' L2 is not held between 0 and 1, as it is by age on the curve. So a cohort
+#' far from its year's curve, such as after a large drop in L2, has an SD
+#' outside sd1 to sd2, down to the floor of 1e-8. A smooth limit would move
+#' every SD a little, and constant parameters by year would no longer give
+#' the curve. With the delta method, the SD is the mean length times the SD
+#' of log length at age from the year's parameters.
+#'
+#' The year after the last model year uses the last year's parameters, as
+#' the other rates do.
+#'
+#' The first-year, plus-group, SD and timing rules are the simplest ones
+#' that keep the curve of von_bertalanffy_schnute_growth(). They are a
+#' starting point for later growth work, such as growth within the year when
+#' FIMS has seasons, a plus-group length weighted by numbers, an SD fraction
+#' held between 0 and 1, and growth by sex or area.
+#'
+#' @param inputs The growth inputs (von_bertalanffy_schnute_growth_inputs()).
+#' @param parameters The growth parameters by name, on the scales
+#'   von_bertalanffy_schnute_growth() takes. A parameter that varies by year
+#'   is a matrix with 1 row per model year.
+#' @param n_years Number of model years.
+#' @return The outputs of von_bertalanffy_schnute_growth(), with 1 row per
+#'   year (n_years + 1 rows) for weight, mean and SD of length at age, 1
+#'   value per year for length_weight_a and length_weight_b, and a list with
+#'   1 length_probability per year.
+#' @noRd
+von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
+                                                   n_years) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  age <- inputs[["age"]]
+  reference_ages <- inputs[["reference_ages"]]
+  n_ages <- length(age)
+  n_rows <- n_years + 1
+  # Ages and reference ages are data, so these are not AD values.
+  grows_along_cohort <- c(FALSE, age[-n_ages] >= reference_ages[1])
+  is_between_reference_ages <- age >= reference_ages[1] &
+    age < reference_ages[2]
+  is_old <- age >= reference_ages[2]
+  # The previous age of each age, for the cohort a year earlier. The first
+  # age reads itself, which is not used.
+  previous_age <- c(1, seq_len(n_ages - 1))
+
+  weight_at_age <- matrix(0, n_rows, n_ages)
+  mean_length <- matrix(0, n_rows, n_ages)
+  sd_length <- matrix(0, n_rows, n_ages)
+  length_weight_a <- numeric(n_rows)
+  length_weight_b <- numeric(n_rows)
+  length_probability <- list()
+  previous_year <- NULL
+  for (year in seq_len(n_rows)) {
+    values <- lapply(parameters, function(value) {
+      if (is.matrix(value)) value[min(year, n_years), ] else value
+    })
+    reference_lengths <- von_bertalanffy_reference_lengths(
+      values[["log_mean_length_old"]],
+      values[["log_difference_mean_length_old"]],
+      values[["log_mean_length_young"]], values[["logit_mean_length_young"]]
+    )
+    mean_length_young <- reference_lengths[["young"]]
+    mean_length_old <- reference_lengths[["old"]]
+    growth_coefficient <- exp(values[["log_growth_coefficient"]])
+    curve <- von_bertalanffy_length_at_age(
+      age, mean_length_young, mean_length_old, growth_coefficient,
+      reference_ages[1], reference_ages[2]
+    )
+    if (year == 1) {
+      mean_length[year, ] <- curve
+    } else {
+      cohort_length <- mean_length[year - 1, previous_age]
+      grown <- cohort_length +
+        (cohort_length - previous_year[["young"]]) *
+          expm1(-previous_year[["growth_coefficient"]]) +
+        (previous_year[["old"]] - previous_year[["young"]]) *
+          growth_fraction(
+            reference_ages[1] + 1, previous_year[["growth_coefficient"]],
+            reference_ages
+          )
+      # Combine without branching on AD values: grows_along_cohort is data.
+      mean_length[year, ] <- curve * (!grows_along_cohort) +
+        grown * grows_along_cohort
+    }
+    previous_year <- list(
+      young = mean_length_young, old = mean_length_old,
+      growth_coefficient = growth_coefficient
+    )
+
+    sd_length[year, ] <- if (is.null(values[["log_sd_mean_length_young"]])) {
+      sd_young <- exp(values[["log_length_at_age_sd_young"]])
+      sd_old <- exp(values[["log_length_at_age_sd_old"]])
+      # The fraction of the way from L1 to L2, 0 below a1 and 1 from a2 on.
+      # On the curve it equals the growth fraction by age that
+      # von_bertalanffy_schnute_growth() uses, which is 1 at a2. Off the
+      # curve, the age decides where the SD is held, as in Stock Synthesis,
+      # so the SD at a2 is sd2 whatever the cohort's length.
+      fraction <- (mean_length[year, ] - mean_length_young) /
+        (mean_length_old - mean_length_young)
+      fraction <- fraction * is_between_reference_ages + is_old
+      ad_max(sd_young + (sd_old - sd_young) * fraction, 1e-8)
+    } else {
+      delta_method_length_sd(
+        age, mean_length[year, ], mean_length_young, mean_length_old,
+        growth_coefficient, reference_ages,
+        sd_log_parameters = exp(c(
+          values[["log_sd_mean_length_young"]],
+          values[["log_sd_mean_length_old"]],
+          values[["log_sd_growth_coefficient"]]
+        )),
+        correlation = inv_logit(-1, 1, c(
+          values[["mean_length_young_mean_length_old_logit_corr"]],
+          values[["mean_length_young_growth_coefficient_logit_corr"]],
+          values[["mean_length_old_growth_coefficient_logit_corr"]]
+        ))
+      )
+    }
+
+    length_weight_a[year] <- exp(values[["log_length_weight_a"]])
+    length_weight_b[year] <- exp(values[["log_length_weight_b"]])
+    at_length <- growth_at_length(
+      mean_length[year, ], sd_length[year, ], length_weight_a[year],
+      length_weight_b[year], inputs[["length_edges"]]
+    )
+    weight_at_age[year, ] <- at_length[["weight_at_age"]]
+    length_probability[[year]] <- at_length[["length_probability"]]
+  }
+
+  growth <- list(
+    weight_at_age = weight_at_age,
+    length_weight_a = length_weight_a,
+    length_weight_b = length_weight_b,
+    mean_length_at_age = mean_length,
+    sd_length_at_age = sd_length,
+    length_probability = length_probability
+  )
+  # With no length bins there is no length distribution (growth_at_length()).
+  if (is.null(inputs[["length_edges"]])) {
+    growth <- growth[
+      c("weight_at_age", "mean_length_at_age", "sd_length_at_age")
+    ]
+  }
+  growth
 }
 
 #' Mean length at age, von Bertalanffy with Schnute reference lengths
@@ -409,21 +624,26 @@ von_bertalanffy_schnute_working_scale <- function(rows) {
 #' @noRd
 check_growth_output <- function(growth, module_type, n_ages, n_years) {
   # Size of each output: its number of values, or its rows and columns for a
-  # matrix. Weight at age by year has n_years + 1 rows (see the top of this
-  # file). The columns of length_probability are the population length bins.
+  # matrix. An output by year has n_years + 1 rows or values (see the top of
+  # this file), and length_probability by year is a list with 1 matrix per
+  # year. The columns of length_probability are the population length bins.
   # They are not checked here, because the product with a fleet's rebin
   # weights stops if they do not match.
+  by_age <- function(output) {
+    if (is.matrix(growth[[output]])) c(n_years + 1, n_ages) else n_ages
+  }
+  is_by_year <- is.matrix(growth[["mean_length_at_age"]])
   needed <- list(
-    weight_at_age = if (is.matrix(growth[["weight_at_age"]])) {
-      c(n_years + 1, n_ages)
+    weight_at_age = by_age("weight_at_age"),
+    mean_length_at_age = by_age("mean_length_at_age"),
+    sd_length_at_age = by_age("sd_length_at_age"),
+    length_probability = if (is_by_year) {
+      n_years + 1
     } else {
-      n_ages
+      c(n_ages, NCOL(growth[["length_probability"]]))
     },
-    mean_length_at_age = n_ages,
-    sd_length_at_age = n_ages,
-    length_probability = c(n_ages, NCOL(growth[["length_probability"]])),
-    length_weight_a = 1,
-    length_weight_b = 1
+    length_weight_a = if (is_by_year) n_years + 1 else 1,
+    length_weight_b = if (is_by_year) n_years + 1 else 1
   )
   for (output in intersect(names(needed), names(growth))) {
     found <- if (is.matrix(growth[[output]])) {
@@ -439,7 +659,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
         {.code {output}} of size {found_size}.",
         "i" = "It needs size {needed_size}. The model has {.val {n_ages}} ages
         and {.val {n_years}} years.",
-        "i" = "Check what its {.code evaluate} function in
+        "i" = "Check what its {.code evaluate} or {.code by_year} function in
         {.code growth_modules} in {.file R/growth.R} returns."
       ))
     }
@@ -447,10 +667,33 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
   invisible(TRUE)
 }
 
+#' Growth of the population, in 1 call or 1 per year
+#'
+#' A growth parameter that varies by year is a matrix with 1 row per model
+#' year (initialize_parameters()). When none does, the growth type's
+#' `evaluate` runs once, and its outputs are the same in every year.
+#' Otherwise its `by_year` function gives every year's growth.
+#'
+#' @param growth_type The growth module, such as "VonBertalanffySchnute".
+#' @param inputs Its inputs that are not parameters.
+#' @param parameters Its parameters by name, or NULL for EWAA.
+#' @param n_years Number of model years.
+#' @return The growth module's outputs (see the top of this file).
+#' @noRd
+evaluate_growth <- function(growth_type, inputs, parameters, n_years) {
+  growth_module <- growth_modules[[growth_type]]
+  if (!any(vapply(parameters, is.matrix, logical(1)))) {
+    return(do.call(growth_module[["evaluate"]], c(inputs, parameters)))
+  }
+  growth_module[["by_year"]](inputs, parameters, n_years)
+}
+
 # Growth modules --------------------------------------------------------------
 #
 # 1 entry per growth type:
 # - evaluate: the module function.
+# - by_year: the module function when a parameter varies by year, called by
+#   evaluate_growth(), or NULL for a type with no parameters.
 # - inputs: its non-parameter inputs, from the data.
 # - models_length: TRUE if it gives length at age, so fleets' age-to-length
 #   keys come from growth.
@@ -461,12 +704,14 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
 growth_modules <- list(
   EWAA = list(
     evaluate = ewaa_growth,
+    by_year = NULL,
     inputs = ewaa_growth_inputs,
     models_length = FALSE,
     working_scale = function(rows) rep(NA_character_, nrow(rows))
   ),
   VonBertalanffySchnute = list(
     evaluate = von_bertalanffy_schnute_growth,
+    by_year = von_bertalanffy_schnute_growth_by_year,
     inputs = von_bertalanffy_schnute_growth_inputs,
     models_length = TRUE,
     working_scale = von_bertalanffy_schnute_working_scale
@@ -474,11 +719,27 @@ growth_modules <- list(
 )
 
 # The rules of the Growth labels. See "Module declarations" in R/modules.R.
-# The model reads every growth parameter as 1 value, so none varies by year.
+# L1, L2, k, the length-weight parameters and the interpolation SDs may vary
+# by year (von_bertalanffy_schnute_growth_by_year()). The reference ages
+# place the switch from the line to the curve, which the model reads once,
+# and the delta-method SDs and correlations are 1 covariance matrix.
 growth_declaration <- list(
   forms = NULL,
   owner = "population",
   required = TRUE,
-  by_year = FALSE,
-  labels = NULL
+  by_year = TRUE,
+  labels = tibble::tribble(
+    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+    "reference_age_for_length_young", NA, "no", FALSE, FALSE, FALSE,
+    "reference_age_for_length_old", NA, "no", FALSE, FALSE, FALSE,
+    "log_sd_mean_length_young", NA, "no", FALSE, FALSE, FALSE,
+    "log_sd_mean_length_old", NA, "no", FALSE, FALSE, FALSE,
+    "log_sd_growth_coefficient", NA, "no", FALSE, FALSE, FALSE,
+    "mean_length_young_mean_length_old_logit_corr", NA, "no", FALSE, FALSE,
+    FALSE,
+    "mean_length_young_growth_coefficient_logit_corr", NA, "no", FALSE,
+    FALSE, FALSE,
+    "mean_length_old_growth_coefficient_logit_corr", NA, "no", FALSE, FALSE,
+    FALSE
+  )
 )

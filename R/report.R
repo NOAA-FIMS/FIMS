@@ -107,12 +107,18 @@ report_model <- function(model_data, model, likelihood) {
   }
 
   population_values <- population_quantities(model)
-  # Growth by age, empty unless growth models length. Growth does not change
-  # by year, but it is reported for every year, like the other at-age
-  # quantities.
+  # Growth by year and age in the model years, empty unless growth models
+  # length. Growth that does not change by year is reported for every year,
+  # like the other at-age quantities.
   growth <- biology[["growth"]]
   by_year <- function(name) {
-    if (!utils::hasName(growth, "mean_length_at_age")) numeric(0) else rep(growth[[name]], n_years)
+    if (!utils::hasName(growth, "mean_length_at_age")) {
+      numeric(0)
+    } else if (is.matrix(growth[[name]])) {
+      flatten_by_year(growth[[name]][seq_len(n_years), , drop = FALSE])
+    } else {
+      rep(growth[[name]], n_years)
+    }
   }
   growth_quantities <- list(
     growth_mean_LAA = by_year("mean_length_at_age"),
@@ -146,11 +152,16 @@ report_model <- function(model_data, model, likelihood) {
       if (is.matrix(key)) key <- list(key)
       unlist(lapply(key, flatten_by_year))
     }),
+    # 1 key per model year when growth varies by year. A key that does not
+    # change is already flattened by row above, so each year's key is
+    # flattened the same way.
     age_to_length_conversion_derived = lapply(derived_key, function(key) {
-      if (model_data[["report_age_to_length_conversion_derived_tensor"]]) {
-        rep(key, n_years)
-      } else {
+      if (!model_data[["report_age_to_length_conversion_derived_tensor"]]) {
         numeric(0)
+      } else if (is.list(key)) {
+        do.call(c, lapply(key, flatten_by_year))
+      } else {
+        rep(key, n_years)
       }
     }),
     age_to_length_conversion_derived_used = lapply(fleet_data, function(fleet) {

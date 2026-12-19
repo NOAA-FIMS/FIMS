@@ -93,15 +93,16 @@ population_biology <- function(module_parameters, model_data, population_data) {
   )
 
   # Growth gives weight at age and, for length-based growth, the
-  # distribution of length at age. Its non-parameter inputs (weight data, or
-  # ages and a length grid) come from initialize_fims(). EWAA growth has no
-  # parameters, so there is no Growth group.
+  # distribution of length at age, by year when a growth parameter varies by
+  # year. Its non-parameter inputs (weight data, or ages and a length grid)
+  # come from initialize_fims(). EWAA growth has no parameters, so there is
+  # no Growth group.
   growth_parameters <- if (utils::hasName(module_parameters, "Growth")) {
     module_parameters[["Growth"]]
   }
-  growth <- do.call(
-    growth_modules[[module_types[["growth"]]]][["evaluate"]],
-    c(population_data[["growth_inputs"]], growth_parameters)
+  growth <- evaluate_growth(
+    module_types[["growth"]], population_data[["growth_inputs"]],
+    growth_parameters, n_years
   )
   check_growth_output(growth, module_types[["growth"]], length(ages), n_years)
   weight_at_age <- growth[["weight_at_age"]]
@@ -451,7 +452,7 @@ catch_and_index_predictions <- function(fleet, fleet_data, catchability,
 #' The age-to-length key, P(length bin | age), is either a fixed key from the
 #' data (1, or 1 per year), or, when initialize_fims() stored rebin weights
 #' for the fleet, the growth length distribution moved onto the fleet's
-#' length bins.
+#' length bins, 1 per model year when growth varies by year.
 #'
 #' @inheritParams catch_and_index_predictions
 #' @param numbers_for_composition The numbers at age the compositions come
@@ -463,27 +464,47 @@ catch_and_index_predictions <- function(fleet, fleet_data, catchability,
 #' @noRd
 age_to_length_predictions <- function(fleet_data, biology,
                                       numbers_for_composition, n_years) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   key <- if (utils::hasName(fleet_data, "age_to_length_conversion")) {
     fleet_data[["age_to_length_conversion"]]
   }
   derived <- list()
   if (utils::hasName(fleet_data, "rebin_weights")) {
     growth <- biology[["growth"]]
-    key <- age_to_length_conversion_derived(
-      growth[["length_probability"]], fleet_data[["rebin_weights"]]
-    )
+    length_probability <- growth[["length_probability"]]
     # Mean weight at age implied by the fleet's key: weight at each bin's
     # midpoint, averaged over P(length bin | age). Reported only.
-    mean_weight_at_age <- key %*% weight_at_length(
-      fleet_data[["length_bin_midpoints"]],
-      growth[["length_weight_a"]], growth[["length_weight_b"]]
-    )
-    derived <- list(
-      age_to_length_conversion_derived = key,
-      growth_derived_mean_WAA = RTMB::matrix(
+    weight_at_bin <- function(year) {
+      weight_at_length(
+        fleet_data[["length_bin_midpoints"]],
+        growth[["length_weight_a"]][year], growth[["length_weight_b"]][year]
+      )
+    }
+    if (is.matrix(length_probability)) {
+      key <- age_to_length_conversion_derived(
+        length_probability, fleet_data[["rebin_weights"]]
+      )
+      mean_weight_at_age <- key %*% weight_at_bin(1)
+      mean_weight_by_year <- RTMB::matrix(
         as.vector(mean_weight_at_age), n_years, length(mean_weight_at_age),
         byrow = TRUE
       )
+    } else {
+      # Growth by year has 1 distribution per year, and 1 more for the year
+      # after the last model year, which has no fleet predictions.
+      key <- lapply(
+        length_probability[seq_len(n_years)], age_to_length_conversion_derived,
+        rebin_matrix = fleet_data[["rebin_weights"]]
+      )
+      mean_weight_by_year <- matrix(0, n_years, nrow(key[[1]]))
+      for (year in seq_len(n_years)) {
+        mean_weight_by_year[year, ] <- key[[year]] %*% weight_at_bin(year)
+      }
+    }
+    derived <- list(
+      age_to_length_conversion_derived = key,
+      growth_derived_mean_WAA = mean_weight_by_year
     )
   }
 

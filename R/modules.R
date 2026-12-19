@@ -126,9 +126,9 @@ per_year <- function(value, n_years) {
 #' Can the model take 1 value of this parameter per year?
 #'
 #' Module parameters evaluated with evaluate_by_year() or per_year() can.
-#' A module type declared with `by_year = FALSE`, such as Growth, and a label
-#' declared with `by_year = "no"`, such as log_rzero, cannot, because the
-#' model reads them as 1 value or by age only.
+#' A module type declared with `by_year = FALSE`, such as InitialNumbers,
+#' and a label declared with `by_year = "no"`, such as log_rzero, cannot,
+#' because the model reads them as 1 value or by age only.
 #'
 #' @param label The parameter labels.
 #' @param module_name The modules they belong to.
@@ -161,7 +161,7 @@ can_vary_by_year <- function(label, module_name) {
 #   then says what no rows mean, such as no discards. TRUE for Population
 #   and Fleet, where it is not read.
 # - by_year: FALSE when the model reads every parameter of the module type as
-#   1 value for all years, as for Growth. TRUE otherwise.
+#   1 value for all years, as for InitialNumbers. TRUE otherwise.
 # - labels: 1 row for each label of the module type, or of its forms, that
 #   has a rule, or NULL. A label with no row follows the defaults (NA or
 #   FALSE).

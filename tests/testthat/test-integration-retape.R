@@ -367,6 +367,16 @@ test_that("each growth option's tape is valid away from the start", {
   sd_names <- c(
     "Growth.log_length_at_age_sd_young", "Growth.log_length_at_age_sd_old"
   )
+  # k by year carries lengths along cohorts. The perturbed point moves each
+  # year's k up or down, so the years differ.
+  is_k <- von_bertalanffy_parameters[["label"]] == "growth_coefficient"
+  years <- get_start_year(data_von_bertalanffy):
+  get_end_year(data_von_bertalanffy)
+  growth_by_year <- dplyr::bind_rows(
+    von_bertalanffy_parameters[!is_k, ],
+    dplyr::slice(von_bertalanffy_parameters[is_k, ], rep(1, length(years))) |>
+      dplyr::mutate(timing = years)
+  )
   growth_cases <- list(
     ewaa = list(
       parameters = default_parameters,
@@ -401,6 +411,11 @@ test_that("each growth option's tape is valid away from the start", {
       parameters = von_bertalanffy_parameters,
       data = data_no_length,
       nonzero_gradient = setdiff(von_bertalanffy_names, sd_names)
+    ),
+    growth_by_year = list(
+      parameters = growth_by_year,
+      data = data_von_bertalanffy,
+      nonzero_gradient = von_bertalanffy_names
     )
   )
   for (case in names(growth_cases)) {

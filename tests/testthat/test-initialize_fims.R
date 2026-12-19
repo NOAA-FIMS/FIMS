@@ -2056,7 +2056,7 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
     unexpected_age = age_labeled
   )
 
-  #' @description Test that interpolation requires 1 SD of each name and no separate age labels.
+  #' @description Test that interpolation requires rows of both SDs and no separate age labels.
   for (case in names(cases)) {
     parameters <- default_parameters |>
       dplyr::filter(module_name != "Growth") |>

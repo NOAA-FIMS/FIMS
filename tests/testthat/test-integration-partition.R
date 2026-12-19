@@ -105,14 +105,16 @@ test_that("an even split gives the catch-at-age model in each configuration", {
   # core_configurations() is in helper-core-configurations.R. By default the
   # configurations below run, which vary M, selectivity and q by age or
   # year, compute q from the index after the year steps, compute M from
-  # weight at age, and read ages through a conditional age-at-length key. All
-  # 40 run with RUN_SLOW_TESTS=true.
+  # weight at age, read ages through a conditional age-at-length key, and
+  # carry lengths along cohorts with growth by year. All 41 run with
+  # RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
     configurations <- configurations[c(
       "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
       "selectivity_AgeSpecific", "catchability_Power",
-      "natural_mortality_WeightBased", "caal_key_from_data", "von_bertalanffy"
+      "natural_mortality_WeightBased", "caal_key_from_data", "von_bertalanffy",
+      "growth_by_year"
     )]
   }
   objective <- function(parameters, data, core) {

@@ -228,6 +228,7 @@ The steps below change 7 files, or 6 when a density in FIMS fits the data.
 Growth needs inputs that are not parameters (weight data, ages, a length grid), so a growth type is 1 entry in `growth_modules` at the bottom of `R/growth.R`:
 
 - `evaluate`: the module function. It returns a list with `weight_at_age` (1 value per age, or a matrix with 1 row per year plus the year after the last model year). A type that models length also returns `mean_length_at_age` and `sd_length_at_age`, and with a length grid, `length_probability` (1 row per age), `length_weight_a` and `length_weight_b`. `check_growth_output()` stops the model if an output has the wrong size.
+- `by_year`: the function the model calls instead of `evaluate` when a growth parameter has 1 value per year, or `NULL` for a type with no parameters. It takes the inputs, the parameters (a matrix with 1 row per model year for a parameter that varies) and the number of years. It returns the same outputs with 1 row or value per year plus the year after the last model year, and `length_probability` as a list with 1 matrix per year.
 - `inputs`: a function of the FIMSFrame, the parameter tibble and the population length grid that returns the module's other arguments.
 - `models_length`: `TRUE` if it gives length at age, so fleets' age-to-length keys come from growth.
 - `working_scale`: a function giving the scale each tibble row is estimated on (`"log"`, `"logit"`, `"log_difference"` or `NA`).

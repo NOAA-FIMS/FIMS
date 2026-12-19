@@ -347,6 +347,22 @@ choose_default_Growth_module_type <- function(data) {
 #' This function creates default growth parameters for a Fisheries Integrated
 #' Modeling System (FIMS) model. It generates a tibble with fields for
 #' module name, module type, label, value, and estimation type.
+#' @details
+#' `"VonBertalanffySchnute"` parameters can vary by year, except the
+#' reference ages and the delta-method SDs and correlations. Give 1 row per
+#' model year, with the year in `timing`. Length is then carried along each
+#' cohort: fish keep their length from the year before and add 1 year of
+#' growth, as in Stock Synthesis. Year y's parameters set growth from year y
+#' to y + 1, so k in year 20 first shows in lengths in year 21. A change in 1
+#' year changes the length of each cohort in every later year, rather than
+#' redrawing the growth curve for every age. In the first model year every
+#' age is on that year's curve, and in every year the ages up to the young
+#' reference age are on that year's curve.
+#'
+#' The oldest age is a plus group. It takes the length of the fish that
+#' enter it, the age before it grown 1 year, and does not average in the
+#' fish already in it. So its length can drop from 1 year to the next even
+#' when no fish shrink.
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data. Required when `module_type = "VonBertalanffySchnute"`.
 #' @param module_type A character string specifying the type of growth module.

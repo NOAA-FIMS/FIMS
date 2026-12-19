@@ -680,9 +680,9 @@ check_parameter_ages <- function(parameters, ages) {
 #' Stop when a parameter the model does not read by year has a timing
 #'
 #' The module declarations say which parameters the model reads by age only,
-#' such as proportion female, or as 1 value, such as growth and the
-#' stock-recruit parameters (can_vary_by_year()). Values by year would be
-#' recycled against ages or years, with no error.
+#' such as proportion female, or as 1 value, such as the stock-recruit
+#' parameters and the growth reference ages (can_vary_by_year()). Values by
+#' year would be recycled against ages or years, with no error.
 #'
 #' @inheritParams initialize_fims
 #' @noRd
@@ -1100,20 +1100,47 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       "i" = check_growth_rows
     ))
   }
+  # Each SD may have 1 row, or 1 row per year (check_parameter_years()).
   if (has_interpolation &&
-    (nrow(sd_rows) != 2 || !setequal(sd_rows[["label"]], interpolation_labels) ||
+    (!setequal(sd_rows[["label"]], interpolation_labels) ||
       any(!is.na(sd_rows[["age"]])))) {
     cli::cli_abort(c(
       "x" = "VonBertalanffySchnute interpolation-based variability inputs are
       malformed: {.val {nrow(sd_rows)}} row{?s} with labels
       {.val {sd_rows[['label']]}} and ages {.val {sd_rows[['age']]}}.",
-      "i" = "Give exactly 1 {.val length_at_age_sd_young} row and 1
-      {.val length_at_age_sd_old} row, each with an {.var age} of NA. Their
+      "i" = "Give {.val length_at_age_sd_young} and
+      {.val length_at_age_sd_old} rows, each with an {.var age} of NA. Their
       ages are the reference ages.",
       "i" = check_growth_rows
     ))
   }
-  if (value("reference_age_for_length_old") <= value("reference_age_for_length_young")) {
+  # 1 row with a timing would be read as a matrix of 1 year
+  # (shape_parameter()), not as 1 value for every year. Reference ages are
+  # left to check_parameters_not_by_year(), which names them.
+  target_rows <- dplyr::filter(
+    add_process_columns(growth), is.na(.data[["target_label"]])
+  )
+  rows_per_label <- table(target_rows[["label"]])
+  one_dated_row <- dplyr::filter(
+    target_rows,
+    .data[["label"]] %in% names(rows_per_label)[rows_per_label == 1],
+    !is.na(.data[["timing"]]),
+    can_vary_by_year(.data[["label"]], "Growth")
+  )
+  if (nrow(one_dated_row) > 0) {
+    cli::cli_abort(c(
+      "x" = "Growth {.val {one_dated_row[['label']][1]}} has 1 row, with a
+      {.var timing} of {.val {one_dated_row[['timing']][1]}}.",
+      "i" = "Give it a {.var timing} of {.code NA} for 1 value in every year,
+      or 1 row per model year.",
+      "i" = check_growth_rows
+    ))
+  }
+  # Reference ages with rows by year are stopped by
+  # check_parameters_not_by_year(), which names them.
+  young_age <- value("reference_age_for_length_young")
+  old_age <- value("reference_age_for_length_old")
+  if (length(young_age) == 1 && length(old_age) == 1 && old_age <= young_age) {
     cli::cli_abort(c(
       "x" = "The VonBertalanffySchnute reference ages are
       {.val {value('reference_age_for_length_young')}} (young) and
@@ -1136,12 +1163,66 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       ))
     }
   }
-  if (value("mean_length_old") <= value("mean_length_young")) {
+  # L1 and L2 in each year, from their rows by year or their only row.
+  young_rows <- dplyr::filter(growth, .data[["label"]] == "mean_length_young")
+  old_rows <- dplyr::filter(growth, .data[["label"]] == "mean_length_old")
+  year_rows <- if (nrow(old_rows) >= nrow(young_rows)) old_rows else young_rows
+  young <- growth_value_in_year(year_rows, growth, "mean_length_young")
+  old <- growth_value_in_year(year_rows, growth, "mean_length_old")
+  # A missing year is left to check_parameter_years().
+  is_not_above <- !is.na(young) & !is.na(old) & old <= young
+  if (any(is_not_above)) {
+    years <- year_rows[["timing"]]
+    in_years <- if (is.null(years) || anyNA(years)) {
+      ""
+    } else {
+      cli::format_inline(
+        " in {cli::qty(sum(is_not_above))}year{?s}
+        {.val {years[is_not_above]}}"
+      )
+    }
     cli::cli_abort(c(
       "x" = "The VonBertalanffySchnute mean lengths are
-      {.val {value('mean_length_young')}} (young) and
-      {.val {value('mean_length_old')}} (old).",
+      {.val {young[is_not_above]}} (young) and {.val {old[is_not_above]}}
+      (old){in_years}.",
       "i" = "mean_length_old must be > mean_length_young.",
+      "i" = check_growth_rows
+    ))
+  }
+  # An estimated L2 is L1 + exp(x), and an estimated L1 below a constant L2
+  # is L2 / (1 + exp(-x)) (von_bertalanffy_schnute_working_scale()). So when
+  # the length it is built on varies by year and it has 1 row, its natural
+  # value changes every year, and its 1 row could not show it.
+  working_scale <- von_bertalanffy_schnute_working_scale(growth)
+  is_by_year <- function(rows) nrow(rows) > 1
+  moving <- if ("log_difference" %in% working_scale &&
+    is_by_year(young_rows) && !is_by_year(old_rows)) {
+    c(
+      moving = "mean_length_old", by_year = "mean_length_young",
+      form = paste(
+        "An estimated mean_length_old is mean_length_young +",
+        "exp(log_difference_mean_length_old)."
+      )
+    )
+  } else if ("logit" %in% working_scale &&
+    is_by_year(old_rows) && !is_by_year(young_rows)) {
+    c(
+      moving = "mean_length_young", by_year = "mean_length_old",
+      form = paste(
+        "An estimated mean_length_young below a constant mean_length_old is",
+        "a fraction of it."
+      )
+    )
+  }
+  if (!is.null(moving)) {
+    cli::cli_abort(c(
+      "x" = "{.val {moving[['by_year']]}} varies by year, and the estimated
+      {.val {moving[['moving']]}} has 1 row.",
+      "i" = "{moving[['form']]} So {.val {moving[['moving']]}} would change
+      every year with {.val {moving[['by_year']]}}, and its 1 row could not
+      show it.",
+      "i" = "Give {.val {moving[['moving']]}} 1 row per year, which can share 1
+      estimate with {.var map_group}, or hold it constant.",
       "i" = check_growth_rows
     ))
   }

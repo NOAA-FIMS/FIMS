@@ -26,6 +26,22 @@ vonb_growth <- FIMS:::von_bertalanffy_schnute_growth(
   log_length_at_age_sd_young = log(28),
   log_length_at_age_sd_old = log(73)
 )
+# The same growth with k given by year, which gives every output by year.
+vonb_by_year <- FIMS:::von_bertalanffy_schnute_growth_by_year(
+  inputs = list(
+    age = ages, reference_ages = c(4, 18), length_edges = seq(0, 1500, 10)
+  ),
+  parameters = list(
+    log_growth_coefficient = matrix(log(0.18), n_years, 1),
+    log_length_weight_a = log(2.5e-11),
+    log_length_weight_b = log(3),
+    log_difference_mean_length_old = log(725 - 275),
+    log_mean_length_young = log(275),
+    log_length_at_age_sd_young = log(28),
+    log_length_at_age_sd_old = log(73)
+  ),
+  n_years = n_years
+)
 ewaa_growth <- FIMS:::ewaa_growth(
   weight_at_age = matrix(1, n_years + 1, length(ages))
 )
@@ -39,6 +55,8 @@ test_that("`check_growth_output()` works with correct inputs", {
   expect_true(check(vonb_growth))
   #' @description Test that `check_growth_output()` accepts EWAA weight at age with 1 row per year plus the year after the last model year.
   expect_true(check(ewaa_growth, "EWAA"))
+  #' @description Test that `check_growth_output()` accepts every output of von Bertalanffy growth by year, with 1 row, value or length distribution per year plus the year after the last model year.
+  expect_true(check(vonb_by_year))
 })
 
 ## Edge handling ----
@@ -83,6 +101,21 @@ test_that("`check_growth_output()` returns correct error messages", {
   expect_error(
     object = check(two_values),
     regexp = "length_weight_a.*of size 2"
+  )
+  short_by_year <- vonb_by_year
+  short_by_year[["length_probability"]] <-
+    vonb_by_year[["length_probability"]][seq_len(n_years)]
+  #' @description Test that `check_growth_output()` stops when growth by year has no length distribution for the year after the last model year.
+  expect_error(
+    object = check(short_by_year),
+    regexp = "length_probability.*of size 30.*needs size 31"
+  )
+  one_value <- vonb_by_year
+  one_value[["length_weight_b"]] <- vonb_by_year[["length_weight_b"]][1]
+  #' @description Test that `check_growth_output()` stops when growth by year has 1 length-weight beta, not 1 per year.
+  expect_error(
+    object = check(one_value),
+    regexp = "length_weight_b.*of size 1.*needs size 31"
   )
 })
 

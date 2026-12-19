@@ -499,6 +499,8 @@ levels_from_map <- function(input) {
 #' value are kept for get_estimates(), which reports them on the natural
 #' scale. von Bertalanffy reference ages are data (see
 #' von_bertalanffy_schnute_growth_inputs()), so they are dropped here.
+#' A row by year reads the other length of its own year, or its only row
+#' (growth_value_in_year()).
 #' @noRd
 growth_to_working_scale <- function(parameters) {
   parameters[["original_label"]] <- parameters[["label"]]
@@ -517,7 +519,9 @@ growth_to_working_scale <- function(parameters) {
   is_logit <- parameters[["working_scale"]] %in% "logit"
   if (any(is_logit)) {
     # Logit bounded by 0 and L2, so L1 stays below L2: log(L1 / (L2 - L1)).
-    mean_length_old <- growth_rows[["value"]][growth_rows[["label"]] == "mean_length_old"]
+    mean_length_old <- growth_value_in_year(
+      parameters[is_logit, ], growth_rows, "mean_length_old"
+    )
     parameters[["value"]][is_logit] <- logit(
       0, mean_length_old, parameters[["value"]][is_logit]
     )
@@ -526,7 +530,9 @@ growth_to_working_scale <- function(parameters) {
   if (any(is_log_difference)) {
     # An estimated L2 is L1 plus a positive difference, log(L2 - L1), so L2
     # stays above L1. initialize_fims() has checked that L2 > L1.
-    mean_length_young <- growth_rows[["value"]][growth_rows[["label"]] == "mean_length_young"]
+    mean_length_young <- growth_value_in_year(
+      parameters[is_log_difference, ], growth_rows, "mean_length_young"
+    )
     parameters[["value"]][is_log_difference] <- log(
       parameters[["value"]][is_log_difference] - mean_length_young
     )
@@ -538,6 +544,26 @@ growth_to_working_scale <- function(parameters) {
   )
   is_reference_age <- is_growth & grepl("^reference_age", parameters[["label"]])
   dplyr::filter(parameters, !is_reference_age)
+}
+
+#' The value of a growth parameter in the year of each row
+#'
+#' A growth parameter with 1 row has that value in every year, also in a
+#' tibble with no `timing` column. With rows by year, each row reads the row
+#' of its own year.
+#'
+#' @param rows The rows that need the value.
+#' @param growth_rows The Growth rows of the parameter tibble.
+#' @param label The tibble label of the growth parameter, such as
+#'   "mean_length_old".
+#' @return 1 value per row of `rows`.
+#' @noRd
+growth_value_in_year <- function(rows, growth_rows, label) {
+  label_rows <- growth_rows[growth_rows[["label"]] == label, ]
+  if (nrow(label_rows) == 1) {
+    return(rep(label_rows[["value"]], nrow(rows)))
+  }
+  label_rows[["value"]][match(rows[["timing"]], label_rows[["timing"]])]
 }
 
 #' Regroup flat parameter names into a nested list

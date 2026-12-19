@@ -247,9 +247,9 @@ schedule_biology <- function(module_parameters, model_data) {
     list(set = rep(1, n_categories), values = list(list()))
   }
   growth <- lapply(growth_parameters[["values"]], function(values) {
-    output <- do.call(
-      growth_modules[[module_types[["growth"]]]][["evaluate"]],
-      c(population_data[["growth_inputs"]], values)
+    output <- evaluate_growth(
+      module_types[["growth"]], population_data[["growth_inputs"]], values,
+      n_years
     )
     check_growth_output(output, module_types[["growth"]], length(ages), n_years)
     output
