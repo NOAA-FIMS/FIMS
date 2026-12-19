@@ -241,11 +241,11 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #' follow. So when a1 is a model age, as by default, k and L2 of year 20
 #' first show in mean lengths in year 21. When a1 is between 2 ages, such as
 #' 1.5, or below the first age, such as 0 with ages from 1, they show in year
-#' 20 at the youngest age above a1, here age 2 or age 1. The SD of length at
-#' age reads the year's own values (below). The oldest age is a
-#' plus group. It takes the length of the fish that enter it, the age before
-#' it grown 1 year, and does not average in the fish already in it, so its
-#' length can drop from 1 year to the next when no fish shrink.
+#' 20 at the youngest age above a1: age 2 for a1 = 1.5, and age 1 for a1 = 0.
+#' The SD of length at age reads the year's own values (below). The oldest
+#' age is a plus group. It takes the length of the fish that enter it, the
+#' age before it grown 1 year, and does not average in the fish already in
+#' it, so its length can drop from 1 year to the next when no fish shrink.
 #'
 #' The SD of length at age follows the mean length of the cohort. With
 #' interpolation, it is linear in mean length from sd1 at the year's L1

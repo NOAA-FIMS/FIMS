@@ -30,9 +30,9 @@ module name, module type, label, value, and estimation type.
 reference ages and the delta-method SDs and correlations. Give 1 row per
 model year, with the year in \code{timing}. Length is then carried along each
 cohort: fish keep their length from the year before and add 1 year of
-growth, as in Stock Synthesis. Year y's parameters grow each cohort from
-year y to y + 1. A change in 1 year changes the length of each cohort in
-every later year, rather than redrawing the growth curve for every age.
+growth. Year y's parameters grow each cohort from year y to y + 1. A
+change in 1 year changes the length of each cohort in every later year,
+rather than redrawing the growth curve for every age.
 In the first model year every age is on that year's curve. In every year
 the ages up to the young reference age a1 are on that year's curve, and
 so is the youngest age above a1 when a1 is not a model age. So when a1 is
