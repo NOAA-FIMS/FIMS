@@ -466,4 +466,16 @@ test_that("`correlated_processes()` returns correct error messages", {
   expect_no_warning(
     object = initialize_fims(with_correlation(penalized, 0), data_10_years)
   )
+  # A normal prior on the free value x costs about x^2 / (2 sd^2), which grows
+  # faster than the process gains as the correlation goes to 1 or -1.
+  #' @description Test that `initialize_fims()` does not warn for penalized correlated targets whose estimated correlation has a prior, which bounds the objective.
+  expect_no_warning(
+    object = penalized |>
+      add_priors(
+        `inflection_point:slope_cholesky_correlation` ~
+          normal(mean = 0, sd = 0.5),
+        module_name = "Selectivity", fleet = "fleet1"
+      ) |>
+      initialize_fims(data_10_years)
+  )
 })
