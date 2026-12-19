@@ -356,7 +356,9 @@ test_that("a model with growth by year gives each year's expected conditional ag
 
   # k raised to 0.3 in year 20. The young reference age, 1, is a model age,
   # so year 20's k first moves mean length at age in year 21. The keys and
-  # numbers at age of years 1 to 20 are those of the model with 1 k.
+  # numbers at age of years 1 to 20 are those of the model with 1 k, because
+  # the interpolation SD of length at age does not read k. A delta-method SD
+  # reads the year's k, which would move the key of year 20.
   raised_caal <- von_bertalanffy_parameters |>
     with_growth_by_year(
       "growth_coefficient", replace(rep(0.18, length(years)), 20, 0.3)
