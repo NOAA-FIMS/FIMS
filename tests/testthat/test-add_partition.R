@@ -1057,10 +1057,10 @@ test_that("initialize_partition() returns correct error messages", {
         is.na(area),
       "total", NA_character_
     ))
-  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column only in the parameters, and says the column is not in the data.
+  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column only in the parameters, says the column is not in the data, and says what removing it does.
   expect_error(
     object = FIMS:::initialize_partition(with_note, data_without_source),
-    regexp = "differ\\s+in\\s+\"note\"(.|\n)*\"note\"\\s+is\\s+in\\s+the\\s+parameters\\s+but\\s+not\\s+the\\s+data"
+    regexp = "differ\\s+in\\s+\"note\"(.|\n)*\"note\"\\s+is\\s+in\\s+the\\s+parameters\\s+but\\s+not\\s+the\\s+data(.|\n)*gives\\s+its\\s+F\\s+to\\s+every\\s+level\\s+that\\s+has\\s+no\\s+row\\s+of\\s+its\\s+own"
   )
   without_source <- setup_default_parameters(data_without_source) |>
     uniform_partition(axis = "area", levels = c("west", "east"))
