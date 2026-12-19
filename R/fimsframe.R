@@ -868,7 +868,7 @@ validate_uncertainty <- function(data) {
       "x" = "{.var uncertainty} must be a character column of distribution
       formulas, not {.cls {class(supplied)}}.",
       "i" = "Use a one-sided formula for each row, for example
-      {.code \"~dlnorm(meanlog = catch_expected, sdlog = 0.1)\"}."
+      {.code \"~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)\"}."
     ))
   }
   formulas <- unique(supplied)
@@ -892,7 +892,7 @@ validate_uncertainty <- function(data) {
       formulas: {.val {names(invalid)}}.",
       "i" = "The parser reports: {invalid[[1]]}",
       "i" = "Use a one-sided formula for each row, for example
-      {.code \"~dlnorm(meanlog = catch_expected, sdlog = 0.1)\"}."
+      {.code \"~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)\"}."
     ))
   }
   invisible(TRUE)

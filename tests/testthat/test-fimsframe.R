@@ -673,6 +673,13 @@ test_that("`FIMSFrame()` returns correct error messages", {
     )),
     regexp = "not valid distribution\\s+formulas"
   )
+  # dlnorm() compares the log of each observation with meanlog, so the
+  # example names the expected catch on the log scale.
+  #' @description Test that `FIMSFrame()` returns an error for a numeric uncertainty column, with an example formula that compares log catch with log_catch_expected.
+  expect_error(
+    FIMSFrame(dplyr::mutate(data_big, uncertainty = 0.1)),
+    regexp = "meanlog\\s+=\\s+log_catch_expected"
+  )
   #' @description Test that `FIMSFrame()` returns an error that names the fleet and the ages when conditional age-at-length rows have ages outside the model ages.
   expect_error(
     FIMSFrame(dplyr::bind_rows(
