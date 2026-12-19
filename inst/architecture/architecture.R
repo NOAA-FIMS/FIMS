@@ -791,8 +791,8 @@ adding_rows <- list(
       "setup_default_Recruitment() and check_steep_max()."
     )),
     density = c(fact = paste(
-      "None since fims_density(). The Student-t of",
-      "test-density-registry.R is 1 entry, with no package edit."
+      "dmvnorm (#2103): 2 R files and 5 test files. It is not an",
+      "re_structure, so the tape tests need no case for it."
     )),
     data_type = c(fact = paste(
       "None since each type got its own file. The type in",
