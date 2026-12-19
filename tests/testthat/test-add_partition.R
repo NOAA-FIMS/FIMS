@@ -1030,18 +1030,37 @@ test_that("initialize_partition() returns correct error messages", {
     FIMSFrame()
   split_by_source <- setup_default_parameters(data_split_by_source) |>
     uniform_partition(axis = "area", levels = c("west", "east"))
-  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column that is not an axis, and names the fleet, year and column.
+  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column that is not an axis, names the fleet, year and column, and says to run setup on data without it.
   # The data also warn that "source" is ignored.
   expect_error(
     object = suppressWarnings(
       FIMS:::initialize_partition(split_by_source, data_split_by_source)
     ),
-    regexp = "\"log_Fmort\"\\s+rows\\s+of\\s+\"fleet1\"\\s+in\\s+year\\s+16\\s+differ\\s+in\\s+\"source\""
+    regexp = "\"log_Fmort\"\\s+rows\\s+of\\s+\"fleet1\"\\s+in\\s+year\\s+16\\s+differ\\s+in\\s+\"source\"(.|\n)*Run\\s+it\\s+on\\s+data\\s+without\\s+\"source\""
   )
-  #' @description Test that initialize_partition() stops when the column is removed from the data but the log_Fmort rows made with it are kept.
+  #' @description Test that initialize_partition() stops when the column is removed from the data but the log_Fmort rows made with it are kept, and says the column is in the parameters but not the data.
   expect_error(
     object = FIMS:::initialize_partition(split_by_source, data_without_source),
-    regexp = "differ\\s+in\\s+\"source\""
+    regexp = "differ\\s+in\\s+\"source\"(.|\n)*\"source\"\\s+is\\s+in\\s+the\\s+parameters\\s+but\\s+not\\s+the\\s+data"
+  )
+  # Rows edited by hand: in year 16, a row with NA on the area, which east
+  # reads, and a west row.
+  edited_by_hand <- dplyr::select(split_by_source, -source)
+  #' @description Test that initialize_partition() passes log_Fmort rows edited by hand to remove a column, with only the warning that the data column is ignored.
+  expect_warning(
+    object = FIMS:::initialize_partition(edited_by_hand, data_split_by_source),
+    regexp = "\"source\"\\s+are\\s+ignored"
+  )
+  with_note <- edited_by_hand |>
+    dplyr::mutate(note = dplyr::if_else(
+      label %in% "log_Fmort" & fleet %in% "fleet1" & timing %in% 16 &
+        is.na(area),
+      "total", NA_character_
+    ))
+  #' @description Test that initialize_partition() stops when log_Fmort rows differ in a column only in the parameters, and says the column is not in the data.
+  expect_error(
+    object = FIMS:::initialize_partition(with_note, data_without_source),
+    regexp = "differ\\s+in\\s+\"note\"(.|\n)*\"note\"\\s+is\\s+in\\s+the\\s+parameters\\s+but\\s+not\\s+the\\s+data"
   )
   without_source <- setup_default_parameters(data_without_source) |>
     uniform_partition(axis = "area", levels = c("west", "east"))
