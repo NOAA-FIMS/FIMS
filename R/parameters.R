@@ -722,12 +722,10 @@ check_derived_rows <- function(parameters, axes) {
 #' Where the values of each derived parameter come from
 #'
 #' A process whose random effects are shared across rows (add_process())
-#' makes its target's rows derived. Each is the expected_mean row with the
-#' same year, age and levels, plus the deviation row whose year, age and
-#' levels it has. A deviation with NA on an axis or on `to` covers every
-#' level of it, so 1 deviation by year is shared by every category.
-#' check_derived_rows() has checked that every row of such a target is
-#' derived.
+#' makes its target's rows derived. Each is its mean plus its deviation
+#' (derived_value_sources()), so 1 deviation by year can be shared by every
+#' category. check_derived_rows() has checked that every row of such a
+#' target is derived.
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param axes The axes of the partition.
@@ -737,34 +735,15 @@ check_derived_rows <- function(parameters, axes) {
 #'   and `dim` (NULL for a vector).
 #' @noRd
 derived_parameter_specs <- function(parameter_table, axes) {
-  owner <- parameter_owner(parameter_table)
   is_derived <- parameter_table[["estimation_type"]] %in% "derived"
   names <- unique(parameter_table[["name"]][is_derived])
-  key_columns <- c(
-    "timing", "age", axes, intersect("to", names(parameter_table))
-  )
   lapply(stats::setNames(names, names), function(name) {
     rows <- parameter_table[parameter_table[["name"]] == name, ]
-    process_rows <- function(label) {
-      parameter_table[
-        parameter_table[["original_label"]] %in% label &
-          parameter_table[["target_label"]] %in% rows[["original_label"]][1] &
-          parameter_table[["module_name"]] == rows[["module_name"]][1] &
-          owner %in% parameter_owner(rows)[1],
-      ]
-    }
-    means <- process_rows("expected_mean")
-    deviations <- process_rows("deviation")
-    row_keys <- function(table) do.call(paste, unname(as.list(table[key_columns])))
-    mean_of <- match(row_keys(rows), row_keys(means))
-    deviation_of <- vapply(seq_len(nrow(rows)), function(row) {
-      is_match <- rep(TRUE, nrow(deviations))
-      for (column in key_columns) {
-        is_match <- is_match & (is.na(deviations[[column]]) |
-          deviations[[column]] %in% rows[[column]][row])
-      }
-      if (sum(is_match) != 1) NA_integer_ else which(is_match)
-    }, integer(1))
+    sources <- derived_value_sources(parameter_table, rows, axes)
+    means <- sources[["means"]]
+    deviations <- sources[["deviations"]]
+    mean_of <- sources[["mean_of"]]
+    deviation_of <- sources[["deviation_of"]]
     if (length(unique(means[["name"]])) != 1 ||
       length(unique(deviations[["name"]])) != 1 ||
       anyNA(mean_of) || anyNA(deviation_of)) {
@@ -789,6 +768,51 @@ derived_parameter_specs <- function(parameter_table, axes) {
       dim = dim(value)
     )
   })
+}
+
+#' The mean and deviation rows of each derived value
+#'
+#' Each derived row reads the expected_mean row with the same year, age and
+#' levels, and the deviation row whose year, age and levels it has. A
+#' deviation with NA on an axis or on `to` covers every level of it.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param rows The rows of 1 derived parameter.
+#' @param axes The axes of the partition.
+#' @return A list with the `means` and `deviations` rows of the process,
+#'   and for each derived row the row of its mean (`mean_of`) and of its
+#'   deviation (`deviation_of`), NA where there is not exactly 1.
+#' @noRd
+derived_value_sources <- function(parameter_table, rows, axes) {
+  owner <- parameter_owner(parameter_table)
+  key_columns <- c(
+    "timing", "age", axes, intersect("to", names(parameter_table))
+  )
+  process_rows <- function(label) {
+    parameter_table[
+      parameter_table[["original_label"]] %in% label &
+        parameter_table[["target_label"]] %in% rows[["original_label"]][1] &
+        parameter_table[["module_name"]] == rows[["module_name"]][1] &
+        owner %in% parameter_owner(rows)[1],
+    ]
+  }
+  means <- process_rows("expected_mean")
+  deviations <- process_rows("deviation")
+  row_keys <- function(table) do.call(paste, unname(as.list(table[key_columns])))
+  deviation_of <- vapply(seq_len(nrow(rows)), function(row) {
+    is_match <- rep(TRUE, nrow(deviations))
+    for (column in key_columns) {
+      is_match <- is_match & (is.na(deviations[[column]]) |
+        deviations[[column]] %in% rows[[column]][row])
+    }
+    if (sum(is_match) != 1) NA_integer_ else which(is_match)
+  }, integer(1))
+  list(
+    means = means,
+    deviations = deviations,
+    mean_of = match(row_keys(rows), row_keys(means)),
+    deviation_of = deviation_of
+  )
 }
 
 #' Compute the values of each derived parameter: its mean plus deviation

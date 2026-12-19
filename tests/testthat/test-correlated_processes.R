@@ -446,7 +446,8 @@ test_that("`correlated_processes()` returns correct error messages", {
     dplyr::select(-"is_slope_value")
   #' @description Test that `initialize_fims()` errors for correlated targets with values for different years.
   expect_error(
-    object = initialize_fims(one_slope, data_10_years),
+    object = initialize_fims(one_slope, data_10_years) |>
+      suppressWarnings(),
     regexp = "other\\s+years"
   )
   # Both targets penalized, with their sds held so that only the correlation

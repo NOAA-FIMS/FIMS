@@ -61,9 +61,12 @@
 #'    the difference of the years or ages. `initialize_fims()` warns when a
 #'    process with constant rows estimates its mean, sd or rho, because the
 #'    constant rows do not inform them.
-#' 11. A process on 1 estimated value, or with a mean for each estimated
-#'    value, such as `log_q ~ factor(year) + (1 | year)`, is allowed, but an
-#'    estimated sd can then go to 0. With its mean, sd and rho constant, an
+#' 11. A process on 1 estimated value, or with an estimated mean for each
+#'    estimated value, such as `log_q ~ factor(year) + (1 | year)` or
+#'    `log_q ~ sex + (1 | sex)`, is allowed, but an estimated sd can then go
+#'    to 0. `initialize_fims()` warns when such a process estimates its sd or
+#'    rho with no prior on them, and points to [sanity_fims()]. With its mean,
+#'    sd and rho constant, an
 #'    iid or AR1 process on 1 value is a penalty on that value. A random walk
 #'    on 1 value has no density term.
 #' 12. A prior ([add_priors()]) still scores a constant value, so a

@@ -59,6 +59,7 @@ These warn and do not stop the build:
 - On the schedule core, a fleet whose F is finer than its catch (`check_f_finer_than_catch()`).
 - An estimated `log_Fmort` in a year with a catch of 0 (`check_initialize_inputs()`).
 - A process that leaves out constant values while its mean, sd or rho is estimated (`check_estimated_process()`).
+- A process with 1 estimated value, or an estimated mean for each estimated value, as in `log_q ~ sex + (1 | sex)`, that estimates its sd or rho with no prior on them. The values then give little or no information about the sd or rho (`check_estimated_process()`, which points to `sanity_fims()`).
 - An estimated correlation with no prior, between parameters whose yearly deviations are fixed effects (`correlated_processes()`).
 - An estimated Retention parameter that no data inform (`check_retention_rows()`).
 - Population length bins when growth gives no lengths (`initialize_model_data()`).

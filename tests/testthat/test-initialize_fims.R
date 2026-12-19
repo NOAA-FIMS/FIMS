@@ -1821,27 +1821,102 @@ test_that("`initialize_fims()` returns correct error messages for a process with
       "fixed_effects", estimation_type
     )
   )
-  #' @description Test that `initialize_fims()` accepts a process with only 1 estimated value and an estimated sd.
-  expect_no_error(
-    suppressWarnings(initialize_fims(estimated_sd, data = data_10_years))
+  warnings <- testthat::capture_warnings(
+    initialize_fims(estimated_sd, data = data_10_years)
   )
-  # An iid process on survey log_q around 2 block means, years 1 to 5 and 6
-  # to 10, with only years 1 and 6 estimated. Each block mean fits its 1
-  # value exactly.
-  one_value_per_block <- setup_default_parameters(data_10_years) |>
-    add_process(
-      log_q ~ cut(year, c(-Inf, 5, Inf)) + (1 | year),
-      module_name = "Catchability",
-      fleet = "survey1",
-      sd = list(value = 0.3, estimation_type = "fixed_effects")
-    ) |>
-    dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_q" & fleet %in% "survey1" & !timing %in% c(1, 6),
+  #' @description Test that `initialize_fims()` warns that a process with only 1 estimated value gives little information about its estimated sd.
+  expect_match(
+    object = warnings,
+    regexp = "1\\s+estimated\\s+value\\s+and\\s+estimates[^.]+log_sd",
+    all = FALSE
+  )
+  #' @description Test that the warning for a process with only 1 estimated value points to `sanity_fims()`.
+  expect_match(object = warnings, regexp = "sanity_fims", all = FALSE)
+  constant_sd <- dplyr::mutate(
+    one_estimated_dev,
+    estimation_type = dplyr::if_else(
+      module_name == "Recruitment" & label == "log_sd",
       "constant", estimation_type
-    ))
-  #' @description Test that `initialize_fims()` accepts a process that estimates its sd and a mean for each estimated value.
-  expect_no_error(
-    suppressWarnings(initialize_fims(one_value_per_block, data = data_10_years))
+    )
+  )
+  warnings <- testthat::capture_warnings(
+    initialize_fims(constant_sd, data = data_10_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn about the sd of a process on 1 estimated value whose sd is constant, which is then a penalty on that value.
+  expect_no_match(
+    object = paste(warnings, collapse = "\n"),
+    regexp = "1\\s+estimated\\s+value"
+  )
+  # A process around 2 block means, years 1 to 5 and 6 to 10, on survey
+  # log_q, with only the given years estimated.
+  block_means <- function(estimated_years,
+                          formula = log_q ~ cut(year, c(-Inf, 5, Inf)) +
+                            (1 | year),
+                          sd = list(value = 0.3, estimation_type = "fixed_effects")) {
+    setup_default_parameters(data_10_years) |>
+      add_process(
+        formula,
+        module_name = "Catchability",
+        fleet = "survey1",
+        sd = sd
+      ) |>
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        label == "log_q" & fleet %in% "survey1" &
+          !timing %in% estimated_years,
+        "constant", estimation_type
+      ))
+  }
+  own_mean <- "estimated\\s+mean\\s+for\\s+each\\s+of\\s+its\\s+2\\s+estimated\\s+values"
+  # With years 1 and 6 estimated, each block mean can fit its 1 value
+  # exactly.
+  warnings <- testthat::capture_warnings(
+    initialize_fims(block_means(c(1, 6)), data = data_10_years)
+  )
+  #' @description Test that `initialize_fims()` warns that the sd can go to 0 for a process that estimates its sd and a mean for each of its 2 estimated values.
+  expect_match(
+    object = warnings,
+    regexp = paste0(own_mean, "[^!]+sd\\s+can\\s+go\\s+to\\s+0"),
+    all = FALSE
+  )
+  warnings <- testthat::capture_warnings(
+    initialize_fims(block_means(c(1, 2, 6, 7)), data = data_10_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn about the sd when 2 estimated values share each block mean.
+  expect_no_match(
+    object = paste(warnings, collapse = "\n"),
+    regexp = "estimated\\s+mean\\s+for\\s+each"
+  )
+  warnings <- testthat::capture_warnings(
+    block_means(c(1, 6)) |>
+      add_priors(
+        log_q_log_sd ~ normal(mean = log(0.3), sd = 0.5),
+        module_name = "Catchability", fleet = "survey1"
+      ) |>
+      initialize_fims(data = data_10_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn about the sd of a process with a mean for each estimated value when the sd has a prior, which informs it.
+  expect_no_match(
+    object = paste(warnings, collapse = "\n"),
+    regexp = "estimated\\s+mean\\s+for\\s+each"
+  )
+  warnings <- testthat::capture_warnings(
+    block_means(
+      c(1, 6),
+      formula = log_q ~ cut(year, c(-Inf, 5, Inf)) + ar1(1 | year),
+      sd = list(value = 0.3, estimation_type = "constant")
+    ) |>
+      initialize_fims(data = data_10_years)
+  )
+  #' @description Test that `initialize_fims()` warns about the estimated rho of an AR1 process with a mean for each estimated value and a constant sd.
+  expect_match(
+    object = warnings,
+    regexp = paste0(own_mean, "[^!]+logit_rho"),
+    all = FALSE
+  )
+  #' @description Test that the warning for an AR1 process with a constant sd does not say the sd can go to 0.
+  expect_no_match(
+    object = paste(warnings, collapse = "\n"),
+    regexp = "sd\\s+can\\s+go\\s+to\\s+0"
   )
   # A random walk on log_Fmort with year 1 constant, set before or after
   # add_process().

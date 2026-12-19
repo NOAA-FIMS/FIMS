@@ -119,7 +119,7 @@ initialize_fims <- function(parameters, data) {
   }
   parameter_names <- unique(parameter_table[["name"]])
   density_specs <- c(
-    initialize_densities(parameter_table),
+    initialize_densities(parameter_table, axes),
     data_density_specs(
       model_data[["likelihoods"]], parameter_names, model_data[["n_years"]]
     )

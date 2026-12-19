@@ -94,9 +94,12 @@ rho^k with conditional SD sd * sqrt((1 - rho^(2k)) / (1 - rho^2)). k is
 the difference of the years or ages. \code{initialize_fims()} warns when a
 process with constant rows estimates its mean, sd or rho, because the
 constant rows do not inform them.
-\item A process on 1 estimated value, or with a mean for each estimated
-value, such as \code{log_q ~ factor(year) + (1 | year)}, is allowed, but an
-estimated sd can then go to 0. With its mean, sd and rho constant, an
+\item A process on 1 estimated value, or with an estimated mean for each
+estimated value, such as \code{log_q ~ factor(year) + (1 | year)} or
+\code{log_q ~ sex + (1 | sex)}, is allowed, but an estimated sd can then go
+to 0. \code{initialize_fims()} warns when such a process estimates its sd or
+rho with no prior on them, and points to \code{\link[=sanity_fims]{sanity_fims()}}. With its mean,
+sd and rho constant, an
 iid or AR1 process on 1 value is a penalty on that value. A random walk
 on 1 value has no density term.
 \item A prior (\code{\link[=add_priors]{add_priors()}}) still scores a constant value, so a

@@ -21,12 +21,16 @@
 #' Priors come first, as they are first in nll_components.
 #'
 #' @param parameter_table The `parameter_table` from initialize_parameters().
+#' @param axes The axes of the partition.
 #' @return A list of density specs, each with its type, nll_components label,
 #'   family, target, positions, expected values and hyperparameters, by flat
 #'   name.
 #' @noRd
-initialize_densities <- function(parameter_table) {
-  c(prior_densities(parameter_table), process_densities(parameter_table))
+initialize_densities <- function(parameter_table, axes = character(0)) {
+  c(
+    prior_densities(parameter_table),
+    process_densities(parameter_table, axes)
+  )
 }
 
 #' 1 density spec per prior
@@ -184,8 +188,10 @@ prior_family <- function(rows, target) {
 #' 1 per pair of targets, with the pair's labels in `target_label`, such as
 #' "inflection_point:slope". Their processes are then 1 density, dmvnorm,
 #' that scores the targets together (correlated_processes()).
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param axes The axes of the partition.
 #' @noRd
-process_densities <- function(parameter_table) {
+process_densities <- function(parameter_table, axes = character(0)) {
   hyperparameter_labels <- c(
     "expected_mean", "log_sd", "logit_rho", "cholesky_correlation"
   )
@@ -249,7 +255,9 @@ process_densities <- function(parameter_table) {
           label %in% names(recruitment_process_means)))
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
-    check_estimated_process(target_rows, hyperparameter_rows, target)
+    check_estimated_process(
+      target_rows, hyperparameter_rows, target, parameter_table, axes
+    )
     hyperparameters <- dplyr::distinct(
       hyperparameter_rows, .data[["label"]], .data[["name"]]
     )
@@ -621,7 +629,9 @@ process_steps <- function(target_rows, is_estimated, target) {
 #' hyperparameters. When the values equal the mean, e.g., deviations fixed at
 #' 0, an estimated sd goes to 0 and the objective is unbounded. A process on
 #' 1 estimated value, or with an estimated mean for each estimated value, is
-#' allowed, as in glmmTMB, though an estimated sd can then go to 0.
+#' allowed, as in glmmTMB. If it estimates its sd or rho with no prior on
+#' them, the values give little or no information about them, so
+#' check_estimated_process() warns and points to [sanity_fims()].
 #'
 #' Constant values are left out of the process, so they do not inform its
 #' estimated mean, sd or rho, and it warns. With every hyperparameter
@@ -631,8 +641,11 @@ process_steps <- function(target_rows, is_estimated, target) {
 #' @param hyperparameter_rows The expected_mean, log_sd and logit_rho rows of
 #'   the process.
 #' @param target The target's flat name.
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param axes The axes of the partition.
 #' @noRd
-check_estimated_process <- function(rows, hyperparameter_rows, target) {
+check_estimated_process <- function(rows, hyperparameter_rows, target,
+                                    parameter_table, axes) {
   is_estimated <- rows[["estimation_type"]] != "constant"
   n_estimated <- sum(is_estimated)
   estimated_hyperparameters <- hyperparameter_rows |>
@@ -654,6 +667,60 @@ check_estimated_process <- function(rows, hyperparameter_rows, target) {
       estimation_type)}."
     ))
   }
+  # An estimated sd or rho is informed by how the estimated values spread
+  # around their means. 1 value has little or no spread to go on, and a
+  # random walk on 1 value has no density term. An estimated mean for each
+  # value can fit it exactly, so the sd can go to 0. glmmTMB fits such
+  # models, so this warns and does not stop. A prior on the sd or rho
+  # informs it, so it does not warn.
+  spread_rows <- dplyr::filter(
+    hyperparameter_rows,
+    .data[["label"]] %in% c("log_sd", "logit_rho"),
+    .data[["estimation_type"]] != "constant"
+  )
+  has_spread_prior <- vapply(seq_len(nrow(spread_rows)), function(row) {
+    has_prior(
+      parameter_table, flat_label(spread_rows[row, ]),
+      spread_rows[["module_name"]][row], spread_rows[["fleet"]][row]
+    )
+  }, logical(1))
+  estimated_spread <- unique(spread_rows[["label"]][!has_spread_prior])
+  if (length(estimated_spread) > 0 && n_estimated == 1) {
+    problem <- c(
+      "!" = "The process on {.val {target}} has 1 estimated value and
+      estimates {.val {estimated_spread}}. 1 value gives little or no
+      information about {.val {estimated_spread}}.",
+      "i" = "Estimate at least 2 values, hold {.val {estimated_spread}}
+      constant, or give {?it/them} a prior."
+    )
+  } else if (length(estimated_spread) > 0 &&
+    has_own_means(rows, hyperparameter_rows, parameter_table, axes)) {
+    sd_goes_to_0 <- if ("log_sd" %in% estimated_spread) {
+      ", and the sd can go to 0"
+    } else {
+      ""
+    }
+    problem <- c(
+      "!" = "The process on {.val {target}} has an estimated mean for each
+      of its {n_estimated} estimated values, and an estimated
+      {.val {estimated_spread}}.",
+      "i" = "Each mean can fit its value exactly, so the values give no
+      information about {.val {estimated_spread}}{sd_goes_to_0}.",
+      "i" = "Use fewer means, so that at least 2 estimated values share each
+      one, hold {.val {estimated_spread}} constant, or give {?it/them} a
+      prior."
+    )
+  } else {
+    problem <- NULL
+  }
+  if (!is.null(problem)) {
+    cli::cli_warn(c(
+      problem,
+      "i" = "After the fit, look at the estimate of {.val {estimated_spread}}
+      in {.fn get_estimates}, and check the fit with {.fn sanity_fims}.",
+      "i" = count_process_rows
+    ))
+  }
   n_constant <- nrow(rows) - n_estimated
   if (n_constant > 0 && length(estimated_hyperparameters) > 0) {
     cli::cli_warn(c(
@@ -665,6 +732,64 @@ check_estimated_process <- function(rows, hyperparameter_rows, target) {
     ))
   }
   invisible(TRUE)
+}
+
+#' Does each estimated value of a process have an estimated mean of its own?
+#'
+#' A mean of its own is an estimated mean that no other value of the process
+#' is read with, so it can fit the value exactly. Values that share 1
+#' estimated mean have the same rtmb_level, and a constant mean has none.
+#' check_density_parameter_rows() has checked that mean rows by value are in
+#' the order of `rows`.
+#'
+#' A process whose random effects are shared across rows (add_process())
+#' scores deviations. Each derived value is its mean plus its deviation
+#' (derived_value_sources()), so a deviation has a mean of its own when the
+#' derived values of no other deviation read its means, as in
+#' `log_q ~ sex + (1 | sex)`.
+#' @inheritParams check_estimated_process
+#' @return TRUE or FALSE.
+#' @noRd
+has_own_means <- function(rows, hyperparameter_rows, parameter_table, axes) {
+  if (rows[["label"]][1] == "deviation") {
+    owner <- parameter_owner(parameter_table)
+    derived_rows <- parameter_table[
+      parameter_table[["estimation_type"]] %in% "derived" &
+        parameter_table[["original_label"]] %in% rows[["target_label"]][1] &
+        parameter_table[["module_name"]] == rows[["module_name"]][1] &
+        owner %in% parameter_owner(rows)[1],
+    ]
+    sources <- derived_value_sources(parameter_table, derived_rows, axes)
+    # derived_parameter_specs() stops when a derived value does not have 1
+    # mean and 1 deviation.
+    if (anyNA(sources[["mean_of"]]) || anyNA(sources[["deviation_of"]])) {
+      return(FALSE)
+    }
+    # Every derived value reads its mean, whether its deviation is estimated
+    # or not.
+    is_estimated <- sources[["deviations"]][["estimation_type"]] != "constant"
+    value_of <- sources[["deviation_of"]]
+    block <- sources[["means"]][["rtmb_level"]][sources[["mean_of"]]]
+  } else {
+    mean_rows <- dplyr::filter(
+      hyperparameter_rows, .data[["label"]] == "expected_mean"
+    )
+    # 1 mean row is shared by every value, and with no mean row the mean is
+    # known.
+    if (nrow(mean_rows) != nrow(rows)) {
+      return(FALSE)
+    }
+    # Constant values are left out of the process, so they do not read the
+    # mean.
+    is_estimated <- rows[["estimation_type"]] != "constant"
+    value_of <- which(is_estimated)
+    block <- mean_rows[["rtmb_level"]][is_estimated]
+  }
+  has_own_mean <- vapply(which(is_estimated), function(value) {
+    blocks <- block[value_of == value]
+    !anyNA(blocks) && all(value_of[block %in% blocks] == value)
+  }, logical(1))
+  all(has_own_mean)
 }
 
 #' Stop unless a prior's or process's own parameter has 1 value or 1 per

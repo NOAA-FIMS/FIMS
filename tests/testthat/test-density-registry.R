@@ -318,10 +318,10 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
       FIMS:::density_functions,
       list(dmvnorm_covariance = multivariate_normal)
     ),
-    initialize_densities = function(parameter_table) {
+    initialize_densities = function(parameter_table, axes) {
       c(
         list(multivariate_prior),
-        original_initialize_densities(parameter_table)
+        original_initialize_densities(parameter_table, axes)
       )
     }
   )
@@ -522,8 +522,8 @@ test_that("a misspelled name in any density stops, naming it", {
     hyperparameters = list(log_sd = log(0.5)), fleet = NA_character_
   )
   local_mocked_bindings(
-    initialize_densities = function(parameter_table) {
-      c(list(misspelled_target), original_initialize_densities(parameter_table))
+    initialize_densities = function(parameter_table, axes) {
+      c(list(misspelled_target), original_initialize_densities(parameter_table, axes))
     }
   )
   #' @description Test that initialize_fims() stops on a misspelled target of a density, naming the density and the name.

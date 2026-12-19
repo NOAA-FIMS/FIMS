@@ -628,9 +628,29 @@ test_that("initialize_fims() builds a mean and a deviation per level", {
       estimation_type = rep(c("fixed_effects", "random_effects"), each = 2)
     )
   )
-  #' @description Test that initialize_fims() builds a mean and a deviation per sex with an estimated sd.
-  expect_no_error(
-    object = initialize_fims(by_sex, data_two_sex)
+  warnings <- testthat::capture_warnings(
+    initialize_fims(by_sex, data_two_sex)
+  )
+  # Each sex has its own mean, which can take up its deviation, so the sd
+  # can go to 0.
+  #' @description Test that initialize_fims() builds a mean and a deviation per sex with an estimated sd, and warns that the sd can go to 0.
+  expect_match(
+    object = warnings,
+    regexp = "estimated\\s+mean\\s+for\\s+each\\s+of\\s+its\\s+2\\s+estimated\\s+values[^!]+sd\\s+can\\s+go\\s+to\\s+0",
+    all = FALSE
+  )
+  warnings <- testthat::capture_warnings(
+    two_sex |>
+      add_process(
+        log_q ~ 1 + (1 | sex),
+        module_name = "Catchability", fleet = "survey1"
+      ) |>
+      initialize_fims(data_two_sex)
+  )
+  #' @description Test that initialize_fims() does not warn about the sd of deviations by sex that share 1 mean.
+  expect_no_match(
+    object = paste(warnings, collapse = "\n"),
+    regexp = "estimated\\s+mean\\s+for\\s+each"
   )
 })
 

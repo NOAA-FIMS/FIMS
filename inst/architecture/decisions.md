@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-19 | `initialize_fims()` warns, and points to `sanity_fims()`, when a process has 1 estimated value, or an estimated mean for each, as in `log_q ~ sex + (1 \| sex)`, and estimates its sd or rho with no prior on them. The values then give little or no information about the sd or rho. The fit still runs, as in glmmTMB (#2058). | Eric (proposed), Grant | The PR that added the process sd warning (O21) |
 | 2026-12-19 | TMB moves from Imports to Suggests (>= 1.9.18). RTMB installs it, no FIMS function calls it, and the tests call `TMB::config()`. | Eric (proposed), Grant | The PR that moved TMB to Suggests |
 | 2026-12-19 | `max()`, `min()`, `abs()`, `floor()` and `order()` may be used on AD values, as the lint test allows. Where an estimated value can reach the point where the derivative of `max()` or `abs()` jumps, model code uses the smooth `ad_max()` or `ad_fabs()`. | Eric (proposed), Grant | The PR that matched the stable-forms rule to the lint test |
 | 2026-12-19 | Only the values the model reads by age, such as `log_M` and `logit_sel_at_age`, take an `age`. `initialize_fims()` stops on a row with an `age` for any other value, such as a growth value or a selectivity inflection point, in every model. Rows by age of such a value would be read as several values of 1 parameter, or an age on 1 row ignored, with no error. | Grant | [#2106](https://github.com/NOAA-FIMS/FIMS/pull/2106) |
@@ -101,7 +102,7 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 | O18 | The `log_sd` column of the data ([issue 1810](https://github.com/NOAA-FIMS/FIMS/issues/1810) asks to remove it) | |
 | O19 | Committing the identity-check scripts to the repository | Eric: commit them so reviewers can run them. |
 | O20 | The minimum R version | DESCRIPTION allows R (>= 4.2.0), and the automated checks use R 4.6. Before R 4.6, `which.max()` and `which.min()` give a wrong value on AD values instead of an error. Eric: test the minimum or raise it. |
-| O21 | A message for possible non-identifiability | Fits do not stop for it (#2058). Eric: warn, and point to `sanity_fims()`. |
+| O21 | A message for possible non-identifiability | Decided 2026-12-19 (see Decided). |
 | O22 | When design rule 12 ends | Decided 2026-12-17 (see Decided). |
 | O23 | Whether each fleet names its population, as Eric proposed, or catch rows say where a fleet fishes, as now | Catch rows and `Fmort_multiplier` rows say where a fleet fishes, so 1 fleet can catch from 2 populations when FIMS supports more than 1 population. Andrea proposed that each population name its fleets. |
 | O24 | Analytical q, left out of #2057 | |
