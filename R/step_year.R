@@ -296,6 +296,9 @@ schedule_biology <- function(module_parameters, model_data) {
   shares <- if (utils::hasName(population, "recruitment_proportion")) {
     by_set(population["recruitment_proportion"], "Population")
   }
+  survival <- if (utils::hasName(population, "log_survival_devs")) {
+    by_set(population["log_survival_devs"], "Population")
+  }
 
   categories <- lapply(seq_len(n_categories), function(category) {
     mortality_M_category <- mortality_M[[category]]
@@ -335,6 +338,10 @@ schedule_biology <- function(module_parameters, model_data) {
         female[["values"]][[female[["set"]][category]]][["proportion_female"]],
       recruitment_proportion = if (!is.null(shares)) {
         shares[["values"]][[shares[["set"]][category]]][["recruitment_proportion"]]
+      },
+      log_survival_devs = if (!is.null(survival)) {
+        survival_set <- survival[["values"]][[survival[["set"]][category]]]
+        survival_set[["log_survival_devs"]]
       }
     )
   })
@@ -485,13 +492,19 @@ category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
 #'   all [category, age], and by fleet `catchability` and `selectivity`,
 #'   [category, age], and `fishing_mortality_at_age`, 1 row per category the
 #'   fleet fishes, for the fleets that fish. The year after the last has the
-#'   rates, catchability and selectivity of the last model year.
+#'   rates, catchability and selectivity of the last model year. With
+#'   survival deviations, `survival_deviation` is [category, age] in each
+#'   model year from the 2nd to the last, 0 at the youngest age, and NULL in
+#'   the 1st year and the year after the last.
 #' @noRd
 year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
+  # RTMB: lets c(0, value) keep AD values.
+  "c" <- RTMB::ADoverload("c")
   fishing_fleets <- Filter(function(fleet) length(fleet[["reach"]]) > 0, fleets)
   # With axes, every category has fecundity data (check_fecundity_rows()).
   # With none, spawning output is spawning biomass.
   has_fecundity <- !is.null(categories[[1]][["fecundity_at_age"]])
+  has_survival_devs <- !is.null(categories[[1]][["log_survival_devs"]])
   # Where the values of each input by category come from, for the message
   # of category_age_matrix().
   rows_of <- c(
@@ -525,6 +538,17 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
       proportion_mature_at_age = in_year("proportion_mature_at_age", year),
       weight_at_age = in_year("weight_at_age", year),
       fecundity_at_age = if (has_fecundity) in_year("fecundity_at_age", year),
+      # The rows of log_survival_devs start in the 2nd year and the 2nd age.
+      survival_deviation = if (has_survival_devs && year > 1 &&
+        year <= n_years) {
+        category_age_matrix(
+          lapply(categories, function(by_category) {
+            c(0, by_category[["log_survival_devs"]][year - 1, ])
+          }),
+          labels, ages, "log_survival_devs",
+          'dplyr::filter(parameters, label == "log_survival_devs")'
+        )
+      },
       fishing_mortality_at_age = Map(function(fleet, name) {
         rows <- fleet[["reach"]]
         category_age_matrix(

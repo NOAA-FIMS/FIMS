@@ -167,10 +167,13 @@ can_vary_by_year <- function(label, module_name) {
 #   FALSE).
 #   - by_age: "each" when the model reads 1 value per age, so each age needs
 #     a row. "each_or_all" when it takes 1 row per age or 1 row with no age
-#     for every age. NA otherwise: the label is 1 value for every age, and
-#     initialize_fims() stops on its rows with an age.
-#   - by_year: "no" when the model reads 1 value for all years. NA when the
-#     label may vary by year.
+#     for every age. "each_after_first" when it reads 1 value per age above
+#     the youngest, such as survival deviations. NA otherwise: the label is 1
+#     value for every age, and initialize_fims() stops on its rows with an
+#     age.
+#   - by_year: "no" when the model reads 1 value for all years.
+#     "after_first" when it reads 1 value per model year from the 2nd, such
+#     as survival deviations. NA when the label may vary by year.
 #   - per_category: TRUE when each row must cover exactly 1 category in a
 #     model with axes. A shared row would give every category the whole
 #     value, such as all the initial numbers.
@@ -276,8 +279,8 @@ check_module_declarations <- function(declarations = module_declarations()) {
     "label", "by_age", "by_year", "per_category", "schedule_only", "is_input"
   )
   allowed <- list(
-    by_age = c("each", "each_or_all", NA),
-    by_year = c("no", NA),
+    by_age = c("each", "each_or_all", "each_after_first", NA),
+    by_year = c("no", "after_first", NA),
     per_category = c(TRUE, FALSE),
     schedule_only = c(TRUE, FALSE),
     is_input = c(TRUE, FALSE)

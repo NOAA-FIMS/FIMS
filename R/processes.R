@@ -200,6 +200,30 @@
 #' difference but almost no log difference, so the logit penalty is much
 #' stronger there.
 #'
+#' `log_survival_devs ~ (1 | age:year)` with `module_name = "Population"` and
+#' `data` adds survival process error. The survival of each cohort from 1
+#' year to the next is exp(-Z) times exp(deviation), with Z the total
+#' mortality. The deviations are iid normal with mean 0 and the process
+#' sd. With every deviation at 0 the model is the one without them. Only
+#' `(1 | age:year)` is supported.
+#'
+#' The tibble has no rows for survival deviations, so `add_process()` writes
+#' 1 per year from the 2nd model year and per age above the youngest, each 0.
+#' The plus group, the oldest age, holds all older fish, and its deviation
+#' multiplies its own survivors and the fish ageing into it. Each row has
+#' `NA` on every axis, so every category has the same deviation. Set a row
+#' constant after `add_process()` to leave it out of the process.
+#'
+#' There is no `expected_mean`, because a mean deviation would be confounded
+#' with M. There is no bias correction either. That term, -sd^2/2, would
+#' make the mean of exp(deviation) 1. Without it, a deviation of 0 gives the
+#' median survival, as for recruitment `log_devs`.
+#'
+#' As random effects, survival deviations add 1 value per year and age, which
+#' takes memory and time to fit. With an estimated sd, start from the
+#' estimates of a fit without them. From the default start values, a fit to
+#' `data_big` settled at a worse optimum.
+#'
 #' On `log_init_naa` the plus group is part of the process, so the step from
 #' the age before it into the plus group is penalized like any other step. A
 #' small SD pulls the numbers at those 2 ages toward each other.
@@ -225,7 +249,8 @@
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `log_M`. Without it, the ages come from
 #'   the rows of `parameters`. With Equilibrium initial numbers no row may
-#'   have an age, and `add_process()` stops.
+#'   have an age, and `add_process()` stops. `log_survival_devs` with no rows
+#'   needs it for the model years and ages.
 #' @return The parameter tibble with the target's rows replaced and the
 #'   process's hyperparameter rows added.
 #' @keywords setup_default_parameters
@@ -268,6 +293,12 @@
 #'     module_name = "Catchability", fleet = "survey1",
 #'     sd = list(value = 0.3, estimation_type = "constant")
 #'   )
+#' # Survival process error on numbers at age, with an sd of 0.2
+#' parameters |>
+#'   add_process(log_survival_devs ~ (1 | age:year),
+#'     module_name = "Population", data = FIMSFrame(data_big),
+#'     sd = list(value = 0.2, estimation_type = "constant")
+#'   )
 #' # Fishery selectivity whose inflection point and slope vary by year with
 #' # correlated deviations. The correlation is estimated from 0.
 #' parameters |>
@@ -301,6 +332,13 @@ add_process <- function(parameters,
       parameters, formula, module_name, fleet, transition_name,
       estimation_type, sd, rho, data
     ))
+  }
+  # Survival deviations have no default rows, so their process writes them.
+  if (identical(module_name, "Population") && length(formula) == 3 &&
+    identical(formula[[2]], as.name("log_survival_devs"))) {
+    parameters <- add_survival_deviation_rows(
+      parameters, parse_process_formula(formula), data
+    )
   }
   # A growth parameter is named by the scale the model estimates it on, and
   # its tibble label finds its rows (growth_process_label()).
@@ -673,7 +711,9 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
       estimation_type = sd[["estimation_type"]]
     )
   )
-  if (process_structure != "rw") {
+  # A random walk has no mean, and a zero-mean label, such as
+  # log_survival_devs, has mean 0 by its rule (process_densities()).
+  if (process_structure != "rw" && !target %in% zero_mean_labels) {
     hyperparameters[[2]] <- rows |>
       dplyr::mutate(
         label = "expected_mean", value = process_mean,

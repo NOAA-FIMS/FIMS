@@ -57,6 +57,7 @@ initialize_fims <- function(parameters, data) {
   check_prior_rows(parameters)
   check_fleet_log_q_rows(parameters)
   check_population_module_rows(parameters)
+  check_survival_deviation_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
   check_maturity_rows(parameters)
   check_values_not_by_age(parameters)
@@ -513,7 +514,9 @@ parameter_row_names <- function(rows) {
 #' Every category has the model's ages. The model reads values by age in
 #' order of age, so a value by age needs 1 row for each of the model's ages
 #' in each year. Rows at other ages would be read against the wrong ages, or
-#' recycled with no error. A row with no age gives 1 value for every age,
+#' recycled with no error. A label with the by_age rule "each_after_first",
+#' such as log_survival_devs, needs a row for each age above the youngest
+#' instead. A row with no age gives 1 value for every age,
 #' which only labels with the by_age rule "each_or_all" can have, such as
 #' log_M and proportion_female. A label with no by_age rule is not read by
 #' age, and check_values_not_by_age() has already stopped its rows with an
@@ -531,11 +534,18 @@ parameter_row_names <- function(rows) {
 #' @noRd
 check_rows_by_age <- function(rows, ages, name, category = NULL) {
   label <- rows[["label"]][1]
-  # The label's by_age rule: "each", "each_or_all" or NA.
+  # The label's by_age rule: "each", "each_or_all", "each_after_first" or NA.
   by_age <- label_rule(label, "by_age")
-  is_by_age <- by_age %in% "each"
+  is_by_age <- by_age %in% c("each", "each_after_first")
   if (is.na(by_age)) {
     return(NULL)
+  }
+  # Survival deviations have no row at the youngest age, whose numbers come
+  # from recruitment.
+  which_ages <- "ages"
+  if (by_age %in% "each_after_first") {
+    ages <- ages[-1]
+    which_ages <- "ages above the youngest"
   }
   of_category <- if (is.null(category)) {
     ""
@@ -555,8 +565,8 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
     )
   } else {
     cli::format_inline(
-      "The model's ages are {year_ranges(ages)}. {.val {label}} needs 1 row
-      for each of them{in_each_year}."
+      "The model's {which_ages} are {year_ranges(ages)}. {.val {label}} needs
+      1 row for each of them{in_each_year}."
     )
   }
   fleet <- if (is.na(rows[["fleet"]][1])) {
@@ -659,7 +669,9 @@ check_parameter_ages <- function(parameters, ages) {
   # A process's own rows (with a target_label) are not values by age.
   by_age <- dplyr::filter(
     parameters,
-    .data[["label"]] %in% labels_with("by_age", c("each", "each_or_all")),
+    .data[["label"]] %in% labels_with(
+      "by_age", c("each", "each_or_all", "each_after_first")
+    ),
     is.na(.data[["target_label"]])
   )
   names <- parameter_row_names(by_age)
@@ -695,7 +707,9 @@ check_values_not_by_age <- function(parameters) {
   )
   if (nrow(by_age) > 0) {
     names <- unique(parameter_row_names(by_age))
-    read_by_age <- unique(labels_with("by_age", c("each", "each_or_all")))
+    read_by_age <- unique(labels_with(
+      "by_age", c("each", "each_or_all", "each_after_first")
+    ))
     is_ewaa <- by_age[["module_name"]] == "Growth" &
       by_age[["label"]] == "weight_at_age"
     cli::cli_abort(c(
@@ -767,6 +781,9 @@ check_parameters_not_by_year <- function(parameters) {
 #' first-year numbers at age except the plus group, from up to n_ages - 2
 #' years before the first year.
 #'
+#' Survival deviations (log_survival_devs) start in the 2nd model year, as
+#' the first year's numbers at age come from the initial numbers.
+#'
 #' The deviations need their years even when no other parameter is given by
 #' year. The rows of their process or prior, such as a log_sd by year, have
 #' the same years, so each is read with the deviation of its own year.
@@ -825,6 +842,10 @@ check_parameter_years <- function(parameters, years, ages,
       target %in% c("log_devs", "log_r", "expected_mean", "log_sd", "logit_rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
       target %in% c("log_devs", "log_r")
+    # Labels with the by_year rule "after_first" have rows from the 2nd model
+    # year, such as survival deviations. So do the rows of their process.
+    is_after_first <- label_rule(target, "by_year") %in% "after_first"
+    is_after_first_value <- is_after_first && is.na(rows[["target_label"]][1])
     # 1 value with a timing of NA is the same in every year. With axes,
     # log_Fmort rows of 1 set of levels cover only the years with catch by
     # those levels (check_fishing_rows()). So do the rows of a process on
@@ -846,13 +867,13 @@ check_parameter_years <- function(parameters, years, ages,
       any(rows[["distribution_type"]] %in% "prior") &&
       rows[["target_label"]][1] %in% prior_quantities
     if (is_fmort_by_level || is_quantity_prior ||
-      (!is_deviation_value && is_one_value)) {
+      (!is_deviation_value && !is_after_first_value && is_one_value)) {
       next
     }
     # 1 row with a timing is a matrix of 1 year (shape_parameter()), with no
     # values for the other years. Reading it as 1 value for every year would
     # ignore its timing. It is a full set only in a model of 1 year.
-    if (nrow(rows) == 1 && !is_deviation_value &&
+    if (nrow(rows) == 1 && !is_deviation_value && !is_after_first_value &&
       !identical(as.numeric(rows[["timing"]]), as.numeric(years))) {
       # Rows by year with NA for some of this row's levels, such as sex NA
       # for a female row, give its level a value in every year, where the
@@ -888,19 +909,29 @@ check_parameter_years <- function(parameters, years, ages,
         label == \"{rows[['label']]}\", !is.na(timing))}."
       ))
     }
-    expected_years <- if (is_deviation) deviation_years else years
+    expected_years <- if (is_deviation) {
+      deviation_years
+    } else if (is_after_first) {
+      years[-1]
+    } else {
+      years
+    }
     given_years <- sort(unique(stats::na.omit(rows[["timing"]])))
     if (anyNA(rows[["timing"]]) ||
       !identical(as.numeric(given_years), as.numeric(expected_years))) {
       no_timing <- if (anyNA(rows[["timing"]])) ", some with no timing" else ""
-      first_year <- if (!is_deviation) {
+      first_year <- if (is_after_first) {
+        "the 2nd model year"
+      } else if (!is_deviation) {
         "model year"
       } else if (!reads_cohort_devs) {
         "the 2nd model year"
       } else {
         "year"
       }
-      why <- if (!is_deviation) {
+      why <- if (is_after_first) {
+        " The first year's numbers at age come from the initial numbers."
+      } else if (!is_deviation) {
         ""
       } else if (!reads_cohort_devs) {
         " Recruitment in the first year comes from the initial numbers at

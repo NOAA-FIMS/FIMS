@@ -206,6 +206,15 @@ population_dynamics <- function(module_parameters, model_data, population_data,
     c(names(recruitment_process_functions), "log_sd")
   )]
   stock_recruit_functions <- lapply(recruitment_forms, `[[`, "evaluate")
+  # Survival deviations, a [year, age] matrix from the 2nd model year and the
+  # 2nd age, or NULL with no rows (add_survival_deviation_rows()).
+  population_parameters <- module_parameters[["Population"]]
+  has_survival_devs <- utils::hasName(
+    population_parameters, "log_survival_devs"
+  )
+  survival_devs <- if (has_survival_devs) {
+    population_parameters[["log_survival_devs"]]
+  }
   # Unfished spawning biomass per recruit, from first-year biology.
   phi_0 <- spawning_biomass_per_recruit(
     mortality_M[1, ], proportion_female,
@@ -263,6 +272,12 @@ population_dynamics <- function(module_parameters, model_data, population_data,
       numbers_at_age[year, -1] <- survivors[-n_ages]
       numbers_at_age[year, n_ages] <- numbers_at_age[year, n_ages] +
         survivors[n_ages]
+      # The deviation multiplies the summed plus group. The year after the
+      # last model year has none, as for recruitment.
+      if (!is.null(survival_devs) && year <= n_years) {
+        numbers_at_age[year, -1] <- numbers_at_age[year, -1] *
+          exp(survival_devs[year - 1, ])
+      }
 
       unfished_survivors <- unfished_numbers_at_age[year - 1, ] *
         exp(-mortality_M[year - 1, ])

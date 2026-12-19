@@ -122,7 +122,9 @@ event_catch <- function(state, event, biology) {
 #' Ageing at the end of the year
 #'
 #' Each age moves up 1. The oldest age is a plus group that also keeps its
-#' own survivors. The youngest age is empty until recruitment.
+#' own survivors. The youngest age is empty until recruitment. Survival
+#' deviations of the next year, if any, then multiply each age, plus group
+#' included. The unfished history and the year after the last have none.
 #' @noRd
 event_ageing <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -135,6 +137,12 @@ event_ageing <- function(state, event, biology) {
   aged[, 1] <- 0
   aged[, n_ages] <- aged[, n_ages, drop = FALSE] +
     survivors[, n_ages, drop = FALSE]
+  deviation <- biology[["by_year"]][[state[["year"]] + 1]][[
+    "survival_deviation"
+  ]]
+  if (!is.null(deviation) && !state[["unfished"]]) {
+    aged <- aged * exp(deviation[rows, , drop = FALSE])
+  }
   state[["numbers"]][rows, ] <- aged
   state
 }

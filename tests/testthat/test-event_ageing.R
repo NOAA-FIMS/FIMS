@@ -42,6 +42,36 @@ test_that("event_ageing() works with correct inputs", {
     )[["numbers"]],
     expected = rbind(aged[1, ], numbers[2, ], aged[3, ])
   )
+  # A survival deviation of log(2) at age 2 in year 2, the year the fish
+  # age into.
+  with_deviation <- list(
+    n_ages = 4,
+    by_year = list(
+      list(),
+      list(survival_deviation = matrix(
+        log(c(1, 2, 1, 1)),
+        nrow = 3, ncol = 4, byrow = TRUE
+      ))
+    )
+  )
+  doubled <- aged
+  doubled[, 2] <- 2 * aged[, 2]
+  #' @description Test that event_ageing() multiplies the aged fish by exp() of the survival deviation of the year they age into.
+  expect_equal(
+    object = FIMS:::event_ageing(
+      state = list(numbers = numbers, year = 1, unfished = FALSE),
+      event = list(categories = 1:3), biology = with_deviation
+    )[["numbers"]],
+    expected = doubled
+  )
+  #' @description Test that event_ageing() leaves out survival deviations in the unfished history.
+  expect_equal(
+    object = FIMS:::event_ageing(
+      state = list(numbers = numbers, year = 1, unfished = TRUE),
+      event = list(categories = 1:3), biology = with_deviation
+    )[["numbers"]],
+    expected = aged
+  )
 })
 
 ## Edge handling ----

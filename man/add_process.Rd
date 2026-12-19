@@ -40,7 +40,8 @@ natural scale, > 0) and AR1 correlation (between -1 and 1).}
 for the model ages when the formula uses age and the target has 1 row
 for all ages, such as the default \code{log_M}. Without it, the ages come from
 the rows of \code{parameters}. With Equilibrium initial numbers no row may
-have an age, and \code{add_process()} stops.}
+have an age, and \code{add_process()} stops. \code{log_survival_devs} with no rows
+needs it for the model years and ages.}
 }
 \value{
 The parameter tibble with the target's rows replaced and the
@@ -238,6 +239,30 @@ is small. Near 1, a small change in selectivity is a large logit
 difference but almost no log difference, so the logit penalty is much
 stronger there.
 
+\code{log_survival_devs ~ (1 | age:year)} with \code{module_name = "Population"} and
+\code{data} adds survival process error. The survival of each cohort from 1
+year to the next is exp(-Z) times exp(deviation), with Z the total
+mortality. The deviations are iid normal with mean 0 and the process
+sd. With every deviation at 0 the model is the one without them. Only
+\code{(1 | age:year)} is supported.
+
+The tibble has no rows for survival deviations, so \code{add_process()} writes
+1 per year from the 2nd model year and per age above the youngest, each 0.
+The plus group, the oldest age, holds all older fish, and its deviation
+multiplies its own survivors and the fish ageing into it. Each row has
+\code{NA} on every axis, so every category has the same deviation. Set a row
+constant after \code{add_process()} to leave it out of the process.
+
+There is no \code{expected_mean}, because a mean deviation would be confounded
+with M. There is no bias correction either. That term, -sd^2/2, would
+make the mean of exp(deviation) 1. Without it, a deviation of 0 gives the
+median survival, as for recruitment \code{log_devs}.
+
+As random effects, survival deviations add 1 value per year and age, which
+takes memory and time to fit. With an estimated sd, start from the
+estimates of a fit without them. From the default start values, a fit to
+\code{data_big} settled at a worse optimum.
+
 On \code{log_init_naa} the plus group is part of the process, so the step from
 the age before it into the plus group is penalized like any other step. A
 small SD pulls the numbers at those 2 ages toward each other.
@@ -284,6 +309,12 @@ parameters |>
   add_process(log_q ~ 1 + (1 | area),
     module_name = "Catchability", fleet = "survey1",
     sd = list(value = 0.3, estimation_type = "constant")
+  )
+# Survival process error on numbers at age, with an sd of 0.2
+parameters |>
+  add_process(log_survival_devs ~ (1 | age:year),
+    module_name = "Population", data = FIMSFrame(data_big),
+    sd = list(value = 0.2, estimation_type = "constant")
   )
 # Fishery selectivity whose inflection point and slope vary by year with
 # correlated deviations. The correlation is estimated from 0.
