@@ -23,7 +23,8 @@
 # at new parameter values, so they are not watched. Base R functions not named
 # here were not tested. The files are read with R's parser. Comments, strings
 # and fields after $ do not count. A function passed by name, as in
-# apply(x, 1, which.max), does.
+# apply(x, 1, which.max), does. A variable or an argument with a watched name,
+# as in sd <- exp(log_sd), does not.
 # The package's R files. They are not installed, so R CMD check, which
 # tests the installed package, skips the test of the model files.
 source_directory <- testthat::test_path("..", "..", "R")
@@ -50,21 +51,39 @@ watched_calls <- c(
 #'   watched function (`call`).
 calls_in_file <- function(path) {
   parse_data <- utils::getParseData(parse(path, keep.source = TRUE))
-  # A name after $, as in settings$round, is a field, not a function.
+  # A name after $, as in settings$round, is a field, not a function. A name
+  # before <- or =, as in sd <- exp(log_sd), is a variable.
   tokens <- parse_data[parse_data[["terminal"]], ]
   tokens <- tokens[order(tokens[["line1"]], tokens[["col1"]]), ]
   after_dollar <- tokens[["id"]][
     c(FALSE, tokens[["token"]][-nrow(tokens)] == "'$'")
   ]
-  is_call <- parse_data[["token"]] %in% c("SYMBOL_FUNCTION_CALL", "SYMBOL") &
-    parse_data[["text"]] %in% watched_calls &
-    !parse_data[["id"]] %in% after_dollar
-  # The top-level expression a call is in, such as `f <- function(x) {...}`,
-  # is the one whose parent is 0. Its first symbol is the function's name.
-  function_name <- vapply(parse_data[["id"]][is_call], function(id) {
+  before_assign <- tokens[["id"]][
+    c(tokens[["token"]][-1] %in% c("LEFT_ASSIGN", "EQ_ASSIGN"), FALSE)
+  ]
+  watched <- parse_data[parse_data[["text"]] %in% watched_calls &
+    !parse_data[["id"]] %in% after_dollar, ]
+  # The top-level expression a name is in, such as `f <- function(x) {...}`,
+  # is the one whose parent is 0.
+  watched[["top_level"]] <- vapply(watched[["id"]], function(id) {
     while (parse_data[["parent"]][parse_data[["id"]] == id] != 0) {
       id <- parse_data[["parent"]][parse_data[["id"]] == id]
     }
+    id
+  }, integer(1))
+  # In a function that has an argument or a variable with a watched name, that
+  # name is the value, as sd is in RTMB::dnorm(x, mu, sd), not a function
+  # passed by name. A call such as sd(x) still calls the function, so it
+  # counts.
+  is_variable <- watched[["token"]] == "SYMBOL_FORMALS" |
+    watched[["id"]] %in% before_assign
+  name_in_function <- paste(watched[["top_level"]], watched[["text"]])
+  is_call <- watched[["token"]] == "SYMBOL_FUNCTION_CALL" |
+    (watched[["token"]] == "SYMBOL" &
+      !name_in_function %in% name_in_function[is_variable])
+  calls <- watched[is_call, ]
+  # The first symbol of the top-level expression is the function's name.
+  function_name <- vapply(calls[["top_level"]], function(id) {
     assignment <- parse_data[["id"]][parse_data[["parent"]] == id &
       parse_data[["token"]] == "expr"][1]
     parse_data[["text"]][parse_data[["parent"]] == assignment &
@@ -72,9 +91,9 @@ calls_in_file <- function(path) {
   }, character(1))
   tibble::tibble(
     file = basename(path),
-    line = parse_data[["line1"]][is_call],
+    line = calls[["line1"]],
     function_name = unname(function_name),
-    call = parse_data[["text"]][is_call]
+    call = calls[["text"]]
   )
 }
 
@@ -111,9 +130,14 @@ test_that("`calls_in_file()` finds calls, not comments or text", {
     "  x[which.max(x)]",
     "}",
     "lowest <- function(m) apply(m, 1, which.min)",
-    "digits <- function(settings) settings$round"
+    "digits <- function(settings) settings$round",
+    "log_density <- function(x, mu, log_sd) {",
+    "  sd <- exp(log_sd)",
+    "  RTMB::dnorm(x, mu, sd, log = TRUE)",
+    "}",
+    "width <- function(range) range[2] - range[1]"
   ), path)
-  #' @description Test that `calls_in_file()` finds a call to a watched function and a watched function passed by name, with their lines and functions, and skips comments, strings and fields after $.
+  #' @description Test that `calls_in_file()` finds a call to a watched function and a watched function passed by name, with their lines and functions, and skips comments, strings, fields after $, and a variable or an argument with a watched name.
   expect_equal(
     object = calls_in_file(path),
     expected = tibble::tibble(
