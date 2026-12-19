@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-17 | Growth values can vary by year, carried along cohorts: year y's values grow each cohort from year y to y + 1, not a new curve each year. The scales of #1697 and #1898 are kept, and a process or prior acts on the scale a value is estimated on. It is a starting point for the growth group to improve. | Grant | [#2100](https://github.com/NOAA-FIMS/FIMS/pull/2100), [#2101](https://github.com/NOAA-FIMS/FIMS/pull/2101) |
 | 2026-12-17 | Each fit stores the `utils::sessionInfo()` of the session that made it: the versions of R, FIMS, RTMB, TMB and the other loaded packages, the operating system, and the FIMS commit of a GitHub install. `print()` shows the R, RTMB and TMB versions and the FIMS commit. | Grant | [#2093](https://github.com/NOAA-FIMS/FIMS/pull/2093) |
 | 2026-12-17 | The rules of the data and the parameter table are listed in [inputs.md](inputs.md) and updated in the PR that changes them (O14). | Grant | [#2092](https://github.com/NOAA-FIMS/FIMS/pull/2092) |
 | 2026-12-17 | A data column that is not an axis does not set F. If the `log_Fmort` rows that `setup_default_parameters()` made differ in it, the build stops and names it. Otherwise it is ignored, with a warning on the schedule core. Eric proposed a message only, but setup makes these rows before the axes are named. | Grant, from Eric's proposal | Eric's review (E8) |

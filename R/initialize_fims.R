@@ -1202,7 +1202,8 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       form = paste(
         "An estimated mean_length_old is mean_length_young +",
         "exp(log_difference_mean_length_old)."
-      )
+      ),
+      shared = "the difference from mean_length_young"
     )
   } else if ("logit" %in% working_scale &&
     is_by_year(old_rows) && !is_by_year(young_rows)) {
@@ -1211,7 +1212,8 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       form = paste(
         "An estimated mean_length_young below a constant mean_length_old is",
         "a fraction of it."
-      )
+      ),
+      shared = "the fraction of mean_length_old"
     )
   }
   if (!is.null(moving)) {
@@ -1221,8 +1223,10 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
       "i" = "{moving[['form']]} So {.val {moving[['moving']]}} would change
       every year with {.val {moving[['by_year']]}}, and its 1 row could not
       show it.",
-      "i" = "Give {.val {moving[['moving']]}} 1 row per year, which can share 1
-      estimate with {.var map_group}, or hold it constant.",
+      "i" = "Give {.val {moving[['moving']]}} 1 row per year, or hold it
+      constant. Rows that share 1 estimate with {.var map_group} share
+      {moving[['shared']]}, not the length, so the length still changes every
+      year.",
       "i" = check_growth_rows
     ))
   }

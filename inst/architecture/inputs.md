@@ -117,6 +117,8 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 - With axes, the `log_Fmort` rows of 1 set of levels cover only the years with catch at those levels.
 - A parameter with only 1 row, given a year such as `timing = 5`, is not checked against the model years (see "Not yet true" in [README.md](README.md)). Some, such as Catchability `log_q`, ignore the year and use the value in every year. Others, such as Selectivity `slope`, stop the fit with "subscript out of bounds". Give the row `timing = NA` to use 1 value in every year.
 
+Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
+
 ## Axes
 
 - `add_partition()` names the axes, once per model.
