@@ -362,7 +362,9 @@ initialize_partition <- function(parameters, data) {
     },
     # With no axes, the catch-row and log_Fmort size checks of
     # initialize_fims() report a column that splits a year.
-    if (length(axes) > 0) check_fishing_columns(parameters, axes),
+    if (length(axes) > 0) {
+      check_fishing_columns(parameters, axes, names(data_rows))
+    },
     check_recruitment_shares(parameters),
     check_data_axes(data_rows, categories)
   )
@@ -710,13 +712,15 @@ check_data_axes <- function(data_rows, categories) {
 #' fishing_cells() writes 1 log_Fmort row per catch cell and treats every data
 #' column FIMS does not read as an axis. A column that is not an axis can then
 #' keep an extra row, such as a total, whose F an area reads in place of its
-#' own.
+#' own. The check reads the parameter rows, not the data. A column only in the
+#' parameters stops too, as it can be left from data that had it.
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param axes The axes of the partition.
+#' @param data_columns The columns of the data.
 #' @return A character vector with 1 message per problem.
 #' @noRd
-check_fishing_columns <- function(parameters, axes) {
+check_fishing_columns <- function(parameters, axes, data_columns) {
   fishing_rows <- dplyr::filter(parameters, .data[["label"]] %in% "log_Fmort")
   columns <- Filter(function(column) {
     any(!is.na(fishing_rows[[column]]))
@@ -741,6 +745,10 @@ check_fishing_columns <- function(parameters, axes) {
       next
     }
     years <- sort(years_split_by_columns(cells, splitting))
+    # As in tied_fishing_rows(), a column only in the parameters gets its own
+    # hint, since the data already lack it.
+    in_data <- intersect(splitting, data_columns)
+    in_parameters <- setdiff(splitting, data_columns)
     problems <- c(
       problems,
       cli::format_inline(
@@ -748,12 +756,22 @@ check_fishing_columns <- function(parameters, axes) {
         {cli::qty(length(years))}year{?s} {year_ranges(years)} differ in
         {.val {splitting}}, which {?is not an axis/are not axes}."
       ),
-      "i" = cli::format_inline(
-        "{.fn setup_default_parameters} splits {.val log_Fmort} rows by each
-        data column FIMS does not read. Run it on data without
-        {.val {splitting}}, or make {?it an axis/them axes} with
-        {.fn add_partition}."
-      )
+      "i" = if (length(in_data) > 0) {
+        cli::format_inline(
+          "{.fn setup_default_parameters} splits {.val log_Fmort} rows by each
+          data column FIMS does not read. Run it on data without
+          {.val {in_data}}, or make {?it an axis/them axes} with
+          {.fn add_partition}."
+        )
+      },
+      "i" = if (length(in_parameters) > 0) {
+        cli::format_inline(
+          "{.val {in_parameters}} {?is/are} in the parameters but not the data.
+          Rerun {.fn setup_default_parameters} to write the {.val log_Fmort}
+          rows from the data, or remove {?it/them} from the parameters to keep
+          the rows as they are."
+        )
+      }
     )
   }
   problems
