@@ -1270,11 +1270,13 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
 #'
 #' A growth parameter estimated on a log, logit or log-difference scale is
 #' named with that prefix (log_mean_length_young). The tibble label alone is
-#' an error, so the scale of the prior's mean and sd is never guessed.
+#' an error, so the scale of the prior's mean and sd is never guessed. A
+#' growth type with no parameters, such as EWAA, is an error too.
 #' @noRd
 growth_prior_target <- function(parameters, target, in_module) {
   growth <- dplyr::filter(parameters, in_module, is.na(.data[["target_label"]]))
   growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+  check_growth_has_parameters(growth_type, target, "prior")
   working_scale <- growth_modules[[growth_type]][["working_scale"]](growth)
   model_label <- dplyr::if_else(
     is.na(working_scale), growth[["label"]],
