@@ -132,6 +132,7 @@ Growth rows have no age. `initialize_fims()` stops on a Growth row with an `age`
 - In the schedule core, `initialize_fims()` stops unless all of these hold:
   - Every axis has a data column.
   - Weight, maturity, age-to-length, ageing-error and length-bin rows take `NA` on every axis.
+  - Only the values the model reads by age, such as `log_M` and `logit_sel_at_age`, have parameter rows with an `age`.
   - Every fecundity row has a level on every axis, and every category has fecundity rows.
 
 ## F and the catch rows

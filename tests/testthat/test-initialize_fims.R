@@ -2301,6 +2301,21 @@ test_that("`initialize_fims()` errors for Growth rows with an age", {
       info = case
     )
   }
+  # With 2 sexes, the schedule core checks the rows each category reads
+  # before the growth checks.
+  two_sex_ewaa_at_age <- uniform_partition(default_parameters) |>
+    dplyr::mutate(age = dplyr::if_else(module_name == "Growth", 4, age))
+  #' @description Test that with 2 sexes the schedule core says a Growth row with an age is not read by age, not that it needs 1 row per age.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(two_sex_ewaa_at_age, data = FIMSFrame(data_with_axis()))
+    ),
+    regexp = paste0(
+      "Growth.weight_at_age\"(.|\n)*does\\s+not\\s+read\\s+",
+      "\"weight_at_age\"\\s+by\\s+age"
+    )
+  )
 })
 
 test_that("`initialize_fims()` rejects growth correlations that are not a correlation matrix", {

@@ -520,10 +520,11 @@ parameter_row_names <- function(rows) {
 #' in each year. Rows at other ages would be read against the wrong ages, or
 #' recycled with no error. A row with no age gives 1 value for every age,
 #' which only labels with the by_age rule "each_or_all" can have, such as
-#' log_M and proportion_female. The model reads all of 1 category's values
-#' with no age or all by age, and all with no year or all by year. 2 rows at
-#' the same age and year are left to check_unique_rows() with no axes, and to
-#' category_rows() with axes.
+#' log_M and proportion_female. A label with no by_age rule, such as a growth
+#' value, is 1 value for every age, so its rows take no age. The model reads
+#' all of 1 category's values with no age or all by age, and all with no year
+#' or all by year. 2 rows at the same age and year are left to
+#' check_unique_rows() with no axes, and to category_rows() with axes.
 #'
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
@@ -537,14 +538,34 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
   # The label's by_age rule: "each", "each_or_all" or NA.
   by_age <- label_rule(label, "by_age")
   is_by_age <- by_age %in% "each"
-  if (!is_by_age && !by_age %in% "each_or_all" &&
-    all(is.na(rows[["age"]]))) {
+  if (is.na(by_age) && all(is.na(rows[["age"]]))) {
     return(NULL)
   }
   of_category <- if (is.null(category)) {
     ""
   } else {
     cli::format_inline(" for the category {.val {category}}")
+  }
+  fleet <- if (is.na(rows[["fleet"]][1])) {
+    ""
+  } else {
+    paste0(", fleet == \"", rows[["fleet"]][1], "\"")
+  }
+  find_rows <- cli::format_inline(
+    "Find the rows with {.code dplyr::filter(parameters,
+    label == \"{label}\"{fleet})}."
+  )
+  # The model reads a label with no by_age rule as 1 value for every age, so
+  # its rows take no age.
+  if (is.na(by_age)) {
+    return(c(
+      "x" = cli::format_inline(
+        "{.val {name}} has rows with an {.var age}{of_category}, but the model
+        does not read {.val {label}} by age."
+      ),
+      "i" = cli::format_inline("Give these rows an {.var age} of {.code NA}."),
+      "i" = find_rows
+    ))
   }
   in_each_year <- if (any(!is.na(rows[["timing"]]))) {
     " in each year"
@@ -563,15 +584,6 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
       for each of them{in_each_year}."
     )
   }
-  fleet <- if (is.na(rows[["fleet"]][1])) {
-    ""
-  } else {
-    paste0(", fleet == \"", rows[["fleet"]][1], "\"")
-  }
-  find_rows <- cli::format_inline(
-    "Find the rows with {.code dplyr::filter(parameters,
-    label == \"{label}\"{fleet})}."
-  )
   # With axes, a category can read rows with no year from rows that cover
   # every category and rows by year from its own rows.
   if (anyNA(rows[["timing"]]) && !all(is.na(rows[["timing"]]))) {
