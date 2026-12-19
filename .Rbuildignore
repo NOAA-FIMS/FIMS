@@ -10,6 +10,7 @@ tests/test_plan
 .vscode
 .covrignore
 ^data-raw$
+^tools$
 ^\.devcontainer$
 CONTRIBUTING.md
 fims.log

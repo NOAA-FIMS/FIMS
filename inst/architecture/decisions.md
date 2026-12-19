@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-19 | The identity checks for refactors are scripts in `tools/identity/`, run on the models of `core_configurations()` on both cores (catch-at-age and schedule). The folder is left out of the built package. | Eric (proposed), Grant | The PR that added `tools/identity/` (O19) |
 | 2026-12-19 | `initialize_fims()` warns, and points to `sanity_fims()`, when a process has 1 estimated value, or an estimated mean for each, as in `log_q ~ sex + (1 \| sex)`, and estimates its sd or rho with no prior on them. The values then give little or no information about the sd or rho. The fit still runs, as in glmmTMB (#2058). | Eric (proposed), Grant | The PR that added the process sd warning (O21) |
 | 2026-12-19 | TMB moves from Imports to Suggests (>= 1.9.18). RTMB installs it, no FIMS function calls it, and the tests call `TMB::config()`. | Eric (proposed), Grant | The PR that moved TMB to Suggests |
 | 2026-12-19 | `max()`, `min()`, `abs()`, `floor()` and `order()` may be used on AD values, as the lint test allows. Where an estimated value can reach the point where the derivative of `max()` or `abs()` jumps, model code uses the smooth `ad_max()` or `ad_fabs()`. | Eric (proposed), Grant | The PR that matched the stable-forms rule to the lint test |
@@ -100,7 +101,7 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 | O16 | Whether age, length and time become axes like sex and area in v1.0 or later ([Discussion 2045](https://github.com/NOAA-FIMS/FIMS/discussions/2045)) | Related: E19. |
 | O17 | How spawning biomass and output are defined with a sex axis, and whether fecundity becomes a module type with forms ([#2004](https://github.com/NOAA-FIMS/FIMS/issues/2004), [#1854](https://github.com/NOAA-FIMS/FIMS/issues/1854)) | |
 | O18 | The `log_sd` column of the data ([issue 1810](https://github.com/NOAA-FIMS/FIMS/issues/1810) asks to remove it) | |
-| O19 | Committing the identity-check scripts to the repository | Eric: commit them so reviewers can run them. |
+| O19 | Committing the identity-check scripts to the repository | Decided 2026-12-19 (see Decided). |
 | O20 | The minimum R version | DESCRIPTION allows R (>= 4.2.0), and the automated checks use R 4.6. Before R 4.6, `which.max()` and `which.min()` give a wrong value on AD values instead of an error. Eric: test the minimum or raise it. |
 | O21 | A message for possible non-identifiability | Decided 2026-12-19 (see Decided). |
 | O22 | When design rule 12 ends | Decided 2026-12-17 (see Decided). |
