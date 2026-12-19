@@ -647,13 +647,15 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
   # the first 5, would give a different sum.
   log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
   sd_by_year <- c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
+  constant_year <- 2
   process_parameters <- small_parameters |>
     dplyr::mutate(
       value = dplyr::if_else(
         label == "log_Fmort", log_Fmort_values[timing], value
       ),
       estimation_type = dplyr::if_else(
-        label == "log_Fmort" & timing == 2, "constant", estimation_type
+        label == "log_Fmort" & timing == constant_year, "constant",
+        estimation_type
       )
     ) |>
     add_process(
@@ -663,7 +665,9 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
       estimation_type = "fixed_effects",
       sd = list(value = 0.3, estimation_type = "constant")
     ) |>
-    # A constant mean, as constant values cannot inform an estimated one.
+    # The mean is constant, like the sd. With no estimated mean or sd,
+    # check_estimated_process() does not warn that the constant year is left
+    # out.
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "expected_mean", "constant", estimation_type
     ))
@@ -687,13 +691,12 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
     process, initialized[["parameters"]],
     model = NULL, model_data = NULL
   )
-  estimated <- -2
   #' @description Test that a process with 1 log_sd per year and a constant year scores each estimated value with the sd of its own year.
   expect_equal(
     object = sum(FIMS:::evaluate_density(process, inputs)),
     expected = sum(stats::dnorm(
-      log_Fmort_values[estimated], mean(log_Fmort_values[estimated]),
-      sd_by_year[estimated],
+      log_Fmort_values[-constant_year], mean(log_Fmort_values[-constant_year]),
+      sd_by_year[-constant_year],
       log = TRUE
     ))
   )
