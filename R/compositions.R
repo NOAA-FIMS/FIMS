@@ -61,12 +61,15 @@ apply_age_to_length_conversion <- function(at_age, age_to_length, year = seq_len
 }
 
 # Multiply each row by the matrix for its year (or by 1 matrix for all rows).
+# Each row is its own product, even with 1 matrix. fit_fims() records each
+# matrix product as 1 atomic operation, and RTMB takes every output of an
+# atomic operation to depend on every input. 1 product over all years would
+# then link the random effects of every pair of years in the Hessian of the
+# random effects and make it dense.
 by_row <- function(rows, matrices, year) {
-  if (is.matrix(matrices)) {
-    return(rows %*% matrices)
-  }
   do.call(rbind, lapply(seq_along(year), function(i) {
-    rows[i, , drop = FALSE] %*% matrices[[year[i]]]
+    year_matrix <- if (is.matrix(matrices)) matrices else matrices[[year[i]]]
+    rows[i, , drop = FALSE] %*% year_matrix
   }))
 }
 
