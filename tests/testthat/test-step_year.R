@@ -197,7 +197,7 @@ test_that("step_year() returns correct error messages", {
     ),
     regexp = "catch_at_age.*schedule"
   )
-  #' @description Test that the schedule core refuses recruitment parameters by category.
+  #' @description Test that the schedule core refuses recruitment parameters by category, as all categories share 1 stock-recruit curve.
   expect_error(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -210,7 +210,10 @@ test_that("step_year() returns correct error messages", {
         FIMSFrame(data_with_axis())
       )
     ),
-    regexp = "Recruitment rows have axis levels"
+    regexp = paste0(
+      "Recruitment rows have axis levels(.|\n)*Separate\\s+curves,\\s+such\\s+",
+      "as\\s+1\\s+per\\s+stock,\\s+are\\s+not\\s+supported"
+    )
   )
   #' @description Test that a [category, age] matrix refuses a category with fewer values than ages, which rbind() would recycle with no error, and names the values and their rows.
   expect_error(

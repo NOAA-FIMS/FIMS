@@ -935,8 +935,9 @@ schedule_model_inputs <- function(build, parameter_table, data) {
   if (any(!is.na(as.matrix(recruitment_rows)))) {
     cli::cli_abort(c(
       "x" = "Recruitment rows have axis levels.",
-      "i" = "Recruitment is for the whole population. Split it among
-      categories with {.fn add_recruitment_split}."
+      "i" = "All categories share 1 stock-recruit curve. Separate curves, such
+      as 1 per stock, are not supported. Split its recruits among categories
+      with {.fn add_recruitment_split}."
     ))
   }
   fleet_names <- names(build[["reach"]])
