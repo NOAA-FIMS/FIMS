@@ -351,8 +351,8 @@ test_that("a NULL value stops the model", {
   # inflection point of fleet1's selectivity is NULL, so the module returns
   # no values.
   local_mocked_bindings(
-    group_parameters = function(parameters, skip = character(0)) {
-      grouped <- original_group_parameters(parameters, skip)
+    group_parameters = function(parameters, paths) {
+      grouped <- original_group_parameters(parameters, paths)
       grouped[["Selectivity"]][["fleet1"]]["inflection_point"] <- list(NULL)
       grouped
     }

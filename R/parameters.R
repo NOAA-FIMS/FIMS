@@ -5,7 +5,8 @@
 # builds the map (which values are fixed or shared) and the list of random
 # effects. A transition's rows are named by their transition_name in place
 # of a fleet, "Transition.Movement.logit_probability". Inside the model,
-# group_parameters() undoes the naming, so module code reads
+# group_parameters() groups the values by the module, owner and label of
+# each name, set at the build, so module code reads
 # module_parameters$Selectivity$fleet1$slope.
 # assemble_split_parameters() rejoins parameters that initialize_parameters()
 # split into random and fixed parts, and derive_parameters() computes the
@@ -566,19 +567,49 @@ growth_value_in_year <- function(rows, growth_rows, label) {
   label_rows[["value"]][match(rows[["timing"]], label_rows[["timing"]])]
 }
 
+#' The path of each module parameter in the grouped parameters
+#'
+#' A path is the module, the owner (fleet or transition) when the row has
+#' one, and the label, such as c("Selectivity", "fleet1", "slope"). The paths
+#' are set once, at the build, from the same columns as the flat names. So
+#' the model groups its parameters with no name parsing in the objective.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param skip Flat names the modules do not read.
+#' @return A named list by flat name, with the path of each module
+#'   parameter.
+#' @noRd
+module_parameter_paths <- function(parameter_table, skip) {
+  rows <- parameter_table[
+    !duplicated(parameter_table[["name"]]) &
+      !parameter_table[["name"]] %in% skip,
+  ]
+  owner <- parameter_owner(rows)
+  paths <- lapply(seq_len(nrow(rows)), function(row) {
+    if (is.na(owner[row])) {
+      c(rows[["module_name"]][row], rows[["flat_label"]][row])
+    } else {
+      c(rows[["module_name"]][row], owner[row], rows[["flat_label"]][row])
+    }
+  })
+  stats::setNames(paths, rows[["name"]])
+}
+
 #' Regroup flat parameter names into a nested list
 #'
-#' Turns "Selectivity.fleet1.slope" into module_parameters$Selectivity$
-#' fleet1$slope. The result is a strict list, so a misspelled module, fleet
-#' or label stops with an error.
+#' Puts "Selectivity.fleet1.slope" at module_parameters$Selectivity$
+#' fleet1$slope, by the path set at the build (module_parameter_paths()).
+#' The result is a strict list, so a misspelled module, fleet or label stops
+#' with an error.
 #'
 #' @param parameters The flat parameter list.
-#' @param skip Flat names to leave out.
+#' @param paths The path of each module parameter, by flat name. Names not
+#'   in `paths` are left out.
 #' @noRd
-group_parameters <- function(parameters, skip = character(0)) {
+group_parameters <- function(parameters, paths) {
   grouped <- list()
-  for (name in setdiff(names(parameters), skip)) {
-    path <- strsplit(name, ".", fixed = TRUE)[[1]]
+  for (name in names(paths)) {
+    path <- paths[[name]]
     module <- path[1]
     if (is.null(grouped[[module]])) {
       grouped[[module]] <- list()

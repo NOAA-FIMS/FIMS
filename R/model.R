@@ -34,10 +34,9 @@ model_predictions <- function(parameters, model_data) {
   ) |>
     derive_parameters(model_data)
   # Prior, process and likelihood parameters are read by their densities,
-  # by flat name, so they are not passed to the modules.
+  # by flat name, so they have no path and are not passed to the modules.
   module_parameters <- group_parameters(
-    parameters,
-    skip = model_data[["not_module_parameter_names"]]
+    parameters, model_data[["module_parameter_paths"]]
   )
   predictions <- model_functions[[model_data[["model_type"]]]](
     module_parameters, model_data

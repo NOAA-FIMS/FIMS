@@ -126,7 +126,8 @@ test_that("add_transition() works with correct inputs", {
 
   transition <- three_area_input[["model_data"]][["schedule"]][["transitions"]][["Movement"]]
   values <- FIMS:::group_parameters(
-    three_area_obj[["env"]][["parList"]](par = three_area_obj[["env"]][["par"]])
+    three_area_obj[["env"]][["parList"]](par = three_area_obj[["env"]][["par"]]),
+    three_area_input[["model_data"]][["module_parameter_paths"]]
   )[["Transition"]][["Movement"]]
   proportions <- FIMS:::transition_proportions(transition, values, ages)
   matrix_p <- diag(3)

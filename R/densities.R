@@ -1472,7 +1472,7 @@ check_shared_expected_rows <- function(densities, components = NULL) {
 #' parameter
 #'
 #' A density's mean and own parameters are read by flat name and are not
-#' passed to the modules (not_module_parameter_names in initialize_fims()),
+#' passed to the modules (module_parameter_paths() in initialize_fims()),
 #' so the module would no longer get one of its parameters. A density's own
 #' rows have a target_label, are Data rows, or are a process's
 #' expected_mean, log_sd or logit_rho, such as the recruitment log_sd from

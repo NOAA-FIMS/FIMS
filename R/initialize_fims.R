@@ -150,10 +150,15 @@ initialize_fims <- function(parameters, data) {
   # Rows with a target_label belong to a prior or process, not a module. This
   # includes a process removed from its target, whose rows
   # hold_unused_process_parameters() holds constant.
-  model_data[["not_module_parameter_names"]] <- unique(c(
+  not_module_parameter_names <- unique(c(
     model_data[["density_parameter_names"]],
     parameter_table[["name"]][!is.na(parameter_table[["target_label"]])]
   ))
+  # Set here, once, so the objective groups the parameters by these paths
+  # and never splits a name.
+  model_data[["module_parameter_paths"]] <- module_parameter_paths(
+    parameter_table, not_module_parameter_names
+  )
   held <- hold_unused_process_parameters(
     model_parameters[["map"]], parameter_table,
     model_data[["used_parameter_names"]]
