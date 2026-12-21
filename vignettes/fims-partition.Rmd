@@ -89,7 +89,7 @@ data_two_sex <- data_big |>
 
 ### The parameters
 
-`add_partition()` adds a `sex` column to the parameter tibble, `NA` on every row, and 1 `Partition` row per category. It crosses the axes it is given. It also takes `exclude`, or a table with 1 row per category, for axes that are not fully crossed. `add_recruitment_split()` gives each category its share of the recruits.
+`add_partition()` adds a `sex` column to the parameter tibble, `NA` on every row, and 1 `Partition` row per category. It crosses the axes it is given. It also takes `exclude`, or a table with 1 row per category, for axes that are not fully crossed. `add_recruitment_split()` gives each category its share of the recruits. All categories share 1 stock-recruit curve, which reads the spawning output summed over all categories. Stocks with their own stock-recruit curves are not supported.
 
 ```{r two-sex-partition}
 two_sex <- setup_default_parameters(data_two_sex) |>

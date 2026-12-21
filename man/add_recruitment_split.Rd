@@ -23,4 +23,9 @@ categories. Writes 1 constant \code{recruitment_proportion} Population row per
 category. For shares that are not a product, such as a sex ratio that
 differs by area, or with excluded categories, write the rows by category.
 }
+\details{
+All categories share 1 stock-recruit curve, which reads the spawning
+output summed over all categories. Stocks with their own stock-recruit
+curves are not supported.
+}
 \keyword{setup_default_parameters}

@@ -101,6 +101,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 - `log_Fmort` starts at -3, estimated. It is fixed at -200, which makes F effectively 0, where the catch is 0 and in every year of a fleet with no catch.
 - Rows with `module_name = "Data"`, such as `index_log_sd`, replace a value in the `uncertainty` formula, so it can be estimated. A row for a multinomial offset stops, because the offsets are not estimated.
 - `spawning_fraction` (Population) and `recruitment_lag` (Recruitment) are schedule inputs. They are constant, with `NA` on every axis, and `initialize_fims()` stops otherwise. With no row, the schedule core uses 0 and 1.
+- `Recruitment` rows have `NA` on every axis, as all categories share 1 stock-recruit curve. `initialize_fims()` stops otherwise.
 
 ## Which row a category reads
 

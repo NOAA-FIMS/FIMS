@@ -35,6 +35,10 @@ them, such as from
 \code{add_process(log_M ~ sex, module_name = "NaturalMortality")}. A column
 the parameter tibble already has keeps its levels, such as the \code{log_Fmort}
 rows by area that \code{\link[=setup_default_parameters]{setup_default_parameters()}} writes for catch by area.
+
+All categories share 1 stock-recruit curve, which reads the spawning
+output summed over all categories. Stocks with their own stock-recruit
+curves are not supported.
 }
 \examples{
 \dontrun{
