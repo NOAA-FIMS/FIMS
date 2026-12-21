@@ -1160,12 +1160,12 @@ read_prior <- function(prior, target, environment) {
   }
   family_formula <- families[[family]][["formula"]]
   # A prior's rows hold the parameters a fit estimates, so a density with a
-  # parameter that comes from the data cannot be a prior.
+  # parameter that is never estimated cannot be a prior.
   unused <- unfitted_parameters(family_formula)
   if (length(unused) > 0) {
     cli::cli_abort(c(
       "x" = "{.code {family}} cannot be a prior, because its {.arg {unused}}
-      {?comes/come} from the data.",
+      {?is/are} not estimated.",
       "i" = "Use another distribution, such as
       {.code {target} ~ normal(mean = , sd = )}."
     ))

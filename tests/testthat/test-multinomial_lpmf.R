@@ -209,3 +209,48 @@ test_that("`multinomial_draw()` returns correct outputs for edge cases", {
 
 ## Error handling ----
 # No built-in errors to test.
+
+# multinomial_values ----
+## Setup ----
+# multinomial_values() reads the offsets of 1 data set from its parsed
+# uncertainty formulas.
+parse_offsets <- function(formulas) {
+  FIMS:::multinomial_values(parse_data_distribution(formulas))
+}
+
+## IO correctness ----
+test_that("`multinomial_values()` works with correct inputs", {
+  #' @description Test that `multinomial_values()` gives 1e-5 for each offset a formula leaves out.
+  expect_equal(
+    object = parse_offsets("~dmultinom(prob = x, size = 10)"),
+    expected = list(offset_expected = 1e-5, offset_observed = 1e-5)
+  )
+})
+
+## Edge handling ----
+test_that("`multinomial_values()` returns correct outputs for edge cases", {
+  # A row with no formula holds a placeholder of 1 for each offset.
+  #' @description Test that `multinomial_values()` leaves out rows with no formula, so their placeholders are not a 2nd value.
+  expect_equal(
+    object = parse_offsets(c(
+      NA,
+      "~dmultinom(prob = x, size = 10, offset_expected = 1e-3,
+        offset_observed = 1e-3)"
+    )),
+    expected = list(offset_expected = 1e-3, offset_observed = 1e-3)
+  )
+
+  # all.equal(0, 1e-8) is TRUE, because its default tolerance is 1.5e-8.
+  #' @description Test that `multinomial_values()` warns for offsets near 0 that differ, as the comparison is relative to the larger offset.
+  expect_warning(
+    parse_offsets(
+      "~dmultinom(prob = x, size = 10, offset_expected = 0,
+        offset_observed = 1e-8)"
+    ),
+    regexp = "offset_observed"
+  )
+})
+
+## Error handling ----
+# The stop for 2 values of an offset in 1 data set is tested through
+# initialize_fims() in test-initialize_fims.R, which names the data set.

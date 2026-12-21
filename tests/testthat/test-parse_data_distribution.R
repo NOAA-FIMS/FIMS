@@ -204,7 +204,7 @@ test_that("`parse_data_distribution()` returns correct error messages", {
     fixed = TRUE
   )
 
-  # NA is an offset the formula leaves out, which is 1e-5, but NaN is given.
+  # NA is an offset the formula leaves out. NaN is written in the formula.
   #' @description Test that a multinomial expected offset of NaN returns an informative error.
   expect_error(
     parse_data_distribution(

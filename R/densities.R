@@ -907,7 +907,9 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
   lapply(unname(likelihoods), function(likelihood) {
     hyperparameters <- likelihood[["parameters"]]
     # A parameter a fit never changes, such as a multinomial offset, keeps
-    # the value its formula gives, which get_estimates() reports.
+    # the value its formula gives, which get_estimates() reports. The
+    # offsets have the same name in the formula and in the lpdf, so the
+    # names below can be compared with the formula's.
     unfitted <- unfitted_parameters(
       data_families()[[likelihood[["family"]]]][["formula"]]
     )

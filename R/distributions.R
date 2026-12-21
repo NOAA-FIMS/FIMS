@@ -46,7 +46,9 @@
 #'     "sdlog".
 #'   - `values`: a function that turns the parsed uncertainty column
 #'     (parse_data_distribution()) into those parameters by the names `lpdf`
-#'     uses, such as `log_sd`.
+#'     uses, such as `log_sd`. It may stop or warn, and
+#'     initialize_likelihoods() names the data set in its messages.
+#'     unfitted_parameters() also calls it, with 1 for each parameter.
 #'   - `write`: the reverse of `values`. It takes the parameters by the names
 #'     `lpdf` uses and returns them by the formula's names, for the
 #'     `fitted_uncertainty` column of get_estimates(). A parameter that is
@@ -144,7 +146,7 @@ fims_density <- function(lpdf, draw, distribution, formula = NULL,
 #'
 #' write() returns the parameters a fit can estimate, such as the normal
 #' `sd`. The others, such as the multinomial `size` and offsets, come from
-#' the data and keep the values the formula gives. This depends only on the
+#' the `uncertainty` formulas and keep the values they give. This depends only on the
 #' density, so values() and write() are given 1 for each parameter.
 #'
 #' @param formula The `formula` of a density (fims_density()).
@@ -709,7 +711,8 @@ lognormal_check <- function(observed, parameters) {
 #' The problems of multinomial data: an offset below 0 or not finite
 #'
 #' An offset the formula leaves out is NA here, and 1e-5 in the model
-#' (multinomial_offsets()). NaN is given, so it is a problem.
+#' (multinomial_values()). An offset of NaN is written in the formula, so it
+#' is checked like any other given value.
 #' @noRd
 multinomial_check <- function(observed, parameters) {
   problems <- rep(NA_character_, length(observed))
@@ -738,17 +741,18 @@ multinomial_skips <- function(observed) {
 
 #' The multinomial offsets of a data set's formulas
 #'
-#' A formula without an offset gives 1e-5, as in C++ FIMS, so by default an
+#' A formula without an offset gives 1e-5 (decisions.md), so by default an
 #' expected proportion of 0 does not make the likelihood NaN. An offset of 0
 #' turns it off. Rows with no formula hold a placeholder of 1
-#' (parse_data_distribution()), so they are left out.
+#' (parse_data_distribution()), so they are left out. unfitted_parameters()
+#' gives 1 for each parameter and no `family`, so then every value is read.
 #' initialize_likelihoods() names the data set in the errors and warnings.
 #'
 #' @param uncertainty The parsed uncertainty column of 1 data set
 #'   (parse_data_distribution()).
 #' @return A list of `offset_expected` and `offset_observed`, 1 number each.
 #' @noRd
-multinomial_offsets <- function(uncertainty) {
+multinomial_values <- function(uncertainty) {
   has_formula <- if (is.null(uncertainty[["family"]])) {
     TRUE
   } else {
@@ -760,14 +764,16 @@ multinomial_offsets <- function(uncertainty) {
     offset <- as.numeric(unlist(uncertainty[[name]], use.names = FALSE))
     offset <- unique(dplyr::coalesce(offset[has_formula], default_offset))
     # multinomial_lpmf() adds 1 offset to every row, so 2 values in 1 data
-    # set cannot both be used.
+    # set cannot both be used. call = NULL here and in the warning below
+    # leaves out the caller, values(), a name that means nothing to a user.
     if (length(offset) > 1) {
       cli::cli_abort(c(
         "x" = "The {.code dmultinom} formulas give {.val {length(offset)}}
         values of {.var {name}}: {.val {offset}}.",
         "i" = "A fleet's age compositions, length compositions and
-        conditional age-at-length data each take 1 {.var {name}}. A formula
-        without it gives {.val {default_offset}}.",
+        conditional age-at-length data each take 1 {.var {name}}, the same in
+        every year, years of -999 included. A formula without it gives
+        {.val {default_offset}}.",
         "i" = "Check the formulas with {.code dplyr::distinct(get_data(data),
         fleet, type, uncertainty)}."
       ), call = NULL)
@@ -777,7 +783,9 @@ multinomial_offsets <- function(uncertainty) {
   # An expected offset alone (offset_observed = 0) is common in assessment
   # models, so only an observed offset above 0 that differs from the
   # expected one warns. scale = the larger offset makes the comparison
-  # relative, so offsets near 0 that differ still warn.
+  # relative, so offsets near 0 that differ still warn. The first line has
+  # no name: initialize_likelihoods() makes this warning the cause of its
+  # own, and rlang then adds the "!".
   if (offsets[["offset_observed"]] > 0 &&
     !isTRUE(all.equal(
       offsets[["offset_expected"]], offsets[["offset_observed"]],
@@ -790,7 +798,8 @@ multinomial_offsets <- function(uncertainty) {
       "i" = "An observed offset that differs from the expected offset moves
       the best fit away from the observed proportions.",
       "i" = "Use the same value for both, or {.code offset_observed = 0} for
-      an expected offset alone."
+      an expected offset alone. A formula without {.var offset_observed}
+      gives {.val {default_offset}}."
     ), call = NULL)
   }
   offsets
@@ -850,7 +859,7 @@ density_functions <- list(
     formula = list(
       expected = "prob",
       parameters = c("size", "offset_expected", "offset_observed"),
-      values = multinomial_offsets,
+      values = multinomial_values,
       write = function(parameters) list()
     ),
     check = multinomial_check,

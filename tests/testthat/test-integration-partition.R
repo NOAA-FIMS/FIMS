@@ -115,7 +115,7 @@ test_that("an even split gives the catch-at-age model in each configuration", {
       "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
       "correlated_selectivity", "selectivity_AgeSpecific", "catchability_Power",
       "natural_mortality_WeightBased", "caal_key_from_data", "von_bertalanffy",
-      "growth_by_year", "multinomial_offsets"
+      "growth_by_year", "multinomial_given_offsets"
     )]
   }
   objective <- function(parameters, data, core) {

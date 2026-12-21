@@ -13,7 +13,8 @@
 # helper-integration-tests-properties.R.
 data("data_big")
 # The test sets the observation errors, so the expected densities come from
-# inputs it knows. 200 is the data_big composition sample size.
+# inputs it knows. 200 is the data_big composition sample size, and both
+# multinomial offsets are 0, so the compositions are scored as given.
 catch_sdlog <- 0.05
 index_sdlog <- 0.2
 composition_size <- 200
@@ -27,11 +28,12 @@ likelihood_data <- data_big |>
         "~ dlnorm(meanlog = log_index_expected, sdlog = ", index_sdlog, ")"
       ),
       type == "age_comp" ~ paste0(
-        "~ dmultinom(prob = agecomp_proportion, size = ", composition_size, ")"
+        "~ dmultinom(prob = agecomp_proportion, size = ", composition_size,
+        ", offset_expected = 0, offset_observed = 0)"
       ),
       type == "length_comp" ~ paste0(
         "~ dmultinom(prob = lengthcomp_proportion, size = ",
-        composition_size, ")"
+        composition_size, ", offset_expected = 0, offset_observed = 0)"
       ),
       .default = uncertainty
     )
@@ -98,17 +100,6 @@ test_that("a -999 observation drops only its own log density", {
   catch_expected <- pull_output(report, "catch_expected", fleet1)
   age_comp_expected <- pull_output(report, "agecomp_proportion", fleet1)
   length_comp_expected <- pull_output(report, "lengthcomp_proportion", survey1)
-  # The composition formulas give no offsets, so 1e-5 is added to each
-  # observed and expected proportion, and the year is rescaled to sum to 1.
-  offset <- 1e-5
-  with_offset <- function(proportions) {
-    (proportions + offset) / (1 + length(proportions) * offset)
-  }
-  # Observed counts with the offset, keeping the year's total.
-  observed_counts <- function(data_type) {
-    counts <- composition_size * dropped_values(data_type)
-    with_offset(counts / sum(counts)) * sum(counts)
-  }
   log_densities <- c(
     survey1_index = stats::dlnorm(
       dropped_values("index"),
@@ -123,16 +114,12 @@ test_that("a -999 observation drops only its own log density", {
       log = TRUE
     ),
     fleet1_agecomp = FIMS_dmultinom(
-      observed_counts("age_comp"),
-      p = with_offset(
-        age_comp_expected[year_rows(dropped_age_comp_year, n_ages)]
-      )
+      composition_size * dropped_values("age_comp"),
+      p = age_comp_expected[year_rows(dropped_age_comp_year, n_ages)]
     ),
     survey1_lengthcomp = FIMS_dmultinom(
-      observed_counts("length_comp"),
-      p = with_offset(
-        length_comp_expected[year_rows(dropped_length_comp_year, n_lengths)]
-      )
+      composition_size * dropped_values("length_comp"),
+      p = length_comp_expected[year_rows(dropped_length_comp_year, n_lengths)]
     )
   )
   # nll_components holds negative log-likelihoods, so dropping an observation

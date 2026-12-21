@@ -322,13 +322,13 @@ initialize_likelihoods <- function(data, fleet, fleet_data) {
       values(uncertainty),
       error = function(error) {
         cli::cli_abort(
-          "The {.val {fleet}} {data_type} formulas cannot be used.",
+          c("x" = "The {.val {fleet}} {data_type} formulas cannot be used."),
           parent = error
         )
       },
       warning = function(warning) {
         cli::cli_warn(
-          "Check the {.val {fleet}} {data_type} formulas.",
+          c("!" = "Check the {.val {fleet}} {data_type} formulas."),
           parent = warning
         )
         invokeRestart("muffleWarning")

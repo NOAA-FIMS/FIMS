@@ -48,7 +48,7 @@ core_configurations <- function() {
     ))
   # Every composition with both multinomial offsets 1e-3, not the 1e-5 a
   # formula without them gives.
-  data_multinomial_offsets <- data_big |>
+  data_multinomial_given_offsets <- data_big |>
     dplyr::mutate(uncertainty = dplyr::if_else(
       grepl("dmultinom", uncertainty),
       sub(
@@ -286,8 +286,8 @@ core_configurations <- function() {
     normal_sd_by_cell = list(
       parameters = default_parameters, data = data_normal_sd_by_cell
     ),
-    multinomial_offsets = list(
-      parameters = default_parameters, data = data_multinomial_offsets
+    multinomial_given_offsets = list(
+      parameters = default_parameters, data = data_multinomial_given_offsets
     ),
     von_bertalanffy = list(
       parameters = von_bertalanffy_parameters, data = data_von_bertalanffy

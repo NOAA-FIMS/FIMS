@@ -49,11 +49,10 @@
 #'     fleet in year 10, read ages without error. This checks that a matrix
 #'     for 1 fleet or 1 year takes precedence over the matrix for every fleet
 #'     and year.
-#'   * `multinomial_offsets`: the defaults with the multinomial offsets C++
-#'     FIMS uses when a formula gives none, 1e-5 for each, which the RTMB
-#'     multinomial also uses. These are the composition likelihoods C++ FIMS
-#'     users get by default, which cannot be recorded once the C++ code is
-#'     gone.
+#'   * `multinomial_offsets`: the defaults with no offsets in the formulas,
+#'     so C++ FIMS and the RTMB multinomial both use 1e-5 for each. These are
+#'     the composition likelihoods C++ FIMS users get by default, which
+#'     cannot be recorded once the C++ code is gone.
 #'   * `fixed_effects_fit`: the operating-model values with recruitment
 #'     deviations as fixed effects (fit_age_length_comp_fixed_effects in
 #'     tests/testthat/helper-integration-tests-setup-run.R), fit with
