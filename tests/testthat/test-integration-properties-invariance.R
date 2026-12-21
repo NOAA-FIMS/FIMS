@@ -61,6 +61,54 @@ test_that("the order of data rows and fleets does not change the model", {
   )
 })
 
+test_that("the order of the categories does not change the model when their biology differs", {
+  withr::local_options(fims.core = "schedule")
+  # Males have 20% higher M and a later selectivity inflection point, and
+  # females get 60% of the recruits and all the spawning output. A step that
+  # read the first category's values for every category would give the same
+  # results when the categories are alike, but not here.
+  uneven <- function(levels) {
+    uniform_partition(default_parameters, levels = levels) |>
+      split_population_rows("log_M", "sex", \(value, level) {
+        if (level == "male") value + log(1.2) else value
+      }, module_name = "NaturalMortality") |>
+      split_population_rows("inflection_point", "sex", \(value, level) {
+        if (level == "male") value * 1.5 else value
+      }, module_name = "Selectivity") |>
+      dplyr::mutate(value = dplyr::case_when(
+        label == "recruitment_proportion" & sex == "female" ~ 0.6,
+        label == "recruitment_proportion" & sex == "male" ~ 0.4,
+        .default = value
+      ))
+  }
+  data <- FIMSFrame(data_with_axis())
+  females_first <- run_deterministic(uneven(c("female", "male")), data)
+  males_first <- run_deterministic(uneven(c("male", "female")), data)
+  # The population outputs are the total, then 1 element per category in the
+  # order of the partition.
+  by_sex <- function(report, levels) {
+    outputs <- c("numbers_at_age", "spawning_biomass", "mortality_Z")
+    purrr::map(stats::setNames(outputs, outputs), \(output) {
+      stats::setNames(report[[output]][-1], levels)[c("female", "male")]
+    })
+  }
+  #' @description Test that listing males before females gives the same joint negative log-likelihood when M, selectivity and recruitment differ by sex.
+  expect_equal(
+    object = males_first[["jnll"]],
+    expected = females_first[["jnll"]]
+  )
+  #' @description Test that listing males before females gives each sex the same numbers at age, spawning biomass and Z, found by name.
+  expect_equal(
+    object = by_sex(males_first, c("male", "female")),
+    expected = by_sex(females_first, c("female", "male"))
+  )
+  #' @description Test that the 2 sexes differ in numbers at age, so the comparison above can fail.
+  expect_false(isTRUE(all.equal(
+    females_first[["numbers_at_age"]][[2]],
+    females_first[["numbers_at_age"]][[3]]
+  )))
+})
+
 test_that("inputs repeated in every year match the inputs given once", {
   # 1 row per year, with the year in timing, makes an input time-varying. All
   # 5 inputs are repeated in 1 run to keep the file fast. The -recruitment and
