@@ -21,6 +21,10 @@ flat_parameters <- list(
   "Recruitment.log_rzero" = 10,
   "Recruitment.log_sd" = log(0.4)
 )
+data_dotted_fleet <- dplyr::mutate(
+  data_big,
+  fleet = dplyr::if_else(fleet == "fleet1", "fleet.1", fleet)
+)
 
 #' The input of the default model with a prior on the selectivity slope of
 #' fleet1, named as in the data
@@ -36,6 +40,20 @@ input_with_slope_prior <- function(data, fleet) {
       fleet = fleet
     ) |>
     initialize_fims(data = frame)
+}
+
+#' The objective and gradient at a point moved from the start
+#'
+#' @param input The output of initialize_fims().
+objective_at_moved_point <- function(input) {
+  obj <- get_obj(fit_fims(input, optimize = FALSE, get_sd = FALSE))
+  move <- withr::with_seed(
+    1, stats::runif(length(obj[["par"]]), -0.1, 0.1)
+  )
+  list(
+    objective = obj[["fn"]](obj[["par"]] + move),
+    gradient = obj[["gr"]](obj[["par"]] + move)
+  )
 }
 
 ## IO correctness ----
@@ -54,13 +72,13 @@ test_that("group_parameters() works with correct inputs", {
 })
 
 test_that("initialize_fims() sets the path of each module parameter", {
-  paths_in_model <- input_with_slope_prior(data_big, "fleet1")[[
+  paths_in_model <- input_with_slope_prior(data_dotted_fleet, "fleet.1")[[
     "model_data"
   ]][["module_parameter_paths"]]
-  #' @description Test that initialize_fims() sets the path of a fleet's parameter from its module, fleet and label.
+  #' @description Test that initialize_fims() sets the path of a fleet's parameter from its module, fleet and label, with the "." in the fleet name kept.
   expect_equal(
-    object = paths_in_model[["Selectivity.fleet1.slope"]],
-    expected = c("Selectivity", "fleet1", "slope")
+    object = paths_in_model[["Selectivity.fleet.1.slope"]],
+    expected = c("Selectivity", "fleet.1", "slope")
   )
   #' @description Test that initialize_fims() sets the path of a parameter with no fleet from its module and label.
   expect_equal(
@@ -69,9 +87,25 @@ test_that("initialize_fims() sets the path of each module parameter", {
   )
   #' @description Test that initialize_fims() gives no path to the parameters densities read by flat name: a prior's mean and sd and the recruitment log_sd.
   expect_false(any(c(
-    "Selectivity.fleet1.slope_prior_expected_mean",
-    "Selectivity.fleet1.slope_prior_log_sd", "Recruitment.log_sd"
+    "Selectivity.fleet.1.slope_prior_expected_mean",
+    "Selectivity.fleet.1.slope_prior_log_sd", "Recruitment.log_sd"
   ) %in% names(paths_in_model)))
+})
+
+test_that("a fleet name with a \".\" gives the same objective", {
+  # The prior reads the slope by flat name, and the module by its path.
+  for (core in c("catch_at_age", "schedule")) {
+    withr::with_options(list(fims.core = core), {
+      plain <- objective_at_moved_point(
+        input_with_slope_prior(data_big, "fleet1")
+      )
+      dotted <- objective_at_moved_point(
+        input_with_slope_prior(data_dotted_fleet, "fleet.1")
+      )
+    })
+    #' @description Test that a fleet named "fleet.1" gives the objective and gradient of the same model with the fleet named "fleet1", in both model cores.
+    expect_identical(object = dotted, expected = plain)
+  }
 })
 
 ## Edge handling ----

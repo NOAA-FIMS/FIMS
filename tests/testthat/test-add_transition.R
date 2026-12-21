@@ -424,6 +424,26 @@ test_that("add_transition() returns correct outputs for edge cases", {
   )
 })
 
+test_that("a transition name with a \".\" gives the same objective", {
+  dotted <- dplyr::mutate(protogynous, transition_name = dplyr::if_else(
+    transition_name %in% "SexChange", "Sex.Change", transition_name
+  ))
+  dotted_obj <- initialize_fims(dotted, FIMSFrame(data_with_axis())) |>
+    fit_fims(optimize = FALSE) |>
+    get_obj()
+  #' @description Test that a transition named "Sex.Change" gives the objective and gradient of the same model with the transition named "SexChange".
+  expect_identical(
+    object = list(
+      dotted_obj[["fn"]](dotted_obj[["par"]]),
+      dotted_obj[["gr"]](dotted_obj[["par"]])
+    ),
+    expected = list(
+      protogynous_obj[["fn"]](protogynous_obj[["par"]]),
+      protogynous_obj[["gr"]](protogynous_obj[["par"]])
+    )
+  )
+})
+
 ## Error handling ----
 test_that("add_transition() returns correct error messages", {
   two_sex <- uniform_partition(default_parameters)

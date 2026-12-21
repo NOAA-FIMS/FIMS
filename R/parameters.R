@@ -41,22 +41,6 @@
 #'   row).
 #' @noRd
 initialize_parameters <- function(parameters, axes = character(0)) {
-  # Parameter names are split on "." to group them by module and fleet, or
-  # by module and transition.
-  owner <- parameter_owner(parameters)
-  dotted_owners <- unique(stats::na.omit(
-    owner[grepl(".", owner, fixed = TRUE)]
-  ))
-  if (length(dotted_owners) > 0) {
-    cli::cli_abort(c(
-      "x" = "Fleet and transition names cannot contain {.val .}:
-      {.val {dotted_owners}}.",
-      "i" = "Parameter names are split on {.val .} to find the module and
-      fleet or transition.",
-      "i" = "Rename them in the data and the parameter tibble. List them
-      with {.code unique(parameters[[\"fleet\"]])}."
-    ))
-  }
   parameter_table <- parameters |>
     # The EWAA weight_at_age row and the Empirical maturity_at_age row are
     # placeholders: the values come from the data, whatever their estimation
@@ -572,7 +556,8 @@ growth_value_in_year <- function(rows, growth_rows, label) {
 #' A path is the module, the owner (fleet or transition) when the row has
 #' one, and the label, such as c("Selectivity", "fleet1", "slope"). The paths
 #' are set once, at the build, from the same columns as the flat names. So
-#' the model groups its parameters with no name parsing in the objective.
+#' the model groups its parameters with no name parsing in the objective,
+#' and a fleet or transition name may contain a ".".
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param skip Flat names the modules do not read.
