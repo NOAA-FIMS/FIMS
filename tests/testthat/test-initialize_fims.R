@@ -306,6 +306,33 @@ test_that("`initialize_fims()` passes composition data with the expected dimensi
   expect_equal(c(t(fleet1[["length_comp"]])), expected_comp("length_comp"))
 })
 
+test_that("`initialize_fims()` reads the multinomial offsets of each data set", {
+  offsets_data <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(
+      type == "age_comp" & fleet == "survey1",
+      paste(
+        "~ dmultinom(prob = agecomp_proportion, size = 200,",
+        "offset_expected = 1e-3, offset_observed = 1e-3)"
+      ),
+      uncertainty
+    )) |>
+    FIMSFrame()
+  likelihoods <- initialize_fims(
+    parameters = default_parameters,
+    data = offsets_data
+  )[["model_data"]][["likelihoods"]]
+  #' @description Test that `initialize_fims()` passes the offsets that a data set's formulas give.
+  expect_equal(
+    unlist(likelihoods[["survey1_age_comp"]][["parameters"]]),
+    c(offset_expected = 1e-3, offset_observed = 1e-3)
+  )
+  #' @description Test that `initialize_fims()` gives offsets of 1e-5, as C++ FIMS does, to a data set whose formulas give none.
+  expect_equal(
+    unlist(likelihoods[["fleet1_age_comp"]][["parameters"]]),
+    c(offset_expected = 1e-5, offset_observed = 1e-5)
+  )
+})
+
 test_that("`initialize_fims()` fits catch and index to the expected quantity matching their units", {
   weight_report <- get_fleet_report(data_big)
   number_report <- get_fleet_report(dplyr::mutate(
@@ -1578,6 +1605,84 @@ test_that("`initialize_fims()` returns correct error messages", {
   expect_error(
     initialize_fims(parameters = default_parameters, data = proportions_no_size),
     "dmultinom\\(prob\\s+=\\s+agecomp_proportion"
+  )
+
+  # 1 year of survey1's age compositions gives an expected offset, and the
+  # other years give none, which is 1e-5.
+  mixed_offsets <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(
+      type == "age_comp" & fleet == "survey1" &
+        timing == min(timing, na.rm = TRUE),
+      paste(
+        "~ dmultinom(prob = agecomp_proportion, size = 200,",
+        "offset_expected = 1e-3)"
+      ),
+      uncertainty
+    )) |>
+    FIMSFrame()
+  #' @description Test that `initialize_fims()` errors when the formulas of 1 data set give 2 values of an offset.
+  expect_error(
+    initialize_fims(parameters = default_parameters, data = mixed_offsets),
+    "give\\s+2\\s+values\\s+of\\s+`offset_expected`"
+  )
+  #' @description Test that the error for 2 values of an offset names the fleet and data type.
+  expect_error(
+    initialize_fims(parameters = default_parameters, data = mixed_offsets),
+    "\"survey1\"\\s+age_comp\\s+formulas"
+  )
+
+  # initialize_fims() warns for an observed offset that differs from the
+  # expected offset, but not for an expected offset alone
+  # (offset_observed = 0), which is common in assessment models.
+  survey_offsets <- function(offsets) {
+    data_big |>
+      dplyr::mutate(uncertainty = dplyr::if_else(
+        type == "age_comp" & fleet == "survey1",
+        paste0(
+          "~ dmultinom(prob = agecomp_proportion, size = 200, ", offsets, ")"
+        ),
+        uncertainty
+      )) |>
+      FIMSFrame()
+  }
+  #' @description Test that `initialize_fims()` warns, naming the fleet and data type, when an observed offset above 0 differs from the expected offset.
+  expect_warning(
+    initialize_fims(
+      parameters = default_parameters,
+      data = survey_offsets("offset_expected = 1e-3, offset_observed = 1e-2")
+    ),
+    "\"survey1\"\\s+age_comp\\s+formulas"
+  )
+  #' @description Test that `initialize_fims()` warns for a formula that gives only `offset_expected`, because the observed offset it leaves out is 1e-5.
+  expect_warning(
+    initialize_fims(
+      parameters = default_parameters,
+      data = survey_offsets("offset_expected = 1e-3")
+    ),
+    "\"survey1\"\\s+age_comp\\s+formulas"
+  )
+  #' @description Test that `initialize_fims()` does not warn for an expected offset with an observed offset of 0.
+  expect_no_warning(
+    initialize_fims(
+      parameters = default_parameters,
+      data = survey_offsets("offset_expected = 1e-3, offset_observed = 0")
+    )
+  )
+
+  # A multinomial offset comes from the formulas, and get_estimates()
+  # reports it as given, so a Data row cannot replace it to be estimated.
+  offset_row <- dplyr::bind_rows(
+    default_parameters,
+    tibble::tibble(
+      module_name = "Data", fleet = "survey1",
+      label = "age_comp_offset_expected", value = 1e-3,
+      estimation_type = "fixed_effects"
+    )
+  )
+  #' @description Test that `initialize_fims()` errors for a Data row that gives a multinomial offset, which is not estimated.
+  expect_error(
+    initialize_fims(parameters = offset_row, data = data),
+    "`offset_expected`\\s+is\\s+not\\s+estimated"
   )
 
   #' @description Test that `initialize_fims()` errors for an estimated row with no starting value.

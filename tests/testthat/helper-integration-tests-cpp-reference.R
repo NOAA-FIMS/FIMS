@@ -49,22 +49,6 @@ with_module_types <- function(cpp_reference) {
   })
 }
 
-#' The data C++ FIMS was given, without multinomial offsets of 0
-#'
-#' The C++ reference gives every multinomial formula
-#' `offset_expected = 0, offset_observed = 0`. Offsets of 0 give the same model
-#' as the RTMB multinomial, whose formulas take no offset argument.
-#'
-#' @param data The `data` of a configuration in the C++ reference fixture.
-#' @return A FIMSFrame.
-cpp_reference_data <- function(data) {
-  data[["uncertainty"]] <- gsub(
-    ", offset_expected = 0, offset_observed = 0", "", data[["uncertainty"]],
-    fixed = TRUE
-  )
-  FIMSFrame(data)
-}
-
 #' Build the RTMB objective for a parameter tibble
 #'
 #' Uses fit_fims(optimize = FALSE), so the objective is the one fit_fims()
@@ -171,7 +155,7 @@ max_relative_difference <- function(object, expected, floor = 0) {
 #'   quantity (`reports`, named). A report C++ gives as empty and RTMB does not
 #'   give has a difference of 0.
 compare_with_cpp <- function(cpp) {
-  rtmb <- rtmb_objective(cpp[["parameters"]], cpp_reference_data(cpp[["data"]]))
+  rtmb <- rtmb_objective(cpp[["parameters"]], FIMSFrame(cpp[["data"]]))
   obj <- rtmb[["obj"]]
   rtmb_keys <- rtmb_parameter_keys(
     names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
@@ -231,7 +215,7 @@ compare_with_cpp <- function(cpp) {
 #'   relative difference in the `objective` and its `gradient`.
 compare_laplace_with_cpp <- function(cpp) {
   rtmb <- rtmb_objective(
-    cpp[["parameters"]], cpp_reference_data(cpp[["data"]]),
+    cpp[["parameters"]], FIMSFrame(cpp[["data"]]),
     laplace = TRUE
   )
   obj <- rtmb[["obj"]]

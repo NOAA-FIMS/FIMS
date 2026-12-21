@@ -315,6 +315,25 @@ initialize_likelihoods <- function(data, fleet, fleet_data) {
         {.code dplyr::distinct(get_data(data), fleet, type, uncertainty)}."
       ))
     }
+    # values() reads the formulas of 1 data set without its name, so its
+    # errors and warnings are given the fleet and data type here.
+    values <- families[[likelihood_family]][["formula"]][["values"]]
+    parameters <- withCallingHandlers(
+      values(uncertainty),
+      error = function(error) {
+        cli::cli_abort(
+          "The {.val {fleet}} {data_type} formulas cannot be used.",
+          parent = error
+        )
+      },
+      warning = function(warning) {
+        cli::cli_warn(
+          "Check the {.val {fleet}} {data_type} formulas.",
+          parent = warning
+        )
+        invokeRestart("muffleWarning")
+      }
+    )
     list(
       # Its density reads the observations by this name, and simulate_fims()
       # matches simulated values to rows by it.
@@ -327,10 +346,7 @@ initialize_likelihoods <- function(data, fleet, fleet_data) {
       # The family's own parameters, by the names its log density uses. A
       # Data row in the parameter tibble can replace them
       # (data_density_specs()).
-      parameters = shape_like_observed(
-        families[[likelihood_family]][["formula"]][["values"]](uncertainty),
-        observed
-      ),
+      parameters = shape_like_observed(parameters, observed),
       # simulate_fims() puts simulated values back on these rows, and
       # get_estimates() labels the "observations" dimension with them.
       rows = observations[["rows"]],

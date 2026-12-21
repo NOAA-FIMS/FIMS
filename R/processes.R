@@ -1159,6 +1159,17 @@ read_prior <- function(prior, target, environment) {
     ))
   }
   family_formula <- families[[family]][["formula"]]
+  # A prior's rows hold the parameters a fit estimates, so a density with a
+  # parameter that comes from the data cannot be a prior.
+  unused <- unfitted_parameters(family_formula)
+  if (length(unused) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.code {family}} cannot be a prior, because its {.arg {unused}}
+      {?comes/come} from the data.",
+      "i" = "Use another distribution, such as
+      {.code {target} ~ normal(mean = , sd = )}."
+    ))
+  }
   argument_names <- c(
     family_formula[["expected"]], family_formula[["parameters"]]
   )
@@ -1206,19 +1217,6 @@ read_prior <- function(prior, target, environment) {
     }
   }
   rows <- family_formula[["values"]](lapply(parameters, list))
-  # A parameter the log density does not take, such as the multinomial
-  # size, which comes from the data, cannot be a prior's row.
-  unused <- setdiff(
-    names(parameters), names(family_formula[["write"]](rows))
-  )
-  if (length(unused) > 0) {
-    cli::cli_abort(c(
-      "x" = "{.code {family}} cannot be a prior, because its {.arg {unused}}
-      comes from the data.",
-      "i" = "Use another distribution, such as
-      {.code {target} ~ normal(mean = , sd = )}."
-    ))
-  }
   list(
     family = family,
     distribution = paste0(

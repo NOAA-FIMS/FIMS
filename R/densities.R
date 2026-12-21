@@ -890,7 +890,9 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' (`expected`, the `link`). Its own parameters (e.g., log_sd) come from the
 #' uncertainty column, unless the parameter tibble has a row with
 #' module_name "Data", the fleet, and label "<data type>_<parameter>" (e.g.,
-#' "index_log_sd"), which replaces it so it can be estimated.
+#' "index_log_sd"), which replaces it so it can be estimated. A row for a
+#' parameter the log density takes but a fit never changes, such as a
+#' multinomial offset, stops.
 #'
 #' A data set with 1 value per year (layout "year" in observation_types())
 #' is compared with the model years of a population quantity by year
@@ -904,15 +906,28 @@ check_prior_values <- function(rows, target_rows, target, family) {
 data_density_specs <- function(likelihoods, parameter_names, n_years) {
   lapply(unname(likelihoods), function(likelihood) {
     hyperparameters <- likelihood[["parameters"]]
+    # A parameter a fit never changes, such as a multinomial offset, keeps
+    # the value its formula gives, which get_estimates() reports.
+    unfitted <- unfitted_parameters(
+      data_families()[[likelihood[["family"]]]][["formula"]]
+    )
     for (name in names(hyperparameters)) {
-      flat_name <- paste(
-        "Data", likelihood[["fleet"]],
-        paste(likelihood[["data_type"]], name, sep = "_"),
-        sep = "."
-      )
-      if (flat_name %in% parameter_names) {
-        hyperparameters[[name]] <- flat_name
+      label <- paste(likelihood[["data_type"]], name, sep = "_")
+      flat_name <- paste("Data", likelihood[["fleet"]], label, sep = ".")
+      if (!flat_name %in% parameter_names) {
+        next
       }
+      if (name %in% unfitted) {
+        cli::cli_abort(c(
+          "x" = "A {.val Data} row for {.val {likelihood[['fleet']]}} has
+          label {.val {label}}, but {.var {name}} is not estimated.",
+          "i" = "{.var {name}} comes from the {.var uncertainty} formulas.
+          Remove the row and give {.var {name}} in the formulas.",
+          "i" = "Find the row with {.code dplyr::filter(parameters,
+          module_name == \"Data\", label == \"{label}\")}."
+        ))
+      }
+      hyperparameters[[name]] <- flat_name
     }
     layout <- observation_types()[[likelihood[["data_type"]]]][["layout"]]
     list(

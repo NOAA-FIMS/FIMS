@@ -49,8 +49,9 @@
 #'     uses, such as `log_sd`.
 #'   - `write`: the reverse of `values`. It takes the parameters by the names
 #'     `lpdf` uses and returns them by the formula's names, for the
-#'     `fitted_uncertainty` column of get_estimates(). A parameter `values`
-#'     does not give `lpdf`, such as the multinomial `size`, is not written.
+#'     `fitted_uncertainty` column of get_estimates(). A parameter that is
+#'     never fitted, such as the multinomial `size` and offsets, need not be
+#'     written, and the formula keeps it as given.
 #' @param steps TRUE for a process structure whose values are serially
 #'   correlated. process_densities() then passes the steps between the values
 #'   it scores (process_steps()), which its lpdf and draw take as `steps`.
@@ -137,6 +138,25 @@ fims_density <- function(lpdf, draw, distribution, formula = NULL,
     lpdf = lpdf, draw = draw, distribution = distribution, formula = formula,
     steps = steps, check = check, osa = osa, skips = skips
   )
+}
+
+#' The parameters of a density's formula that a fit never changes
+#'
+#' write() returns the parameters a fit can estimate, such as the normal
+#' `sd`. The others, such as the multinomial `size` and offsets, come from
+#' the data and keep the values the formula gives. This depends only on the
+#' density, so values() and write() are given 1 for each parameter.
+#'
+#' @param formula The `formula` of a density (fims_density()).
+#' @return The names of the parameters write() does not return.
+#' @noRd
+unfitted_parameters <- function(formula) {
+  ones <- lapply(
+    stats::setNames(nm = formula[["parameters"]]),
+    function(parameter) list(1)
+  )
+  written <- formula[["write"]](formula[["values"]](ones))
+  setdiff(formula[["parameters"]], names(written))
 }
 
 #' Stop unless there is 1 expected value per observation, and each family
@@ -259,16 +279,35 @@ lognormal_lpdf <- function(observed, log_expected, log_sd,
 #'
 #' log p(x) = lgamma(sum(x) + 1) - sum(lgamma(x + 1)) + sum(x log(prob))
 #'
-#' Counts are not rounded (stats::dmultinom() rounds them) and `prob` is used
-#' as given, so each row should already sum to 1. A row with any missing value
-#' is skipped. Each row's value is shared equally among its bins, so the
-#' per-bin values in get_estimates() sum to the row's value.
+#' Before a row is scored, `offset_expected` is added to each expected
+#' proportion and `offset_observed` to each observed proportion. Both are
+#' rescaled, so `prob` still sums to 1 and the counts to their sample size n.
+#' With K bins, expected offset c_e and observed offset c_o:
+#'
+#' prob_k = (prob_k + c_e) / (1 + K c_e)
+#' x_k = (x_k + c_o n) / (1 + K c_o)
+#'
+#' Offsets of 0 leave both as given. An expected proportion of 0 then makes
+#' the row NaN or -Inf, so an `offset_expected` above 0 is needed where a
+#' selectivity of 0 can give one. With the same value for both offsets, the
+#' likelihood is highest when the expected proportions equal the observed
+#' ones.
+#'
+#' Counts are not rounded (stats::dmultinom() rounds them), and each row of
+#' `prob` should already sum to 1. A row with any missing value is skipped.
+#' Each row's value is shared equally among its bins, so the per-bin values
+#' in get_estimates() sum to the row's value.
 #'
 #' @param observed Matrix of observed counts, 1 row per year (or length bin).
 #' @param prob Matrix of expected proportions, same shape as `observed`.
+#' @param offset_expected The offset added to each expected proportion, 0 or
+#'   more.
+#' @param offset_observed The offset added to each observed proportion, 0 or
+#'   more.
 #' @return Matrix the same shape as `observed`.
 #' @noRd
-multinomial_lpmf <- function(observed, prob) {
+multinomial_lpmf <- function(observed, prob, offset_expected,
+                             offset_observed) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   check_density_lengths(length(observed), prob = prob)
@@ -284,15 +323,20 @@ multinomial_lpmf <- function(observed, prob) {
       row per year (or length bin) and 1 column per bin."
     ))
   }
-  log_probability <- matrix(0, nrow(observed), ncol(observed))
+  n_bins <- ncol(observed)
+  log_probability <- matrix(0, nrow(observed), n_bins)
   for (row_index in seq_len(nrow(observed))) {
     counts <- observed[row_index, ]
     if (anyNA(counts)) {
       next
     }
+    counts <- (counts + offset_observed * sum(counts)) /
+      (1 + n_bins * offset_observed)
+    expected_proportions <- (prob[row_index, ] + offset_expected) /
+      (1 + n_bins * offset_expected)
     row_value <- lgamma(sum(counts) + 1) - sum(lgamma(counts + 1)) +
-      sum(counts * log(prob[row_index, ]))
-    log_probability[row_index, ] <- row_value / ncol(observed)
+      sum(counts * log(expected_proportions))
+    log_probability[row_index, ] <- row_value / n_bins
   }
   log_probability
 }
@@ -332,15 +376,24 @@ normal_draw <- function(observed, expected, log_sd) {
 #' Multinomial draws, 1 row at a time
 #'
 #' The sample size is the observed row total, rounded. Observed counts are
-#' proportions times a sample size, so they need not be whole numbers.
+#' proportions times a sample size, so they need not be whole numbers. The
+#' draws use the expected proportions with `offset_expected`, as
+#' multinomial_lpmf() scores them. `offset_observed` changes how an
+#' observation is scored, not how it arises, so the draws do not use it.
 #' @noRd
-multinomial_draw <- function(observed, prob) {
+multinomial_draw <- function(observed, prob, offset_expected,
+                             offset_observed) {
+  n_bins <- ncol(observed)
   draws <- observed
   for (row_index in seq_len(nrow(observed))) {
     if (anyNA(observed[row_index, ])) {
       next
     }
-    draws[row_index, ] <- stats::rmultinom(1, round(sum(observed[row_index, ])), prob[row_index, ])
+    expected_proportions <- (prob[row_index, ] + offset_expected) /
+      (1 + n_bins * offset_expected)
+    draws[row_index, ] <- stats::rmultinom(
+      1, round(sum(observed[row_index, ])), expected_proportions
+    )
   }
   draws
 }
@@ -653,12 +706,94 @@ lognormal_check <- function(observed, parameters) {
   )
 }
 
+#' The problems of multinomial data: an offset below 0 or not finite
+#'
+#' An offset the formula leaves out is NA here, and 1e-5 in the model
+#' (multinomial_offsets()). NaN is given, so it is a problem.
+#' @noRd
+multinomial_check <- function(observed, parameters) {
+  problems <- rep(NA_character_, length(observed))
+  for (name in c("offset_expected", "offset_observed")) {
+    offset <- rep_len(as.numeric(unlist(parameters[[name]])), length(observed))
+    is_given <- !is.na(offset) | is.nan(offset)
+    is_invalid <- is_given & !(is.finite(offset) & offset >= 0)
+    problems <- dplyr::coalesce(
+      problems,
+      dplyr::if_else(
+        is_invalid, sprintf("an `%s` below 0 or not finite", name),
+        NA_character_
+      )
+    )
+  }
+  problems
+}
+
 #' The multinomial skips a row (a year, or a year and length bin) with any
 #' missing bin (multinomial_lpmf()), so no bin of that row is data.
 #' @noRd
 multinomial_skips <- function(observed) {
   is_skipped_row <- rowSums(is.na(observed)) > 0
   matrix(is_skipped_row, nrow(observed), ncol(observed))
+}
+
+#' The multinomial offsets of a data set's formulas
+#'
+#' A formula without an offset gives 1e-5, as in C++ FIMS, so by default an
+#' expected proportion of 0 does not make the likelihood NaN. An offset of 0
+#' turns it off. Rows with no formula hold a placeholder of 1
+#' (parse_data_distribution()), so they are left out.
+#' initialize_likelihoods() names the data set in the errors and warnings.
+#'
+#' @param uncertainty The parsed uncertainty column of 1 data set
+#'   (parse_data_distribution()).
+#' @return A list of `offset_expected` and `offset_observed`, 1 number each.
+#' @noRd
+multinomial_offsets <- function(uncertainty) {
+  has_formula <- if (is.null(uncertainty[["family"]])) {
+    TRUE
+  } else {
+    !is.na(uncertainty[["family"]])
+  }
+  default_offset <- 1e-5
+  offsets <- list()
+  for (name in c("offset_expected", "offset_observed")) {
+    offset <- as.numeric(unlist(uncertainty[[name]], use.names = FALSE))
+    offset <- unique(dplyr::coalesce(offset[has_formula], default_offset))
+    # multinomial_lpmf() adds 1 offset to every row, so 2 values in 1 data
+    # set cannot both be used.
+    if (length(offset) > 1) {
+      cli::cli_abort(c(
+        "x" = "The {.code dmultinom} formulas give {.val {length(offset)}}
+        values of {.var {name}}: {.val {offset}}.",
+        "i" = "A fleet's age compositions, length compositions and
+        conditional age-at-length data each take 1 {.var {name}}. A formula
+        without it gives {.val {default_offset}}.",
+        "i" = "Check the formulas with {.code dplyr::distinct(get_data(data),
+        fleet, type, uncertainty)}."
+      ), call = NULL)
+    }
+    offsets[[name]] <- offset
+  }
+  # An expected offset alone (offset_observed = 0) is common in assessment
+  # models, so only an observed offset above 0 that differs from the
+  # expected one warns. scale = the larger offset makes the comparison
+  # relative, so offsets near 0 that differ still warn.
+  if (offsets[["offset_observed"]] > 0 &&
+    !isTRUE(all.equal(
+      offsets[["offset_expected"]], offsets[["offset_observed"]],
+      scale = max(unlist(offsets))
+    ))) {
+    cli::cli_warn(c(
+      "The {.code dmultinom} formulas give {.var offset_expected} =
+      {.val {offsets[['offset_expected']]}} and {.var offset_observed} =
+      {.val {offsets[['offset_observed']]}}.",
+      "i" = "An observed offset that differs from the expected offset moves
+      the best fit away from the observed proportions.",
+      "i" = "Use the same value for both, or {.code offset_observed = 0} for
+      an expected offset alone."
+    ), call = NULL)
+  }
+  offsets
 }
 
 # Densities --------------------------------------------------------------------
@@ -704,17 +839,21 @@ density_functions <- list(
   # Compositions given as proportions become counts with the uncertainty
   # column's `size` (composition_counts() and
   # read_conditional_age_at_length()), so a density for compositions names
-  # its number of trials `size`, and its draw returns counts.
+  # its number of trials `size`, and its draw returns counts. The offsets are
+  # not fitted, so like `size` they are not written: fitted_uncertainty()
+  # keeps them as given, and a Data row cannot replace them
+  # (data_density_specs()).
   dmultinom = fims_density(
     lpdf = multinomial_lpmf,
     draw = multinomial_draw,
     distribution = "multinomial",
     formula = list(
       expected = "prob",
-      parameters = "size",
-      values = function(uncertainty) list(),
+      parameters = c("size", "offset_expected", "offset_observed"),
+      values = multinomial_offsets,
       write = function(parameters) list()
     ),
+    check = multinomial_check,
     skips = multinomial_skips
   ),
   # The innovations of an AR1 process and the steps of a random walk are

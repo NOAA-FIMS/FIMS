@@ -85,6 +85,14 @@ test_that("check_nll_convergence() works with correct inputs", {
     report[["agecomp_proportion"]][[1]],
     nrow = 30, byrow = TRUE
   )
+  # The data_big formulas give no offsets, so 1e-5 is added to each observed
+  # and expected proportion, and each year is rescaled to sum to 1 again.
+  offset <- 1e-5
+  n_ages <- ncol(observed_counts)
+  observed_counts <- (observed_counts + offset * rowSums(observed_counts)) /
+    (1 + n_ages * offset)
+  expected_proportion <- (expected_proportion + offset) /
+    (1 + n_ages * offset)
   age_comp_nll <- -sum(vapply(
     1:30,
     function(year) {

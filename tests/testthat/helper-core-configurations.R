@@ -9,7 +9,7 @@
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 42 configurations. Each is a list with
+#' @return A named list of 43 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
 #'   configuration with von Bertalanffy growth have no weight at age.
 core_configurations <- function() {
@@ -43,6 +43,17 @@ core_configurations <- function() {
       paste0(
         "~ dnorm(mean = agecomp_expected, sd = ",
         1 + age / 10 + (timing %% 3) / 7, ")"
+      ),
+      uncertainty
+    ))
+  # Every composition with both multinomial offsets 1e-3, not the 1e-5 a
+  # formula without them gives.
+  data_multinomial_offsets <- data_big |>
+    dplyr::mutate(uncertainty = dplyr::if_else(
+      grepl("dmultinom", uncertainty),
+      sub(
+        "\\s*\\)\\s*$", ", offset_expected = 1e-3, offset_observed = 1e-3)",
+        uncertainty
       ),
       uncertainty
     ))
@@ -274,6 +285,9 @@ core_configurations <- function() {
     ),
     normal_sd_by_cell = list(
       parameters = default_parameters, data = data_normal_sd_by_cell
+    ),
+    multinomial_offsets = list(
+      parameters = default_parameters, data = data_multinomial_offsets
     ),
     von_bertalanffy = list(
       parameters = von_bertalanffy_parameters, data = data_von_bertalanffy

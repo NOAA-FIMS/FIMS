@@ -217,7 +217,8 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     dplyr::mutate(year_5_catch, sex = "female", observed = 0.4 * observed),
     dplyr::mutate(year_5_catch, sex = "male", observed = 0.6 * observed)
   ))
-  # The known values below are for Free initial numbers.
+  # The known values below are for Free initial numbers and the default
+  # multinomial offsets of 1e-5.
   total_and_sexes <- uniform_partition(
     setup_default_parameters(total_and_sexes_data, initial_numbers = "Free")
   )
@@ -235,7 +236,7 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
       get_report(total_and_sexes_fit)[["jnll"]],
       total_and_sexes_obj[["fn"]](total_and_sexes_obj[["par"]])
     ),
-    expected = c(194069.39295806587, 126368.37846183754)
+    expected = c(194074.13355944335, 126372.86746714002)
   )
   year_5_expected <- get_estimates(total_and_sexes_fit) |>
     dplyr::filter(

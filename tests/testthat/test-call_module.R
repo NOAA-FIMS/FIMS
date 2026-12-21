@@ -346,7 +346,8 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
 test_that("every density has a tape that matches plain R", {
   # A density with a formula gets observed counts and predicted proportions
   # that sum to 1 in each year. Proportions are also valid expected values
-  # for dnorm and log expected values for dlnorm. A process structure (AR1,
+  # for dnorm and log expected values for dlnorm. dmultinom gets offsets
+  # above 0, so the tape also covers them. A process structure (AR1,
   # random walk) gets 5 years of process values and their mean, with sd =
   # 0.5 and rho = 0.5. dmvnorm gets 3 years of 2 targets, joined target by
   # target, with sds 0.5 and 0.3 and correlation 0.6.
@@ -358,7 +359,9 @@ test_that("every density has a tape that matches plain R", {
         c(0.2, 0.3, 0.5, 0.1, 0.6, 0.3),
         nrow = 2, byrow = TRUE
       ),
-      hyperparameters = list(log_sd = log(0.2))
+      hyperparameters = list(
+        log_sd = log(0.2), offset_expected = 0.01, offset_observed = 0.02
+      )
     ),
     process = list(
       observed = c(-0.3, 0.1, 0.4, -0.2, 0.25),

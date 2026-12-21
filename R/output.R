@@ -721,8 +721,8 @@ estimate_row_label <- function(link) {
 #' writes from its fitted values (`write` in its formula) at 6 significant
 #' digits. Fixed values are rounded too, so joining the column back to the
 #' data as `uncertainty` and refitting gives a fit close to this one, not the
-#' same. A parameter `write` does not return, such as the multinomial `size`,
-#' is kept as given.
+#' same. A parameter `write` does not return, such as the multinomial `size`
+#' and offsets, is kept as given.
 #'
 #' @param component The data set's likelihood (initialize_likelihoods()).
 #' @param hyperparameters The density's parameters at the fitted values, by

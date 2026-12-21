@@ -26,7 +26,9 @@ test_that("`parse_data_distribution()` works with correct inputs", {
       prob = list(NA),
       sd = list(NA),
       sdlog = list(0.00999975001354021),
-      size = list(NA)
+      size = list(NA),
+      offset_expected = list(NA),
+      offset_observed = list(NA)
     )
   )
 
@@ -41,7 +43,9 @@ test_that("`parse_data_distribution()` works with correct inputs", {
       prob = list(NA),
       sd = list(0.1),
       sdlog = list(NA),
-      size = list(NA)
+      size = list(NA),
+      offset_expected = list(NA),
+      offset_observed = list(NA)
     )
   )
 
@@ -73,6 +77,20 @@ test_that("`parse_data_distribution()` returns the values of each row when strin
   expect_equal(parsed[["sdlog"]], list(NA, 0.2, 1, NA, NA, 0.2, 1))
   #' @description Test that every component has 1 element per input string when strings repeat.
   expect_equal(unname(lengths(parsed)), rep(7L, length(parsed)))
+})
+
+test_that("`parse_data_distribution()` reads the multinomial offsets", {
+  parsed <- parse_data_distribution(c(
+    paste(
+      "~ dmultinom(prob = agecomp_expected, size = 200,",
+      "offset_expected = 1e-5, offset_observed = 0)"
+    ),
+    "~ dmultinom(prob = agecomp_expected, size = 200)"
+  ))
+  #' @description Test that a multinomial formula returns the offsets it gives, and NA for offsets it leaves out.
+  expect_equal(parsed[["offset_expected"]], list(1e-5, NA))
+  #' @description Test that an observed offset of 0 is read as 0, not as a missing offset.
+  expect_equal(parsed[["offset_observed"]], list(0, NA))
 })
 
 ## Edge handling ----
@@ -165,6 +183,34 @@ test_that("`parse_data_distribution()` returns correct error messages", {
   expect_error(
     parse_data_distribution("~dlnorm(meanlog = x, sdlog = 0)"),
     "`sdlog` of 0 or less",
+    fixed = TRUE
+  )
+
+  #' @description Test that a multinomial expected offset below 0 returns an informative error.
+  expect_error(
+    parse_data_distribution(
+      "~dmultinom(prob = x, size = 10, offset_expected = -1e-5)"
+    ),
+    "`offset_expected` below 0 or not finite",
+    fixed = TRUE
+  )
+
+  #' @description Test that an infinite multinomial observed offset returns an informative error.
+  expect_error(
+    parse_data_distribution(
+      "~dmultinom(prob = x, size = 10, offset_observed = Inf)"
+    ),
+    "`offset_observed` below 0 or not finite",
+    fixed = TRUE
+  )
+
+  # NA is an offset the formula leaves out, which is 1e-5, but NaN is given.
+  #' @description Test that a multinomial expected offset of NaN returns an informative error.
+  expect_error(
+    parse_data_distribution(
+      "~dmultinom(prob = x, size = 10, offset_expected = NaN)"
+    ),
+    "`offset_expected` below 0 or not finite",
     fixed = TRUE
   )
 })

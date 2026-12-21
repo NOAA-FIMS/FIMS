@@ -15,7 +15,9 @@ expected_proportion <- rbind(c(0.2, 0.3, 0.5), c(0.2, 0.3, 0.5))
 
 ## IO correctness ----
 test_that("`multinomial_lpmf()` works with correct inputs", {
-  log_probability <- FIMS:::multinomial_lpmf(observed, expected_proportion)
+  log_probability <- FIMS:::multinomial_lpmf(
+    observed, expected_proportion, 0, 0
+  )
   #' @description Test that the sum of a row of `multinomial_lpmf()` equals `stats::dmultinom()` on the log scale.
   expect_equal(
     object = sum(log_probability[1, ]),
@@ -36,9 +38,37 @@ test_that("`multinomial_lpmf()` works with correct inputs", {
   )
 })
 
+test_that("`multinomial_lpmf()` adds the offsets and rescales each row", {
+  # An expected offset c adds to each of the K = 3 expected proportions, and
+  # the row is divided by 1 + K c, so it still sums to 1.
+  #' @description Test that an expected offset of 0.1 gives the `stats::dmultinom()` log probability at the proportions (p + 0.1) / 1.3.
+  expect_equal(
+    object = sum(FIMS:::multinomial_lpmf(
+      rbind(c(2, 3, 5)), rbind(c(0.2, 0.3, 0.5)), 0.1, 0
+    )),
+    expected = stats::dmultinom(
+      c(2, 3, 5),
+      prob = (c(0.2, 0.3, 0.5) + 0.1) / 1.3, log = TRUE
+    )
+  )
+  # An observed offset c adds c times the sample size n to each count, and
+  # the row is divided by 1 + K c, so it still sums to n. Counts 2 and 6
+  # (n = 8, K = 2) with c = 0.5 become (2 + 4) / 2 = 3 and (6 + 4) / 2 = 5,
+  # whole numbers that stats::dmultinom() takes as given.
+  #' @description Test that an observed offset of 0.5 on counts 2 and 6 gives the `stats::dmultinom()` log probability of counts 3 and 5.
+  expect_equal(
+    object = sum(FIMS:::multinomial_lpmf(
+      rbind(c(2, 6)), rbind(c(0.3, 0.7)), 0, 0.5
+    )),
+    expected = stats::dmultinom(c(3, 5), prob = c(0.3, 0.7), log = TRUE)
+  )
+})
+
 ## Edge handling ----
 test_that("`multinomial_lpmf()` returns correct outputs for edge cases", {
-  log_probability <- FIMS:::multinomial_lpmf(observed, expected_proportion)
+  log_probability <- FIMS:::multinomial_lpmf(
+    observed, expected_proportion, 0, 0
+  )
   #' @description Test that `multinomial_lpmf()` skips a row with a missing value, so the row sums to 0.
   expect_equal(
     object = sum(log_probability[2, ]),
@@ -53,11 +83,44 @@ test_that("`multinomial_lpmf()` returns correct outputs for edge cases", {
   expect_equal(
     object = sum(FIMS:::multinomial_lpmf(
       rbind(non_integer_counts),
-      rbind(c(0.2, 0.3, 0.5))
+      rbind(c(0.2, 0.3, 0.5)), 0, 0
     )),
     expected = log(factorial(10)) -
       (lgamma(3.5) + lgamma(4.5) + log(factorial(4))) +
       sum(non_integer_counts * log(c(0.2, 0.3, 0.5)))
+  )
+
+  # An age with a selectivity of 0 has an expected proportion of 0, and
+  # 0 * log(0) is NaN even where nothing was observed.
+  zero_bin_observed <- rbind(c(0, 4, 6))
+  zero_bin_expected <- rbind(c(0, 0.4, 0.6))
+  #' @description Test that an expected proportion of 0 makes the row NaN without an expected offset.
+  expect_true(is.nan(sum(FIMS:::multinomial_lpmf(
+    zero_bin_observed, zero_bin_expected, 0, 0
+  ))))
+  #' @description Test that an expected offset of 1e-5 makes the row finite when an expected proportion is 0.
+  expect_true(is.finite(sum(FIMS:::multinomial_lpmf(
+    zero_bin_observed, zero_bin_expected, 1e-5, 0
+  ))))
+
+  # With the same value for both offsets, the likelihood is highest at the
+  # observed proportions (0.2, 0.3, 0.5).
+  best_fit <- sum(FIMS:::multinomial_lpmf(
+    rbind(c(2, 3, 5)), rbind(c(0.2, 0.3, 0.5)), 0.1, 0.1
+  ))
+  #' @description Test that with both offsets 0.1 the observed proportions give a higher log probability than proportions with 0.01 moved from the 2nd bin to the 1st.
+  expect_gt(
+    object = best_fit,
+    expected = sum(FIMS:::multinomial_lpmf(
+      rbind(c(2, 3, 5)), rbind(c(0.21, 0.29, 0.5)), 0.1, 0.1
+    ))
+  )
+  #' @description Test that with both offsets 0.1 the observed proportions give a higher log probability than proportions with 0.01 moved from the 1st bin to the 2nd.
+  expect_gt(
+    object = best_fit,
+    expected = sum(FIMS:::multinomial_lpmf(
+      rbind(c(2, 3, 5)), rbind(c(0.19, 0.31, 0.5)), 0.1, 0.1
+    ))
   )
 })
 
@@ -67,18 +130,82 @@ test_that("`multinomial_lpmf()` returns correct error messages", {
   expect_error(
     object = FIMS:::multinomial_lpmf(
       observed,
-      cbind(expected_proportion, expected_proportion) / 2
+      cbind(expected_proportion, expected_proportion) / 2, 0, 0
     ),
     regexp = "prob.*has length 12 for 6 observations"
   )
   #' @description Test that `multinomial_lpmf()` errors when the expected proportions have 1 bin for 3 observed bins.
   expect_error(
-    object = FIMS:::multinomial_lpmf(observed, matrix(1, nrow = 2, ncol = 1)),
+    object = FIMS:::multinomial_lpmf(
+      observed, matrix(1, nrow = 2, ncol = 1), 0, 0
+    ),
     regexp = "prob.*has length 2 for 6 observations"
   )
   #' @description Test that `multinomial_lpmf()` errors when the expected proportions have the right length but 3 rows and 2 columns for 2 years of 3 observed bins.
   expect_error(
-    object = FIMS:::multinomial_lpmf(observed, t(expected_proportion)),
+    object = FIMS:::multinomial_lpmf(observed, t(expected_proportion), 0, 0),
     regexp = "prob.*has 3 rows and 2 columns for 2 rows and 3 columns"
   )
 })
+
+# multinomial_draw ----
+## Setup ----
+# 2 years of counts, with a missing value in the second year. The first
+# year's total is 300.5, so its draws have a sample size of 300. The first
+# bin has an expected proportion of 0, as for an age with a selectivity of 0.
+draw_observed <- rbind(c(0, 100.5, 200), c(NA, 1, 1))
+draw_expected_proportion <- rbind(c(0, 0.4, 0.6), c(0, 0.4, 0.6))
+
+## IO correctness ----
+test_that("`multinomial_draw()` works with correct inputs", {
+  draws <- withr::with_seed(
+    1, FIMS:::multinomial_draw(draw_observed, draw_expected_proportion, 0, 0)
+  )
+  #' @description Test that each draw of a year sums to the year's observed total, rounded.
+  expect_equal(
+    object = sum(draws[1, ]),
+    expected = 300
+  )
+  #' @description Test that a year with a missing value is not drawn and keeps its missing value.
+  expect_equal(
+    object = draws[2, ],
+    expected = c(NA, 1, 1)
+  )
+})
+
+## Edge handling ----
+test_that("`multinomial_draw()` returns correct outputs for edge cases", {
+  draws_without_offset <- withr::with_seed(
+    1, FIMS:::multinomial_draw(draw_observed, draw_expected_proportion, 0, 0)
+  )
+  #' @description Test that a bin with an expected proportion of 0 draws no fish without an expected offset.
+  expect_equal(
+    object = draws_without_offset[1, 1],
+    expected = 0
+  )
+
+  # An expected offset of 1 gives the first bin (0 + 1) / (1 + 3) = 0.25, so
+  # 300 fish all miss it with probability 0.75^300, about 1e-38.
+  draws_with_offset <- withr::with_seed(
+    1, FIMS:::multinomial_draw(draw_observed, draw_expected_proportion, 1, 0)
+  )
+  #' @description Test that draws use the expected proportions with the expected offset, so a bin with an expected proportion of 0 draws fish.
+  expect_gt(
+    object = draws_with_offset[1, 1],
+    expected = 0
+  )
+
+  #' @description Test that the observed offset, which changes only how observations are scored, does not change the draws.
+  expect_equal(
+    object = withr::with_seed(
+      1,
+      FIMS:::multinomial_draw(
+        draw_observed, draw_expected_proportion, 1, 0.5
+      )
+    ),
+    expected = draws_with_offset
+  )
+})
+
+## Error handling ----
+# No built-in errors to test.

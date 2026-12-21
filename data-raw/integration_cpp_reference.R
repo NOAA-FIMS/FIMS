@@ -50,15 +50,16 @@
 #'     for 1 fleet or 1 year takes precedence over the matrix for every fleet
 #'     and year.
 #'   * `multinomial_offsets`: the defaults with the multinomial offsets C++
-#'     FIMS uses when a formula gives none. These are the composition
-#'     likelihoods C++ FIMS users get by default, which cannot be recorded
-#'     once the C++ code is gone.
+#'     FIMS uses when a formula gives none, 1e-5 for each, which the RTMB
+#'     multinomial also uses. These are the composition likelihoods C++ FIMS
+#'     users get by default, which cannot be recorded once the C++ code is
+#'     gone.
 #'   * `fixed_effects_fit`: the operating-model values with recruitment
 #'     deviations as fixed effects (fit_age_length_comp_fixed_effects in
 #'     tests/testthat/helper-integration-tests-setup-run.R), fit with
 #'     fit_fims().
 #' * Every configuration but `multinomial_offsets` sets both multinomial
-#'   offsets to 0, because the RTMB multinomial has no offset.
+#'   offsets to 0.
 #' * The perturbed point adds a uniform draw between -0.1 and 0.1 to each
 #'   estimated value. Default starting values repeat, such as -3 for
 #'   log_Fmort in every year, so a value read from the wrong year or age would

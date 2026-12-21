@@ -22,12 +22,12 @@ cpp_reference <- readRDS(
   with_module_types()
 
 # The configurations compared at the starting values and a perturbed point.
-# multinomial_offsets is left out because the RTMB multinomial has no offsets.
-# It keeps the composition likelihoods C++ FIMS users get by default.
+# The multinomial_offsets formulas give no offsets, so C++ FIMS and the RTMB
+# multinomial both use 1e-5 for each. The others give both offsets as 0.
 configurations <- c(
   "default", "von_bertalanffy", "double_logistic", "age_specific",
   "selectivity_by_year", "log_r", "normal", "in_numbers", "inputs_by_year",
-  "missing_compositions", "ageing_error"
+  "missing_compositions", "ageing_error", "multinomial_offsets"
 )
 points <- c(start = "starting values", perturbed = "perturbed point")
 
@@ -66,7 +66,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     expect_equal(
       object = without_multiplier(
         setup_default_parameters(
-          data = cpp_reference_data(cpp[["data"]]),
+          data = FIMSFrame(cpp[["data"]]),
           initial_numbers = "Free"
         )
       ),
@@ -162,7 +162,7 @@ test_that("the Laplace approximation matches C++ FIMS", {
 test_that("the fixed-effect model matches C++ FIMS at the C++ estimates", {
   cpp <- cpp_reference[["fixed_effects_fit"]]
   rtmb <- rtmb_objective(
-    cpp[["parameters"]], cpp_reference_data(cpp[["data"]])
+    cpp[["parameters"]], FIMSFrame(cpp[["data"]])
   )
   obj <- rtmb[["obj"]]
   cpp_order <- order_like_cpp(
@@ -208,7 +208,7 @@ test_that("a fixed-effect fit reaches the C++ FIMS estimates", {
   cpp <- cpp_reference[["fixed_effects_fit"]]
   input <- initialize_fims(
     cpp[["parameters"]],
-    data = cpp_reference_data(cpp[["data"]])
+    data = FIMSFrame(cpp[["data"]])
   )
   fit <- fit_fims(input, optimize = TRUE)
   opt <- get_opt(fit)

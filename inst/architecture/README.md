@@ -68,7 +68,7 @@ These warn and do not stop the build:
 
 ## Design rules
 
-1. **Every fixed dimension and input is a user input.** It comes from data rows, constant parameter rows such as `steep_max` for steepness, or `add_*()` arguments, never from a constant in model code. A hidden value would fit a different model for the next stock without warning.
+1. **Every fixed dimension and input is a user input.** It comes from data rows, constant parameter rows such as `steep_max` for steepness, or `add_*()` arguments, never from a constant in model code. A hidden value would fit a different model for the next stock without warning. The 1 exception is a multinomial offset that a `dmultinom` formula leaves out, which is 1e-5 as in C++ FIMS (`decisions.md`).
 2. **The parameter table and the data are the model.** Each `add_*()` function writes rows, so a saved table and the data rebuild the model. A default chosen from the data, such as Empirical maturity when `maturity_at_age` rows exist, is printed by `setup_default_parameters()`.
 3. **Each extension point is 1 entry.** A form is 1 `fims_form()` entry, a density 1 `fims_density()` entry, a data type 1 file and 1 line in `observation_types()`, and a module type 1 file with its declaration.
 4. **Judge each change by what it costs to add** a form, a module type, or a data type such as close-kin mark-recapture or tagging data. A form is 1 entry, a data type 6 or 7 files by the steps in `vignettes/adding-new-module.Rmd`, and a module type 7 to 12 files. The target for a module type is its own file and a test file.
