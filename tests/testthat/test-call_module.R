@@ -347,7 +347,7 @@ test_that("every density has a tape that matches plain R", {
   # A density with a formula gets observed counts and predicted proportions
   # that sum to 1 in each year. Proportions are also valid expected values
   # for dnorm and log expected values for dlnorm. dmultinom gets offsets
-  # above 0, so the tape also covers them. A process structure (AR1,
+  # above 0, so the tape also covers the expected offset. A process structure (AR1,
   # random walk) gets 5 years of process values and their mean, with sd =
   # 0.5 and rho = 0.5. An AR1 process across ages gets a [year, age] matrix
   # of 3 years and 2 ages, with rho 0.5 across ages and -0.2 across years.
@@ -426,6 +426,13 @@ test_that("every density has a tape that matches plain R", {
     hyperparameters <- inputs[["hyperparameters"]][hyperparameter_names]
     # A prior or process scores parameters, so its values are on the tape.
     density_step_cases <- if (has_steps) step_cases else step_cases[1]
+    # The multinomial is used only for data, never for a prior or a process,
+    # so its counts are never on the tape. multinomial_lpmf() compares counts
+    # with 0, which cannot be done on AD values. Its data case below tapes
+    # the expected proportions.
+    if (density_name == "dmultinom") {
+      density_step_cases <- list()
+    }
     for (step_case in names(density_step_cases)) {
       steps <- if (has_steps) list(steps = step_cases[[step_case]])
       evaluate <- function(taped) {
@@ -441,15 +448,22 @@ test_that("every density has a tape that matches plain R", {
       next
     }
     # Data are fixed, so only the expected values and the density's own
-    # parameters are on the tape.
+    # parameters are on the tape. The multinomial's observed offset changes
+    # the counts, which multinomial_lpmf() compares with 0, so it is fixed
+    # with the data.
+    is_fixed <- names(hyperparameters) %in% "offset_observed"
     evaluate_data <- function(taped) {
       do.call(
-        lpdf, c(list(inputs[["observed"]], taped[["expected"]]), taped[-1])
+        lpdf,
+        c(
+          list(inputs[["observed"]], taped[["expected"]]), taped[-1],
+          hyperparameters[is_fixed]
+        )
       )
     }
     expect_tape_matches_r(
       evaluate_data,
-      c(inputs["expected"], hyperparameters),
+      c(inputs["expected"], hyperparameters[!is_fixed]),
       paste(density_name, "on data")
     )
   }

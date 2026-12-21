@@ -97,7 +97,74 @@ test_that("`expected_conditional_age_at_length()` reads each year's key from a k
 })
 
 ## Edge handling ----
-# No edge cases to test.
+test_that("conditional age-at-length gives a finite likelihood where an age cannot reach a length bin", {
+  # The key of data_big gives young ages no chance of the larger length bins,
+  # so their expected proportion in those bins is exactly 0. The data have 10
+  # fish at each age with a key value above 0.01 and 0 at the others. Both
+  # offsets are 0, so the rows are scored as stats::dmultinom() scores them.
+  data_4_model <- FIMSFrame(data_big)
+  key <- dplyr::filter(data_big, type == "age_to_length_conversion") |>
+    dplyr::select("age", "length", key = "observed")
+  caal_rows <- tidyr::expand_grid(
+    timing = get_start_year(data_4_model) + 0:1,
+    length = c(550, 750),
+    age = get_ages(data_4_model)
+  ) |>
+    dplyr::left_join(key, by = c("age", "length")) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length", fleet = "fleet1",
+      observed = dplyr::if_else(key > 0.01, 10, 0), unit = "number",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "offset_expected = 0, offset_observed = 0)"
+      )
+    ) |>
+    dplyr::select(-"key")
+  parameters <- setup_default_parameters(data = data_4_model)
+  get_model <- function(data, core) {
+    withr::local_options(fims.core = core)
+    frame <- FIMSFrame(data)
+    get_obj(fit_fims(initialize_fims(parameters, frame), optimize = FALSE))
+  }
+  # Compare the joint negative log-likelihood at the starting values. The
+  # objective integrates out the random effects, so adding data would also
+  # move it through them.
+  report <- function(model) model[["report"]](model[["env"]][["par"]])
+  n_ages <- length(get_ages(data_4_model))
+  counts <- matrix(caal_rows[["observed"]], ncol = n_ages, byrow = TRUE)
+
+  for (core in c("catch_at_age", "schedule")) {
+    model_with_caal <- get_model(dplyr::bind_rows(data_big, caal_rows), core)
+    model_without_caal <- get_model(data_big, core)
+    # 1 row per year and length bin, in the order of caal_rows, with 1 column
+    # per age. `[[1]]` is fleet1.
+    expected <- matrix(
+      report(model_with_caal)[["conditional_age_at_length_proportion"]][[1]],
+      ncol = n_ages, byrow = TRUE
+    )
+    caal_nll <- -sum(vapply(seq_len(nrow(counts)), function(row) {
+      stats::dmultinom(counts[row, ], prob = expected[row, ], log = TRUE)
+    }, numeric(1)))
+    #' @description Test that some ages have 0 fish and an expected proportion of exactly 0, in each core.
+    expect_true(
+      object = any(expected == 0 & counts == 0),
+      label = paste(core, "ages with 0 fish and a proportion of 0")
+    )
+    #' @description Test that conditional age-at-length adds the `stats::dmultinom()` negative log-likelihood of its rows to the joint negative log-likelihood when some ages have an expected proportion of 0, in each core.
+    expect_equal(
+      object = report(model_with_caal)[["jnll"]] -
+        report(model_without_caal)[["jnll"]],
+      expected = caal_nll,
+      tolerance = 1e-8,
+      label = paste(core, "change in the joint negative log-likelihood")
+    )
+    #' @description Test that the gradient of a model with conditional age-at-length is finite when some ages have an expected proportion of 0, in each core.
+    expect_true(
+      object = all(is.finite(model_with_caal[["gr"]]())),
+      label = paste(core, "gradient is finite")
+    )
+  }
+})
 
 ## Error handling ----
 # No built-in errors to test.

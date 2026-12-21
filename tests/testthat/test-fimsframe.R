@@ -859,7 +859,7 @@ test_that("`FIMSFrame()` returns correct error messages", {
     regexp = "timings outside the model years"
   )
 
-  #' @description Test that `FIMSFrame()` errors when the age-to-length conversion values for a length are all 0, which would make the likelihood undefined.
+  #' @description Test that `FIMSFrame()` errors when the age-to-length conversion values for a length are all 0, because a fish measured at that length would have a likelihood at or near 0.
   expect_error(
     FIMSFrame(dplyr::mutate(
       data_big,

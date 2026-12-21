@@ -289,11 +289,12 @@ lognormal_lpdf <- function(observed, log_expected, log_sd,
 #' prob_k = (prob_k + c_e) / (1 + K c_e)
 #' x_k = (x_k + c_o n) / (1 + K c_o)
 #'
-#' Offsets of 0 leave both as given. An expected proportion of 0 then makes
-#' the row NaN or -Inf, so an `offset_expected` above 0 is needed where a
-#' selectivity of 0 can give one. With the same value for both offsets, the
-#' likelihood is highest when the expected proportions equal the observed
-#' ones.
+#' Offsets of 0 leave both as given. A count of 0 then adds 0, even where its
+#' expected proportion is 0, as in stats::dmultinom(). A count above 0 where
+#' the expected proportion is 0 makes the row -Inf, so an `offset_expected`
+#' above 0 is needed where a selectivity of 0 can give one. With the same
+#' value for both offsets, the likelihood is highest when the expected
+#' proportions equal the observed ones.
 #'
 #' Counts are not rounded (stats::dmultinom() rounds them), and each row of
 #' `prob` should already sum to 1. A row with any missing value is skipped.
@@ -336,8 +337,14 @@ multinomial_lpmf <- function(observed, prob, offset_expected,
       (1 + n_bins * offset_observed)
     expected_proportions <- (prob[row_index, ] + offset_expected) /
       (1 + n_bins * offset_expected)
+    # With offsets of 0, an expected proportion can be exactly 0, for example
+    # a young age in a length bin it cannot reach. A count of 0 there would
+    # give 0 * log(0), which is NaN, so bins with a count of 0 are left out.
+    # Counts and offsets are data, so `counts != 0` does not branch on AD
+    # values.
+    is_nonzero <- counts != 0
     row_value <- lgamma(sum(counts) + 1) - sum(lgamma(counts + 1)) +
-      sum(counts * log(expected_proportions))
+      sum(counts[is_nonzero] * log(expected_proportions[is_nonzero]))
     log_probability[row_index, ] <- row_value / n_bins
   }
   log_probability
@@ -835,8 +842,8 @@ multinomial_skips <- function(observed) {
 #' The multinomial offsets of a data set's formulas
 #'
 #' A formula without an offset gives 1e-5 (decisions.md), so by default an
-#' expected proportion of 0 does not make the likelihood NaN. An offset of 0
-#' turns it off. Rows with no formula hold a placeholder of 1
+#' expected proportion of 0 where fish are observed does not make the
+#' likelihood -Inf. An offset of 0 turns it off. Rows with no formula hold a placeholder of 1
 #' (parse_data_distribution()), so they are left out. unfitted_parameters()
 #' gives 1 for each parameter and no `family`, so then every value is read.
 #' initialize_likelihoods() names the data set in the errors and warnings.

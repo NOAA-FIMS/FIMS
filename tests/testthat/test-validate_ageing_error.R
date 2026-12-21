@@ -358,7 +358,7 @@ test_that("validate_ageing_error() returns correct error messages", {
   #' @description Test that a matrix whose columns, but not rows, sum to 1 returns an error.
   expect_error(check(ageing_error_rows(t(reads_older))), "must sum to 1")
 
-  #' @description Test that an observed age no fish can be read as returns an error because the likelihood would be NaN.
+  #' @description Test that an observed age with a total ageing-error probability of 0 returns an error, because a fish read at that age would have a likelihood at or near 0.
   read_older <- matrix(0, n_ages, n_ages)
   read_older[cbind(1:(n_ages - 1), 2:n_ages)] <- 1
   read_older[n_ages, n_ages] <- 1

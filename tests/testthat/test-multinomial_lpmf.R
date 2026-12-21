@@ -90,15 +90,11 @@ test_that("`multinomial_lpmf()` returns correct outputs for edge cases", {
       sum(non_integer_counts * log(c(0.2, 0.3, 0.5)))
   )
 
-  # An age with a selectivity of 0 has an expected proportion of 0, and
-  # 0 * log(0) is NaN even where nothing was observed.
-  zero_bin_observed <- rbind(c(0, 4, 6))
+  # An age with a selectivity of 0 has an expected proportion of 0. A fish
+  # observed at that age makes the row -Inf without an expected offset.
+  zero_bin_observed <- rbind(c(1, 4, 6))
   zero_bin_expected <- rbind(c(0, 0.4, 0.6))
-  #' @description Test that an expected proportion of 0 makes the row NaN without an expected offset.
-  expect_true(is.nan(sum(FIMS:::multinomial_lpmf(
-    zero_bin_observed, zero_bin_expected, 0, 0
-  ))))
-  #' @description Test that an expected offset of 1e-5 makes the row finite when an expected proportion is 0.
+  #' @description Test that an expected offset of 1e-5 makes the row finite when a count above 0 has an expected proportion of 0.
   expect_true(is.finite(sum(FIMS:::multinomial_lpmf(
     zero_bin_observed, zero_bin_expected, 1e-5, 0
   ))))
@@ -121,6 +117,25 @@ test_that("`multinomial_lpmf()` returns correct outputs for edge cases", {
     expected = sum(FIMS:::multinomial_lpmf(
       rbind(c(2, 3, 5)), rbind(c(0.19, 0.31, 0.5)), 0.1, 0.1
     ))
+  )
+
+  #' @description Test that `multinomial_lpmf()` with offsets of 0 matches `stats::dmultinom()` when a count of 0 has an expected proportion of 0.
+  expect_equal(
+    object = sum(FIMS:::multinomial_lpmf(
+      rbind(c(0, 2, 3)),
+      rbind(c(0, 0.4, 0.6)),
+      0, 0
+    )),
+    expected = stats::dmultinom(c(0, 2, 3), prob = c(0, 0.4, 0.6), log = TRUE)
+  )
+  #' @description Test that `multinomial_lpmf()` with offsets of 0 gives -Inf for a count above 0 in a bin with an expected proportion of 0, as `stats::dmultinom()` does.
+  expect_equal(
+    object = sum(FIMS:::multinomial_lpmf(
+      rbind(c(1, 2, 3)),
+      rbind(c(0, 0.4, 0.6)),
+      0, 0
+    )),
+    expected = -Inf
   )
 })
 

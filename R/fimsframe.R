@@ -1246,8 +1246,9 @@ validate_age_to_length_conversion <- function(data, ages, years,
       zero_messages
     ))
   }
-  # A length that no age can reach has an expected composition of 0, which
-  # makes the length-composition likelihood undefined.
+  # A length that no age can reach has an expected proportion of 0, so a fish
+  # measured at that length has a likelihood at or near 0, and the expected
+  # ages of that length bin are 0 divided by 0.
   zero_lengths <- data |>
     dplyr::summarize(
       total = sum(.data[["observed"]]),
@@ -1564,8 +1565,8 @@ validate_ageing_error <- function(data, ages, years) {
     ))
   }
 
-  # An expected proportion of 0 makes the multinomial likelihood NaN in TMB,
-  # even where nothing was observed, because 0 * log(0) is NaN.
+  # An observed age that no true age is read as has an expected proportion of
+  # 0, so a fish read at that age has a likelihood at or near 0.
   zero_columns <- fold_ageing_error(data, ages) |>
     dplyr::summarize(
       total = sum(.data[["observed"]]),
@@ -1586,8 +1587,8 @@ validate_ageing_error <- function(data, ages, years) {
       "x" = "{.var ageing_error} gives these observed ages a total probability
       below {minimum_total} across true ages: {bad_rows}.",
       "i" = "Every observed age needs a total of at least {minimum_total},
-      because an expected proportion of 0 makes the multinomial likelihood
-      NaN.",
+      because a fish read at an age with an expected proportion of 0 has a
+      likelihood at or near 0.",
       "i" = "Use {.code dplyr::summarize(dplyr::filter(data, type ==
       'ageing_error'), total = sum(observed), .by = c(fleet, timing, age))} to
       see the totals."
