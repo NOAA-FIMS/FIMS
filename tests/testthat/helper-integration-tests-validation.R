@@ -540,7 +540,9 @@ verify_fims_nll <- function(report,
   ))
 
   comp_loglik <- function(x, p) {
-    if (is.null(comp_theta)) return(FIMS_dmultinom(x, p))
+    if (is.null(comp_theta)) {
+      return(FIMS_dmultinom(x, p))
+    }
     FIMS_ddirichlet_multinom(x, p, comp_theta)
   }
   if (!is.null(comp_theta)) offset <- 0
