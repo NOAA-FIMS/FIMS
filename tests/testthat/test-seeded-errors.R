@@ -399,6 +399,50 @@ test_that("a misspelled name in a list passed between model steps stops the mode
   )
 })
 
+test_that("a misspelled name in the schedule core's biology or records stops the model", {
+  withr::local_options(fims.core = "schedule")
+  schedule_input <- initialize_fims(default_parameters, data = data_4_model)
+  original_schedule_biology <- FIMS:::schedule_biology
+  original_new_state <- FIMS:::new_state
+  # "recruitment_proportions" and "spawning_outputs" are seeded misspellings.
+  # A plain list gives NULL for the name model code reads or writes, and RTMB
+  # then stops with an error that does not name it.
+  local({
+    local_mocked_bindings(
+      schedule_biology = function(module_parameters, model_data) {
+        biology <- original_schedule_biology(module_parameters, model_data)
+        category <- biology[["categories"]][[1]]
+        names(category)[names(category) == "recruitment_proportion"] <-
+          "recruitment_proportions"
+        biology[["categories"]][[1]] <- category
+        biology
+      }
+    )
+    #' @description Test that the strict biology of the schedule core stops the model when model code misspells a name.
+    expect_error(
+      object = record_model(schedule_input),
+      regexp = "named .recruitment_proportion."
+    )
+  })
+  local({
+    local_mocked_bindings(
+      new_state = function(biology, schedule, unfished) {
+        state <- original_new_state(biology, schedule, unfished)
+        records <- state[["records"]]
+        names(records)[names(records) == "spawning_output"] <-
+          "spawning_outputs"
+        state[["records"]] <- records
+        state
+      }
+    )
+    #' @description Test that the strict records of the schedule core stop the model when model code writes to a name they do not have.
+    expect_error(
+      object = record_model(schedule_input),
+      regexp = "named .spawning_output."
+    )
+  })
+})
+
 test_that("if() on an estimated value stops the model", {
   local({
     local_mocked_bindings(

@@ -63,11 +63,9 @@ event_spawning_output <- function(state, event, biology) {
     in_rows(at_age[["proportion_mature_at_age"]])
   # By category.
   biomass <- RTMB::rowSums(mature_females * in_rows(at_age[["weight_at_age"]]))
-  output <- if (is.null(at_age[["fecundity_at_age"]])) {
-    biomass
-  } else {
-    RTMB::rowSums(mature_females * in_rows(at_age[["fecundity_at_age"]]))
-  }
+  output <- RTMB::rowSums(
+    mature_females * in_rows(at_age[["fecundity_at_age"]])
+  )
   for (row in seq_along(rows)) {
     state[["records"]][["spawning_biomass_by_category"]][[rows[row]]][year] <-
       biomass[row]
@@ -190,11 +188,7 @@ event_recruitment <- function(state, event, biology) {
   state[["records"]][["expected_recruitment"]][entering] <- recruits
   for (category in event[["categories"]]) {
     share <- biology[["categories"]][[category]][["recruitment_proportion"]]
-    state[["numbers"]][category, 1] <- if (is.null(share)) {
-      recruits
-    } else {
-      recruits * share
-    }
+    state[["numbers"]][category, 1] <- recruits * share
   }
   state
 }

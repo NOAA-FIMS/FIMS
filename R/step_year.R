@@ -137,7 +137,8 @@ new_state <- function(biology, schedule, unfished) {
     Z = NULL,
     F = list(),
     catch = list(),
-    records = list(
+    # A misspelled name read from the records stops, rather than giving NULL.
+    records = strict_list(list(
       numbers_at_age = by_category(n_years + 1),
       spawning_biomass = numeric(n_years + 1),
       spawning_biomass_by_category = lapply(
@@ -154,7 +155,7 @@ new_state <- function(biology, schedule, unfished) {
         stats::setNames(fleets, fleets),
         function(fleet) by_category(n_years)
       )
-    )
+    ))
   )
 }
 
@@ -324,7 +325,8 @@ schedule_biology <- function(module_parameters, model_data) {
   biology[["numbers"]] <- initial_numbers_by_category(
     module_parameters, model_data, population_data, biology, by_set, labels
   )
-  biology
+  # A misspelled name read from the biology stops, rather than giving NULL.
+  strict_list(biology)
 }
 
 #' The rates and biology of each category
@@ -344,14 +346,16 @@ schedule_biology <- function(module_parameters, model_data) {
 #' @return A list by category with `mortality_M`, `mortality_F`,
 #'   `mortality_F_capture` (with retention only), `mortality_Z`, `fleets`
 #'   (the fleets that fish it), `sum_selectivity`, `proportion_mature_at_age`,
-#'   `weight_at_age`, `fecundity_at_age`, `proportion_female`,
-#'   `recruitment_proportion` (NULL with no recruitment split) and
-#'   `log_survival_devs` (NULL with no survival deviations).
+#'   `weight_at_age`, `fecundity_at_age` (weight at age with no fecundity
+#'   data), `proportion_female`, `recruitment_proportion` (1 with no
+#'   recruitment split) and `log_survival_devs` (NULL with no survival
+#'   deviations).
 #' @noRd
 category_biology <- function(module_parameters, schedule, by_set,
                              mortality_M, proportion_mature, weight_at_age,
                              fleets) {
   population <- module_parameters[["Population"]]
+  fecundity_at_age <- schedule[["fecundity_at_age"]]
   female <- by_set(population["proportion_female"], "Population")
   shares <- if (utils::hasName(population, "recruitment_proportion")) {
     by_set(population["recruitment_proportion"], "Population")
@@ -391,10 +395,20 @@ category_biology <- function(module_parameters, schedule, by_set,
       })),
       proportion_mature_at_age = proportion_mature[[category]],
       weight_at_age = weight_at_age[[category]],
-      fecundity_at_age = schedule[["fecundity_at_age"]][[category]],
+      # With no fecundity data, spawning output is spawning biomass
+      # (read_fecundity()).
+      fecundity_at_age = if (is.null(fecundity_at_age[[category]])) {
+        weight_at_age[[category]]
+      } else {
+        fecundity_at_age[[category]]
+      },
       proportion_female =
         female[["by_category"]][[category]][["proportion_female"]],
-      recruitment_proportion = if (!is.null(shares)) {
+      # A model with axes needs the split (check_by_category_rows()), so
+      # with none the 1 category gets every recruit.
+      recruitment_proportion = if (is.null(shares)) {
+        1
+      } else {
         shares[["by_category"]][[category]][["recruitment_proportion"]]
       },
       log_survival_devs = if (!is.null(survival)) {
@@ -473,10 +487,7 @@ unfished_numbers_by_category <- function(biology, schedule, labels, ages) {
   categories <- biology[["categories"]]
   unfished_numbers <- lapply(seq_along(categories), function(category) {
     by_category <- categories[[category]]
-    recruits <- rzero
-    if (!is.null(by_category[["recruitment_proportion"]])) {
-      recruits <- recruits * by_category[["recruitment_proportion"]]
-    }
+    recruits <- rzero * by_category[["recruitment_proportion"]]
     if (!category %in% schedule[["recruits_enter"]]) {
       recruits <- 0
     }
@@ -569,9 +580,9 @@ category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
 #' @param ages The ages.
 #' @return A list by year, the model years then the year after the last.
 #'   Each has `mortality_M`, `mortality_Z`, `proportion_mature_at_age`,
-#'   `weight_at_age` and `fecundity_at_age` (NULL with no fecundity data),
-#'   all [category, age], and by fleet `catchability` and `selectivity`,
-#'   [category, age], and `fishing_mortality_at_age`, 1 row per category the
+#'   `weight_at_age` and `fecundity_at_age`, all [category, age], and by
+#'   fleet `catchability` and `selectivity`, [category, age], and
+#'   `fishing_mortality_at_age`, 1 row per category the
 #'   fleet fishes, for the fleets that fish. The year after the last has the
 #'   rates, catchability and selectivity of the last model year. With
 #'   survival deviations, `survival_deviation` is [category, age] in each
@@ -582,9 +593,6 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
   # RTMB: lets c(0, value) keep AD values.
   "c" <- RTMB::ADoverload("c")
   fishing_fleets <- Filter(function(fleet) length(fleet[["reach"]]) > 0, fleets)
-  # With axes, every category has fecundity data (check_fecundity_rows()).
-  # With none, spawning output is spawning biomass.
-  has_fecundity <- !is.null(categories[[1]][["fecundity_at_age"]])
   has_survival_devs <- !is.null(categories[[1]][["log_survival_devs"]])
   # Where the values of each input by category come from, for the message
   # of category_age_matrix().
@@ -618,7 +626,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
       mortality_Z = in_year("mortality_Z", rate_year),
       proportion_mature_at_age = in_year("proportion_mature_at_age", year),
       weight_at_age = in_year("weight_at_age", year),
-      fecundity_at_age = if (has_fecundity) in_year("fecundity_at_age", year),
+      fecundity_at_age = in_year("fecundity_at_age", year),
       # The rows of log_survival_devs start in the 2nd year and the 2nd age.
       survival_deviation = if (has_survival_devs && year > 1 &&
         year <= n_years) {
@@ -770,11 +778,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
   # Spawning output of 1 fish at age, at the first year's spawning fraction.
   spawning_at_age <- function(by_category) {
     mortality_M <- by_category[["mortality_M"]][1, ]
-    fecundity <- if (is.null(by_category[["fecundity_at_age"]])) {
-      by_category[["weight_at_age"]][1, ]
-    } else {
-      by_category[["fecundity_at_age"]][1, ]
-    }
+    fecundity <- by_category[["fecundity_at_age"]][1, ]
     # Survival from the start of the year to spawning.
     if (spawning_fraction > 0) {
       fecundity <- fecundity * exp(-mortality_M * spawning_fraction)
@@ -797,8 +801,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
         by_category[["proportion_mature_at_age"]][1, ],
         spawning_at_age(by_category)
       )
-      share <- by_category[["recruitment_proportion"]]
-      if (is.null(share)) per_recruit else share * per_recruit
+      by_category[["recruitment_proportion"]] * per_recruit
     })
   }
   list(
