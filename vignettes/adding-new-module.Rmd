@@ -113,9 +113,10 @@ selectivity_forms <- list(
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "inflection_point", NA, NA, FALSE,
-      "slope", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "inflection_point", NA, NA, FALSE, "identity", -Inf, Inf,
+      "slope", NA, NA, FALSE, "identity", -Inf, Inf
     )
   ),
   DoubleLogistic = fims_form(...),
@@ -125,15 +126,16 @@ selectivity_forms <- list(
 
 The rules are described at the top of `R/forms.R`, and `initialize_fims()` checks each row against the rules of its form:
 
-- `by_age`: `"each"` for a label with 1 value per age, such as `logit_sel_at_age` of `AgeSpecific`, whose default rows have 1 row per age, with an `age` column. `"each_or_all"` for 1 row per age or 1 row for every age, as for `log_M`. `NA` for 1 value for every age. `initialize_fims()` then stops on its rows with an age.
-- `by_year`: `"no"` for 1 value for all years, as for `log_rzero`. `NA` when the label may vary by year.
+- `by_age`: `"each"` for a label with 1 value per age, such as `sel_at_age` of `AgeSpecific`, whose default rows have 1 row per age, with an `age` column. `"each_or_all"` for 1 row per age or 1 row for every age, as for `M`. `NA` for 1 value for every age. `initialize_fims()` then stops on its rows with an age.
+- `by_year`: `"no"` for 1 value for all years, as for `R0`. `NA` when the label may vary by year.
 - `per_category`: `TRUE` when, with axes, each row must cover exactly 1 category, as for the initial numbers. A shared row would give every category the whole value.
+- `transformation`, `lower` and `upper`: the scale the model estimates the label on, and the bounds of its natural value. `"identity"` takes any value, with bounds `-Inf` and `Inf`. `"log"` takes values above 0, with bounds 0 and `Inf`, as for `M`. `"logit"` takes values above `lower` and below `upper`, both finite, as for `sel_at_age` (0 and 1) and Beverton-Holt `steepness` (0.2 and 1). A bound can also name a constant label of the same form, as Ricker's `upper` names `steep_max`. Users write and read natural values. `initialize_fims()` stops on a value outside its bounds, the model estimates `log(M)` or `logit(sel_at_age)`, and the form's function gets the natural value back.
 
 `fims_form()` checks the function and its rules when the package is built: its first arguments are its `inputs`, it has no default values and no `...`, and each of its other arguments has 1 row in `rules`. The inputs are `age` unless the entry gives others, as the catchability, natural mortality and maturity forms do. `Power` catchability reads `index_without_q`, the expected index without q. `WeightBased` natural mortality reads `weight_at_age` and `reference_age`. `Empirical` maturity reads `maturity_at_age`, the proportion mature at age from the data. `natural_mortality_inputs()` and `maturity_inputs()` read these inputs when the model is built. An input written as a parameter row, such as `reference_age`, also has a row in `rules`.
 
 `setup_default_Selectivity()` writes the form's rows, so `setup_default_parameters()` gives the new form with no other edit. `initialize_fims()` then reads the rows from the tibble, and stops if a `module_type` is not in the table. `catch_at_age()` calls the function through the table.
 
-A stock-recruit form, such as `BevertonHolt`, `Ricker` or `Mean`, is an entry of `recruitment_forms` in `R/recruitment.R`. Its inputs are `spawning_biomass` and `phi_0`, even if it does not read them, as for `Mean`. It returns 1 value, and its rows need `log_rzero`, since the unfished population starts from R0. `setup_default_Recruitment()` adds the `log_devs` and `log_sd` rows of the recruitment process.
+A stock-recruit form, such as `BevertonHolt`, `Ricker` or `Mean`, is an entry of `recruitment_forms` in `R/recruitment.R`. Its inputs are `spawning_biomass` and `phi_0`, even if it does not read them, as for `Mean`. It returns 1 value, and its rows need `R0`, since the unfished population starts from R0. `setup_default_Recruitment()` adds the `log_devs` and `sd` rows of the recruitment process.
 
 ## Step 3: test it
 

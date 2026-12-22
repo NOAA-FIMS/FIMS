@@ -45,7 +45,7 @@ base_model <- parameters |>
 
 ## Likelihood profile
 
-Once we have a model that is fit, we can run a likelihood profile to see the impact of each data type on a given parameter. In this example, we will test the impact on R~0~ but any value can be tested by changing the `parameter_name` argument. *Note: The parameter name must match what it is called in the `label` column of the `parameters` tibble.* An optional input is the `module_name` the parameter is associated with. However, as long as there is only one parameter with that name, `module_name` can be left NULL. `run_fims_likelihood()` function takes a fitted FIMS model, finds the MLE estimate for the parameter being profiled over (in this case R~0~), and profiles over a vector of values based on the `min`, `max`, and `length` user inputs. In the example below, it will profile over 5 values that range from the `MLE value - 1` to the `MLE value + 1`. If you are running many models at once, it can be computationally more efficient to use multiple cores. To do this, change the `n_cores` argument to as many as you want/can use. *NOTE: If left empty, the default for `n_cores` is one less than the number of cores on your machine so this could unexpectedly use up a lot of your computing power.*
+Once we have a model that is fit, we can run a likelihood profile to see the impact of each data type on a given parameter. In this example, we will test the impact on R~0~ but any value can be tested by changing the `parameter_name` argument. *Note: The parameter name must match what it is called in the `label` column of the `parameters` tibble.* An optional input is the `module_name` the parameter is associated with. However, as long as there is only one parameter with that name, `module_name` can be left NULL. `run_fims_likelihood()` function takes a fitted FIMS model, finds the MLE estimate for the parameter being profiled over (in this case R~0~), and profiles over a vector of values based on the `min`, `max`, and `length` user inputs. In the example below, it will profile over values that range from the `MLE value - 1` to the `MLE value + 1` on the log scale, the scale FIMS estimates R~0~ on. The profiled values themselves are reported on the natural scale. If you are running many models at once, it can be computationally more efficient to use multiple cores. To do this, change the `n_cores` argument to as many as you want/can use. *NOTE: If left empty, the default for `n_cores` is one less than the number of cores on your machine so this could unexpectedly use up a lot of your computing power.*
 
 ```{r like_profile}
 #| message: false
@@ -54,7 +54,7 @@ Once we have a model that is fit, we can run a likelihood profile to see the imp
 like_fit <- run_fims_likelihood(
   model = base_model,
   parameters = parameters,
-  parameter_name = "log_rzero",
+  parameter_name = "R0",
   data = data_big,
   n_cores = 1,
   min = -1,
@@ -65,7 +65,7 @@ like_fit <- run_fims_likelihood(
 
 ### Visualize results
 
-Use `plot_likelihood()` to visualize the profile. The plot shows the change in total likelihood over the R~0~ values profiled in the solid black line and the change in likelihood for each data type in the color lines below it. This plot indicates that the R~0~ value estimated by the base model (13.9) is the value that leads to the lowest likelihood and all of the data types support this (i.e., the data do not conflict).  
+Use `plot_likelihood()` to visualize the profile. The plot shows the change in total likelihood over the R~0~ values profiled in the solid black line and the change in likelihood for each data type in the color lines below it. This plot indicates that the R~0~ value estimated by the base model is the value that leads to the lowest likelihood and all of the data types support this (i.e., the data do not conflict).  
 
 ```{r}
 #| fig.alt: >

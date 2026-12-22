@@ -128,7 +128,7 @@ The default configuration from a model without projections can be used as the de
 
 The major difference below compared to a model without projections is that fishing mortality is fixed for the projection years. Because the new data object has all years, `FIMS::setup_default_parameters()` will ensure that all time-series parameters, e.g., natural mortality, have the correct dimensions.
 
-The recruitment deviations for the projection years are random effects, as in the other years. No data or priors inform them in this example, so they are estimated at zero and do not change the estimates for the years with data. Their variability is included in the standard errors of projected quantities such as spawning biomass. Do not fix them at zero when the recruitment standard deviation (`log_sd`) is estimated. The recruitment likelihood includes every deviation, so deviations fixed at zero would bias `log_sd` low.
+The recruitment deviations for the projection years are random effects, as in the other years. No data or priors inform them in this example, so they are estimated at zero and do not change the estimates for the years with data. Their variability is included in the standard errors of projected quantities such as spawning biomass. Do not fix them at zero when the recruitment standard deviation (`sd`) is estimated. The recruitment likelihood includes every deviation, so deviations fixed at zero would bias `sd` low.
 
 ```{r projection-model}
 # Take the default configuration with the new data to create some default
@@ -139,17 +139,17 @@ parameters_projection <- setup_default_parameters(
   data = data_4_projections,
   initial_numbers = "Free"
 ) |>
-  # Update log_Fmort initial values for Fleet1
+  # Update Fmort initial values for Fleet1
   # Project the population forward with the terminal year mortality values.
   # Projections with a projected catch are in
   # tests/testthat/test-integration-projections.R
   dplyr::rows_update(
     tibble::tibble(
       fleet = "fleet1",
-      label = "log_Fmort",
+      label = "Fmort",
       timing = get_start_year(data_4_projections):
       get_end_year(data_4_projections),
-      value = log(c(
+      value = c(
         0.009459165, 0.027288858, 0.045063639,
         0.061017825, 0.048600752, 0.087420554,
         0.088447204, 0.186607929, 0.109008958,
@@ -161,26 +161,26 @@ parameters_projection <- setup_default_parameters(
         0.343685540, 0.314171227, 0.308026829,
         0.431745298, 0.328030899, 0.499675368,
         rep(0.499675368, years_of_projection)
-      ))
+      )
     ),
     by = c("fleet", "label", "timing")
   ) |>
-  # Fix the projection period log_Fmort to constant
+  # Fix the projection period Fmort to constant
   dplyr::rows_update(
     tibble::tibble(
-      label = "log_Fmort",
+      label = "Fmort",
       timing = (get_end_year(data_4_projections) - years_of_projection + 1):
       get_end_year(data_4_projections),
       estimation_type = rep("constant", years_of_projection)
     ),
     by = c("label", "timing")
   ) |>
-  # Update selectivity parameters and log_q for survey1
+  # Update selectivity parameters and q for survey1
   dplyr::rows_update(
     tibble::tibble(
       fleet = "survey1",
-      label = c("inflection_point", "slope", "log_q"),
-      value = c(1.5, 2, log(3.315143e-07))
+      label = c("inflection_point", "slope", "q"),
+      value = c(1.5, 2, 3.315143e-07)
     ),
     by = c("fleet", "label")
   ) |>
@@ -204,13 +204,13 @@ parameters_projection <- setup_default_parameters(
     ),
     by = c("label", "timing")
   ) |>
-  # Start log_sd for log_devs in the Recruitment module at log(0.4): log_sd
-  # is on the log scale, and 0.4 is the operating model's sigmaR
+  # Start the sd of log_devs in the Recruitment module at 0.4, the operating
+  # model's sigmaR
   dplyr::rows_update(
     tibble::tibble(
       module_name = "Recruitment",
-      label = "log_sd",
-      value = log(0.4),
+      label = "sd",
+      value = 0.4,
       estimation_type = "fixed_effects"
     ),
     by = c("module_name", "label")
@@ -224,14 +224,14 @@ parameters_projection <- setup_default_parameters(
     ),
     by = c("module_name", "label")
   ) |>
-  # Update log_init_naa values in the InitialNumbers module
+  # Update init_naa values in the InitialNumbers module
   dplyr::rows_update(
     tibble::tibble(
-      label = "log_init_naa",
+      label = "init_naa",
       age = 1:get_n_ages(data_4_projections),
       value = c(
-        13.80944, 13.60690, 13.40217, 13.19525, 12.98692, 12.77791,
-        12.56862, 12.35922, 12.14979, 11.94034, 11.73088, 13.18755
+        993948, 811711, 661437, 537804, 436664, 354304,
+        287397, 233099, 189054, 153329, 124353, 533679
       )
     ),
     by = c("label", "age")
