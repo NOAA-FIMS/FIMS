@@ -56,13 +56,6 @@
     "source": "vignettes/fims-user-setup-guide.Rmd"
   },
   {
-    "title": "Random Effects Sparsity",
-    "summary": "Investigates the performance and optimization time of simple random effects parameterized as a dense vs. sparse matrix",
-    "level": "contributor",
-    "page": "https://noaa-fims.github.io/FIMS/articles/RD-re-sparsity.html",
-    "source": "vignettes/RD-re-sparsity.Rmd"
-  },
-  {
     "title": "Intro to C++",
     "summary": "Intro training to C++ for FIMS development",
     "level": "contributor",

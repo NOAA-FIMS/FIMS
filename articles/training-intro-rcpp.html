@@ -61,9 +61,6 @@
     <li><h6 class="dropdown-header" data-toc-skip>C++ Training</h6></li>
     <li><a class="dropdown-item" href="../articles/training-intro-cpp.html">Intro to C++</a></li>
     <li><a class="dropdown-item" href="../articles/training-intro-rcpp.html">Intro to Rcpp</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Research and Development</h6></li>
-    <li><a class="dropdown-item" href="../articles/RD-re-sparsity.html">RE Sparsity</a></li>
   </ul>
 </li>
 <li class="nav-item dropdown">
@@ -185,7 +182,7 @@ C++ code in <code><a href="https://rdrr.io/pkg/Rcpp/man/cppFunction.html" class=
 <span><span class="co"># after compiling, add works like a regular R function</span></span>
 <span><span class="va">add</span></span></code></pre></div>
 <pre><code><span><span class="co">## function (x, y, z) </span></span>
-<span><span class="co">## .Call(&lt;pointer: 0x7ff9e34e54b0&gt;, x, y, z)</span></span></code></pre>
+<span><span class="co">## .Call(&lt;pointer: 0x7f08d81394b0&gt;, x, y, z)</span></span></code></pre>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">add</span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 6</span></span></code></pre>
@@ -291,8 +288,8 @@ compiled <code>meanC</code> function against the R function
 <span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Unit: microseconds</span></span>
 <span><span class="co">##      expr     min       lq     mean   median       uq      max neval</span></span>
-<span><span class="co">##   mean(x) 398.632 413.4990 418.8282 417.2800 423.4640  495.456   100</span></span>
-<span><span class="co">##  meanC(x)  88.110  89.2275 188.4003  89.7385  90.6895 9844.462   100</span></span></code></pre>
+<span><span class="co">##   mean(x) 168.882 169.0620 171.2365 169.6555 170.7665  229.572   100</span></span>
+<span><span class="co">##  meanC(x)  56.237  56.2915 143.8289  56.3470  56.8375 8769.329   100</span></span></code></pre>
 </details>
 </div>
 <div class="section level3">
