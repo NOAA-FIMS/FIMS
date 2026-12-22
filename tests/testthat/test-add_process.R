@@ -600,6 +600,39 @@ test_that("`add_process()` with `cbind()` writes an iid process on each target a
       "slope_asc:inflection_point_desc"
     )
   )
+  # Power catchability: q on the log scale and power on the natural scale.
+  power_parameters <- small_parameters |>
+    dplyr::mutate(module_type = dplyr::if_else(
+      label == "q", "Power", module_type
+    )) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Catchability", fleet = "survey1", module_type = "Power",
+      label = "power", value = 0, estimation_type = "fixed_effects"
+    ))
+  add_catchability_process <- function(parameters, formula) {
+    add_process(
+      parameters, formula,
+      module_name = "Catchability", fleet = "survey1"
+    )
+  }
+  linked <- add_catchability_process(
+    power_parameters, cbind(log(q), power) ~ 1 + (1 | year)
+  )
+  separate <- power_parameters |>
+    add_catchability_process(log(q) ~ 1 + (1 | year)) |>
+    add_catchability_process(power ~ 1 + (1 | year))
+  #' @description Test that `add_process()` with `cbind()` reads a link on a target, as `log(q)`, as 1 call on that target would.
+  expect_equal(
+    object = dplyr::filter(linked, label != "cholesky_correlation"),
+    expected = separate
+  )
+  #' @description Test that `add_process()` with `cbind()` names a target with a link by its working label in the correlation row.
+  expect_equal(
+    object = linked[["target_label"]][
+      linked[["label"]] == "cholesky_correlation"
+    ],
+    expected = "log_q:power"
+  )
 })
 
 test_that("`add_process()` with `cbind()` names growth parameters by the scale the model estimates them on", {
@@ -1655,7 +1688,7 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
       parameters_with_selectivity,
       cbind(inflection_point_asc, log(q)) ~ 1 + (1 | year)
     ),
-    regexp = "log\\(q\\)(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
+    regexp = "\"q\"(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
   )
   #' @description Test that `add_process()` errors for `cbind()` with a growth tibble label and names the label of the scale the model estimates it on, as for 1 target.
   expect_error(

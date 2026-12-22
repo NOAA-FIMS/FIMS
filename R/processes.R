@@ -1068,19 +1068,17 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
   check_correlated_formula(formula, target_terms, targets)
   check_one_correlated_process(parameters, module_name, fleet, transition_name)
   is_growth <- identical(module_name, "Growth")
-  # growth_process_label() checks the name of a growth parameter.
-  if (!is_growth) {
-    check_correlated_module(parameters, targets, module_name, fleet)
-  }
   labels <- targets
   links <- vector("list", length(targets))
   # Any other target is its label, with the link of the scale it is
   # estimated on, such as log(q). The process rows, and so the correlation
-  # rows, name it by its working label.
+  # rows, name it by its working label. growth_process_label() checks the
+  # name of a growth parameter.
   if (!is_growth) {
     target_parts <- lapply(target_terms, formula_target, "process")
     labels <- vapply(target_parts, `[[`, character(1), "label")
     links <- lapply(target_parts, `[[`, "link")
+    check_correlated_module(parameters, labels, module_name, fleet)
   }
   processes <- vector("list", length(targets))
   # Each target is written as 1 call would write it. L1 by year needs L2 by
