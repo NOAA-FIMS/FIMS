@@ -51,7 +51,7 @@
 #'   \item{\code{length}:}{The length bin the parameter applies to.}
 #'   \item{\code{timing}:}{The timing step (year) the parameter applies to.}
 #'   \item{\code{value}:}{The initial value of the parameter.}
-#'   \item{\code{estimation_status}:}{The estimation status (e.g., "not_estimated",
+#'   \item{\code{estimation_type}:}{The estimation type (e.g., "not_estimated",
 #'     "fixed_effects", "random_effects").}
 #'   \item{\code{distribution_type}:}{The type of distribution (e.g., "data",
 #'     "process"), where a process distribution can refer to a fixed effect or a
@@ -271,7 +271,7 @@ setup_default_parameters_template <- function(n_parameters = 1) {
     length = NA_real_,
     timing = NA_integer_,
     value = NA_real_,
-    estimation_status = NA_character_,
+    estimation_type = NA_character_,
     distribution_type = NA_character_,
     distribution = NA_character_
   ) |>
@@ -332,7 +332,7 @@ choose_default_Growth_module_type <- function(data) {
 #' @description
 #' This function creates default growth parameters for a Fisheries Integrated
 #' Modeling System (FIMS) model. It generates a tibble with fields for
-#' module name, module type, label, value, and estimation status.
+#' module name, module type, label, value, and estimation type.
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data. Required when `module_type = "VonBertalanffySchnute"`.
 #' @param module_type A character string specifying the type of growth module.
@@ -432,7 +432,7 @@ setup_default_Growth <- function(
         28,
         73
       ),
-      estimation_status = c(
+      estimation_type = c(
         "fixed_effects",
         "fixed_effects",
         "fixed_effects",
@@ -548,25 +548,25 @@ setup_default_Population <- function(
   default <- setup_default_parameters_template(
     n_parameters = n_years * n_ages
   ) |>
-    # Add the module type, label, value, and estimation status
+    # Add the module type, label, value, and estimation type
     dplyr::mutate(
       label = "log_M",
       value = .env$log_M,
       age = rep(ages, n_years),
       timing = rep(years, each = n_ages),
-      estimation_status = "not_estimated"
+      estimation_type = "not_estimated"
     ) |>
     dplyr::add_row(
       label = "log_init_naa",
       age = get_ages(data),
       value = .env$log_init_naa,
-      estimation_status = "fixed_effects"
+      estimation_type = "fixed_effects"
     ) |>
     dplyr::add_row(
       label = "proportion_female",
       age = if (length(proportion_female) == 1) NA else ages,
       value = .env$proportion_female,
-      estimation_status = "not_estimated"
+      estimation_type = "not_estimated"
     ) |>
     dplyr::mutate(
       module_name = "Population"
@@ -580,7 +580,7 @@ setup_default_Population <- function(
 #' two specified parameters, the inflection point and slope.
 #' @return
 #' A tibble containing the default logistic parameters, with inflection_point
-#' and slope values and their estimation status. See \code{\link{setup_default_parameters}}
+#' and slope values and their estimation type. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
 #' @noRd
 #' @seealso
@@ -592,12 +592,12 @@ setup_default_Population <- function(
 setup_default_Logistic <- function() {
   # Create a template for default parameters
   default <- setup_default_parameters_template(n_parameters = 2) |>
-    # Add the module type, label, value, and estimation status
+    # Add the module type, label, value, and estimation type
     dplyr::mutate(
       module_type = "Logistic",
       label = c("inflection_point", "slope"),
       value = c(2, 1),
-      estimation_status = "fixed_effects"
+      estimation_type = "fixed_effects"
     )
 }
 
@@ -610,7 +610,7 @@ setup_default_Logistic <- function() {
 #' @return
 #' A tibble containing the default double logistic parameters,
 #' inflection_point_asc, slope_asc, inflection_point_desc, and slope_desc
-#' values and their estimation status. See \code{\link{setup_default_parameters}}
+#' values and their estimation type. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
 #' @seealso
 #' * [setup_default_parameters()]
@@ -631,7 +631,7 @@ setup_default_DoubleLogistic <- function() {
       ),
       # TODO: Determine if inflection_point_desc should really be 4?
       value = c(2, 1, 4, 1),
-      estimation_status = "fixed_effects"
+      estimation_type = "fixed_effects"
     )
 }
 
@@ -643,7 +643,7 @@ setup_default_DoubleLogistic <- function() {
 #' inflection point=2 and slope=1.
 #' Following recommended practices for age-specific selectivity, default
 #' realized selectivity at ages >= 10 is functionally equal to 1.
-#' The default estimation status for the max age selectivity parameter
+#' The default estimation type for the max age selectivity parameter
 #' is also set to "not_estimated".
 #' @return
 #' A tibble containing the default age-specific parameters on the logit scale.
@@ -664,7 +664,7 @@ setup_default_AgeSpecific <- function(
       label = "logit_sel_at_age",
       age = get_ages(data),
       value = qlogis(1 / (1 + (exp(-1 * (get_ages(data) - 2))))),
-      estimation_status = c(
+      estimation_type = c(
         rep("fixed_effects", length(get_ages(data)) - 1),
         "not_estimated"
       )
@@ -773,7 +773,7 @@ setup_default_Fleet <- function(
       fleet = .env$fleet,
       label = "log_q",
       value = 0,
-      estimation_status = if (has_index) "fixed_effects" else "not_estimated"
+      estimation_type = if (has_index) "fixed_effects" else "not_estimated"
     )
 
   # Set up default parameters for fishing mortality
@@ -786,7 +786,7 @@ setup_default_Fleet <- function(
       label = "log_Fmort",
       timing = get_start_year(data):get_end_year(data),
       value = if (has_catch) -3 else -200,
-      estimation_status = if (has_catch) "fixed_effects" else "not_estimated"
+      estimation_type = if (has_catch) "fixed_effects" else "not_estimated"
     )
 
   # A catch of 0 means the fleet did not fish that year. Nothing in the data
@@ -804,8 +804,8 @@ setup_default_Fleet <- function(
       value = dplyr::if_else(
         .data$timing %in% zero_catch_years, -200, .data$value
       ),
-      estimation_status = dplyr::if_else(
-        .data$timing %in% zero_catch_years, "not_estimated", .data$estimation_status
+      estimation_type = dplyr::if_else(
+        .data$timing %in% zero_catch_years, "not_estimated", .data$estimation_type
       )
     )
   # Compile all default parameters into a single list
@@ -855,7 +855,7 @@ setup_default_Maturity <- function(
     # now. See more details from
     # https://github.com/orgs/NOAA-FIMS/discussions/944.
     dplyr::mutate(
-      estimation_status = "not_estimated",
+      estimation_type = "not_estimated",
       module_name = "Maturity"
     )
 }
@@ -897,7 +897,7 @@ setup_default_BevertonHoltRecruitment <- function(
     dplyr::mutate(
       label = "log_rzero",
       value = log(1e+06),
-      estimation_status = "fixed_effects"
+      estimation_type = "fixed_effects"
     )
   logit_steep <- setup_default_parameters_template(
     n_parameters = 1
@@ -905,7 +905,7 @@ setup_default_BevertonHoltRecruitment <- function(
     dplyr::mutate(
       label = "logit_steep",
       value = -log(1.0 - 0.75) + log(0.75 - 0.2),
-      estimation_status = "not_estimated"
+      estimation_type = "not_estimated"
     )
 
   log_devs <- setup_default_parameters_template(
@@ -916,7 +916,7 @@ setup_default_BevertonHoltRecruitment <- function(
       label = "log_devs",
       value = 0.0,
       timing = (get_start_year(data) + 1):get_end_year(data),
-      estimation_status = "random_effects",
+      estimation_type = "random_effects",
       distribution_type = "process",
       distribution = .env$distribution
     )
@@ -926,7 +926,7 @@ setup_default_BevertonHoltRecruitment <- function(
         tibble::tibble(
           label = "log_devs",
           timing = (get_start_year(data) + 1):get_end_year(data),
-          estimation_status = "not_estimated",
+          estimation_type = "not_estimated",
           distribution_type = NA_character_
         ),
         by = c("label", "timing")
@@ -979,7 +979,7 @@ setup_default_DnormDistribution <- function(
     dplyr::mutate(
       label = "log_sd",
       value = !!value,
-      estimation_status = "not_estimated",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dnorm"
     )
@@ -1031,7 +1031,7 @@ setup_default_DlnormDistribution <- function(
 
   default <- default |>
     dplyr::mutate(
-      estimation_status = "not_estimated",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dlnorm"
     )
@@ -1099,7 +1099,7 @@ setup_default_Recruitment <- function(
       dplyr::rows_update(
         tibble::tibble(
           label = "log_sd",
-          estimation_status = "fixed_effects"
+          estimation_type = "fixed_effects"
         ),
         by = "label"
       )

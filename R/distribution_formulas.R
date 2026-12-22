@@ -29,7 +29,7 @@ check_distribution_validity <- function(args) {
 
   # Only process distributions are currently validated here.
   available_distributions <- c("lognormal", "gaussian")
-  elements_of_sd <- c("value", "estimation_status")
+  elements_of_sd <- c("value", "estimation_type")
 
   # Start a bulleted list of errors and add to it in each if statement
   abort_bullets <- c(
@@ -87,17 +87,17 @@ check_distribution_validity <- function(args) {
       )
     }
     if (
-      length(sd[["estimation_status"]]) > 1 &&
-        length(sd[["value"]]) != length(sd[["estimation_status"]])
+      length(sd[["estimation_type"]]) > 1 &&
+        length(sd[["value"]]) != length(sd[["estimation_type"]])
     ) {
       sd_length <- length(sd[["value"]])
-      est_length <- length(sd[["estimation_status"]])
+      est_length <- length(sd[["estimation_type"]])
       abort_bullets <- c(
         abort_bullets,
-        "x" = "The sizes of {.var value} and {.var estimation_status} within {.var sd}
+        "x" = "The sizes of {.var value} and {.var estimation_type} within {.var sd}
                must match if more than one value is specified for the latter.",
         "i" = "The length of {.var sd[['value']]} is {.code {sd_length}}.",
-        "i" = "The length of {.var sd[['estimation_status']]} is
+        "i" = "The length of {.var sd[['estimation_type']]} is
                {.code {est_length}}."
       )
     }
@@ -177,7 +177,7 @@ initialize_data_distribution <- function(
     new_module$log_sd[] <- log(
       unlist(uncertainty_split[[ancillary_parameter]], use.names = FALSE)
     )
-    new_module$log_sd$set_estimation_status("not_estimated")
+    new_module$log_sd$set_estimation_types("not_estimated")
   }
   if ("offset_expected" %in% names(new_module)) {
     # Rows without a formula hold placeholder values, so only rows with a
@@ -274,11 +274,11 @@ initialize_data_distribution <- function(
 #' @param sd A list of length two. The first entry is named `"value"` and it
 #'   stores the initial values (scalar or vector) for the relevant standard
 #'   deviations. The default is `value = 1`. The second entry is named
-#'  `"estimation_status"` and it stores a vector of booleans (default =
+#'  `"estimation_type"` and it stores a vector of booleans (default =
 #'   "not_estimated") is a string indicating whether or not standard deviation is
 #'   estimated as a fixed effect. If `"value"` is a vector and
-#'   `"estimation_status"` is a scalar, the single value specified
-#'   `"estimation_status"` value will be repeated to match the length of `value`.
+#'   `"estimation_type"` is a scalar, the single value specified
+#'   `"estimation_type"` value will be repeated to match the length of `value`.
 #'   Otherwise, the dimensions of the two must match.
 #' @param par A string specifying the parameter name the distribution applies
 #'   to. Parameters must be members of the specified module. Use
@@ -302,7 +302,7 @@ initialize_data_distribution <- function(
 #'   module = recruitment,
 #'   par = "log_devs",
 #'   family = gaussian(),
-#'   sd = list(value = 0.4, estimation_status = "not_estimated")
+#'   sd = list(value = 0.4, estimation_type = "not_estimated")
 #' )
 #' }
 initialize_process_distribution <- function(
@@ -311,7 +311,7 @@ initialize_process_distribution <- function(
   family = NULL,
   sd = tibble::tibble(
     value = 1,
-    estimation_status = "fixed_effects"
+    estimation_type = "fixed_effects"
   )
 ) {
   # validity check on user input
@@ -340,9 +340,9 @@ initialize_process_distribution <- function(
   }
 
   new_module$log_sd[] <- log(sd[["value"]])
-  estimation_status <- sd[["estimation_status"]]
-  estimation_status[is.na(estimation_status)] <- "not_estimated"
-  new_module$log_sd$set_estimation_status(estimation_status)
+  estimation_type <- sd[["estimation_type"]]
+  estimation_type[is.na(estimation_type)] <- "not_estimated"
+  new_module$log_sd$set_estimation_types(estimation_type)
 
   n_dim <- length(module$field(par))
 

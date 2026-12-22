@@ -40,12 +40,12 @@ test_that("catch-at-age model (deterministic MLE with wrappers) works with corre
 
   parameters <- FIMS::parameters_big
   number_fixed_effects <- parameters |>
-    dplyr::filter(estimation_status == "fixed_effects") |>
-    dplyr::pull(estimation_status) |>
+    dplyr::filter(estimation_type == "fixed_effects") |>
+    dplyr::pull(estimation_type) |>
     length()
   number_random_effects <- parameters |>
-    dplyr::filter(estimation_status == "random_effects") |>
-    dplyr::pull(estimation_status) |>
+    dplyr::filter(estimation_type == "random_effects") |>
+    dplyr::pull(estimation_type) |>
     length()
 
   #' @description Test that the number of fixed parameters are correct.
@@ -98,12 +98,12 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
 
     parameters <- readRDS(testthat::test_path("fixtures", "parameters_model_comparison_project_fixed_effects.RDS"))
     number_fixed_effects <- parameters |>
-      dplyr::filter(estimation_status == "fixed_effects") |>
-      dplyr::pull(estimation_status) |>
+      dplyr::filter(estimation_type == "fixed_effects") |>
+      dplyr::pull(estimation_type) |>
       length()
     number_random_effects <- parameters |>
-      dplyr::filter(estimation_status == "random_effects") |>
-      dplyr::pull(estimation_status) |>
+      dplyr::filter(estimation_type == "random_effects") |>
+      dplyr::pull(estimation_type) |>
       length()
 
     #' @description Test that the number of fixed parameters are correct.
@@ -246,7 +246,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     )
   })
 
-  test_that("catch-at-age model (estimation MLE with wrappers) works with mixed estimation status", {
+  test_that("catch-at-age model (estimation MLE with wrappers) works with mixed estimation type", {
     # Load setup data
     data_age_comp <- readRDS(testthat::test_path("fixtures", "data_age_comp.RDS"))
 
@@ -255,30 +255,30 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     ) |>
       dplyr::mutate(
         value = dplyr::if_else(
-          estimation_status != "not_estimated",
+          estimation_type != "not_estimated",
           value / initial_value_scale,
           value
         )
       )
 
     # Force fleet1's Fmort to be not_estimated for the first 10 years.
-    # From years 11-30, the Fmort estimation status is fixed_effects.
-    fit_mixed_estimation_status <- modified_parameters |>
+    # From years 11-30, the Fmort estimation type is fixed_effects.
+    fit_mixed_estimation_type <- modified_parameters |>
       dplyr::mutate(
-        estimation_status = dplyr::if_else(
+        estimation_type = dplyr::if_else(
           fleet == "fleet1" & label == "log_Fmort" & timing %in% 1:10,
           "not_estimated",
-          estimation_status
+          estimation_type
         )
       ) |>
       initialize_fims(data = data_age_comp) |>
       fit_fims(optimize = TRUE)
     clear()
 
-    mixed_output <- get_estimates(fit_mixed_estimation_status) |>
+    mixed_output <- get_estimates(fit_mixed_estimation_type) |>
       dplyr::filter(label == "log_Fmort", module_id == 1)
     expect_equal(
-      dplyr::count(mixed_output, estimation_status) |> tibble::deframe(),
+      dplyr::count(mixed_output, estimation_type) |> tibble::deframe(),
       c(fixed_effects = 20, not_estimated = 10)
     )
     #' @description Test that there are 20 years of estimates with standard errors because they are estimated as fixed effects.
@@ -287,10 +287,10 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       10
     )
 
-    #' @description Test that the output from FIMS matches the model comparison project OM values when Fmort estimation statuses are mixed.
+    #' @description Test that the output from FIMS matches the model comparison project OM values when Fmort estimation types are mixed.
     validate_fims(
-      report = get_report(fit_mixed_estimation_status),
-      estimates = get_estimates(fit_mixed_estimation_status),
+      report = get_report(fit_mixed_estimation_type),
+      estimates = get_estimates(fit_mixed_estimation_type),
       om_input = om_input_list[[iter_id]],
       om_output = om_output_list[[iter_id]],
       em_input = em_input_list[[iter_id]],
@@ -306,7 +306,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     parameters <- readRDS(
       testthat::test_path("fixtures", "parameters_model_comparison_project.RDS")
     )
-    # Set all non-NA estimation statuses to "not_estimated" and initialize the model
+    # Set all non-NA estimation types to "not_estimated" and initialize the model
     initialized_model <- parameters |>
       dplyr::rows_update(
         # log_devs has a special error when set to not_estimated
@@ -329,10 +329,10 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
         by = c("module_name", "label")
       ) |>
       dplyr::mutate(
-        estimation_status = dplyr::if_else(
-          !is.na(estimation_status),
+        estimation_type = dplyr::if_else(
+          !is.na(estimation_type),
           "not_estimated",
-          estimation_status
+          estimation_type
         )
       ) |>
       initialize_fims(
@@ -381,7 +381,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
         y = tibble::tibble(
           label = "log_devs",
           timing = 2:get_n_years(data_age_length_comp),
-          estimation_status = "not_estimated"
+          estimation_type = "not_estimated"
         ),
         by = c("label", "timing")
       )

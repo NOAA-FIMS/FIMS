@@ -213,7 +213,7 @@ make_vonb_model_comparison_context <- function() {
   base_parameters <- FIMS::parameters_big |>
     dplyr::mutate(
       value = dplyr::if_else(
-        estimation_status != "not_estimated",
+        estimation_type != "not_estimated",
         value * initial_value_scale,
         value
       )
@@ -300,12 +300,12 @@ test_that("reference lengths survive initialization across estimation settings",
   for (i in seq_len(nrow(settings))) {
     parameters <- ctx$parameters |>
       dplyr::mutate(
-        estimation_status = dplyr::case_when(
+        estimation_type = dplyr::case_when(
           module_name == "Growth" & label == "mean_length_young" ~
             settings$young[i],
           module_name == "Growth" & label == "mean_length_old" ~
             settings$old[i],
-          TRUE ~ estimation_status
+          TRUE ~ estimation_type
         )
       )
 
