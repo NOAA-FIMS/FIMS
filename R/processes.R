@@ -748,7 +748,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
     FUN = function(block_values) mean(block_values, na.rm = TRUE)
   )
 
-  template <- process_template(rows, target, names(category_table(parameters)))
+  template <- process_template(rows, target)
   hyperparameters <- list(
     dplyr::mutate(template,
       label = "log_sd", value = log(sd[["value"]]),
@@ -793,9 +793,11 @@ process_rho_labels <- list(
 
 #' The row a process's own parameters (log_sd, logit_rho) start from
 #'
-#' 1 value for the whole process, so no year, age, axis level or flow.
+#' 1 value for the whole process, so no year, age or flow, and no level in a
+#' column that is not reserved, such as an axis or a data column FIMS does
+#' not read.
 #' @noRd
-process_template <- function(rows, target, axes) {
+process_template <- function(rows, target) {
   template <- dplyr::slice(rows, 1) |>
     dplyr::mutate(
       age = NA, timing = NA, estimation_type = "fixed_effects",
@@ -803,8 +805,8 @@ process_template <- function(rows, target, axes) {
       target_label = target, distribution_type = "process",
       distribution = "Dnorm"
     )
-  level_columns <- intersect(c(axes, "to"), names(template))
-  template[level_columns] <- NA
+  level_columns <- c(setdiff(names(template), partition_reserved_names), "to")
+  template[intersect(level_columns, names(template))] <- NA
   template
 }
 
@@ -844,9 +846,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
   grouping_columns[is_index] <- process_index_columns[grouping[is_index]]
   grouping_columns[grouping == "from"] <- process[["flow_axis"]]
   groups <- dplyr::distinct(rows[grouping_columns])
-  template <- process_template(
-    rows, target, names(category_table(parameters))
-  )
+  template <- process_template(rows, target)
   deviations <- template[rep(1, nrow(groups)), ]
   deviations[grouping_columns] <- groups
   deviations <- dplyr::mutate(deviations,
@@ -935,8 +935,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     parameters, labels[length(labels)], module_name, fleet, transition_name
   )
   template <- process_template(
-    dplyr::filter(parameters, last_target), NA_character_,
-    names(category_table(parameters))
+    dplyr::filter(parameters, last_target), NA_character_
   )
   correlations <- dplyr::mutate(template[rep(1, length(pair_labels)), ],
     label = "cholesky_correlation", value = 0, target_label = pair_labels
@@ -1289,9 +1288,9 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
       target_label = target, distribution_type = "prior",
       distribution = prior[["distribution"]]
     )
-  # The prior scores every value of its target, so its rows have NA on every
-  # axis, which covers every level.
-  template[partition_axes(parameters)] <- NA
+  # The prior scores every value of its target, so its rows have NA in every
+  # column that is not reserved, such as an axis, which covers every level.
+  template[setdiff(names(template), partition_reserved_names)] <- NA
   parameter_rows <- Map(function(row_label, row_value) {
     dplyr::mutate(template, label = row_label, value = row_value)
   }, names(prior[["rows"]]), prior[["rows"]])

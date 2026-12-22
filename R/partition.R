@@ -206,6 +206,29 @@ partition_axes <- function(parameters) {
   )]
 }
 
+#' Parameter columns with levels that are not axes
+#'
+#' A level on a parameter row in a column that is not an axis would limit the
+#' row to fish the model does not track, so every category would read it.
+#' setup_default_parameters() writes log_Fmort rows with the levels of each
+#' data column FIMS does not read, and a process or prior on log_Fmort copies
+#' them. So log_Fmort rows may have levels in data columns, which
+#' check_fishing_columns() and the log_Fmort size checks read.
+#'
+#' @param parameters The parameter tibble.
+#' @param axes The axes of the partition.
+#' @param data_columns The column names of the data.
+#' @return The column names, character(0) when there are none.
+#' @noRd
+non_axis_columns <- function(parameters, axes, data_columns) {
+  is_log_fmort <- parameters[["label"]] %in% "log_Fmort" |
+    add_process_columns(parameters)[["target_label"]] %in% "log_Fmort"
+  Filter(function(column) {
+    is_checked <- !(is_log_fmort & column %in% data_columns)
+    any(!is.na(parameters[[column]][is_checked]))
+  }, setdiff(names(parameters), c(partition_reserved_names, axes)))
+}
+
 #' The category table: 1 row per category, 1 column per axis
 #'
 #' A model with no axes has 1 category and no columns.
@@ -348,6 +371,7 @@ initialize_partition <- function(parameters, data) {
     is_partition & !parameters[["estimation_type"]] %in% c("constant", NA),
   ]
   parameters <- dplyr::filter(parameters, !is_partition)
+  non_axes <- non_axis_columns(parameters, axes, names(get_data(data)))
   data_rows <- get_data(data)
   catch_fleets <- unique(
     data_rows[["fleet"]][data_rows[["type"]] %in% "catch"]
@@ -361,6 +385,15 @@ initialize_partition <- function(parameters, data) {
         have the {.var estimation_type}
         {.val {unique(not_constant[['estimation_type']])}}. They name the
         categories, so they are constant."
+      )
+    },
+    if (length(non_axes) > 0) {
+      cli::format_inline(
+        "Parameter rows have levels in {.val {non_axes}}, which {?is not an
+        axis/are not axes}, so every category would read them. Add {?it/them}
+        with {.fn add_partition}, or remove {?the column/the columns}. Find
+        the rows with {.code dplyr::filter(parameters,
+        !is.na({non_axes[1]}))}."
       )
     },
     if (length(axes) > 0) {
@@ -381,8 +414,12 @@ initialize_partition <- function(parameters, data) {
     bullets <- rlang::names2(problems)
     cli::cli_abort(c(
       stats::setNames(problems, dplyr::if_else(bullets == "", "x", bullets)),
-      "i" = "The axes are {.val {axes}}. {.code NA} on an axis covers every
-      level of it."
+      "i" = if (length(axes) > 0) {
+        "The axes are {.val {axes}}. {.code NA} on an axis covers every level
+        of it."
+      } else {
+        "The model has no axes."
+      }
     ))
   }
   list(categories = categories, axes = axes, parameters = parameters)

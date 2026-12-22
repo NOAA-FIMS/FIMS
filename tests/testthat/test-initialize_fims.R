@@ -2130,19 +2130,19 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a data column the ca
       initialize_fims(data = frame),
     regexp = "log_Fmort size mismatch(.|\n)*source"
   )
-  # A year with no log_Fmort row, and a column only in the parameters.
   missing_year <- default_parameters |>
-    dplyr::filter(!(label == "log_Fmort" & fleet %in% "fleet1" & timing == 3)) |>
-    dplyr::mutate(block = dplyr::if_else(label == "log_Fmort", "early", NA))
+    dplyr::filter(!(label == "log_Fmort" & fleet %in% "fleet1" & timing == 3))
   #' @description Test that the catch-at-age model stops for a fleet with no log_Fmort row in a year.
-  error <- expect_error(
+  expect_error(
     object = initialize_fims(missing_year, data = data),
     regexp = "log_Fmort size mismatch"
   )
-  #' @description Test that the stop for a year with no log_Fmort row does not blame a column that is only in the parameters, or say to remove it from the data.
-  expect_no_match(
-    object = conditionMessage(error),
-    regexp = "block|from the data"
+  by_block <- default_parameters |>
+    dplyr::mutate(block = dplyr::if_else(label == "log_Fmort", "early", NA))
+  #' @description Test that the catch-at-age model stops for log_Fmort rows with a level in a column the data do not have, which every fish would read, and names the column.
+  expect_error(
+    object = initialize_fims(by_block, data = data),
+    regexp = "rows by block"
   )
 })
 
@@ -2333,10 +2333,10 @@ test_that("`initialize_fims()` errors for log_Fmort rows by a column the schedul
     dplyr::mutate(two_sex[is_fleet1_f, ], gear = "trawl", note = "checked"),
     dplyr::mutate(two_sex[is_fleet1_f, ], gear = "longline", note = "checked")
   )
-  #' @description Test that the schedule core with an axis stops for 2 log_Fmort rows a year by a parameter column that is not an axis, names the category and the column but not a column with 1 value, and says to remove it from the parameters.
+  #' @description Test that the schedule core with an axis stops for log_Fmort rows with levels in parameter columns that are neither axes nor data columns, and names both columns.
   expect_error(
     object = initialize_fims(by_gear, data = FIMSFrame(data_with_axis())),
-    regexp = "rows\\s+a\\s+year\\s+for\\s+\"female\"(.|\n)*differ\\s+in\\s+\"gear\"\\.(.|\n)*column\\s+\"gear\"\\s+from\\s+the\\s+parameters"
+    regexp = "levels\\s+in\\s+\"gear\"\\s+and\\s+\"note\",\\s+which\\s+are\\s+not\\s+axes"
   )
   is_fleet1_f <- default_parameters[["label"]] == "log_Fmort" &
     default_parameters[["fleet"]] %in% "fleet1"

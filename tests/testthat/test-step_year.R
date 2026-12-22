@@ -189,6 +189,17 @@ test_that("step_year() returns correct error messages", {
     ),
     regexp = "fims.core = \"schedule\""
   )
+  female_m_only <- dplyr::mutate(default_parameters,
+    sex = dplyr::if_else(label == "log_M", "female", NA_character_)
+  )
+  #' @description Test that the catch-at-age model refuses a log_M row by sex, and says the schedule core reads it only with sex as an axis.
+  expect_error(
+    object = withr::with_options(
+      list(fims.core = "catch_at_age"),
+      initialize_fims(female_m_only, data_4_model)
+    ),
+    regexp = "\"sex\"\\s+also\\s+need\\s+it\\s+as\\s+an\\s+axis"
+  )
   #' @description Test that initialize_fims() refuses a model core it does not have.
   expect_error(
     object = withr::with_options(

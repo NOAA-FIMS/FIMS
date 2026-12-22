@@ -109,6 +109,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 - `initialize_fims()` stops when 2 rows cover a category and neither is more specific. For example, with sex and area axes, a row for females in every area and a row for both sexes in area 1 both cover females in area 1.
 - Rows with different `timing` or `age` never cover the same value.
 - `proportion_female`, `recruitment_proportion` and `log_init_naa` take 1 category per row. `initialize_fims()` stops otherwise.
+- A level in a parameter column that is not an axis stops `initialize_fims()`, as every category would read the row. `log_Fmort` rows may keep the levels of data columns FIMS does not read (see "F and the catch rows").
 - In the data, `NA` on an axis is the sum over its levels.
 
 ### Rows by age

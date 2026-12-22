@@ -845,11 +845,69 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   )
 })
 
+test_that("initialize_partition() reads log_Fmort rows by a data column FIMS does not read", {
+  # FIMSFrame() ignores the region column with a warning, and
+  # setup_default_parameters() writes its level on the log_Fmort rows. The
+  # process on log_Fmort keeps it, and its sd and the prior on that sd are 1
+  # value for the whole process.
+  data_region <- suppressWarnings(
+    FIMSFrame(dplyr::mutate(data_big, region = "GOA"))
+  )
+  parameters <- setup_default_parameters(data_region) |>
+    add_process(
+      log_Fmort ~ 1 + ar1(1 | year),
+      module_name = "Fleet",
+      fleet = "fleet1"
+    ) |>
+    add_priors(
+      log_Fmort_log_sd ~ normal(mean = -1, sd = 1),
+      module_name = "Fleet",
+      fleet = "fleet1"
+    )
+  #' @description Test that initialize_partition() builds a model with log_Fmort rows by a data column FIMS does not read, a process on log_Fmort and a prior on the process sd.
+  expect_no_error(
+    object = FIMS:::initialize_partition(parameters, data_region)
+  )
+  is_one_value <- parameters[["label"]] %in% c("log_sd", "logit_rho") |
+    parameters[["target_label"]] %in% "log_Fmort_log_sd"
+  #' @description Test that the process sd and rho, and the prior on the sd, have no level in the data column, as each is 1 value for the whole process.
+  expect_true(all(is.na(parameters[["region"]][is_one_value])))
+})
+
 test_that("initialize_partition() returns correct error messages", {
   #' @description Test that initialize_partition() stops when the data have no column for an axis.
   expect_error(
     object = FIMS:::initialize_partition(two_sex, data_4_model),
     regexp = "no \"sex\" column"
+  )
+  female_m_only <- dplyr::mutate(default_parameters,
+    sex = dplyr::if_else(label == "log_M", "female", NA_character_)
+  )
+  #' @description Test that initialize_partition() stops for a log_M row with a sex level in a model with no partition, which every fish would read, and says the model has no axes.
+  expect_error(
+    object = FIMS:::initialize_partition(female_m_only, data_4_model),
+    regexp = paste0(
+      "levels\\s+in\\s+\"sex\",\\s+which\\s+is\\s+not\\s+an\\s+axis",
+      "(.|\n)*no\\s+axes"
+    )
+  )
+  west_m_only <- dplyr::mutate(two_sex,
+    area = dplyr::if_else(label == "log_M", "west", NA_character_)
+  )
+  #' @description Test that initialize_partition() stops for a log_M row with an area level in a model split by sex only, which both sexes would read in every area.
+  expect_error(
+    object = FIMS:::initialize_partition(west_m_only, data_two_sex),
+    regexp = "levels\\s+in\\s+\"area\",\\s+which\\s+is\\s+not\\s+an\\s+axis"
+  )
+  male_fleet1_f <- dplyr::mutate(default_parameters,
+    sex = dplyr::if_else(
+      label == "log_Fmort" & fleet == "fleet1", "male", NA_character_
+    )
+  )
+  #' @description Test that initialize_partition() stops for log_Fmort rows with a level in a column the data do not have, which every fish would read.
+  expect_error(
+    object = FIMS:::initialize_partition(male_fleet1_f, data_4_model),
+    regexp = "levels\\s+in\\s+\"sex\",\\s+which\\s+is\\s+not\\s+an\\s+axis"
   )
   derived_male <- two_sex |>
     dplyr::mutate(estimation_type = dplyr::if_else(

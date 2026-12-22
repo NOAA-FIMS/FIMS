@@ -231,11 +231,9 @@ check_catch_at_age_inputs <- function(parameters, data) {
   # check_catch_and_index_rows_by_year() stops when a year has more than 1
   # catch row, such as a total and 1 row by the column.
   has_partition <- any(parameters[["module_name"]] %in% "Partition")
-  is_log_fmort <- parameters[["label"]] %in% "log_Fmort" |
-    add_process_columns(parameters)[["target_label"]] %in% "log_Fmort"
-  axis_columns <- Filter(function(column) {
-    !has_partition && any(!is.na(parameters[[column]][!is_log_fmort]))
-  }, setdiff(names(parameters), partition_reserved_names))
+  axis_columns <- if (!has_partition) {
+    non_axis_columns(parameters, character(0), names(get_data(data)))
+  }
   found <- c(
     if (has_partition) "a partition",
     if (length(axis_columns) > 0) paste("rows by", axis_columns),
@@ -250,7 +248,11 @@ check_catch_at_age_inputs <- function(parameters, data) {
       "x" = "The inputs have {.val {found}}, which the catch-at-age model
       does not read.",
       "i" = "The schedule core reads them. Build it with
-      {.code options(fims.core = \"schedule\")}."
+      {.code options(fims.core = \"schedule\")}.",
+      "i" = if (length(axis_columns) > 0) {
+        "Rows by {.val {axis_columns}} also need {?it/them} as {?an axis/axes}
+        of a partition ({.fn add_partition})."
+      }
     ))
   }
   invisible(TRUE)
