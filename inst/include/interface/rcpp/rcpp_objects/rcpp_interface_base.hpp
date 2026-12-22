@@ -342,10 +342,9 @@ class VariableVector {
     auto validate_estimation_type = [&](const std::string& est_type) {
       if (est_type != "not_estimated" && est_type != "fixed_effects" &&
           est_type != "random_effects") {
-        throw std::invalid_argument(
-            "Invalid estimation_type: " + est_type +
-            ". Valid options are: not_estimated, "
-            "fixed_effects, or random_effects.");
+        throw std::invalid_argument("Invalid estimation_type: " + est_type +
+                                    ". Valid options are: not_estimated, "
+                                    "fixed_effects, or random_effects.");
       }
     };
 
