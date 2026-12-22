@@ -14,7 +14,8 @@ fit_fims(
   control = list(eval.max = 10000, iter.max = 10000, trace = 0),
   filename = NULL,
   getReportCovariance = FALSE,
-  report_age_to_length_conversion_derived = FALSE
+  report_age_to_length_conversion_derived = FALSE,
+  jacobian = FALSE
 )
 }
 \arguments{
@@ -70,6 +71,14 @@ argument is used only when the sdreport is calculated (see \code{get_sd}).}
 age-to-length conversion for every fleet and year in
 \code{age_to_length_conversion_derived}. It is large, so it is left out by
 default.}
+
+\item{jacobian}{A logical, with the default \code{FALSE}. Use \code{TRUE} only for
+MCMC. Each prior on a natural value, such as \code{M ~ normal(0.2, 0.05)} in
+\code{\link[=add_priors]{add_priors()}}, then adds the log Jacobian of its transformation, such
+as log(M) for M estimated on the log scale, so the sampler draws M from
+that prior. A prior on the scale the model estimates, such as
+\code{log(M) ~ normal(log(0.2), 0.2)}, needs none. With \code{FALSE}, the
+estimates maximize the likelihood times the prior on the natural value.}
 }
 \value{
 An object of class \code{FIMSFit} is returned, where the structure is the same

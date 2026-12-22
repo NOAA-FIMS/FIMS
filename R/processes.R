@@ -1366,10 +1366,12 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' Any parameter can take a prior, on its natural value or on the scale the
 #' model estimates it:
 #' - A module parameter by its tibble label, such as `steepness` or `q`, for
-#'   a prior on the natural value.
+#'   a prior on the natural value. For MCMC, [fit_fims()] with
+#'   `jacobian = TRUE` adds the log Jacobian of the transformation, so the
+#'   prior is a density of the natural value.
 #' - The same label with the link of its scale, such as `log(q)` or
-#'   `logit(steepness)`, for a prior on the scale the model estimates it.
-#'   Any other link stops.
+#'   `logit(steepness)`, for a prior on the scale the model estimates it,
+#'   which needs no Jacobian. Any other link stops.
 #' - A growth parameter estimated on a log or logit scale by that label, such
 #'   as `log_mean_length_young ~ normal(mean = log(280), sd = 0.1)`, so the
 #'   prior's scale is the one the label says. An estimated `mean_length_old`

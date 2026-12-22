@@ -304,7 +304,10 @@ evaluate_density <- function(density, inputs) {
 #' data
 #'
 #' The order is the order of `nll_components`, which label_nll_components()
-#' names.
+#' names. With `model_data$jacobian` TRUE (fit_fims()), a prior on a natural
+#' value, such as M, subtracts the log Jacobian of its values from its
+#' component (log_jacobian()), so the posterior is a density of the working
+#' values the model samples. A prior on a working value needs none.
 #'
 #' @param parameters The flat parameter list. Densities name their parameters
 #'   by flat name ("Catchability.survey1.log_q").
@@ -342,6 +345,10 @@ model_likelihood <- function(parameters, model_data, model) {
       }
     }
     log_density <- evaluate_density(density, inputs)
+    if (!is.null(density[["jacobian"]]) && model_data[["jacobian"]]) {
+      log_density <- log_density +
+        log_jacobian(inputs[["observed"]], density[["jacobian"]])
+    }
     nll_components <- c(nll_components, -sum(log_density))
     if (density[["distribution_type"]] == "data") {
       # Each observation's log density is reported, and get_estimates()

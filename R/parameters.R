@@ -833,6 +833,27 @@ natural_parameter_specs <- function(parameter_table) {
   stats::setNames(specs, rows[["natural_name"]])
 }
 
+#' Log of the derivative of each natural value by its working value
+#'
+#' For MCMC, a prior on a natural value is a density of the natural value,
+#' and the model samples the working value, so the posterior needs
+#' log |d natural / d working|. For x = exp(w) it is log(x). For
+#' x = a + (b - a) / (1 + exp(-w)) it is log(x - a) + log(b - x) -
+#' log(b - a).
+#'
+#' @param natural_value The natural values the prior scores.
+#' @param jacobian The prior's `jacobian`: the `transformation`, `lower`
+#'   and `upper` of its target.
+#' @noRd
+log_jacobian <- function(natural_value, jacobian) {
+  if (jacobian[["transformation"]] == "log") {
+    return(log(natural_value))
+  }
+  lower <- jacobian[["lower"]]
+  upper <- jacobian[["upper"]]
+  log(natural_value - lower) + log(upper - natural_value) - log(upper - lower)
+}
+
 # Labels that were written on their working scale, by their old label, with
 # the natural label that replaced them and how an old value x becomes natural
 # (cli markup, for check_renamed_labels()).

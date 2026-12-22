@@ -57,10 +57,12 @@ Any parameter can take a prior, on its natural value or on the scale the
 model estimates it:
 \itemize{
 \item A module parameter by its tibble label, such as \code{steepness} or \code{q}, for
-a prior on the natural value.
+a prior on the natural value. For MCMC, \code{\link[=fit_fims]{fit_fims()}} with
+\code{jacobian = TRUE} adds the log Jacobian of the transformation, so the
+prior is a density of the natural value.
 \item The same label with the link of its scale, such as \code{log(q)} or
-\code{logit(steepness)}, for a prior on the scale the model estimates it.
-Any other link stops.
+\code{logit(steepness)}, for a prior on the scale the model estimates it,
+which needs no Jacobian. Any other link stops.
 \item A growth parameter estimated on a log or logit scale by that label, such
 as \code{log_mean_length_young ~ normal(mean = log(280), sd = 0.1)}, so the
 prior's scale is the one the label says. An estimated \code{mean_length_old}

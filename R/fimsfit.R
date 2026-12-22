@@ -781,6 +781,13 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #'   age-to-length conversion for every fleet and year in
 #'   `age_to_length_conversion_derived`. It is large, so it is left out by
 #'   default.
+#' @param jacobian A logical, with the default `FALSE`. Use `TRUE` only for
+#'   MCMC. Each prior on a natural value, such as `M ~ normal(0.2, 0.05)` in
+#'   [add_priors()], then adds the log Jacobian of its transformation, such
+#'   as log(M) for M estimated on the log scale, so the sampler draws M from
+#'   that prior. A prior on the scale the model estimates, such as
+#'   `log(M) ~ normal(log(0.2), 0.2)`, needs none. With `FALSE`, the
+#'   estimates maximize the likelihood times the prior on the natural value.
 #' @return
 #' An object of class `FIMSFit` is returned, where the structure is the same
 #' regardless if `optimize = TRUE` or not. The `uncertainty` column of
@@ -828,8 +835,10 @@ fit_fims <- function(input,
                      ),
                      filename = NULL,
                      getReportCovariance = FALSE,
-                     report_age_to_length_conversion_derived = FALSE) {
+                     report_age_to_length_conversion_derived = FALSE,
+                     jacobian = FALSE) {
   rlang::check_number_whole(number_of_newton_steps, min = 0)
+  rlang::check_bool(jacobian)
   if (!is.list(input) || is.null(input[["model_data"]]) ||
     is.null(input[["parameter_table"]])) {
     cli::cli_abort(c(
@@ -900,6 +909,7 @@ fit_fims <- function(input,
   model_data[["adreport"]] <- get_sd
   model_data[["report_age_to_length_conversion_derived_tensor"]] <-
     isTRUE(report_age_to_length_conversion_derived)
+  model_data[["jacobian"]] <- jacobian
   # RTMB records the model once, with parameters as AD values. Some base R
   # functions, such as as.integer(), turn an estimated value into an ordinary
   # number with only the warning below, and the tape keeps that number at
@@ -948,7 +958,8 @@ fit_fims <- function(input,
   obj[["env"]][["fit_fims_arguments"]] <- list(
     get_sd = get_sd,
     report_age_to_length_conversion_derived =
-      report_age_to_length_conversion_derived
+      report_age_to_length_conversion_derived,
+    jacobian = jacobian
   )
   # The map can be edited by name after initialize_fims(), so each row's map
   # level is read from the map used here. This comes after RTMB has checked

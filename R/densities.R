@@ -42,7 +42,9 @@ initialize_densities <- function(parameter_table, axes = character(0),
 #' A prior is its rows with distribution_type "prior" and the target's name
 #' in the model in `target_label`: its working label, such as log_M, for a
 #' prior on the scale the model estimates it, or its natural label, such as
-#' M, for a prior on the natural value. The row labeled expected_mean is the
+#' M, for a prior on the natural value. A prior on a natural value has a
+#' `jacobian`, the transformation and bounds of its target, which the model
+#' adds for MCMC (model_likelihood()). The row labeled expected_mean is the
 #' mean.
 #' Each other row is a parameter of the density, by its label, such as
 #' log_sd. add_priors() writes expected_mean and log_sd. The density is named
@@ -138,6 +140,11 @@ prior_densities <- function(parameter_table, model_data = NULL) {
       fleet = NA_character_
     )
     if (is_natural) {
+      spec[["jacobian"]] <- list(
+        transformation = target_rows[["working_scale"]][1],
+        lower = target_rows[["lower"]][1],
+        upper = target_rows[["upper"]][1]
+      )
       target_rows[["value"]] <- target_rows[["original_value"]]
     }
     # The prior's rows must be its density's parameters, such as log_sd,
@@ -1283,6 +1290,7 @@ resolve_densities <- function(specs, name_table) {
       distribution_type = spec[["distribution_type"]],
       nll_label = spec[["nll_label"]],
       family = spec[["family"]],
+      jacobian = spec[["jacobian"]],
       observed = resolve_sources(
         spec[["target"]], "target", spec, name_table, spec[["positions"]]
       ),

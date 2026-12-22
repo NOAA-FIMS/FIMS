@@ -133,10 +133,13 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
     purrr::pluck("parameter_table") |>
     FIMS:::prior_densities() |>
     purrr::pluck(1)
-  #' @description Test that a prior on q scores the natural q.
+  #' @description Test that a prior on q scores the natural q, and keeps the log transformation of q for its Jacobian.
   expect_equal(
-    object = natural_density[["target"]],
-    expected = "Catchability.survey1.q"
+    object = natural_density[c("target", "jacobian")],
+    expected = list(
+      target = "Catchability.survey1.q",
+      jacobian = list(transformation = "log", lower = 0, upper = Inf)
+    )
   )
   working_density <- parameters_with_prior |>
     FIMS:::initialize_parameters() |>
@@ -148,6 +151,8 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
     object = working_density[["target"]],
     expected = "Catchability.survey1.log_q"
   )
+  #' @description Test that a prior on log(q) has no Jacobian, as it is on the scale the model estimates.
+  expect_null(working_density[["jacobian"]])
 })
 
 test_that("`add_priors()` takes any density of the uncertainty column by its names there", {

@@ -119,10 +119,12 @@ initialize_fims <- function(parameters, data) {
     check_index_catchability_components(model_data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
-  # The forms read natural values (natural_parameters()).
+  # The forms read natural values (natural_parameters()). A prior on a
+  # natural value adds its Jacobian only for MCMC (fit_fims()).
   model_data[["natural_parameters"]] <- natural_parameter_specs(
     parameter_table
   )
+  model_data[["jacobian"]] <- FALSE
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
   derived_parameters <- derived_parameter_specs(parameter_table, axes)
