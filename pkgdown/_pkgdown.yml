@@ -122,10 +122,6 @@ navbar:
           href: articles/training-intro-cpp.html
         - text: Intro to Rcpp
           href: articles/training-intro-rcpp.html
-        - text: -------
-        - text: Research and Development
-        - text: RE Sparsity
-          href: articles/RD-re-sparsity.html
     website:
       text: fims website
       href: https://noaa-fims.github.io/
