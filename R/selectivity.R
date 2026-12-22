@@ -63,9 +63,9 @@ age_specific_selectivity <- function(age, logit_sel_at_age) {
   inv_logit(0, 1, logit_sel_at_age)
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function
-# and its default parameter rows. To add a form, write its function above and
-# add 1 entry here.
+# Forms, by the `module_type` in the parameter tibble: each form's function,
+# its default parameter rows and their rules (see R/forms.R). To add a form,
+# write its function above and add 1 entry here.
 selectivity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_selectivity,
@@ -75,7 +75,12 @@ selectivity_forms <- list(
         value = c(2, 1),
         estimation_type = "fixed_effects"
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "inflection_point", NA, NA, FALSE,
+      "slope", NA, NA, FALSE
+    )
   ),
   DoubleLogistic = fims_form(
     evaluate = double_logistic_selectivity,
@@ -89,11 +94,19 @@ selectivity_forms <- list(
         value = c(2, 1, 4, 1),
         estimation_type = "fixed_effects"
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "inflection_point_asc", NA, NA, FALSE,
+      "slope_asc", NA, NA, FALSE,
+      "inflection_point_desc", NA, NA, FALSE,
+      "slope_desc", NA, NA, FALSE
+    )
   ),
   # The logit of a logistic curve with inflection point 2 and slope 1, so
   # selectivity at ages 10 and older is effectively 1. Following recommended
-  # practice for age-specific selectivity, the oldest age is constant.
+  # practice for age-specific selectivity, the oldest age is constant. It has
+  # 1 value per age.
   AgeSpecific = fims_form(
     evaluate = age_specific_selectivity,
     parameters = function(data) {
@@ -106,7 +119,11 @@ selectivity_forms <- list(
         value = ages - 2,
         estimation_type = c(rep("fixed_effects", length(ages) - 1), "constant")
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "logit_sel_at_age", "each", NA, FALSE
+    )
   )
 )
 

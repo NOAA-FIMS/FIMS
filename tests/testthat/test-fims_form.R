@@ -21,33 +21,57 @@ dome_normal_rows <- function(data) {
     estimation_type = "fixed_effects"
   )
 }
+dome_normal_rules <- tibble::tribble(
+  ~label, ~by_age, ~by_year, ~per_category,
+  "peak", NA, NA, FALSE,
+  "log_width", NA, NA, FALSE
+)
 
 ## IO correctness ----
 test_that("`fims_form()` works with correct inputs", {
   form <- FIMS:::fims_form(
-    evaluate = dome_normal, parameters = dome_normal_rows
+    evaluate = dome_normal, parameters = dome_normal_rows,
+    rules = dome_normal_rules
   )
-  #' @description Test that `fims_form()` returns the form's function, its default rows and its input, the ages.
+  #' @description Test that `fims_form()` returns the form's function, its default rows, its input, the ages, and its rules.
   expect_identical(
     object = form,
     expected = list(
-      evaluate = dome_normal, parameters = dome_normal_rows, inputs = "age"
+      evaluate = dome_normal, parameters = dome_normal_rows, inputs = "age",
+      rules = dome_normal_rules
     )
   )
   #' @description Test that `fims_form()` takes other inputs, or none, as the catchability forms do.
   expect_identical(
     object = FIMS:::fims_form(
       FIMS:::power_catchability, dome_normal_rows,
-      inputs = "index_without_q"
+      inputs = "index_without_q",
+      rules = FIMS:::catchability_forms[["Power"]][["rules"]]
     )[["inputs"]],
     expected = "index_without_q"
   )
   expect_identical(
     object = FIMS:::fims_form(
       FIMS:::linear_catchability, dome_normal_rows,
-      inputs = character(0)
+      inputs = character(0),
+      rules = FIMS:::catchability_forms[["Linear"]][["rules"]]
     )[["inputs"]],
     expected = character(0)
+  )
+  input_rules <- tibble::tribble(
+    ~label, ~by_age, ~by_year, ~per_category,
+    "log_M_ref", NA, NA, FALSE,
+    "weight_exponent", NA, NA, FALSE,
+    "reference_age", NA, "no", FALSE
+  )
+  #' @description Test that `fims_form()` takes a rule for an input written as a row, as for the reference age of weight-based natural mortality.
+  expect_identical(
+    object = FIMS:::fims_form(
+      FIMS:::weight_based_natural_mortality, dome_normal_rows,
+      inputs = c("age", "weight_at_age", "reference_age"),
+      rules = input_rules
+    )[["rules"]],
+    expected = input_rules
   )
   rows <- FIMS:::form_rows(
     list(DomeNormal = form), "DomeNormal", FIMSFrame(data_big)
@@ -66,6 +90,22 @@ test_that("`fims_form()` works with correct inputs", {
       value = c(8, log(4))
     )
   )
+})
+
+test_that("every form in FIMS has a rule for each label of its default rows", {
+  data <- FIMSFrame(data_big)
+  for (module_name in names(FIMS:::declared_forms())) {
+    forms <- FIMS:::declared_forms()[[module_name]]
+    for (module_type in names(forms)) {
+      labels <- forms[[module_type]][["parameters"]](data)[["label"]]
+      #' @description Test that every label a form's default rows write has a rule in the form, so the form states how each is read.
+      expect_equal(
+        object = setdiff(labels, forms[[module_type]][["rules"]][["label"]]),
+        expected = character(0),
+        label = paste(module_name, module_type, "labels with no rule")
+      )
+    }
+  }
 })
 
 ## Edge handling ----
@@ -109,5 +149,56 @@ test_that("`fims_form()` returns correct error messages", {
   expect_error(
     object = FIMS:::fims_form(dome_normal, dome_normal_rows(NULL)),
     regexp = "not a function of `data`"
+  )
+  #' @description Test that `fims_form()` errors when a parameter of the form's function has no rule.
+  expect_error(
+    object = FIMS:::fims_form(
+      dome_normal, dome_normal_rows,
+      rules = dome_normal_rules[1, ]
+    ),
+    regexp = "no\\s+rules\\s+for\\s+\"log_width\""
+  )
+  #' @description Test that `fims_form()` errors when a rule names a label that is neither a parameter nor an input of the form.
+  expect_error(
+    object = FIMS:::fims_form(
+      dome_normal, dome_normal_rows,
+      rules = dplyr::bind_rows(
+        dome_normal_rules,
+        tibble::tibble(label = "width", per_category = FALSE)
+      )
+    ),
+    regexp = "name\\s+\"width\",\\s+which\\s+is\\s+not\\s+an\\s+argument"
+  )
+  #' @description Test that `fims_form()` errors when a label has 2 rules.
+  expect_error(
+    object = FIMS:::fims_form(
+      dome_normal, dome_normal_rows,
+      rules = dplyr::bind_rows(dome_normal_rules, dome_normal_rules[1, ])
+    ),
+    regexp = "more\\s+than\\s+1\\s+row\\s+for\\s+\"peak\""
+  )
+  wrong_values <- list(
+    by_age = "every", by_year = "each", per_category = NA
+  )
+  for (column in names(wrong_values)) {
+    wrong_rules <- dome_normal_rules
+    wrong_rules[[column]][2] <- wrong_values[[column]]
+    #' @description Test that `fims_form()` errors when a rule has a value that is not allowed, such as a by_year of "each".
+    expect_error(
+      object = FIMS:::fims_form(
+        dome_normal, dome_normal_rows,
+        rules = wrong_rules
+      ),
+      regexp = paste0("\"log_width\"\\s+has\\s+a\\s+`", column, "`"),
+      label = column
+    )
+  }
+  #' @description Test that `fims_form()` errors when the rules miss a column.
+  expect_error(
+    object = FIMS:::fims_form(
+      dome_normal, dome_normal_rows,
+      rules = dome_normal_rules[c("label", "by_age", "by_year")]
+    ),
+    regexp = "have the columns"
   )
 })

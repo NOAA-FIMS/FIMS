@@ -151,9 +151,9 @@ check_maturity_rows <- function(parameters) {
   invisible(TRUE)
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function
-# and its default parameter rows. setup_default_Maturity() makes every
-# maturity parameter constant.
+# Forms, by the `module_type` in the parameter tibble: each form's function,
+# its default parameter rows and their rules (see R/forms.R).
+# setup_default_Maturity() makes every maturity parameter constant.
 maturity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_maturity,
@@ -163,7 +163,12 @@ maturity_forms <- list(
         value = c(2, 1),
         estimation_type = "fixed_effects"
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "inflection_point", NA, NA, FALSE,
+      "slope", NA, NA, FALSE
+    )
   ),
   # The proportion mature at age from the data. Its 1 row names the form and
   # is a placeholder, as the EWAA growth row is: initialize_parameters()
@@ -177,7 +182,11 @@ maturity_forms <- list(
         estimation_type = "constant"
       )
     },
-    inputs = c("age", "maturity_at_age")
+    inputs = c("age", "maturity_at_age"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "maturity_at_age", NA, NA, FALSE
+    )
   )
 )
 

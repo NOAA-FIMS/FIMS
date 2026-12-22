@@ -40,9 +40,10 @@ power_catchability <- function(index_without_q, log_q, power) {
   exp(log_q) * index_without_q^power
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function
-# and its default parameter rows. setup_default_Catchability() makes every
-# row constant for a fleet with no index data.
+# Forms, by the `module_type` in the parameter tibble: each form's function,
+# its default parameter rows and their rules (see R/forms.R).
+# setup_default_Catchability() makes every row constant for a fleet with no
+# index data.
 catchability_forms <- list(
   Linear = fims_form(
     evaluate = linear_catchability,
@@ -51,7 +52,11 @@ catchability_forms <- list(
         label = "log_q", value = 0, estimation_type = "fixed_effects"
       )
     },
-    inputs = character(0)
+    inputs = character(0),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_q", NA, NA, FALSE
+    )
   ),
   # power starts at 0, the linear form, and is constant unless the user
   # estimates it.
@@ -64,7 +69,12 @@ catchability_forms <- list(
         estimation_type = c("fixed_effects", "constant")
       )
     },
-    inputs = "index_without_q"
+    inputs = "index_without_q",
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_q", NA, NA, FALSE,
+      "power", NA, NA, FALSE
+    )
   )
 )
 

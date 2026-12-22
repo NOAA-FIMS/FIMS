@@ -1,16 +1,39 @@
 # Forms
 #
 # A module type, such as Selectivity, has forms, such as Logistic, named in
-# the `module_type` column of the parameter tibble. A form is a function and
-# the default parameter rows setup_default_parameters() writes for it. The
-# forms of a module type are in a table at the bottom of its file, such as
-# selectivity_forms in R/selectivity.R, and each entry is made by fims_form().
-# fims_form() checks the function's arguments when the package is built, so
-# an entry with the wrong arguments stops the build.
+# the `module_type` column of the parameter tibble. A form is a function, the
+# default parameter rows setup_default_parameters() writes for it, and the
+# rules of those rows. The forms of a module type are in a table at the bottom
+# of its file, such as selectivity_forms in R/selectivity.R, and each entry is
+# made by fims_form(). fims_form() checks the function's arguments and the
+# rules when the package is built, so an entry with the wrong arguments, or a
+# parameter with no rule, stops the build.
+#
+# The rules say how the model reads the rows of each label, and
+# initialize_fims() checks the rows against them. A rules tibble has 1 row
+# per label and these columns:
+# - label: a parameter of the form, or an input written as a row, such as the
+#   reference age of WeightBased natural mortality.
+# - by_age: "each" when the model reads 1 value per age, so each age needs a
+#   row. "each_or_all" when it takes 1 row per age or 1 row with no age for
+#   every age. NA otherwise: the label is 1 value for every age, and
+#   initialize_fims() stops on its rows with an age.
+# - by_year: "no" when the model reads 1 value for all years. NA when the
+#   label may vary by year.
+# - per_category: TRUE when each row must cover exactly 1 category in a model
+#   with axes. A shared row would give every category the whole value, such
+#   as all the initial numbers.
 #
 # R reads a package's files in alphabetical order when DESCRIPTION has no
 # Collate field, so this file is read before the files whose tables call
 # fims_form().
+
+# The values each rule column can take.
+rule_values <- list(
+  by_age = c("each", "each_or_all", NA),
+  by_year = c("no", NA),
+  per_category = c(TRUE, FALSE)
+)
 
 #' Make a form of a module type
 #'
@@ -26,9 +49,13 @@
 #' @param inputs The names of the arguments that are not parameters, in
 #'   order: `age`, the ages in years, for an at-age form such as a
 #'   selectivity curve. The model passes these by name.
-#' @return A list with `evaluate`, `parameters` and `inputs`.
+#' @param rules A tibble with the columns `label`, `by_age`, `by_year` and
+#'   `per_category`, described above, with 1 row for each label of the
+#'   default rows. Each parameter of `evaluate` needs a row, so the form
+#'   states how the model reads each of its parameters.
+#' @return A list with `evaluate`, `parameters`, `inputs` and `rules`.
 #' @noRd
-fims_form <- function(evaluate, parameters, inputs = "age") {
+fims_form <- function(evaluate, parameters, inputs = "age", rules) {
   # A short name for the function, such as logistic_selectivity, so an error
   # when the package is built says which form it is about.
   function_name <- rlang::as_label(rlang::enexpr(evaluate))
@@ -60,7 +87,73 @@ fims_form <- function(evaluate, parameters, inputs = "age") {
       the rows, even if the rows do not depend on the data."
     ))
   }
-  list(evaluate = evaluate, parameters = parameters, inputs = inputs)
+  check_form_rules(rules, arguments, inputs, function_name)
+  list(
+    evaluate = evaluate, parameters = parameters, inputs = inputs,
+    rules = rules
+  )
+}
+
+#' Check the rules of a form
+#'
+#' @inheritParams fims_form
+#' @param arguments The names of the arguments of the form's function.
+#' @param function_name The name of the form's function, for the messages.
+#' @noRd
+check_form_rules <- function(rules, arguments, inputs, function_name) {
+  see_rules <- "The rules are described at the top of {.file R/forms.R}."
+  columns <- c("label", names(rule_values))
+  if (!is.data.frame(rules) || !identical(names(rules), columns)) {
+    cli::cli_abort(c(
+      "x" = "The rules of the form {.code {function_name}} have the columns
+      {.val {names(rules)}}.",
+      "i" = "Give {.arg rules} as a tibble with the columns {.val {columns}}
+      and 1 row per label.",
+      "i" = see_rules
+    ))
+  }
+  labels <- rules[["label"]]
+  no_rule <- setdiff(setdiff(arguments, inputs), labels)
+  if (length(no_rule) > 0) {
+    cli::cli_abort(c(
+      "x" = "The form {.code {function_name}} has no rules for
+      {.val {no_rule}}.",
+      "i" = "Each parameter of the form needs 1 row in {.arg rules}.",
+      "i" = see_rules
+    ))
+  }
+  unknown <- setdiff(labels, arguments)
+  if (length(unknown) > 0) {
+    cli::cli_abort(c(
+      "x" = "The rules of the form {.code {function_name}} name
+      {.val {unknown}}, which {?is not an argument/are not arguments} of its
+      function.",
+      "i" = "Each row names a parameter of the form, or an input written as
+      a row, from {.val {arguments}}.",
+      "i" = see_rules
+    ))
+  }
+  repeated <- unique(labels[duplicated(labels)])
+  if (length(repeated) > 0) {
+    cli::cli_abort(c(
+      "x" = "The rules of the form {.code {function_name}} have more than 1
+      row for {.val {repeated}}.",
+      "i" = "Give each label 1 row.",
+      "i" = see_rules
+    ))
+  }
+  for (column in names(rule_values)) {
+    wrong <- labels[!rules[[column]] %in% rule_values[[column]]]
+    if (length(wrong) > 0) {
+      cli::cli_abort(c(
+        "x" = "In the rules of the form {.code {function_name}},
+        {.val {wrong}} {?has/have} a {.var {column}} that is not
+        {.or {.val {rule_values[[column]]}}}.",
+        "i" = see_rules
+      ))
+    }
+  }
+  invisible(TRUE)
 }
 
 #' The default parameter rows of a form

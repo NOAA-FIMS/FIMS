@@ -44,12 +44,14 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
   exp(log_M_ref + weight_exponent * log(weight_at_age / reference_weight))
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function
-# and its default parameter rows. Every row is constant, as M is in most
-# assessments.
+# Forms, by the `module_type` in the parameter tibble: each form's function,
+# its default parameter rows and their rules (see R/forms.R). Every row is
+# constant, as M is in most assessments. Each form returns M at every age, so
+# both cores read a years-by-ages matrix of M (natural_mortality_at_age()).
 natural_mortality_forms <- list(
   # 1 M of 0.2 for every age and year. It varies by age or year only when
   # the user gives rows by age or year, or adds a process (add_process()).
+  # log_M takes 1 row for all ages, or 1 row per age.
   AgeSpecific = fims_form(
     evaluate = age_specific_natural_mortality,
     parameters = function(data) {
@@ -58,10 +60,15 @@ natural_mortality_forms <- list(
         value = log(0.2),
         estimation_type = "constant"
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_M", "each_or_all", NA, FALSE
+    )
   ),
   # M of 0.2 at the oldest age, rising for lighter fish with Lorenzen's
-  # exponent.
+  # exponent. reference_age is 1 value for all years, read when the model is
+  # built (natural_mortality_inputs()), so it is not an RTMB parameter.
   WeightBased = fims_form(
     evaluate = weight_based_natural_mortality,
     parameters = function(data) {
@@ -71,7 +78,13 @@ natural_mortality_forms <- list(
         estimation_type = "constant"
       )
     },
-    inputs = c("age", "weight_at_age", "reference_age")
+    inputs = c("age", "weight_at_age", "reference_age"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_M_ref", NA, NA, FALSE,
+      "weight_exponent", NA, NA, FALSE,
+      "reference_age", NA, "no", FALSE
+    )
   )
 )
 

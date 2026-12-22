@@ -148,9 +148,10 @@ log_r_recruitment_process <- function(log_expected_recruitment,
 }
 
 # Forms, by the `module_type` in the parameter tibble: each stock-recruit
-# function and its default parameter rows. The inputs are spawning biomass
-# and phi_0, not age, and each form returns 1 value. Every form has
-# log_rzero, because the unfished numbers at age start from R0.
+# function, its default parameter rows and their rules (see R/forms.R). The
+# inputs are spawning biomass and phi_0, not age, and each form returns 1
+# value. Every form has log_rzero, because the unfished numbers at age start
+# from R0. The stock-recruit parameters are read as 1 value for all years.
 recruitment_forms <- list(
   # R0 of 1e6, estimated, and steepness of 0.75, constant.
   BevertonHolt = fims_form(
@@ -162,9 +163,16 @@ recruitment_forms <- list(
         estimation_type = c("fixed_effects", "constant")
       )
     },
-    inputs = c("spawning_biomass", "phi_0")
+    inputs = c("spawning_biomass", "phi_0"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_rzero", NA, "no", FALSE,
+      "logit_steep", NA, "no", FALSE
+    )
   ),
   # R0 of 1e6, estimated, and steepness of 0.75 between 0.2 and 5, constant.
+  # steep_max is the upper bound of steepness, a constant the user sets
+  # (check_steep_max()).
   Ricker = fims_form(
     evaluate = ricker_recruitment,
     parameters = function(data) {
@@ -174,7 +182,13 @@ recruitment_forms <- list(
         estimation_type = c("fixed_effects", "constant", "constant")
       )
     },
-    inputs = c("spawning_biomass", "phi_0")
+    inputs = c("spawning_biomass", "phi_0"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_rzero", NA, "no", FALSE,
+      "logit_steep", NA, "no", FALSE,
+      "steep_max", NA, "no", FALSE
+    )
   ),
   # R0 of 1e6, estimated.
   Mean = fims_form(
@@ -186,7 +200,11 @@ recruitment_forms <- list(
         estimation_type = "fixed_effects"
       )
     },
-    inputs = c("spawning_biomass", "phi_0")
+    inputs = c("spawning_biomass", "phi_0"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_rzero", NA, "no", FALSE
+    )
   )
 )
 

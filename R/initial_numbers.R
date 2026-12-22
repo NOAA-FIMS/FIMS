@@ -60,11 +60,13 @@ cohort_log_devs <- function(initial_devs, n_ages) {
   by_age
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function
-# and its default parameter rows.
+# Forms, by the `module_type` in the parameter tibble: each form's function,
+# its default parameter rows and their rules (see R/forms.R). The model reads
+# the initial numbers once, so no parameter varies by year.
 initial_numbers_forms <- list(
   # The unfished numbers at age, with no offset. The deviations are log_devs
-  # rows of the recruitment module (setup_default_Recruitment()).
+  # rows of the recruitment module (setup_default_Recruitment()). The offset
+  # is read as 1 value, for every category.
   Equilibrium = fims_form(
     evaluate = equilibrium_initial_numbers,
     parameters = function(data) {
@@ -74,9 +76,15 @@ initial_numbers_forms <- list(
         estimation_type = "constant"
       )
     },
-    inputs = c("unfished_numbers_at_age", "cohort_log_devs")
+    inputs = c("unfished_numbers_at_age", "cohort_log_devs"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_init_rzero_offset", NA, "no", FALSE
+    )
   ),
-  # The unfished numbers at age of the default R0 and M, estimated.
+  # The unfished numbers at age of the default R0 and M, estimated. They are
+  # read by age only. With axes, each row covers 1 category, since a shared
+  # row would give every category all the initial numbers.
   Free = fims_form(
     evaluate = free_initial_numbers,
     parameters = function(data) {
@@ -97,7 +105,11 @@ initial_numbers_forms <- list(
         ),
         estimation_type = "fixed_effects"
       )
-    }
+    },
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category,
+      "log_init_naa", "each", "no", TRUE
+    )
   )
 )
 
