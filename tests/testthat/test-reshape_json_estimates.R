@@ -198,10 +198,10 @@ test_that("`reshape_json_estimates()` reports the ages and lengths from the data
   data_4_model <- FIMSFrame(shifted_data)
   fit <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
-      estimation_status = dplyr::if_else(
-        .data$estimation_status == "random_effects",
+      estimation_type = dplyr::if_else(
+        .data$estimation_type == "random_effects",
         "fixed_effects",
-        .data$estimation_status
+        .data$estimation_type
       )
     ) |>
     initialize_fims(data = data_4_model) |>

@@ -12,6 +12,19 @@
 # Load or prepare any necessary data for testing
 
 ## IO correctness ----
+test_that("rcpp VariableVector retains estimation type interface", {
+  variable_vector <- methods::new(VariableVector, 2)
+  variable_vector$set_estimation_types(c("not_estimated", "fixed_effects"))
+
+  #' @description Test that the existing setter and field preserve each estimation type.
+  expect_equal(
+    vapply(seq_len(2), function(i) variable_vector[i]$estimation_type$get(), character(1)),
+    c("not_estimated", "fixed_effects")
+  )
+  #' @description Test that the setter rejects the former constant value.
+  expect_error(variable_vector$set_estimation_types("constant"), "Invalid estimation_type")
+})
+
 test_that("rcpp VariableVector works as expected", {
   v_size <- 10
   v1_value <- 1.0
@@ -245,11 +258,11 @@ test_that("rcpp VariableVector deep copies have new ids and independent storage"
   expect_false(identical(variable_vector_copy$get_id(), variable_vector$get_id()))
   expect_equal(variable_vector_copy[1]$value, 2)
   variable_vector_copy[1]$value <- 20
-  variable_vector_copy[1]$estimation_status$set("fixed_effects")
+  variable_vector_copy[1]$estimation_type$set("fixed_effects")
   expect_equal(variable_vector[1]$value, 2)
-  expect_equal(variable_vector[1]$estimation_status$get(), "not_estimated")
+  expect_equal(variable_vector[1]$estimation_type$get(), "not_estimated")
   expect_equal(variable_vector_copy[1]$value, 20)
-  expect_equal(variable_vector_copy[1]$estimation_status$get(), "fixed_effects")
+  expect_equal(variable_vector_copy[1]$estimation_type$get(), "fixed_effects")
 
   clear()
 })

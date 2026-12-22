@@ -15,12 +15,25 @@ fit_big_optimized <- FIMS::fit_big_optimized
 fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 
 ## IO correctness ----
+test_that("bundled model data use estimation_type", {
+  #' @description Test that bundled parameters retain the estimation_type column and new not_estimated value.
+  expect_true("estimation_type" %in% names(FIMS::parameters_big))
+  expect_true("not_estimated" %in% FIMS::parameters_big[["estimation_type"]])
+  for (fit in list(fit_big_unoptimized, fit_big_optimized)) {
+    #' @description Test that stored model output retains estimation_type and uses not_estimated.
+    output <- get_model_output(fit)
+    expect_match(output, '"estimation_type"')
+    expect_match(output, '"not_estimated"')
+    expect_false(grepl('"estimation_status"', output, fixed = TRUE))
+  }
+})
+
 # Define the expected column names for the estimates tibble
 expected_colnames <- c(
   "module_name", "module_id", "module_type", "label", "type", "type_id",
   "parameter_id", "fleet", "year", "age", "length",
   "input", "estimated", "expected", "observed",
-  "estimation_status", "uncertainty",
+  "estimation_type", "uncertainty",
   "distribution", "input_type",
   "lpdf", "likelihood", "log_sd", "log_like_cv", "gradient"
 )
@@ -71,10 +84,10 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   data_4_model <- FIMSFrame(data_big)
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
-      estimation_status = dplyr::if_else(
+      estimation_type = dplyr::if_else(
         .data$module_name == "Recruitment" & .data$label == "log_sd",
         "fixed_effects",
-        .data$estimation_status
+        .data$estimation_type
       )
     )
   fit <- parameters |>
@@ -98,14 +111,14 @@ test_that("`get_estimates()` reports distribution parameters by id", {
     unique()
   expect_equal(
     object = unlist(log_sd_rows[c(
-      "module_name", "module_id", "label", "distribution", "estimation_status"
+      "module_name", "module_id", "label", "distribution", "estimation_type"
     )]),
     expected = c(
       module_name = "Recruitment",
       module_id = as.character(log_devs_module_id),
       label = "log_sd",
       distribution = "normal",
-      estimation_status = "fixed_effects"
+      estimation_type = "fixed_effects"
     )
   )
   #' @description Test that `get_estimates()` does not report the fixed `log_sd` of the landings and index distributions as parameters.
@@ -155,7 +168,7 @@ test_that("`get_estimates()` handles non-finite derived quantities", {
     parameters[["fleet"]] == "fleet1" & parameters[["label"]] == "log_Fmort"
   )[1]
   parameters[["value"]][first_log_fmort] <- -1000
-  parameters[["estimation_status"]][first_log_fmort] <- "not_estimated"
+  parameters[["estimation_type"]][first_log_fmort] <- "not_estimated"
   fit <- parameters |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
@@ -262,10 +275,10 @@ test_that("`get_estimates()` works for a model without random effects", {
   recruitment_deviations <- c("log_devs", "log_sd")
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
-      estimation_status = dplyr::if_else(
+      estimation_type = dplyr::if_else(
         .data$module_name == "Recruitment" & .data$label == "log_devs",
         "not_estimated",
-        .data$estimation_status
+        .data$estimation_type
       ),
       distribution_type = dplyr::if_else(
         .data$module_name == "Recruitment" &
@@ -313,7 +326,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
       ),
       value = rep(seq_len(n_years), each = n_ages) / 10 +
         rep(seq_len(n_ages), times = n_years) / 100,
-      estimation_status = "not_estimated"
+      estimation_type = "not_estimated"
     )
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::filter(

@@ -345,24 +345,24 @@ test_that("estimated reference lengths load on the correct working scales", {
   )
 
   for (field in names(expected_working)) {
-    for (estimation_status in c("fixed_effects", "random_effects")) {
+    for (estimation_type in c("fixed_effects", "random_effects")) {
       FIMS::clear()
 
       vb <- new_vonb(ctx)
-      vb$mean_length_young[1]$estimation_status$set("not_estimated")
-      vb$mean_length_old[1]$estimation_status$set("not_estimated")
-      vb[[field]][1]$estimation_status$set(estimation_status)
+      vb$mean_length_young[1]$estimation_type$set("not_estimated")
+      vb$mean_length_old[1]$estimation_type$set("not_estimated")
+      vb[[field]][1]$estimation_type$set(estimation_type)
 
       FIMS::CreateTMBModel()
 
-      if (estimation_status == "fixed_effects") {
+      if (estimation_type == "fixed_effects") {
         working <- FIMS::get_fixed()
         other <- FIMS::get_random()
       } else {
         working <- FIMS::get_random()
         other <- FIMS::get_fixed()
       }
-      case <- paste(field, estimation_status)
+      case <- paste(field, estimation_type)
 
       #' @description Each estimated reference length uses the requested parameter category.
       expect_equal(length(working), 1L, info = case)
@@ -470,7 +470,7 @@ test_that("rcpp von bertalanffy growth rejects unordered starting lengths", {
     FIMS::clear()
     vb <- new_vonb(ctx)
     vb$mean_length_old[1]$value <- old_length
-    vb$mean_length_old[1]$estimation_status$set("fixed_effects")
+    vb$mean_length_old[1]$estimation_type$set("fixed_effects")
 
     #' @description Equal or reversed starting lengths are rejected before backend loading.
     expect_error(
