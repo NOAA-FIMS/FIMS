@@ -28,7 +28,9 @@
 #'    `(1 | area)` or `(1 | sex:year)` (see Details).
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the process values
-#'    vary around, and each estimated row is its own process value. The
+#'    vary around, and each estimated row is its own process value. `0 +`,
+#'    as in `log_q ~ 0 + ar1(1 | year)`, leaves the `expected_mean` out, so
+#'    the values vary around 0 (`log_r` around the stock-recruit curve). The
 #'    random term can group rows more coarsely than they are, such as 1
 #'    deviation per year shared by every age of M at age, or shared by both
 #'    sexes. The deviations are then rows of their own (`deviation`), and
@@ -755,9 +757,11 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
       estimation_type = sd[["estimation_type"]]
     )
   )
-  # A random walk has no mean, and a zero-mean label, such as
-  # log_survival_devs, has mean 0 by its rule (process_densities()).
-  if (process_structure != "rw" && !target %in% zero_mean_labels) {
+  # A random walk has no mean, a zero-mean label, such as
+  # log_survival_devs, has mean 0 by its rule (process_densities()), and 0
+  # in the formula leaves the mean out.
+  if (process_structure != "rw" && !target %in% zero_mean_labels &&
+    process[["formula_terms"]][["has_mean"]]) {
     hyperparameters[[2]] <- rows |>
       dplyr::mutate(
         label = "expected_mean", value = process_mean,
@@ -826,9 +830,11 @@ write_deviation_process <- function(parameters, process, estimation_type,
   target <- process[["target"]]
   rows <- process[["rows"]]
   random <- process[["formula_terms"]][["random"]]
+  # With 0 in the formula, each value is its deviation, around a constant 0.
+  has_mean <- process[["formula_terms"]][["has_mean"]]
   means <- dplyr::mutate(rows,
-    label = "expected_mean", value = block_mean,
-    estimation_type = "fixed_effects",
+    label = "expected_mean", value = if (has_mean) block_mean else 0,
+    estimation_type = if (has_mean) "fixed_effects" else "constant",
     map_group = shared_groups(process[["group"]]),
     re_structure = NA_character_, target_label = target,
     distribution_type = "process", distribution = "Dnorm"
@@ -967,7 +973,16 @@ check_correlated_formula <- function(formula, target_terms, targets) {
       label, such as {.code cbind(inflection_point, slope)}."
     ))
   }
-  random_term <- parse_process_formula(formula)[["random"]]
+  formula_terms <- parse_process_formula(formula)
+  random_term <- formula_terms[["random"]]
+  if (!formula_terms[["has_mean"]]) {
+    cli::cli_abort(c(
+      "x" = "A correlated process with 0 is not supported.",
+      "i" = "Its density reads an {.val expected_mean} for each target. Leave
+      out 0, or set the {.val expected_mean} rows constant after
+      {.fn add_process}."
+    ))
+  }
   if (is.null(random_term)) {
     cli::cli_abort(c(
       "x" = "{.code cbind()} on the left needs a random term, such as
@@ -1626,6 +1641,10 @@ parse_process_formula <- function(formula) {
     ))
   }
   right_terms <- split_plus(formula[[3]])
+  # 0 leaves out the estimated mean, as it leaves out the intercept in R
+  # model formulas.
+  is_zero <- vapply(right_terms, identical, logical(1), 0)
+  right_terms <- right_terms[!is_zero]
   is_random <- vapply(right_terms, is_random_term, logical(1))
   if (sum(is_random) > 1) {
     cli::cli_abort(c(
@@ -1641,10 +1660,27 @@ parse_process_formula <- function(formula) {
       "i" = "Use an interaction ({.code :})."
     ))
   }
+  has_mean <- !any(is_zero)
+  if (!has_mean && length(fixed) > 0) {
+    cli::cli_abort(c(
+      "x" = "The formula has 0 and the fixed term
+      {.code {deparse1(fixed[[1]])}}.",
+      "i" = "0 leaves out the mean that the fixed term would estimate. Use
+      one or the other."
+    ))
+  }
+  if (!has_mean && !any(is_random)) {
+    cli::cli_abort(c(
+      "x" = "The formula has 0 and no random term.",
+      "i" = "0 leaves out the mean of a process, such as
+      {.code log_q ~ 0 + ar1(1 | year)}."
+    ))
+  }
   fixed <- if (length(fixed) == 0) 1 else fixed[[1]]
   random <- if (any(is_random)) parse_random_term(right_terms[[which(is_random)]])
   list(
     target = as.character(formula[[2]]),
+    has_mean = has_mean,
     fixed = fixed,
     fixed_variables = all.vars(fixed),
     random = random,

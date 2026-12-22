@@ -345,6 +345,62 @@ test_that("`add_process()` expands the default 1 row of log_M by year, by age, o
   )
 })
 
+test_that("`add_process()` with 0 leaves out the expected_mean, so the values vary around 0", {
+  # log_q starts at 0.5, so a mean of 0 and a mean estimated from the start
+  # values give different objectives. The process is penalized with a
+  # constant sd, so the objective at the start is the penalized likelihood.
+  data <- FIMSFrame(data_big)
+  parameters <- setup_default_parameters(data = data) |>
+    dplyr::mutate(value = dplyr::if_else(label == "log_q", 0.5, value))
+  process <- function(formula) {
+    add_process(parameters, formula,
+      module_name = "Catchability", fleet = "survey1",
+      estimation_type = "fixed_effects",
+      sd = list(value = 0.2, estimation_type = "constant")
+    )
+  }
+  objective <- function(parameters) {
+    obj <- get_obj(fit_fims(initialize_fims(parameters, data), optimize = FALSE))
+    obj[["fn"]](obj[["par"]])
+  }
+  around_zero <- process(log_q ~ 0 + ar1(1 | year))
+  #' @description Test that `add_process()` with `0 + ar1(1 | year)` writes no expected_mean row.
+  expect_false(any(around_zero[["label"]] == "expected_mean"))
+  with_mean <- process(log_q ~ 1 + ar1(1 | year))
+  mean_held_at_zero <- dplyr::mutate(with_mean,
+    is_mean = label == "expected_mean",
+    value = dplyr::if_else(is_mean, 0, value),
+    estimation_type = dplyr::if_else(is_mean, "constant", estimation_type)
+  ) |>
+    dplyr::select(-"is_mean")
+  #' @description Test that a process with 0 gives the objective of the same process with its expected_mean held at 0.
+  expect_equal(
+    object = objective(around_zero),
+    expected = objective(mean_held_at_zero)
+  )
+  #' @description Test that a process with 0 gives another objective than the same process with its estimated mean, so the comparison above can fail.
+  expect_false(isTRUE(all.equal(
+    objective(around_zero), objective(with_mean)
+  )))
+  # A deviation shared by every age of log_M in a year is added to its mean,
+  # so with 0 each value is its deviation.
+  by_age_and_year <- parameters_with_init_naa |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      label = "log_M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
+      value = log(0.2), estimation_type = "constant"
+    ))
+  shared_means <- add_process(by_age_and_year, log_M ~ 0 + (1 | year),
+    module_name = "NaturalMortality"
+  ) |>
+    dplyr::filter(module_name == "NaturalMortality", label == "expected_mean")
+  #' @description Test that `add_process()` with 0 and a deviation shared across ages writes each expected_mean as a constant 0.
+  expect_equal(
+    object = dplyr::distinct(shared_means, value, estimation_type),
+    expected = tibble::tibble(value = 0, estimation_type = "constant")
+  )
+})
+
 test_that("`add_process()` shares 1 deviation per year across the ages of log_M by age and year", {
   # M at age given by age and year: 0.5, 0.3, 0.2 and 0.2 in every year.
   m_at_age <- log(c(0.5, 0.3, 0.2, 0.2))
@@ -1037,6 +1093,26 @@ test_that("`add_process()` returns correct error messages for the formula", {
     ),
     regexp = "2\\s+random\\s+terms"
   )
+  #' @description Test that `add_process()` errors for 0 with no random term, as 0 leaves out the mean of a process.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log_q ~ 0,
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "0\\s+and\\s+no\\s+random\\s+term"
+  )
+  #' @description Test that `add_process()` errors for 0 with a fixed term, as 0 leaves out the mean the fixed term would estimate.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log_q ~ 0 + cut(year, c(-Inf, 3, Inf)) + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "0\\s+and\\s+the\\s+fixed\\s+term"
+  )
   #' @description Test that `add_process()` errors for a random term that is not written as `(1 | group)`.
   expect_error(
     object = add_process(
@@ -1321,6 +1397,14 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
       cbind(slope_asc, slope_asc) ~ 1 + (1 | year)
     ),
     regexp = "at\\s+least\\s+2\\s+different\\s+targets"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with 0, as the correlated density reads an expected_mean for each target.
+  expect_error(
+    object = add_correlated(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, slope_asc) ~ 0 + (1 | year)
+    ),
+    regexp = "correlated\\s+process\\s+with\\s+0"
   )
   #' @description Test that `add_process()` errors for `cbind()` with no random term.
   expect_error(

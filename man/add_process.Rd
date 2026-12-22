@@ -63,7 +63,9 @@ whose deviations are correlated (see Details).
 \code{(1 | area)} or \code{(1 | sex:year)} (see Details).
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the process values
-vary around, and each estimated row is its own process value. The
+vary around, and each estimated row is its own process value. \verb{0 +},
+as in \code{log_q ~ 0 + ar1(1 | year)}, leaves the \code{expected_mean} out, so
+the values vary around 0 (\code{log_r} around the stock-recruit curve). The
 random term can group rows more coarsely than they are, such as 1
 deviation per year shared by every age of M at age, or shared by both
 sexes. The deviations are then rows of their own (\code{deviation}), and
