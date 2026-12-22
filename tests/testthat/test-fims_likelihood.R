@@ -61,11 +61,11 @@ test_that("fims_likelihood() works with correct inputs", {
   # add total likelihood across all groups
   total <- like_fit$estimates |>
     dplyr::filter(!is.na(lpdf)) |>
-    dplyr::group_by(value_log_rzero) |>
+    dplyr::group_by(value_R0) |>
     dplyr::distinct(lpdf) |>
     dplyr::summarize(total_like = sum(lpdf)) |>
     dplyr::mutate(label = "Total") |>
-    dplyr::select(value_log_rzero, label, total_like)
+    dplyr::select(value_R0, label, total_like)
 
   #' @description Test that fims_likelihood(x) returns y.
   expect_equal(
@@ -95,6 +95,37 @@ test_that("run_fims_likelihood() profiles a label shared across modules", {
       module_name == "Maturity",
       label == "inflection_point"
     )[["value"]]
+  )
+})
+
+test_that("run_fims_likelihood() profiles the sd of a process on the log scale", {
+  #' @description Test that run_fims_likelihood() moves the sd of a process on log(q), which is estimated on the log scale, by a factor of exp(min), so the profiled sd stays above 0.
+  process_parameters <- parameters |>
+    add_process(
+      log(q) ~ 1 + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    )
+  process_model <- process_parameters |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = FALSE)
+  sd_input <- get_estimates(process_model) |>
+    dplyr::filter(label == "log_q_sd") |>
+    dplyr::pull(estimated)
+  like_fit <- run_fims_likelihood(
+    model = process_model,
+    parameters = process_parameters,
+    data = data_big,
+    module_name = "Catchability",
+    parameter_name = "log_q_sd",
+    n_cores = 1,
+    min = -1,
+    max = 1,
+    length = 1
+  )
+  expect_equal(
+    object = like_fit[["vec"]],
+    expected = sd_input * exp(-1)
   )
 })
 
@@ -286,7 +317,7 @@ test_that("run_fims_likelihood() returns correct error messages", {
       parameters = parameters,
       data = data_big,
       module_name = "nonexistent_module",
-      parameter_name = "log_rzero",
+      parameter_name = "R0",
       n_cores = 1,
       length = 3
     ),

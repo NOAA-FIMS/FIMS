@@ -42,26 +42,24 @@ population: a stock-recruit form, named in \code{module_type}, and the
 recruitment process. The forms are:
 \itemize{
 \item \code{"BevertonHolt"}, the default: the Beverton-Holt curve with steepness,
-\verb{R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))}. \code{log_rzero}, the
-log of unfished recruitment, starts at \code{log(1e6)} and is estimated.
-\code{logit_steep}, steepness on a logit scale bounded to (0.2, 1), starts at
-steepness 0.75 and is constant.
+\verb{R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))}. \code{R0}, unfished
+recruitment, starts at 1e6 and is estimated on the log scale.
+\code{steepness}, between 0.2 and 1 and estimated on the logit scale with
+those bounds, starts at 0.75 and is constant.
 \item \code{"Mean"}: recruitment of R0 in every year, with no stock-recruit
-relationship. \code{log_rzero}, the mean of log recruitment, starts at
-\code{log(1e6)} and is estimated.
+relationship. \code{R0}, whose log is the mean of log recruitment, starts at
+1e6 and is estimated on the log scale.
 \item \code{"Ricker"}: the Ricker curve with steepness,
 \verb{R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))}, with \verb{S0 = phi0 R0}. This is
 \verb{R = alpha S exp(-beta S)} with \verb{alpha = (5 h)^1.25 / phi0} and
-\verb{beta = 1.25 log(5 h) / S0}, as in WHAM. \code{log_rzero} starts
-at \code{log(1e6)} and is estimated. Ricker steepness can be above 1, so
-it runs from 0.2 to \code{steep_max}, a constant that starts at 5.
-\code{logit_steep} starts at steepness 0.75 and is constant. The same
-\code{logit_steep} gives a different steepness for each \code{steep_max}, so set
-it with \code{logit(0.2, steep_max, h)}.
+\verb{beta = 1.25 log(5 h) / S0}, as in WHAM. \code{R0} starts at 1e6 and is
+estimated on the log scale. Ricker steepness can be above 1, so it runs
+from 0.2 to \code{steep_max}, a constant that starts at 5, and is estimated
+on the logit scale with those bounds. \code{steepness} starts at 0.75 and is
+constant.
 }
 
-Every form has \code{log_rzero}, because the unfished population starts from
-R0.
+Every form has \code{R0}, because the unfished population starts from R0.
 
 The process is \code{log_devs}, the log deviations of recruitment from the
 form, as random effects. Their years follow \code{initial_numbers}.

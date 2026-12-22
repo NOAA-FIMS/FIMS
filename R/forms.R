@@ -25,17 +25,35 @@
 # - per_category: TRUE when each row must cover exactly 1 category in a model
 #   with axes. A shared row would give every category the whole value, such
 #   as all the initial numbers.
+# - transformation: the scale the model estimates the label on. The rows
+#   hold natural values, such as M = 0.2, and initialize_fims() turns each
+#   into its working value once: "identity" keeps it, "log" takes log(x),
+#   and "logit" takes logit(lower, upper, x) =
+#   log((x - lower) / (upper - x)). The model turns the working values back
+#   before the forms run (natural_parameters()), so a form reads natural
+#   values. A process on the label runs on the working scale.
+# - lower, upper: the bounds of the natural value. initialize_fims() stops on
+#   a value outside them: a log value must be above 0, and a logit value
+#   between its bounds. They are -Inf and Inf for "identity" and 0 and Inf
+#   for "log". A bound of a logit can be the label of another row of the
+#   form, written as `list("steep_max")`, whose value is the bound, such as
+#   the upper bound of Ricker steepness.
 #
 # R reads a package's files in alphabetical order when DESCRIPTION has no
 # Collate field, so this file is read before the files whose tables call
 # fims_form().
 
-# The values each rule column can take.
+# The values each rule column can take. The bounds are checked with the
+# transformation (labels_with_wrong_bounds()).
 rule_values <- list(
   by_age = c("each", "each_or_all", "each_after_first", NA),
   by_year = c("no", "after_first", NA),
-  per_category = c(TRUE, FALSE)
+  per_category = c(TRUE, FALSE),
+  transformation = c("identity", "log", "logit")
 )
+
+# The columns of a rules tibble, in order.
+rule_columns <- c("label", names(rule_values), "lower", "upper")
 
 #' Make a form of a module type
 #'
@@ -51,10 +69,11 @@ rule_values <- list(
 #' @param inputs The names of the arguments that are not parameters, in
 #'   order: `age`, the ages in years, for an at-age form such as a
 #'   selectivity curve. The model passes these by name.
-#' @param rules A tibble with the columns `label`, `by_age`, `by_year` and
-#'   `per_category`, described above, with 1 row for each label of the
-#'   default rows. Each parameter of `evaluate` needs a row, so the form
-#'   states how the model reads each of its parameters.
+#' @param rules A tibble with the columns `label`, `by_age`, `by_year`,
+#'   `per_category`, `transformation`, `lower` and `upper`, described above,
+#'   with 1 row for each label of the default rows. Each parameter of
+#'   `evaluate` needs a row, so the form states how the model reads each of
+#'   its parameters.
 #' @return A list with `evaluate`, `parameters`, `inputs` and `rules`.
 #' @noRd
 fims_form <- function(evaluate, parameters, inputs = "age", rules) {
@@ -104,7 +123,7 @@ fims_form <- function(evaluate, parameters, inputs = "age", rules) {
 #' @noRd
 check_form_rules <- function(rules, arguments, inputs, function_name) {
   see_rules <- "The rules are described at the top of {.file R/forms.R}."
-  columns <- c("label", names(rule_values))
+  columns <- rule_columns
   if (!is.data.frame(rules) || !identical(names(rules), columns)) {
     cli::cli_abort(c(
       "x" = "The rules of the form {.code {function_name}} have the columns
@@ -155,7 +174,51 @@ check_form_rules <- function(rules, arguments, inputs, function_name) {
       ))
     }
   }
+  wrong_bounds <- labels_with_wrong_bounds(rules, labels)
+  if (length(wrong_bounds) > 0) {
+    cli::cli_abort(c(
+      "x" = "In the rules of the form {.code {function_name}},
+      {.val {wrong_bounds}} {?has/have} bounds that do not fit
+      {?its/their} {.var transformation}.",
+      "i" = "Bounds are -Inf and Inf for {.val identity} and 0 and Inf for
+      {.val log}. A {.val logit} has a lower bound below its upper bound,
+      each a number or the label of another row of the form.",
+      "i" = see_rules
+    ))
+  }
   invisible(TRUE)
+}
+
+#' The labels whose bounds do not fit their transformation
+#'
+#' Each bound is 1 number, or, for a logit, the label of another row whose
+#' value is the bound (R/forms.R).
+#'
+#' @param rules A rules tibble, of a form or of a module type's declaration.
+#' @param labels The labels a bound can name.
+#' @return The labels with bounds that do not fit, or character(0).
+#' @noRd
+labels_with_wrong_bounds <- function(rules, labels) {
+  lower <- lapply(as.list(rules[["lower"]]), unlist)
+  upper <- lapply(as.list(rules[["upper"]]), unlist)
+  fits <- vapply(seq_len(nrow(rules)), function(row) {
+    bounds <- list(lower[[row]], upper[[row]])
+    is_bound <- vapply(bounds, function(bound) {
+      length(bound) == 1 && (is.numeric(bound) || bound %in% labels)
+    }, logical(1))
+    if (!all(is_bound)) {
+      return(FALSE)
+    }
+    is_number <- vapply(bounds, is.numeric, logical(1))
+    switch(rules[["transformation"]][row],
+      identity = identical(unlist(bounds), c(-Inf, Inf)),
+      log = identical(unlist(bounds), c(0, Inf)),
+      logit = !all(is_number) || (all(is.finite(unlist(bounds))) &&
+        bounds[[1]] < bounds[[2]]),
+      FALSE
+    )
+  }, logical(1))
+  rules[["label"]][!fits]
 }
 
 #' The default parameter rows of a form

@@ -19,7 +19,7 @@ make_mock_mle_opt <- function(convergence = 0, message = NULL, par = numeric()) 
 
 mock_gradient <- c(0.001, 0.005, -0.002)
 mock_parameter_names <- c(
-  "Recruitment.1.log_rzero.1",
+  "Recruitment.1.log_R0.1",
   "Selectivity.2.slope.47",
   "Catchability.1.log_q.3"
 )
@@ -68,9 +68,9 @@ test_that("check_mle_convergence() uses the singular for 1 gradient", {
       make_mock_mle_opt(),
       maxgrad = 0.05,
       gradient = 0.05,
-      parameter_names = "Recruitment.1.log_rzero.1"
+      parameter_names = "Recruitment.1.log_R0.1"
     ),
-    regexp = "Largest absolute gradient is on \"Recruitment.1.log_rzero.1\"",
+    regexp = "Largest absolute gradient is on \"Recruitment.1.log_R0.1\"",
     fixed = TRUE
   )
 })
@@ -162,7 +162,7 @@ test_that("check_mle_convergence() returns correct error messages", {
   #' @description Test that `check_mle_convergence()` stores the 3 parameters with the largest absolute gradients, largest first.
   expect_equal(
     out[["parameter"]][out[["check"]] == "max_gradient"],
-    "Selectivity.2.slope.47, Catchability.1.log_q.3, Recruitment.1.log_rzero.1"
+    "Selectivity.2.slope.47, Catchability.1.log_q.3, Recruitment.1.log_R0.1"
   )
 
   #' @description Test that `check_mle_convergence()` records a gradient above 0.01 as FAIL.

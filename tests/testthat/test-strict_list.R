@@ -12,7 +12,7 @@
 # Parameters grouped by module and fleet, as the model reads them.
 module_parameters <- FIMS:::strict_list(list(
   Selectivity = list(fleet1 = list(inflection_point = 2, slope = 1)),
-  Population = list(log_M = log(0.2), log_init_naa = log(c(100, 50, 25)))
+  Population = list(M = 0.2, init_naa = c(100, 50, 25))
 ))
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
@@ -22,8 +22,8 @@ default_parameters <- setup_default_parameters(data = data_4_model)
 test_that("`strict_list()` works with correct inputs", {
   #' @description Test that `strict_list()` reads an element by its name with `[[`.
   expect_equal(
-    object = module_parameters[["Population"]][["log_M"]],
-    expected = log(0.2)
+    object = module_parameters[["Population"]][["M"]],
+    expected = 0.2
   )
   #' @description Test that `strict_list()` reads an element by its full name with `$`.
   expect_equal(
@@ -33,7 +33,7 @@ test_that("`strict_list()` works with correct inputs", {
   #' @description Test that `strict_list()` reads an element by its number as a plain list does.
   expect_equal(
     object = module_parameters[[2]][[2]],
-    expected = log(c(100, 50, 25))
+    expected = c(100, 50, 25)
   )
   #' @description Test that `strict_list()` makes each list inside it strict too.
   expect_s3_class(
@@ -66,13 +66,13 @@ test_that("`strict_list()` returns correct outputs for edge cases", {
 test_that("`strict_list()` returns correct error messages", {
   #' @description Test that `[[` on a strict list stops on a misspelled name and names it.
   expect_error(
-    object = module_parameters[["Population"]][["log_m"]],
-    regexp = "named .log_m."
+    object = module_parameters[["Population"]][["m"]],
+    regexp = "named .m."
   )
   #' @description Test that `[[` on a strict list lists the names it has when it stops.
   expect_error(
-    object = module_parameters[["Population"]][["log_m"]],
-    regexp = "The names in this list are .log_M. and .log_init_naa."
+    object = module_parameters[["Population"]][["m"]],
+    regexp = "The names in this list are .M. and .init_naa."
   )
   # The likelihoods in the model data are a list with no names.
   likelihoods <- FIMS:::strict_list(list(list(name = "fleet1_catch")))
@@ -83,8 +83,8 @@ test_that("`strict_list()` returns correct error messages", {
   )
   #' @description Test that `$` on a strict list stops on a misspelled name and names it.
   expect_error(
-    object = module_parameters$Population$log_m,
-    regexp = "named .log_m."
+    object = module_parameters$Population$m,
+    regexp = "named .m."
   )
   #' @description Test that a nested lookup stops at a misspelled fleet, the inner level.
   expect_error(
@@ -101,7 +101,7 @@ test_that("`strict_list()` returns correct error messages", {
 test_that("`strict_list()` stops a fit when model code misspells a name", {
   input <- initialize_fims(default_parameters, data = data_4_model)
   original_population_biology <- FIMS:::population_biology
-  # The mock reads "log_m" for "log_M". A plain list would give NULL, and
+  # The mock reads "m" for "M". A plain list would give NULL, and
   # exp(sum(NULL)) is 1, so the fit would run on with no error.
   local_mocked_bindings(
     population_biology = function(module_parameters, model_data,
@@ -110,13 +110,13 @@ test_that("`strict_list()` stops a fit when model code misspells a name", {
         module_parameters, model_data, population_data
       )
       biology[["mortality_M"]] <- biology[["mortality_M"]] *
-        exp(sum(module_parameters[["Population"]][["log_m"]]))
+        exp(sum(module_parameters[["NaturalMortality"]][["m"]]))
       biology
     }
   )
   #' @description Test that `fit_fims()` stops with the strict-list error when model code reads a misspelled parameter name.
   expect_error(
     object = fit_fims(input, optimize = FALSE),
-    regexp = "named .log_m."
+    regexp = "named .m."
   )
 })

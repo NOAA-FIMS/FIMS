@@ -265,11 +265,11 @@ fmort_multipliers <- function(parameters, fleet, categories) {
 #'
 #' F follows the catch rows (setup_default_Fleet()), and Fmort_multiplier is
 #' a fixed number from 0 to 1 that scales F in a category. Each value of
-#' log_Fmort needs a multiplier of 1 in at least 1 category that reads it, so
-#' log_Fmort is always F where the fleet fishes hardest. An estimated ratio
-#' between levels goes in log_Fmort instead, where an estimated multiplier
+#' Fmort needs a multiplier of 1 in at least 1 category that reads it, so
+#' Fmort is always F where the fleet fishes hardest. An estimated ratio
+#' between levels goes in Fmort instead, where an estimated multiplier
 #' would be a 2nd parameter for the same ratio. A fleet without catch fishes
-#' no category, so its log_Fmort rows must be constant. A composition of a
+#' no category, so its Fmort rows must be constant. A composition of a
 #' fleet's catch needs a category the fleet fishes. A fleet whose catch is
 #' -999 in every year would fish no category, so it stops the build at once.
 #'
@@ -318,22 +318,22 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       {?has/have} no catch data. A fleet without catch fishes no category."
     ))
   }
-  # Nothing reads the F of a fleet without catch, so an estimated log_Fmort
+  # Nothing reads the F of a fleet without catch, so an estimated Fmort
   # would have a gradient of 0 and make the Hessian singular. The loop below
   # checks the fleets with catch. A row with no estimation_type is constant.
   unused_f_rows <- dplyr::filter(
     parameters,
-    .data[["label"]] %in% "log_Fmort",
+    .data[["label"]] %in% "Fmort",
     !.data[["fleet"]] %in% fishing_fleets,
     !.data[["estimation_type"]] %in% c("constant", NA)
   )
   if (nrow(unused_f_rows) > 0) {
     unused_f_fleets <- unique(unused_f_rows[["fleet"]])
     problems <- c(problems, cli::format_inline(
-      "{.val log_Fmort} is estimated for {.val {unused_f_fleets}}, which
+      "{.val Fmort} is estimated for {.val {unused_f_fleets}}, which
       {?has/have} no catch data. A fleet without catch fishes no category, so
       nothing reads its F. Keep
-      {cli::qty(length(unused_f_fleets))}{?its/their} {.val log_Fmort} rows
+      {cli::qty(length(unused_f_fleets))}{?its/their} {.val Fmort} rows
       constant, as {.fn setup_default_parameters} writes them."
     ))
   }
@@ -343,8 +343,8 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     problems <- c(problems, cli::format_inline(
       "{.val Fmort_multiplier} is estimated for
       {.val {unique(multiplier_rows[['fleet']][is_estimated])}}. It is a fixed
-      number. For F that differs by level, give {.val log_Fmort} rows by
-      level, such as with {.code add_process(log_Fmort ~ factor(year):area,
+      number. For F that differs by level, give {.val Fmort} rows by
+      level, such as with {.code add_process(log(Fmort) ~ factor(year):area,
       module_name = \"Fleet\", fleet = ...)}."
     ))
   }
@@ -407,10 +407,10 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     rows <- dplyr::filter(
       parameters,
       .data[["fleet"]] %in% .env[["fleet"]],
-      .data[["label"]] == "log_Fmort"
+      .data[["label"]] == "Fmort"
     )
     found <- category_rows(rows, categories, value_keys(rows))
-    # 2 log_Fmort rows for 1 category and year, neither more specific, often
+    # 2 Fmort rows for 1 category and year, neither more specific, often
     # come from a data column that splits the catch. The fleet's other
     # checks would read only 1 of them, so they are skipped.
     if (length(found[["ties"]]) > 0) {
@@ -424,7 +424,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       missing_years <- setdiff(years, rows[["timing"]][read[[category]]])
       if (length(missing_years) > 0) {
         problems <- c(problems, cli::format_inline(
-          "Fleet {.val {fleet}} has no {.val log_Fmort} row for
+          "Fleet {.val {fleet}} has no {.val Fmort} row for
           {.val {labels[category]}} in {year_ranges(missing_years)}, where it
           fishes. Add a row, or a catch row for it (-999 if missing) and
           rerun {.fn setup_default_parameters}."
@@ -440,7 +440,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       is_estimated <- !rows[["estimation_type"]][row] %in% c("constant", NA)
       if (length(readers) == 0 && is_estimated) {
         problems <- c(problems, cli::format_inline(
-          "Fleet {.val {fleet}} has an estimated {.val log_Fmort} value in
+          "Fleet {.val {fleet}} has an estimated {.val Fmort} value in
           {.val {rows[['timing']][row]}} for {.val {labels[covers]}}, where it
           does not fish. A fleet fishes only where its catch rows have a
           value other than -999 and its {.val Fmort_multiplier} is above 0.
@@ -450,7 +450,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
       }
       if (length(readers) > 0 && max(multipliers[readers]) != 1) {
         problems <- c(problems, cli::format_inline(
-          "Fleet {.val {fleet}} has a {.val log_Fmort} value in
+          "Fleet {.val {fleet}} has a {.val Fmort} value in
           {.val {rows[['timing']][row]}} with no category at a
           {.val Fmort_multiplier} of 1. Set the largest multiplier of the
           categories it covers to 1."
@@ -462,15 +462,15 @@ check_fishing_rows <- function(parameters, components, categories, reach,
   unique(problems)
 }
 
-#' The problem of log_Fmort rows that tie for a category
+#' The problem of Fmort rows that tie for a category
 #'
-#' For each fleet and year, setup_default_parameters() writes 1 log_Fmort row
+#' For each fleet and year, setup_default_parameters() writes 1 Fmort row
 #' per set of axis levels in that year's catch rows. In a year with a total
 #' and rows by level, it writes the rows by level only. It treats every data
 #' column FIMS does not use as an axis, so a column such as the source of the
 #' catch gives 2 rows in a year for the same categories.
 #'
-#' @param rows The fleet's log_Fmort rows.
+#' @param rows The fleet's Fmort rows.
 #' @param ties The `ties` of category_rows() for the rows.
 #' @param categories The category table.
 #' @param fleet The fleet.
@@ -499,7 +499,7 @@ tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
   in_data <- intersect(columns, data_columns)
   in_parameters <- setdiff(columns, data_columns)
   sentences <- c(
-    "Fleet {.val {fleet}} has {nrow(tied)} {.val log_Fmort} rows a
+    "Fleet {.val {fleet}} has {nrow(tied)} {.val Fmort} rows a
     year{for_category} in {cli::qty(length(years))}year{?s}
     {year_ranges(years)}, and none is more specific than the others.",
     if (length(columns) > 0) "They differ in {.val {columns}}.",
@@ -508,7 +508,7 @@ tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
     # sentence would show 2 spaces before the next one.
     if (length(in_data) > 0) {
       "For each fleet and year, {.fn setup_default_parameters} writes 1
-      {.val log_Fmort} row per set of axis levels in that year's catch
+      {.val Fmort} row per set of axis levels in that year's catch
       rows. In a year with a total and rows by level, it writes the rows by
       level only. It treats every data column FIMS does not use as an
       axis. Remove the {cli::qty(length(in_data))}column{?s}
@@ -534,7 +534,7 @@ tied_fishing_rows <- function(rows, ties, categories, fleet, data_columns) {
 
 #' Warn when a fleet's F is finer than its catch
 #'
-#' An estimated log_Fmort row needs a catch row, in some year, for its
+#' An estimated Fmort row needs a catch row, in some year, for its
 #' categories alone. F by area with catch only as a total, for example, rests
 #' on compositions or indices by area.
 #' @noRd
@@ -548,7 +548,7 @@ check_f_finer_than_catch <- function(parameters, components, categories,
     rows <- dplyr::filter(
       parameters,
       .data[["fleet"]] %in% .env[["fleet"]],
-      .data[["label"]] == "log_Fmort",
+      .data[["label"]] == "Fmort",
       .data[["estimation_type"]] != "constant"
     )
     coverage <- lapply(row_coverage(rows, categories), intersect, fished)
@@ -560,13 +560,13 @@ check_f_finer_than_catch <- function(parameters, components, categories,
     if (any(is_finer)) {
       finer <- unique(category_labels(categories)[unlist(coverage[is_finer])])
       cli::cli_warn(c(
-        "!" = "Fleet {.val {fleet}} has {.val log_Fmort} values for
+        "!" = "Fleet {.val {fleet}} has {.val Fmort} values for
         {.val {finer}} that no catch row gives on their own.",
         "i" = "Those F values rest on other data, such as compositions or
         indices, for those categories.",
         "i" = "Compare the catch rows, {.code dplyr::filter(get_data(data),
         type == \"catch\", fleet == \"{fleet}\")}, with the fleet's
-        {.val log_Fmort} rows."
+        {.val Fmort} rows."
       ))
     }
   }
@@ -607,7 +607,7 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
   reads <- survey_reads(components, fleet_names)
   # Every fleet that fishes a category takes catch. A fleet without catch
   # data fishes none (fleet_reach()), where the catch-at-age model gives it a
-  # log_Fmort of -200, an F too small to change Z.
+  # Fmort of exp(-200), an F too small to change Z.
   fishing_fleets <- names(Filter(length, reach))
   lag <- inputs[["recruitment_lag"]]
   lapply(seq_len(n_years), function(year) {
@@ -874,7 +874,7 @@ schedule_build <- function(parameters, data) {
       "i" = "F follows the catch rows, and {.val Fmort_multiplier} scales it
       by category with a fixed number from 0 to 1.",
       "i" = "Check the rows with {.code dplyr::filter(parameters, label %in%
-      c(\"log_Fmort\", \"Fmort_multiplier\"))}."
+      c(\"Fmort\", \"Fmort_multiplier\"))}."
     ))
   }
   check_f_finer_than_catch(parameters, components, categories, reach)

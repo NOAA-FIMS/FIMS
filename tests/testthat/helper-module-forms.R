@@ -48,7 +48,7 @@ with_form <- function(parameters, data, module_name, module_type) {
     if (!declaration[["required"]] && !any(is_module)) {
       fleets <- parameters |>
         dplyr::filter(
-          module_name == "Fleet", label == "log_Fmort",
+          module_name == "Fleet", label == "Fmort",
           estimation_type != "constant"
         ) |>
         dplyr::pull("fleet") |>

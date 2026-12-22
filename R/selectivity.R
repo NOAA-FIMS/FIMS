@@ -2,9 +2,9 @@
 #
 # Each function returns selectivity at age, a value between 0 and 1, for 1
 # fleet. `age` is the age in years (e.g., 1:12), not an index. Parameters are
-# named as in the `label` column of the parameter tibble and are on the scale
-# the label says (natural unless it starts with log_ or logit_). Selectivity
-# is not rescaled to a maximum of 1, so a dome may peak below 1.
+# named as in the `label` column of the parameter tibble, on the natural
+# scale. Selectivity is not rescaled to a maximum of 1, so a dome may peak
+# below 1.
 # The functions work on ordinary numbers, so they can be called and plotted at
 # the console, and on RTMB AD values inside the model.
 
@@ -39,28 +39,27 @@ double_logistic_selectivity <- function(age, inflection_point_asc, slope_asc,
 
 #' Age-specific selectivity
 #'
-#' 1 value per age, estimated on the logit scale: S(a) = 1 / (1 + exp(-x_a)).
-#' 1 value can also be given for all ages.
+#' 1 value per age, between 0 and 1, estimated on the logit scale. 1 value
+#' can also be given for all ages.
 #'
 #' @param age Ages in years.
-#' @param logit_sel_at_age Selectivity on the logit scale: 1 value per age,
-#'   or 1 value for all ages.
+#' @param sel_at_age Selectivity: 1 value per age, or 1 value for all ages.
 #' @noRd
-age_specific_selectivity <- function(age, logit_sel_at_age) {
-  if (length(logit_sel_at_age) == 1) {
-    logit_sel_at_age <- logit_sel_at_age[rep(1, length(age))]
+age_specific_selectivity <- function(age, sel_at_age) {
+  if (length(sel_at_age) == 1) {
+    sel_at_age <- sel_at_age[rep(1, length(age))]
   }
-  if (length(logit_sel_at_age) != length(age)) {
+  if (length(sel_at_age) != length(age)) {
     cli::cli_abort(c(
-      "x" = "Age-specific selectivity has {.val {length(logit_sel_at_age)}}
-      value{?s} of {.var logit_sel_at_age}.",
+      "x" = "Age-specific selectivity has {.val {length(sel_at_age)}}
+      value{?s} of {.var sel_at_age}.",
       "i" = "It needs 1 value per age ({.val {length(age)}}), or 1 for all
       ages.",
       "i" = "Count the values with {.code dplyr::count(parameters, fleet,
       label, timing)}."
     ))
   }
-  inv_logit(0, 1, logit_sel_at_age)
+  sel_at_age
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
@@ -77,9 +76,10 @@ selectivity_forms <- list(
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "inflection_point", NA, NA, FALSE,
-      "slope", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "inflection_point", NA, NA, FALSE, "identity", -Inf, Inf,
+      "slope", NA, NA, FALSE, "identity", -Inf, Inf
     )
   ),
   DoubleLogistic = fims_form(
@@ -96,33 +96,35 @@ selectivity_forms <- list(
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "inflection_point_asc", NA, NA, FALSE,
-      "slope_asc", NA, NA, FALSE,
-      "inflection_point_desc", NA, NA, FALSE,
-      "slope_desc", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "inflection_point_asc", NA, NA, FALSE, "identity", -Inf, Inf,
+      "slope_asc", NA, NA, FALSE, "identity", -Inf, Inf,
+      "inflection_point_desc", NA, NA, FALSE, "identity", -Inf, Inf,
+      "slope_desc", NA, NA, FALSE, "identity", -Inf, Inf
     )
   ),
-  # The logit of a logistic curve with inflection point 2 and slope 1, so
-  # selectivity at ages 10 and older is effectively 1. Following recommended
-  # practice for age-specific selectivity, the oldest age is constant. It has
-  # 1 value per age.
+  # A logistic curve with inflection point 2 and slope 1, so selectivity at
+  # ages 10 and older is effectively 1. Following recommended practice for
+  # age-specific selectivity, the oldest age is constant. It has 1 value per
+  # age, between 0 and 1.
   AgeSpecific = fims_form(
     evaluate = age_specific_selectivity,
     parameters = function(data) {
       ages <- get_ages(data)
       tibble::tibble(
-        label = "logit_sel_at_age",
+        label = "sel_at_age",
         age = ages,
-        # Written directly, because plogis() rounds to 1 above age 38, which
-        # qlogis() turns into Inf.
-        value = ages - 2,
+        # Capped at plogis(20), 1 - 2e-9, because plogis() rounds to 1 above
+        # age 38, which is on the upper bound.
+        value = stats::plogis(pmin(ages - 2, 20)),
         estimation_type = c(rep("fixed_effects", length(ages) - 1), "constant")
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "logit_sel_at_age", "each", NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "sel_at_age", "each", NA, FALSE, "logit", 0, 1
     )
   )
 )

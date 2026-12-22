@@ -361,7 +361,11 @@ methods::setMethod("get_convergence", "FIMSFit", function(x) {
 
 #' @return
 #' [get_estimates()] returns a tibble of parameter values and their
-#' uncertainties from a fitted model. The `year` column contains calendar
+#' uncertainties from a fitted model. Module parameters are on the natural
+#' scale under their tibble labels, such as `M` and `steepness`. The standard
+#' error of a value estimated on a log or logit scale is moved to the natural
+#' scale by the delta method. A process's own rows are named after its target
+#' on the scale the process runs on, such as `log_q_sd`. The `year` column contains calendar
 #' years; the `age` and `length` columns are the ages and length bins
 #' from the data. `age` is `NA` if populations have different ages. `observed`
 #' is `NA` for missing observations. The multinomial skips a composition year

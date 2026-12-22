@@ -15,7 +15,7 @@
 test_that("`mean_recruitment()` works with correct inputs", {
   #' @description Test that `mean_recruitment()` returns R0, here 1000, for a spawning biomass of 30 and phi0 of 0.1.
   expect_equal(
-    object = FIMS:::mean_recruitment(30, 0.1, log(1000)),
+    object = FIMS:::mean_recruitment(30, 0.1, 1000),
     expected = 1000
   )
 })
@@ -27,8 +27,8 @@ test_that("`mean_recruitment()` returns correct outputs for edge cases", {
   #' @description Test that `mean_recruitment()` returns R0 at a spawning biomass of 0 and of 1e9, and for a phi0 of 0.1 and of 10.
   expect_equal(
     object = c(
-      FIMS:::mean_recruitment(0, 0.1, log(1000)),
-      FIMS:::mean_recruitment(1e9, 10, log(1000))
+      FIMS:::mean_recruitment(0, 0.1, 1000),
+      FIMS:::mean_recruitment(1e9, 10, 1000)
     ),
     expected = c(1000, 1000)
   )

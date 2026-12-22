@@ -155,7 +155,7 @@ test_that("check_sdreport_convergence() works with correct inputs", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_R0.1", "Catchability.1.log_q.3")
     ),
     regexp = "1 fixed effect has NA standard error: \"Catchability.1.log_q.3\".",
     fixed = TRUE
@@ -199,12 +199,12 @@ test_that("check_sdreport_convergence() works with correct inputs", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_R0.1", "Catchability.1.log_q.3")
     )
   ) |>
     conditionMessage()
   expect_match(warning_text, "Among fixed effects", fixed = TRUE)
-  expect_match(warning_text, "1. \"Recruitment.1.log_rzero.1\"", fixed = TRUE)
+  expect_match(warning_text, "1. \"Recruitment.1.log_R0.1\"", fixed = TRUE)
   expect_match(warning_text, "2. \"Catchability.1.log_q.3\"", fixed = TRUE)
   expect_no_match(warning_text, "report_", fixed = TRUE)
 
@@ -248,7 +248,7 @@ test_that("check_sdreport_convergence() flags large standard errors", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.1"),
+      parameter_names = c("Recruitment.1.log_R0.1", "Catchability.1.log_q.1"),
       random_effects_names = c("Recruitment.1.log_devs.1", "Recruitment.1.log_devs.2")
     ),
     regexp = "standard error above"
@@ -526,7 +526,7 @@ test_that("check_sdreport_convergence() returns correct error messages", {
       obj,
       opt,
       sdreport,
-      parameter_names = c("Recruitment.1.log_rzero.1", "Catchability.1.log_q.3")
+      parameter_names = c("Recruitment.1.log_R0.1", "Catchability.1.log_q.3")
     )
   )
 })

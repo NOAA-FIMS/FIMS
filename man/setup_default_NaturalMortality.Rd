@@ -24,22 +24,23 @@ This function sets up default parameters for the natural mortality module
 of the population. M is the annual instantaneous rate, so the total
 mortality is M + F. The forms are:
 \itemize{
-\item \code{"AgeSpecific"}: \code{log_M} is 1 row, \code{log(0.2)}, for every age and year.
-It can also be given by age, by year, or both, such as M at age from
-another study. \code{\link[=add_process]{add_process()}} gives it rows by age or year, such
-as \code{log_M ~ 1 + (1 | year)} for 1 M per year or
-\code{log_M ~ 1 + (1 | age:year)} with \code{data} for 1 M per age and year.
+\item \code{"AgeSpecific"}: \code{M} is 1 row, 0.2, for every age and year, estimated
+on the log scale. It can also be given by age, by year, or both, such
+as M at age from another study. \code{\link[=add_process]{add_process()}} gives it rows by age or
+year, such as \code{log(M) ~ 1 + (1 | year)} for 1 M per year or
+\code{log(M) ~ 1 + (1 | age:year)} with \code{data} for 1 M per age and year.
 \item \code{"WeightBased"}: M is a power of weight at age relative to the weight at
 a reference age:
-\code{log(M(a)) = log_M_ref + weight_exponent * log(W(a) / W(reference_age))},
+\code{M(a) = M_ref * (W(a) / W(reference_age))^weight_exponent},
 where W is the weight at age of the population in each year, from the
 weight-at-age data or from length-based growth. So M at \code{reference_age}
-is \code{exp(log_M_ref)}, and a \code{weight_exponent} of 0 gives the same M at
-every age. \code{log_M_ref} starts at \code{log(0.2)}, \code{weight_exponent} at -0.288
-(Lorenzen 1996) and \code{reference_age} at the oldest age.
+is \code{M_ref}, and a \code{weight_exponent} of 0 gives the same M at every age.
+\code{M_ref} starts at 0.2 and is estimated on the log scale,
+\code{weight_exponent} starts at -0.288 (Lorenzen 1996) and \code{reference_age}
+at the oldest age.
 }
 
-Every row is constant. Set the \code{estimation_type} of \code{log_M}, \code{log_M_ref} or
+Every row is constant. Set the \code{estimation_type} of \code{M}, \code{M_ref} or
 \code{weight_exponent} to \code{"fixed_effects"} to estimate it. \code{reference_age} is
 a whole age, so it is always constant.
 }

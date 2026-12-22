@@ -178,18 +178,18 @@ test_that("each category's numbers are exp(state) in a model with axes", {
     dplyr::filter(label == "recruitment_proportion") |>
     dplyr::select(sex, area, share = value)
   by_category <- four |>
-    dplyr::filter(label %in% c("log_init_naa", "proportion_female")) |>
+    dplyr::filter(label %in% c("init_naa", "proportion_female")) |>
     dplyr::select(-sex, -area) |>
     dplyr::cross_join(shares) |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_init_naa", value + log(share), 1),
+      value = dplyr::if_else(label == "init_naa", value * share, 1),
       estimation_type = dplyr::if_else(
-        label == "log_init_naa", "constant", estimation_type
+        label == "init_naa", "constant", estimation_type
       )
     ) |>
     dplyr::select(-share)
   four <- four |>
-    dplyr::filter(!label %in% c("log_init_naa", "proportion_female")) |>
+    dplyr::filter(!label %in% c("init_naa", "proportion_female")) |>
     dplyr::bind_rows(by_category) |>
     add_transition(
       transition_name = "Movement", axis = "area",

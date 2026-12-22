@@ -537,17 +537,17 @@ parameters_big <- FIMS::setup_default_parameters(
   dplyr::rows_update(
     tibble::tibble(
       fleet = "fleet1",
-      label = "log_Fmort",
+      label = "Fmort",
       timing = seq_len(FIMS::get_n_years(data_frame)),
-      value = log(om_output[["f"]])
+      value = om_output[["f"]]
     ),
     by = c("fleet", "label", "timing")
   ) |>
   dplyr::rows_update(
     tibble::tibble(
       fleet = "survey1",
-      label = c("inflection_point", "slope", "log_q"),
-      value = c(1.5, 2, log(om_output[["survey_q"]][["survey1"]]))
+      label = c("inflection_point", "slope", "q"),
+      value = c(1.5, 2, om_output[["survey_q"]][["survey1"]])
     ),
     by = c("fleet", "label")
   ) |>
@@ -562,8 +562,8 @@ parameters_big <- FIMS::setup_default_parameters(
   dplyr::rows_update(
     tibble::tibble(
       module_name = "Recruitment",
-      label = "log_sd",
-      value = log(om_input[["logR_sd"]])
+      label = "sd",
+      value = om_input[["logR_sd"]]
     ),
     by = c("module_name", "label")
   ) |>
@@ -577,9 +577,9 @@ parameters_big <- FIMS::setup_default_parameters(
   ) |>
   dplyr::rows_update(
     tibble::tibble(
-      label = "log_init_naa",
+      label = "init_naa",
       age = seq_len(FIMS::get_n_ages(data_frame)),
-      value = log(om_output[["N.age"]][1, ])
+      value = om_output[["N.age"]][1, ]
     ),
     by = c("label", "age")
   )

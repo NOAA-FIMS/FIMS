@@ -38,16 +38,18 @@
 #'   Default is `NULL`. Required when the parameter label exists in more than 1
 #'   module, e.g., `"Maturity"` or `"Selectivity"` for `inflection_point`.
 #' @param parameter_name A character string specifying the parameter to profile.
-#'   Default is `"log_rzero"`. Must match a label shown by [get_estimates()],
-#'   e.g., `"log_q_log_sd"` for the sd of a process on `log_q`.
-#'   Common options include `"log_rzero"`, `"log_sd"`, `"logit_steep"`,
+#'   Default is `"R0"`. Must match a label shown by [get_estimates()],
+#'   e.g., `"log_q_sd"` for the sd of a process on `log(q)`.
+#'   Common options include `"R0"`, `"sd"`, `"steepness"`,
 #'   or selectivity parameters.
 #' @param n_cores An integer specifying the number of CPU cores to use for
 #'   parallel processing. If `NULL` (default), uses `parallel::detectCores() - 1`.
 #'   Set to 1 for sequential processing. Must be a positive integer
 #' @param min A numeric value specifying the minimum offset from the estimated
 #'   parameter value. Default is `-2`. The profile range starts at
-#'   `estimated_value + min`
+#'   `estimated_value + min`, on the scale the model estimates the parameter,
+#'   such as log R0 for `"R0"`. So the profile of R0 runs from
+#'   `exp(log(R0) - 2)` to `exp(log(R0) + 2)` by default.
 #' @param max A numeric value specifying the maximum offset from the estimated
 #'   parameter value. Default is `2`. The profile range ends at
 #'   `estimated_value + max`. Must be greater than `min`
@@ -102,12 +104,12 @@
 #'   initialize_fims(data = data_4_model) |>
 #'   fit_fims(optimize = TRUE)
 #'
-#' # Run likelihood profile for log_rzero
+#' # Run likelihood profile for R0
 #' like_fit <- run_fims_likelihood(
 #'   model = base_model,
 #'   parameters = parameters,
 #'   data = data_big,
-#'   parameter_name = "log_rzero",
+#'   parameter_name = "R0",
 #'   n_cores = 3,
 #'   min = -1,
 #'   max = 1,
@@ -126,7 +128,7 @@ run_fims_likelihood <- function(
   parameters,
   data,
   module_name = NULL,
-  parameter_name = "log_rzero",
+  parameter_name = "R0",
   n_cores = NULL,
   min = -2,
   max = 2,
@@ -169,8 +171,8 @@ run_fims_likelihood <- function(
     }
   }
 
-  # Match the label get_estimates() shows, so the sd of a process on log_q is
-  # "log_q_log_sd" and a prior's own rows are not matched.
+  # Match the label get_estimates() shows, so the sd of a process on log(q)
+  # is "log_q_sd" and a prior's own rows are not matched.
   # `module_name == NULL` has length 0, which filter() rejects. `%in%` gives
   # FALSE for each row, so `is.null(module_name) |` keeps every module.
   module_rows <- parameters |>
@@ -220,7 +222,22 @@ run_fims_likelihood <- function(
     )
   }
 
-  vec <- values + init
+  # The offsets are on the scale the model estimates the parameter, so a
+  # profile of a value above 0, such as R0, stays above 0. The rules are read
+  # from the row's own label, because a process's sd row is labeled "sd"
+  # there, not "log_q_sd".
+  row <- which(
+    flat_label(add_process_columns(parameters)) == parameter_name &
+      (is.null(module_name) | parameters[["module_name"]] %in% module_name)
+  )
+  rules <- parameter_rules(parameters[row, ])
+  lower <- bound_value(parameters, row, rules[["lower"]][[1]])
+  upper <- bound_value(parameters, row, rules[["upper"]][[1]])
+  transformation <- rules[["transformation"]]
+  vec <- to_natural_scale(
+    to_working_scale(init, transformation, lower, upper) + values,
+    transformation, lower, upper
+  )
   # report the values
   cli::cli_alert_info(
     "parameter values being profiles over: {paste(vec, collapse = ', ')}"

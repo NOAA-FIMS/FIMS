@@ -15,7 +15,9 @@
 # input. q, M and the initial numbers keep the C++ FIMS defaults: the Fleet
 # log_q rows become Linear Catchability rows, and the Population log_M and
 # log_init_naa rows become AgeSpecific NaturalMortality and Free
-# InitialNumbers rows (with_module_types()).
+# InitialNumbers rows. Each label and value is natural, such as
+# q = exp(log_q) (with_module_types()). The C++ values and gradients stay on
+# the scale both models estimate them on.
 cpp_reference <- readRDS(
   testthat::test_path("fixtures", "integration_cpp_reference.RDS")
 ) |>
@@ -44,25 +46,25 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     dplyr::filter(parameters, label != "Fmort_multiplier")
   }
   # C++ FIMS reads log_M by age and year, so its reference has log(0.2) in
-  # every row. Here they become 1 row with no age or year, at the position
-  # of the first.
-  with_one_log_M <- function(parameters) {
-    is_log_M <- parameters[["label"]] %in% "log_M"
-    first <- which(is_log_M)[1]
+  # every row, an M of 0.2. Here they become 1 row with no age or year, at
+  # the position of the first.
+  with_one_M <- function(parameters) {
+    is_M <- parameters[["label"]] %in% "M"
+    first <- which(is_M)[1]
     parameters[first, c("age", "timing")] <- NA
-    parameters[!is_log_M | seq_along(is_log_M) == first, ]
+    parameters[!is_M | seq_along(is_M) == first, ]
   }
   for (configuration in c("default", "von_bertalanffy")) {
     cpp <- cpp_reference[[configuration]]
-    cpp_log_M <- dplyr::filter(cpp[["parameters"]], label == "log_M")
-    #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, the value of the 1 default log_M row.
+    cpp_M <- dplyr::filter(cpp[["parameters"]], label == "M")
+    #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, an M of 0.2, the value of the 1 default M row.
     expect_equal(
-      object = dplyr::distinct(cpp_log_M, value, estimation_type),
-      expected = tibble::tibble(value = log(0.2), estimation_type = "constant"),
+      object = dplyr::distinct(cpp_M, value, estimation_type),
+      expected = tibble::tibble(value = 0.2, estimation_type = "constant"),
       label = configuration
     )
     # C++ FIMS has Free initial numbers.
-    #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 log_M row, with and without weight-at-age data.
+    #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 M row, with and without weight-at-age data.
     expect_equal(
       object = without_multiplier(
         setup_default_parameters(
@@ -70,7 +72,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
           initial_numbers = "Free"
         )
       ),
-      expected = with_one_log_M(cpp[["parameters"]]),
+      expected = with_one_M(cpp[["parameters"]]),
       label = configuration
     )
   }
@@ -88,8 +90,9 @@ test_that("each form and likelihood family matches C++ FIMS", {
     if (differences[["n_unmatched"]] > 0) {
       next
     }
-    # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007, so
-    # the starting values agree to 1e-14, not exactly.
+    # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007, and
+    # the RTMB model starts from the log of each natural value, exp() of the
+    # C++ value, so the starting values agree to 1e-14, not exactly.
     #' @description Test that the RTMB model starts from the C++ FIMS starting values, in each configuration.
     expect_lt(
       object = differences[["starting_values"]],

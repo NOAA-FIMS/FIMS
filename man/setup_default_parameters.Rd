@@ -34,7 +34,7 @@ in PascalCase to match the names used in the model code.}
 \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
 \item{\code{age}:}{The age the parameter applies to. \code{NA} gives 1
 value for every age. Only values the model reads by age, such as
-\code{log_M} and \code{logit_sel_at_age}, can have an age.}
+\code{M} and \code{sel_at_age}, can have an age.}
 \item{\code{length}:}{The length bin the parameter applies to.}
 \item{\code{timing}:}{The timing step (year) the parameter applies to.
 \code{NA} gives 1 value for every year. A parameter that varies by year

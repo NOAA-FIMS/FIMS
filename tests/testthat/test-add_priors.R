@@ -12,18 +12,19 @@
 # `small_parameters` is in helper-small-parameters.R.
 parameters_with_prior <- small_parameters |>
   add_priors(
-    log_q ~ normal(mean = log(0.5), sd = 0.2),
+    log(q) ~ normal(mean = log(0.5), sd = 0.2),
     module_name = "Catchability",
     fleet = "survey1"
   )
-# Recruitment with a log_devs process, a growth module, and a survey log_q
-# with an AR1 process, with priors on 4 kinds of parameter.
+# Recruitment with a log_devs process, a growth module, and a survey q with
+# an AR1 process on log q, with priors on 4 kinds of parameter. Steepness is
+# 0.2 + 0.8 * plogis(0.5), 0.5 on its logit scale between 0.2 and 1.
 recruitment <- tibble::tibble(
   module_name = "Recruitment",
   module_type = "BevertonHolt",
-  label = c("log_rzero", "logit_steep", "log_devs", "log_devs", "log_sd"),
+  label = c("R0", "steepness", "log_devs", "log_devs", "sd"),
   timing = c(NA, NA, 2, 3, NA),
-  value = c(10, 0.5, 0, 0, log(0.4)),
+  value = c(exp(10), 0.2 + 0.8 * stats::plogis(0.5), 0, 0, 0.4),
   estimation_type = c(
     "fixed_effects", "fixed_effects", "random_effects", "random_effects",
     "fixed_effects"
@@ -41,22 +42,22 @@ growth <- tibble::tibble(
 parameters_with_priors <- small_parameters |>
   dplyr::bind_rows(recruitment, growth) |>
   add_process(
-    log_q ~ 1 + ar1(1 | year),
+    log(q) ~ 1 + ar1(1 | year),
     module_name = "Catchability",
     fleet = "survey1",
     sd = list(value = 0.2, estimation_type = "fixed_effects"),
     rho = list(value = 0.5, estimation_type = "fixed_effects")
   ) |>
   add_priors(
-    logit_steep ~ normal(mean = 0.5, sd = 0.3),
+    logit(steepness) ~ normal(mean = 0.5, sd = 0.3),
     module_name = "Recruitment"
   ) |>
   add_priors(
-    log_sd ~ normal(mean = log(0.6), sd = 0.2),
+    log(sd) ~ normal(mean = log(0.6), sd = 0.2),
     module_name = "Recruitment"
   ) |>
   add_priors(
-    log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
+    log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
     module_name = "Catchability",
     fleet = "survey1"
   ) |>
@@ -80,15 +81,15 @@ test_that("`add_priors()` works with correct inputs", {
   )
   #' @description Test that `add_priors()` writes the prior rows as constants.
   expect_true(all(prior_rows[["estimation_type"]] == "constant"))
-  log_q_rows <- dplyr::filter(parameters_with_prior, label == "log_q")
+  q_rows <- dplyr::filter(parameters_with_prior, label == "q")
   #' @description Test that `add_priors()` does not change the target's own rows.
-  expect_true(is.na(log_q_rows[["distribution_type"]]))
+  expect_true(is.na(q_rows[["distribution_type"]]))
   prior_mean <- log(0.5)
   #' @description Test that `add_priors()` reads the mean and sd of `normal()` by position, as R would.
   expect_equal(
     object = small_parameters |>
       add_priors(
-        log_q ~ normal(log(0.5), 0.2),
+        log(q) ~ normal(log(0.5), 0.2),
         module_name = "Catchability",
         fleet = "survey1"
       ) |>
@@ -100,7 +101,7 @@ test_that("`add_priors()` works with correct inputs", {
   expect_equal(
     object = small_parameters |>
       add_priors(
-        log_q ~ normal(mean = prior_mean, sd = 0.2),
+        log(q) ~ normal(mean = prior_mean, sd = 0.2),
         module_name = "Catchability",
         fleet = "survey1"
       ) |>
@@ -110,10 +111,49 @@ test_that("`add_priors()` works with correct inputs", {
   )
 })
 
+test_that("`add_priors()` writes a prior on the natural value or on the scale it is estimated on", {
+  natural_prior <- small_parameters |>
+    add_priors(
+      q ~ normal(mean = 0.2, sd = 0.05),
+      module_name = "Catchability",
+      fleet = "survey1"
+    )
+  natural_rows <- dplyr::filter(natural_prior, distribution_type %in% "prior")
+  #' @description Test that a prior on q names q in its target_label, with its mean on the natural scale and the log of its sd.
+  expect_equal(
+    object = dplyr::select(natural_rows, target_label, label, value),
+    expected = tibble::tibble(
+      target_label = "q",
+      label = c("expected_mean", "log_sd"),
+      value = c(0.2, log(0.05))
+    )
+  )
+  natural_density <- natural_prior |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    FIMS:::prior_densities() |>
+    purrr::pluck(1)
+  #' @description Test that a prior on q scores the natural q.
+  expect_equal(
+    object = natural_density[["target"]],
+    expected = "Catchability.survey1.q"
+  )
+  working_density <- parameters_with_prior |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    FIMS:::prior_densities() |>
+    purrr::pluck(1)
+  #' @description Test that a prior on log(q) scores log_q, the value the model estimates.
+  expect_equal(
+    object = working_density[["target"]],
+    expected = "Catchability.survey1.log_q"
+  )
+})
+
 test_that("`add_priors()` takes any density of the uncertainty column by its names there", {
   normal_prior <- small_parameters |>
     add_priors(
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     )
@@ -121,7 +161,7 @@ test_that("`add_priors()` takes any density of the uncertainty column by its nam
   expect_identical(
     object = small_parameters |>
       add_priors(
-        log_q ~ dnorm(mean = log(0.5), sd = 0.2),
+        log(q) ~ dnorm(mean = log(0.5), sd = 0.2),
         module_name = "Catchability",
         fleet = "survey1"
       ),
@@ -148,12 +188,12 @@ test_that("`add_priors()` takes any density of the uncertainty column by its nam
 test_that("`add_priors()` scores each shared value once", {
   parameters <- small_parameters |>
     add_process(
-      log_Fmort ~ cut(year, c(-Inf, 3, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 3, Inf)),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
-      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      log(Fmort) ~ normal(mean = -1, sd = 0.5),
       module_name = "Fleet",
       fleet = "fleet1"
     )
@@ -180,7 +220,7 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
   expect_equal(
     object = purrr::map_chr(priors, "target"),
     expected = c(
-      "Recruitment.logit_steep", "Recruitment.log_sd",
+      "Recruitment.logit_steepness", "Recruitment.log_sd",
       "Catchability.survey1.log_q_log_sd", "Growth.log_mean_length_young"
     )
   )
@@ -237,12 +277,13 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
 
 test_that("`add_priors()` adds the prior's negative log density to the objective", {
   data_4_model <- FIMSFrame(data_big)
-  # The survey log_q and the recruitment log_sd are estimated, so each can
-  # take a prior.
+  # The survey q and the recruitment sd are estimated, so each can take a
+  # prior. The priors are on log q and log sd, the scales they are estimated
+  # on.
   parameters <- parameters_big |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      (label == "log_q" & fleet %in% "survey1") |
-        (module_name == "Recruitment" & label == "log_sd"),
+      (label == "q" & fleet %in% "survey1") |
+        (module_name == "Recruitment" & label == "sd"),
       "fixed_effects", estimation_type
     ))
   get_jnll <- function(parameters) {
@@ -253,32 +294,32 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   }
   jnll_without_prior <- get_jnll(parameters)
 
-  log_q_start <- dplyr::filter(
-    parameters, label == "log_q", fleet %in% "survey1"
-  )[["value"]]
+  log_q_start <- log(dplyr::filter(
+    parameters, label == "q", fleet %in% "survey1"
+  )[["value"]])
   jnll_with_log_q_prior <- parameters |>
     add_priors(
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     get_jnll()
-  #' @description Test that a normal prior on log_q adds its negative log density at the starting value to the joint negative log-likelihood.
+  #' @description Test that a normal prior on log q adds its negative log density at the starting value to the joint negative log-likelihood.
   expect_equal(
     object = jnll_with_log_q_prior - jnll_without_prior,
     expected = -stats::dnorm(log_q_start, log(0.5), 0.2, log = TRUE)
   )
 
-  log_sd_start <- dplyr::filter(
-    parameters, module_name == "Recruitment", label == "log_sd"
-  )[["value"]]
+  log_sd_start <- log(dplyr::filter(
+    parameters, module_name == "Recruitment", label == "sd"
+  )[["value"]])
   jnll_with_log_sd_prior <- parameters |>
     add_priors(
-      log_sd ~ normal(mean = log(0.6), sd = 0.2),
+      log(sd) ~ normal(mean = log(0.6), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     get_jnll()
-  #' @description Test that a normal prior on the recruitment log_sd adds its negative log density at the starting value to the joint negative log-likelihood.
+  #' @description Test that a normal prior on the recruitment log sd adds its negative log density at the starting value to the joint negative log-likelihood.
   expect_equal(
     object = jnll_with_log_sd_prior - jnll_without_prior,
     expected = -stats::dnorm(log_sd_start, log(0.6), 0.2, log = TRUE)
@@ -288,11 +329,11 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   # on it must still be scored.
   constant_log_q <- parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_q" & fleet %in% "survey1", "constant", estimation_type
+      label == "q" & fleet %in% "survey1", "constant", estimation_type
     ))
   jnll_with_constant_log_q_prior <- constant_log_q |>
     add_priors(
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
@@ -318,18 +359,19 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
     expected = -stats::dlnorm(2, log(3), 0.5, log = TRUE)
   )
 
-  # The fishery's log_Fmort has 1 value per year, and the prior 1 mean.
-  log_Fmort_start <- dplyr::filter(
-    parameters, label == "log_Fmort", fleet %in% "fleet1"
-  )[["value"]]
+  # The fishery's Fmort has 1 value per year, and the prior on its log has 1
+  # mean.
+  log_Fmort_start <- log(dplyr::filter(
+    parameters, label == "Fmort", fleet %in% "fleet1"
+  )[["value"]])
   jnll_with_by_year_prior <- parameters |>
     add_priors(
-      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      log(Fmort) ~ normal(mean = -1, sd = 0.5),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
     get_jnll()
-  #' @description Test that a normal prior with 1 mean on the fishery's log_Fmort by year adds the negative log density of each year's starting value with that mean to the joint negative log-likelihood.
+  #' @description Test that a normal prior with 1 mean on the fishery's log Fmort by year adds the negative log density of each year's starting value with that mean to the joint negative log-likelihood.
   expect_equal(
     object = jnll_with_by_year_prior - jnll_without_prior,
     expected = -sum(stats::dnorm(log_Fmort_start, -1, 0.5, log = TRUE))
@@ -512,16 +554,16 @@ test_that("a penalty reads the total over every category", {
 })
 
 test_that("a hand-written prior mean for each value is matched by year", {
-  # A hand-written prior on fleet1's log_Fmort (years 1 to 6) with 1 mean
+  # A hand-written prior on fleet1's log Fmort (years 1 to 6) with 1 mean
   # per year, given with the target's timing so each mean stays with its year.
   per_year_prior <- small_parameters |>
     add_priors(
-      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      log(Fmort) ~ normal(mean = -1, sd = 0.5),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
     dplyr::filter(!(target_label %in% "log_Fmort" & label == "expected_mean"))
-  mean_rows <- dplyr::filter(small_parameters, label == "log_Fmort") |>
+  mean_rows <- dplyr::filter(small_parameters, label == "Fmort") |>
     dplyr::mutate(
       label = "expected_mean", value = -(1:6) / 10,
       estimation_type = "constant", target_label = "log_Fmort",
@@ -556,7 +598,7 @@ test_that("a hand-written prior mean for each value is matched by year", {
   # The prior with 1 mean, and 1 sd per year for only 3 of the 6 years.
   per_year_sd_prior <- small_parameters |>
     add_priors(
-      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      log(Fmort) ~ normal(mean = -1, sd = 0.5),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
@@ -613,11 +655,30 @@ test_that("a tight penalty on depletion holds it at its mean, and a peel drops i
 
 ## Error handling ----
 test_that("`add_priors()` returns correct error messages", {
+  #' @description Test that `add_priors()` errors for a link other than the scale the target is estimated on.
+  expect_error(
+    object = add_priors(
+      small_parameters,
+      logit(q) ~ normal(mean = 0, sd = 1),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "names\\s+\"q\"\\s+on\\s+the\\s+logit\\s+scale"
+  )
+  #' @description Test that `add_priors()` errors for the model's name of a value, such as logit_steepness, and names the formula on that scale.
+  expect_error(
+    object = add_priors(
+      dplyr::bind_rows(small_parameters, recruitment),
+      logit_steepness ~ normal(mean = 0.5, sd = 0.3),
+      module_name = "Recruitment"
+    ),
+    regexp = "\"logit_steepness\",\\s+the\\s+name\\s+of\\s+\"steepness\"\\s+on\\s+the\\s+logit\\s+scale"
+  )
   #' @description Test that `add_priors()` errors for a target that already has a prior.
   expect_error(
     object = add_priors(
       parameters_with_prior,
-      log_q ~ normal(mean = 0, sd = 1),
+      log(q) ~ normal(mean = 0, sd = 1),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -665,7 +726,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ dnorm(mean = 0, sdlog = 1),
+      log(q) ~ dnorm(mean = 0, sdlog = 1),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -675,7 +736,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ dmultinom(prob = 0.5, size = 10),
+      log(q) ~ dmultinom(prob = 0.5, size = 10),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -685,7 +746,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ uniform(min = -5, max = 0),
+      log(q) ~ uniform(min = -5, max = 0),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -695,35 +756,35 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_rzero ~ normal(mean = 10, sd = 1),
+      log(R0) ~ normal(mean = 10, sd = 1),
       module_name = "Recruitment"
     ),
     regexp = "There are no"
   )
-  #' @description Test that `add_priors()` on a Fleet log_q says that log_q uses `module_name = "Catchability"`.
+  #' @description Test that `add_priors()` on a Fleet q says that q uses `module_name = "Catchability"`.
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Fleet",
       fleet = "survey1"
     ),
     regexp = "module_name\\s+=\\s+\"Catchability\""
   )
-  #' @description Test that `add_priors()` on a Population log_M says that log_M uses `module_name = "NaturalMortality"`.
+  #' @description Test that `add_priors()` on a Population M says that M uses `module_name = "NaturalMortality"`.
   expect_error(
     object = add_priors(
       small_parameters,
-      log_M ~ normal(mean = log(0.2), sd = 0.1),
+      log(M) ~ normal(mean = log(0.2), sd = 0.1),
       module_name = "Population"
     ),
     regexp = "module_name\\s+=\\s+\"NaturalMortality\""
   )
-  #' @description Test that `add_priors()` on a Population log_init_naa says that log_init_naa uses `module_name = "InitialNumbers"`.
+  #' @description Test that `add_priors()` on a Population init_naa says that init_naa uses `module_name = "InitialNumbers"`.
   expect_error(
     object = add_priors(
       small_parameters,
-      log_init_naa ~ normal(mean = 10, sd = 1),
+      log(init_naa) ~ normal(mean = 10, sd = 1),
       module_name = "Population"
     ),
     regexp = "module_name\\s+=\\s+\"InitialNumbers\""
@@ -732,7 +793,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ normal(mean = log(0.5), sd = 0),
+      log(q) ~ normal(mean = log(0.5), sd = 0),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -742,7 +803,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ normal(mean = NA, sd = 0.2),
+      log(q) ~ normal(mean = NA, sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -752,7 +813,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_Fmort ~ normal(mean = rep(-1, 6), sd = 0.2),
+      log(Fmort) ~ normal(mean = rep(-1, 6), sd = 0.2),
       module_name = "Fleet",
       fleet = "fleet1"
     ),
@@ -762,7 +823,7 @@ test_that("`add_priors()` returns correct error messages", {
   expect_error(
     object = add_priors(
       small_parameters,
-      log_q ~ normal(mean = log(0.5)),
+      log(q) ~ normal(mean = log(0.5)),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -773,16 +834,16 @@ test_that("`add_priors()` returns correct error messages", {
 test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
   data <- FIMSFrame(data_big)
   parameters <- setup_default_parameters(data)
-  log_q_start <- dplyr::filter(
-    parameters, label == "log_q", fleet %in% "survey1"
-  )[["value"]]
-  #' @description Test that the default survey log_q starts at 0 or less, so a lognormal prior on it cannot score it.
+  log_q_start <- log(dplyr::filter(
+    parameters, label == "q", fleet %in% "survey1"
+  )[["value"]])
+  #' @description Test that the default survey q starts at 1 or less, so its log is 0 or less and a lognormal prior on log q cannot score it.
   expect_lte(object = log_q_start, expected = 0)
-  #' @description Test that the model stops for a lognormal prior on a log_q of 0 or less, which would make the objective NaN, and names the target.
+  #' @description Test that the model stops for a lognormal prior on a log q of 0 or less, which would make the objective NaN, and names the target.
   expect_error(
     object = parameters |>
       add_priors(
-        log_q ~ dlnorm(meanlog = 0, sdlog = 1),
+        log(q) ~ dlnorm(meanlog = 0, sdlog = 1),
         module_name = "Catchability",
         fleet = "survey1"
       ) |>
@@ -827,7 +888,7 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
   data <- FIMSFrame(data_big)
   log_q_prior <- setup_default_parameters(data) |>
     add_priors(
-      log_q ~ normal(mean = 0, sd = 1),
+      log(q) ~ normal(mean = 0, sd = 1),
       module_name = "Catchability",
       fleet = "survey1"
     )
@@ -902,13 +963,13 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
       log(spawning_biomass) ~ normal(mean = log(5000), sd = 0.2),
       years = 10
     ),
-    regexp = "function\\s+of\\s+a\\s+quantity"
+    regexp = "function\\s+of\\s+a\\s+model\\s+quantity"
   )
   #' @description Test that `add_priors()` stops on years for a prior on a parameter, which scores each of its values.
   expect_error(
     object = add_priors(
       parameters_big,
-      log_rzero ~ normal(mean = 13, sd = 1),
+      log(R0) ~ normal(mean = 13, sd = 1),
       module_name = "Recruitment",
       years = 10
     ),

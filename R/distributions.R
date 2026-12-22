@@ -480,10 +480,10 @@ ar1_process_lpdf <- function(values, expected_mean, log_sd, logit_rho,
       "x" = "An AR1 process has {.val {length(log_sd)}} sd value{?s} and
       {.val {length(logit_rho)}} rho value{?s}.",
       "i" = "An AR1 process has 1 sd and 1 rho for all its values. Give 1
-      {.val log_sd} row and 1 {.val logit_rho} row with no {.var timing},
-      as {.fn add_process} does.",
+      {.val sd} row and 1 {.val rho} row with no {.var timing}, as
+      {.fn add_process} does.",
       "i" = "Count the rows with {.code dplyr::filter(parameters,
-      label %in% c(\"log_sd\", \"logit_rho\")) |> dplyr::count(module_name,
+      label %in% c(\"sd\", \"rho\")) |> dplyr::count(module_name,
       fleet, label, target_label)}."
     ))
   }
@@ -536,10 +536,10 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
   if (length(log_sd) != 1) {
     cli::cli_abort(c(
       "x" = "A random walk has {.val {length(log_sd)}} sd values.",
-      "i" = "A random walk has 1 sd for every step. Give 1 {.val log_sd} row
+      "i" = "A random walk has 1 sd for every step. Give 1 {.val sd} row
       with no {.var timing}, as {.fn add_process} does.",
       "i" = "Count the rows with {.code dplyr::filter(parameters,
-      label == \"log_sd\") |> dplyr::count(module_name, fleet,
+      label == \"sd\") |> dplyr::count(module_name, fleet,
       target_label)}."
     ))
   }
@@ -579,7 +579,7 @@ ar1_age_year_process_lpdf <- function(values, expected_mean, log_sd,
       "x" = "An AR1 process across ages got values that are not a matrix by
       year and age, or more than 1 sd or rho of a kind.",
       "i" = "It scores a [year, age] matrix of values with 1 sd and 1 rho of
-      each kind. Give 1 {.val log_sd} row and 1 row of each rho with no
+      each kind. Give 1 {.val sd} row and 1 row of each rho with no
       {.var timing}, as {.fn add_process} does."
     ))
   }
@@ -681,7 +681,7 @@ check_multivariate_normal_lengths <- function(n_values, n_targets,
     values for each target, and k (k - 1) / 2 correlation values for k
     targets.",
     "i" = "Count the rows with {.code dplyr::filter(parameters,
-    label %in% c(\"log_sd\", \"cholesky_correlation\")) |>
+    label %in% c(\"sd\", \"cholesky_correlation\")) |>
     dplyr::count(module_name, fleet, label, target_label)}."
   ))
 }

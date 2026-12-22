@@ -64,7 +64,7 @@
 #'   \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
 #'   \item{\code{age}:}{The age the parameter applies to. `NA` gives 1
 #'     value for every age. Only values the model reads by age, such as
-#'     `log_M` and `logit_sel_at_age`, can have an age.}
+#'     `M` and `sel_at_age`, can have an age.}
 #'   \item{\code{length}:}{The length bin the parameter applies to.}
 #'   \item{\code{timing}:}{The timing step (year) the parameter applies to.
 #'     `NA` gives 1 value for every year. A parameter that varies by year
@@ -234,14 +234,14 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
 #' fims_frame <- FIMSFrame(data_big)
 #' # Set up default recruitment parameters
 #' recruitment_defaults <- setup_default_Recruitment(data = fims_frame)
-#' # Extract log_rzero from recruitment defaults
-#' log_rzero <- recruitment_defaults |>
-#'   dplyr::filter(.data[["label"]] == "log_rzero") |>
+#' # Extract R0 from recruitment defaults
+#' rzero <- recruitment_defaults |>
+#'   dplyr::filter(.data[["label"]] == "R0") |>
 #'   dplyr::pull(.data[["value"]])
 #' # Set up default initial numbers-at-age on the log scale
 #' log_init_naa <- FIMS:::setup_default_log_init_naa(
 #'   n_ages = get_n_ages(fims_frame),
-#'   log_rzero = log_rzero,
+#'   log_rzero = log(rzero),
 #'   log_M = log(0.2)
 #' )
 #' }
@@ -605,10 +605,10 @@ setup_default_Selectivity <- function(
 #' fleet. Catchability (q) scales the fleet's expected index. Let E be the
 #' expected index without q, in the units of the fleet's index data. The
 #' forms are:
-#' * `"Linear"`: the expected index is `exp(log_q) * E`. `log_q` starts at 0
+#' * `"Linear"`: the expected index is `q * E`. `q` starts at 1
 #'   and can vary by year or by axis level, for example with [add_process()],
 #'   and can have a prior ([add_priors()]).
-#' * `"Power"`: the expected index is `exp(log_q) * E^(1 + power)`, the power
+#' * `"Power"`: the expected index is `q * E^(1 + power)`, the power
 #'   link of Stock Synthesis. `power < 0` means the index changes more slowly
 #'   than the population (hyperstability), and `power > 0` faster
 #'   (hyperdepletion). `power` starts at 0 and is constant, so the form
@@ -674,20 +674,20 @@ setup_default_Catchability <- function(
 #' that die. A fleet with no retention rows keeps every fish it catches, so
 #' [setup_default_parameters()] writes none.
 #'
-#' Retention at age is `inv_logit(logit_asymptote) * form(age)`, where the
+#' Retention at age is `asymptote * form(age)`, where the
 #' form is a selectivity form, such as `"Logistic"`. The rows are:
 #' * The form's parameters, as [setup_default_Selectivity()] writes them.
-#' * `logit_asymptote`: the highest share kept, where the form is 1, on the
-#'   logit scale. It starts at 20, so all but 2e-9 of those fish are kept.
-#'   Use -20 for a fleet that discards every fish. It has 1 value, or 1 per
-#'   year.
+#' * `asymptote`: the highest share kept, where the form is 1, between 0
+#'   and 1. It is estimated on the logit scale. It starts at `plogis(20)`,
+#'   so all but 2e-9 of those fish are kept. Use `plogis(-20)` for a fleet
+#'   that discards every fish. It has 1 value, or 1 per year.
 #' * `discard_mortality`: from 0 to 1, as 1 row for all ages or 1 per age. It
 #'   starts at 1. Give rows by year (`timing`) for a share that changes, such
 #'   as after a change in how fish are released. It comes from studies
 #'   outside the model, so it is always constant.
 #'
 #' A fleet with retention has 2 F. Capture F is the rate at which it catches
-#' fish, from `log_Fmort` and selectivity. The catch data are fit to the
+#' fish, from `Fmort` and selectivity. The catch data are fit to the
 #' catch from capture F, every fish caught, so total catch and compositions
 #' are of all catch, including fish released alive.
 #'
@@ -753,10 +753,10 @@ setup_default_Retention <- function(
     dplyr::mutate(
       module_type = .env$module_type,
       label = retention_labels,
-      # logit_asymptote 20 keeps every fish where the form is 1, and
+      # An asymptote of plogis(20) keeps every fish where the form is 1, and
       # discard_mortality 1 has every discard die.
       value = dplyr::case_when(
-        label == "logit_asymptote" ~ 20,
+        label == "asymptote" ~ stats::plogis(20),
         label == "discard_mortality" ~ 1
       )
     )
@@ -775,20 +775,22 @@ setup_default_Retention <- function(
 #'
 #' @description
 #' This function sets up default parameters for a fleet module, including
-#' fishing mortality (log_Fmort) for fleets. Catchability is a module of its
-#' own (see [setup_default_Catchability()]). Fleets with catch data
-#' have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
-#' Fleets without catch data, including composition-only fleets, have log_Fmort
-#' set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
-#' to "constant" at -200, so fishing mortality is effectively 0 that year.
+#' fishing mortality (Fmort) for fleets. Fmort is the annual F, estimated on
+#' the log scale. Catchability is a module of its own (see
+#' [setup_default_Catchability()]). Fleets with catch data have Fmort set to
+#' "fixed_effects" at exp(-3), even if they also have index data. Fleets
+#' without catch data, including composition-only fleets, have Fmort set to
+#' "constant" at exp(-200). For a year with a catch of 0, Fmort is also set
+#' to "constant" at exp(-200), so fishing mortality is effectively 0 that
+#' year.
 #'
-#' log_Fmort follows the catch rows. Every data column that FIMS does not
+#' Fmort follows the catch rows. Every data column that FIMS does not
 #' read itself, such as `area`, is taken as an axis, except a name
 #' [add_partition()] reserves, such as `season`. Remove a column that is not
-#' an axis. A fleet gets 1 log_Fmort for each year and set of levels in
+#' an axis. A fleet gets 1 Fmort for each year and set of levels in
 #' that year's catch rows, in a column of the same name. A catch of 0 sets
-#' only the log_Fmort of its year and levels to -200. A year with catch by
-#' area and a sum over areas gets log_Fmort by area only. [add_partition()] keeps these levels. A fleet
+#' only the Fmort of its year and levels to exp(-200). A year with catch by
+#' area and a sum over areas gets Fmort by area only. [add_partition()] keeps these levels. A fleet
 #' with catch data also gets 1 `Fmort_multiplier` row, fixed at 1 with `NA` on
 #' every axis: the fleet fishes every category its catch rows cover at its
 #' full F until more specific rows set 0 or a fraction.
@@ -834,27 +836,28 @@ setup_default_Fleet <- function(
       timing = get_start_year(data):get_end_year(data), is_zero = FALSE
     )
   }
-  log_Fmort_default <- setup_default_parameters_template(
+  fmort_default <- setup_default_parameters_template(
     n_parameters = nrow(cells)
   ) |>
     dplyr::mutate(
       module_name = "Fleet",
       fleet = .env$fleet,
-      label = "log_Fmort",
+      label = "Fmort",
       # The data store years as doubles, and the parameter tibble as
       # integers.
       timing = as.integer(cells[["timing"]]),
-      value = if (has_catch) -3 else -200,
+      value = if (has_catch) exp(-3) else exp(-200),
       estimation_type = if (has_catch) "fixed_effects" else "constant"
     ) |>
     dplyr::bind_cols(dplyr::select(cells, -dplyr::any_of(c("timing", "is_zero"))))
 
   # A catch of 0 means the fleet did not fish that year. Nothing in the data
-  # informs F then, so F is fixed at effectively 0 with the same -200 used for
-  # fleets without catch, rather than estimated.
-  log_Fmort_default <- log_Fmort_default |>
+  # informs F then, so F is fixed at effectively 0 with the same exp(-200)
+  # used for fleets without catch, rather than estimated. It is above 0, the
+  # lower bound of F.
+  fmort_default <- fmort_default |>
     dplyr::mutate(
-      value = dplyr::if_else(cells[["is_zero"]], -200, .data$value),
+      value = dplyr::if_else(cells[["is_zero"]], exp(-200), .data$value),
       estimation_type = dplyr::if_else(
         cells[["is_zero"]], "constant", .data$estimation_type
       )
@@ -876,7 +879,7 @@ setup_default_Fleet <- function(
   }
   # Compile all default parameters into a single list
   default <- dplyr::bind_rows(
-    log_Fmort_default,
+    fmort_default,
     multiplier_default
   )
 }
@@ -928,21 +931,22 @@ fishing_cells <- function(catch_rows) {
 #' This function sets up default parameters for the natural mortality module
 #' of the population. M is the annual instantaneous rate, so the total
 #' mortality is M + F. The forms are:
-#' * `"AgeSpecific"`: `log_M` is 1 row, `log(0.2)`, for every age and year.
-#'   It can also be given by age, by year, or both, such as M at age from
-#'   another study. [add_process()] gives it rows by age or year, such
-#'   as `log_M ~ 1 + (1 | year)` for 1 M per year or
-#'   `log_M ~ 1 + (1 | age:year)` with `data` for 1 M per age and year.
+#' * `"AgeSpecific"`: `M` is 1 row, 0.2, for every age and year, estimated
+#'   on the log scale. It can also be given by age, by year, or both, such
+#'   as M at age from another study. [add_process()] gives it rows by age or
+#'   year, such as `log(M) ~ 1 + (1 | year)` for 1 M per year or
+#'   `log(M) ~ 1 + (1 | age:year)` with `data` for 1 M per age and year.
 #' * `"WeightBased"`: M is a power of weight at age relative to the weight at
 #'   a reference age:
-#'   `log(M(a)) = log_M_ref + weight_exponent * log(W(a) / W(reference_age))`,
+#'   `M(a) = M_ref * (W(a) / W(reference_age))^weight_exponent`,
 #'   where W is the weight at age of the population in each year, from the
 #'   weight-at-age data or from length-based growth. So M at `reference_age`
-#'   is `exp(log_M_ref)`, and a `weight_exponent` of 0 gives the same M at
-#'   every age. `log_M_ref` starts at `log(0.2)`, `weight_exponent` at -0.288
-#'   (Lorenzen 1996) and `reference_age` at the oldest age.
+#'   is `M_ref`, and a `weight_exponent` of 0 gives the same M at every age.
+#'   `M_ref` starts at 0.2 and is estimated on the log scale,
+#'   `weight_exponent` starts at -0.288 (Lorenzen 1996) and `reference_age`
+#'   at the oldest age.
 #'
-#' Every row is constant. Set the `estimation_type` of `log_M`, `log_M_ref` or
+#' Every row is constant. Set the `estimation_type` of `M`, `M_ref` or
 #' `weight_exponent` to `"fixed_effects"` to estimate it. `reference_age` is
 #' a whole age, so it is always constant.
 #'
@@ -995,7 +999,7 @@ setup_default_NaturalMortality <- function(
 #'   where \eqn{\delta} is `log_init_rzero_offset`, \eqn{a_1} is the
 #'   youngest age and \eqn{y_1} is the first year. The deviations are the
 #'   `log_devs` rows of [setup_default_Recruitment()], so they share its
-#'   process and `log_sd`. Ages whose cohort has no `log_devs` row, and the
+#'   process and `sd`. Ages whose cohort has no `log_devs` row, and the
 #'   plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
 #'   deviation, remove their `log_devs` rows, starting with the earliest
 #'   `timing`. \eqn{\delta} starts constant at 0. The population starts
@@ -1004,7 +1008,8 @@ setup_default_NaturalMortality <- function(
 #'   starts at the unfished age structure. `log_r` starts in the 2nd year,
 #'   because the stock-recruit curve reads the spawning biomass of the year
 #'   before.
-#' * `"Free"`: `log_init_naa` has 1 estimated value per age. The values are
+#' * `"Free"`: `init_naa` has 1 estimated value per age, estimated on the
+#'   log scale. The values are
 #'   the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 #'   ([setup_default_Recruitment()]) and natural mortality \eqn{M} in the
 #'   first year ([setup_default_NaturalMortality()]):
@@ -1103,8 +1108,8 @@ setup_default_Maturity <- function(
 #' @description
 #' This function sets up default parameters to calculate the density of a
 #' normal distribution, i.e., `DnormDistribution`, module.
-#' @param value A real number that is passed to `log_sd`. The default value is
-#'   `0.1`.
+#' @param value The sd, a number > 0. The default is `exp(0.1)`, about
+#'   1.1.
 #' @param input_type A string specifying the input type. The available options
 #'   are
 #'   `r toString(formals(setup_default_DnormDistribution)[["input_type"]])`.
@@ -1117,7 +1122,7 @@ setup_default_Maturity <- function(
 #' * [setup_default_parameters()]
 #' @noRd
 setup_default_DnormDistribution <- function(
-  value = 0.1,
+  value = exp(0.1),
   data,
   input_type = c("data", "process", "prior")
 ) {
@@ -1131,7 +1136,7 @@ setup_default_DnormDistribution <- function(
   ) |>
     # Add the module type and label
     dplyr::mutate(
-      label = "log_sd",
+      label = "sd",
       value = !!value,
       estimation_type = "constant",
       distribution_type = input_type,
@@ -1144,7 +1149,7 @@ setup_default_DnormDistribution <- function(
 #' @description
 #' This function sets up default parameters to calculate the density of a
 #' log-normal distribution, i.e., `DlnormDistribution`, module.
-#' @param value Default value for `log_sd`.
+#' @param value The sd of the log values, a number > 0. The default is 0.1.
 #' @param input_type A string specifying the input type. The available options
 #'   are
 #'   `r toString(formals(setup_default_DlnormDistribution)[["input_type"]])`.
@@ -1172,15 +1177,13 @@ setup_default_DlnormDistribution <- function(
   }
   input_type <- rlang::arg_match(input_type)
 
-  log_value <- log(value)
-  # Create the default list with log standard deviation
   default <- setup_default_parameters_template(
     n_parameters = get_n_years(data)
   ) |>
-    # Add the module label and value
+    # Add the module label and the natural sd
     dplyr::mutate(
-      label = "log_sd",
-      value = log_value
+      label = "sd",
+      value = !!value
     )
 
   default <- default |>
@@ -1198,25 +1201,23 @@ setup_default_DlnormDistribution <- function(
 #' population: a stock-recruit form, named in `module_type`, and the
 #' recruitment process. The forms are:
 #' * `"BevertonHolt"`, the default: the Beverton-Holt curve with steepness,
-#'   `R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))`. `log_rzero`, the
-#'   log of unfished recruitment, starts at `log(1e6)` and is estimated.
-#'   `logit_steep`, steepness on a logit scale bounded to (0.2, 1), starts at
-#'   steepness 0.75 and is constant.
+#'   `R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))`. `R0`, unfished
+#'   recruitment, starts at 1e6 and is estimated on the log scale.
+#'   `steepness`, between 0.2 and 1 and estimated on the logit scale with
+#'   those bounds, starts at 0.75 and is constant.
 #' * `"Mean"`: recruitment of R0 in every year, with no stock-recruit
-#'   relationship. `log_rzero`, the mean of log recruitment, starts at
-#'   `log(1e6)` and is estimated.
+#'   relationship. `R0`, whose log is the mean of log recruitment, starts at
+#'   1e6 and is estimated on the log scale.
 #' * `"Ricker"`: the Ricker curve with steepness,
 #'   `R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))`, with `S0 = phi0 R0`. This is
 #'   `R = alpha S exp(-beta S)` with `alpha = (5 h)^1.25 / phi0` and
-#'   `beta = 1.25 log(5 h) / S0`, as in WHAM. `log_rzero` starts
-#'   at `log(1e6)` and is estimated. Ricker steepness can be above 1, so
-#'   it runs from 0.2 to `steep_max`, a constant that starts at 5.
-#'   `logit_steep` starts at steepness 0.75 and is constant. The same
-#'   `logit_steep` gives a different steepness for each `steep_max`, so set
-#'   it with `logit(0.2, steep_max, h)`.
+#'   `beta = 1.25 log(5 h) / S0`, as in WHAM. `R0` starts at 1e6 and is
+#'   estimated on the log scale. Ricker steepness can be above 1, so it runs
+#'   from 0.2 to `steep_max`, a constant that starts at 5, and is estimated
+#'   on the logit scale with those bounds. `steepness` starts at 0.75 and is
+#'   constant.
 #'
-#' Every form has `log_rzero`, because the unfished population starts from
-#' R0.
+#' Every form has `R0`, because the unfished population starts from R0.
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
 #' form, as random effects. Their years follow `initial_numbers`.
@@ -1306,7 +1307,7 @@ setup_default_Recruitment <- function(
     distribution_default <- distribution_default |>
       dplyr::rows_update(
         tibble::tibble(
-          label = "log_sd",
+          label = "sd",
           estimation_type = "fixed_effects"
         ),
         by = "label"

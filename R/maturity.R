@@ -165,9 +165,10 @@ maturity_forms <- list(
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "inflection_point", NA, NA, FALSE,
-      "slope", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "inflection_point", NA, NA, FALSE, "identity", -Inf, Inf,
+      "slope", NA, NA, FALSE, "identity", -Inf, Inf
     )
   ),
   # The proportion mature at age from the data. Its 1 row names the form and
@@ -184,8 +185,9 @@ maturity_forms <- list(
     },
     inputs = c("age", "maturity_at_age"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "maturity_at_age", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "maturity_at_age", NA, NA, FALSE, "identity", -Inf, Inf
     )
   )
 )

@@ -400,7 +400,7 @@ test_that("fit_fims() errors when optimization fails to converge", {
     dplyr::rows_update(
       tibble::tibble(
         module_name = "Recruitment",
-        label = "log_sd",
+        label = "sd",
         estimation_type = "constant"
       ),
       by = c("module_name", "label")
@@ -431,7 +431,7 @@ test_that("fit_fims() errors when optimization fails to converge", {
     dplyr::rows_update(
       tibble::tibble(
         fleet = "fleet1",
-        label = "log_q",
+        label = "q",
         estimation_type = "fixed_effects"
       ),
       by = c("fleet", "label")
@@ -495,11 +495,11 @@ test_that("fit_fims() errors when optimization fails to converge", {
 # `data_10_years` is in helper-data-10-years.R.
 default_parameters <- setup_default_parameters(data_10_years)
 
-# fleet1's log_Fmort in 2 time blocks, years 1 to 2 and years 3 to 10, so 10
+# fleet1's Fmort in 2 time blocks, years 1 to 2 and years 3 to 10, so 10
 # values share 2 estimates.
 blocked_fit <- default_parameters |>
   add_process(
-    log_Fmort ~ cut(year, c(-Inf, 2, Inf)),
+    log(Fmort) ~ cut(year, c(-Inf, 2, Inf)),
     module_name = "Fleet",
     fleet = "fleet1"
   ) |>
@@ -528,33 +528,33 @@ all_constant_input <- default_parameters |>
 
 ## IO correctness ----
 test_that("`fit_fims()` gives values that share a map_group 1 estimate", {
-  fleet1_log_fmort <- blocked_estimates |>
+  fleet1_fmort <- blocked_estimates |>
     dplyr::filter(
       module_name == "Fleet",
       fleet == "fleet1",
-      label == "log_Fmort"
+      label == "Fmort"
     )
   #' @description Test that `fit_fims()` gives every year in a time block from `add_process()` the same estimate.
   expect_equal(
-    object = fleet1_log_fmort[["estimated"]],
-    expected = rep(fleet1_log_fmort[["estimated"]][c(1, 3)], c(2, 8))
+    object = fleet1_fmort[["estimated"]],
+    expected = rep(fleet1_fmort[["estimated"]][c(1, 3)], c(2, 8))
   )
   #' @description Test that `fit_fims()` gives every year in a time block from `add_process()` the same standard error.
   expect_equal(
-    object = fleet1_log_fmort[["uncertainty"]],
-    expected = rep(fleet1_log_fmort[["uncertainty"]][c(1, 3)], c(2, 8))
+    object = fleet1_fmort[["uncertainty"]],
+    expected = rep(fleet1_fmort[["uncertainty"]][c(1, 3)], c(2, 8))
   )
   #' @description Test that `fit_fims()` gives the shared estimates of a time block finite standard errors.
-  expect_true(all(is.finite(fleet1_log_fmort[["uncertainty"]])))
+  expect_true(all(is.finite(fleet1_fmort[["uncertainty"]])))
   #' @description Test that `fit_fims()` reports the gradient of a shared estimate only on the first year of its time block.
   expect_equal(
-    object = is.na(fleet1_log_fmort[["gradient"]]),
+    object = is.na(fleet1_fmort[["gradient"]]),
     expected = !(seq_len(10) %in% c(1, 3))
   )
   unblocked_fit <- default_parameters |>
     initialize_fims(data = data_10_years) |>
     fit_fims(optimize = FALSE)
-  #' @description Test that `fit_fims()` counts 2 fixed effects, not 10, for 10 years of log_Fmort in 2 time blocks.
+  #' @description Test that `fit_fims()` counts 2 fixed effects, not 10, for 10 years of Fmort in 2 time blocks.
   expect_equal(
     object = get_number_of_parameters(blocked_fit)[["fixed_effects"]],
     expected = get_number_of_parameters(unblocked_fit)[["fixed_effects"]] - 8
@@ -583,12 +583,12 @@ test_that("`fit_fims()` gives standard errors when only a later fleet has length
       !(type == "length_comp" & fleet %in% "fleet1")
     ) |>
     FIMSFrame()
-  # Only log_rzero and the recruitment deviations are estimated, which keeps
-  # the fit fast.
+  # Only R0 and the recruitment deviations are estimated, which keeps the fit
+  # fast.
   fit <- setup_default_parameters(survey_length_data) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        estimation_type == "fixed_effects" & label != "log_rzero",
+        estimation_type == "fixed_effects" & label != "R0",
         "constant",
         estimation_type
       )
@@ -628,13 +628,13 @@ test_that("`fit_fims()` reads shared and constant values from a map edited by na
   )
 
   constant_input <- initialize_fims(default_parameters, data = data_10_years)
-  constant_input[["map"]][["Recruitment.log_rzero"]] <- factor(NA)
-  log_rzero <- fit_fims(constant_input, optimize = FALSE) |>
+  constant_input[["map"]][["Recruitment.log_R0"]] <- factor(NA)
+  rzero <- fit_fims(constant_input, optimize = FALSE) |>
     get_estimates() |>
-    dplyr::filter(label == "log_rzero")
+    dplyr::filter(label == "R0")
   #' @description Test that `fit_fims()` lists a value mapped to NA by name as constant.
   expect_equal(
-    object = log_rzero[["estimation_type"]],
+    object = rzero[["estimation_type"]],
     expected = "constant"
   )
 
@@ -655,29 +655,30 @@ test_that("`fit_fims()` reads shared and constant values from a map edited by na
   #' @description Test that `fit_fims()` with 1 value set to NA in a map edited by name gives every estimate a starting value.
   expect_false(anyNA(get_obj(fixed_year_fit)[["par"]]))
 
-  # logit_steep is constant in the default parameters, and it is not a
+  # steepness is constant in the default parameters, and it is not a
   # random effect, so a level in the map makes it a fixed effect.
   estimated_steepness_input <- initialize_fims(
     default_parameters,
     data = data_10_years
   )
-  estimated_steepness_input[["map"]][["Recruitment.logit_steep"]] <- factor(1)
-  logit_steep <- fit_fims(estimated_steepness_input, optimize = FALSE) |>
+  estimated_steepness_input[["map"]][["Recruitment.logit_steepness"]] <-
+    factor(1)
+  steepness <- fit_fims(estimated_steepness_input, optimize = FALSE) |>
     get_estimates() |>
-    dplyr::filter(label == "logit_steep")
+    dplyr::filter(label == "steepness")
   #' @description Test that `fit_fims()` lists a constant value given a level in a map edited by name as a fixed effect.
   expect_equal(
-    object = logit_steep[["estimation_type"]],
+    object = steepness[["estimation_type"]],
     expected = "fixed_effects"
   )
 })
 
 test_that("`fit_fims()` gives a process the same objective with values shared in the map or with map_group", {
-  # A penalized process on fleet1's log_Fmort, with a constant sd, so the
+  # A penalized process on fleet1's log Fmort, with a constant sd, so the
   # penalty is bounded.
   process_parameters <- default_parameters |>
     add_process(
-      log_Fmort ~ 1 + (1 | year),
+      log(Fmort) ~ 1 + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",
@@ -696,7 +697,7 @@ test_that("`fit_fims()` gives a process the same objective with values shared in
   grouped_input <- process_parameters |>
     dplyr::mutate(
       map_group = dplyr::if_else(
-        label == "log_Fmort" & fleet %in% "fleet1",
+        label == "Fmort" & fleet %in% "fleet1",
         block[match(timing, seq_along(block))],
         NA_integer_
       )
@@ -869,7 +870,7 @@ test_that("`get_obj()` stops when a fit's input gives a model with other paramet
 
 test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", {
   # Default AgeSpecific survey selectivity, whose oldest age is constant at
-  # logit 10. The process sd is held constant (see ?add_process).
+  # plogis(10). The process sd is held constant (see ?add_process).
   age_specific_parameters <- default_parameters |>
     dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(
@@ -881,14 +882,14 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
     )
   get_selectivity <- function(fit) {
     get_estimates(fit) |>
-      dplyr::filter(label == "logit_sel_at_age")
+      dplyr::filter(label == "sel_at_age")
   }
   # Squared differences between the logits of neighboring estimated ages.
   roughness <- function(selectivity) {
     estimated <- selectivity[["estimated"]][
       selectivity[["estimation_type"]] != "constant"
     ]
-    sum(diff(estimated)^2)
+    sum(diff(stats::qlogis(estimated))^2)
   }
   no_process_fit <- age_specific_parameters |>
     initialize_fims(data = data_10_years) |>
@@ -902,7 +903,7 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
   for (estimation_type in c("fixed_effects", "random_effects")) {
     fit <- age_specific_parameters |>
       add_process(
-        logit_sel_at_age ~ rw(1 | age),
+        logit(sel_at_age) ~ rw(1 | age),
         module_name = "Selectivity",
         fleet = "survey1",
         estimation_type = estimation_type,
@@ -912,7 +913,7 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
       fit_fims()
     selectivity <- get_selectivity(fit)
     estimated_ages <- selectivity[["estimation_type"]] != "constant"
-    estimated_selectivity <- stats::plogis(selectivity[["estimated"]])
+    estimated_selectivity <- selectivity[["estimated"]]
     #' @description Test that `fit_fims()` gives no FAIL in `get_convergence()` with a penalized or integrated random walk by age on age-specific selectivity.
     expect_false(any(get_convergence(fit)[["severity"]] == "FAIL"))
     #' @description Test that a random walk by age gives finite estimates for every age.
@@ -930,7 +931,7 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
       expected = 1L
     )
     # The constant age 12 is left out of the random walk, so the estimated
-    # ages settle at a plateau logit of 1.2 to 2.3 and log_q absorbs the
+    # ages settle at a plateau logit of 1.2 to 2.3 and q absorbs the
     # scale. Dividing by the plateau mean compares the relative shape to the
     # true curve. The fit with no process differs by 0.095, so 0.05 tells the
     # 2 apart.
@@ -1022,7 +1023,7 @@ test_that("`fit_fims()` returns correct error messages", {
   # it would score years 1 and 2 twice after they are shared by hand.
   prior_input <- default_parameters |>
     add_priors(
-      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      log(Fmort) ~ normal(mean = -1, sd = 0.5),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
@@ -1037,15 +1038,15 @@ test_that("`fit_fims()` returns correct error messages", {
   )
   # A process leaves out the values initialize_fims() set as constant, so a
   # map edited by hand cannot estimate a constant value or hold an estimated
-  # one. Here year 2 of a penalized process on log_Fmort is constant, and
+  # one. Here year 2 of a penalized process on log Fmort is constant, and
   # initialize_fims() warns that it does not inform the estimated mean.
   process_parameters <- default_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_Fmort" & fleet %in% "fleet1" & timing == 2,
+      label == "Fmort" & fleet %in% "fleet1" & timing == 2,
       "constant", estimation_type
     )) |>
     add_process(
-      log_Fmort ~ 1 + (1 | year),
+      log(Fmort) ~ 1 + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",

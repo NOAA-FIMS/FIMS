@@ -76,10 +76,10 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
     sd = list(value = 0.5, estimation_type = "fixed_effects")
   )
   recruitment <- dplyr::filter(parameters, module_name == "Recruitment")
-  #' @description Test that `add_process()` removes every log_devs row and the default recruitment log_sd row.
+  #' @description Test that `add_process()` removes every log_devs row and the default recruitment sd row.
   expect_false(any(recruitment[["label"]] %in% "log_devs"))
   expect_false(any(
-    recruitment[["label"]] %in% "log_sd" & is.na(recruitment[["target_label"]])
+    recruitment[["label"]] %in% "sd" & is.na(recruitment[["target_label"]])
   ))
   #' @description Test that `add_process()` writes 1 log_r random effect per year from the 2nd model year, with value NA and an iid process.
   expect_equal(
@@ -92,12 +92,12 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
     ),
     ignore_attr = TRUE
   )
-  #' @description Test that the process on log_r has a log_sd row from `sd` and no expected_mean row, so its mean is the stock-recruit curve.
+  #' @description Test that the process on log_r has an sd row from `sd` and no expected_mean row, so its mean is the stock-recruit curve.
   expect_equal(
     object = dplyr::filter(recruitment, target_label %in% "log_r") |>
       dplyr::select(label, value, estimation_type),
     expected = tibble::tibble(
-      label = "log_sd", value = log(0.5), estimation_type = "fixed_effects"
+      label = "sd", value = 0.5, estimation_type = "fixed_effects"
     )
   )
   #' @description Test that the log_r rows take the stock-recruit form of the Recruitment rows.
@@ -118,12 +118,12 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
 test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is given", {
   withr::local_options(rlib_message_verbosity = "default")
   is_default_sd <- free[["module_name"]] %in% "Recruitment" &
-    free[["label"]] %in% "log_sd"
+    free[["label"]] %in% "sd"
   constant_sd <- free
-  constant_sd[["value"]][is_default_sd] <- log(0.7)
+  constant_sd[["value"]][is_default_sd] <- 0.7
   constant_sd[["estimation_type"]][is_default_sd] <- "constant"
   log_r_sd <- function(parameters) {
-    dplyr::filter(parameters, label == "log_sd", target_label %in% "log_r") |>
+    dplyr::filter(parameters, label == "sd", target_label %in% "log_r") |>
       dplyr::select(value, estimation_type)
   }
   #' @description Test that the switch with no `sd` says the process keeps the recruitment sd.
@@ -134,7 +134,7 @@ test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is give
   #' @description Test that the switch with no `sd` keeps a constant recruitment sd, value and estimation type, as log_devs and log_r share 1 sd.
   expect_equal(
     object = log_r_sd(kept),
-    expected = tibble::tibble(value = log(0.7), estimation_type = "constant")
+    expected = tibble::tibble(value = 0.7, estimation_type = "constant")
   )
   #' @description Test that the switch with no `sd` keeps the default estimated recruitment sd.
   expect_equal(
@@ -155,7 +155,7 @@ test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is give
   expect_equal(
     object = log_r_sd(given),
     expected = tibble::tibble(
-      value = log(0.5), estimation_type = "fixed_effects"
+      value = 0.5, estimation_type = "fixed_effects"
     )
   )
 })
@@ -177,10 +177,10 @@ test_that("`add_process()` removes the cohort deviations of Equilibrium initial 
     object = parameters[["timing"]][parameters[["label"]] %in% "log_r"],
     expected = (start_year + 1):get_end_year(data_4_model)
   )
-  #' @description Test that the switch says it removes the default recruitment log_sd row.
+  #' @description Test that the switch says it removes the default recruitment sd row.
   expect_message(
     object = switch_to_log_r(free),
-    regexp = "Removed the default recruitment .*log_sd.* row"
+    regexp = "Removed the default recruitment .*sd.* row"
   )
   #' @description Test that the switch under Free says nothing of cohort rows, as Free initial numbers read no cohort deviations.
   expect_no_message(
@@ -228,10 +228,10 @@ test_that("`log_r ~ ar1(1 | year)` keeps the stock-recruit curve as its mean", {
     sd = list(value = 0.3, estimation_type = "fixed_effects"),
     rho = list(value = rho, estimation_type = "fixed_effects")
   )
-  #' @description Test that the AR1 process on log_r has log_sd and logit_rho rows and no expected_mean row.
+  #' @description Test that the AR1 process on log_r has sd and rho rows and no expected_mean row.
   expect_setequal(
     object = parameters[["label"]][parameters[["target_label"]] %in% "log_r"],
-    expected = c("log_sd", "logit_rho")
+    expected = c("sd", "rho")
   )
   report <- parameters |>
     with_log_r_values(with_deviations(free), "catch_at_age") |>
@@ -308,10 +308,10 @@ test_that("`add_process()` keeps log_r rows already in the tibble", {
   ))
   #' @description Test that `add_process()` with log_r rows in the tibble still removes every log_devs row, so only 1 recruitment process is scored.
   expect_false(any(kept[["label"]] %in% "log_devs"))
-  #' @description Test that `add_process()` with log_r rows in the tibble replaces the default recruitment log_sd row with the log_sd of the process on log_r.
+  #' @description Test that `add_process()` with log_r rows in the tibble replaces the default recruitment sd row with the sd of the process on log_r.
   expect_equal(
     object = kept[["target_label"]][
-      kept[["module_name"]] %in% "Recruitment" & kept[["label"]] %in% "log_sd"
+      kept[["module_name"]] %in% "Recruitment" & kept[["label"]] %in% "sd"
     ],
     expected = "log_r"
   )
@@ -341,11 +341,11 @@ test_that("`add_process()` on log_r returns correct error messages", {
     object = switch_to_log_r(free, log_r ~ (1 | age)),
     regexp = "is not .*\\(1 \\| year\\).* or"
   )
-  #' @description Test that a prior on the default recruitment log_sd row stops the switch, which would remove its target, and says how to add it after.
+  #' @description Test that a prior on the log of the default recruitment sd stops the switch, which would remove its target, and says how to add it after.
   expect_error(
     object = equilibrium |>
       add_priors(
-        log_sd ~ normal(mean = log(0.6), sd = 0.2),
+        log(sd) ~ normal(mean = log(0.6), sd = 0.2),
         module_name = "Recruitment"
       ) |>
       switch_to_log_r(),

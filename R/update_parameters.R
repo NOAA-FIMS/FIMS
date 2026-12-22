@@ -11,8 +11,8 @@
 #' module, form (`module_type`), fleet or transition, label, target label,
 #' levels on each axis, year (`timing`) and age. The form is part of the
 #' match because a label can mean different things in 2 forms. For example,
-#' `logit_steep` of BevertonHolt and of Ricker map to different ranges of
-#' steepness. Estimates are on the scale of the tibble, as in the
+#' `steepness` of BevertonHolt is at most 1, and that of Ricker can be up to
+#' `steep_max`. Estimates are on the scale of the tibble, as in the
 #' `estimated` column of [get_estimates()]. A random effect takes its
 #' estimate at the fitted fixed effects.
 #'

@@ -258,7 +258,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
     object = dplyr::distinct(l2_own_rows, label, target_label) |>
       dplyr::arrange(label),
     expected = tibble::tibble(
-      label = c("expected_mean", "log_sd", "logit_rho"),
+      label = c("expected_mean", "rho", "sd"),
       target_label = "log_difference_mean_length_old"
     ),
     ignore_attr = TRUE
@@ -277,10 +277,10 @@ test_that("`growth_process_rows()` works with correct inputs", {
   #' @description Test that the default process on log k has 1 random effect per year around 1 estimated mean, with an estimated sd.
   expect_equal(
     object = dplyr::filter(
-      k_random, label %in% c("growth_coefficient", "expected_mean", "log_sd")
+      k_random, label %in% c("growth_coefficient", "expected_mean", "sd")
     ),
     expected = dplyr::tibble(
-      label = c("expected_mean", "growth_coefficient", "log_sd"),
+      label = c("expected_mean", "growth_coefficient", "sd"),
       estimation_type = c("fixed_effects", "random_effects", "fixed_effects"),
       n = c(n_years, n_years, 1L)
     ),
@@ -346,11 +346,11 @@ test_that("a process on a growth parameter gives the known objective and lengths
   # so the prior adds -log(dnorm(log(0.1), log(0.2), 0.5)).
   prior_obj <- k_process |>
     add_priors(
-      log_growth_coefficient_log_sd ~ normal(mean = log(0.2), sd = 0.5),
+      log(log_growth_coefficient_sd) ~ normal(mean = log(0.2), sd = 0.5),
       module_name = "Growth"
     ) |>
     growth_obj()
-  #' @description Test that a prior on the sd of a process on log k, named by its flat name, adds its density at the sd to the objective.
+  #' @description Test that a prior on the log of the sd of a process on log k, named by its flat name, adds its density at the log sd to the objective.
   expect_equal(
     object = prior_obj[["fn"]](prior_obj[["par"]]) -
       process_obj[["fn"]](process_obj[["par"]]),

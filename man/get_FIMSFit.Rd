@@ -123,7 +123,11 @@ did not run, \code{"WARN"}, or \code{"FAIL"}), \code{value}, \code{threshold}, \
 and \code{message}. It has no rows when the model was not optimized.
 
 \code{\link[=get_estimates]{get_estimates()}} returns a tibble of parameter values and their
-uncertainties from a fitted model. The \code{year} column contains calendar
+uncertainties from a fitted model. Module parameters are on the natural
+scale under their tibble labels, such as \code{M} and \code{steepness}. The standard
+error of a value estimated on a log or logit scale is moved to the natural
+scale by the delta method. A process's own rows are named after its target
+on the scale the process runs on, such as \code{log_q_sd}. The \code{year} column contains calendar
 years; the \code{age} and \code{length} columns are the ages and length bins
 from the data. \code{age} is \code{NA} if populations have different ages. \code{observed}
 is \code{NA} for missing observations. The multinomial skips a composition year

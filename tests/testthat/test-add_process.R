@@ -16,9 +16,9 @@ parameters_with_init_naa <- small_parameters |>
   dplyr::bind_rows(tibble::tibble(
     module_name = "InitialNumbers",
     module_type = "Free",
-    label = "log_init_naa",
+    label = "init_naa",
     age = 1:4,
-    value = 10,
+    value = exp(10),
     estimation_type = "fixed_effects"
   ))
 # Double logistic selectivity of fleet1, 1 value per parameter, for a
@@ -46,42 +46,77 @@ von_bertalanffy_parameters <- setup_default_parameters(
 
 ## IO correctness ----
 test_that("`add_process()` writes 1 row per year with a map_group for time blocks", {
-  log_q_rows <- small_parameters |>
+  q_rows <- small_parameters |>
     add_process(
-      log_q ~ cut(year, c(-Inf, 2, 4, Inf)),
+      log(q) ~ cut(year, c(-Inf, 2, 4, Inf)),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
-    dplyr::filter(label == "log_q")
+    dplyr::filter(label == "q")
   #' @description Test that `add_process()` with time blocks writes 1 row per year.
   expect_equal(
-    object = log_q_rows[["timing"]],
+    object = q_rows[["timing"]],
     expected = 1:6
   )
   #' @description Test that `add_process()` gives the years in each time block the same map_group.
   expect_equal(
-    object = log_q_rows[["map_group"]],
+    object = q_rows[["map_group"]],
     expected = c(1L, 1L, 2L, 2L, 3L, 3L)
   )
   #' @description Test that `add_process()` with time blocks keeps the rows as fixed effects.
-  expect_true(all(log_q_rows[["estimation_type"]] == "fixed_effects"))
+  expect_true(all(q_rows[["estimation_type"]] == "fixed_effects"))
   #' @description Test that `add_process()` with time blocks copies the starting value to every year.
   expect_equal(
-    object = log_q_rows[["value"]],
-    expected = rep(-2, 6)
+    object = q_rows[["value"]],
+    expected = rep(exp(-2), 6)
   )
   block_breaks <- c(-Inf, 2, 4, Inf)
   #' @description Test that `add_process()` finds variables, such as the breaks, where the formula was written.
   expect_equal(
     object = small_parameters |>
       add_process(
-        log_q ~ cut(year, block_breaks),
+        log(q) ~ cut(year, block_breaks),
         module_name = "Catchability",
         fleet = "survey1"
       ) |>
-      dplyr::filter(label == "log_q") |>
+      dplyr::filter(label == "q") |>
       dplyr::pull(map_group),
-    expected = log_q_rows[["map_group"]]
+    expected = q_rows[["map_group"]]
+  )
+})
+
+test_that("`add_process()` on log(q) keeps q natural and writes its mean on the log scale", {
+  parameters <- small_parameters |>
+    add_process(
+      log(q) ~ 1 + ar1(1 | year),
+      module_name = "Catchability",
+      fleet = "survey1",
+      sd = list(value = 0.3, estimation_type = "fixed_effects"),
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    )
+  #' @description Test that `add_process()` on log(q) writes the q rows on the natural scale, at exp(-2) in each year.
+  expect_equal(
+    object = dplyr::filter(parameters, label == "q")[["value"]],
+    expected = rep(exp(-2), 6)
+  )
+  own_rows <- dplyr::filter(parameters, target_label %in% "log_q")
+  #' @description Test that `add_process()` on log(q) writes the mean on the log scale, and the sd and rho on the natural scale.
+  expect_equal(
+    object = own_rows[["value"]][
+      match(c("expected_mean", "sd", "rho"), own_rows[["label"]])
+    ],
+    expected = c(-2, 0.3, 0.5)
+  )
+  own_table_rows <- FIMS:::initialize_parameters(parameters)[[
+    "parameter_table"
+  ]] |>
+    dplyr::filter(target_label %in% "log_q")
+  #' @description Test that the model estimates the sd and rho of a process as log_sd and logit_rho, rho on the logit scale from -1 to 1.
+  expect_equal(
+    object = own_table_rows[["value"]][
+      match(c("log_sd", "logit_rho"), own_table_rows[["label"]])
+    ],
+    expected = c(log(0.3), stats::qlogis((0.5 + 1) / 2))
   )
 })
 
@@ -89,35 +124,37 @@ test_that("`add_process()` by year covers the model years when recruitment devia
   # The default Equilibrium initial numbers have log_devs from 10 years
   # before the first year. A process by year on another parameter still
   # covers the model years only.
-  log_q_rows <- setup_default_parameters(FIMSFrame(data_big)) |>
+  q_rows <- setup_default_parameters(FIMSFrame(data_big)) |>
     add_process(
-      log_q ~ cut(year, c(-Inf, 15, Inf)),
+      log(q) ~ cut(year, c(-Inf, 15, Inf)),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
-    dplyr::filter(fleet == "survey1", label == "log_q")
-  #' @description Test that `add_process()` by year on the default parameters writes log_q rows for the model years 1 to 30, not from the first recruitment deviation in year -9.
+    dplyr::filter(fleet == "survey1", label == "q")
+  #' @description Test that `add_process()` by year on the default parameters writes q rows for the model years 1 to 30, not from the first recruitment deviation in year -9.
   expect_equal(
-    object = log_q_rows[["timing"]],
+    object = q_rows[["timing"]],
     expected = 1:30
   )
 })
 
 test_that("`add_process()` starts each time block from the mean of its rows", {
-  log_fmort_rows <- small_parameters |>
+  # log Fmort of -1 to -3.5 in years 1 to 6. The blocks are on the log
+  # scale, so each starts from exp() of the mean log Fmort of its years.
+  fmort_rows <- small_parameters |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_Fmort", -(1:7) / 2, value)
+      value = dplyr::if_else(label == "Fmort", exp(-(1:7) / 2), value)
     ) |>
     add_process(
-      log_Fmort ~ cut(year, c(-Inf, 3, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 3, Inf)),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
-    dplyr::filter(label == "log_Fmort")
-  #' @description Test that `add_process()` starts rows that share 1 estimate from the same value, the mean of the block.
+    dplyr::filter(label == "Fmort")
+  #' @description Test that `add_process()` starts rows that share 1 estimate from the same value, the mean of the block on the log scale.
   expect_equal(
-    object = log_fmort_rows[["value"]],
-    expected = rep(c(-1.5, -3), each = 3)
+    object = fmort_rows[["value"]],
+    expected = exp(rep(c(-1.5, -3), each = 3))
   )
 })
 
@@ -125,48 +162,48 @@ test_that("`add_process()` writes the rows of an AR1 process around time blocks"
   # AR1 around 2 block means.
   parameters <- small_parameters |>
     add_process(
-      log_q ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | year),
+      log(q) ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0.1, estimation_type = "fixed_effects"),
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
-  log_q_rows <- dplyr::filter(parameters, label == "log_q")
+  q_rows <- dplyr::filter(parameters, label == "q")
   expected_mean_rows <- dplyr::filter(parameters, label == "expected_mean")
   #' @description Test that `add_process()` makes each year of an AR1 target a random effect.
-  expect_true(all(log_q_rows[["estimation_type"]] == "random_effects"))
+  expect_true(all(q_rows[["estimation_type"]] == "random_effects"))
   #' @description Test that `add_process()` writes ar1 as the re_structure of the target rows.
-  expect_true(all(log_q_rows[["re_structure"]] == "ar1"))
+  expect_true(all(q_rows[["re_structure"]] == "ar1"))
   #' @description Test that `add_process()` gives each random effect its own estimate, with no map_group.
-  expect_true(all(is.na(log_q_rows[["map_group"]])))
+  expect_true(all(is.na(q_rows[["map_group"]])))
   #' @description Test that `add_process()` writes 1 expected_mean row per year, shared within each time block.
   expect_equal(
     object = expected_mean_rows[["map_group"]],
     expected = c(1L, 1L, 1L, 2L, 2L, 2L)
   )
-  #' @description Test that `add_process()` names the target in the target_label of the expected_mean rows.
+  #' @description Test that `add_process()` names the target by its working label, log_q, in the target_label of the expected_mean rows.
   expect_true(all(expected_mean_rows[["target_label"]] == "log_q"))
-  #' @description Test that `add_process()` writes the process sd on the log scale.
+  #' @description Test that `add_process()` writes the process sd on the natural scale, as given.
   expect_equal(
-    object = dplyr::filter(parameters, label == "log_sd")[["value"]],
-    expected = log(0.1)
+    object = dplyr::filter(parameters, label == "sd")[["value"]],
+    expected = 0.1
   )
-  #' @description Test that `add_process()` writes rho = 0.5 as logit_rho = log(3).
+  #' @description Test that `add_process()` writes rho = 0.5 as a rho row of 0.5.
   expect_equal(
-    object = dplyr::filter(parameters, label == "logit_rho")[["value"]],
-    expected = log(3)
+    object = dplyr::filter(parameters, label == "rho")[["value"]],
+    expected = 0.5
   )
 })
 
 test_that("`add_process()` writes expected_mean rows around time blocks on recruitment deviations", {
   # Free initial numbers give log_devs from the 2nd model year. The default
-  # recruitment process, its log_sd row and the process columns of log_devs,
-  # is removed, so add_process() writes the only process on them.
+  # recruitment process, its sd row and the process columns of log_devs, is
+  # removed, so add_process() writes the only process on them.
   parameters <- setup_default_parameters(
     FIMSFrame(data_big),
     initial_numbers = "Free"
   ) |>
-    dplyr::filter(!(module_name == "Recruitment" & label == "log_sd")) |>
+    dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
     dplyr::mutate(
       is_log_devs = label == "log_devs",
       estimation_type = dplyr::if_else(
@@ -194,13 +231,13 @@ test_that("`add_process()` writes expected_mean rows around time blocks on recru
 test_that("`add_process()` makes the first year of a random walk a fixed effect", {
   parameters <- small_parameters |>
     add_process(
-      log_q ~ rw(1 | year),
+      log(q) ~ rw(1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     )
   #' @description Test that `add_process()` makes the first year of a random walk a fixed effect and the other years random effects.
   expect_equal(
-    object = dplyr::filter(parameters, label == "log_q")[["estimation_type"]],
+    object = dplyr::filter(parameters, label == "q")[["estimation_type"]],
     expected = c("fixed_effects", rep("random_effects", 5))
   )
   #' @description Test that `add_process()` writes no expected_mean row for a random walk.
@@ -208,22 +245,23 @@ test_that("`add_process()` makes the first year of a random walk a fixed effect"
 })
 
 test_that("`add_process()` keeps constant values constant in a process", {
-  # Years 1 and 4 are constant, as years with no catch are.
-  log_fmort_with_constants <- small_parameters |>
+  # Years 1 and 4 are constant, as years with no catch are. log Fmort is
+  # -timing / 2.
+  fmort_with_constants <- small_parameters |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_Fmort", -timing / 2, value),
+      value = dplyr::if_else(label == "Fmort", exp(-timing / 2), value),
       estimation_type = dplyr::if_else(
-        label == "log_Fmort" & timing %in% c(1, 4), "constant",
+        label == "Fmort" & timing %in% c(1, 4), "constant",
         estimation_type
       )
     )
-  random_walk_rows <- log_fmort_with_constants |>
+  random_walk_rows <- fmort_with_constants |>
     add_process(
-      log_Fmort ~ rw(1 | year),
+      log(Fmort) ~ rw(1 | year),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
-    dplyr::filter(label == "log_Fmort")
+    dplyr::filter(label == "Fmort")
   #' @description Test that `add_process()` keeps constant years constant in a random walk and makes the first estimated year the fixed effect.
   expect_equal(
     object = random_walk_rows[["estimation_type"]],
@@ -232,14 +270,14 @@ test_that("`add_process()` keeps constant values constant in a process", {
       "random_effects", "random_effects"
     )
   )
-  ar1_parameters <- log_fmort_with_constants |>
+  ar1_parameters <- fmort_with_constants |>
     add_process(
-      log_Fmort ~ 1 + ar1(1 | year),
+      log(Fmort) ~ 1 + ar1(1 | year),
       module_name = "Fleet",
       fleet = "fleet1",
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
-  #' @description Test that `add_process()` starts the expected_mean from the mean of the estimated years only.
+  #' @description Test that `add_process()` starts the expected_mean from the mean log Fmort of the estimated years only.
   expect_equal(
     object = ar1_parameters |>
       dplyr::filter(label == "expected_mean") |>
@@ -252,10 +290,10 @@ test_that("`add_process()` keeps constant values constant in a process", {
 test_that("`add_process()` writes the rows of a process by age", {
   random_walk_rows <- parameters_with_init_naa |>
     add_process(
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers"
     ) |>
-    dplyr::filter(label == "log_init_naa")
+    dplyr::filter(label == "init_naa")
   #' @description Test that `add_process()` makes the first age of a random walk by age a fixed effect and the other ages random effects.
   expect_equal(
     object = random_walk_rows[["estimation_type"]],
@@ -265,22 +303,23 @@ test_that("`add_process()` writes the rows of a process by age", {
   expect_true(all(is.na(random_walk_rows[["timing"]])))
 
   # Ages 1 and 4 constant. Age 4 stands in for the oldest age of AgeSpecific
-  # selectivity, which is constant by default.
+  # selectivity, which is constant by default. log init_naa is -7, 1, 2 and
+  # -7 at ages 1 to 4.
   init_naa_with_constants <- parameters_with_init_naa |>
     dplyr::mutate(
       value = dplyr::if_else(
-        label == "log_init_naa", c(-7, 1, 2, -7)[age], value
+        label == "init_naa", exp(c(-7, 1, 2, -7))[age], value
       ),
       estimation_type = dplyr::if_else(
-        label == "log_init_naa" & age %in% c(1, 4), "constant", estimation_type
+        label == "init_naa" & age %in% c(1, 4), "constant", estimation_type
       )
     )
   anchored_rows <- init_naa_with_constants |>
     add_process(
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers"
     ) |>
-    dplyr::filter(label == "log_init_naa")
+    dplyr::filter(label == "init_naa")
   #' @description Test that `add_process()` keeps constant ages constant in a random walk by age and makes the first estimated age the fixed effect.
   expect_equal(
     object = anchored_rows[["estimation_type"]],
@@ -288,11 +327,11 @@ test_that("`add_process()` writes the rows of a process by age", {
   )
   ar1_with_constants <- init_naa_with_constants |>
     add_process(
-      log_init_naa ~ 1 + ar1(1 | age),
+      log(init_naa) ~ 1 + ar1(1 | age),
       module_name = "InitialNumbers",
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
-  #' @description Test that `add_process()` starts the expected_mean of an AR1 process by age from the mean of the estimated ages only.
+  #' @description Test that `add_process()` starts the expected_mean of an AR1 process by age from the mean log init_naa of the estimated ages only.
   expect_equal(
     object = ar1_with_constants |>
       dplyr::filter(label == "expected_mean") |>
@@ -303,7 +342,7 @@ test_that("`add_process()` writes the rows of a process by age", {
 
   parameters <- parameters_with_init_naa |>
     add_process(
-      log_init_naa ~ cut(age, c(-Inf, 2, Inf)) + ar1(1 | age),
+      log(init_naa) ~ cut(age, c(-Inf, 2, Inf)) + ar1(1 | age),
       module_name = "InitialNumbers",
       rho = list(value = 0.5, estimation_type = "fixed_effects")
     )
@@ -318,59 +357,59 @@ test_that("`add_process()` writes the rows of a process by age", {
     object = expected_mean_rows[["map_group"]],
     expected = c(1L, 1L, 2L, 2L)
   )
-  #' @description Test that `add_process()` writes logit_rho = log(3) for rho = 0.5 in an AR1 process by age.
+  #' @description Test that `add_process()` writes rho = 0.5 as a rho row of 0.5 in an AR1 process by age.
   expect_equal(
-    object = dplyr::filter(parameters, label == "logit_rho")[["value"]],
-    expected = log(3)
+    object = dplyr::filter(parameters, label == "rho")[["value"]],
+    expected = 0.5
   )
 })
 
-test_that("`add_process()` expands the default 1 row of log_M by year, by age, or both", {
-  # 1 log_M for every age and year, as setup_default_NaturalMortality()
-  # writes it. log_init_naa sets the ages 1 to 4.
+test_that("`add_process()` expands the default 1 row of M by year, by age, or both", {
+  # 1 M for every age and year, as setup_default_NaturalMortality() writes
+  # it. init_naa sets the ages 1 to 4.
   scalar_m <- parameters_with_init_naa |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", value = log(0.2), estimation_type = "constant"
+      label = "M", value = 0.2, estimation_type = "constant"
     ))
   m_rows <- function(formula) {
     add_process(scalar_m, formula, module_name = "NaturalMortality") |>
-      dplyr::filter(module_name == "NaturalMortality", label == "log_M")
+      dplyr::filter(module_name == "NaturalMortality", label == "M")
   }
-  by_year <- m_rows(log_M ~ 1 + (1 | year))
-  #' @description Test that `add_process()` with `(1 | year)` on the default 1 row of log_M writes 1 row per year with no age, so each year has 1 M for every age.
+  by_year <- m_rows(log(M) ~ 1 + (1 | year))
+  #' @description Test that `add_process()` with `(1 | year)` on the default 1 row of M writes 1 row per year with no age, so each year has 1 M for every age.
   expect_equal(
     object = by_year[c("timing", "age")],
     expected = tibble::tibble(timing = 1:6, age = NA_real_)
   )
-  by_age <- m_rows(log_M ~ 1 + (1 | age))
-  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of log_M writes 1 row per model age with no year.
+  by_age <- m_rows(log(M) ~ 1 + (1 | age))
+  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of M writes 1 row per model age with no year.
   expect_equal(
     object = by_age[c("timing", "age")],
     expected = tibble::tibble(timing = NA_integer_, age = 1:4)
   )
-  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of log_M reads the model ages from `data` when given, not from the rows of the tibble.
+  #' @description Test that `add_process()` with `(1 | age)` on the default 1 row of M reads the model ages from `data` when given, not from the rows of the tibble.
   expect_equal(
-    object = add_process(scalar_m, log_M ~ 1 + (1 | age),
+    object = add_process(scalar_m, log(M) ~ 1 + (1 | age),
       module_name = "NaturalMortality", data = data_10_years
     ) |>
-      dplyr::filter(module_name == "NaturalMortality", label == "log_M") |>
+      dplyr::filter(module_name == "NaturalMortality", label == "M") |>
       dplyr::pull(age),
     expected = 1:12
   )
-  by_age_and_year <- m_rows(log_M ~ 1 + (1 | age:year))
-  #' @description Test that `add_process()` with `(1 | age:year)` on the default 1 row of log_M writes 1 row per age in each year, in year then age order.
+  by_age_and_year <- m_rows(log(M) ~ 1 + (1 | age:year))
+  #' @description Test that `add_process()` with `(1 | age:year)` on the default 1 row of M writes 1 row per age in each year, in year then age order.
   expect_equal(
     object = by_age_and_year[c("timing", "age")],
     expected = tibble::tibble(timing = rep(1:6, each = 4), age = rep(1:4, 6))
   )
-  #' @description Test that the rows by age and year from the default 1 row of log_M start from its value.
+  #' @description Test that the rows by age and year from the default 1 row of M start from its value.
   expect_equal(
     object = unique(by_age_and_year[["value"]]),
-    expected = log(0.2)
+    expected = 0.2
   )
-  age_blocks <- m_rows(log_M ~ cut(age, c(-Inf, 2, Inf)))
-  #' @description Test that `add_process()` with age blocks on the default 1 row of log_M writes 1 row per age, sharing 1 estimate within each block.
+  age_blocks <- m_rows(log(M) ~ cut(age, c(-Inf, 2, Inf)))
+  #' @description Test that `add_process()` with age blocks on the default 1 row of M writes 1 row per age, sharing 1 estimate within each block.
   expect_equal(
     object = age_blocks[c("timing", "age", "map_group")],
     expected = tibble::tibble(
@@ -380,12 +419,12 @@ test_that("`add_process()` expands the default 1 row of log_M by year, by age, o
 })
 
 test_that("`add_process()` with 0 leaves out the expected_mean, so the values vary around 0", {
-  # log_q starts at 0.5, so a mean of 0 and a mean estimated from the start
+  # log q starts at 0.5, so a mean of 0 and a mean estimated from the start
   # values give different objectives. The process is penalized with a
   # constant sd, so the objective at the start is the penalized likelihood.
   data <- FIMSFrame(data_big)
   parameters <- setup_default_parameters(data = data) |>
-    dplyr::mutate(value = dplyr::if_else(label == "log_q", 0.5, value))
+    dplyr::mutate(value = dplyr::if_else(label == "q", exp(0.5), value))
   process <- function(formula) {
     add_process(parameters, formula,
       module_name = "Catchability", fleet = "survey1",
@@ -397,10 +436,10 @@ test_that("`add_process()` with 0 leaves out the expected_mean, so the values va
     obj <- get_obj(fit_fims(initialize_fims(parameters, data), optimize = FALSE))
     obj[["fn"]](obj[["par"]])
   }
-  around_zero <- process(log_q ~ 0 + ar1(1 | year))
+  around_zero <- process(log(q) ~ 0 + ar1(1 | year))
   #' @description Test that `add_process()` with `0 + ar1(1 | year)` writes no expected_mean row.
   expect_false(any(around_zero[["label"]] == "expected_mean"))
-  with_mean <- process(log_q ~ 1 + ar1(1 | year))
+  with_mean <- process(log(q) ~ 1 + ar1(1 | year))
   mean_held_at_zero <- dplyr::mutate(with_mean,
     is_mean = label == "expected_mean",
     value = dplyr::if_else(is_mean, 0, value),
@@ -416,15 +455,15 @@ test_that("`add_process()` with 0 leaves out the expected_mean, so the values va
   expect_false(isTRUE(all.equal(
     objective(around_zero), objective(with_mean)
   )))
-  # A deviation shared by every age of log_M in a year is added to its mean,
+  # A deviation shared by every age of log M in a year is added to its mean,
   # so with 0 each value is its deviation.
   by_age_and_year <- parameters_with_init_naa |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
-      value = log(0.2), estimation_type = "constant"
+      label = "M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
+      value = 0.2, estimation_type = "constant"
     ))
-  shared_means <- add_process(by_age_and_year, log_M ~ 0 + (1 | year),
+  shared_means <- add_process(by_age_and_year, log(M) ~ 0 + (1 | year),
     module_name = "NaturalMortality"
   ) |>
     dplyr::filter(module_name == "NaturalMortality", label == "expected_mean")
@@ -435,51 +474,54 @@ test_that("`add_process()` with 0 leaves out the expected_mean, so the values va
   )
 })
 
-test_that("`add_process()` shares 1 deviation per year across the ages of log_M by age and year", {
+test_that("`add_process()` shares 1 deviation per year across the ages of M by age and year", {
   # M at age given by age and year: 0.5, 0.3, 0.2 and 0.2 in every year.
-  m_at_age <- log(c(0.5, 0.3, 0.2, 0.2))
+  m_at_age <- c(0.5, 0.3, 0.2, 0.2)
   by_age_and_year <- parameters_with_init_naa |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
+      label = "M", age = rep(1:4, 6), timing = rep(1:6, each = 4),
       value = m_at_age[rep(1:4, 6)], estimation_type = "constant"
     ))
-  scaled <- add_process(by_age_and_year, log_M ~ factor(age) + (1 | year),
+  scaled <- add_process(by_age_and_year, log(M) ~ factor(age) + (1 | year),
     module_name = "NaturalMortality"
   ) |>
     dplyr::filter(module_name == "NaturalMortality")
-  #' @description Test that `add_process()` with `factor(age) + (1 | year)` on log_M by age and year writes 1 deviation per year with no age, so it covers every age.
+  #' @description Test that `add_process()` with `factor(age) + (1 | year)` on M by age and year writes 1 deviation per year with no age, so it covers every age.
   expect_equal(
     object = dplyr::filter(scaled, label == "deviation")[c("timing", "age")],
     expected = tibble::tibble(timing = 1:6, age = NA_real_)
   )
-  #' @description Test that `add_process()` writes 1 expected_mean per age, shared across years and starting from the M at age given.
+  #' @description Test that `add_process()` writes 1 expected_mean per age, shared across years and starting from the log of the M at age given.
   expect_equal(
     object = dplyr::filter(scaled, label == "expected_mean") |>
       dplyr::distinct(age, value, map_group),
-    expected = tibble::tibble(age = 1:4, value = m_at_age, map_group = 1:4)
+    expected = tibble::tibble(
+      age = 1:4, value = log(m_at_age), map_group = 1:4
+    )
   )
-  log_m_rows <- dplyr::filter(scaled, label == "log_M")
-  #' @description Test that `add_process()` makes each log_M row derived, its mean plus the deviation of its year, with NA as its value.
-  expect_true(all(log_m_rows[["estimation_type"]] == "derived" &
-    is.na(log_m_rows[["value"]])))
-  one_mean <- add_process(by_age_and_year, log_M ~ 1 + (1 | year),
+  derived_m_rows <- dplyr::filter(scaled, label == "M")
+  #' @description Test that `add_process()` makes each M row derived, its mean plus the deviation of its year, with NA as its value.
+  expect_true(all(derived_m_rows[["estimation_type"]] == "derived" &
+    is.na(derived_m_rows[["value"]])))
+  one_mean <- add_process(by_age_and_year, log(M) ~ 1 + (1 | year),
     module_name = "NaturalMortality"
   ) |>
     dplyr::filter(module_name == "NaturalMortality", label == "expected_mean")
-  #' @description Test that `add_process()` with `1 + (1 | year)` on log_M by age and year gives 1 expected_mean for every age, starting from the mean of the values given.
+  #' @description Test that `add_process()` with `1 + (1 | year)` on M by age and year gives 1 expected_mean for every age, starting from the mean log of the values given.
   expect_equal(
     object = dplyr::distinct(one_mean, value, map_group),
-    expected = tibble::tibble(value = mean(m_at_age), map_group = 1L)
+    expected = tibble::tibble(value = mean(log(m_at_age)), map_group = 1L)
   )
   by_age <- parameters_with_init_naa |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", age = 1:4, value = m_at_age,
+      label = "M", age = 1:4, value = m_at_age,
       estimation_type = "constant"
     ))
-  for (formula in c(log_M ~ factor(age) + (1 | year), log_M ~ 1 + (1 | year))) {
-    #' @description Test that `add_process()` writes the same rows from log_M by age with no year as from the same M at age in every year.
+  formulas <- c(log(M) ~ factor(age) + (1 | year), log(M) ~ 1 + (1 | year))
+  for (formula in formulas) {
+    #' @description Test that `add_process()` writes the same rows from M by age with no year as from the same M at age in every year.
     expect_equal(
       object = add_process(by_age, formula, module_name = "NaturalMortality"),
       expected = add_process(
@@ -489,9 +531,9 @@ test_that("`add_process()` shares 1 deviation per year across the ages of log_M 
     )
   }
   withr::local_options(rlib_message_verbosity = "default")
-  #' @description Test that `add_process()` says that `1 + (1 | year)` on log_M that varies by age shares 1 value across ages.
+  #' @description Test that `add_process()` says that `1 + (1 | year)` on M that varies by age shares 1 value across ages.
   expect_message(
-    object = add_process(by_age, log_M ~ 1 + (1 | year),
+    object = add_process(by_age, log(M) ~ 1 + (1 | year),
       module_name = "NaturalMortality"
     ),
     regexp = "more\\s+than\\s+1\\s+value(.|\n)*shares\\s+1\\s+value\\s+across\\s+ages"
@@ -662,13 +704,13 @@ test_that("`add_process()` writes 1 state of numbers at age per row, by category
       estimation_type = "random_effects", re_structure = "iid"
     )
   )
-  #' @description Test that `add_process()` writes 1 log_sd row for the states and no expected_mean, because their mean is their prediction.
+  #' @description Test that `add_process()` writes 1 sd row for the states and no expected_mean, because their mean is their prediction.
   expect_equal(
     object = one_category |>
       dplyr::filter(target_label %in% "log_numbers_at_age") |>
       dplyr::select(label, value, estimation_type),
     expected = tibble::tibble(
-      label = "log_sd", value = log(0.2), estimation_type = "fixed_effects"
+      label = "sd", value = 0.2, estimation_type = "fixed_effects"
     )
   )
   # State rows written before the process, each at log(1000).
@@ -698,33 +740,33 @@ test_that("`add_process()` writes 1 state of numbers at age per row, by category
       n = n_cells
     )
   )
-  #' @description Test that `add_process()` writes 1 log_sd row for the states of every category, with NA on the axis.
+  #' @description Test that `add_process()` writes 1 sd row for the states of every category, with NA on the axis.
   expect_equal(
     object = two_sex |>
       dplyr::filter(target_label %in% "log_numbers_at_age") |>
       dplyr::select(label, sex),
-    expected = tibble::tibble(label = "log_sd", sex = NA_character_)
+    expected = tibble::tibble(label = "sd", sex = NA_character_)
   )
 })
 
 ## Edge handling ----
 test_that("`add_process()` returns correct outputs for edge cases", {
-  log_init_naa_rows <- parameters_with_init_naa |>
+  init_naa_rows <- parameters_with_init_naa |>
     add_process(
-      log_init_naa ~ cut(age, c(-Inf, 2, Inf)),
+      log(init_naa) ~ cut(age, c(-Inf, 2, Inf)),
       module_name = "InitialNumbers"
     ) |>
-    dplyr::filter(label == "log_init_naa")
+    dplyr::filter(label == "init_naa")
   #' @description Test that `add_process()` with age blocks on a target with no years keeps 1 row per age.
   expect_equal(
-    object = nrow(log_init_naa_rows),
+    object = nrow(init_naa_rows),
     expected = 4
   )
   #' @description Test that `add_process()` with age blocks on a target with no years does not add years.
-  expect_true(all(is.na(log_init_naa_rows[["timing"]])))
+  expect_true(all(is.na(init_naa_rows[["timing"]])))
   #' @description Test that `add_process()` gives the ages in each age block the same map_group.
   expect_equal(
-    object = log_init_naa_rows[["map_group"]],
+    object = init_naa_rows[["map_group"]],
     expected = c(1L, 1L, 2L, 2L)
   )
 
@@ -732,48 +774,48 @@ test_that("`add_process()` returns correct outputs for edge cases", {
   # `estimation_type` and "constant".
   aliased <- small_parameters |>
     add_process(
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0.1, estimation_status = "constant"),
       rho = list(value = 0.5, estimation_type = "not_estimated")
     )
-  #' @description Test that `add_process()` reads `estimation_status` in the sd list as the estimation type of the log_sd row.
+  #' @description Test that `add_process()` reads `estimation_status` in the sd list as the estimation type of the sd row.
   expect_equal(
-    object = dplyr::filter(aliased, label == "log_sd")[["estimation_type"]],
+    object = dplyr::filter(aliased, label == "sd")[["estimation_type"]],
     expected = "constant"
   )
   #' @description Test that `add_process()` writes an estimation type of "not_estimated" as "constant".
   expect_equal(
-    object = dplyr::filter(aliased, label == "logit_rho")[["estimation_type"]],
+    object = dplyr::filter(aliased, label == "rho")[["estimation_type"]],
     expected = "constant"
   )
 })
 
-test_that("a hand-written process log_sd for each year is matched by year", {
-  # An iid process on fleet1's log_Fmort (years 1 to 6) with a hand-written
-  # log_sd for each year, given in reverse order of timing.
+test_that("a hand-written process sd for each year is matched by year", {
+  # An iid process on fleet1's log Fmort (years 1 to 6) with a hand-written
+  # sd for each year, given in reverse order of timing.
   log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
   sd_by_year <- c(0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
   process_parameters <- small_parameters |>
     dplyr::mutate(value = dplyr::if_else(
-      label == "log_Fmort", log_Fmort_values[timing], value
+      label == "Fmort", exp(log_Fmort_values[timing]), value
     )) |>
     add_process(
-      log_Fmort ~ 1 + (1 | year),
+      log(Fmort) ~ 1 + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1"
     )
-  log_sd_rows <- process_parameters |>
-    dplyr::filter(label == "log_sd") |>
+  sd_rows <- process_parameters |>
+    dplyr::filter(label == "sd") |>
     dplyr::slice(rep(1, 6)) |>
-    dplyr::mutate(timing = 6:1, value = log(rev(sd_by_year)))
-  with_log_sd_rows <- function(log_sd_rows) {
+    dplyr::mutate(timing = 6:1, value = rev(sd_by_year))
+  with_sd_rows <- function(sd_rows) {
     process_parameters |>
-      dplyr::filter(label != "log_sd") |>
-      dplyr::bind_rows(log_sd_rows)
+      dplyr::filter(label != "sd") |>
+      dplyr::bind_rows(sd_rows)
   }
-  initialized <- FIMS:::initialize_parameters(with_log_sd_rows(log_sd_rows))
+  initialized <- FIMS:::initialize_parameters(with_sd_rows(sd_rows))
   process <- FIMS:::resolve_densities(
     FIMS:::process_densities(initialized[["parameter_table"]]),
     FIMS:::density_name_table(
@@ -785,7 +827,7 @@ test_that("a hand-written process log_sd for each year is matched by year", {
     process, initialized[["parameters"]],
     model = NULL, model_data = NULL
   )
-  #' @description Test that a process with 1 log_sd per year scores each value with the sd of its own year.
+  #' @description Test that a process with 1 sd per year scores each value with the sd of its own year.
   expect_equal(
     object = sum(FIMS:::evaluate_density(process, inputs)),
     expected = sum(stats::dnorm(
@@ -793,18 +835,18 @@ test_that("a hand-written process log_sd for each year is matched by year", {
       log = TRUE
     ))
   )
-  #' @description Test that a process with a log_sd for only 5 of its 6 years errors, because the sds do not match the values.
+  #' @description Test that a process with an sd for only 5 of its 6 years errors, because the sds do not match the values.
   expect_error(
     object = FIMS:::process_densities(FIMS:::initialize_parameters(
-      with_log_sd_rows(dplyr::filter(log_sd_rows, timing >= 2))
+      with_sd_rows(dplyr::filter(sd_rows, timing >= 2))
     )[["parameter_table"]]),
     regexp = "do not\\s+match"
   )
 })
 
-test_that("a process log_sd for each year skips the sd of a constant year", {
-  # As above, with year 2 of log_Fmort held constant. The process leaves that
-  # year out, so its log_sd rows are read at the 5 estimated years and each
+test_that("a process sd for each year skips the sd of a constant year", {
+  # As above, with year 2 of Fmort held constant. The process leaves that
+  # year out, so its sd rows are read at the 5 estimated years and each
   # value keeps the sd of its own year. Reading the sds in another order, or
   # the first 5, would give a different sum.
   log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
@@ -813,15 +855,15 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
   process_parameters <- small_parameters |>
     dplyr::mutate(
       value = dplyr::if_else(
-        label == "log_Fmort", log_Fmort_values[timing], value
+        label == "Fmort", exp(log_Fmort_values[timing]), value
       ),
       estimation_type = dplyr::if_else(
-        label == "log_Fmort" & timing == constant_year, "constant",
+        label == "Fmort" & timing == constant_year, "constant",
         estimation_type
       )
     ) |>
     add_process(
-      log_Fmort ~ 1 + (1 | year),
+      log(Fmort) ~ 1 + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",
@@ -833,14 +875,14 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "expected_mean", "constant", estimation_type
     ))
-  log_sd_rows <- process_parameters |>
-    dplyr::filter(label == "log_sd") |>
+  sd_rows <- process_parameters |>
+    dplyr::filter(label == "sd") |>
     dplyr::slice(rep(1, 6)) |>
-    dplyr::mutate(timing = 6:1, value = log(rev(sd_by_year)))
+    dplyr::mutate(timing = 6:1, value = rev(sd_by_year))
   initialized <- FIMS:::initialize_parameters(
     process_parameters |>
-      dplyr::filter(label != "log_sd") |>
-      dplyr::bind_rows(log_sd_rows)
+      dplyr::filter(label != "sd") |>
+      dplyr::bind_rows(sd_rows)
   )
   process <- FIMS:::resolve_densities(
     FIMS:::process_densities(initialized[["parameter_table"]]),
@@ -853,7 +895,7 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
     process, initialized[["parameters"]],
     model = NULL, model_data = NULL
   )
-  #' @description Test that a process with 1 log_sd per year and a constant year scores each estimated value with the sd of its own year.
+  #' @description Test that a process with 1 sd per year and a constant year scores each estimated value with the sd of its own year.
   expect_equal(
     object = sum(FIMS:::evaluate_density(process, inputs)),
     expected = sum(stats::dnorm(
@@ -865,16 +907,16 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
 })
 
 test_that("a hand-written process mean of 1 row is read once for each year", {
-  # An iid process on fleet1's log_Fmort (years 1 to 6) with 1 hand-written
+  # An iid process on fleet1's log Fmort (years 1 to 6) with 1 hand-written
   # expected_mean row of -1, with no timing, in place of the 6 rows by year
   # that add_process() writes.
   log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
   process_parameters <- small_parameters |>
     dplyr::mutate(value = dplyr::if_else(
-      label == "log_Fmort", log_Fmort_values[timing], value
+      label == "Fmort", exp(log_Fmort_values[timing]), value
     )) |>
     add_process(
-      log_Fmort ~ 1 + (1 | year),
+      log(Fmort) ~ 1 + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1"
     )
@@ -903,9 +945,7 @@ test_that("a hand-written process mean of 1 row is read once for each year", {
     process, initialized[["parameters"]],
     model = NULL, model_data = NULL
   )
-  process_sd <- exp(
-    dplyr::filter(process_parameters, label == "log_sd")[["value"]]
-  )
+  process_sd <- dplyr::filter(process_parameters, label == "sd")[["value"]]
   #' @description Test that a process with 1 mean row scores each year's value with that mean, as plain R does.
   expect_equal(
     object = sum(FIMS:::evaluate_density(process, inputs)),
@@ -919,7 +959,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ cut(year, c(-Inf, 3, Inf)) + rw(1 | year),
+      log(q) ~ cut(year, c(-Inf, 3, Inf)) + rw(1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -927,7 +967,7 @@ test_that("`add_process()` returns correct error messages", {
   )
   blocked <- add_process(
     small_parameters,
-    log_q ~ cut(year, c(-Inf, 3, Inf)),
+    log(q) ~ cut(year, c(-Inf, 3, Inf)),
     module_name = "Catchability",
     fleet = "survey1"
   )
@@ -935,7 +975,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       blocked,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -945,7 +985,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ cut(year, c(3, Inf)),
+      log(q) ~ cut(year, c(3, Inf)),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -955,7 +995,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ cut(year, c(-Inf, 3, Inf)) + factor(year),
+      log(q) ~ cut(year, c(-Inf, 3, Inf)) + factor(year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -965,40 +1005,40 @@ test_that("`add_process()` returns correct error messages", {
   expect_warning(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       estimation_type = "fixed_effects"
     ),
     regexp = "unbounded"
   )
-  # log_M by age and year, all estimated but the first age of year 1.
+  # M by age and year, all estimated but the first age of year 1.
   with_constant_m <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
       module_type = "AgeSpecific",
-      label = "log_M",
+      label = "M",
       age = rep(1:3, 6),
       timing = rep(1:6, each = 3),
-      value = log(0.2),
+      value = 0.2,
       estimation_type = c("constant", rep("fixed_effects", 17))
     ))
-  #' @description Test that `add_process()` errors for a deviation by year shared across the ages of log_M when some of its values are constant, as a derived value cannot keep a constant value.
+  #' @description Test that `add_process()` errors for a deviation by year shared across the ages of M when some of its values are constant, as a derived value cannot keep a constant value.
   expect_error(
     object = add_process(
       with_constant_m,
-      log_M ~ factor(age) + (1 | year),
+      log(M) ~ factor(age) + (1 | year),
       module_name = "NaturalMortality"
     ),
     regexp = "shared\\s+across\\s+rows\\s+by\\s+age"
   )
-  #' @description Test that `add_process()` errors for a random walk by year shared across the ages of log_M, which is not implemented.
+  #' @description Test that `add_process()` errors for a random walk by year shared across the ages of M, which is not implemented.
   expect_error(
     object = add_process(
       dplyr::mutate(with_constant_m, estimation_type = dplyr::if_else(
-        label == "log_M", "fixed_effects", estimation_type
+        label == "M", "fixed_effects", estimation_type
       )),
-      log_M ~ rw(1 | year),
+      log(M) ~ rw(1 | year),
       module_name = "NaturalMortality"
     ),
     regexp = "shared\\s+across\\s+its\\s+ages"
@@ -1006,11 +1046,11 @@ test_that("`add_process()` returns correct error messages", {
   no_ages <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", value = log(0.2), estimation_type = "constant"
+      label = "M", value = 0.2, estimation_type = "constant"
     ))
-  #' @description Test that `add_process()` errors for a formula in age on the 1 row of log_M when no row of the tibble gives the model's ages.
+  #' @description Test that `add_process()` errors for a formula in age on the 1 row of M when no row of the tibble gives the model's ages.
   expect_error(
-    object = add_process(no_ages, log_M ~ 1 + (1 | age),
+    object = add_process(no_ages, log(M) ~ 1 + (1 | age),
       module_name = "NaturalMortality"
     ),
     regexp = "uses\\s+age,\\s+but\\s+no\\s+row\\s+of\\s+the\\s+tibble\\s+has\\s+an\\s+age"
@@ -1018,13 +1058,13 @@ test_that("`add_process()` returns correct error messages", {
   # Some years are constant (no catch) and some are estimated.
   mixed <- small_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_Fmort" & timing == 1, "constant", estimation_type
+      label == "Fmort" & timing == 1, "constant", estimation_type
     ))
   #' @description Test that `add_process()` errors for time blocks on a target with some years constant and some estimated, because the blocks would estimate the constant years.
   expect_error(
     object = add_process(
       mixed,
-      log_Fmort ~ cut(year, c(-Inf, 3, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 3, Inf)),
       module_name = "Fleet",
       fleet = "fleet1"
     ),
@@ -1035,7 +1075,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       mixed,
-      log_Fmort ~ cut(year, c(-Inf, 1, Inf)) + (1 | year),
+      log(Fmort) ~ cut(year, c(-Inf, 1, Inf)) + (1 | year),
       module_name = "Fleet",
       fleet = "fleet1"
     ),
@@ -1043,7 +1083,7 @@ test_that("`add_process()` returns correct error messages", {
   )
   with_prior <- small_parameters |>
     add_priors(
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     )
@@ -1051,7 +1091,7 @@ test_that("`add_process()` returns correct error messages", {
   expect_error(
     object = add_process(
       with_prior,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1106,7 +1146,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
   expect_error(
     object = add_process(
       calendar_years,
-      log_q ~ cut(year, c(-Inf, 10, 20, Inf)),
+      log(q) ~ cut(year, c(-Inf, 10, 20, Inf)),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1116,7 +1156,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
   expect_error(
     object = add_process(
       parameters_with_init_naa,
-      log_init_naa ~ 1 + (1 | year),
+      log(init_naa) ~ 1 + (1 | year),
       module_name = "InitialNumbers"
     ),
     regexp = "not indexed by year"
@@ -1137,19 +1177,19 @@ test_that("`add_process()` returns correct error messages when finding the targe
     ),
     regexp = "not indexed by year"
   )
-  with_log_rzero <- small_parameters |>
+  with_r0 <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "Recruitment",
       module_type = "BevertonHolt",
-      label = "log_rzero",
-      value = 13,
+      label = "R0",
+      value = exp(13),
       estimation_type = "fixed_effects"
     ))
-  #' @description Test that `add_process()` errors for a process in year on log_rzero, and says it is 1 value for every year and age rather than suggesting age blocks.
+  #' @description Test that `add_process()` errors for a process in year on R0, and says it is 1 value for every year and age rather than suggesting age blocks.
   expect_error(
     object = add_process(
-      with_log_rzero,
-      log_rzero ~ 1 + (1 | year),
+      with_r0,
+      log(R0) ~ 1 + (1 | year),
       module_name = "Recruitment"
     ),
     regexp = "1\\s+value\\s+for\\s+every\\s+year\\s+and\\s+age"
@@ -1158,35 +1198,35 @@ test_that("`add_process()` returns correct error messages when finding the targe
   expect_error(
     object = add_process(
       small_parameters,
-      log_M ~ 1 + (1 | year),
+      log(M) ~ 1 + (1 | year),
       module_name = "NaturalMortality"
     ),
     regexp = "There are no"
   )
-  #' @description Test that `add_process()` on a Fleet log_q says that log_q uses `module_name = "Catchability"`.
+  #' @description Test that `add_process()` on a Fleet q says that q uses `module_name = "Catchability"`.
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ rw(1 | year),
+      log(q) ~ rw(1 | year),
       module_name = "Fleet",
       fleet = "survey1"
     ),
     regexp = "module_name\\s+=\\s+\"Catchability\""
   )
-  #' @description Test that `add_process()` on a Population log_M says that log_M uses `module_name = "NaturalMortality"`.
+  #' @description Test that `add_process()` on a Population M says that M uses `module_name = "NaturalMortality"`.
   expect_error(
     object = add_process(
       small_parameters,
-      log_M ~ 1 + (1 | age:year),
+      log(M) ~ 1 + (1 | age:year),
       module_name = "Population"
     ),
     regexp = "module_name\\s+=\\s+\"NaturalMortality\""
   )
-  #' @description Test that `add_process()` on a Population log_init_naa says that log_init_naa uses `module_name = "InitialNumbers"`.
+  #' @description Test that `add_process()` on a Population init_naa says that init_naa uses `module_name = "InitialNumbers"`.
   expect_error(
     object = add_process(
       parameters_with_init_naa,
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "Population"
     ),
     regexp = "module_name\\s+=\\s+\"InitialNumbers\""
@@ -1208,7 +1248,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ (1 | year) + ar1(1 | year),
+      log(q) ~ (1 | year) + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1218,7 +1258,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 0,
+      log(q) ~ 0,
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1228,7 +1268,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 0 + cut(year, c(-Inf, 3, Inf)) + (1 | year),
+      log(q) ~ 0 + cut(year, c(-Inf, 3, Inf)) + (1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1238,7 +1278,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (year | age),
+      log(q) ~ 1 + (year | age),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1248,7 +1288,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | fleet),
+      log(q) ~ 1 + (1 | fleet),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1258,7 +1298,7 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + ar1(1 | age:year),
+      log(q) ~ 1 + ar1(1 | age:year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1268,63 +1308,103 @@ test_that("`add_process()` returns correct error messages for the formula", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | age:year),
+      log(q) ~ 1 + (1 | age:year),
       module_name = "Catchability",
       fleet = "survey1"
     ),
     regexp = "does\\s+not\\s+vary\\s+by\\s+age"
   )
+  #' @description Test that `add_process()` errors for q with no link, as q is estimated on the log scale.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      q ~ 1 + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "names\\s+\"q\"\\s+on\\s+the\\s+natural\\s+scale"
+  )
+  #' @description Test that `add_process()` errors for a link other than the scale the target is estimated on.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      logit(q) ~ 1 + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "names\\s+\"q\"\\s+on\\s+the\\s+logit\\s+scale"
+  )
+  #' @description Test that `add_process()` errors for a link on a label estimated on the natural scale.
+  expect_error(
+    object = add_process(
+      parameters_with_selectivity,
+      log(slope_asc) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ),
+    regexp = "\"slope_asc\"\\s+is\\s+estimated\\s+on\\s+the\\s+natural\\s+scale"
+  )
+  #' @description Test that `add_process()` errors for a left side that is neither a label nor its log or logit.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      exp(q) ~ 1 + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ),
+    regexp = "left\\s+side\\s+of\\s+the\\s+process\\s+formula"
+  )
 })
 
 test_that("`add_process()` returns correct error messages for a process by age", {
-  # log_M given by age in each year.
-  log_m_by_year <- small_parameters |>
+  # M given by age in each year.
+  m_by_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
       module_type = "AgeSpecific",
-      label = "log_M",
+      label = "M",
       age = rep(1:3, times = 6),
       timing = rep(1:6, each = 3),
-      value = log(0.2),
+      value = 0.2,
       estimation_type = "fixed_effects"
     ))
   #' @description Test that `add_process()` errors for a process by age on a target that also varies by year, because a process by age needs 1 row per age and no years.
   expect_error(
     object = add_process(
-      log_m_by_year,
-      log_M ~ rw(1 | age),
+      m_by_year,
+      log(M) ~ rw(1 | age),
       module_name = "NaturalMortality"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
   )
   # The same rows with no timing, so each age appears 6 times.
-  log_m_no_timing <- dplyr::mutate(
-    log_m_by_year,
-    timing = dplyr::if_else(label == "log_M", NA_integer_, timing)
+  m_no_timing <- dplyr::mutate(
+    m_by_year,
+    timing = dplyr::if_else(label == "M", NA_integer_, timing)
   )
   #' @description Test that `add_process()` errors for a process by age on rows that repeat each age, as time-varying rows given with no timing do.
   expect_error(
     object = add_process(
-      log_m_no_timing,
-      log_M ~ 1 + ar1(1 | age),
+      m_no_timing,
+      log(M) ~ 1 + ar1(1 | age),
       module_name = "NaturalMortality"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
   )
-  log_m_by_age <- small_parameters |>
+  m_by_age <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
       module_type = "AgeSpecific",
-      label = "log_M",
+      label = "M",
       age = 1:3,
-      value = log(0.2),
+      value = 0.2,
       estimation_type = "fixed_effects"
     ))
   #' @description Test that `add_process()` errors for a process by age with a fixed term in year.
   expect_error(
     object = add_process(
-      log_m_by_age,
-      log_M ~ cut(year, c(-Inf, 3, Inf)) + (1 | age),
+      m_by_age,
+      log(M) ~ cut(year, c(-Inf, 3, Inf)) + (1 | age),
       module_name = "NaturalMortality"
     ),
     regexp = "fixed\\s+term\\s+in\\s+year"
@@ -1332,8 +1412,8 @@ test_that("`add_process()` returns correct error messages for a process by age",
   #' @description Test that `add_process()` errors for a fixed term in year on a process by age before it groups the years, even when the breaks put every year in 1 group.
   expect_error(
     object = add_process(
-      log_m_by_age,
-      log_M ~ cut(year, c(-Inf, 2000, Inf)) + (1 | age),
+      m_by_age,
+      log(M) ~ cut(year, c(-Inf, 2000, Inf)) + (1 | age),
       module_name = "NaturalMortality"
     ),
     regexp = "fixed\\s+term\\s+in\\s+year"
@@ -1341,13 +1421,13 @@ test_that("`add_process()` returns correct error messages for a process by age",
   # 1 row per age, but with a year.
   init_naa_with_timing <- dplyr::mutate(
     parameters_with_init_naa,
-    timing = dplyr::if_else(label == "log_init_naa", 1L, timing)
+    timing = dplyr::if_else(label == "init_naa", 1L, timing)
   )
   #' @description Test that `add_process()` errors for a process by age on rows with a year, even with 1 row per age.
   expect_error(
     object = add_process(
       init_naa_with_timing,
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers"
     ),
     regexp = "cannot\\s+take\\s+a\\s+process\\s+by\\s+age"
@@ -1356,7 +1436,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   expect_error(
     object = add_process(
       init_naa_with_timing,
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers"
     ),
     regexp = "set\\s+its\\s+`timing`\\s+to\\s+`NA`"
@@ -1365,28 +1445,28 @@ test_that("`add_process()` returns correct error messages for a process by age",
   error_text <- tryCatch(
     add_process(
       init_naa_with_timing,
-      log_init_naa ~ rw(1 | age),
+      log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers"
     ),
     error = conditionMessage
   )
   expect_no_match(error_text, "age:year", fixed = TRUE)
-  # log_M for 1 year has 1 row per age. log_M can vary by year, or be given
-  # by age with no year.
-  log_m_one_year <- small_parameters |>
+  # M for 1 year has 1 row per age. M can vary by year, or be given by age
+  # with no year.
+  m_one_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
       module_type = "AgeSpecific",
-      label = "log_M",
+      label = "M",
       timing = 1L,
       age = 1:3,
-      value = log(0.2),
+      value = 0.2,
       estimation_type = "fixed_effects"
     ))
-  #' @description Test that `add_process()` points to `(1 | age:year)` and suggests setting `timing` to NA for `log_M` with 1 row per age in 1 year, as log_M can be given by age with no year.
+  #' @description Test that `add_process()` points to `(1 | age:year)` and suggests setting `timing` to NA for `M` with 1 row per age in 1 year, as M can be given by age with no year.
   error_text <- tryCatch(
     add_process(
-      log_m_one_year, log_M ~ rw(1 | age),
+      m_one_year, log(M) ~ rw(1 | age),
       module_name = "NaturalMortality"
     ),
     error = conditionMessage
@@ -1397,7 +1477,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ rw(1 | age),
+      log(q) ~ rw(1 | age),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1407,7 +1487,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | age),
+      log(q) ~ cut(year, c(-Inf, 3, Inf)) + ar1(1 | age),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1417,7 +1497,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ rw(1 | age),
+      log(q) ~ rw(1 | age),
       module_name = "Catchability",
       fleet = "survey1"
     ),
@@ -1428,7 +1508,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   expect_error(
     object = add_process(
       parameters_with_init_naa,
-      log_init_naa ~ rw(1 | length),
+      log(init_naa) ~ rw(1 | length),
       module_name = "InitialNumbers"
     ),
     regexp = "groups\\s+by"
@@ -1440,7 +1520,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0, estimation_type = "fixed_effects")
@@ -1451,7 +1531,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = -0.5, estimation_type = "fixed_effects")
@@ -1462,29 +1542,42 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = 1, estimation_type = "fixed_effects")
     ),
-    regexp = "between\\s+-1\\s+and\\s+1"
+    regexp = "above\\s+-1\\s+and\\s+below\\s+1"
   )
   #' @description Test that `add_process()` errors for a rho below -1.
   expect_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = -1.5, estimation_type = "fixed_effects")
     ),
-    regexp = "between\\s+-1\\s+and\\s+1"
+    regexp = "above\\s+-1\\s+and\\s+below\\s+1"
+  )
+  #' @description Test that initialize_fims() stops on a process with its sd row removed, and names the natural label sd.
+  data <- FIMSFrame(data_big)
+  without_sd <- setup_default_parameters(data = data) |>
+    add_process(
+      log(q) ~ 1 + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::filter(!(label == "sd" & target_label %in% "log_q"))
+  expect_error(
+    object = initialize_fims(without_sd, data = data),
+    regexp = "has\\s+no\\s+\"sd\"\\s+row"
   )
   #' @description Test that `add_process()` does not check a rho that an iid process does not use.
   expect_no_error(
     object = add_process(
       small_parameters,
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1",
       rho = list(value = 1, estimation_type = "fixed_effects")
@@ -1494,7 +1587,7 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
   expect_no_error(
     object = add_process(
       small_parameters,
-      log_q ~ cut(year, c(-Inf, 3, Inf)),
+      log(q) ~ cut(year, c(-Inf, 3, Inf)),
       module_name = "Catchability",
       fleet = "survey1",
       sd = list(value = 0, estimation_type = "fixed_effects")
@@ -1560,9 +1653,9 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
   expect_error(
     object = add_correlated(
       parameters_with_selectivity,
-      cbind(inflection_point_asc, log_q) ~ 1 + (1 | year)
+      cbind(inflection_point_asc, log(q)) ~ 1 + (1 | year)
     ),
-    regexp = "log_q(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
+    regexp = "log\\(q\\)(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
   )
   #' @description Test that `add_process()` errors for `cbind()` with a growth tibble label and names the label of the scale the model estimates it on, as for 1 target.
   expect_error(

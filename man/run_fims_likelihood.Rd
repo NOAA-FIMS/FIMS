@@ -9,7 +9,7 @@ run_fims_likelihood(
   parameters,
   data,
   module_name = NULL,
-  parameter_name = "log_rzero",
+  parameter_name = "R0",
   n_cores = NULL,
   min = -2,
   max = 2,
@@ -33,9 +33,9 @@ Default is \code{NULL}. Required when the parameter label exists in more than 1
 module, e.g., \code{"Maturity"} or \code{"Selectivity"} for \code{inflection_point}.}
 
 \item{parameter_name}{A character string specifying the parameter to profile.
-Default is \code{"log_rzero"}. Must match a label shown by \code{\link[=get_estimates]{get_estimates()}},
-e.g., \code{"log_q_log_sd"} for the sd of a process on \code{log_q}.
-Common options include \code{"log_rzero"}, \code{"log_sd"}, \code{"logit_steep"},
+Default is \code{"R0"}. Must match a label shown by \code{\link[=get_estimates]{get_estimates()}},
+e.g., \code{"log_q_sd"} for the sd of a process on \code{log(q)}.
+Common options include \code{"R0"}, \code{"sd"}, \code{"steepness"},
 or selectivity parameters.}
 
 \item{n_cores}{An integer specifying the number of CPU cores to use for
@@ -44,7 +44,9 @@ Set to 1 for sequential processing. Must be a positive integer}
 
 \item{min}{A numeric value specifying the minimum offset from the estimated
 parameter value. Default is \code{-2}. The profile range starts at
-\code{estimated_value + min}}
+\code{estimated_value + min}, on the scale the model estimates the parameter,
+such as log R0 for \code{"R0"}. So the profile of R0 runs from
+\code{exp(log(R0) - 2)} to \code{exp(log(R0) + 2)} by default.}
 
 \item{max}{A numeric value specifying the maximum offset from the estimated
 parameter value. Default is \code{2}. The profile range ends at
@@ -113,12 +115,12 @@ base_model <- parameters |>
   initialize_fims(data = data_4_model) |>
   fit_fims(optimize = TRUE)
 
-# Run likelihood profile for log_rzero
+# Run likelihood profile for R0
 like_fit <- run_fims_likelihood(
   model = base_model,
   parameters = parameters,
   data = data_big,
-  parameter_name = "log_rzero",
+  parameter_name = "R0",
   n_cores = 3,
   min = -1,
   max = 1,

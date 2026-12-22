@@ -18,10 +18,10 @@ retro_fit <- list(
   years_to_remove = c(0, 1, 2),
   estimates = dplyr::bind_rows(
     tibble::tibble(
-      label = "log_Fmort",
+      label = "Fmort",
       year = c(2001:2010, 2001:2009, 2001:2008),
       retrospective_peel = rep(0:2, times = c(10, 9, 8)),
-      estimated = -2
+      estimated = exp(-2)
     ),
     tibble::tibble(
       label = "spawning_biomass",
@@ -47,17 +47,17 @@ test_that("calculate_mohns_rho() works with correct inputs", {
 
 ## Error handling ----
 test_that("calculate_mohns_rho() returns correct error messages", {
-  #' @description Test that calculate_mohns_rho() errors when the estimates have no log_Fmort rows to give the last model year.
+  #' @description Test that calculate_mohns_rho() errors when the estimates have no Fmort rows to give the last model year.
   retro_fit_no_Fmort <- retro_fit
   retro_fit_no_Fmort[["estimates"]] <- dplyr::filter(
     retro_fit[["estimates"]],
-    label != "log_Fmort"
+    label != "Fmort"
   )
   expect_error(
     object = calculate_mohns_rho(
       retro_fit_no_Fmort,
       quantity = "spawning_biomass"
     ),
-    regexp = "has no.*log_Fmort"
+    regexp = "has no.*Fmort"
   )
 })

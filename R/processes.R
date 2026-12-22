@@ -6,8 +6,8 @@
 # densities from the tibble, so a hand-edited tibble works the same way.
 # Columns used: map_group (rows with the same integer share 1 estimate),
 # re_structure (iid, ar1, rw, ar1_age or ar1_age_year on the target rows) and
-# target_label (on the hyperparameter rows expected_mean, log_sd, logit_rho,
-# logit_rho_age, logit_rho_year and cholesky_correlation).
+# target_label (on the hyperparameter rows expected_mean, sd, rho, rho_age,
+# rho_year and cholesky_correlation).
 #
 # Estimation status: "not_estimated" is accepted as another name for
 # "constant", and `estimation_status` for `estimation_type`. Both are
@@ -17,8 +17,13 @@
 #'
 #' Rules:
 #' 1. The left side of the formula is the target `label`, keyed by
-#'    `module_name` and `fleet`. A growth parameter is named by the scale the
-#'    model estimates it on, as in [add_priors()], such as
+#'    `module_name` and `fleet`, on the scale the model estimates it: `log(q)`
+#'    for q, which is estimated on the log scale, `logit(sel_at_age)` for
+#'    selectivity at age, and `inflection_point` for a label that is not
+#'    transformed. Any other scale stops. The process, its `expected_mean`
+#'    and its blocks are on that scale, and the `target_label` of its own
+#'    rows names the target on that scale, such as `log_q`. A growth parameter is named by the
+#'    scale the model estimates it on, as in [add_priors()], such as
 #'    `log_growth_coefficient`. `cbind()` on the left names several targets
 #'    whose deviations are correlated (see Details).
 #' 2. 1 call per target. A second call is an error.
@@ -29,7 +34,7 @@
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the process values
 #'    vary around, and each estimated row is its own process value. `0 +`,
-#'    as in `log_q ~ 0 + ar1(1 | year)`, leaves the `expected_mean` out, so
+#'    as in `log(q) ~ 0 + ar1(1 | year)`, leaves the `expected_mean` out, so
 #'    the values vary around 0. The random term can group rows more coarsely
 #'    than they are, such as 1 deviation per year shared by every age of M at
 #'    age, or shared by both sexes. The deviations are then rows of their own
@@ -51,7 +56,7 @@
 #'    random term, each `expected_mean` starts from the mean of the estimated
 #'    values in its block, and the process values keep their own starting
 #'    values.
-#' 9. A constant row, such as `log_Fmort` at -200 in a year with no catch,
+#' 9. A constant row, such as `Fmort` at exp(-200) in a year with no catch,
 #'    or the oldest age of `AgeSpecific` selectivity, is not part of the
 #'    process. The process keeps it constant and leaves it out of its
 #'    density, whatever its `distribution_type`. Blocks with no random term,
@@ -64,8 +69,8 @@
 #'    process with constant rows estimates its mean, sd or rho, because the
 #'    constant rows do not inform them.
 #' 11. A process on 1 estimated value, or with an estimated mean for each
-#'    estimated value, such as `log_q ~ factor(year) + (1 | year)` or
-#'    `log_q ~ sex + (1 | sex)`, is allowed, but an estimated sd can then go
+#'    estimated value, such as `log(q) ~ factor(year) + (1 | year)` or
+#'    `log(q) ~ sex + (1 | sex)`, is allowed, but an estimated sd can then go
 #'    to 0. `initialize_fims()` warns when such a process estimates its sd or
 #'    rho with no prior on them, and points to [sanity_fims()]. With its mean,
 #'    sd and rho constant, an
@@ -81,27 +86,27 @@
 #' @details
 #' The formula describes 1 parameter, the target. Its right side has a fixed
 #' term, a random term, or both:
-#' - `log_q ~ cut(year, c(-Inf, 10, 20, Inf))`: 3 time blocks.
+#' - `log(q) ~ cut(year, c(-Inf, 10, 20, Inf))`: 3 time blocks.
 #' - `inflection_point ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year)`: an AR1
 #'   process around 2 block means.
-#' - `log_q ~ 1 + (1 | year)`: an iid process around 1 mean.
-#' - `log_M ~ 1 + (1 | year)`: 1 M per year for every age. On M given by
+#' - `log(q) ~ 1 + (1 | year)`: an iid process around 1 mean.
+#' - `log(M) ~ 1 + (1 | year)`: 1 M per year for every age. On M given by
 #'   age, the 1 mean starts from the mean of the values given.
-#' - `log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
+#' - `log(M) ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
 #'   age and year.
-#' - `log_M ~ 1 + ar1(0 + age | year)`: an AR1 process across the ages of
+#' - `log(M) ~ 1 + ar1(0 + age | year)`: an AR1 process across the ages of
 #'   each year, with the years independent, as the term is in glmmTMB.
-#' - `log_M ~ 1 + ar1(ar1(0 + age | year))`: the 2D AR1 by age and year. The
+#' - `log(M) ~ 1 + ar1(ar1(0 + age | year))`: the 2D AR1 by age and year. The
 #'   outer `ar1()` links the years with an AR1 process too.
-#' - `log_M ~ factor(age) + (1 | year)` on M given by age: 1 mean per age, and
+#' - `log(M) ~ factor(age) + (1 | year)` on M given by age: 1 mean per age, and
 #'   1 deviation per year shared by every age, so each year's deviation
 #'   scales M at every age by the same factor. To keep the M at age given,
 #'   set the `expected_mean` rows constant. On M given by age and year, each
 #'   mean starts from the mean over years.
-#' - `log_q ~ rw(1 | year)`: a random walk.
-#' - `logit_sel_at_age ~ rw(1 | age)`: a random walk from each age to the next,
-#'   for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)` give iid
-#'   and AR1 processes by age.
+#' - `log(q) ~ rw(1 | year)`: a random walk.
+#' - `logit(sel_at_age) ~ rw(1 | age)`: a random walk from each age to the
+#'   next, for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)`
+#'   give iid and AR1 processes by age.
 #' - `log_growth_coefficient ~ (1 | year)` with `module_name = "Growth"`,
 #'   `estimation_type = "fixed_effects"` and a constant `sd`, as
 #'   `sd = list(value = 0.1, estimation_type = "constant")`: log k of von
@@ -122,16 +127,16 @@
 #' hold it constant, which puts L1 on the logit scale.
 #'
 #' With a partition, the axes are variables too:
-#' - `log_M ~ sex`: 1 M per sex.
+#' - `log(M) ~ sex`: 1 M per sex.
 #' - `inflection_point ~ sex + (1 | year)`: 1 inflection point per sex, and 1
 #'   deviation per year shared by both sexes, so the gap between them is the
 #'   same every year. `(1 | sex:year)` gives each sex its own deviations.
 #' - `logit_probability ~ from + (1 | from:year)` on a transition: 1 mean per
 #'   level fish move from, and 1 deviation per from level and year. `from` and
 #'   `to` are the levels of the transition's flows.
-#' - `log_init_naa ~ 1 + ar1(1 | age)` on initial numbers by sex: 1 deviation
+#' - `log(init_naa) ~ 1 + ar1(1 | age)` on initial numbers by sex: 1 deviation
 #'   per age shared by both sexes, so both have 1 shape by age.
-#' - `log_q ~ 1 + (1 | area)` on a survey in 2 areas: 1 log_q per area, a
+#' - `log(q) ~ 1 + (1 | area)` on a survey in 2 areas: 1 q per area, a
 #'   shared mean plus an iid deviation for each area, the same in every year.
 #'   `(1 | sex:area)` gives each category its own deviation.
 #'
@@ -154,7 +159,7 @@
 #' and fleet, whose deviations in each year are correlated:
 #' - `cbind(inflection_point, slope) ~ 1 + (1 | year)`: each year's
 #'   deviations of the 2 parameters from their means are bivariate normal.
-#'   Each parameter has its own mean and its own `log_sd` row, as with 1 call
+#'   Each parameter has its own mean and its own `sd` row, as with 1 call
 #'   per parameter.
 #' - `cbind(log_mean_length_young, log_difference_mean_length_old,
 #'   log_growth_coefficient) ~ (1 | year)` with `module_name = "Growth"`:
@@ -182,12 +187,12 @@
 #' effects) parameters, [initialize_fims()] warns unless the correlation rows
 #' are constant or have a prior. The prior's sd then sets how near 1 or -1
 #' the estimate can go. In simulation tests with 30 years of data, yearly
-#' fixed effects of other parameters, such as `log_Fmort`, pulled the
+#' fixed effects of other parameters, such as `Fmort`, pulled the
 #' estimate of a correlation toward 1. Check an estimated correlation by
 #' simulation, and give it a prior or hold it constant.
 #'
-#' An AR1 process across ages writes a `logit_rho_age` row, and the 2D AR1
-#' also a `logit_rho_year` row, each starting from `rho`. 2 values k ages and
+#' An AR1 process across ages writes a `rho_age` row, and the 2D AR1 also a
+#' `rho_year` row, each starting from `rho`. 2 values k ages and
 #' j years apart then have correlation rho_age^k * rho_year^j.
 #'
 #' Their sd is the innovation sd: the sd of e, the part of each value that its
@@ -197,15 +202,15 @@
 #' sd / sqrt((1 - rho_age^2) * (1 - rho_year^2)). glmmTMB's `ar1()` gives the
 #' sd of each value instead.
 #'
-#' Both forms work on any target with 1 row per year and age, such as `log_M`
+#' Both forms work on any target with 1 row per year and age, such as `M`
 #' or `log_survival_devs`. Each value must be estimated, with `NA` on every
 #' axis. Other glmmTMB structures, such as `us()`, and `rw()` around
 #' `0 + age | year` are not implemented.
 #'
 #' A process by age is for a target with 1 row per age and no years, such as
-#' `logit_sel_at_age`, `log_init_naa`, or the default `log_M`, which it gives
-#' 1 row per age. Give `data` for the model's ages, e.g.,
-#' `add_process(parameters, log_M ~ 1 + (1 | age), module_name =
+#' `sel_at_age`, `init_naa`, or the default `M`, which it gives 1 row per
+#' age. Give `data` for the model's ages, e.g.,
+#' `add_process(parameters, log(M) ~ 1 + (1 | age), module_name =
 #' "NaturalMortality", data = data)`. Use `(1 | age:year)` for an iid process
 #' by age and year.
 #' With `estimation_type = "fixed_effects"` and a constant SD, a random walk
@@ -214,7 +219,7 @@
 #' negative log density of a random walk with SD 1 / sqrt(w), up to a
 #' constant.
 #'
-#' On `logit_sel_at_age` the process is on the logit scale.
+#' On `sel_at_age` the process is on the logit scale.
 #' [GMACS](https://github.com/GMACS-project/GMACS_Assessment_code), the
 #' size-structured model used for Alaska crab assessments, penalizes
 #' differences in log selectivity instead. The 2 are close where selectivity
@@ -258,12 +263,12 @@
 #' are 2 ways to write the same model.
 #'
 #' The process replaces every `log_devs` row and the default recruitment
-#' `log_sd` row, with a message. It writes 1 `log_r` row per year from the
-#' 2nd model year, with value `NA`, and a `log_sd` row. `log_devs` and
+#' `sd` row, with a message. It writes 1 `log_r` row per year from the
+#' 2nd model year, with value `NA`, and an `sd` row. `log_devs` and
 #' `log_r` share 1 recruitment sd, so without `sd` the new row keeps the
 #' value and estimation type of the default row. A given `sd` replaces them.
 #' A prior on a removed row stops. Add it after `add_process()`, as
-#' `add_priors(log_r_log_sd ~ normal(...), module_name = "Recruitment")`.
+#' `add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")`.
 #' There is no `expected_mean` row: the curve is the mean, also with
 #' `ar1(1 | year)`. `rw(1 | year)` stops, because a random walk has no mean
 #' and would not follow the curve.
@@ -317,11 +322,11 @@
 #' estimates with [update_parameters()]. From the default start values, fits
 #' to data simulated from `data_big` can reach a worse optimum.
 #'
-#' On `log_init_naa` the plus group is part of the process, so the step from
+#' On `init_naa` the plus group is part of the process, so the step from
 #' the age before it into the plus group is penalized like any other step. A
 #' small SD pulls the numbers at those 2 ages toward each other.
 #'
-#' An estimated process SD on `logit_sel_at_age` needs selectivity that is
+#' An estimated process SD on `sel_at_age` needs selectivity that is
 #' not near 1 at most ages. Near 1, the data hardly inform the logit values,
 #' so the SD and those values can drift together. For such a curve, hold the
 #' SD constant with `sd = list(value = 0.5, estimation_type = "constant")`.
@@ -337,11 +342,11 @@
 #'   rows when there is a random term, or of its estimated rows when some are
 #'   constant.
 #' @param sd,rho Starting value and estimation type of the process SD (on the
-#'   natural scale, > 0) and AR1 correlation (between -1 and 1). Each rho of
-#'   an AR1 process across ages starts from `rho`.
+#'   natural scale, > 0) and AR1 correlation (above -1 and below 1). Each
+#'   rho of an AR1 process across ages starts from `rho`.
 #' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
 #'   for the model ages when the formula uses age and the target has 1 row
-#'   for all ages, such as the default `log_M`. Without it, the ages come from
+#'   for all ages, such as the default `M`. Without it, the ages come from
 #'   the rows of `parameters`. With Equilibrium initial numbers no row may
 #'   have an age, and `add_process()` stops. `log_survival_devs`,
 #'   `log_numbers_at_age` and `log_r` with no rows need it for the model
@@ -355,17 +360,17 @@
 #' parameters <- setup_default_parameters(FIMSFrame(data_big))
 #' # An AR1 process on survey catchability
 #' parameters |>
-#'   add_process(log_q ~ 1 + ar1(1 | year),
+#'   add_process(log(q) ~ 1 + ar1(1 | year),
 #'     module_name = "Catchability", fleet = "survey1"
 #'   )
 #' # Fishing mortality in 2 time blocks
 #' parameters |>
-#'   add_process(log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
+#'   add_process(log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
 #'     module_name = "Fleet", fleet = "fleet1"
 #'   )
 #' # Smooth age-specific survey selectivity: a penalized random walk by age.
 #' # The oldest age stays constant and is left out of the random walk. The
-#' # other ages can settle below it, and log_q then takes up the scale.
+#' # other ages can settle below it, and q then takes up the scale.
 #' parameters |>
 #'   dplyr::filter(!(module_name == "Selectivity" & fleet == "survey1")) |>
 #'   dplyr::bind_rows(
@@ -374,17 +379,17 @@
 #'       module_type = "AgeSpecific"
 #'     )
 #'   ) |>
-#'   add_process(logit_sel_at_age ~ rw(1 | age),
+#'   add_process(logit(sel_at_age) ~ rw(1 | age),
 #'     module_name = "Selectivity", fleet = "survey1",
 #'     estimation_type = "fixed_effects",
 #'     sd = list(value = 0.5, estimation_type = "constant")
 #'   )
-#' # A survey in 2 areas: each area's log_q is a shared mean plus an area
+#' # A survey in 2 areas: each area's log q is a shared mean plus an area
 #' # deviation. The constant sd sets how far the 2 are expected to differ on
 #' # the log scale. The survey index needs rows by area.
 #' parameters |>
 #'   add_partition(area = c("west", "east")) |>
-#'   add_process(log_q ~ 1 + (1 | area),
+#'   add_process(log(q) ~ 1 + (1 | area),
 #'     module_name = "Catchability", fleet = "survey1",
 #'     sd = list(value = 0.3, estimation_type = "constant")
 #'   )
@@ -471,13 +476,13 @@ add_process <- function(parameters,
     identical(formula[[2]], as.name("log_r"))) {
     # log_devs and log_r are 2 ways to write 1 model with 1 recruitment sd.
     # Without `sd`, the process on log_r keeps the sd of the default
-    # recruitment log_sd row, which add_log_r_rows() removes.
+    # recruitment sd row, which add_log_r_rows() removes.
     is_default_sd <- parameters[["module_name"]] %in% "Recruitment" &
-      parameters[["label"]] %in% "log_sd" & is.na(parameters[["target_label"]])
+      parameters[["label"]] %in% "sd" & is.na(parameters[["target_label"]])
     keeps_sd <- !is_sd_given && sum(is_default_sd) == 1
     if (keeps_sd) {
       sd <- list(
-        value = exp(parameters[["value"]][is_default_sd]),
+        value = parameters[["value"]][is_default_sd],
         estimation_type = parameters[["estimation_type"]][is_default_sd]
       )
     }
@@ -486,15 +491,22 @@ add_process <- function(parameters,
     )
   }
   # A growth parameter is named by the scale the model estimates it on, and
-  # its tibble label finds its rows (growth_process_label()).
+  # its tibble label finds its rows (growth_process_label()). Any other
+  # target is its label, with the link of the scale it is estimated on, such
+  # as log(q) (check_process_link()).
   working_label <- NULL
+  link <- NULL
   if (identical(module_name, "Growth") && length(formula) == 3) {
     working_label <- as.character(formula[[2]])
     formula[[2]] <- as.name(growth_process_label(parameters, working_label))
+  } else if (length(formula) == 3) {
+    target <- formula_target(formula[[2]], "process")
+    formula[[2]] <- as.name(target[["label"]])
+    link <- target[["link"]]
   }
   process <- check_process(
     parameters, formula, module_name, fleet, estimation_type, sd, rho,
-    transition_name, data
+    transition_name, data, link
   )
   parameters <- write_process(parameters, process, estimation_type, sd, rho)
   if (!is.null(working_label)) {
@@ -517,17 +529,19 @@ add_process <- function(parameters,
 #' @noRd
 check_process <- function(parameters, formula, module_name, fleet,
                           estimation_type, sd, rho,
-                          transition_name = NA_character_, data = NULL) {
+                          transition_name = NA_character_, data = NULL,
+                          link = NULL) {
   formula_terms <- parse_process_formula(formula)
-  # The sd is written as log(sd) and rho as logit_rho, which are finite only
-  # for an sd above 0 and a rho between -1 and 1. They are checked only when
-  # the formula uses them.
+  # The sd is estimated on the log scale and rho on the logit scale, which
+  # are finite only for an sd above 0 and a rho between -1 and 1. They are
+  # checked only when the formula uses them.
   random_term <- formula_terms[["random"]]
   if (!is.null(random_term) &&
     (!is_single_number(sd[["value"]]) || sd[["value"]] <= 0)) {
     cli::cli_abort(c(
       "x" = "The process sd is {.val {sd[['value']]}}.",
-      "i" = "The sd must be 1 number > 0, because it is written as log_sd.",
+      "i" = "The sd must be 1 number > 0, because it is estimated on the log
+      scale.",
       "i" = "Give it as {.code sd = list(value = 0.5)}."
     ))
   }
@@ -535,8 +549,8 @@ check_process <- function(parameters, formula, module_name, fleet,
     (!is_single_number(rho[["value"]]) || abs(rho[["value"]]) >= 1)) {
     cli::cli_abort(c(
       "x" = "The process rho is {.val {rho[['value']]}}.",
-      "i" = "rho must be 1 number between -1 and 1, because it is written
-      as logit_rho.",
+      "i" = "rho must be 1 number above -1 and below 1, because it is
+      estimated on the logit scale.",
       "i" = "Give it as {.code rho = list(value = 0.5)}."
     ))
   }
@@ -551,11 +565,23 @@ check_process <- function(parameters, formula, module_name, fleet,
   check_form_names(old_rows)
   # The rules of the target's label in its module type and form.
   target_rules <- parameter_rules(old_rows[1, ])
+  transformation <- target_rules[["transformation"]]
+  if (!is.null(link)) {
+    check_process_link(target, link, transformation)
+  }
+  # The process runs on the scale the model estimates the target on, so its
+  # own rows name the target by its working label, such as log_q.
+  process_label <- working_label(old_rows[1, ], transformation)
+  first_row <- which(is_target)[1]
+  bounds <- c(
+    bound_value(parameters, first_row, target_rules[["lower"]][[1]]),
+    bound_value(parameters, first_row, target_rules[["upper"]][[1]])
+  )
 
-  # Some values constant and some estimated (e.g., log_Fmort in years with no
+  # Some values constant and some estimated (e.g., Fmort in years with no
   # catch). Blocks would estimate the constant ones. A process keeps them
   # constant (see process_densities()). When every value is constant (e.g.,
-  # the default log_M), the call is a request to estimate them.
+  # the default M), the call is a request to estimate them.
   is_old_constant <- old_rows[["estimation_type"]] == "constant"
   has_mixed_rows <- any(is_old_constant) && !all(is_old_constant)
   count_by_estimation_type <- "Count the values by estimation type with
@@ -569,16 +595,19 @@ check_process <- function(parameters, formula, module_name, fleet,
       "i" = count_by_estimation_type
     ))
   }
-  if (has_prior(parameters, target, module_name, unique(old_rows[["fleet"]]))) {
+  if (has_prior(
+    parameters, c(target, process_label), module_name,
+    unique(old_rows[["fleet"]])
+  )) {
     cli::cli_abort(c(
       "x" = "{.val {target}} has a prior, so it cannot also take a process.",
       "i" = "Add the process first, then put priors on its parameters, e.g.,
-      {.code {target}_log_sd ~ normal(...)}."
+      {.code {process_label}_sd ~ normal(...)}."
     ))
   }
   variables <- c(formula_terms[["fixed_variables"]], formula_terms[["random_variables"]])
   uses_age <- "age" %in% variables
-  # A label with 1 row for all ages, such as the default log_M, gets 1 row
+  # A label with 1 row for all ages, such as the default M, gets 1 row
   # per model age when the formula uses age, as a formula in year gives it 1
   # row per year. The ages come from the data when given. Otherwise they come
   # from the tibble, where with Equilibrium initial numbers no row may have
@@ -639,7 +668,7 @@ check_process <- function(parameters, formula, module_name, fleet,
     ))
   }
   key_columns <- c(names(categories), if (is_transition) "to")
-  # A formula in age only (e.g., age blocks on log_init_naa) keeps the rows
+  # A formula in age only (e.g., age blocks on init_naa) keeps the rows
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
   if ("year" %in% variables) {
@@ -730,7 +759,9 @@ check_process <- function(parameters, formula, module_name, fleet,
   process <- list(
     target = target, is_target = is_target, formula_terms = formula_terms,
     rows = rows, group = group, is_deviation = is_deviation,
-    flow_axis = if (is_transition) unique(flow_levels[["axis"]])
+    flow_axis = if (is_transition) unique(flow_levels[["axis"]]),
+    process_label = process_label, transformation = transformation,
+    bounds = bounds
   )
   if (is.null(formula_terms[["random"]])) {
     return(process)
@@ -821,7 +852,10 @@ check_process <- function(parameters, formula, module_name, fleet,
 #'
 #' Time blocks alone become rows that share 1 estimate through `map_group`.
 #' A random term makes the target's rows the process values and adds the
-#' process's own rows (log_sd, expected_mean, logit_rho).
+#' process's own rows (sd, expected_mean, rho). The process is on the scale
+#' the model estimates the target on, so each mean is on that scale, such as
+#' the mean of log q, and the own rows name the target by its working label
+#' (`process_label`, such as log_q). The sd and rho rows hold natural values.
 #'
 #' @inheritParams add_process
 #' @param process The output of check_process().
@@ -829,18 +863,24 @@ check_process <- function(parameters, formula, module_name, fleet,
 #'   process's own rows added.
 #' @noRd
 write_process <- function(parameters, process, estimation_type, sd, rho) {
-  target <- process[["target"]]
+  target <- process[["process_label"]]
   rows <- process[["rows"]]
   group <- process[["group"]]
-  # Each block starts from the mean of its rows' values, so the rows that
-  # share 1 estimate start from the same value.
-  block_mean <- stats::ave(rows[["value"]], group)
+  bounds <- process[["bounds"]]
+  working_value <- to_working_scale(
+    rows[["value"]], process[["transformation"]], bounds[1], bounds[2]
+  )
+  # Each block starts from the mean of its rows' values on the working scale,
+  # so the rows that share 1 estimate start from the same value.
+  block_mean <- stats::ave(working_value, group)
 
   if (is.null(process[["formula_terms"]][["random"]])) {
     # Fixed only: rows in the same group share 1 estimate.
     rows[["estimation_type"]] <- "fixed_effects"
     rows[["map_group"]] <- shared_groups(group)
-    rows[["value"]] <- block_mean
+    rows[["value"]] <- to_natural_scale(
+      block_mean, process[["transformation"]], bounds[1], bounds[2]
+    )
     return(replace_rows(parameters, process[["is_target"]], rows))
   }
 
@@ -874,7 +914,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   }
   # Each expected_mean starts from the mean of the estimated values in its
   # block, as the density uses only those.
-  estimated_value <- dplyr::if_else(is_constant, NA_real_, rows[["value"]])
+  estimated_value <- dplyr::if_else(is_constant, NA_real_, working_value)
   process_mean <- stats::ave(
     estimated_value, group,
     FUN = function(block_values) mean(block_values, na.rm = TRUE)
@@ -883,7 +923,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   template <- process_template(rows, target)
   hyperparameters <- list(
     dplyr::mutate(template,
-      label = "log_sd", value = log(sd[["value"]]),
+      label = "sd", value = sd[["value"]],
       estimation_type = sd[["estimation_type"]]
     )
   )
@@ -905,8 +945,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   rho_labels <- process_rho_labels[[process_structure]]
   rho_rows <- lapply(rho_labels, function(rho_label) {
     dplyr::mutate(template,
-      label = rho_label,
-      value = logit(-1, 1, rho[["value"]]),
+      label = rho_label, value = rho[["value"]],
       estimation_type = rho[["estimation_type"]]
     )
   })
@@ -919,14 +958,15 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
 # The rho rows of each AR1 process structure. ar1(1 | year) has 1 rho. The
 # AR1 across ages, ar1(0 + age | year), has 1 rho for neighboring ages in a
 # year, and the 2D AR1, ar1(ar1(0 + age | year)), 1 more for 1 age in
-# neighboring years.
+# neighboring years. The model estimates each on the logit scale, as
+# logit_rho, logit_rho_age and logit_rho_year (process_rules).
 process_rho_labels <- list(
-  ar1 = "logit_rho",
-  ar1_age = "logit_rho_age",
-  ar1_age_year = c("logit_rho_age", "logit_rho_year")
+  ar1 = "rho",
+  ar1_age = "rho_age",
+  ar1_age_year = c("rho_age", "rho_year")
 )
 
-#' The row a process's own parameters (log_sd, logit_rho) start from
+#' The row a process's own parameters (sd, rho) start from
 #'
 #' 1 value for the whole process, so no year, age or flow, and no level in a
 #' column that is not reserved, such as an axis or a data column FIMS does
@@ -953,12 +993,12 @@ process_template <- function(rows, target) {
 #' ignored (check_derived_rows()). The deviations are 1 row per group of the
 #' random term, such as 1 per year or 1 per area, with NA on the year, age
 #' and axes the group does not split, so a deviation covers every value of
-#' them. The deviations have mean 0, and log_sd (and logit_rho for an AR1)
-#' are the process's own rows, as for any process.
+#' them. The deviations have mean 0, and sd (and rho for an AR1) are the
+#' process's own rows, as for any process.
 #' @noRd
 write_deviation_process <- function(parameters, process, estimation_type,
                                     sd, rho, block_mean) {
-  target <- process[["target"]]
+  target <- process[["process_label"]]
   rows <- process[["rows"]]
   random <- process[["formula_terms"]][["random"]]
   # With 0 in the formula, each value is its deviation, around a constant 0.
@@ -995,13 +1035,13 @@ write_deviation_process <- function(parameters, process, estimation_type,
     means,
     deviations,
     dplyr::mutate(template,
-      label = "log_sd", value = log(sd[["value"]]),
+      label = "sd", value = sd[["value"]],
       estimation_type = sd[["estimation_type"]]
     )
   )
   if (random[["structure"]] == "ar1") {
     hyperparameters[[4]] <- dplyr::mutate(template,
-      label = "logit_rho", value = logit(-1, 1, rho[["value"]]),
+      label = "rho", value = rho[["value"]],
       estimation_type = rho[["estimation_type"]]
     )
   }
@@ -1033,6 +1073,15 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     check_correlated_module(parameters, targets, module_name, fleet)
   }
   labels <- targets
+  links <- vector("list", length(targets))
+  # Any other target is its label, with the link of the scale it is
+  # estimated on, such as log(q). The process rows, and so the correlation
+  # rows, name it by its working label.
+  if (!is_growth) {
+    target_parts <- lapply(target_terms, formula_target, "process")
+    labels <- vapply(target_parts, `[[`, character(1), "label")
+    links <- lapply(target_parts, `[[`, "link")
+  }
   processes <- vector("list", length(targets))
   # Each target is written as 1 call would write it. L1 by year needs L2 by
   # year (growth_process_label()), and the process on L2 gives L2 rows by
@@ -1048,8 +1097,13 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     target_formula[[2]] <- as.name(labels[[index]])
     process <- check_process(
       parameters, target_formula, module_name, fleet, estimation_type, sd,
-      rho, transition_name, data
+      rho, transition_name, data, links[[index]]
     )
+    targets[[index]] <- if (is_growth) {
+      targets[[index]]
+    } else {
+      process[["process_label"]]
+    }
     process[["owner"]] <- unique(parameter_owner(
       dplyr::filter(parameters, process[["is_target"]])
     ))
@@ -1096,12 +1150,15 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
 #' @param targets The arguments of cbind() as text.
 #' @noRd
 check_correlated_formula <- function(formula, target_terms, targets) {
-  is_label <- vapply(target_terms, is.name, logical(1))
+  is_label <- vapply(target_terms, function(term) {
+    is.name(term) || (is.call(term) && length(term) == 2 && is.name(term[[2]]))
+  }, logical(1))
   if (length(targets) < 2 || !all(is_label) || anyDuplicated(targets) > 0) {
     cli::cli_abort(c(
       "x" = "{.code cbind()} names {.val {targets}}.",
       "i" = "A correlated process needs at least 2 different targets, each a
-      label, such as {.code cbind(inflection_point, slope)}."
+      label or its link, such as {.code cbind(inflection_point, slope)} or
+      {.code cbind(log(q), power)}."
     ))
   }
   formula_terms <- parse_process_formula(formula)
@@ -1284,12 +1341,12 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 
 #' Add a prior on 1 parameter, or a penalty on a model quantity
 #'
-#' `log_q ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
+#' `log(q) ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
 #' a constant expected_mean row, and its other parameters as constant rows by
-#' the names the distribution uses, such as a log_sd row for the sd. Each row's
-#' `target_label` is the parameter's name in the model. [initialize_fims()]
-#' stops if a row is not constant, as an estimated prior sd would shrink
-#' toward 0.
+#' the names the distribution uses, such as a `log_sd` row with the log of
+#' the sd. Each row's `target_label` is the parameter's name in the model.
+#' [initialize_fims()] stops if a row is not constant, as an estimated prior
+#' sd would shrink toward 0.
 #'
 #' A prior on a parameter with 1 value per year, age or category applies to
 #' each value, and its rows have `NA` on every axis. Values that share 1
@@ -1306,9 +1363,13 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' cannot score a value of the target, such as a lognormal prior on a value
 #' of 0 or less.
 #'
-#' Any parameter can take a prior, named as the model names it:
-#' - A module parameter by its tibble label, such as `logit_steep` or
-#'   `log_q`.
+#' Any parameter can take a prior, on its natural value or on the scale the
+#' model estimates it:
+#' - A module parameter by its tibble label, such as `steepness` or `q`, for
+#'   a prior on the natural value.
+#' - The same label with the link of its scale, such as `log(q)` or
+#'   `logit(steepness)`, for a prior on the scale the model estimates it.
+#'   Any other link stops.
 #' - A growth parameter estimated on a log or logit scale by that label, such
 #'   as `log_mean_length_young ~ normal(mean = log(280), sd = 0.1)`, so the
 #'   prior's scale is the one the label says. An estimated `mean_length_old`
@@ -1316,9 +1377,10 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   mean_length_young`. An estimated `mean_length_young` below a constant
 #'   `mean_length_old` is `logit_mean_length_young`, so set the estimation of
 #'   both before `add_priors()`.
-#' - A process's own parameter by its flat name, such as `log_q_log_sd` for
-#'   the sd of a process on `log_q`, or `log_growth_coefficient_log_sd` on
-#'   growth, and the recruitment `log_sd` as `log_sd`.
+#' - A process's own parameter by the name [get_estimates()] shows, such as
+#'   `log_q_sd` for the sd of a process on `log(q)`,
+#'   `log_growth_coefficient_sd` on growth, or `sd` for recruitment. Add a
+#'   link for a prior on its log, such as `log(log_q_sd)`.
 #' - An estimated likelihood parameter by its Data label, such as
 #'   `index_log_sd`.
 #'
@@ -1360,7 +1422,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' @inheritParams add_process
 #' @param formula `target ~ normal(mean = , sd = )`, or `target ~` another
 #'   distribution with its arguments. Each argument is 1 number, and the
-#'   distribution scores the target on the scale the model estimates it.
+#'   distribution scores the target on the scale the left side names.
 #' @param years,ages For a penalty, the years it scores, and for a quantity
 #'   by age, the ages. A prior on a parameter scores each of its values and
 #'   takes neither.
@@ -1371,11 +1433,17 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' \dontrun{
 #' parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
 #'   dplyr::mutate(estimation_type = dplyr::if_else(
-#'     label == "logit_steep", "fixed_effects", estimation_type
+#'     label == "steepness", "fixed_effects", estimation_type
 #'   ))
-#' # A normal prior on steepness, on the logit scale it is estimated on
+#' # A normal prior on steepness
 #' parameters |>
-#'   add_priors(logit_steep ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
+#'   add_priors(steepness ~ normal(mean = 0.75, sd = 0.1),
+#'     module_name = "Recruitment"
+#'   )
+#' # A normal prior on steepness on the logit scale it is estimated on
+#' parameters |>
+#'   add_priors(
+#'     logit(steepness) ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
 #'     module_name = "Recruitment"
 #'   )
 #' # A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05
@@ -1387,19 +1455,20 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
                        years = NULL, ages = NULL) {
   parameters <- add_process_columns(parameters)
-  if (length(formula) == 3 && is.call(formula[[2]])) {
-    cli::cli_abort(c(
-      "x" = "The prior is on {.code {deparse1(formula[[2]])}}.",
-      "i" = "A prior names 1 parameter, on the scale the model estimates it,
-      or 1 model quantity, such as {.code spawning_biomass}.",
-      "i" = "A prior on a function of a quantity, such as its log, is not
-      supported. Use {.code dlnorm()} on the quantity, or {.code normal()}
-      with an sd of the mean times a CV."
-    ))
-  }
-  target <- as.character(formula[[2]])
-  prior <- read_prior(formula[[3]], target, environment(formula))
+  # The target is its natural label, or its link on the scale it is
+  # estimated on, such as log(M). A growth parameter is named by the scale
+  # the model estimates it on (growth_prior_target()).
+  left <- formula_target(formula[[2]], "prior")
+  target <- left[["label"]]
   if (module_name %in% "Population" && target %in% prior_quantities) {
+    if (left[["link"]] != "identity") {
+      cli::cli_abort(c(
+        "x" = "The prior is on {.code {deparse1(formula[[2]])}}.",
+        "i" = "A prior on a function of a model quantity, such as its log, is
+        not supported. Use {.code dlnorm()} on the quantity, or
+        {.code normal()} with an sd of the mean times a CV."
+      ))
+    }
     if (!all(is.na(fleet))) {
       cli::cli_abort(c(
         "x" = "The penalty on {.val {target}} names the fleet
@@ -1408,6 +1477,7 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
         category, so it takes no {.arg fleet}."
       ))
     }
+    prior <- read_prior(formula[[3]], target, environment(formula))
     return(add_quantity_prior(parameters, target, prior, years, ages))
   }
   if (!is.null(years) || !is.null(ages)) {
@@ -1420,8 +1490,25 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
     ))
   }
   is_target <- prior_target_rows(parameters, target, module_name, fleet)
+  first_row <- dplyr::slice(parameters, which(is_target)[1])
+  transformation <- parameter_rules(first_row)[["transformation"]]
+  check_prior_link(target, left[["link"]], transformation)
+  # The prior's target_label is the target's working flat label for a prior
+  # on the working scale, such as log_M or log_q_log_sd, and its natural flat
+  # label otherwise.
+  target_labels <- c(
+    target,
+    flat_label(dplyr::mutate(
+      first_row,
+      label = working_label(first_row, transformation)
+    ))
+  )
+  if (left[["link"]] != "identity") {
+    target <- target_labels[2]
+  }
+  prior <- read_prior(formula[[3]], target, environment(formula))
   target_fleets <- unique(parameters[["fleet"]][is_target])
-  if (has_prior(parameters, target, module_name, target_fleets)) {
+  if (has_prior(parameters, target_labels, module_name, target_fleets)) {
     cli::cli_abort(c(
       "x" = "{.val {target}} already has a prior.",
       "i" = "Use 1 call per target."
@@ -1666,13 +1753,18 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
   is_prior_row <- parameters[["distribution_type"]] %in% "prior" &
     !is.na(parameters[["target_label"]])
   is_target <- in_module & flat_label(parameters) == target & !is_prior_row
+  if (!any(is_target)) {
+    check_working_target(parameters, target, in_module & !is_prior_row)
+  }
   if (module_name == "Growth") {
     # A growth process's own rows keep their flat names, such as
-    # log_growth_coefficient_log_sd (growth_process_rows()).
+    # log_growth_coefficient_sd (growth_process_rows()).
     is_target <- (is_target & !is.na(parameters[["target_label"]])) |
       growth_prior_target(parameters, target, in_module)
   }
   check_target_rows(parameters, is_target, target, module_name, fleet)
+  # The process on the target names it by its working label (add_process()).
+  process_label <- working_label(dplyr::slice(parameters, which(is_target)[1]))
   # A transition is found by its name, which add_priors() does not take.
   if (module_name == "Transition") {
     cli::cli_abort(c(
@@ -1687,11 +1779,11 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
       "x" = "{.val {target}} is derived from its process's mean and
       deviations, so it cannot take a prior.",
       "i" = "Put a prior on the process's parameters instead, e.g.,
-      {.code {target}_expected_mean ~ normal(...)}."
+      {.code {process_label}_expected_mean ~ normal(...)}."
     ))
   }
   hyperparameter_labels <- c(
-    "expected_mean", "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year",
+    "expected_mean", "sd", "rho", "rho_age", "rho_year",
     "cholesky_correlation"
   )
   if (any(parameters[["distribution_type"]][is_target] %in% "process") &&
@@ -1699,10 +1791,68 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     cli::cli_abort(c(
       "x" = "{.val {target}} has a process, so it cannot also take a prior.",
       "i" = "Put a prior on the process's parameters instead, e.g.,
-      {.code {target}_log_sd ~ normal(...)}."
+      {.code {process_label}_sd ~ normal(...)}."
     ))
   }
   is_target
+}
+
+#' Stop when a prior names its target by its working name
+#'
+#' Labels are natural, so `log_q_log_sd`, the name of the sd of a process on
+#' log_q on the scale the model estimates it, is written `log(log_q_sd)`.
+#'
+#' @param parameters The parameter tibble.
+#' @param target The name the prior gives.
+#' @param is_candidate The rows of the module and fleet that a prior can
+#'   target.
+#' @noRd
+check_working_target <- function(parameters, target, is_candidate) {
+  working_flat_label <- flat_label(dplyr::mutate(
+    parameters,
+    label = working_label(parameters)
+  ))
+  is_working <- is_candidate & working_flat_label == target
+  if (!any(is_working)) {
+    return(invisible(TRUE))
+  }
+  row <- dplyr::slice(parameters, which(is_working)[1])
+  natural_label <- flat_label(row)
+  transformation <- parameter_rules(row)[["transformation"]]
+  cli::cli_abort(c(
+    "x" = "The prior formula names {.val {target}}, the name of
+    {.val {natural_label}} on the {transformation} scale.",
+    "i" = "Write {.code {transformation}({natural_label}) ~ ...} for a prior
+    on that scale, or {.code {natural_label} ~ ...} for a prior on
+    {.val {natural_label}}."
+  ))
+}
+
+#' Stop when a prior names its target on a scale the model does not use
+#'
+#' A prior is on the natural value, `M ~ ...`, or on the scale the model
+#' estimates it, `log(M) ~ ...`.
+#'
+#' @param target The target's label.
+#' @param link The link the formula writes.
+#' @param transformation The target's transformation, from its rules.
+#' @noRd
+check_prior_link <- function(target, link, transformation) {
+  if (link %in% c("identity", transformation)) {
+    return(invisible(TRUE))
+  }
+  working_formula <- paste0(transformation, "(", target, ") ~ ...")
+  cli::cli_abort(c(
+    "x" = "The prior formula names {.val {target}} on the {link} scale.",
+    "i" = if (transformation == "identity") {
+      "{.val {target}} is estimated on the natural scale. Write
+      {.code {target} ~ ...}."
+    } else {
+      "{.val {target}} is estimated on the {transformation} scale. Write
+      {.code {target} ~ ...} for a prior on {.val {target}}, or
+      {.code {working_formula}} for a prior on that scale."
+    }
+  ))
 }
 
 #' The Growth rows a prior's target names, on the scale they are estimated on
@@ -1736,6 +1886,98 @@ growth_prior_target <- function(parameters, target, in_module) {
 
 # Helpers ----------------------------------------------------------------------
 
+# The rules of a process's own sd and rho rows (parameter_rules()), with the
+# columns described in R/forms.R. Each is 1 value for the process, and holds
+# a natural value, estimated on the log or logit scale.
+process_rules <- tibble::tribble(
+  ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+  "sd", NA, NA, FALSE, "log", 0, Inf,
+  "rho", NA, NA, FALSE, "logit", -1, 1,
+  "rho_age", NA, NA, FALSE, "logit", -1, 1,
+  "rho_year", NA, NA, FALSE, "logit", -1, 1
+)
+
+#' The label and link of the left side of a process or prior formula
+#'
+#' `q` is the label q, and `log(q)` is q on the log scale. An old label, such
+#' as `log_q`, stops, so its value is never read on the natural scale.
+#'
+#' @param left The left side of the formula.
+#' @param formula_type "process" or "prior", for the message.
+#' @return A list with the `label` and its `link`: "identity", "log" or
+#'   "logit".
+#' @noRd
+formula_target <- function(left, formula_type) {
+  is_link <- is.call(left) && length(left) == 2 && is.name(left[[2]]) &&
+    deparse1(left[[1]]) %in% c("log", "logit")
+  if (!is.name(left) && !is_link) {
+    cli::cli_abort(c(
+      "x" = "The left side of the {formula_type} formula is
+      {.code {deparse1(left)}}.",
+      "i" = "Write a label, such as {.code steepness}, or its log or logit,
+      such as {.code log(q)}."
+    ))
+  }
+  target <- if (is_link) {
+    list(label = as.character(left[[2]]), link = deparse1(left[[1]]))
+  } else {
+    list(label = as.character(left), link = "identity")
+  }
+  renamed <- renamed_labels[
+    renamed_labels[["old_label"]] == target[["label"]],
+  ]
+  if (nrow(renamed) > 0) {
+    new_label <- renamed[["label"]]
+    # The old label's prefix is the scale it is estimated on, such as logit
+    # for logit_steep.
+    link <- sub("_.*", "", renamed[["old_label"]])
+    cli::cli_abort(c(
+      "x" = "The {formula_type} formula names {.val {target[['label']]}}.",
+      "i" = "{.val {target[['label']]}} is now written
+      {.code {link}({new_label})}.",
+      "i" = if (formula_type == "prior") {
+        "For a prior on {.val {new_label}} itself, write
+        {.code {new_label} ~ ...}."
+      }
+    ))
+  }
+  target
+}
+
+#' Stop when a process names its target on another scale than the model
+#'
+#' A process runs on the scale the model estimates its target on, so the
+#' formula writes that link: `log(q) ~ ...` for q, which is estimated on the
+#' log scale, and `inflection_point ~ ...` for a label that is not
+#' transformed.
+#'
+#' @param target The target's label.
+#' @param link The link the formula writes.
+#' @param transformation The target's transformation, from its rules.
+#' @noRd
+check_process_link <- function(target, link, transformation) {
+  if (link == transformation) {
+    return(invisible(TRUE))
+  }
+  right_formula <- if (transformation == "identity") {
+    target
+  } else {
+    paste0(transformation, "(", target, ")")
+  }
+  scale <- if (transformation == "identity") {
+    "natural"
+  } else {
+    transformation
+  }
+  cli::cli_abort(c(
+    "x" = "The process formula names {.val {target}} on the
+    {if (link == 'identity') 'natural' else link} scale.",
+    "i" = "{.val {target}} is estimated on the {scale} scale, and its process
+    runs on that scale.",
+    "i" = "Write {.code {right_formula} ~ ...}."
+  ))
+}
+
 #' Is a value 1 finite number?
 #' @noRd
 is_single_number <- function(value) {
@@ -1768,7 +2010,7 @@ parse_process_formula <- function(formula) {
   if (length(formula) != 3) {
     cli::cli_abort(c(
       "x" = "The formula has no target on the left.",
-      "i" = "Write it as {.code log_q ~ cut(year, c(-Inf, 10, Inf))}."
+      "i" = "Write it as {.code log(q) ~ cut(year, c(-Inf, 10, Inf))}."
     ))
   }
   right_terms <- split_plus(formula[[3]])
@@ -1804,7 +2046,7 @@ parse_process_formula <- function(formula) {
     cli::cli_abort(c(
       "x" = "The formula has 0 and no random term.",
       "i" = "0 leaves out the mean of a process, such as
-      {.code log_q ~ 0 + ar1(1 | year)}."
+      {.code log(q) ~ 0 + ar1(1 | year)}."
     ))
   }
   fixed <- if (length(fixed) == 0) 1 else fixed[[1]]
@@ -2056,11 +2298,11 @@ check_target_rows <- function(parameters, is_target, target, module_name,
                               fleet) {
   if (!any(is_target)) {
     where <- if (is.na(fleet)) module_name else c(module_name, fleet)
-    # log_q, log_M and log_init_naa are parameters of their own module types,
-    # not of the fleet or the population.
+    # q, M and init_naa are parameters of their own module types, not of the
+    # fleet or the population.
     own_module <- c(
-      log_q = "Catchability", log_M = "NaturalMortality",
-      log_init_naa = "InitialNumbers"
+      q = "Catchability", M = "NaturalMortality",
+      init_naa = "InitialNumbers"
     )[target]
     if (module_name %in% c("Fleet", "Population") && !is.na(own_module)) {
       cli::cli_abort(c(
@@ -2119,7 +2361,7 @@ check_new_target <- function(rows, target) {
 #'
 #' The Recruitment rows are left out, because the recruitment deviations of
 #' Equilibrium initial numbers start before the first model year. The other
-#' rows by year, such as log_Fmort, cover the model years.
+#' rows by year, such as Fmort, cover the model years.
 #' @noRd
 all_years <- function(parameters) {
   timing <- stats::na.omit(parameters[["timing"]][
@@ -2130,8 +2372,8 @@ all_years <- function(parameters) {
 
 #' Every age in the tibble
 #'
-#' Rows by age, such as log_init_naa of Free initial numbers, cover the
-#' model's ages. With Equilibrium initial numbers and the default log_M, no
+#' Rows by age, such as init_naa of Free initial numbers, cover the
+#' model's ages. With Equilibrium initial numbers and the default M, no
 #' row may have an age, and this returns none.
 #' @noRd
 all_ages <- function(parameters) {

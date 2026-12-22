@@ -9,22 +9,21 @@
 
 # ricker_recruitment ----
 ## Setup ----
-# Ricker steepness runs from 0.2 to steep_max, 5 here, on a logit scale.
-logit_steepness <- function(steepness) FIMS:::logit(0.2, 5, steepness)
+# No setup required.
 
 ## IO correctness ----
 test_that("`ricker_recruitment()` works with correct inputs", {
   #' @description Test that `ricker_recruitment()` returns R0 at unfished spawning biomass, R0 times phi0.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      1000 * 0.3, 0.3, log(1000), logit_steepness(0.75), 5
+      1000 * 0.3, 0.3, 1000, 0.75, 5
     ),
     expected = 1000
   )
   #' @description Test that `ricker_recruitment()` returns steepness times R0 at 20% of unfished spawning biomass.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      0.2 * 1000 * 0.3, 0.3, log(1000), logit_steepness(0.75), 5
+      0.2 * 1000 * 0.3, 0.3, 1000, 0.75, 5
     ),
     expected = 0.75 * 1000
   )
@@ -34,7 +33,7 @@ test_that("`ricker_recruitment()` works with correct inputs", {
   #' @description Test that `ricker_recruitment()` returns 1000 * 0.3 * 3.75^0.875 for a spawning biomass of 30, R0 of 1000, steepness of 0.75 and phi0 of 0.1.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      30, 0.1, log(1000), logit_steepness(0.75), 5
+      30, 0.1, 1000, 0.75, 5
     ),
     expected = 1000 * 0.3 * 3.75^0.875
   )
@@ -46,7 +45,7 @@ test_that("`ricker_recruitment()` works with correct inputs", {
   #' @description Test that `ricker_recruitment()` equals the alpha S exp(-beta S) form of WHAM over a range of spawning biomass.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      spawning_biomass, 0.4, log(500), logit_steepness(0.6), 5
+      spawning_biomass, 0.4, 500, 0.6, 5
     ),
     expected = alpha * spawning_biomass * exp(-beta * spawning_biomass)
   )
@@ -54,12 +53,12 @@ test_that("`ricker_recruitment()` works with correct inputs", {
 
 ## Edge handling ----
 test_that("`ricker_recruitment()` returns correct outputs for edge cases", {
-  # Steepness 0.2 is the lower bound (logit_steep of -Inf). There 5 h is 1 and
-  # the curve is the replacement line R = S / phi0, as for Beverton-Holt.
+  # Steepness 0.2 is the lower bound (logit_steepness of -Inf). There 5 h is 1
+  # and the curve is the replacement line R = S / phi0, as for Beverton-Holt.
   #' @description Test that `ricker_recruitment()` returns S / phi0 = 40 / 0.2 = 200 at steepness 0.2, for any R0.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      40, 0.2, c(log(1000), log(1e6)), logit_steepness(0.2), 5
+      40, 0.2, c(1000, 1e6), 0.2, 5
     ),
     expected = c(40 / 0.2, 40 / 0.2)
   )
@@ -68,22 +67,23 @@ test_that("`ricker_recruitment()` returns correct outputs for edge cases", {
   #' @description Test that `ricker_recruitment()` returns 1.5 times R0 at 20% of unfished spawning biomass for a steepness of 1.5.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      0.2 * 1000 * 0.3, 0.3, log(1000), logit_steepness(1.5), 5
+      0.2 * 1000 * 0.3, 0.3, 1000, 1.5, 5
     ),
     expected = 1.5 * 1000
   )
   # The curve peaks at S = 1 / beta and falls at higher spawning biomass.
   peak <- 0.3 * 1000 / (1.25 * log(5 * 0.9))
   recruitment <- FIMS:::ricker_recruitment(
-    peak * c(0.9, 1, 1.1), 0.3, log(1000), logit_steepness(0.9), 5
+    peak * c(0.9, 1, 1.1), 0.3, 1000, 0.9, 5
   )
   #' @description Test that `ricker_recruitment()` is highest at the peak spawning biomass, 1 / beta.
   expect_equal(object = which.max(recruitment), expected = 2)
-  # At the upper bound (logit_steep of Inf), steepness is steep_max.
-  #' @description Test that `ricker_recruitment()` returns steep_max times R0 at 20% of unfished spawning biomass when logit_steep is Inf, for a steep_max of 3.
+  # At the upper bound (logit_steepness of Inf), steepness is steep_max. The
+  # model turns logit_steepness into steepness with steep_max as the bound.
+  #' @description Test that `ricker_recruitment()` returns steep_max times R0 at 20% of unfished spawning biomass when logit_steepness is Inf, for a steep_max of 3.
   expect_equal(
     object = FIMS:::ricker_recruitment(
-      0.2 * 1000 * 0.3, 0.3, log(1000), Inf, 3
+      0.2 * 1000 * 0.3, 0.3, 1000, FIMS:::inv_logit(0.2, 3, Inf), 3
     ),
     expected = 3 * 1000
   )

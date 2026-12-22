@@ -32,12 +32,12 @@ data_with_axis <- function(axis = "sex",
 #' Rows of a population parameter by category, from its rows with no axes
 #'
 #' @param parameters The parameter tibble, with a partition.
-#' @param label The label, such as "log_init_naa".
+#' @param label The label, such as "init_naa".
 #' @param axis The axis.
 #' @param change A function of the rows' values and a level that gives the
 #'   level's values.
 #' @param module_name The module of the label, such as "NaturalMortality" for
-#'   "log_M".
+#'   "M".
 split_population_rows <- function(parameters, label, axis, change,
                                   module_name = "Population") {
   rows <- dplyr::filter(
@@ -74,11 +74,11 @@ uniform_partition <- function(parameters, axis = "sex",
     FIMS:::add_process_columns() |>
     add_partition(!!axis := levels) |>
     add_recruitment_split(!!axis := shares) |>
-    split_population_rows("log_init_naa", axis, \(value, level) {
-      value + log(0.5)
+    split_population_rows("init_naa", axis, \(value, level) {
+      value * 0.5
     }, module_name = "InitialNumbers") |>
     dplyr::mutate(map_group = dplyr::if_else(
-      label %in% "log_init_naa", as.integer(age), map_group
+      label %in% "init_naa", as.integer(age), map_group
     )) |>
     split_population_rows("proportion_female", axis, \(value, level) value)
 }

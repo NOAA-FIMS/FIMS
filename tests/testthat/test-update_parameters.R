@@ -59,16 +59,17 @@ test_that("update_parameters() matches rows by their axis levels", {
   two_sex <- setup_default_parameters(data_two_sex, initial_numbers = "Free") |>
     uniform_partition() |>
     dplyr::mutate(map_group = dplyr::if_else(
-      label %in% "log_init_naa", NA_integer_, map_group
+      label %in% "init_naa", NA_integer_, map_group
     ))
-  is_male <- two_sex[["label"]] %in% "log_init_naa" &
+  is_male <- two_sex[["label"]] %in% "init_naa" &
     two_sex[["sex"]] %in% "male"
-  is_female <- two_sex[["label"]] %in% "log_init_naa" &
+  is_female <- two_sex[["label"]] %in% "init_naa" &
     two_sex[["sex"]] %in% "female"
-  # A fit at its start values, whose estimates are those start values.
+  # A fit at its start values, whose estimates are those start values. The
+  # log of each sex's numbers moves by a different amount.
   moved <- two_sex
-  moved[["value"]][is_male] <- moved[["value"]][is_male] + 0.1
-  moved[["value"]][is_female] <- moved[["value"]][is_female] - 0.2
+  moved[["value"]][is_male] <- moved[["value"]][is_male] * exp(0.1)
+  moved[["value"]][is_female] <- moved[["value"]][is_female] * exp(-0.2)
   fit <- moved |>
     initialize_fims(data_two_sex) |>
     fit_fims(optimize = FALSE)
@@ -118,7 +119,7 @@ test_that("update_parameters() matches rows by their axis levels", {
     )
   })
   from_two_sex <- suppressMessages(update_parameters(one_sex, fit))
-  is_init <- one_sex[["label"]] %in% "log_init_naa"
+  is_init <- one_sex[["label"]] %in% "init_naa"
   #' @description Test that update_parameters() leaves the rows of a 1-sex tibble that a 2-sex fit has only by sex.
   expect_identical(
     object = from_two_sex[is_init, ],
@@ -166,8 +167,8 @@ test_that("update_parameters() matches rows of a model with movement added", {
 })
 
 test_that("update_parameters() matches rows by form", {
-  # BevertonHolt and Ricker both have logit_steep, but on different ranges of
-  # steepness: 0.2 to 1, and 0.2 to steep_max.
+  # BevertonHolt and Ricker both have steepness, but on different ranges: 0.2
+  # to 1, and 0.2 to steep_max.
   fit <- parameters |>
     initialize_fims(data_10_years) |>
     fit_fims(optimize = FALSE)
@@ -176,12 +177,12 @@ test_that("update_parameters() matches rows by form", {
     dplyr::bind_rows(setup_default_Recruitment(data_10_years, "Ricker")) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "logit_steep", "fixed_effects", estimation_type
+        label == "steepness", "fixed_effects", estimation_type
       )
     )
   updated <- suppressMessages(update_parameters(ricker, fit))
-  is_steep <- ricker[["label"]] %in% "logit_steep"
-  #' @description Test that update_parameters() leaves the logit_steep of a Ricker tibble at its default when started from a BevertonHolt fit.
+  is_steep <- ricker[["label"]] %in% "steepness"
+  #' @description Test that update_parameters() leaves the steepness of a Ricker tibble at its default when started from a BevertonHolt fit.
   expect_identical(
     object = updated[is_steep, ],
     expected = ricker[is_steep, ]
@@ -194,17 +195,18 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   # as in a fit without process error that starts a fit with it. It is a fit
   # at its start values, whose estimates are those start values.
   is_log_devs <- parameters[["label"]] %in% "log_devs"
-  is_log_sd <- parameters[["module_name"]] %in% "Recruitment" &
-    parameters[["label"]] %in% "log_sd"
-  is_rzero <- parameters[["label"]] %in% "log_rzero"
+  is_sd <- parameters[["module_name"]] %in% "Recruitment" &
+    parameters[["label"]] %in% "sd"
+  is_rzero <- parameters[["label"]] %in% "R0"
   constant_devs <- parameters
   constant_devs[["estimation_type"]][is_log_devs] <- "constant"
   constant_devs[["distribution_type"]][is_log_devs] <- NA_character_
   constant_devs[["distribution"]][is_log_devs] <- NA_character_
   constant_devs[["value"]][is_log_devs] <- 0.1
-  constant_devs[["value"]][is_rzero] <- constant_devs[["value"]][is_rzero] +
-    0.5
-  constant_devs <- constant_devs[!is_log_sd, ]
+  # log(R0) 0.5 above its default.
+  constant_devs[["value"]][is_rzero] <- constant_devs[["value"]][is_rzero] *
+    exp(0.5)
+  constant_devs <- constant_devs[!is_sd, ]
   fit <- constant_devs |>
     initialize_fims(data_10_years) |>
     fit_fims(optimize = FALSE)
@@ -214,10 +216,10 @@ test_that("update_parameters() returns correct outputs for edge cases", {
     object = updated[["value"]][is_log_devs],
     expected = rep(0.1, sum(is_log_devs))
   )
-  #' @description Test that update_parameters() leaves a row the fit does not have, the log_sd of the recruitment process.
+  #' @description Test that update_parameters() leaves a row the fit does not have, the sd of the recruitment process.
   expect_identical(
-    object = updated[is_log_sd, ],
-    expected = parameters[is_log_sd, ]
+    object = updated[is_sd, ],
+    expected = parameters[is_sd, ]
   )
 
   # A tibble with log recruitment as random effects, which the fit does not
@@ -236,9 +238,9 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   )
   #' @description Test that update_parameters() writes the fit's estimate into a row the fit has.
   expect_equal(
-    object = updated[["value"]][log_r[["label"]] %in% "log_rzero"],
+    object = updated[["value"]][log_r[["label"]] %in% "R0"],
     expected = constant_devs[["value"]][
-      constant_devs[["label"]] %in% "log_rzero"
+      constant_devs[["label"]] %in% "R0"
     ]
   )
 })

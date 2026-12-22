@@ -52,6 +52,9 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  # An old label holds a value on the working scale, so it stops before any
+  # value is read.
+  check_renamed_labels(parameters)
   # Before the build, whose F checks read the estimation types.
   check_estimation_types(parameters)
   check_prior_rows(parameters)
@@ -116,13 +119,21 @@ initialize_fims <- function(parameters, data) {
     check_index_catchability_components(model_data)
   }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
+  # The forms read natural values (natural_parameters()).
+  model_data[["natural_parameters"]] <- natural_parameter_specs(
+    parameter_table
+  )
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
   derived_parameters <- derived_parameter_specs(parameter_table, axes)
   if (length(derived_parameters) > 0) {
     model_data[["derived_parameters"]] <- derived_parameters
   }
-  parameter_names <- unique(parameter_table[["name"]])
+  # A density reads a parameter by its name, or by its natural name, such as
+  # a prior on M.
+  parameter_names <- unique(c(
+    parameter_table[["name"]], names(model_data[["natural_parameters"]])
+  ))
   density_specs <- c(
     initialize_densities(parameter_table, axes, model_data),
     data_density_specs(
@@ -142,21 +153,31 @@ initialize_fims <- function(parameters, data) {
     parameter_names
   ))
   check_density_parameters(density_specs, parameter_table)
-  # A parameter is used if a density reads it, if a prior scores it, or if it
-  # is the mean of derived values.
+  # A parameter is used if a density reads it, if a prior scores it or its
+  # natural value, or if it is the mean of derived values.
+  prior_targets <- unlist(lapply(density_specs, function(spec) {
+    if (spec[["distribution_type"]] == "prior") spec[["target"]]
+  }))
   model_data[["used_parameter_names"]] <- as.character(unique(c(
     model_data[["density_parameter_names"]],
-    unlist(lapply(density_specs, function(spec) {
-      if (spec[["distribution_type"]] == "prior") spec[["target"]]
-    })),
+    prior_targets,
+    parameter_table[["name"]][
+      parameter_table[["natural_name"]] %in% prior_targets
+    ],
     unlist(lapply(derived_parameters, `[[`, "mean"))
   )))
   # Rows with a target_label belong to a prior or process, not a module. This
   # includes a process removed from its target, whose rows
-  # hold_unused_process_parameters() holds constant.
+  # hold_unused_process_parameters() holds constant. The forms read the
+  # natural values of transformed parameters, not their working values.
+  is_own_row <- !is.na(parameter_table[["target_label"]])
   not_module_parameter_names <- unique(c(
     model_data[["density_parameter_names"]],
-    parameter_table[["name"]][!is.na(parameter_table[["target_label"]])]
+    parameter_table[["name"]][is_own_row],
+    parameter_table[["natural_name"]][is_own_row],
+    vapply(
+      model_data[["natural_parameters"]], `[[`, character(1), "working_name"
+    )
   ))
   # Set here, once, so the objective groups the parameters by these paths
   # and never splits a name.
@@ -300,11 +321,11 @@ check_catch_at_age_inputs <- function(parameters, data) {
     parameters[["value"]] %in% 1 &
     parameters[["estimation_type"]] %in% "constant" &
     is.na(parameters[["timing"]])
-  # setup_default_parameters() writes log_Fmort rows with the levels of each
-  # data column FIMS does not read itself, and a process or prior on log_Fmort
+  # setup_default_parameters() writes Fmort rows with the levels of each
+  # data column FIMS does not read itself, and a process or prior on Fmort
   # copies them. With 1 catch row per fleet and year, the catch-at-age model
   # reads these rows as they are. check_fleet_parameter_sizes() stops when a
-  # column gives a year more than 1 log_Fmort row, and
+  # column gives a year more than 1 Fmort row, and
   # check_catch_and_index_rows_by_year() stops when a year has more than 1
   # catch row, such as a total and 1 row by the column.
   has_partition <- any(parameters[["module_name"]] %in% "Partition")
@@ -349,7 +370,7 @@ check_catch_at_age_inputs <- function(parameters, data) {
 check_missing_catch <- function(parameters, data) {
   estimated_fleets <- parameters |>
     dplyr::filter(
-      .data[["label"]] %in% "log_Fmort",
+      .data[["label"]] %in% "Fmort",
       !.data[["estimation_type"]] %in% c("constant", NA)
     ) |>
     dplyr::pull("fleet")
@@ -369,7 +390,7 @@ check_missing_catch <- function(parameters, data) {
   # The hints are those of the schedule core (check_fishing_rows()).
   cli::cli_abort(c(
     "x" = "Every catch value of {cli::qty(length(missing_catch))}fleet{?s}
-    {.val {missing_catch}} is -999, and {?its/their} {.val log_Fmort} is
+    {.val {missing_catch}} is -999, and {?its/their} {.val Fmort} is
     estimated with no catch data to inform it.",
     "i" = "For a fishery, give known catch, or 0, in at least 1 year. If the
     fleet does not fish, such as a survey, remove its catch rows and rerun
@@ -382,8 +403,8 @@ check_missing_catch <- function(parameters, data) {
 
 #' Hold a process's own parameters constant when no process uses them
 #'
-#' A process mean, log_sd or logit_rho row whose target has no process, such
-#' as the recruitment log_sd in a model without a recruitment process, does
+#' A process mean, sd or rho row whose target has no process, such as the
+#' recruitment sd in a model without a recruitment process, does
 #' not affect the model. Estimating it would leave a gradient of 0 and a
 #' singular Hessian, so it is held at its starting value, with a message,
 #' and is not listed in get_estimates().
@@ -394,7 +415,8 @@ check_missing_catch <- function(parameters, data) {
 #' @return A list with the updated `map` and `parameter_table`.
 #' @noRd
 hold_unused_process_parameters <- function(map, parameter_table, used_names) {
-  is_unused <- parameter_table[["original_label"]] %in%
+  # The table's labels are on the working scale, such as log_sd for sd.
+  is_unused <- parameter_table[["label"]] %in%
     c(
       "expected_mean", "log_sd", "logit_rho", "logit_rho_age",
       "logit_rho_year"
@@ -405,7 +427,7 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   if (!any(is_unused)) {
     return(list(map = map, parameter_table = parameter_table))
   }
-  unused_names <- unique(parameter_table[["name"]][is_unused])
+  unused_names <- unique(parameter_table[["natural_name"]][is_unused])
   cli::cli_inform(c(
     "i" = "{.val {unused_names}} {?is/are} not used by any process, so
     {?it is/they are} held at {?its/their} starting value{?s}.",
@@ -420,11 +442,11 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
   list(map = map, parameter_table = parameter_table)
 }
 
-#' Check the number of Catchability, logit_asymptote and log_Fmort values of
+#' Check the number of Catchability, asymptote and Fmort values of
 #' each fleet
 #'
-#' Each Catchability parameter, such as log_q, and the Retention
-#' logit_asymptote have 1 value or 1 per year. log_Fmort has 1 per year.
+#' Each Catchability parameter, such as q, and the Retention
+#' asymptote have 1 value or 1 per year. Fmort has 1 per year.
 #'
 #' @inheritParams initialize_fims
 #' @param n_years Number of model years.
@@ -465,44 +487,44 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         ))
       }
     }
-    # logit_asymptote scales every age of its year (fleet_retention()), so it
+    # asymptote scales every age of its year (fleet_retention()), so it
     # has 1 value or 1 per year. check_values_not_by_age() has already
     # stopped rows with an age.
-    n_asymptote <- count("logit_asymptote", "Retention")
+    n_asymptote <- count("asymptote", "Retention")
     if (!all(n_asymptote %in% c(0, 1, n_years))) {
       cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has a logit_asymptote size mismatch:
-        {.val {n_asymptote}} Retention logit_asymptote value{?s}.",
-        "i" = "logit_asymptote scales every age of its year, so it needs 1
+        "x" = "Fleet {.val {fleet}} has an asymptote size mismatch:
+        {.val {n_asymptote}} Retention asymptote value{?s}.",
+        "i" = "asymptote scales every age of its year, so it needs 1
         value, or 1 value per year ({.val {n_years}}), with no age.",
         "i" = "Count the rows with {.code dplyr::count(parameters,
         module_name, fleet, label, age)}."
       ))
     }
-    n_log_fmort <- count("log_Fmort")
-    # Every fleet reads its log_Fmort rows, in both cores. With axes,
+    n_fmort <- count("Fmort")
+    # Every fleet reads its Fmort rows, in both cores. With axes,
     # check_fishing_rows() checks the rows of the fleets with catch only.
-    if (sum(n_log_fmort) == 0) {
+    if (sum(n_fmort) == 0) {
       cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has no log_Fmort rows.",
-        "i" = "Every fleet needs log_Fmort rows. A fleet without catch, such
-        as a survey, keeps the constant log_Fmort rows that
+        "x" = "Fleet {.val {fleet}} has no Fmort rows.",
+        "i" = "Every fleet needs Fmort rows. A fleet without catch, such
+        as a survey, keeps the constant Fmort rows that
         {.fn setup_default_parameters} writes, 1 per year.",
         "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
         fleet, label)}."
       ))
     }
-    # With axes, log_Fmort follows the catch rows, which can differ by year,
+    # With axes, Fmort follows the catch rows, which can differ by year,
     # and check_fishing_rows() checks that each category the fleet fishes
     # has 1 value per year.
-    if (length(axes) == 0 && any(n_log_fmort != n_years)) {
-      is_log_fmort <- parameters[["fleet"]] %in% fleet &
-        parameters[["label"]] == "log_Fmort" &
+    if (length(axes) == 0 && any(n_fmort != n_years)) {
+      is_fmort <- parameters[["fleet"]] %in% fleet &
+        parameters[["label"]] == "Fmort" &
         parameters[["module_name"]] == "Fleet"
       # A data column gives a year more than 1 row through
       # setup_default_parameters(), as in tied_fishing_rows(). A column only
       # in the parameters did not come from the data.
-      fmort_rows <- parameters[is_log_fmort, ]
+      fmort_rows <- parameters[is_fmort, ]
       level_columns <- if (anyDuplicated(fmort_rows[["timing"]]) > 0) {
         Filter(function(column) {
           any(!is.na(fmort_rows[[column]]))
@@ -511,12 +533,12 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         ))
       }
       cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has a log_Fmort size mismatch:
-        {.val {n_log_fmort}} log_Fmort value{?s}.",
-        "i" = "log_Fmort needs 1 value per year ({.val {n_years}}).",
+        "x" = "Fleet {.val {fleet}} has a Fmort size mismatch:
+        {.val {n_fmort}} Fmort value{?s}.",
+        "i" = "Fmort needs 1 value per year ({.val {n_years}}).",
         "i" = if (length(level_columns) > 0) {
           "For each fleet and year, {.fn setup_default_parameters} writes 1
-          log_Fmort row per set of axis levels in that year's catch rows. In
+          Fmort row per set of axis levels in that year's catch rows. In
           a year with a total and rows by level, it writes the rows by level
           only. It treats every data column FIMS does not use, such as
           {.val {level_columns}}, as an axis. Remove the column from the data
@@ -538,7 +560,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
 #' does not read, would give the data more observations than expected values.
 #' FIMSFrame() lets such rows through, since with a partition they can be rows
 #' by level. A size check can miss them. In a year with a total and 1 catch
-#' row by a column, setup_default_parameters() writes only the log_Fmort row
+#' row by a column, setup_default_parameters() writes only the Fmort row
 #' by the column. With axes, a year can have a total and rows by level. Every
 #' other data type with 1 value per year (`layout` "year" in its entry) is
 #' checked the same way.
@@ -586,7 +608,7 @@ check_catch_and_index_rows_by_year <- function(data) {
 #'
 #' @param rows Parameter rows.
 #' @return The module, the fleet if the row has one, and the label, such as
-#'   "NaturalMortality.log_M" or "Selectivity.fleet1.logit_sel_at_age".
+#'   "NaturalMortality.M" or "Selectivity.fleet1.sel_at_age".
 #' @noRd
 parameter_row_names <- function(rows) {
   dplyr::if_else(
@@ -605,7 +627,7 @@ parameter_row_names <- function(rows) {
 #' such as log_survival_devs, needs a row for each age above the youngest
 #' instead. A row with no age gives 1 value for every age,
 #' which only labels with the by_age rule "each_or_all" can have, such as
-#' log_M and proportion_female. A label with no by_age rule is not read by
+#' M and proportion_female. A label with no by_age rule is not read by
 #' age, and check_values_not_by_age() has already stopped its rows with an
 #' age. The model reads all of 1 category's values with no age or all by age,
 #' and all with no year or all by year. 2 rows at the same age and year are
@@ -774,7 +796,7 @@ check_parameter_ages <- function(parameters, ages) {
 
 #' Stop when a value the model does not read by age has rows with an age
 #'
-#' Only labels with a by_age rule, such as log_M and logit_sel_at_age, are
+#' Only labels with a by_age rule, such as M and sel_at_age, are
 #' read by age. Any other value, such as a selectivity inflection point, a
 #' transition parameter or a growth value, is 1 value for every age. Its rows
 #' by age would be read as several values of 1 parameter, or only the first
@@ -935,11 +957,11 @@ check_parameter_years <- function(parameters, years, ages,
     # The deviations and the rows of their process or prior, such as a
     # process mean by year. The recruitment process rows from
     # setup_default_parameters() have no target_label, so their own label,
-    # such as log_sd, is the target here. They belong to log_devs
+    # such as sd, is the target here. They belong to log_devs
     # (process_densities()).
     target <- dplyr::coalesce(rows[["target_label"]][1], rows[["label"]][1])
     is_deviation <- rows[["module_name"]][1] == "Recruitment" &&
-      target %in% c("log_devs", "expected_mean", "log_sd", "logit_rho")
+      target %in% c("log_devs", "expected_mean", "sd", "rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
       target == "log_devs"
     # Labels with the by_year rule "after_first" have rows from the 2nd model
@@ -949,11 +971,12 @@ check_parameter_years <- function(parameters, years, ages,
       "after_first"
     is_after_first_value <- is_after_first && is.na(rows[["target_label"]][1])
     # 1 value with a timing of NA is the same in every year. With axes,
-    # log_Fmort rows of 1 set of levels cover only the years with catch by
+    # Fmort rows of 1 set of levels cover only the years with catch by
     # those levels (check_fishing_rows()). So do the rows of a process on
-    # them, which are matched to the log_Fmort rows when the process is read
+    # them, which are matched to the Fmort rows when the process is read
     # (check_density_parameter_rows(), derived_parameter_specs()).
-    is_fmort_by_level <- length(axes) > 0 && target == "log_Fmort"
+    is_fmort_by_level <- length(axes) > 0 &&
+      target %in% c("Fmort", "log_Fmort")
     # Module parameters need a timing of NA or 1 row per year. 1 row of a
     # density's own parameter (a data sd, or a process or prior row) is 1
     # value whatever its timing (check_density_parameter_rows(),
@@ -1122,7 +1145,7 @@ check_estimation_types <- function(parameters) {
 #' A prior's mean and sd are fixed numbers that score its target
 #' (prior_densities()). Estimated with the target, the sd would shrink
 #' toward 0 and the objective would have no minimum. A process's own
-#' parameters (expected_mean, log_sd, logit_rho) can be estimated.
+#' parameters (expected_mean, sd, rho) can be estimated.
 #'
 #' @inheritParams initialize_fims
 #' @noRd
@@ -1170,7 +1193,7 @@ check_initialize_inputs <- function(parameters, data) {
   )
   estimated_zero_catch_fmort <- parameters |>
     dplyr::filter(
-      .data[["label"]] == "log_Fmort",
+      .data[["label"]] == "Fmort",
       .data[["estimation_type"]] != "constant"
     ) |>
     dplyr::semi_join(
@@ -1183,12 +1206,12 @@ check_initialize_inputs <- function(parameters, data) {
       estimated_zero_catch_fmort[["timing"]]
     )
     cli::cli_warn(c(
-      "!" = "{.var log_Fmort} is estimated for the following {.var fleet} and
+      "!" = "{.var Fmort} is estimated for the following {.var fleet} and
       {.var timing} combinations with a catch of 0: {.val {zero_catch_labels}}.",
       "i" = "A catch of 0 is left out of the likelihood, so nothing in the
       data informs fishing mortality in those years.
-      {.fn setup_default_parameters} fixes {.var log_Fmort} at -200 for them.",
-      "i" = "Use {.code dplyr::filter(parameters, label == 'log_Fmort',
+      {.fn setup_default_parameters} fixes {.var Fmort} at exp(-200) for them.",
+      "i" = "Use {.code dplyr::filter(parameters, label == 'Fmort',
       estimation_type != 'constant')} to find the rows."
     ))
   }
@@ -1444,7 +1467,7 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
 #' Check the upper bound of Ricker steepness
 #'
 #' steep_max is a bound the user sets, so it is constant. Estimated with
-#' logit_steep, 2 parameters would give 1 steepness. It must be above 0.2,
+#' steepness, 2 parameters would give 1 steepness. It must be above 0.2,
 #' the lower bound, or steepness is 0.2 or less and the curve lies on or
 #' below the replacement line. A missing value is left to the check of
 #' finite values, which names the row.
@@ -1465,7 +1488,7 @@ check_steep_max <- function(parameters) {
       {.val {rows[['estimation_type']]}}.",
       "i" = "steep_max is the upper bound of Ricker steepness, so it cannot be
       estimated. Set its {.var estimation_type} to {.val constant}, and
-      estimate steepness with {.val logit_steep}.",
+      estimate {.val steepness}.",
       "i" = find_rows
     ))
   }
@@ -1507,7 +1530,7 @@ check_recruitment_process <- function(parameters) {
         "i" = "An estimated {.val {process_parameter_name}} needs a process.
         Set {.var distribution_type} to {.val process} and
         {.var distribution} to {.val Dnorm} on its rows and on the
-        Recruitment {.val log_sd} row of the parameter tibble, or add a
+        Recruitment {.val sd} row of the parameter tibble, or add a
         process with {.fn add_process}. Otherwise set its
         {.var estimation_type} to {.val constant}.",
         "i" = check_recruitment_rows
@@ -1515,7 +1538,7 @@ check_recruitment_process <- function(parameters) {
     }
     return(invisible(TRUE))
   }
-  process_label <- unique(setdiff(process_rows[["label"]], "log_sd"))
+  process_label <- unique(setdiff(process_rows[["label"]], "sd"))
   if (length(process_label) == 0) {
     cli::cli_abort(c(
       "x" = "Missing required inputs for recruitment process random or
@@ -1529,7 +1552,7 @@ check_recruitment_process <- function(parameters) {
       "i" = check_recruitment_rows
     ))
   }
-  if (all(process_rows[["estimation_type"]][process_rows[["label"]] != "log_sd"] %in% "constant")) {
+  if (all(process_rows[["estimation_type"]][process_rows[["label"]] != "sd"] %in% "constant")) {
     cli::cli_abort(c(
       "x" = "Missing required inputs for recruitment process random or
       fixed effects. {.val {process_label}} has a process, but its

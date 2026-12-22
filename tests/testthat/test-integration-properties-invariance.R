@@ -69,8 +69,8 @@ test_that("the order of the categories does not change the model when their biol
   # results when the categories are alike, but not here.
   uneven <- function(levels) {
     uniform_partition(default_parameters, levels = levels) |>
-      split_population_rows("log_M", "sex", \(value, level) {
-        if (level == "male") value + log(1.2) else value
+      split_population_rows("M", "sex", \(value, level) {
+        if (level == "male") value * 1.2 else value
       }, module_name = "NaturalMortality") |>
       split_population_rows("inflection_point", "sex", \(value, level) {
         if (level == "male") value * 1.5 else value
@@ -112,7 +112,7 @@ test_that("the order of the categories does not change the model when their biol
 test_that("inputs repeated in every year match the inputs given once", {
   # 1 row per year, with the year in timing, makes an input time-varying. All
   # 5 inputs are repeated in 1 run to keep the file fast. The -recruitment and
-  # -observations files check the maturity inflection point and survey1 log_q
+  # -observations files check the maturity inflection point and survey1 q
   # by year, and the end of this test checks the fleet1 selectivity inflection
   # point.
   repeated_inputs <- tibble::tribble(
@@ -121,7 +121,7 @@ test_that("inputs repeated in every year match the inputs given once", {
     "Maturity", "slope", NA,
     "Selectivity", "inflection_point", "fleet1",
     "Selectivity", "slope", "fleet1",
-    "Catchability", "log_q", "survey1"
+    "Catchability", "q", "survey1"
   )
   # The dplyr joins match a missing fleet to a missing fleet, as %in% does
   # below.
@@ -147,7 +147,7 @@ test_that("inputs repeated in every year match the inputs given once", {
       dplyr::pull(n),
     expected = rep(n_years, nrow(repeated_inputs))
   )
-  #' @description Test that maturity, fleet1 selectivity, and survey1 log_q repeated in every year give the same joint negative log-likelihood and outputs as the inputs given once.
+  #' @description Test that maturity, fleet1 selectivity, and survey1 q repeated in every year give the same joint negative log-likelihood and outputs as the inputs given once.
   expect_equal(
     object = main_outputs(report, parameters),
     expected = default_outputs

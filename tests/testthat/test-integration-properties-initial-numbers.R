@@ -19,10 +19,10 @@ ages <- get_ages(data_4_model)
 n_ages <- get_n_ages(data_4_model)
 start_year <- get_start_year(data_4_model)
 
-r0 <- exp(pull_input(default_parameters, "Recruitment", "log_rzero"))
-natural_mortality <- exp(unique(
-  pull_input(default_parameters, "NaturalMortality", "log_M")
-))
+r0 <- pull_input(default_parameters, "Recruitment", "R0")
+natural_mortality <- unique(
+  pull_input(default_parameters, "NaturalMortality", "M")
+)
 unfished_numbers <- equilibrium_numbers_at_age(
   r0, rep(natural_mortality, n_ages)
 )
@@ -61,16 +61,16 @@ test_that("Equilibrium initial numbers are the unfished numbers at age with no d
 })
 
 test_that("Equilibrium initial numbers use the first year's M, in each core", {
-  # M of 0.3 in the first year and 0.2 in later years, as 1 log_M row per
+  # M of 0.3 in the first year and 0.2 in later years, as 1 M row per
   # year. The tests above have the same M in every year, so they cannot tell
   # which year's M is read.
   years <- start_year:get_end_year(data_4_model)
   first_year_m <- dplyr::bind_rows(
-    dplyr::filter(default_parameters, label != "log_M"),
-    dplyr::filter(default_parameters, label == "log_M")[rep(1, length(years)), ] |>
+    dplyr::filter(default_parameters, label != "M"),
+    dplyr::filter(default_parameters, label == "M")[rep(1, length(years)), ] |>
       dplyr::mutate(
         timing = years,
-        value = dplyr::if_else(timing == start_year, log(0.3), log(0.2))
+        value = dplyr::if_else(timing == start_year, 0.3, 0.2)
       )
   )
   for (core in c("catch_at_age", "schedule")) {
@@ -121,7 +121,7 @@ test_that("Equilibrium with no deviations matches Free initial numbers at the un
     object = pull_output(equilibrium_report, "numbers_at_age"),
     expected = pull_output(free_report, "numbers_at_age")
   )
-  recruitment_sd <- exp(pull_input(default_parameters, "Recruitment", "log_sd"))
+  recruitment_sd <- pull_input(default_parameters, "Recruitment", "sd")
   #' @description Test that the 11 extra deviations at 0 add 11 times the negative Normal(0, sd) log density at 0 to the joint negative log-likelihood.
   expect_equal(
     object = equilibrium_report[["jnll"]] - free_report[["jnll"]],

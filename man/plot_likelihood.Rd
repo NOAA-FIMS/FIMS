@@ -78,7 +78,7 @@ like_fit <- run_fims_likelihood(
   model = base_model,
   parameters = parameters,
   data = data_big,
-  parameter_name = "log_rzero",
+  parameter_name = "R0",
   n_cores = 3,
   min = -1,
   max = 1,

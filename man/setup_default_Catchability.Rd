@@ -26,10 +26,10 @@ fleet. Catchability (q) scales the fleet's expected index. Let E be the
 expected index without q, in the units of the fleet's index data. The
 forms are:
 \itemize{
-\item \code{"Linear"}: the expected index is \code{exp(log_q) * E}. \code{log_q} starts at 0
+\item \code{"Linear"}: the expected index is \code{q * E}. \code{q} starts at 1
 and can vary by year or by axis level, for example with \code{\link[=add_process]{add_process()}},
 and can have a prior (\code{\link[=add_priors]{add_priors()}}).
-\item \code{"Power"}: the expected index is \code{exp(log_q) * E^(1 + power)}, the power
+\item \code{"Power"}: the expected index is \code{q * E^(1 + power)}, the power
 link of Stock Synthesis. \code{power < 0} means the index changes more slowly
 than the population (hyperstability), and \code{power > 0} faster
 (hyperdepletion). \code{power} starts at 0 and is constant, so the form

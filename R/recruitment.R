@@ -13,22 +13,20 @@
 #'
 #' R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))
 #'
-#' Steepness h is estimated on a logit scale bounded to (0.2, 1):
-#' h = 0.2 + 0.8 / (1 + exp(-logit_steep)).
+#' Steepness h is between 0.2 and 1, estimated on the logit scale with those
+#' bounds.
 #'
 #' @param spawning_biomass Spawning biomass S in the previous year.
 #' @param phi_0 Unfished spawning biomass per recruit, from
 #'   recruitment_inputs() in the schedule core or
 #'   spawning_biomass_per_recruit() in catch-at-age.
-#' @param log_rzero Log of unfished recruitment R0.
-#' @param logit_steep Steepness on the logit scale described above.
+#' @param R0 Unfished recruitment, estimated on the log scale.
+#' @param steepness Steepness h.
 #' @noRd
-beverton_holt_recruitment <- function(spawning_biomass, phi_0, log_rzero,
-                                      logit_steep) {
-  rzero <- exp(log_rzero)
-  steepness <- inv_logit(0.2, 1, logit_steep)
-  (0.8 * rzero * steepness * spawning_biomass) /
-    (0.2 * phi_0 * rzero * (1 - steepness) +
+beverton_holt_recruitment <- function(spawning_biomass, phi_0, R0,
+                                      steepness) {
+  (0.8 * R0 * steepness * spawning_biomass) /
+    (0.2 * phi_0 * R0 * (1 - steepness) +
       spawning_biomass * (steepness - 0.2))
 }
 
@@ -41,28 +39,27 @@ beverton_holt_recruitment <- function(spawning_biomass, phi_0, log_rzero,
 #' alpha = (5 h)^1.25 / phi0 and beta = 1.25 log(5 h) / S0.
 #'
 #' Ricker steepness can be above 1, as recruitment falls at high spawning
-#' biomass. So h runs from 0.2 to an upper bound the user sets:
-#' h = 0.2 + (steep_max - 0.2) / (1 + exp(-logit_steep)). h > 0.2
-#' keeps alpha phi0 > 1, so the curve has a positive R0.
+#' biomass. So h runs from 0.2 to an upper bound the user sets, steep_max,
+#' and is estimated on the logit scale with those bounds. h > 0.2 keeps
+#' alpha phi0 > 1, so the curve has a positive R0.
 #'
 #' @inheritParams beverton_holt_recruitment
-#' @param logit_steep Steepness on the logit scale described above.
+#' @param steepness Steepness h.
 #' @param steep_max The upper bound of steepness, a constant above 0.2
-#'   (check_steep_max()).
+#'   (check_steep_max()). The model reads it as the bound of steepness
+#'   (natural_parameters()), so the curve does not use it.
 #' @noRd
-ricker_recruitment <- function(spawning_biomass, phi_0, log_rzero,
-                               logit_steep, steep_max) {
-  rzero <- exp(log_rzero)
-  steepness <- inv_logit(0.2, steep_max, logit_steep)
-  relative_biomass <- spawning_biomass / (phi_0 * rzero)
-  rzero * relative_biomass *
+ricker_recruitment <- function(spawning_biomass, phi_0, R0, steepness,
+                               steep_max) {
+  relative_biomass <- spawning_biomass / (phi_0 * R0)
+  R0 * relative_biomass *
     exp(1.25 * log(5 * steepness) * (1 - relative_biomass))
 }
 
 #' Mean recruitment
 #'
 #' R = R0 in every year, whatever the spawning biomass, as in WHAM's
-#' random-about-mean recruitment. log_rzero is the mean of log recruitment,
+#' random-about-mean recruitment. log(R0) is the mean of log recruitment,
 #' so R0 is the median of recruitment, not the mean.
 #'
 #' Spawning biomass and phi0 are arguments because the model gives every
@@ -70,8 +67,8 @@ ricker_recruitment <- function(spawning_biomass, phi_0, log_rzero,
 #'
 #' @inheritParams beverton_holt_recruitment
 #' @noRd
-mean_recruitment <- function(spawning_biomass, phi_0, log_rzero) {
-  exp(log_rzero)
+mean_recruitment <- function(spawning_biomass, phi_0, R0) {
+  R0
 }
 
 #' Unfished spawning biomass per recruit (phi0)
@@ -157,44 +154,46 @@ log_r_recruitment_process <- function(log_expected_recruitment,
 # Forms, by the `module_type` in the parameter tibble: each stock-recruit
 # function, its default parameter rows and their rules (see R/forms.R). The
 # inputs are spawning biomass and phi_0, not age, and each form returns 1
-# value. Every form has log_rzero, because the unfished numbers at age start
-# from R0. The stock-recruit parameters are read as 1 value for all years.
+# value. Every form has R0, because the unfished numbers at age start from
+# R0. The stock-recruit parameters are read as 1 value for all years.
 recruitment_forms <- list(
   # R0 of 1e6, estimated, and steepness of 0.75, constant.
   BevertonHolt = fims_form(
     evaluate = beverton_holt_recruitment,
     parameters = function(data) {
       tibble::tibble(
-        label = c("log_rzero", "logit_steep"),
-        value = c(log(1e+06), -log(1.0 - 0.75) + log(0.75 - 0.2)),
+        label = c("R0", "steepness"),
+        value = c(1e+06, 0.75),
         estimation_type = c("fixed_effects", "constant")
       )
     },
     inputs = c("spawning_biomass", "phi_0"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_rzero", NA, "no", FALSE,
-      "logit_steep", NA, "no", FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "R0", NA, "no", FALSE, "log", 0, Inf,
+      "steepness", NA, "no", FALSE, "logit", 0.2, 1
     )
   ),
   # R0 of 1e6, estimated, and steepness of 0.75 between 0.2 and 5, constant.
   # steep_max is the upper bound of steepness, a constant the user sets
-  # (check_steep_max()).
+  # (check_steep_max()). The rules name it as the upper bound of steepness.
   Ricker = fims_form(
     evaluate = ricker_recruitment,
     parameters = function(data) {
       tibble::tibble(
-        label = c("log_rzero", "logit_steep", "steep_max"),
-        value = c(log(1e+06), logit(0.2, 5, 0.75), 5),
+        label = c("R0", "steepness", "steep_max"),
+        value = c(1e+06, 0.75, 5),
         estimation_type = c("fixed_effects", "constant", "constant")
       )
     },
     inputs = c("spawning_biomass", "phi_0"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_rzero", NA, "no", FALSE,
-      "logit_steep", NA, "no", FALSE,
-      "steep_max", NA, "no", FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "R0", NA, "no", FALSE, "log", 0, Inf,
+      "steepness", NA, "no", FALSE, "logit", 0.2, list("steep_max"),
+      "steep_max", NA, "no", FALSE, "identity", -Inf, Inf
     )
   ),
   # R0 of 1e6, estimated.
@@ -202,15 +201,16 @@ recruitment_forms <- list(
     evaluate = mean_recruitment,
     parameters = function(data) {
       tibble::tibble(
-        label = "log_rzero",
-        value = log(1e+06),
+        label = "R0",
+        value = 1e+06,
         estimation_type = "fixed_effects"
       )
     },
     inputs = c("spawning_biomass", "phi_0"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_rzero", NA, "no", FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "R0", NA, "no", FALSE, "log", 0, Inf
     )
   )
 )
@@ -232,6 +232,7 @@ recruitment_process_functions <- list(
 #   mean, from the 2nd model year. The curve reads the spawning biomass of
 #   the year before, which the first year does not have. Its process is iid
 #   or AR1 by year (add_log_r_rows()).
+# - sd: the sd of the recruitment process, estimated on the log scale.
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
@@ -239,12 +240,14 @@ recruitment_declaration <- list(
   owner = "population",
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    ~process_mean, ~process_structures,
-    "log_devs", NA, NA, FALSE, FALSE, FALSE, NA, NA,
-    "log_r", NA, "after_first", FALSE, FALSE, FALSE,
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    "log_devs", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, FALSE, NA, NA,
+    "log_r", NA, "after_first", FALSE, "identity", -Inf, Inf, FALSE, FALSE,
     "log_expected_recruitment", c("iid", "ar1"),
-    "recruitment_lag", NA, NA, FALSE, TRUE, TRUE, NA, NA
+    "sd", NA, NA, FALSE, "log", 0, Inf, FALSE, FALSE, NA, NA,
+    "recruitment_lag", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, TRUE,
+    NA, NA
   )
 )
 
@@ -254,7 +257,7 @@ recruitment_declaration <- list(
 #' of the stock-recruit curve. The default log_devs write the same model as
 #' deviations: log R = log R_hat + log_devs, with log_devs normal around 0.
 #' So the process on log_r replaces every log_devs row and the default
-#' recruitment process row, the log_sd row with no target_label. Values of
+#' recruitment process row, the sd row with no target_label. Values of
 #' log_devs are dropped. The process keeps the sd of the default row when
 #' add_process() is given no `sd` (`keeps_sd`), as log_devs and log_r share 1
 #' recruitment sd. It writes 1 log_r row per model year from the 2nd, with
@@ -275,7 +278,7 @@ recruitment_declaration <- list(
 #' @inheritParams add_process
 #' @param formula_terms The output of parse_process_formula().
 #' @param keeps_sd TRUE when the process takes the sd of the default
-#'   recruitment log_sd row, for the message.
+#'   recruitment sd row, for the message.
 #' @return The parameter tibble with the rows replaced.
 #' @noRd
 add_log_r_rows <- function(parameters, formula_terms, data,
@@ -311,21 +314,26 @@ add_log_r_rows <- function(parameters, formula_terms, data,
     (parameters[["label"]] %in% "log_devs" |
       parameters[["target_label"]] %in% "log_devs")
   is_default_process <- is_recruitment &
-    parameters[["label"]] %in% "log_sd" & is.na(parameters[["target_label"]])
+    parameters[["label"]] %in% "sd" & is.na(parameters[["target_label"]])
   is_removed <- is_log_devs | is_default_process
-  # A prior names its target by the flat label, such as log_sd for the
-  # default recruitment process row (flat_label()).
+  # A prior names its target by the natural or working flat label, such as
+  # sd or log_sd for the default recruitment process row (add_priors()).
+  removed_rows <- parameters[is_removed, ]
+  removed_labels <- c(
+    flat_label(removed_rows),
+    flat_label(dplyr::mutate(removed_rows, label = working_label(removed_rows)))
+  )
   prior_targets <- unique(parameters[["target_label"]][
     is_recruitment & parameters[["distribution_type"]] %in% "prior" &
-      parameters[["target_label"]] %in% flat_label(parameters[is_removed, ])
+      parameters[["target_label"]] %in% removed_labels
   ])
   if (length(prior_targets) > 0) {
     cli::cli_abort(c(
       "x" = "The prior on Recruitment {.val {prior_targets}} would have no
       target, as the process on {.val log_r} removes the {.val log_devs} rows
-      and the default recruitment {.val log_sd} row.",
+      and the default recruitment {.val sd} row.",
       "i" = "Remove the prior, and add it after {.fn add_process}, on the sd
-      of the process, as {.code add_priors(log_r_log_sd ~ normal(...),
+      of the process, as {.code add_priors(log(log_r_sd) ~ normal(...),
       module_name = \"Recruitment\")}."
     ))
   }
@@ -360,10 +368,10 @@ add_log_r_rows <- function(parameters, formula_terms, data,
     )
   }
   sd_message <- if (any(is_default_process) && keeps_sd) {
-    c("i" = "Removed the default recruitment {.val log_sd} row. The process
+    c("i" = "Removed the default recruitment {.val sd} row. The process
     on {.val log_r} keeps its sd and estimation type.")
   } else if (any(is_default_process)) {
-    c("i" = "Removed the default recruitment {.val log_sd} row. The sd of
+    c("i" = "Removed the default recruitment {.val sd} row. The sd of
     the process on {.val log_r} comes from {.arg sd}.")
   }
   if (length(c(cohort_message, sd_message)) > 0) {

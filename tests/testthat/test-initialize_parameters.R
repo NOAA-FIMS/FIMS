@@ -15,7 +15,7 @@
 test_that("`initialize_parameters()` works with correct inputs", {
   parameters <- small_parameters |>
     add_priors(
-      log_q ~ normal(mean = log(0.5), sd = 0.2),
+      log(q) ~ normal(mean = log(0.5), sd = 0.2),
       module_name = "Catchability",
       fleet = "survey1"
     )
@@ -41,8 +41,8 @@ test_that("`initialize_parameters()` works with correct inputs", {
 test_that("`initialize_parameters()` returns correct error messages", {
   shared_parameters <- small_parameters |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_Fmort", -(1:7) / 2, value),
-      map_group = dplyr::if_else(label == "log_Fmort", 1L, NA_integer_)
+      value = dplyr::if_else(label == "Fmort", exp(-(1:7) / 2), value),
+      map_group = dplyr::if_else(label == "Fmort", 1L, NA_integer_)
     )
   #' @description Test that `initialize_parameters()` errors when rows that share 1 estimate start from different values.
   expect_error(
@@ -51,7 +51,7 @@ test_that("`initialize_parameters()` returns correct error messages", {
   )
   unsorted_parameters <- small_parameters |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_Fmort", -timing / 10, value)
+      value = dplyr::if_else(label == "Fmort", exp(-timing / 10), value)
     ) |>
     dplyr::arrange(dplyr::desc(timing))
   withr::local_options(rlib_message_verbosity = "default")

@@ -15,7 +15,7 @@
 test_that("`recruitment_process_type()` works with correct inputs", {
   #' @description Test that `recruitment_process_type()` returns log_r when the recruitment labels include log_r.
   expect_equal(
-    object = FIMS:::recruitment_process_type(c("log_rzero", "log_r")),
+    object = FIMS:::recruitment_process_type(c("R0", "log_r")),
     expected = "log_r"
   )
 })
@@ -28,14 +28,14 @@ test_that("`recruitment_process_type()` returns correct warning messages", {
   #' @description Test that `recruitment_process_type()` warns when both log_devs and log_r are given.
   expect_warning(
     object = FIMS:::recruitment_process_type(
-      c("log_rzero", "log_devs", "log_r")
+      c("R0", "log_devs", "log_r")
     ),
     regexp = "there can be only 1"
   )
   #' @description Test that `recruitment_process_type()` uses log_devs when both log_devs and log_r are given.
   expect_equal(
     object = suppressWarnings(FIMS:::recruitment_process_type(
-      c("log_rzero", "log_devs", "log_r")
+      c("R0", "log_devs", "log_r")
     )),
     expected = "log_devs"
   )

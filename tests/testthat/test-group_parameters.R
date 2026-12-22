@@ -13,12 +13,14 @@
 # "Selectivity.fleet.1.slope", have more than 2 ".".
 paths <- list(
   "Selectivity.fleet.1.slope" = c("Selectivity", "fleet.1", "slope"),
-  "Recruitment.log_rzero" = c("Recruitment", "log_rzero")
+  "Recruitment.R0" = c("Recruitment", "R0")
 )
-# Recruitment.log_sd has no path, as a density reads it by flat name.
+# Recruitment.log_R0 has no path, as the modules read the natural value R0,
+# and Recruitment.log_sd has none, as a density reads it by flat name.
 flat_parameters <- list(
   "Selectivity.fleet.1.slope" = 2,
-  "Recruitment.log_rzero" = 10,
+  "Recruitment.log_R0" = 10,
+  "Recruitment.R0" = exp(10),
   "Recruitment.log_sd" = log(0.4)
 )
 data_dotted_fleet <- dplyr::mutate(
@@ -66,8 +68,8 @@ test_that("group_parameters() works with correct inputs", {
   )
   #' @description Test that group_parameters() puts a value with no fleet at its module and label.
   expect_equal(
-    object = grouped[["Recruitment"]][["log_rzero"]],
-    expected = 10
+    object = grouped[["Recruitment"]][["R0"]],
+    expected = exp(10)
   )
 })
 
@@ -80,15 +82,16 @@ test_that("initialize_fims() sets the path of each module parameter", {
     object = paths_in_model[["Selectivity.fleet.1.slope"]],
     expected = c("Selectivity", "fleet.1", "slope")
   )
-  #' @description Test that initialize_fims() sets the path of a parameter with no fleet from its module and label.
+  #' @description Test that initialize_fims() sets the path of a parameter with no fleet from its module and natural label, as the modules read the natural value of R0.
   expect_equal(
-    object = paths_in_model[["Recruitment.log_rzero"]],
-    expected = c("Recruitment", "log_rzero")
+    object = paths_in_model[["Recruitment.R0"]],
+    expected = c("Recruitment", "R0")
   )
-  #' @description Test that initialize_fims() gives no path to the parameters densities read by flat name: a prior's mean and sd and the recruitment log_sd.
+  #' @description Test that initialize_fims() gives no path to the parameters densities read by flat name, a prior's mean and sd and the recruitment log_sd, or to the working value log_R0.
   expect_false(any(c(
     "Selectivity.fleet.1.slope_prior_expected_mean",
-    "Selectivity.fleet.1.slope_prior_log_sd", "Recruitment.log_sd"
+    "Selectivity.fleet.1.slope_prior_log_sd", "Recruitment.log_sd",
+    "Recruitment.log_R0"
   ) %in% names(paths_in_model)))
 })
 
@@ -111,8 +114,8 @@ test_that("a fleet name with a \".\" gives the same objective", {
 ## Edge handling ----
 test_that("group_parameters() returns correct outputs for edge cases", {
   grouped <- FIMS:::group_parameters(flat_parameters, paths)
-  #' @description Test that group_parameters() leaves out a name with no path, such as a parameter only a density reads.
-  expect_equal(object = names(grouped[["Recruitment"]]), expected = "log_rzero")
+  #' @description Test that group_parameters() leaves out a name with no path, such as a working value or a parameter only a density reads.
+  expect_equal(object = names(grouped[["Recruitment"]]), expected = "R0")
 })
 
 ## Error handling ----

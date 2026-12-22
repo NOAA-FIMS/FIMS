@@ -158,7 +158,7 @@ test_that("`correlated_processes()` scores each year's deviations with the bivar
   correlation <- 0.6
   parameters <- with_correlation(correlated_parameters, 0.75) |>
     dplyr::mutate(value = dplyr::if_else(
-      label == "log_sd" & target_label %in% "slope", log(0.2), value
+      label == "sd" & target_label %in% "slope", 0.2, value
     ))
   rtmb <- rtmb_objective(parameters, data_10_years)
   obj <- rtmb[["obj"]]
@@ -308,7 +308,7 @@ test_that("`get_estimates()` reads the correlations' standard errors from the sd
   parameters <- three_target_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_sd" & target_label %in% three_targets ~ log(0.3),
+        label == "sd" & target_label %in% three_targets ~ 0.3,
         target_label %in% pairs[2] ~ -0.5,
         .default = value
       ),
@@ -418,7 +418,7 @@ test_that("`correlated_processes()` returns correct error messages", {
         label == "slope", "ar1", re_structure
       )) |>
       dplyr::bind_rows(tibble::tibble(
-        module_name = "Selectivity", fleet = "fleet1", label = "logit_rho",
+        module_name = "Selectivity", fleet = "fleet1", label = "rho",
         value = 0, estimation_type = "constant", distribution_type = "process",
         target_label = "slope"
       )) |>

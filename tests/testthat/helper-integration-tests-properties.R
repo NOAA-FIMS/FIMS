@@ -9,7 +9,7 @@
 #'
 #' @param parameters A tibble from `setup_default_parameters()`.
 #' @param module A string with the module name, e.g., `"Recruitment"`.
-#' @param input_label A string with the parameter label, e.g., `"log_rzero"`.
+#' @param input_label A string with the parameter label, e.g., `"R0"`.
 #' @param fleet_name A string with the fleet name. The default `NA` keeps
 #'   every fleet.
 #' @return A numeric vector ordered by year and then age.

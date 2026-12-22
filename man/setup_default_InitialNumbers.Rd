@@ -31,7 +31,7 @@ in the first year, scaled by an offset and by the recruitment deviation
 where \eqn{\delta} is \code{log_init_rzero_offset}, \eqn{a_1} is the
 youngest age and \eqn{y_1} is the first year. The deviations are the
 \code{log_devs} rows of \code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}, so they share its
-process and \code{log_sd}. Ages whose cohort has no \code{log_devs} row, and the
+process and \code{sd}. Ages whose cohort has no \code{log_devs} row, and the
 plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
 deviation, remove their \code{log_devs} rows, starting with the earliest
 \code{timing}. \eqn{\delta} starts constant at 0. The population starts
@@ -40,7 +40,8 @@ unfished, with no fishing before the first year. With recruitment as
 starts at the unfished age structure. \code{log_r} starts in the 2nd year,
 because the stock-recruit curve reads the spawning biomass of the year
 before.
-\item \code{"Free"}: \code{log_init_naa} has 1 estimated value per age. The values are
+\item \code{"Free"}: \code{init_naa} has 1 estimated value per age, estimated on the
+log scale. The values are
 the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 (\code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}) and natural mortality \eqn{M} in the
 first year (\code{\link[=setup_default_NaturalMortality]{setup_default_NaturalMortality()}}):

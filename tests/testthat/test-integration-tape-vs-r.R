@@ -22,7 +22,7 @@ data_von_bertalanffy <- data_big |>
   dplyr::filter(type != "weight_at_age") |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
-# log_r and a process on log_init_naa need Free initial numbers.
+# log_r and a process on log(init_naa) need Free initial numbers.
 free_parameters <- setup_default_parameters(
   data = data_4_model,
   initial_numbers = "Free"
@@ -101,7 +101,7 @@ test_that("each form's tape matches plain R", {
 test_that("each stock-recruit type's tape matches plain R", {
   # steep_max, the bound of Ricker steepness, stays constant.
   kept_labels <- c(
-    names(FIMS:::recruitment_process_functions), "log_sd", "steep_max"
+    names(FIMS:::recruitment_process_functions), "sd", "steep_max"
   )
   for (recruitment_type in names(FIMS:::recruitment_forms)) {
     recruitment <- setup_default_Recruitment(data_4_model, recruitment_type) |>
@@ -119,13 +119,14 @@ test_that("each stock-recruit type's tape matches plain R", {
 })
 
 test_that("each recruitment process's tape matches plain R", {
-  log_rzero <- free_parameters |>
-    dplyr::filter(label == "log_rzero") |>
-    dplyr::pull(value)
+  log_r0 <- free_parameters |>
+    dplyr::filter(label == "R0") |>
+    dplyr::pull(value) |>
+    log()
   is_process <- free_parameters[["label"]] == "log_devs"
   for (process in names(FIMS:::recruitment_process_functions)) {
     is_deviation <- process == "log_devs"
-    starting_value <- if (is_deviation) 0 else log_rzero
+    starting_value <- if (is_deviation) 0 else log_r0
     #' @description Test that the tape with each recruitment process matches plain R near its starting values.
     free_parameters |>
       dplyr::mutate(
@@ -143,7 +144,7 @@ test_that("each add_process() structure's tape matches plain R", {
       module_name = "Selectivity", fleet = "fleet1"
     ),
     ar1 = list(
-      formula = log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
+      formula = log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
       module_name = "Catchability", fleet = "survey1"
     ),
     rw = list(
@@ -151,15 +152,15 @@ test_that("each add_process() structure's tape matches plain R", {
       module_name = "Selectivity", fleet = "survey1"
     ),
     iid_by_age_and_year = list(
-      formula = log_M ~ 1 + (1 | age:year),
+      formula = log(M) ~ 1 + (1 | age:year),
       module_name = "NaturalMortality", fleet = NA_character_
     ),
     rw_by_age = list(
-      formula = log_init_naa ~ rw(1 | age),
+      formula = log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
     ),
     ar1_across_ages = list(
-      formula = log_M ~ 1 + ar1(0 + age | year),
+      formula = log(M) ~ 1 + ar1(0 + age | year),
       module_name = "NaturalMortality", fleet = NA_character_
     ),
     ar1_by_age_and_year = list(
@@ -210,8 +211,8 @@ test_that("each add_process() structure's tape matches plain R", {
   # An AR1 process and a random walk that step across constant years 5, 6
   # and 30, which their densities leave out.
   constant_year_cases <- list(
-    ar1 = log_q ~ 1 + ar1(1 | year),
-    rw = log_q ~ rw(1 | year)
+    ar1 = log(q) ~ 1 + ar1(1 | year),
+    rw = log(q) ~ rw(1 | year)
   )
   for (case in names(constant_year_cases)) {
     parameters <- default_parameters |>
@@ -220,7 +221,7 @@ test_that("each add_process() structure's tape matches plain R", {
         module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
+        label == "q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
         "constant", estimation_type
       ))
     #' @description Test that the tape of an AR1 process and a random walk with constant years matches plain R near its starting values.
@@ -341,12 +342,12 @@ test_that("the tape with priors matches plain R", {
   #' @description Test that the tape with 2 processes and priors on 6 parameters matches plain R near its starting values.
   von_bertalanffy_parameters |>
     add_process(
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
-      log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
@@ -356,17 +357,17 @@ test_that("the tape with priors matches plain R", {
       fleet = "fleet1"
     ) |>
     add_priors(
-      log_Fmort ~ normal(mean = -3, sd = 1),
+      log(Fmort) ~ normal(mean = -3, sd = 1),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
-      log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
+      log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(
-      log_sd ~ normal(mean = log(0.4), sd = 0.2),
+      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(

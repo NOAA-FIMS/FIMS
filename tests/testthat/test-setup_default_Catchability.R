@@ -14,7 +14,7 @@ data_4_model <- FIMSFrame(data_big)
 ## IO correctness ----
 test_that("setup_default_Catchability() works with correct inputs", {
   linear <- setup_default_Catchability(data_4_model, "survey1")
-  #' @description Test that the default catchability of a fleet with index data is the Linear form, with log_q estimated from 0.
+  #' @description Test that the default catchability of a fleet with index data is the Linear form, with q estimated from 1.
   expect_equal(
     object = linear[c(
       "module_name", "fleet", "module_type", "label", "value",
@@ -22,7 +22,7 @@ test_that("setup_default_Catchability() works with correct inputs", {
     )],
     expected = tibble::tibble(
       module_name = "Catchability", fleet = "survey1",
-      module_type = "Linear", label = "log_q", value = 0,
+      module_type = "Linear", label = "q", value = 1,
       estimation_type = "fixed_effects"
     )
   )
@@ -31,13 +31,13 @@ test_that("setup_default_Catchability() works with correct inputs", {
     object = linear,
     expected = names(FIMS:::setup_default_parameters_template())
   )
-  #' @description Test that Power catchability has log_q estimated and power constant at 0.
+  #' @description Test that Power catchability has q estimated from 1 and power constant at 0.
   expect_equal(
     object = setup_default_Catchability(data_4_model, "survey1", "Power")[
       c("label", "value", "estimation_type")
     ],
     expected = tibble::tibble(
-      label = c("log_q", "power"), value = 0,
+      label = c("q", "power"), value = c(1, 0),
       estimation_type = c("fixed_effects", "constant")
     )
   )
@@ -61,7 +61,7 @@ test_that("setup_default_Catchability() returns correct outputs for edge cases",
       c("label", "value", "estimation_type")
     ],
     expected = tibble::tibble(
-      label = c("log_q", "power"), value = 0, estimation_type = "constant"
+      label = c("q", "power"), value = c(1, 0), estimation_type = "constant"
     )
   )
 })

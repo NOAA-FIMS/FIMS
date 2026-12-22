@@ -12,8 +12,8 @@ run_modified_data_fims(years_to_remove = 0, data, parameters)
 \item{data}{full dataset used in base model run}
 
 \item{parameters}{input parameters used in base FIMS model. Rows with a
-\code{timing} after the new end year, such as \code{log_Fmort}, \code{log_devs}, and
-\code{log_M}, are removed.}
+\code{timing} after the new end year, such as \code{Fmort}, \code{log_devs}, and
+\code{M}, are removed.}
 }
 \value{
 FIMS model fitted with years of data removed

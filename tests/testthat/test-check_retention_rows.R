@@ -49,11 +49,11 @@ discard_mortality_row <- function(value, sex = NA_character_) {
     dplyr::filter(label == "discard_mortality") |>
     dplyr::mutate(value = .env$value, sex = .env$sex)
 }
-# Each sex has its own Retention rows, with the female logit_asymptote
+# Each sex has its own Retention rows, with the female asymptote
 # estimated, and both sexes read 1 discard_mortality row of 0.5.
 shared_discard_mortality <- dplyr::bind_rows(
   two_sex,
-  retention_of_sex("female", "logit_asymptote"),
+  retention_of_sex("female", "asymptote"),
   retention_of_sex("male"),
   discard_mortality_row(0.5)
 )
@@ -79,19 +79,19 @@ test_that("`check_retention_rows()` works with correct inputs", {
   )
   #' @description Test that `check_retention_rows()` passes, with no warning, estimated retention when some discards survive, so retention changes Z.
   expect_no_warning(
-    object = with_estimated(c("inflection_point", "logit_asymptote")) |>
+    object = with_estimated(c("inflection_point", "asymptote")) |>
       with_discard_mortality(discard_mortality = 0.5) |>
       FIMS:::check_retention_rows()
   )
-  # Retention rows for both sexes with logit_asymptote estimated, and
+  # Retention rows for both sexes with asymptote estimated, and
   # discard mortality 1 for females and 0.5 for males.
   shared <- dplyr::bind_rows(
     two_sex,
-    retention_of_sex(NA_character_, "logit_asymptote"),
+    retention_of_sex(NA_character_, "asymptote"),
     discard_mortality_row(1, "female"),
     discard_mortality_row(0.5, "male")
   )
-  #' @description Test that `initialize_fims()` does not warn for a logit_asymptote shared by 2 sexes when the males' discards survive in part, so the data inform it through the males' Z, in the schedule core.
+  #' @description Test that `initialize_fims()` does not warn for an asymptote shared by 2 sexes when the males' discards survive in part, so the data inform it through the males' Z, in the schedule core.
   expect_no_warning(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -99,7 +99,7 @@ test_that("`check_retention_rows()` works with correct inputs", {
     ),
     message = "Nothing in the data informs"
   )
-  #' @description Test that `initialize_fims()` does not warn for a female logit_asymptote when females read a discard mortality row of 0.5 for both sexes, in the schedule core.
+  #' @description Test that `initialize_fims()` does not warn for a female asymptote when females read a discard mortality row of 0.5 for both sexes, in the schedule core.
   expect_no_warning(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -164,14 +164,14 @@ test_that("`check_retention_rows()` returns correct error messages", {
   )
   #' @description Test that `check_retention_rows()` warns when retention is estimated with discard mortality 1, where its gradient is 0.
   expect_warning(
-    object = FIMS:::check_retention_rows(with_estimated("logit_asymptote")),
-    regexp = "informs the estimated Retention .*logit_asymptote.* of fleet .*fleet1"
+    object = FIMS:::check_retention_rows(with_estimated("asymptote")),
+    regexp = "informs the estimated Retention .*asymptote.* of fleet .*fleet1"
   )
-  # Female rows with logit_asymptote estimated and discard mortality 1, and
+  # Female rows with asymptote estimated and discard mortality 1, and
   # male rows with discard mortality 0.5.
   by_sex <- dplyr::bind_rows(
     two_sex,
-    retention_of_sex("female", "logit_asymptote"),
+    retention_of_sex("female", "asymptote"),
     discard_mortality_row(1, "female"),
     retention_of_sex("male"),
     discard_mortality_row(0.5, "male")
@@ -182,9 +182,9 @@ test_that("`check_retention_rows()` returns correct error messages", {
       list(fims.core = "schedule"),
       initialize_fims(by_sex, two_sex_data)
     ),
-    regexp = "logit_asymptote.* of fleet .*fleet1.* for sex .*female"
+    regexp = "asymptote.* of fleet .*fleet1.* for sex .*female"
   )
-  #' @description Test that `initialize_fims()` warns for a female logit_asymptote when females read their own discard mortality row of 1 in place of a row of 0.5 for both sexes, in the schedule core.
+  #' @description Test that `initialize_fims()` warns for a female asymptote when females read their own discard mortality row of 1 in place of a row of 0.5 for both sexes, in the schedule core.
   expect_warning(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -195,7 +195,7 @@ test_that("`check_retention_rows()` returns correct error messages", {
         two_sex_data
       )
     ),
-    regexp = "logit_asymptote.* of fleet .*fleet1.* for sex .*female"
+    regexp = "asymptote.* of fleet .*fleet1.* for sex .*female"
   )
   #' @description Test that `check_retention_rows()` stops Retention rows with no fleet, which the model would leave out.
   expect_error(

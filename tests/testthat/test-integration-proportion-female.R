@@ -60,7 +60,7 @@ test_that("proportion_female by age reaches spawning biomass", {
       dplyr::filter(label != "proportion_female") |>
       dplyr::bind_rows(
         # Only the proportion_female rows are used, so the message about
-        # log_init_naa being NA does not apply.
+        # init_naa being NA does not apply.
         suppressMessages(setup_default_Population(
           data = data_4_model,
           proportion_female = prop_female

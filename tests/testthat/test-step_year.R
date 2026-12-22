@@ -85,7 +85,7 @@ test_that("step_year() works with correct inputs", {
   )
   #' @description Test that a survey, which fishes no category, has a catch of exactly 0 in the schedule core.
   expect_true(all(new_core[["report"]][["catch_expected"]][[2]] == 0))
-  #' @description Test that the catch-at-age model gives a survey a catch below 1e-80, from its log_Fmort of -200.
+  #' @description Test that the catch-at-age model gives a survey a catch below 1e-80, from its Fmort of exp(-200).
   expect_true(all(old_core[["report"]][["catch_expected"]][[2]] < 1e-80))
 
   survey_index <- function(model) {
@@ -108,8 +108,8 @@ test_that("step_year() takes each category's catch from its own numbers", {
   # year, F / Z * N * (1 - exp(-Z)), with N at the start of the year.
   areas <- default_parameters |>
     uniform_partition(axis = "area", levels = c("west", "east")) |>
-    split_population_rows("log_M", "area", \(value, level) {
-      value + log(c(west = 1, east = 1.2)[[level]])
+    split_population_rows("M", "area", \(value, level) {
+      value * c(west = 1, east = 1.2)[[level]]
     }, module_name = "NaturalMortality") |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
@@ -190,9 +190,9 @@ test_that("step_year() returns correct error messages", {
     regexp = "fims.core = \"schedule\""
   )
   female_m_only <- dplyr::mutate(default_parameters,
-    sex = dplyr::if_else(label == "log_M", "female", NA_character_)
+    sex = dplyr::if_else(label == "M", "female", NA_character_)
   )
-  #' @description Test that the catch-at-age model refuses a log_M row by sex, and says the schedule core reads it only with sex as an axis.
+  #' @description Test that the catch-at-age model refuses an M row by sex, and says the schedule core reads it only with sex as an axis.
   expect_error(
     object = withr::with_options(
       list(fims.core = "catch_at_age"),
@@ -214,9 +214,9 @@ test_that("step_year() returns correct error messages", {
       list(fims.core = "schedule"),
       initialize_fims(
         dplyr::mutate(two_sex, sex = dplyr::if_else(
-          label %in% "log_rzero", "female", sex
+          label %in% "R0", "female", sex
         )) |>
-          dplyr::bind_rows(dplyr::filter(two_sex, label %in% "log_rzero") |>
+          dplyr::bind_rows(dplyr::filter(two_sex, label %in% "R0") |>
             dplyr::mutate(sex = "male")),
         FIMSFrame(data_with_axis())
       )
@@ -231,11 +231,11 @@ test_that("step_year() returns correct error messages", {
     object = FIMS:::category_age_matrix(
       list(rep(1, n_ages), rep(1, n_ages / 2)), c("female", "male"),
       get_ages(data_4_model), "mortality_M",
-      'dplyr::filter(parameters, label == "log_M")'
+      'dplyr::filter(parameters, label == "M")'
     ),
     regexp = paste0(
       "\"mortality_M\"\\s+has\\s+6\\s+values\\s+by\\s+age\\s+for\\s+the\\s+",
-      "category\\s+\"male\"(.|\n)*label\\s+==\\s+\"log_M\""
+      "category\\s+\"male\"(.|\n)*label\\s+==\\s+\"M\""
     )
   )
 })

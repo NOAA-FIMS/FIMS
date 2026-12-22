@@ -48,22 +48,22 @@ default_parameters <- setup_default_parameters(data = data_age_length_comp)
 
 modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
   default_parameters |>
-    # Update log_Fmort input values for Fleet1
+    # Update Fmort input values for Fleet1
     dplyr::rows_update(
       tibble::tibble(
         fleet = "fleet1",
-        label = "log_Fmort",
+        label = "Fmort",
         timing = 1:get_n_years(data_age_length_comp),
-        value = log(om_output_list[[iter_id]][["f"]]),
+        value = om_output_list[[iter_id]][["f"]],
       ),
       by = c("fleet", "label", "timing")
     ) |>
-    # Update selectivity parameters and log_q for survey1
+    # Update selectivity parameters and q for survey1
     dplyr::rows_update(
       tibble::tibble(
         fleet = "survey1",
-        label = c("inflection_point", "slope", "log_q"),
-        value = c(1.5, 2, log(om_output_list[[iter_id]][["survey_q"]][["survey1"]]))
+        label = c("inflection_point", "slope", "q"),
+        value = c(1.5, 2, om_output_list[[iter_id]][["survey_q"]][["survey1"]])
       ),
       by = c("fleet", "label")
     ) |>
@@ -76,12 +76,12 @@ modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
       ),
       by = c("label", "timing")
     ) |>
-    # Update log_sd for log_devs in the Recruitment module
+    # Update sd for log_devs in the Recruitment module
     dplyr::rows_update(
       tibble::tibble(
         module_name = "Recruitment",
-        label = "log_sd",
-        value = om_input_list[[iter_id]][["logR_sd"]]
+        label = "sd",
+        value = exp(om_input_list[[iter_id]][["logR_sd"]])
       ),
       by = c("module_name", "label")
     ) |>
@@ -97,12 +97,12 @@ modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
       ),
       by = c("module_name", "label")
     ) |>
-    # Update log_init_naa values in the InitialNumbers module
+    # Update init_naa values in the InitialNumbers module
     dplyr::rows_update(
       tibble::tibble(
-        label = "log_init_naa",
+        label = "init_naa",
         age = 1:get_n_ages(data_age_length_comp),
-        value = log(om_output_list[[iter_id]][["N.age"]][1, ])
+        value = om_output_list[[iter_id]][["N.age"]][1, ]
       ),
       by = c("label", "age")
     )

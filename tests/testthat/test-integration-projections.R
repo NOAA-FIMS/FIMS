@@ -49,14 +49,14 @@ projection_data <- function(projected_catch) {
     FIMSFrame()
 }
 
-# Fits the default model. fleet1's log_Fmort in the projection years has
+# Fits the default model. fleet1's Fmort in the projection years has
 # `projected_f_type` as its estimation type. The projection years'
 # recruitment deviations stay random effects: with no data they integrate out
 # of the likelihood, so they cannot change the hindcast. Fixing them at 0
-# would keep them in the recruitment process density and lower `log_sd`.
+# would keep them in the recruitment process density and lower `sd`.
 fit_projection <- function(data, projected_f_type) {
   parameters <- setup_default_parameters(data)
-  is_projected_f <- parameters[["label"]] %in% "log_Fmort" &
+  is_projected_f <- parameters[["label"]] %in% "Fmort" &
     parameters[["fleet"]] %in% "fleet1" &
     parameters[["timing"]] %in% (terminal_year + seq_len(n_projection_years))
   parameters[["estimation_type"]][is_projected_f] <- projected_f_type

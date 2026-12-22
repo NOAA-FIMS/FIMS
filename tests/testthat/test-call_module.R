@@ -107,10 +107,22 @@ data_4_model <- FIMSFrame(data_big)
 ages <- get_ages(data_4_model)
 
 # A module's default values as the model passes them. initialize_parameters()
-# names and shapes the values, and puts growth parameters on their working
-# scale. Flat names are "module.fleet.label" or "module.label".
+# names and shapes the values, and puts each on its working scale, such as
+# log_M for M. natural_parameters() turns them back, as the model does, and
+# the working values are dropped, so the forms get natural values by natural
+# label. Growth parameters stay on their working scale. Flat names are
+# "module.fleet.label" or "module.label".
 parameters_by_label <- function(rows) {
-  flat <- FIMS:::initialize_parameters(rows)[["parameters"]]
+  initialized <- FIMS:::initialize_parameters(rows)
+  natural_specs <- FIMS:::natural_parameter_specs(
+    initialized[["parameter_table"]]
+  )
+  working_names <- purrr::map_chr(natural_specs, "working_name")
+  flat <- FIMS:::natural_parameters(
+    initialized[["parameters"]],
+    list(natural_parameters = natural_specs)
+  )
+  flat <- flat[setdiff(names(flat), working_names)]
   stats::setNames(flat, sub(".*\\.", "", names(flat)))
 }
 
@@ -189,7 +201,7 @@ form_tables <- Map(function(forms, module_name) {
   list(
     functions = lapply(forms, `[[`, "evaluate"),
     # The model calls a form 1 year at a time (evaluate_by_year()), so a
-    # label by year, such as AgeSpecific log_M, gives its first year.
+    # label by year, such as AgeSpecific M, gives its first year.
     default_rows = function(module_type) {
       FIMS:::form_rows(forms, module_type, data_4_model) |>
         dplyr::filter(is.na(timing) | timing == get_start_year(data_4_model)) |>

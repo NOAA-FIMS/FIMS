@@ -8,9 +8,13 @@
 # group_parameters() groups the values by the module, owner and label of
 # each name, set at the build, so module code reads
 # module_parameters$Selectivity$fleet1$slope.
+# The tibble gives natural values, such as M = 0.2. A label with a log or
+# logit transformation in its rules (R/forms.R) is estimated on that scale,
+# under its working label, such as log_M (rules_to_working_scale()).
 # assemble_split_parameters() rejoins parameters that initialize_parameters()
-# split into random and fixed parts, and derive_parameters() computes the
-# values of a process whose random effects are shared across rows.
+# split into random and fixed parts, derive_parameters() computes the
+# values of a process whose random effects are shared across rows, and
+# natural_parameters() turns the working values back for the forms.
 
 #' Turn the parameter tibble into a flat RTMB parameter list
 #'
@@ -63,22 +67,24 @@ initialize_parameters <- function(parameters, axes = character(0)) {
   check_finite_values(parameter_table)
   parameter_table <- parameter_table |>
     growth_to_working_scale() |>
-    add_process_columns()
+    add_process_columns() |>
+    rules_to_working_scale()
   parameter_table[["flat_label"]] <- flat_label(parameter_table)
   # A transition's rows are keyed by their to level too, so 2 flows out of 1
   # level are 2 values (add_transition()).
   parameter_table[["axis_key"]] <- axis_key(
     parameter_table, c(axes, intersect("to", names(parameter_table)))
   )
-  owner <- parameter_owner(parameter_table)
-  parameter_table[["name"]] <- dplyr::if_else(
-    is.na(owner),
-    paste(parameter_table[["module_name"]], parameter_table[["flat_label"]],
-      sep = "."
-    ),
-    paste(parameter_table[["module_name"]], owner,
-      parameter_table[["flat_label"]],
-      sep = "."
+  parameter_table[["name"]] <- flat_name(
+    parameter_table, parameter_table[["flat_label"]]
+  )
+  # The name of the natural value, such as "NaturalMortality.M" for
+  # "NaturalMortality.log_M", or "Catchability.survey1.log_q_sd" for the sd
+  # of a process on log_q. A prior on a natural value names it.
+  parameter_table[["natural_name"]] <- flat_name(
+    parameter_table,
+    flat_label(
+      dplyr::mutate(parameter_table, label = .data[["original_label"]])
     )
   )
   check_unique_rows(parameter_table)
@@ -207,6 +213,21 @@ flat_label <- function(parameters) {
       parameters[["target_label"]], parameters[["label"]],
       sep = "_"
     )
+  )
+}
+
+#' Each row's flat name: "module.owner.label", or "module.label" with no
+#' owner
+#'
+#' @param parameters The parameter table.
+#' @param labels The label of each row in the name, such as its flat_label().
+#' @noRd
+flat_name <- function(parameters, labels) {
+  owner <- parameter_owner(parameters)
+  dplyr::if_else(
+    is.na(owner),
+    paste(parameters[["module_name"]], labels, sep = "."),
+    paste(parameters[["module_name"]], owner, labels, sep = ".")
   )
 }
 
@@ -368,15 +389,19 @@ check_finite_values <- function(parameter_table) {
 #' year.
 #' @noRd
 check_unique_rows <- function(parameter_table) {
+  # Named by the user's label, such as NaturalMortality.M.
   repeated <- parameter_table |>
     dplyr::count(
-      .data[["name"]], .data[["axis_key"]], .data[["timing"]], .data[["age"]]
+      .data[["natural_name"]], .data[["axis_key"]], .data[["timing"]],
+      .data[["age"]]
     ) |>
     dplyr::filter(.data[["n"]] > 1) |>
-    dplyr::pull(.data[["name"]]) |>
+    dplyr::pull(.data[["natural_name"]]) |>
     unique()
   if (length(repeated) > 0) {
-    first <- parameter_table[parameter_table[["name"]] == repeated[1], ][1, ]
+    first <- parameter_table[
+      parameter_table[["natural_name"]] == repeated[1],
+    ][1, ]
     fleet_filter <- if (is.na(first[["fleet"]])) {
       "is.na(fleet)"
     } else {
@@ -590,7 +615,9 @@ growth_value_in_year <- function(rows, growth_rows, label) {
 #' one, and the label, such as c("Selectivity", "fleet1", "slope"). The paths
 #' are set once, at the build, from the same columns as the flat names. So
 #' the model groups its parameters with no name parsing in the objective,
-#' and a fleet or transition name may contain a ".".
+#' and a fleet or transition name may contain a ".". A transformed parameter
+#' has the path of its natural label, such as c("NaturalMortality", "M"), as
+#' the forms read its natural value (natural_parameters()).
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param skip Flat names the modules do not read.
@@ -598,6 +625,12 @@ growth_value_in_year <- function(rows, growth_rows, label) {
 #'   parameter.
 #' @noRd
 module_parameter_paths <- function(parameter_table, skip) {
+  natural_rows <- parameter_table[!is.na(parameter_table[["lower"]]), ]
+  natural_rows[["flat_label"]] <- flat_label(
+    dplyr::mutate(natural_rows, label = .data[["original_label"]])
+  )
+  natural_rows[["name"]] <- natural_rows[["natural_name"]]
+  parameter_table <- dplyr::bind_rows(parameter_table, natural_rows)
   rows <- parameter_table[
     !duplicated(parameter_table[["name"]]) &
       !parameter_table[["name"]] %in% skip,
@@ -611,6 +644,257 @@ module_parameter_paths <- function(parameter_table, skip) {
     }
   })
   stats::setNames(paths, rows[["name"]])
+}
+
+#' Module parameters on the scale they are estimated on
+#'
+#' The tibble gives natural values, such as M = 0.2. A label whose rules
+#' (parameter_rules()) have a log or logit transformation is estimated on
+#' that scale, so this checks each value against its bounds, transforms it
+#' once and renames it log_* or logit_*, as growth_to_working_scale() does
+#' for growth. The process on such a label, and its own rows, name it by
+#' that working label (add_process()). Each transformed row keeps the bounds
+#' of its natural value in `lower` and `upper`, for the model, which turns
+#' the working values back before the forms run (natural_parameters()), and
+#' for get_estimates(). A bound named by a label, such as steep_max for
+#' Ricker steepness, is that row's value.
+#'
+#' @param parameters The parameter table, after growth_to_working_scale().
+#' @return The table with working values and labels, and the columns
+#'   `lower` and `upper` (NA for a row that is not transformed here).
+#' @noRd
+rules_to_working_scale <- function(parameters) {
+  rules <- parameter_rules(parameters)
+  transformation <- rules[["transformation"]]
+  lower <- vapply(seq_len(nrow(parameters)), function(row) {
+    bound_value(parameters, row, rules[["lower"]][[row]])
+  }, numeric(1))
+  upper <- vapply(seq_len(nrow(parameters)), function(row) {
+    bound_value(parameters, row, rules[["upper"]][[row]])
+  }, numeric(1))
+  check_natural_values(parameters, transformation, lower, upper)
+  is_log <- transformation == "log"
+  is_logit <- transformation == "logit"
+  is_transformed <- is_log | is_logit
+  parameters[["value"]][is_log] <- log(parameters[["value"]][is_log])
+  parameters[["value"]][is_logit] <- logit(
+    lower[is_logit], upper[is_logit], parameters[["value"]][is_logit]
+  )
+  parameters[["working_scale"]][is_transformed] <-
+    transformation[is_transformed]
+  parameters[["lower"]] <- dplyr::if_else(is_transformed, lower, NA_real_)
+  parameters[["upper"]] <- dplyr::if_else(is_transformed, upper, NA_real_)
+  parameters[["label"]] <- working_label(parameters, transformation)
+  parameters
+}
+
+#' Each row's label on the scale the model estimates it
+#'
+#' log_M for M, logit_steepness for steepness, and the label itself for a
+#' label that is not transformed.
+#'
+#' @param parameters Rows of the parameter tibble.
+#' @param transformation Each row's transformation, from parameter_rules().
+#' @noRd
+working_label <- function(parameters,
+                          transformation = parameter_rules(
+                            parameters
+                          )[["transformation"]]) {
+  dplyr::if_else(
+    transformation == "identity", parameters[["label"]],
+    paste(transformation, parameters[["label"]], sep = "_")
+  )
+}
+
+#' The value of 1 row's bound
+#'
+#' @param parameters The parameter table.
+#' @param row The row's position.
+#' @param bound A number, or the label of the row of the same module and
+#'   owner whose value is the bound, such as steep_max.
+#' @return 1 number, NA when the named row is missing.
+#' @noRd
+bound_value <- function(parameters, row, bound) {
+  if (is.numeric(bound)) {
+    return(bound)
+  }
+  owner <- parameter_owner(parameters)
+  is_bound_row <- parameters[["module_name"]] %in%
+    parameters[["module_name"]][row] &
+    owner %in% owner[row] & parameters[["label"]] == bound
+  parameters[["value"]][is_bound_row][1]
+}
+
+#' A natural value on its working scale, and back
+#'
+#' @param value Values of 1 label.
+#' @param transformation "identity", "log" or "logit".
+#' @param lower,upper The bounds of a logit.
+#' @noRd
+to_working_scale <- function(value, transformation, lower, upper) {
+  switch(transformation,
+    identity = value,
+    log = log(value),
+    logit = logit(lower, upper, value)
+  )
+}
+
+#' @rdname to_working_scale
+#' @noRd
+to_natural_scale <- function(value, transformation, lower, upper) {
+  switch(transformation,
+    identity = value,
+    log = exp(value),
+    logit = inv_logit(lower, upper, value)
+  )
+}
+
+#' Stop when a natural value is outside the bounds of its label
+#'
+#' A log value must be above 0 and a logit value between its bounds, or its
+#' working value would not be finite. A derived value is NA, as the model
+#' computes it.
+#'
+#' @param parameters The parameter table, with natural values.
+#' @param transformation,lower,upper Each row's transformation and bounds.
+#' @noRd
+check_natural_values <- function(parameters, transformation, lower, upper) {
+  value <- parameters[["value"]]
+  is_outside <- transformation != "identity" & !is.na(value) &
+    !(value > lower & value < upper)
+  is_outside[is.na(is_outside)] <- TRUE
+  if (!any(is_outside)) {
+    return(invisible(TRUE))
+  }
+  outside <- unique(paste(
+    parameters[["module_name"]][is_outside],
+    parameters[["label"]][is_outside]
+  ))
+  first <- which(is_outside)[1]
+  label <- parameters[["label"]][first]
+  bounds <- if (transformation[first] == "log") {
+    "above 0"
+  } else {
+    paste("above", lower[first], "and below", upper[first])
+  }
+  cli::cli_abort(c(
+    "x" = "{cli::qty(length(outside))}{.val {outside}}
+    {?has a value/have values} outside {?its/their} bounds.",
+    "i" = "{.val {label}} is {.val {value[first]}}. It must be {bounds}, so
+    that its {transformation[first]} is finite.",
+    "i" = "Values are on the natural scale, such as 0.2 for M. For a value on
+    a bound, use a value just inside it, such as {.code plogis(20)} for 1 or
+    {.code exp(-200)} for 0.",
+    "i" = "Find the rows with {.code dplyr::filter(parameters, module_name ==
+    \"{parameters[['module_name']][first]}\", label == \"{label}\")}."
+  ))
+}
+
+#' The natural values of the transformed parameters, for the forms
+#'
+#' Each parameter estimated on a log or logit scale (rules_to_working_scale())
+#' is added under its natural name, such as "NaturalMortality.M", with the
+#' expressions the forms used before they read natural values, so the
+#' objective does not change: exp(x) and inv_logit(lower, upper, x) =
+#' lower + (upper - lower) / (1 + exp(-x)).
+#'
+#' @param parameters The flat parameter list, with derived values.
+#' @param model_data The model data, whose `natural_parameters` give the
+#'   working name, transformation and bounds of each natural name.
+#' @return The parameter list with the natural values added.
+#' @noRd
+natural_parameters <- function(parameters, model_data) {
+  for (natural_name in names(model_data[["natural_parameters"]])) {
+    spec <- model_data[["natural_parameters"]][[natural_name]]
+    parameters[[natural_name]] <- to_natural_scale(
+      parameters[[spec[["working_name"]]]], spec[["transformation"]],
+      spec[["lower"]], spec[["upper"]]
+    )
+  }
+  parameters
+}
+
+#' The working name, transformation and bounds of each natural name
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @return A list by natural name, for `model_data$natural_parameters`.
+#' @noRd
+natural_parameter_specs <- function(parameter_table) {
+  rows <- dplyr::filter(parameter_table, !is.na(.data[["lower"]]))
+  rows <- rows[!duplicated(rows[["natural_name"]]), ]
+  specs <- lapply(seq_len(nrow(rows)), function(row) {
+    list(
+      working_name = rows[["name"]][row],
+      transformation = rows[["working_scale"]][row],
+      lower = rows[["lower"]][row],
+      upper = rows[["upper"]][row]
+    )
+  })
+  stats::setNames(specs, rows[["natural_name"]])
+}
+
+# Labels that were written on their working scale, by their old label, with
+# the natural label that replaced them and how an old value x becomes natural
+# (cli markup, for check_renamed_labels()).
+# initialize_fims(), add_process() and add_priors() stop on an old label, so
+# an old value is never read as a natural one.
+renamed_labels <- tibble::tribble(
+  ~old_label, ~label, ~conversion,
+  "log_M", "M", "{.code exp(x)}",
+  "log_M_ref", "M_ref", "{.code exp(x)}",
+  "log_rzero", "R0", "{.code exp(x)}",
+  "logit_steep", "steepness", paste(
+    "{.code inv_logit(0.2, 1, x)}, or {.code inv_logit(0.2, steep_max, x)}",
+    "for Ricker"
+  ),
+  "log_init_naa", "init_naa", "{.code exp(x)}",
+  "log_q", "q", "{.code exp(x)}",
+  "log_Fmort", "Fmort", "{.code exp(x)}",
+  "logit_sel_at_age", "sel_at_age", "{.code inv_logit(0, 1, x)}",
+  "logit_asymptote", "asymptote", "{.code inv_logit(0, 1, x)}",
+  "log_sd", "sd", "{.code exp(x)}",
+  "logit_rho", "rho", "{.code inv_logit(-1, 1, x)}"
+)
+
+#' Stop on a row with an old label
+#'
+#' A prior's own rows are labeled by its density's parameters, such as
+#' log_sd, so they are not old labels.
+#'
+#' @param parameters The parameter tibble.
+#' @noRd
+check_renamed_labels <- function(parameters) {
+  parameters <- add_process_columns(parameters)
+  is_prior_row <- parameters[["distribution_type"]] %in% "prior" &
+    !is.na(parameters[["target_label"]])
+  old_labels <- unique(parameters[["label"]][
+    parameters[["label"]] %in% renamed_labels[["old_label"]] & !is_prior_row
+  ])
+  if (length(old_labels) == 0) {
+    return(invisible(TRUE))
+  }
+  renamed <- renamed_labels[
+    match(old_labels, renamed_labels[["old_label"]]),
+  ]
+  # 1 line per old label, so a script with several old labels is fixed in 1
+  # pass.
+  renamed_lines <- vapply(seq_len(nrow(renamed)), function(i) {
+    cli::format_inline(paste0(
+      "{.val {renamed[['old_label']][i]}} is now ",
+      "{.val {renamed[['label']][i]}}. An old value x is ",
+      renamed[["conversion"]][i], "."
+    ))
+  }, character(1))
+  cli::cli_abort(c(
+    "x" = "{.var parameters} has rows labeled {.val {old_labels}}.",
+    "i" = "Values are on the natural scale, under natural labels, such as
+    {.code M = 0.2} for {.code log_M = log(0.2)}.",
+    stats::setNames(renamed_lines, rep("*", length(renamed_lines))),
+    "i" = "{.fn setup_default_parameters} writes the natural labels and
+    values.",
+    "i" = "Find the rows with {.code dplyr::filter(parameters, label ==
+    \"{old_labels[1]}\")}."
+  ))
 }
 
 #' Regroup flat parameter names into a nested list
@@ -700,13 +984,16 @@ check_derived_rows <- function(parameters, axes) {
     target = parameters[["target_label"]][is_deviation]
   ))
   key_columns <- c("timing", "age", axes, intersect("to", names(parameters)))
+  # The deviations name their target by the scale the model estimates it on,
+  # such as log_q for the q rows.
+  working_labels <- working_label(parameters)
   for (process in seq_len(nrow(processes))) {
     module_name <- processes[["module_name"]][process]
     target <- processes[["target"]][process]
     rows <- parameters[
       parameters[["module_name"]] %in% module_name &
         owner %in% processes[["owner"]][process] &
-        parameters[["label"]] %in% target &
+        working_labels %in% target &
         is.na(parameters[["target_label"]]),
     ]
     edited <- rows[!rows[["estimation_type"]] %in% "derived", ]
@@ -733,7 +1020,9 @@ check_derived_rows <- function(parameters, axes) {
     } else {
       ""
     }
-    name <- paste(c(module_name, stats::na.omit(owner_name), target),
+    # The user's label, such as q, not the log_q the model estimates.
+    label <- rows[["label"]][1]
+    name <- paste(c(module_name, stats::na.omit(owner_name), label),
       collapse = "."
     )
     if (nrow(edited) > 0) {
@@ -748,7 +1037,7 @@ check_derived_rows <- function(parameters, axes) {
         random term are not implemented.",
         "i" = "Count the rows by estimation type with
         {.code dplyr::count(dplyr::filter(parameters, module_name ==
-        \"{module_name}\"{owner_filter}, label == \"{target}\"),
+        \"{module_name}\"{owner_filter}, label == \"{label}\"),
         estimation_type)}."
       ))
     }
@@ -761,7 +1050,7 @@ check_derived_rows <- function(parameters, axes) {
       derived row. A number there would be ignored. Set start values on the
       {.val expected_mean} or {.val deviation} rows instead.",
       "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
-      == \"{module_name}\"{owner_filter}, label == \"{target}\",
+      == \"{module_name}\"{owner_filter}, label == \"{label}\",
       !is.na(value))}."
     ))
   }
@@ -837,10 +1126,12 @@ derived_value_sources <- function(parameter_table, rows, axes) {
   key_columns <- c(
     "timing", "age", axes, intersect("to", names(parameter_table))
   )
+  # A process's own rows name its target by the scale the model estimates
+  # it on, such as log_q.
   process_rows <- function(label) {
     parameter_table[
       parameter_table[["original_label"]] %in% label &
-        parameter_table[["target_label"]] %in% rows[["original_label"]][1] &
+        parameter_table[["target_label"]] %in% rows[["label"]][1] &
         parameter_table[["module_name"]] == rows[["module_name"]][1] &
         owner %in% parameter_owner(rows)[1],
     ]

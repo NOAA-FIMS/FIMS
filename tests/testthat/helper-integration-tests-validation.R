@@ -222,23 +222,36 @@ validate_fims <- function(
           input
         )
       ) |>
-      # Restore the "true" log_q value for testing
+      # Restore the "true" q value for testing
       dplyr::mutate(
         input = dplyr::if_else(
-          label == "log_q",
-          # The model will not always run when log_q is very small.
-          # We reset log_q to log(1.0) for estimation runs. For testing, restore
-          # the input value to the original "true" log_q.
-          log(om_output[["survey_q"]][["survey1"]]),
+          label == "q",
+          # The model will not always run when q is very small.
+          # We reset q to 1 for estimation runs. For testing, restore
+          # the input value to the original "true" q.
+          om_output[["survey_q"]][["survey1"]],
           # keep original otherwise
           input
+        )
+      ) |>
+      # Values estimated on the log scale, such as Fmort and q, are checked on
+      # that scale, where the model estimates them. By the delta method,
+      # log(estimated) has a standard error of uncertainty / estimated.
+      dplyr::mutate(
+        is_log = label %in% c("M", "R0", "q", "Fmort", "init_naa", "sd"),
+        uncertainty = dplyr::if_else(
+          is_log, uncertainty / estimated, uncertainty
+        ),
+        dplyr::across(
+          c("estimated", "input"),
+          \(value) replace(value, is_log, log(value[is_log]))
         )
       ) |>
       # Check if estimate is within 2 standard errors (95% confidence)
       dplyr::mutate(
         absolute_error = abs(estimated - input),
         # 95% CI bound (1.96 * SE). Rounding matches output precision to prevent false
-        # test failures on parameters like survey log_q (e.g., absolute_error = 0.1
+        # test failures on parameters like survey q (e.g., absolute_error = 0.1
         # vs qnorm(0.975) * uncertainty = 0.08467044)
         rounded_confidence_threshold = round(
           qnorm(0.975) * uncertainty,
@@ -301,8 +314,9 @@ verify_fims_deterministic <- function(
   # Compare log(R0) to true value
   if (use_fimsfit) {
     fims_logR0 <- estimates |>
-      dplyr::filter(label == "log_rzero") |>
-      dplyr::pull(estimated)
+      dplyr::filter(label == "R0") |>
+      dplyr::pull(estimated) |>
+      log()
   } else {
     fims_logR0 <- estimates[36, "Estimate"]
   }

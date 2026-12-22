@@ -5,39 +5,38 @@
 # over ages of selectivity * numbers at age, times weight at age for an index
 # in weight. Each form returns the q that multiplies E in each year, so the
 # expected index is q * E. Every fleet has 1 Catchability module. A fleet
-# with no index data keeps its log_q constant.
+# with no index data keeps its q constant.
 #
 # This file is named index_catchability.R, not catchability.R, so that R
 # reads it after R/forms.R, which defines fims_form().
 
 #' Linear catchability
 #'
-#' q = exp(log_q), so the expected index is proportional to E. log_q can
-#' vary by year.
+#' The expected index is q * E, proportional to E. q can vary by year.
 #'
-#' @param log_q Catchability on the log scale.
+#' @param q Catchability, estimated on the log scale.
 #' @return q.
 #' @noRd
-linear_catchability <- function(log_q) {
-  exp(log_q)
+linear_catchability <- function(q) {
+  q
 }
 
 #' Power catchability
 #'
-#' The expected index is exp(log_q) * E^(1 + power), as for the power link of
+#' The expected index is q * E^(1 + power), as for the power link of
 #' Stock Synthesis (Q * x^(1 + c)) and StateSpaceSIR (q * N^(1 + beta)). With
 #' power < 0 the index changes more slowly than the population
 #' (hyperstability), and with power > 0 it changes faster (hyperdepletion).
-#' This returns the q that multiplies E, exp(log_q) * E^power, so power = 0
-#' is linear catchability.
+#' This returns the q that multiplies E, q * E^power, so power = 0 is linear
+#' catchability.
 #'
 #' @param index_without_q The expected index without q, E, 1 value per year.
-#' @param log_q Catchability on the log scale.
+#' @param q Catchability, estimated on the log scale.
 #' @param power The exponent of E minus 1, so 0 is linear.
 #' @return q in each year.
 #' @noRd
-power_catchability <- function(index_without_q, log_q, power) {
-  exp(log_q) * index_without_q^power
+power_catchability <- function(index_without_q, q, power) {
+  q * index_without_q^power
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
@@ -49,13 +48,14 @@ catchability_forms <- list(
     evaluate = linear_catchability,
     parameters = function(data) {
       tibble::tibble(
-        label = "log_q", value = 0, estimation_type = "fixed_effects"
+        label = "q", value = 1, estimation_type = "fixed_effects"
       )
     },
     inputs = character(0),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_q", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "q", NA, NA, FALSE, "log", 0, Inf
     )
   ),
   # power starts at 0, the linear form, and is constant unless the user
@@ -64,16 +64,17 @@ catchability_forms <- list(
     evaluate = power_catchability,
     parameters = function(data) {
       tibble::tibble(
-        label = c("log_q", "power"),
-        value = 0,
+        label = c("q", "power"),
+        value = c(1, 0),
         estimation_type = c("fixed_effects", "constant")
       )
     },
     inputs = "index_without_q",
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_q", NA, NA, FALSE,
-      "power", NA, NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "q", NA, NA, FALSE, "log", 0, Inf,
+      "power", NA, NA, FALSE, "identity", -Inf, Inf
     )
   )
 )

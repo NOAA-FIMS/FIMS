@@ -308,12 +308,12 @@ test_that("`setup_default_parameters()` works with edge cases", {
     distribution = NA_character_
   )
 
-  #' @description Test that `log_sd` is not created when distribution is not specified.
-  log_sd_value <- recruitment_without_distribution |>
-    dplyr::filter(.data[["label"]] == "log_sd") |>
+  #' @description Test that `sd` is not created when distribution is not specified.
+  sd_value <- recruitment_without_distribution |>
+    dplyr::filter(.data[["label"]] == "sd") |>
     dplyr::pull(.data[["value"]])
 
-  expect_equal(log_sd_value, numeric(0))
+  expect_equal(sd_value, numeric(0))
 
   #' @description Test that `log_devs` estimation_type is constant when distribution is not specified.
   log_devs_value <- recruitment_without_distribution |>
@@ -336,20 +336,20 @@ test_that("`setup_default_parameters()` works with edge cases", {
       observed = dplyr::if_else(type == "catch" & timing == 3, 0, observed)
     ) |>
     FIMSFrame()
-  log_Fmort_defaults <- setup_default_Fleet(
+  fmort_defaults <- setup_default_Fleet(
     data = zero_catch_data,
     fleet = "fleet1"
   ) |>
-    dplyr::filter(.data[["label"]] == "log_Fmort")
-  #' @description Test that `log_Fmort` is fixed at -200 in a year with a catch of 0.
+    dplyr::filter(.data[["label"]] == "Fmort")
+  #' @description Test that `Fmort` is fixed at exp(-200) in a year with a catch of 0.
   expect_equal(
-    dplyr::filter(log_Fmort_defaults, .data[["timing"]] == 3) |>
+    dplyr::filter(fmort_defaults, .data[["timing"]] == 3) |>
       dplyr::select("value", "estimation_type"),
-    tibble::tibble(value = -200, estimation_type = "constant")
+    tibble::tibble(value = exp(-200), estimation_type = "constant")
   )
-  #' @description Test that `log_Fmort` stays estimated in years with catch.
+  #' @description Test that `Fmort` stays estimated in years with catch.
   expect_equal(
-    dplyr::filter(log_Fmort_defaults, .data[["timing"]] != 3) |>
+    dplyr::filter(fmort_defaults, .data[["timing"]] != 3) |>
       dplyr::pull(.data[["estimation_type"]]) |>
       unique(),
     "fixed_effects"

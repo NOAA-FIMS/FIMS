@@ -21,11 +21,14 @@
 #' @return A named list by flat parameter name. Each has `set` (the set of
 #'   each category), and by set `positions` (where its values are in the
 #'   parameter, NULL for the whole parameter) and `shape` (the number of
-#'   years and ages of a matrix by year, NULL for a vector).
+#'   years and ages of a matrix by year, NULL for a vector). A parameter
+#'   estimated on a log or logit scale has the same entry under its natural
+#'   name too, such as "Selectivity.fleet1.sel_at_age", which the forms read
+#'   (natural_parameters()).
 #' @noRd
 parameter_sets <- function(parameter_table, categories) {
   names <- unique(parameter_table[["name"]])
-  lapply(stats::setNames(names, names), function(name) {
+  sets <- lapply(stats::setNames(names, names), function(name) {
     rows <- parameter_table[parameter_table[["name"]] == name, ]
     rows_of_category <- category_rows(
       rows, categories, value_keys(rows)
@@ -61,6 +64,12 @@ parameter_sets <- function(parameter_table, categories) {
       shape = lapply(sets, `[[`, "shape")
     )
   })
+  renamed <- parameter_table[
+    parameter_table[["natural_name"]] != parameter_table[["name"]],
+  ]
+  renamed <- renamed[!duplicated(renamed[["natural_name"]]), ]
+  sets[renamed[["natural_name"]]] <- sets[renamed[["name"]]]
+  sets
 }
 
 #' The values of 1 set of a parameter, in the shape a module expects

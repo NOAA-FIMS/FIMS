@@ -121,9 +121,9 @@ core_configurations <- function() {
       estimation_type = "fixed_effects"
     )
   }
-  log_rzero <- default_parameters[["value"]][
-    default_parameters[["label"]] == "log_rzero"
-  ]
+  log_r0 <- log(default_parameters[["value"]][
+    default_parameters[["label"]] == "R0"
+  ])
   # log_r reads no deviations before the 2nd year, so the initial numbers are
   # Free.
   log_r_parameters <- setup_default_parameters(
@@ -131,16 +131,16 @@ core_configurations <- function() {
     initial_numbers = "Free"
   ) |>
     dplyr::mutate(
-      value = dplyr::if_else(label == "log_devs", log_rzero, value),
+      value = dplyr::if_else(label == "log_devs", log_r0, value),
       label = dplyr::if_else(label == "log_devs", "log_r", label)
     )
   priors_parameters <- von_bertalanffy_parameters |>
     add_process(
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability", fleet = "survey1"
     ) |>
     add_process(
-      log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
       module_name = "Fleet", fleet = "fleet1"
     ) |>
     add_priors(
@@ -148,15 +148,15 @@ core_configurations <- function() {
       module_name = "Selectivity", fleet = "fleet1"
     ) |>
     add_priors(
-      log_Fmort ~ normal(mean = -3, sd = 1),
+      log(Fmort) ~ normal(mean = -3, sd = 1),
       module_name = "Fleet", fleet = "fleet1"
     ) |>
     add_priors(
-      log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
+      log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
       module_name = "Catchability", fleet = "survey1"
     ) |>
     add_priors(
-      log_sd ~ normal(mean = log(0.4), sd = 0.2),
+      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(
@@ -167,13 +167,14 @@ core_configurations <- function() {
       log_difference_mean_length_old ~ normal(mean = log(440), sd = 0.1),
       module_name = "Growth"
     )
-  # A prior on a parameter by year with a mean for each year.
+  # A prior on a parameter by year with a mean for each year, on the log
+  # scale.
   per_year_prior <- add_priors(
-    default_parameters, log_Fmort ~ normal(mean = -1, sd = 0.5),
+    default_parameters, log(Fmort) ~ normal(mean = -1, sd = 0.5),
     module_name = "Fleet", fleet = "fleet1"
   )
   per_year_mean <- per_year_prior |>
-    dplyr::filter(label == "log_Fmort", fleet %in% "fleet1") |>
+    dplyr::filter(label == "Fmort", fleet %in% "fleet1") |>
     dplyr::mutate(
       label = "expected_mean", value = -(seq_along(label)) / 10,
       estimation_type = "constant", target_label = "log_Fmort",
@@ -182,21 +183,21 @@ core_configurations <- function() {
   per_year_prior <- per_year_prior |>
     dplyr::filter(!(target_label %in% "log_Fmort" & label == "expected_mean")) |>
     dplyr::bind_rows(per_year_mean)
-  # A process with 1 log_sd for each year.
+  # A process with 1 sd for each year.
   process_sd_by_year <- add_process(
-    default_parameters, log_Fmort ~ 1 + (1 | year),
+    default_parameters, log(Fmort) ~ 1 + (1 | year),
     module_name = "Fleet", fleet = "fleet1",
     estimation_type = "fixed_effects",
     sd = list(value = 0.5, estimation_type = "constant")
   )
-  log_sd_rows <- dplyr::filter(
-    process_sd_by_year, label == "log_sd", target_label %in% "log_Fmort"
+  sd_rows <- dplyr::filter(
+    process_sd_by_year, label == "sd", target_label %in% "log_Fmort"
   )
   process_sd_by_year <- process_sd_by_year |>
-    dplyr::filter(!(label == "log_sd" & target_label %in% "log_Fmort")) |>
+    dplyr::filter(!(label == "sd" & target_label %in% "log_Fmort")) |>
     dplyr::bind_rows(
-      dplyr::slice(log_sd_rows, rep(1, length(years))) |>
-        dplyr::mutate(timing = years, value = log(0.3 + years / 100))
+      dplyr::slice(sd_rows, rep(1, length(years))) |>
+        dplyr::mutate(timing = years, value = 0.3 + years / 100)
     )
   with_default_parameters <- function(data) {
     list(
@@ -217,7 +218,8 @@ core_configurations <- function() {
     ),
     ar1_log_q_blocks = list(
       parameters = add_process(
-        default_parameters, log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
+        default_parameters,
+        log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
         module_name = "Catchability", fleet = "survey1"
       ),
       data = data_big
@@ -231,7 +233,7 @@ core_configurations <- function() {
     ),
     iid_log_M_age_year = list(
       parameters = add_process(
-        default_parameters, log_M ~ 1 + (1 | age:year),
+        default_parameters, log(M) ~ 1 + (1 | age:year),
         module_name = "NaturalMortality", data = data_4_model
       ),
       data = data_big
@@ -245,7 +247,7 @@ core_configurations <- function() {
     ),
     penalized_log_q = list(
       parameters = add_process(
-        default_parameters, log_q ~ 1 + (1 | year),
+        default_parameters, log(q) ~ 1 + (1 | year),
         module_name = "Catchability", fleet = "survey1",
         estimation_type = "fixed_effects",
         sd = list(value = 0.3, estimation_type = "constant")
@@ -254,7 +256,7 @@ core_configurations <- function() {
     ),
     blocks_log_Fmort = list(
       parameters = add_process(
-        default_parameters, log_Fmort ~ cut(year, c(-Inf, 10, 20, Inf)),
+        default_parameters, log(Fmort) ~ cut(year, c(-Inf, 10, 20, Inf)),
         module_name = "Fleet", fleet = "fleet1"
       ),
       data = data_big
@@ -264,7 +266,7 @@ core_configurations <- function() {
     prior_mean_by_year = list(parameters = per_year_prior, data = data_big),
     prior_on_constant = list(
       parameters = add_priors(
-        default_parameters, log_rzero ~ normal(mean = 14, sd = 1),
+        default_parameters, log(R0) ~ normal(mean = 14, sd = 1),
         module_name = "Recruitment"
       ),
       data = data_big
@@ -345,7 +347,7 @@ core_configurations <- function() {
     configurations[["natural_mortality_WeightBased"]][["parameters"]] |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       module_name %in% "NaturalMortality" &
-        label %in% c("log_M_ref", "weight_exponent"),
+        label %in% c("M_ref", "weight_exponent"),
       "fixed_effects", estimation_type
     ))
   configurations

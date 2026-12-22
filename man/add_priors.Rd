@@ -18,7 +18,7 @@ add_priors(
 
 \item{formula}{\code{target ~ normal(mean = , sd = )}, or \verb{target ~} another
 distribution with its arguments. Each argument is 1 number, and the
-distribution scores the target on the scale the model estimates it.}
+distribution scores the target on the scale the left side names.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
 
@@ -30,12 +30,12 @@ takes neither.}
 The parameter tibble with the prior's rows added.
 }
 \description{
-\code{log_q ~ normal(mean = log(0.5), sd = 0.2)}. The prior's mean is written as
+\code{log(q) ~ normal(mean = log(0.5), sd = 0.2)}. The prior's mean is written as
 a constant expected_mean row, and its other parameters as constant rows by
-the names the distribution uses, such as a log_sd row for the sd. Each row's
-\code{target_label} is the parameter's name in the model. \code{\link[=initialize_fims]{initialize_fims()}}
-stops if a row is not constant, as an estimated prior sd would shrink
-toward 0.
+the names the distribution uses, such as a \code{log_sd} row with the log of
+the sd. Each row's \code{target_label} is the parameter's name in the model.
+\code{\link[=initialize_fims]{initialize_fims()}} stops if a row is not constant, as an estimated prior
+sd would shrink toward 0.
 }
 \details{
 A prior on a parameter with 1 value per year, age or category applies to
@@ -53,19 +53,24 @@ A prior can use any distribution of the data's \code{uncertainty} column except
 cannot score a value of the target, such as a lognormal prior on a value
 of 0 or less.
 
-Any parameter can take a prior, named as the model names it:
+Any parameter can take a prior, on its natural value or on the scale the
+model estimates it:
 \itemize{
-\item A module parameter by its tibble label, such as \code{logit_steep} or
-\code{log_q}.
+\item A module parameter by its tibble label, such as \code{steepness} or \code{q}, for
+a prior on the natural value.
+\item The same label with the link of its scale, such as \code{log(q)} or
+\code{logit(steepness)}, for a prior on the scale the model estimates it.
+Any other link stops.
 \item A growth parameter estimated on a log or logit scale by that label, such
 as \code{log_mean_length_young ~ normal(mean = log(280), sd = 0.1)}, so the
 prior's scale is the one the label says. An estimated \code{mean_length_old}
 is \code{log_difference_mean_length_old}, the log of \code{mean_length_old - mean_length_young}. An estimated \code{mean_length_young} below a constant
 \code{mean_length_old} is \code{logit_mean_length_young}, so set the estimation of
 both before \code{add_priors()}.
-\item A process's own parameter by its flat name, such as \code{log_q_log_sd} for
-the sd of a process on \code{log_q}, or \code{log_growth_coefficient_log_sd} on
-growth, and the recruitment \code{log_sd} as \code{log_sd}.
+\item A process's own parameter by the name \code{\link[=get_estimates]{get_estimates()}} shows, such as
+\code{log_q_sd} for the sd of a process on \code{log(q)},
+\code{log_growth_coefficient_sd} on growth, or \code{sd} for recruitment. Add a
+link for a prior on its log, such as \code{log(log_q_sd)}.
 \item An estimated likelihood parameter by its Data label, such as
 \code{index_log_sd}.
 }
@@ -111,11 +116,17 @@ lower at an sdlog of 0.2 and 22\% lower at 0.5.
 \dontrun{
 parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
   dplyr::mutate(estimation_type = dplyr::if_else(
-    label == "logit_steep", "fixed_effects", estimation_type
+    label == "steepness", "fixed_effects", estimation_type
   ))
-# A normal prior on steepness, on the logit scale it is estimated on
+# A normal prior on steepness
 parameters |>
-  add_priors(logit_steep ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
+  add_priors(steepness ~ normal(mean = 0.75, sd = 0.1),
+    module_name = "Recruitment"
+  )
+# A normal prior on steepness on the logit scale it is estimated on
+parameters |>
+  add_priors(
+    logit(steepness) ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
     module_name = "Recruitment"
   )
 # A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05

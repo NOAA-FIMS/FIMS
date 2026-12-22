@@ -22,9 +22,9 @@ dome_normal_rows <- function(data) {
   )
 }
 dome_normal_rules <- tibble::tribble(
-  ~label, ~by_age, ~by_year, ~per_category,
-  "peak", NA, NA, FALSE,
-  "log_width", NA, NA, FALSE
+  ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+  "peak", NA, NA, FALSE, "identity", -Inf, Inf,
+  "log_width", NA, NA, FALSE, "identity", -Inf, Inf
 )
 
 ## IO correctness ----
@@ -59,10 +59,11 @@ test_that("`fims_form()` works with correct inputs", {
     expected = character(0)
   )
   input_rules <- tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category,
-    "log_M_ref", NA, NA, FALSE,
-    "weight_exponent", NA, NA, FALSE,
-    "reference_age", NA, "no", FALSE
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper,
+    "M_ref", NA, NA, FALSE, "log", 0, Inf,
+    "weight_exponent", NA, NA, FALSE, "identity", -Inf, Inf,
+    "reference_age", NA, "no", FALSE, "identity", -Inf, Inf
   )
   #' @description Test that `fims_form()` takes a rule for an input written as a row, as for the reference age of weight-based natural mortality.
   expect_identical(
@@ -135,7 +136,7 @@ test_that("`fims_form()` returns correct error messages", {
   #' @description Test that `fims_form()` errors when a form with no inputs has a default value.
   expect_error(
     object = FIMS:::fims_form(
-      function(log_q = 0) exp(log_q), dome_normal_rows,
+      function(q = 1) q, dome_normal_rows,
       inputs = character(0)
     ),
     regexp = "Its arguments need to be the labels"
@@ -178,7 +179,8 @@ test_that("`fims_form()` returns correct error messages", {
     regexp = "more\\s+than\\s+1\\s+row\\s+for\\s+\"peak\""
   )
   wrong_values <- list(
-    by_age = "every", by_year = "each", per_category = NA
+    by_age = "every", by_year = "each", per_category = NA,
+    transformation = "exp"
   )
   for (column in names(wrong_values)) {
     wrong_rules <- dome_normal_rules
@@ -201,4 +203,29 @@ test_that("`fims_form()` returns correct error messages", {
     ),
     regexp = "have the columns"
   )
+  # Bounds that do not fit the transformation: a log label must have bounds 0
+  # and Inf, a logit label finite bounds with the lower one below the upper
+  # one, and a label with no transformation no bounds.
+  wrong_bounds <- list(
+    list(transformation = "log", lower = -Inf, upper = Inf),
+    list(transformation = "logit", lower = 0, upper = Inf),
+    list(transformation = "logit", lower = 1, upper = 0),
+    list(transformation = "identity", lower = 0, upper = Inf),
+    list(transformation = "logit", lower = 0, upper = "width")
+  )
+  for (bounds in wrong_bounds) {
+    wrong_rules <- dome_normal_rules
+    wrong_rules[["transformation"]][2] <- bounds[["transformation"]]
+    wrong_rules[["lower"]] <- list(-Inf, bounds[["lower"]])
+    wrong_rules[["upper"]] <- list(Inf, bounds[["upper"]])
+    #' @description Test that `fims_form()` errors when a rule's bounds do not fit its transformation, such as a log label with a lower bound of -Inf, or a bound that names no label of the form.
+    expect_error(
+      object = FIMS:::fims_form(
+        dome_normal, dome_normal_rows,
+        rules = wrong_rules
+      ),
+      regexp = "\"log_width\"\\s+has\\s+bounds\\s+that\\s+do\\s+not\\s+fit",
+      label = paste(bounds, collapse = " ")
+    )
+  }
 })

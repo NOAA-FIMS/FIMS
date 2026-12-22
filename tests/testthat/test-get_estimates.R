@@ -72,7 +72,7 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        .data$module_name == "Recruitment" & .data$label == "log_sd",
+        .data$module_name == "Recruitment" & .data$label == "sd",
         "fixed_effects",
         .data$estimation_type
       )
@@ -81,16 +81,17 @@ test_that("`get_estimates()` reports distribution parameters by id", {
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
   estimates <- get_estimates(fit)
-  log_sd_id <- get_input(fit)[["parameter_table"]] |>
+  # The parameter table labels the sd by the log scale it is estimated on.
+  sd_id <- get_input(fit)[["parameter_table"]] |>
     dplyr::filter(
       .data[["module_name"]] == "Recruitment",
       .data[["label"]] == "log_sd"
     ) |>
     dplyr::pull(.data[["parameter_id"]])
-  log_sd_rows <- dplyr::filter(estimates, .data$parameter_id %in% log_sd_id)
-  #' @description Test that `get_estimates()` returns one row for the estimated recruitment `log_sd`.
-  expect_equal(object = nrow(log_sd_rows), expected = 1)
-  #' @description Test that `get_estimates()` reports the recruitment `log_sd` under the module that owns the recruitment deviations.
+  sd_rows <- dplyr::filter(estimates, .data$parameter_id %in% sd_id)
+  #' @description Test that `get_estimates()` returns one row for the estimated recruitment `sd`.
+  expect_equal(object = nrow(sd_rows), expected = 1)
+  #' @description Test that `get_estimates()` reports the recruitment `sd` under the module that owns the recruitment deviations.
   log_devs_module_id <- estimates |>
     dplyr::filter(
       .data$module_name == "Recruitment",
@@ -99,21 +100,21 @@ test_that("`get_estimates()` reports distribution parameters by id", {
     dplyr::pull(.data$module_id) |>
     unique()
   expect_equal(
-    object = unlist(log_sd_rows[c(
+    object = unlist(sd_rows[c(
       "module_name", "module_id", "label", "distribution", "estimation_type"
     )]),
     expected = c(
       module_name = "Recruitment",
       module_id = as.character(log_devs_module_id),
-      label = "log_sd",
+      label = "sd",
       distribution = "normal",
       estimation_type = "fixed_effects"
     )
   )
-  #' @description Test that `get_estimates()` does not report the fixed `log_sd` of the landings and index distributions as parameters.
+  #' @description Test that `get_estimates()` does not report the fixed sd of the landings and index distributions as parameters.
   expect_equal(
     object = sum(
-      estimates[["label"]] == "log_sd" &
+      estimates[["label"]] %in% c("sd", "log_sd") &
         estimates[["module_name"]] != "Recruitment",
       na.rm = TRUE
     ),
@@ -130,8 +131,8 @@ test_that("`get_estimates()` reports the log density of each value", {
   is_log_devs <- parameters[["label"]] %in% "log_devs"
   deviations <- seq(-1, 1, length.out = sum(is_log_devs))
   parameters[["value"]][is_log_devs] <- deviations
-  recruitment_log_sd <- parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "log_sd") |>
+  recruitment_sd <- parameters |>
+    dplyr::filter(module_name == "Recruitment", label == "sd") |>
     dplyr::pull(value)
   fit <- parameters |>
     initialize_fims(data = data_4_model) |>
@@ -148,7 +149,7 @@ test_that("`get_estimates()` reports the log density of each value", {
   expect_equal(
     object = log_devs[["likelihood"]],
     expected = stats::dnorm(
-      deviations, 0, exp(recruitment_log_sd),
+      deviations, 0, recruitment_sd,
       log = TRUE
     )
   )
@@ -277,15 +278,14 @@ test_that("`get_estimates()` handles non-finite derived quantities", {
   data_4_model <- FIMSFrame(data_big)
   parameters <- setup_default_parameters(data = data_4_model)
   # exp(-1000) is exactly zero in double precision, so the expected catch in
-  # the first year is zero and its log is -Inf
-  first_log_fmort <- which(
-    parameters[["fleet"]] == "fleet1" & parameters[["label"]] == "log_Fmort"
-  )[1]
-  parameters[["value"]][first_log_fmort] <- -1000
-  parameters[["estimation_type"]][first_log_fmort] <- "constant"
-  fit <- parameters |>
-    initialize_fims(data = data_4_model) |>
-    fit_fims(optimize = FALSE)
+  # the first year is zero and its log is -Inf. An Fmort of 0 is outside its
+  # bounds in the parameter tibble, so the first fleet1 value is set and held
+  # on the log scale in the model input.
+  input <- initialize_fims(parameters, data = data_4_model)
+  log_fmort_name <- "Fleet.fleet1.log_Fmort"
+  input[["parameters"]][[log_fmort_name]][1] <- -1000
+  input[["map"]][[log_fmort_name]][1] <- NA
+  fit <- fit_fims(input, optimize = FALSE)
   #' @description Test that `get_estimates()` works when a derived quantity is infinite.
   expect_no_error(estimates <- get_estimates(fit))
   log_catch_expected <- estimates |>
@@ -392,7 +392,7 @@ test_that("`get_estimates()` works for a model without random effects", {
   # Without a distribution on the recruitment deviations, the model has no
   # random-effect distribution and so no distribution parameters to report.
   # initialize_fims() requires the deviations to be constant in that case.
-  recruitment_deviations <- c("log_devs", "log_sd")
+  recruitment_deviations <- c("log_devs", "sd")
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
@@ -418,9 +418,9 @@ test_that("`get_estimates()` works for a model without random effects", {
     fit_fims(optimize = FALSE)
   #' @description Test that `get_estimates()` works when the model has no random-effect distribution.
   expect_no_error(estimates <- get_estimates(fit))
-  #' @description Test that `get_estimates()` reports no `log_sd` row when no random-effect distribution has one.
+  #' @description Test that `get_estimates()` reports no `sd` row when no random-effect distribution has one.
   expect_equal(
-    object = sum(estimates[["label"]] == "log_sd", na.rm = TRUE),
+    object = sum(estimates[["label"]] %in% c("sd", "log_sd")),
     expected = 0
   )
 })
@@ -444,8 +444,8 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
         get_start_year(data_4_model):get_end_year(data_4_model),
         each = n_ages
       ),
-      value = rep(seq_len(n_years), each = n_ages) / 10 +
-        rep(seq_len(n_ages), times = n_years) / 100,
+      value = stats::plogis(rep(seq_len(n_years), each = n_ages) / 10 +
+        rep(seq_len(n_ages), times = n_years) / 100),
       estimation_type = "constant"
     )
   parameters <- setup_default_parameters(data = data_4_model) |>
@@ -459,7 +459,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
   #' @description Test that `get_estimates()` works when age-specific selectivity has 1 set of values per year.
   expect_no_error(estimates <- get_estimates(fit))
   selectivity <- estimates |>
-    dplyr::filter(.data$label == "logit_sel_at_age")
+    dplyr::filter(.data$label == "sel_at_age")
   #' @description Test that each time-varying age-specific selectivity value is labelled with its year and age.
   expect_equal(
     object = selectivity[["year"]],
@@ -472,57 +472,119 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
   #' @description Test that each time-varying age-specific selectivity value is reported with the year and age it was given for.
   expect_equal(
     object = selectivity[["input"]],
-    expected = selectivity[["year"]] / 10 +
-      match(selectivity[["age"]], get_ages(data_4_model)) / 100
+    expected = stats::plogis(selectivity[["year"]] / 10 +
+      match(selectivity[["age"]], get_ages(data_4_model)) / 100)
   )
   clear()
 })
 
-test_that("`get_estimates()` works with time-varying log_q", {
+test_that("`get_estimates()` works with time-varying q", {
   data_4_model <- FIMSFrame(data_big)
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
   default_parameters <- setup_default_parameters(data = data_4_model)
-  # 1 log_q per year for survey1, in year order, with a different value in each
+  # 1 q per year for survey1, in year order, with a different value in each
   # year so the labels can be checked against the values
-  set_survey_log_q <- function(values) {
-    log_q_rows <- default_parameters |>
-      dplyr::filter(.data$fleet == "survey1", .data$label == "log_q") |>
+  set_survey_q <- function(values) {
+    q_rows <- default_parameters |>
+      dplyr::filter(.data$fleet == "survey1", .data$label == "q") |>
       dplyr::slice(rep(1, length(values))) |>
       dplyr::mutate(timing = years[seq_along(values)], value = values)
     default_parameters |>
-      dplyr::filter(!(.data$fleet == "survey1" & .data$label == "log_q")) |>
-      dplyr::bind_rows(log_q_rows)
+      dplyr::filter(!(.data$fleet == "survey1" & .data$label == "q")) |>
+      dplyr::bind_rows(q_rows)
   }
   get_survey_index <- function(fit) {
     get_report(fit)[["index_expected"]][[2]]
   }
-  constant_fit <- set_survey_log_q(rep(-10, length(years))) |>
+  constant_fit <- set_survey_q(rep(exp(-10), length(years))) |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
   constant_index <- get_survey_index(constant_fit)
   clear()
-  fit <- set_survey_log_q(-10 + years / 100) |>
+  fit <- set_survey_q(exp(-10 + years / 100)) |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
-  log_q <- get_estimates(fit) |>
-    dplyr::filter(.data$label == "log_q", .data$fleet == "survey1")
-  #' @description Test that time-varying log_q values are labeled with their year.
-  expect_equal(object = log_q[["year"]], expected = years)
-  #' @description Test that each time-varying log_q value is reported for the year it was given for.
-  expect_equal(object = log_q[["input"]], expected = -10 + years / 100)
-  #' @description Test that the expected index in each year uses that year's log_q.
+  q <- get_estimates(fit) |>
+    dplyr::filter(.data$label == "q", .data$fleet == "survey1")
+  #' @description Test that time-varying q values are labeled with their year.
+  expect_equal(object = q[["year"]], expected = years)
+  #' @description Test that each time-varying q value is reported for the year it was given for.
+  expect_equal(object = q[["input"]], expected = exp(-10 + years / 100))
+  #' @description Test that the expected index in each year uses that year's q.
   expect_equal(
     object = get_survey_index(fit) / constant_index,
     expected = exp(years / 100)
   )
   clear()
 
-  #' @description Test that a log_q with neither 1 value nor 1 value per year returns an error.
+  #' @description Test that a q with neither 1 value nor 1 value per year returns an error.
   expect_error(
-    set_survey_log_q(c(-10, -10)) |>
+    set_survey_q(exp(c(-10, -10))) |>
       initialize_fims(data = data_4_model) |>
       fit_fims(optimize = FALSE),
-    regexp = "log_q size mismatch"
+    regexp = "q size mismatch"
+  )
+  clear()
+})
+
+test_that("`get_estimates()` reports each transformed value on the natural scale", {
+  data_4_model <- FIMSFrame(data_big)
+  # Steepness is estimated too, so a value on the logit scale is reported.
+  fit <- setup_default_parameters(data = data_4_model) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "steepness", "fixed_effects", estimation_type
+    )) |>
+    initialize_fims(data = data_4_model) |>
+    fit_fims(optimize = TRUE)
+  # Each fixed effect estimated on a log or logit scale, with its estimate
+  # and standard error on that scale from the sdreport.
+  transformed <- get_input(fit)[["parameter_table"]] |>
+    dplyr::filter(
+      !is.na(.data$lower), .data$estimation_type == "fixed_effects"
+    )
+  sdreport <- get_sdreport(fit)
+  sdreport_names <- paste(
+    transformed[["name"]], transformed[["parameter_id"]],
+    sep = "."
+  )
+  working_estimate <- unname(sdreport[["par.fixed"]][sdreport_names])
+  working_se <- unname(sqrt(diag(sdreport[["cov.fixed"]]))[sdreport_names])
+  estimates <- get_estimates(fit)
+  rows <- estimates[
+    match(transformed[["parameter_id"]], estimates[["parameter_id"]]),
+  ]
+  #' @description Test that `get_estimates()` labels each value estimated on the log or logit scale by its natural label, such as R0 and steepness.
+  expect_equal(
+    object = sort(unique(rows[["label"]])),
+    expected = c("Fmort", "R0", "q", "sd", "steepness")
+  )
+  #' @description Test that `get_estimates()` reports the starting value of each transformed value on the natural scale, as the user gave it.
+  expect_equal(
+    object = rows[["input"]],
+    expected = transformed[["original_value"]]
+  )
+  natural_estimate <- purrr::pmap_dbl(
+    list(
+      working_estimate, transformed[["working_scale"]],
+      transformed[["lower"]], transformed[["upper"]]
+    ),
+    FIMS:::to_natural_scale
+  )
+  #' @description Test that `get_estimates()` reports each transformed estimate on the natural scale, exp() or the inverse logit of the model's estimate.
+  expect_equal(object = rows[["estimated"]], expected = natural_estimate)
+  # The derivative of the natural value by the working value: x for x =
+  # exp(w), and (x - a)(b - x) / (b - a) for x on the logit scale from a to b.
+  derivative <- dplyr::if_else(
+    transformed[["working_scale"]] == "log",
+    natural_estimate,
+    (natural_estimate - transformed[["lower"]]) *
+      (transformed[["upper"]] - natural_estimate) /
+      (transformed[["upper"]] - transformed[["lower"]])
+  )
+  #' @description Test that `get_estimates()` reports the delta-method standard error of each transformed estimate, its derivative times the standard error on the model's scale.
+  expect_equal(
+    object = rows[["uncertainty"]],
+    expected = derivative * working_se
   )
   clear()
 })
@@ -552,10 +614,10 @@ test_that("`get_estimates()` reports calendar years", {
     expected = c(years, max(years) + 1L)
   )
 
-  log_Fmort <- estimates |>
-    dplyr::filter(.data$label == "log_Fmort", .data$fleet == "fleet1")
+  fmort <- estimates |>
+    dplyr::filter(.data$label == "Fmort", .data$fleet == "fleet1")
   #' @description Test that estimates expose calendar years and no positional year index.
-  expect_equal(object = log_Fmort[["year"]], expected = years)
+  expect_equal(object = fmort[["year"]], expected = years)
   expect_false("year_i" %in% names(estimates))
   clear()
 })
@@ -757,14 +819,14 @@ test_that("`get_estimates()` lists a process sd and conditional age-at-length", 
   data_4_model <- FIMSFrame(data_big)
   process_fit <- setup_default_parameters(data_4_model) |>
     add_process(
-      log_q ~ 1 + (1 | year),
+      log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
   process_sd <- get_estimates(process_fit) |>
-    dplyr::filter(.data[["label"]] == "log_q_log_sd")
+    dplyr::filter(.data[["label"]] == "log_q_sd")
   #' @description Test that `get_estimates()` lists the sd of a process added with `add_process()` once, as the sd of a normal distribution.
   expect_equal(
     object = process_sd[["distribution"]],
@@ -830,9 +892,8 @@ test_that("`get_estimates()` leaves the process columns NA on constant process v
   deviations <- seq(-0.5, 0.5, length.out = sum(is_log_devs))
   parameters[["value"]][is_log_devs] <- deviations
   recruitment_sd <- parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "log_sd") |>
-    dplyr::pull(value) |>
-    exp()
+    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::pull(value)
   input <- suppressWarnings(initialize_fims(parameters, data = data_10_years))
   log_devs <- fit_fims(input, optimize = FALSE) |>
     get_estimates() |>

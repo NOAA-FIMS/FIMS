@@ -21,16 +21,17 @@ partition_reserved_names <- c(
   "distribution_type", "distribution", "map_group", "target_label",
   "re_structure", "type", "type_id", "observed", "unit", "uncertainty",
   "name", "flat_label", "original_label", "original_value", "working_scale",
-  "parameter_id", "rtmb_name", "rtmb_level", "input", "estimated",
-  "expected", "input_type", "lpdf", "likelihood", "log_sd", "log_like_cv",
-  "fitted_uncertainty", "gradient", "axis_key", "category", "year", "season",
-  "population", "joint", "from", "to", "fraction", "transition_name"
+  "natural_name", "lower", "upper", "parameter_id", "rtmb_name",
+  "rtmb_level", "input", "estimated", "expected", "input_type", "lpdf",
+  "likelihood", "log_sd", "log_like_cv", "fitted_uncertainty", "gradient",
+  "axis_key", "category", "year", "season", "population", "joint", "from",
+  "to", "fraction", "transition_name"
 )
 
 # The data columns FIMS reads. A data type can also read columns of its own,
 # its `keys` (R/observations.R), such as a birth year. Any other data column
 # that is not an axis is ignored with a warning. check_fishing_columns()
-# stops the build instead when setup split the log_Fmort rows by it.
+# stops the build instead when setup split the Fmort rows by it.
 data_columns <- c(
   "type", "fleet", "timing", "age", "length", "observed", "unit",
   "uncertainty", "fraction"
@@ -49,8 +50,8 @@ data_columns <- c(
 #' value for a parameter and a sum for an observation. The data need the same
 #' columns, and parameters that differ by category get rows with levels in
 #' them, such as from
-#' `add_process(log_M ~ sex, module_name = "NaturalMortality")`. A column
-#' the parameter tibble already has keeps its levels, such as the `log_Fmort`
+#' `add_process(log(M) ~ sex, module_name = "NaturalMortality")`. A column
+#' the parameter tibble already has keeps its levels, such as the `Fmort`
 #' rows by area that [setup_default_parameters()] writes for catch by area.
 #'
 #' All categories share 1 stock-recruit curve, which reads the spawning
@@ -117,7 +118,7 @@ add_partition <- function(parameters, ..., exclude = NULL) {
     crossed
   }
   check_category_table(categories)
-  # setup_default_parameters() writes axis columns for the log_Fmort rows of
+  # setup_default_parameters() writes axis columns for the Fmort rows of
   # a fleet with catch by level, and those levels stay.
   for (axis in setdiff(names(categories), names(parameters))) {
     parameters[[axis]] <- NA_character_
@@ -210,10 +211,10 @@ partition_axes <- function(parameters) {
 #'
 #' A level on a parameter row in a column that is not an axis would limit the
 #' row to fish the model does not track, so every category would read it.
-#' setup_default_parameters() writes log_Fmort rows with the levels of each
-#' data column FIMS does not read, and a process or prior on log_Fmort copies
-#' them. So log_Fmort rows may have levels in data columns, which
-#' check_fishing_columns() and the log_Fmort size checks read.
+#' setup_default_parameters() writes Fmort rows with the levels of each
+#' data column FIMS does not read, and a process or prior on Fmort copies
+#' them. So Fmort rows may have levels in data columns, which
+#' check_fishing_columns() and the Fmort size checks read.
 #'
 #' @param parameters The parameter tibble.
 #' @param axes The axes of the partition.
@@ -221,10 +222,10 @@ partition_axes <- function(parameters) {
 #' @return The column names, character(0) when there are none.
 #' @noRd
 non_axis_columns <- function(parameters, axes, data_columns) {
-  is_log_fmort <- parameters[["label"]] %in% "log_Fmort" |
+  is_fmort <- parameters[["label"]] %in% "Fmort" |
     add_process_columns(parameters)[["target_label"]] %in% "log_Fmort"
   Filter(function(column) {
-    is_checked <- !(is_log_fmort & column %in% data_columns)
+    is_checked <- !(is_fmort & column %in% data_columns)
     any(!is.na(parameters[[column]][is_checked]))
   }, setdiff(names(parameters), c(partition_reserved_names, axes)))
 }
@@ -401,7 +402,7 @@ initialize_partition <- function(parameters, data) {
         parameters, categories, get_ages(data), catch_fleets
       )
     },
-    # With no axes, the catch-row and log_Fmort size checks of
+    # With no axes, the catch-row and Fmort size checks of
     # initialize_fims() report a column that splits a year.
     if (length(axes) > 0) {
       check_fishing_columns(parameters, axes, names(data_rows))
@@ -468,19 +469,19 @@ check_parameter_axes <- function(parameters, categories, ages,
     read <- category_rows(
       module_rows[rows, ], categories, value_keys(module_rows[rows, ])
     )
-    # log_Fmort rows follow the catch rows, so only the categories a fleet
+    # Fmort rows follow the catch rows, so only the categories a fleet
     # fishes need them, which check_fishing_rows() checks year by year.
     missing <- which(lengths(read[["rows"]]) == 0)
-    if (length(missing) > 0 && label != "log_Fmort") {
+    if (length(missing) > 0 && label != "Fmort") {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has no row for the category
         {.val {category_labels(categories)[missing[1]]}}."
       ))
     }
-    # For a fleet with catch, check_fishing_rows() reports 2 log_Fmort rows
+    # For a fleet with catch, check_fishing_rows() reports 2 Fmort rows
     # for 1 category and year, and names the column that splits them. It
     # does not read fleets without catch, such as a survey.
-    is_fishing_fmort <- label == "log_Fmort" &&
+    is_fishing_fmort <- label == "Fmort" &&
       module_rows[["fleet"]][rows[1]] %in% catch_fleets
     if (!is_fishing_fmort) {
       problems <- c(problems, read[["problems"]])
@@ -753,10 +754,10 @@ check_data_axes <- function(data_rows, categories) {
   c(problems, check_fecundity_rows(data_rows, categories))
 }
 
-#' Problems with log_Fmort rows split by a column that is not an axis
+#' Problems with Fmort rows split by a column that is not an axis
 #'
 #' setup_default_parameters() runs before add_partition() names the axes. Its
-#' fishing_cells() writes 1 log_Fmort row per catch cell and treats every data
+#' fishing_cells() writes 1 Fmort row per catch cell and treats every data
 #' column FIMS does not read as an axis. A column that is not an axis can then
 #' keep an extra row, such as a total, whose F an area reads in place of its
 #' own. The check reads the parameter rows, not the data. A column only in the
@@ -768,7 +769,7 @@ check_data_axes <- function(data_rows, categories) {
 #' @return A character vector with 1 message per problem.
 #' @noRd
 check_fishing_columns <- function(parameters, axes, data_columns) {
-  fishing_rows <- dplyr::filter(parameters, .data[["label"]] %in% "log_Fmort")
+  fishing_rows <- dplyr::filter(parameters, .data[["label"]] %in% "Fmort")
   columns <- Filter(function(column) {
     any(!is.na(fishing_rows[[column]]))
   }, setdiff(names(fishing_rows), c(partition_reserved_names, axes)))
@@ -799,13 +800,13 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
     problems <- c(
       problems,
       cli::format_inline(
-        "The {.val log_Fmort} rows of {.val {fleet}} in
+        "The {.val Fmort} rows of {.val {fleet}} in
         {cli::qty(length(years))}year{?s} {year_ranges(years)} differ in
         {.val {splitting}}, which {?is not an axis/are not axes}."
       ),
       "i" = if (length(in_data) > 0) {
         cli::format_inline(
-          "{.fn setup_default_parameters} splits {.val log_Fmort} rows by each
+          "{.fn setup_default_parameters} splits {.val Fmort} rows by each
           data column FIMS does not read. Run it on data without
           {.val {in_data}}, or make {?it an axis/them axes} with
           {.fn add_partition}."
@@ -814,7 +815,7 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
       "i" = if (length(in_parameters) > 0) {
         cli::format_inline(
           "{.val {in_parameters}} {?is/are} in the parameters but not the data.
-          Rerun {.fn setup_default_parameters} to write the {.val log_Fmort}
+          Rerun {.fn setup_default_parameters} to write the {.val Fmort}
           rows from the data, or remove {?it/them} from the parameters to keep
           the rows as they are. A row with {.code NA} on an axis then gives its
           F to every level that has no row of its own."
@@ -831,7 +832,7 @@ check_fishing_columns <- function(parameters, axes, data_columns) {
 #' which tied_fishing_rows() reports with its own message, so they do not
 #' count here.
 #'
-#' @param catch_rows Catch rows of 1 fleet, or its log_Fmort rows as cells.
+#' @param catch_rows Catch rows of 1 fleet, or its Fmort rows as cells.
 #' @param columns Columns that FIMS does not read and that are not axes.
 #' @return The years in which leaving out `columns` changes the axis levels
 #'   of the cells from fishing_cells().

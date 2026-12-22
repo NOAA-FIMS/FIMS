@@ -200,20 +200,36 @@ declared_forms <- function() {
 
 #' The rules of every label of every module type and form
 #'
+#' A bound is a number, or the label of the row whose value is the bound
+#' (R/forms.R), so `lower` and `upper` are list columns.
+#'
 #' @return A tibble with 1 row per rule: `module_name`, `module_type` (the
 #'   form, or NA for a label of the module type itself), `label`, `by_age`,
-#'   `by_year`, `per_category`, `schedule_only`, `is_input`, `process_mean`
-#'   and `process_structures`. A module type's own labels come before its
-#'   forms' labels.
+#'   `by_year`, `per_category`, `transformation`, `lower`, `upper`,
+#'   `schedule_only`, `is_input`, `process_mean` and `process_structures`. A
+#'   module type's own labels come before its forms' labels.
 #' @noRd
 declared_rules <- function() {
   declarations <- module_declarations()
   forms <- declared_forms()
+  as_bound_list <- function(rules) {
+    if (is.null(rules)) {
+      return(NULL)
+    }
+    dplyr::mutate(
+      rules,
+      dplyr::across(c("lower", "upper"), function(bound) {
+        lapply(as.list(bound), unlist)
+      })
+    )
+  }
   rules <- lapply(names(declarations), function(module_name) {
-    form_rules <- lapply(forms[[module_name]], `[[`, "rules")
+    form_rules <- lapply(forms[[module_name]], function(form) {
+      as_bound_list(form[["rules"]])
+    })
     # bind_rows() leaves out a module type with no rules of its own (NULL).
     dplyr::bind_rows(
-      declarations[[module_name]][["labels"]],
+      as_bound_list(declarations[[module_name]][["labels"]]),
       dplyr::bind_rows(form_rules, .id = "module_type")
     )
   })
@@ -232,14 +248,18 @@ declared_rules <- function() {
 #' on `module_name`, `module_type` and `label`. Any other row takes the rule
 #' of its label in its module type's declaration, matched on `module_name`
 #' and `label`. So 2 module types, or 2 forms, can give 1 label different
-#' rules. A row with no rule, such as a process's sd or a Transition value,
-#' takes the defaults: 1 value for every age, may vary by year, not per
-#' category, read by both cores, not an input, and NA for the process mean
+#' rules. A process's or prior's own row (with a `target_label`) is not a
+#' value of the module: a process's sd and rho take their rules in
+#' `process_rules` (R/processes.R). A row with no rule, such as a prior's
+#' own row or a Transition value, takes the defaults: 1 value for every age,
+#' may vary by year, not per category, estimated as given (identity, with no
+#' bounds), read by both cores, not an input, and NA for the process mean
 #' and structures.
 #'
 #' @param parameters Rows of the parameter tibble.
 #' @return A tibble with 1 row per row of `parameters`: `by_age`, `by_year`,
-#'   `per_category`, `schedule_only`, `is_input`, `process_mean` and
+#'   `per_category`, `transformation`, `lower`, `upper` (list columns, see
+#'   declared_rules()), `schedule_only`, `is_input`, `process_mean` and
 #'   `process_structures`.
 #' @noRd
 parameter_rules <- function(parameters) {
@@ -257,10 +277,23 @@ parameter_rules <- function(parameters) {
   )
   defaults <- tibble::tibble(
     by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
+    transformation = "identity", lower = list(-Inf), upper = list(Inf),
     schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
     process_structures = NA
   )
-  rules <- dplyr::bind_rows(rules[names(defaults)], defaults)
+  is_own_row <- !is.na(add_process_columns(parameters)[["target_label"]])
+  own_index <- match(parameters[["label"]], process_rules[["label"]])
+  index[is_own_row] <- nrow(rules) + own_index[is_own_row]
+  rules <- dplyr::bind_rows(
+    rules[names(defaults)],
+    dplyr::mutate(
+      process_rules,
+      lower = as.list(.data[["lower"]]), upper = as.list(.data[["upper"]]),
+      schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
+      process_structures = NA
+    )[names(defaults)],
+    defaults
+  )
   index[is.na(index)] <- nrow(rules)
   rules[index, ]
 }
@@ -282,10 +315,11 @@ module_names_owned_by <- function(owner) {
 #'
 #' Each declaration needs `forms`, `owner`, `required` and `labels`, and each
 #' label's rules need the columns and values described in "Module
-#' declarations" above. A module type with an owner needs a setup function
-#' with the arguments described there. A label has 1 rule in its module type,
-#' and is not also a label of 1 of its forms, whose rule would be read
-#' instead (parameter_rules()).
+#' declarations" above, with bounds that fit the transformation
+#' (labels_with_wrong_bounds()). A module type with an owner needs a setup
+#' function with the arguments described there. A label has 1 rule in its
+#' module type, and is not also a label of 1 of its forms, whose rule would
+#' be read instead (parameter_rules()).
 #'
 #' @param declarations A list of declarations named by module type.
 #' @noRd
@@ -302,7 +336,10 @@ check_module_declarations <- function(declarations = module_declarations()) {
       process_mean = c(NA, "zero", population_quantities)
     )
   )
-  columns <- c("label", names(allowed), "process_structures")
+  columns <- c(
+    rule_columns, "schedule_only", "is_input", "process_mean",
+    "process_structures"
+  )
   # The re_structure values that process_densities() reads: iid and each
   # density with no formula, except dmvnorm, which no re_structure names.
   structures <- c("iid", setdiff(names(Filter(
@@ -363,6 +400,13 @@ check_module_declarations <- function(declarations = module_declarations()) {
           not {.val {allowed[[column]]}}."
         ))
       }
+    }
+    wrong_bounds <- labels_with_wrong_bounds(labels, labels[["label"]])
+    if (length(wrong_bounds) > 0) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.val {wrong_bounds}} {?has/have} bounds that do not
+        fit {?its/their} {.var transformation}."
+      ))
     }
     is_wrong_structure <- vapply(
       as.list(labels[["process_structures"]]),

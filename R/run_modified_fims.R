@@ -25,8 +25,8 @@
 #' parameters <- setup_default_parameters(data = data_4_model)
 #' # Fit a FIMS model with 1 year of data removed
 #' fit <- run_modified_pars_fims(
-#'   new_value = 12.9,
-#'   parameter_name = "log_rzero",
+#'   new_value = exp(12.9),
+#'   parameter_name = "R0",
 #'   parameters = parameters, data = data_big
 #' )
 #' }
@@ -123,8 +123,8 @@ run_modified_pars_fims <- function(
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
 #' @param parameters input parameters used in base FIMS model. Rows with a
-#'   `timing` after the new end year, such as `log_Fmort`, `log_devs`, and
-#'   `log_M`, are removed.
+#'   `timing` after the new end year, such as `Fmort`, `log_devs`, and
+#'   `M`, are removed.
 #' @return FIMS model fitted with years of data removed
 #' @export
 #' @keywords diagnostics
@@ -181,7 +181,7 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
           all(.data[["observed"]] %in% -999)),
         .by = c("fleet", "type")
       )
-    # Parameters with a timing, e.g., log_Fmort, log_devs, and log_M, keep
+    # Parameters with a timing, e.g., Fmort, log_devs, and M, keep
     # only their values for the years of the peel
     parameters_mod <- parameters |>
       dplyr::filter(

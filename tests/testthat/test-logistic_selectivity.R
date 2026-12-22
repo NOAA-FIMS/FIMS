@@ -82,23 +82,23 @@ test_that("`double_logistic_selectivity()` works with correct inputs", {
 
 ## IO correctness ----
 test_that("`age_specific_selectivity()` works with correct inputs", {
-  #' @description Test that `age_specific_selectivity()` returns 0.5 at every age when each logit value is 0.
+  #' @description Test that `age_specific_selectivity()` returns 0.5 at every age when each value is 0.5.
   expect_equal(
-    object = FIMS:::age_specific_selectivity(1:3, c(0, 0, 0)),
+    object = FIMS:::age_specific_selectivity(1:3, c(0.5, 0.5, 0.5)),
     expected = rep(0.5, 3)
   )
-  #' @description Test that `age_specific_selectivity()` is the inverse logit, so `qlogis(0.9)` returns 0.9.
+  #' @description Test that `age_specific_selectivity()` returns the natural value it is given, so 0.9 returns 0.9.
   expect_equal(
-    object = FIMS:::age_specific_selectivity(1, stats::qlogis(0.9)),
+    object = FIMS:::age_specific_selectivity(1, 0.9),
     expected = 0.9
   )
 })
 
 ## Edge handling ----
 test_that("`age_specific_selectivity()` returns correct outputs for edge cases", {
-  #' @description Test that `age_specific_selectivity()` uses a single logit_sel_at_age value for every age.
+  #' @description Test that `age_specific_selectivity()` uses a single sel_at_age value for every age.
   expect_equal(
-    object = FIMS:::age_specific_selectivity(1:4, 0),
+    object = FIMS:::age_specific_selectivity(1:4, 0.5),
     expected = rep(0.5, 4)
   )
 })
@@ -107,7 +107,7 @@ test_that("`age_specific_selectivity()` returns correct outputs for edge cases",
 test_that("`age_specific_selectivity()` returns correct error messages", {
   #' @description Test that `age_specific_selectivity()` errors when the number of values is neither 1 nor 1 per age.
   expect_error(
-    object = FIMS:::age_specific_selectivity(1:4, c(0, 1)),
+    object = FIMS:::age_specific_selectivity(1:4, c(0.5, 0.9)),
     regexp = "1 value per age"
   )
 })

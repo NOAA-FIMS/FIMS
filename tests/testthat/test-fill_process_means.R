@@ -34,10 +34,10 @@ start_on <- function(parameters, core) {
 log_r_start <- function(input) {
   as.vector(input[["parameters"]][["Recruitment.log_r"]])
 }
-with_log_rzero <- function(parameters, shift) {
-  is_log_rzero <- parameters[["label"]] %in% "log_rzero"
-  parameters[["value"]][is_log_rzero] <-
-    parameters[["value"]][is_log_rzero] + shift
+# R0 times exp(shift), so log(R0) moves by shift.
+with_shifted_r0 <- function(parameters, shift) {
+  is_r0 <- parameters[["label"]] %in% "R0"
+  parameters[["value"]][is_r0] <- parameters[["value"]][is_r0] * exp(shift)
   parameters
 }
 
@@ -138,19 +138,19 @@ test_that("`initialize_fims()` keeps a log_r start value the user gives", {
   }
 })
 
-test_that("a change to log_rzero moves the log_r start values with it", {
+test_that("a change to R0 moves the log_r start values with it", {
   log_r <- switch_to_log_r(free)
   for (core in c("catch_at_age", "schedule")) {
-    input <- start_on(with_log_rzero(log_r, 0.5), core)
-    deterministic <- start_on(with_log_rzero(free, 0.5), core)
-    #' @description Test that the log_r start values follow the stock-recruit curve at the new log_rzero, on both cores.
+    input <- start_on(with_shifted_r0(log_r, 0.5), core)
+    deterministic <- start_on(with_shifted_r0(free, 0.5), core)
+    #' @description Test that the log_r start values follow the stock-recruit curve at the new R0, on both cores.
     expect_equal(
       object = log_r_start(input),
       expected = deterministic[["population"]][["log_expected_recruitment"]],
       tolerance = 1e-14,
       label = core
     )
-    #' @description Test that the start values move with log_rzero.
+    #' @description Test that the start values move with R0.
     expect_false(
       object = isTRUE(all.equal(
         log_r_start(input), log_r_start(start_on(log_r, core))
@@ -229,15 +229,15 @@ test_that("`initialize_fims()` starts missing log_r values in both parts of a sp
 })
 
 test_that("`initialize_fims()` starts missing log_r values beside derived rows", {
-  # 2 means of log_M by age and 1 deviation per year make the log_M rows
+  # 2 means of log(M) by age and 1 deviation per year make the M rows
   # derived. They hold NA and are computed from the mean and deviation, not
   # filled.
   log_r <- switch_to_log_r(free) |>
     add_process(
-      log_M ~ cut(age, c(-Inf, 5, Inf)) + (1 | year),
+      log(M) ~ cut(age, c(-Inf, 5, Inf)) + (1 | year),
       module_name = "NaturalMortality", data = data_4_model
     )
-  #' @description Test that the process on log_M makes 360 derived rows with NA, 1 per year and age.
+  #' @description Test that the process on log(M) makes 360 derived rows with NA, 1 per year and age.
   expect_equal(
     object = sum(log_r[["estimation_type"]] %in% "derived" &
       is.na(log_r[["value"]])),
@@ -311,7 +311,7 @@ test_that("`initialize_fims()` returns correct error messages for missing start 
   with_mean_row <- dplyr::bind_rows(
     log_r,
     log_r |>
-      dplyr::filter(label == "log_sd", target_label %in% "log_r") |>
+      dplyr::filter(label == "sd", target_label %in% "log_r") |>
       dplyr::mutate(label = "expected_mean", value = 13)
   )
   #' @description Test that NA log_r values whose process has an expected_mean row return an error that names them, as they cannot start at the curve.

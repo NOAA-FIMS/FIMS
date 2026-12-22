@@ -41,8 +41,8 @@ data_4_model <- FIMSFrame(data_big)
 parameters <- setup_default_parameters(data = data_4_model)
 # Fit a FIMS model with 1 year of data removed
 fit <- run_modified_pars_fims(
-  new_value = 12.9,
-  parameter_name = "log_rzero",
+  new_value = exp(12.9),
+  parameter_name = "R0",
   parameters = parameters, data = data_big
 )
 }

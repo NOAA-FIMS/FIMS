@@ -70,10 +70,10 @@ test_that("`add_process()` writes survival deviations from the 2nd year and age,
   process_rows <- dplyr::filter(
     parameters, target_label %in% "log_survival_devs"
   )
-  #' @description Test that the process on survival deviations has a log_sd row and no expected_mean row, so its mean is 0.
+  #' @description Test that the process on survival deviations has an sd row and no expected_mean row, so its mean is 0.
   expect_equal(
     object = process_rows[c("label", "value")],
-    expected = tibble::tibble(label = "log_sd", value = log(0.2))
+    expected = tibble::tibble(label = "sd", value = 0.2)
   )
   report <- initialize_fims(parameters, data_4_model) |>
     fit_fims(optimize = FALSE) |>

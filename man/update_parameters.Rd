@@ -27,8 +27,8 @@ A row of \code{parameters} takes the estimate of the fitted row with the same
 module, form (\code{module_type}), fleet or transition, label, target label,
 levels on each axis, year (\code{timing}) and age. The form is part of the
 match because a label can mean different things in 2 forms. For example,
-\code{logit_steep} of BevertonHolt and of Ricker map to different ranges of
-steepness. Estimates are on the scale of the tibble, as in the
+\code{steepness} of BevertonHolt is at most 1, and that of Ricker can be up to
+\code{steep_max}. Estimates are on the scale of the tibble, as in the
 \code{estimated} column of \code{\link[=get_estimates]{get_estimates()}}. A random effect takes its
 estimate at the fitted fixed effects.
 

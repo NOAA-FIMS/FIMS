@@ -681,7 +681,7 @@ growth_process_label <- function(parameters, target) {
     cli::cli_abort(c(
       "x" = "{.val {target}} has a prior, so it cannot also take a process.",
       "i" = "Add the process first, then put priors on its parameters, such
-      as {.code {target}_log_sd ~ normal(...)}."
+      as {.code {target}_sd ~ normal(...)}."
     ))
   }
   if (target %in% working_labels) {
@@ -797,7 +797,7 @@ check_growth_process_labels <- function(growth) {
     paste(scale, target_rows[["label"]], sep = "_")
   )
   # A prior can also be on a process's own parameter, by its flat name, such
-  # as log_growth_coefficient_log_sd.
+  # as log_growth_coefficient_sd.
   is_process_row <- is_own_row & growth[["distribution_type"]] == "process"
   model_labels <- c(working_labels, flat_label(growth)[is_process_row])
   for (kind in c("process", "prior")) {
@@ -944,18 +944,23 @@ growth_declaration <- list(
   owner = "population",
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    ~process_mean, ~process_structures,
-    "reference_age_for_length_young", NA, "no", FALSE, FALSE, FALSE, NA, NA,
-    "reference_age_for_length_old", NA, "no", FALSE, FALSE, FALSE, NA, NA,
-    "log_sd_mean_length_young", NA, "no", FALSE, FALSE, FALSE, NA, NA,
-    "log_sd_mean_length_old", NA, "no", FALSE, FALSE, FALSE, NA, NA,
-    "log_sd_growth_coefficient", NA, "no", FALSE, FALSE, FALSE, NA, NA,
-    "mean_length_young_mean_length_old_logit_corr", NA, "no", FALSE, FALSE,
-    FALSE, NA, NA,
-    "mean_length_young_growth_coefficient_logit_corr", NA, "no", FALSE,
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    "reference_age_for_length_young", NA, "no", FALSE, "identity", -Inf,
+    Inf, FALSE, FALSE, NA, NA,
+    "reference_age_for_length_old", NA, "no", FALSE, "identity", -Inf, Inf,
     FALSE, FALSE, NA, NA,
-    "mean_length_old_growth_coefficient_logit_corr", NA, "no", FALSE, FALSE,
-    FALSE, NA, NA
+    "log_sd_mean_length_young", NA, "no", FALSE, "identity", -Inf, Inf,
+    FALSE, FALSE, NA, NA,
+    "log_sd_mean_length_old", NA, "no", FALSE, "identity", -Inf, Inf, FALSE,
+    FALSE, NA, NA,
+    "log_sd_growth_coefficient", NA, "no", FALSE, "identity", -Inf, Inf,
+    FALSE, FALSE, NA, NA,
+    "mean_length_young_mean_length_old_logit_corr", NA, "no", FALSE,
+    "identity", -Inf, Inf, FALSE, FALSE, NA, NA,
+    "mean_length_young_growth_coefficient_logit_corr", NA, "no", FALSE,
+    "identity", -Inf, Inf, FALSE, FALSE, NA, NA,
+    "mean_length_old_growth_coefficient_logit_corr", NA, "no", FALSE,
+    "identity", -Inf, Inf, FALSE, FALSE, NA, NA
   )
 )

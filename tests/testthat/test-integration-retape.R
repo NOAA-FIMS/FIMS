@@ -27,7 +27,7 @@ data_von_bertalanffy <- data_big |>
   dplyr::filter(type != "weight_at_age") |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
-# log_r and a process on log_init_naa need Free initial numbers.
+# log_r and a process on init_naa need Free initial numbers.
 free_parameters <- setup_default_parameters(
   data = data_4_model,
   initial_numbers = "Free"
@@ -138,7 +138,7 @@ test_that("the default model's tape is valid away from the starting values", {
   expect_retape_matches(
     retape,
     nonzero_gradient = c(
-      "Recruitment.log_devs", "Recruitment.log_rzero",
+      "Recruitment.log_devs", "Recruitment.log_R0",
       "Fleet.fleet1.log_Fmort", "Catchability.survey1.log_q",
       "Selectivity.fleet1.inflection_point", "Selectivity.survey1.slope"
     ),
@@ -163,15 +163,18 @@ test_that("each form's tape is valid away from the start", {
         estimation_type == "fixed_effects"
       )
       retape <- retape_difference(parameters, data)
+      # The model names each parameter by its label on the scale it is
+      # estimated on, such as logit_sel_at_age for sel_at_age.
+      working_labels <- FIMS:::working_label(estimated)
 
       #' @description Test that the tape with each form equals a new tape at a perturbed point, with the form's parameters estimated for each fleet or for the population.
       expect_retape_matches(
         retape,
         nonzero_gradient = unique(dplyr::if_else(
           is.na(estimated[["fleet"]]),
-          paste(module_name, estimated[["label"]], sep = "."),
+          paste(module_name, working_labels, sep = "."),
           paste(
-            module_name, estimated[["fleet"]], estimated[["label"]],
+            module_name, estimated[["fleet"]], working_labels,
             sep = "."
           )
         )),
@@ -184,7 +187,7 @@ test_that("each form's tape is valid away from the start", {
 test_that("each stock-recruit type's tape is valid away from the start", {
   # Steepness is constant by default. Here every stock-recruit parameter is
   # estimated but steep_max, the bound of Ricker steepness, which is constant.
-  process_labels <- c(names(FIMS:::recruitment_process_functions), "log_sd")
+  process_labels <- c(names(FIMS:::recruitment_process_functions), "sd")
   kept_labels <- c(process_labels, "steep_max")
   for (recruitment_type in names(FIMS:::recruitment_forms)) {
     recruitment <- setup_default_Recruitment(data_4_model, recruitment_type) |>
@@ -198,12 +201,16 @@ test_that("each stock-recruit type's tape is valid away from the start", {
       dplyr::bind_rows(recruitment) |>
       retape_difference(data_4_model)
 
+    # The model names each parameter by its label on the scale it is
+    # estimated on, such as log_R0 for R0.
+    estimated <- dplyr::filter(recruitment, !label %in% kept_labels)
+
     #' @description Test that the tape with each stock-recruit type equals a new tape at a perturbed point, with its parameters estimated.
     expect_retape_matches(
       retape,
       nonzero_gradient = paste(
         "Recruitment",
-        setdiff(recruitment[["label"]], kept_labels),
+        unique(FIMS:::working_label(estimated)),
         sep = "."
       ),
       label = recruitment_type
@@ -214,13 +221,14 @@ test_that("each stock-recruit type's tape is valid away from the start", {
 test_that("each recruitment process's tape is valid away from the start", {
   # Deviations start at 0. A process that varies around the stock-recruit
   # curve, such as log_r, starts at log R0, near the curve.
-  log_rzero <- free_parameters |>
-    dplyr::filter(label == "log_rzero") |>
-    dplyr::pull(value)
+  log_r0 <- free_parameters |>
+    dplyr::filter(label == "R0") |>
+    dplyr::pull(value) |>
+    log()
   is_process <- free_parameters[["label"]] == "log_devs"
   for (process in names(FIMS:::recruitment_process_functions)) {
     is_deviation <- process == "log_devs"
-    starting_value <- if (is_deviation) 0 else log_rzero
+    starting_value <- if (is_deviation) 0 else log_r0
     retape <- free_parameters |>
       dplyr::mutate(
         value = dplyr::if_else(is_process, starting_value, value),
@@ -254,7 +262,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
       module_name = "Selectivity", fleet = "fleet1"
     ),
     ar1 = list(
-      formula = log_q ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
+      formula = log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
       module_name = "Catchability", fleet = "survey1"
     ),
     rw = list(
@@ -262,15 +270,15 @@ test_that("each add_process() structure's tape is valid away from the start", {
       module_name = "Selectivity", fleet = "survey1"
     ),
     iid_by_age_and_year = list(
-      formula = log_M ~ 1 + (1 | age:year),
+      formula = log(M) ~ 1 + (1 | age:year),
       module_name = "NaturalMortality", fleet = NA_character_
     ),
     rw_by_age = list(
-      formula = log_init_naa ~ rw(1 | age),
+      formula = log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers", fleet = NA_character_
     ),
     ar1_across_ages = list(
-      formula = log_M ~ 1 + ar1(0 + age | year),
+      formula = log(M) ~ 1 + ar1(0 + age | year),
       module_name = "NaturalMortality", fleet = NA_character_
     ),
     ar1_by_age_and_year = list(
@@ -304,12 +312,17 @@ test_that("each add_process() structure's tape is valid away from the start", {
     )
     retape <- retape_difference(parameters, data_4_model)
     # The targets' names in the model, such as Selectivity.fleet1.slope, and
-    # the correlation's.
+    # the correlation's. A target with a link is named by its working label,
+    # such as log_q for log(q).
     owner <- paste(
       stats::na.omit(c(process_case[["module_name"]], process_case[["fleet"]])),
       collapse = "."
     )
-    labels <- all.vars(process_case[["formula"]][[2]])
+    working_left <- gsub(
+      "(log|logit)\\((\\w+)\\)", "\\1_\\2",
+      deparse1(process_case[["formula"]][[2]])
+    )
+    labels <- all.vars(str2lang(working_left))
     target <- paste(owner, labels, sep = ".")
     correlation <- if (is_correlated) {
       paste0(owner, ".", paste(labels, collapse = ":"), "_cholesky_correlation")
@@ -339,8 +352,8 @@ test_that("each add_process() structure's tape is valid away from the start", {
   # and 30, which their densities leave out. initialize_fims() warns that the
   # constant years do not inform the estimated sd.
   constant_year_cases <- list(
-    ar1 = log_q ~ 1 + ar1(1 | year),
-    rw = log_q ~ rw(1 | year)
+    ar1 = log(q) ~ 1 + ar1(1 | year),
+    rw = log(q) ~ rw(1 | year)
   )
   for (case in names(constant_year_cases)) {
     parameters <- default_parameters |>
@@ -349,7 +362,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
         module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
+        label == "q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
         "constant", estimation_type
       ))
     #' @description Test that initialize_fims() warns for an AR1 process or random walk with constant years and an estimated sd.
@@ -589,12 +602,12 @@ test_that("the tape with priors is valid away from the start", {
   # parameters on the scales they are estimated on.
   retape <- von_bertalanffy_parameters |>
     add_process(
-      log_q ~ 1 + ar1(1 | year),
+      log(q) ~ 1 + ar1(1 | year),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
-      log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
+      log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
@@ -604,17 +617,17 @@ test_that("the tape with priors is valid away from the start", {
       fleet = "fleet1"
     ) |>
     add_priors(
-      log_Fmort ~ normal(mean = -3, sd = 1),
+      log(Fmort) ~ normal(mean = -3, sd = 1),
       module_name = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
-      log_q_log_sd ~ normal(mean = log(0.2), sd = 0.5),
+      log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
       module_name = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(
-      log_sd ~ normal(mean = log(0.4), sd = 0.2),
+      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(

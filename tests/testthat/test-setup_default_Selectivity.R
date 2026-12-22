@@ -66,10 +66,10 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
 
   #' @description Test that AgeSpecific returns n_ages selectivity parameters.
   expect_equal(nrow(result), n_ages)
-  #' @description Test that AgeSpecific starts at the logit of a logistic curve with inflection point 2 and slope 1, with the oldest age constant.
-  expect_equal(result[["label"]], rep("logit_sel_at_age", n_ages))
+  #' @description Test that AgeSpecific starts at a logistic curve with inflection point 2 and slope 1, with the oldest age constant.
+  expect_equal(result[["label"]], rep("sel_at_age", n_ages))
   expect_equal(result[["age"]], get_ages(data))
-  expect_equal(result[["value"]], get_ages(data) - 2)
+  expect_equal(result[["value"]], stats::plogis(get_ages(data) - 2))
   expect_equal(
     result[["estimation_type"]],
     c(rep("fixed_effects", n_ages - 1), "constant")
@@ -98,12 +98,12 @@ test_that("`setup_default_Selectivity()` gives finite AgeSpecific values at old 
     ),
     older_ages
   )))
-  #' @description Test that AgeSpecific gives finite values at old ages, where the logit of a rounded logistic curve would be Inf.
-  expect_true(all(is.finite(
+  #' @description Test that AgeSpecific gives values below 1 at old ages, so their logit, the scale the model estimates them on, is finite where the logit of a rounded logistic curve would be Inf.
+  expect_true(all(is.finite(stats::qlogis(
     setup_default_Selectivity(
       data = data_40_ages, fleet = fleet, module_type = "AgeSpecific"
     )[["value"]]
-  )))
+  ))))
 })
 
 ## Error handling ----

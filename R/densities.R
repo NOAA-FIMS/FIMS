@@ -40,7 +40,10 @@ initialize_densities <- function(parameter_table, axes = character(0),
 #' 1 density spec per prior
 #'
 #' A prior is its rows with distribution_type "prior" and the target's name
-#' in the model in `target_label`. The row labeled expected_mean is the mean.
+#' in the model in `target_label`: its working label, such as log_M, for a
+#' prior on the scale the model estimates it, or its natural label, such as
+#' M, for a prior on the natural value. The row labeled expected_mean is the
+#' mean.
 #' Each other row is a parameter of the density, by its label, such as
 #' log_sd. add_priors() writes expected_mean and log_sd. The density is named
 #' in the `distribution` column (prior_family()). The target's own
@@ -81,7 +84,11 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     } else {
       paste(module_name, fleet, target_label, sep = ".")
     }
-    target_rows <- dplyr::filter(parameter_table, .data[["name"]] == target)
+    is_natural <- !target %in% parameter_table[["name"]]
+    target_rows <- dplyr::filter(
+      parameter_table,
+      .data[["name"]] == target | .data[["natural_name"]] == target
+    )
     if (nrow(target_rows) == 0) {
       cli::cli_abort(c(
         "x" = "The prior on {.val {target}} has no target in the model.",
@@ -130,6 +137,9 @@ prior_densities <- function(parameter_table, model_data = NULL) {
       )),
       fleet = NA_character_
     )
+    if (is_natural) {
+      target_rows[["value"]] <- target_rows[["original_value"]]
+    }
     # The prior's rows must be its density's parameters, such as log_sd,
     # before the density can check the target's values with them.
     check_density_arguments(spec)
@@ -296,7 +306,7 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #'
 #' Constant values of the target are left out of the density, whatever their
 #' `distribution_type`. A constant is a value held fixed, such as
-#' `AgeSpecific` selectivity at its oldest age or log_Fmort at -200 in a year
+#' `AgeSpecific` selectivity at its oldest age or Fmort at exp(-200) in a year
 #' with no catch. It is neither data nor a process value, so it is not scored,
 #' and the density is that of the process seen only at the estimated values.
 #' `positions` then index the estimated values. A density with `steps` in
@@ -388,17 +398,22 @@ process_densities <- function(parameter_table, axes = character(0)) {
     hyperparameter_name <- stats::setNames(
       hyperparameters[["name"]], hyperparameters[["label"]]
     )
+    # The parameter table holds the labels on the scale they are estimated
+    # on (log_sd, logit_rho). The user writes sd and rho.
     if (is.na(hyperparameter_name["log_sd"])) {
       cli::cli_abort(c(
-        "x" = "The process on {.val {target}} has no {.val log_sd} row.",
-        "i" = "Every process needs a {.val log_sd} row whose
+        "x" = "The process on {.val {target}} has no {.val sd} row.",
+        "i" = "Every process needs an {.val sd} row whose
         {.var target_label} is the target. {.fn add_process} adds it.",
         "i" = "Find the process rows with {.code dplyr::filter(parameters,
         distribution_type == \"process\")}."
       ))
     }
+    # The table holds each rho on the logit scale, such as logit_rho_age for
+    # rho_age.
     rho_labels <- process_rho_labels[[process_structure]]
-    missing_rho <- rho_labels[is.na(hyperparameter_name[rho_labels])]
+    rho_names <- paste0("logit_", rho_labels)
+    missing_rho <- rho_labels[is.na(hyperparameter_name[rho_names])]
     if (length(missing_rho) > 0) {
       cli::cli_abort(c(
         "x" = "The AR1 process on {.val {target}} has no {.val {missing_rho}}
@@ -424,7 +439,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
     }
     family <- if (process_structure == "iid") "dnorm" else process_structure
     density_parameters <- as.list(hyperparameter_name[intersect(
-      c("log_sd", rho_labels), names(hyperparameter_name)
+      c("log_sd", rho_names), names(hyperparameter_name)
     )])
     # A mean, sd or rho with 1 row per target value is read at the target's
     # positions, so each target value is scored with its own. Its rows match
@@ -845,13 +860,24 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
     .data[["label"]] %in% c("log_sd", "logit_rho"),
     .data[["estimation_type"]] != "constant"
   )
+  # A prior names the sd or rho by its natural or working flat label, such
+  # as log_q_sd or log_q_log_sd, and the message names the natural label.
   has_spread_prior <- vapply(seq_len(nrow(spread_rows)), function(row) {
     has_prior(
-      parameter_table, flat_label(spread_rows[row, ]),
+      parameter_table,
+      c(
+        flat_label(spread_rows[row, ]),
+        flat_label(dplyr::mutate(
+          spread_rows[row, ],
+          label = .data[["original_label"]]
+        ))
+      ),
       spread_rows[["module_name"]][row], spread_rows[["fleet"]][row]
     )
   }, logical(1))
-  estimated_spread <- unique(spread_rows[["label"]][!has_spread_prior])
+  estimated_spread <- unique(
+    spread_rows[["original_label"]][!has_spread_prior]
+  )
   if (length(estimated_spread) > 0 && n_estimated == 1) {
     problem <- c(
       "!" = "The process on {.val {target}} has 1 estimated value and
@@ -862,7 +888,7 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
     )
   } else if (length(estimated_spread) > 0 &&
     has_own_means(rows, hyperparameter_rows, parameter_table, axes)) {
-    sd_goes_to_0 <- if ("log_sd" %in% estimated_spread) {
+    sd_goes_to_0 <- if ("sd" %in% estimated_spread) {
       ", and the sd can go to 0"
     } else {
       ""
@@ -913,16 +939,18 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
 #' scores deviations. Each derived value is its mean plus its deviation
 #' (derived_value_sources()), so a deviation has a mean of its own when the
 #' derived values of no other deviation read its means, as in
-#' `log_q ~ sex + (1 | sex)`.
+#' `log(q) ~ sex + (1 | sex)`.
 #' @inheritParams check_estimated_process
 #' @return TRUE or FALSE.
 #' @noRd
 has_own_means <- function(rows, hyperparameter_rows, parameter_table, axes) {
   if (rows[["label"]][1] == "deviation") {
     owner <- parameter_owner(parameter_table)
+    # The deviation rows name their target by the scale the model estimates
+    # it on, such as log_M.
     derived_rows <- parameter_table[
       parameter_table[["estimation_type"]] %in% "derived" &
-        parameter_table[["original_label"]] %in% rows[["target_label"]][1] &
+        parameter_table[["label"]] %in% rows[["target_label"]][1] &
         parameter_table[["module_name"]] == rows[["module_name"]][1] &
         owner %in% parameter_owner(rows)[1],
     ]
@@ -1013,7 +1041,7 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
 
 #' Stop when a prior's density cannot score a value of its target
 #'
-#' The target's values are on the scale the model estimates them, such as
+#' The target's values are on the scale the prior names, such as
 #' log(growth_coefficient) for a prior on log_growth_coefficient, so a
 #' lognormal prior on a value of 0 or less, which would make the objective
 #' NaN, is found here. add_priors() checks only the prior's own parameters,
@@ -1044,8 +1072,8 @@ check_prior_values <- function(rows, target_rows, target, family) {
   problem <- stats::na.omit(problems)[[1]]
   cli::cli_abort(c(
     "x" = "The {.code {family}} prior on {.val {target}} has {problem}.",
-    "i" = "The prior applies to {.val {target}} on the scale the model
-    estimates it, where it starts at {.val {unique(values[problems %in%
+    "i" = "The prior applies to {.val {target}} on the scale its formula
+    names, where it starts at {.val {unique(values[problems %in%
     problem])}}."
   ))
 }

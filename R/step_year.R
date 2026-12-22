@@ -617,7 +617,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
       'dplyr::filter(parameters, module_name == "NaturalMortality")',
     mortality_Z = paste(
       'dplyr::filter(parameters, module_name == "NaturalMortality" |',
-      'label == "log_Fmort")'
+      'label == "Fmort")'
     ),
     proportion_mature_at_age =
       'dplyr::filter(parameters, module_name == "Maturity")',
@@ -710,7 +710,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   selectivity_by_set <- lapply(selectivity_sets[["values"]], function(values) {
     evaluate_by_year(selectivity_forms, selectivity_type, ages, values, n_years)
   })
-  annual_f <- by_set(fleet_parameters["log_Fmort"], prefix)
+  annual_f <- by_set(fleet_parameters["Fmort"], prefix)
   reads_index <- catchability_reads_index(
     fleet_data[["module_types"]][["catchability"]]
   )
@@ -729,8 +729,8 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     if (!category %in% reach) {
       return(NULL)
     }
-    log_fmort <- annual_f[["by_category"]][[category]][["log_Fmort"]]
-    at_age <- per_year(exp(log_fmort), n_years) * selectivity[[category]]
+    fmort <- annual_f[["by_category"]][[category]][["Fmort"]]
+    at_age <- per_year(fmort, n_years) * selectivity[[category]]
     if (!is.null(multiplier)) {
       at_age <- at_age *
         multiplier[["by_category"]][[category]][["Fmort_multiplier"]]
@@ -827,10 +827,10 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     type = population_data[["module_types"]][["recruitment"]],
     process = recruitment_process,
     lag = schedule[["recruitment_lag"]],
-    rzero = exp(recruitment_parameters[["log_rzero"]]),
+    rzero = recruitment_parameters[["R0"]],
     stock_recruit_parameters = recruitment_parameters[setdiff(
       names(recruitment_parameters),
-      c(names(recruitment_process_functions), "log_sd")
+      c(names(recruitment_process_functions), "sd")
     )],
     process_values = process_values[
       n_initial_devs + seq_len(biology[["n_years"]] - 1)

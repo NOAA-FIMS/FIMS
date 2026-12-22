@@ -32,7 +32,8 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
   values <- assemble_split_parameters(
     parameter_list, input[["model_data"]][["split_parameters"]]
   ) |>
-    derive_parameters(input[["model_data"]])
+    derive_parameters(input[["model_data"]]) |>
+    natural_parameters(input[["model_data"]])
   model <- model_predictions(parameter_list, input[["model_data"]])
   fleets <- names(input[["model_data"]][["fleets"]])
   dplyr::bind_rows(
@@ -134,10 +135,11 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
       }
     }
   }
-  # Growth parameters estimated on a log, logit or log-difference scale are
-  # shown on the natural scale under their tibble labels. The logit for L1 is
-  # bounded by 0 and L2 (mean_length_old), in length units. An estimated L2 is
-  # L1 + exp(x), and L1 is then on the log scale. By year, each row reads the
+  # Parameters estimated on a log, logit or log-difference scale are shown on
+  # the natural scale under their tibble labels. A logit has the bounds of its
+  # rules (rules_to_working_scale()). The growth logit for L1 is bounded by 0
+  # and L2 (mean_length_old), in length units. An estimated L2 is L1 +
+  # exp(x), and L1 is then on the log scale. By year, each row reads the
   # other length of its own year, or its only value
   # (validate_von_bertalanffy_schnute_growth_inputs()). Rows are in year
   # order, as the values are.
@@ -145,10 +147,18 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
   is_log <- parameter_table[["working_scale"]] %in% "log"
   estimated[is_log] <- exp(estimated[is_log])
   is_logit <- parameter_table[["working_scale"]] %in% "logit"
-  if (any(is_logit)) {
-    mean_length_old <- exp(as.vector(values[["Growth.log_mean_length_old"]]))
-    estimated[is_logit] <- inv_logit(0, mean_length_old, estimated[is_logit])
+  is_growth_logit <- is_logit & parameter_table[["module_name"]] %in% "Growth"
+  lower <- parameter_table[["lower"]]
+  upper <- parameter_table[["upper"]]
+  if (any(is_growth_logit)) {
+    lower[is_growth_logit] <- 0
+    upper[is_growth_logit] <- exp(
+      as.vector(values[["Growth.log_mean_length_old"]])
+    )
   }
+  estimated[is_logit] <- inv_logit(
+    lower[is_logit], upper[is_logit], estimated[is_logit]
+  )
   is_log_difference <- parameter_table[["working_scale"]] %in% "log_difference"
   if (any(is_log_difference)) {
     mean_length_young <- exp(as.vector(
@@ -159,16 +169,16 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
   }
   parameter_table[["estimated"]] <- estimated
   # Their standard errors go on the same scale, by the delta method. For
-  # x = log(theta), se(theta) = theta * se(x). For the logit L1 = L2 / (1 +
-  # exp(-x)), used only when L2 is constant, se(L1) = L1 * (1 - L1 / L2) *
-  # se(x). For a transform of 1 parameter this is what an sdreport of the
-  # natural-scale value gives.
+  # x = log(theta), se(theta) = theta * se(x). For a logit with bounds a and
+  # b, theta = a + (b - a) / (1 + exp(-x)), se(theta) = (theta - a) *
+  # (b - theta) / (b - a) * se(x). The growth logit for L1 is used only when
+  # L2 is constant. For a transform of 1 parameter this is what an sdreport
+  # of the natural-scale value gives.
   uncertainty <- parameter_table[["uncertainty"]]
   uncertainty[is_log] <- estimated[is_log] * uncertainty[is_log]
-  if (any(is_logit)) {
-    uncertainty[is_logit] <- estimated[is_logit] *
-      (1 - estimated[is_logit] / mean_length_old) * uncertainty[is_logit]
-  }
+  uncertainty[is_logit] <- (estimated[is_logit] - lower[is_logit]) *
+    (upper[is_logit] - estimated[is_logit]) /
+    (upper[is_logit] - lower[is_logit]) * uncertainty[is_logit]
   if (any(is_log_difference)) {
     # L2 = L1 + exp(x). With L1 constant, se(L2) = (L2 - L1) se(x). With L1
     # estimated too, L2 depends on 2 estimates: se(L2) = sqrt(g' S g), with
@@ -198,18 +208,12 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     }
   }
   parameter_table[["uncertainty"]] <- uncertainty
-  # A prior's or process's own parameters are named after their target
-  # (log_q_prior_log_sd, log_q_log_sd), so each row says what it belongs to.
-  parameter_table[["label"]] <- dplyr::if_else(
-    is.na(parameter_table[["target_label"]]),
-    parameter_table[["original_label"]], parameter_table[["flat_label"]]
-  )
-  parameter_table[["value"]] <- parameter_table[["original_value"]]
-  # A process's own parameter (expected_mean, log_sd or logit_rho) that no
-  # density uses, such as the default recruitment log_sd in a model without a
+  # A process's own parameter (expected_mean, sd or rho) that no density
+  # uses, such as the default recruitment sd in a model without a
   # recruitment process, is not part of the model, so it is not listed.
   # initialize_fims() holds it constant (hold_unused_process_parameters()).
-  is_unused_hyperparameter <- parameter_table[["original_label"]] %in%
+  # Its label in the table is on the working scale, such as log_sd.
+  is_unused_hyperparameter <- parameter_table[["label"]] %in%
     c(
       "expected_mean", "log_sd", "logit_rho", "logit_rho_age",
       "logit_rho_year"
@@ -217,6 +221,18 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     !parameter_table[["distribution_type"]] %in% "prior" &
     !parameter_table[["name"]] %in%
       input[["model_data"]][["used_parameter_names"]]
+  # A prior's or process's own parameters are named after their target
+  # (log_q_prior_log_sd, log_q_sd), so each row says what it belongs to.
+  # Values are natural, so a process's sd is labeled sd.
+  parameter_table[["label"]] <- dplyr::if_else(
+    is.na(parameter_table[["target_label"]]),
+    parameter_table[["original_label"]],
+    flat_label(dplyr::mutate(
+      parameter_table,
+      label = .data[["original_label"]]
+    ))
+  )
+  parameter_table[["value"]] <- parameter_table[["original_value"]]
   parameter_table <- dplyr::filter(parameter_table, !is_unused_hyperparameter)
   # Each process's log_sd row takes its density's `distribution`, "normal"
   # for every process structure.

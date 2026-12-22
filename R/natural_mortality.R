@@ -7,41 +7,40 @@
 
 #' Age-specific natural mortality
 #'
-#' 1 value of log M for each age in the year, or 1 value for all ages.
+#' 1 value of M for each age in the year, or 1 value for all ages.
 #'
 #' @param age Ages in years.
-#' @param log_M Natural mortality on the log scale: 1 value per age, or 1
-#'   value for all ages.
+#' @param M Natural mortality: 1 value per age, or 1 value for all ages.
 #' @return M at age.
 #' @noRd
-age_specific_natural_mortality <- function(age, log_M) {
-  if (length(log_M) == 1) {
-    log_M <- log_M[rep(1, length(age))]
+age_specific_natural_mortality <- function(age, M) {
+  if (length(M) == 1) {
+    M <- M[rep(1, length(age))]
   }
-  exp(log_M)
+  M
 }
 
 #' Weight-based natural mortality
 #'
 #' M is a power of weight relative to the weight at a reference age:
-#' log M(a) = log_M_ref + weight_exponent * log(W(a) / W(a_ref)).
+#' M(a) = M_ref * (W(a) / W(a_ref))^weight_exponent.
 #' WHAM's weight-at-age M is the same curve,
 #' written as log M = a - b log W. The Lorenzen form of Stock Synthesis uses
 #' length, not weight.
 #'
 #' @param age Ages in years.
 #' @param weight_at_age Weight at age in the year, in the units of the data.
-#' @param reference_age The age at which M is exp(log_M_ref), read by
+#' @param reference_age The age at which M is M_ref, read by
 #'   natural_mortality_inputs().
-#' @param log_M_ref Natural mortality at the reference age, on the log scale.
+#' @param M_ref Natural mortality at the reference age.
 #' @param weight_exponent The power of weight relative to the weight at the
 #'   reference age.
 #' @return M at age.
 #' @noRd
 weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
-                                           log_M_ref, weight_exponent) {
+                                           M_ref, weight_exponent) {
   reference_weight <- weight_at_age[age == reference_age]
-  exp(log_M_ref + weight_exponent * log(weight_at_age / reference_weight))
+  M_ref * exp(weight_exponent * log(weight_at_age / reference_weight))
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
@@ -51,19 +50,21 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
 natural_mortality_forms <- list(
   # 1 M of 0.2 for every age and year. It varies by age or year only when
   # the user gives rows by age or year, or adds a process (add_process()).
-  # log_M takes 1 row for all ages, or 1 row per age.
+  # M takes 1 row for all ages, or 1 row per age, and is estimated on the
+  # log scale.
   AgeSpecific = fims_form(
     evaluate = age_specific_natural_mortality,
     parameters = function(data) {
       tibble::tibble(
-        label = "log_M",
-        value = log(0.2),
+        label = "M",
+        value = 0.2,
         estimation_type = "constant"
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_M", "each_or_all", NA, FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "M", "each_or_all", NA, FALSE, "log", 0, Inf
     )
   ),
   # M of 0.2 at the oldest age, rising for lighter fish with Lorenzen's
@@ -73,17 +74,18 @@ natural_mortality_forms <- list(
     evaluate = weight_based_natural_mortality,
     parameters = function(data) {
       tibble::tibble(
-        label = c("log_M_ref", "weight_exponent", "reference_age"),
-        value = c(log(0.2), -0.288, max(get_ages(data))),
+        label = c("M_ref", "weight_exponent", "reference_age"),
+        value = c(0.2, -0.288, max(get_ages(data))),
         estimation_type = "constant"
       )
     },
     inputs = c("age", "weight_at_age", "reference_age"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_M_ref", NA, NA, FALSE,
-      "weight_exponent", NA, NA, FALSE,
-      "reference_age", NA, "no", FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "M_ref", NA, NA, FALSE, "log", 0, Inf,
+      "weight_exponent", NA, NA, FALSE, "identity", -Inf, Inf,
+      "reference_age", NA, "no", FALSE, "identity", -Inf, Inf
     )
   )
 )

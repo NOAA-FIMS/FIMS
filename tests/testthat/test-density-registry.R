@@ -118,10 +118,10 @@ test_that("a density added only in a test is parsed, fit, simulated, reported an
       type == "index", t_uncertainty, uncertainty
     )) |>
     FIMSFrame()
-  # A t prior on survey1's log_q, with its df.
+  # A t prior on survey1's q on the log scale, with its df.
   parameters <- default_parameters |>
     add_priors(
-      log_q ~ dstudent_t(mean = -14, sd = 2, df = 4),
+      log(q) ~ dstudent_t(mean = -14, sd = 2, df = 4),
       module_name = "Catchability", fleet = "survey1"
     )
   #' @description Test that add_priors() writes a prior with a density added only in a test as its mean and its parameters by the names its log density uses.
@@ -154,7 +154,7 @@ test_that("a density added only in a test is parsed, fit, simulated, reported an
       ) - log(0.001)
     )
   )
-  #' @description Test that a t density added only in a test scores a prior, here on survey1's log_q with its df from its own row, as plain R does.
+  #' @description Test that a t density added only in a test scores a prior, here on survey1's log(q) with its df from its own row, as plain R does.
   expect_equal(
     object = nll_components[["Catchability.survey1.log_q"]],
     expected = -(stats::dt(
@@ -235,7 +235,7 @@ test_that("a density with no draw function is fit but not simulated", {
 test_that("a data set can be compared with a population quantity", {
   # An index of spawning biomass for survey1, on the scale of spawning
   # biomass, with a normal likelihood. q then enters no likelihood (the
-  # survey compositions are proportions), so survey1's log_q is constant.
+  # survey compositions are proportions), so survey1's q is constant.
   start <- default_parameters |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
@@ -256,7 +256,7 @@ test_that("a data set can be compared with a population quantity", {
     FIMSFrame()
   parameters <- default_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_q" & fleet %in% "survey1", "constant", estimation_type
+      label == "q" & fleet %in% "survey1", "constant", estimation_type
     ))
   input <- initialize_fims(parameters, data = data_biomass)
   index_density <- purrr::detect(
@@ -495,7 +495,7 @@ test_that("a misspelled name in any density stops, naming it", {
 
   with_prior <- default_parameters |>
     add_priors(
-      log_q ~ normal(mean = -14, sd = 2),
+      log(q) ~ normal(mean = -14, sd = 2),
       module_name = "Catchability", fleet = "survey1"
     )
   #' @description Test that initialize_fims() stops on a misspelled density in a prior's distribution column, naming the prior and the value.
@@ -511,7 +511,7 @@ test_that("a misspelled name in any density stops, naming it", {
   expect_error(
     object = default_parameters |>
       add_process(
-        log_q ~ 1 + ar1(1 | year),
+        log(q) ~ 1 + ar1(1 | year),
         module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(
@@ -524,7 +524,7 @@ test_that("a misspelled name in any density stops, naming it", {
   expect_error(
     object = default_parameters |>
       add_process(
-        log_q ~ 1 + (1 | year),
+        log(q) ~ 1 + (1 | year),
         module_name = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(

@@ -33,15 +33,20 @@ population_declaration <- list(
   owner = NULL,
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    ~process_mean, ~process_structures,
-    "proportion_female", "each_or_all", "no", TRUE, FALSE, FALSE, NA, NA,
-    "recruitment_proportion", NA, NA, TRUE, TRUE, FALSE, NA, NA,
-    "spawning_fraction", NA, NA, FALSE, TRUE, TRUE, NA, NA,
-    "log_survival_devs", "each_after_first", "after_first", FALSE, FALSE,
-    FALSE, "zero", c("iid", "ar1_age", "ar1_age_year"),
-    "log_numbers_at_age", "each_after_first", "after_first", TRUE, FALSE,
-    FALSE, "log_predicted_numbers_at_age", c("iid", "ar1_age", "ar1_age_year")
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    "proportion_female", "each_or_all", "no", TRUE, "identity", -Inf, Inf,
+    FALSE, FALSE, NA, NA,
+    "recruitment_proportion", NA, NA, TRUE, "identity", -Inf, Inf, TRUE,
+    FALSE, NA, NA,
+    "spawning_fraction", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, TRUE,
+    NA, NA,
+    "log_survival_devs", "each_after_first", "after_first", FALSE,
+    "identity", -Inf, Inf, FALSE, FALSE, "zero",
+    c("iid", "ar1_age", "ar1_age_year"),
+    "log_numbers_at_age", "each_after_first", "after_first", TRUE,
+    "identity", -Inf, Inf, FALSE, FALSE, "log_predicted_numbers_at_age",
+    c("iid", "ar1_age", "ar1_age_year")
   )
 )
 
@@ -303,7 +308,7 @@ check_survival_deviation_rows <- function(parameters) {
     parameters[["label"]] %in% "log_survival_devs"
   # A deviation row with an axis level gives its category deviations of its
   # own, and add_process() would write a process by level for it. A process
-  # row with a level, such as a log_sd for females, would be read as the
+  # row with a level, such as an sd for females, would be read as the
   # value of every category. A map_group would make the process a shared
   # process, with an estimated mean (write_deviation_process()).
   rows <- parameters[is_deviation | (is_population &
@@ -357,8 +362,9 @@ check_survival_deviation_rows <- function(parameters) {
 #' Stop on Population rows for a parameter of a module of the population
 #'
 #' Natural mortality and the initial numbers at age are modules of the
-#' population. A Population log_M or log_init_naa row, or a process or prior
-#' on one, would otherwise be read as an unknown Population parameter.
+#' population. A Population M or init_naa row, or a process or prior on one,
+#' would otherwise be read as an unknown Population parameter. A process or
+#' prior names its target by its working label, such as log_M.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
@@ -366,16 +372,16 @@ check_population_module_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
   # Each label, its module and the call that writes its rows.
   moved_labels <- tibble::tribble(
-    ~label, ~module_name, ~setup_call,
-    "log_M", "NaturalMortality", "setup_default_NaturalMortality(data)",
-    "log_init_naa", "InitialNumbers",
+    ~label, ~target_label, ~module_name, ~setup_call,
+    "M", "log_M", "NaturalMortality", "setup_default_NaturalMortality(data)",
+    "init_naa", "log_init_naa", "InitialNumbers",
     "setup_default_InitialNumbers(data, \"Free\")"
   )
   is_population <- parameters[["module_name"]] %in% "Population"
   for (i in seq_len(nrow(moved_labels))) {
     label <- moved_labels[["label"]][i]
     if (!any(is_population & (parameters[["label"]] %in% label |
-      parameters[["target_label"]] %in% label))) {
+      parameters[["target_label"]] %in% moved_labels[["target_label"]][i]))) {
       next
     }
     module_name <- moved_labels[["module_name"]][i]

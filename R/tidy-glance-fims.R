@@ -22,7 +22,7 @@ generics::augment
 #' FIMS distinguishes three `estimation_type` values:
 #' \describe{
 #'   \item{`"fixed_effects"`}{Directly optimized parameters (selectivity,
-#'     log_Fmort, log_q, etc.).}
+#'     Fmort, q, etc.).}
 #'   \item{`"random_effects"`}{Integrated-out random effects (log_devs, etc.).}
 #'   \item{`"derived_quantity"`}{Model outputs that are not parameters
 #'     (spawning biomass, expected catches, etc.). Uncertainty here comes from

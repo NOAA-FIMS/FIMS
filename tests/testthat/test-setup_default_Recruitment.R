@@ -15,20 +15,20 @@ data <- FIMS::FIMSFrame(data_big)
 test_that("`setup_default_Recruitment()` works with correct inputs", {
   result <- setup_default_Recruitment(data = data)
 
-  #' @description Test that recruitment defaults include recruitment module rows and process log_sd.
+  #' @description Test that recruitment defaults include recruitment module rows and process sd.
   expect_true(tibble::is_tibble(result))
   expect_true(all(result[["module_name"]] == "Recruitment"))
-  expect_true("log_sd" %in% result[["label"]])
+  expect_true("sd" %in% result[["label"]])
 
-  #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated log_sd of 0.1.
+  #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated sd of exp(0.1).
   expect_equal(
     object = dplyr::distinct(
       result, module_type, label, value, estimation_type
     ),
     expected = tibble::tibble(
       module_type = "BevertonHolt",
-      label = c("log_rzero", "logit_steep", "log_devs", "log_sd"),
-      value = c(log(1e6), logit(0.2, 1, 0.75), 0, 0.1),
+      label = c("R0", "steepness", "log_devs", "sd"),
+      value = c(1e6, 0.75, 0, exp(0.1)),
       estimation_type = c(
         "fixed_effects", "constant", "random_effects", "fixed_effects"
       )
@@ -53,13 +53,13 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
     object = result,
     expected = names(FIMS:::setup_default_parameters_template())
   )
-  #' @description Test that every stock-recruit form has log_rzero, the unfished recruitment the model starts from.
+  #' @description Test that every stock-recruit form has R0, the unfished recruitment the model starts from.
   for (module_type in names(FIMS:::recruitment_forms)) {
     expect_contains(
       object = FIMS:::form_rows(
         FIMS:::recruitment_forms, module_type, data
       )[["label"]],
-      expected = "log_rzero"
+      expected = "R0"
     )
   }
   #' @description Test that Mean starts at R0 of 1e6, estimated, with the same process rows.
@@ -68,8 +68,8 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
       dplyr::distinct(module_type, label, value, estimation_type),
     expected = tibble::tibble(
       module_type = "Mean",
-      label = c("log_rzero", "log_devs", "log_sd"),
-      value = c(log(1e6), 0, 0.1),
+      label = c("R0", "log_devs", "sd"),
+      value = c(1e6, 0, exp(0.1)),
       estimation_type = c("fixed_effects", "random_effects", "fixed_effects")
     )
   )
@@ -79,8 +79,8 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
       dplyr::distinct(module_type, label, value, estimation_type),
     expected = tibble::tibble(
       module_type = "Ricker",
-      label = c("log_rzero", "logit_steep", "steep_max", "log_devs", "log_sd"),
-      value = c(log(1e6), logit(0.2, 5, 0.75), 5, 0, 0.1),
+      label = c("R0", "steepness", "steep_max", "log_devs", "sd"),
+      value = c(1e6, 0.75, 5, 0, exp(0.1)),
       estimation_type = c(
         "fixed_effects", "constant", "constant", "random_effects",
         "fixed_effects"
@@ -95,8 +95,8 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
 test_that("`setup_default_Recruitment()` works with edge cases", {
   result <- setup_default_Recruitment(data = data, distribution = NA_character_)
 
-  #' @description Test that `log_sd` is absent when process distribution is not used.
-  expect_false("log_sd" %in% result[["label"]])
+  #' @description Test that `sd` is absent when process distribution is not used.
+  expect_false("sd" %in% result[["label"]])
 
 
   #' @description Test that `log_devs` estimation_type switches to constant when no process distribution is used.

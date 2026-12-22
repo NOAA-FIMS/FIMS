@@ -87,7 +87,7 @@ test_that("fleet_reach() works with correct inputs", {
   )
   #' @description Test that setup_default_parameters() gives the missing year 1 F with NA on sex, over the categories the fleet fishes.
   expect_equal(
-    object = dplyr::filter(missing_year, label == "log_Fmort", fleet == "fleet1", timing %in% 4:6)[["sex"]],
+    object = dplyr::filter(missing_year, label == "Fmort", fleet == "fleet1", timing %in% 4:6)[["sex"]],
     expected = c("male", NA, "male")
   )
 
@@ -196,10 +196,10 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     expect_output(get_schedule(half_females, FIMSFrame(two_sex_data)))
   )
   female_f <- dplyr::bind_rows(male_catch, tibble::tibble(
-    module_name = "Fleet", fleet = "fleet1", label = "log_Fmort",
-    sex = "female", timing = 1L, value = -200
+    module_name = "Fleet", fleet = "fleet1", label = "Fmort",
+    sex = "female", timing = 1L, value = exp(-200)
   ))
-  #' @description Test that the schedule core takes a log_Fmort row with no estimation_type where the fleet does not fish, as a constant row there is not read.
+  #' @description Test that the schedule core takes an Fmort row with no estimation_type where the fleet does not fish, as a constant row there is not read.
   expect_no_error(
     expect_output(get_schedule(female_f, FIMSFrame(male_catch_data)))
   )
@@ -207,7 +207,7 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
   # fleet1 has its total catch in every year and, in year 5, catch by sex
   # too. With a partition, the total is fit to the catch summed over sex, so
   # 3 catch rows in 1 year are allowed. setup_default_parameters() writes the
-  # log_Fmort rows by sex in year 5.
+  # Fmort rows by sex in year 5.
   year_5_catch <- dplyr::filter(
     two_sex_data,
     type == "catch", fleet == "fleet1", timing == 5
@@ -270,10 +270,10 @@ test_that("fleet_reach() returns correct error messages", {
   estimated <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
     label == "Fmort_multiplier", "fixed_effects", estimation_type
   ))
-  #' @description Test that the schedule core stops for an estimated Fmort_multiplier and points to log_Fmort.
+  #' @description Test that the schedule core stops for an estimated Fmort_multiplier and points to Fmort rows.
   expect_error(
     object = get_schedule(estimated, data),
-    regexp = "\"Fmort_multiplier\" is estimated.*log_Fmort"
+    regexp = "\"Fmort_multiplier\" is estimated.*\"Fmort\""
   )
   by_year <- with_multipliers(two_sex, value = 1, timing = 1)
   #' @description Test that the schedule core stops for an Fmort_multiplier with a timing.
@@ -288,7 +288,7 @@ test_that("fleet_reach() returns correct error messages", {
     regexp = "from 0 to 1"
   )
   below_one <- with_multipliers(two_sex, value = 0.5)
-  #' @description Test that the schedule core stops when no category of a log_Fmort value has a multiplier of 1, which keeps log_Fmort the F where the fleet fishes hardest.
+  #' @description Test that the schedule core stops when no category of an Fmort value has a multiplier of 1, which keeps Fmort the F where the fleet fishes hardest.
   expect_error(
     object = get_schedule(below_one, data),
     regexp = "no category at a \"Fmort_multiplier\" of 1"
@@ -303,29 +303,29 @@ test_that("fleet_reach() returns correct error messages", {
     regexp = "\"survey1\", which has no catch data"
   )
   survey_f <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
-    label == "log_Fmort" & fleet %in% "survey1", "fixed_effects",
+    label == "Fmort" & fleet %in% "survey1", "fixed_effects",
     estimation_type
   ))
-  #' @description Test that the schedule core stops for an estimated log_Fmort of a survey, which fishes no category, so nothing reads its F.
+  #' @description Test that the schedule core stops for an estimated Fmort of a survey, which fishes no category, so nothing reads its F.
   expect_error(
     object = get_schedule(survey_f, data),
     regexp = paste0(
-      "\"log_Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\",\\s+which\\s+",
-      "has\\s+no\\s+catch\\s+data(.|\n)*Keep\\s+its\\s+\"log_Fmort\"\\s+rows\\s+",
+      "\"Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\",\\s+which\\s+",
+      "has\\s+no\\s+catch\\s+data(.|\n)*Keep\\s+its\\s+\"Fmort\"\\s+rows\\s+",
       "constant"
     )
   )
   no_axes_data <- FIMSFrame(data_big)
   survey_process <- add_process(
-    setup_default_parameters(no_axes_data), log_Fmort ~ 1 + (1 | year),
+    setup_default_parameters(no_axes_data), log(Fmort) ~ 1 + (1 | year),
     module_name = "Fleet", fleet = "survey1"
   )
-  #' @description Test that the schedule core with no axes stops for a process on the log_Fmort of a survey, whose random effects nothing reads.
+  #' @description Test that the schedule core with no axes stops for a process on the log(Fmort) of a survey, whose random effects nothing reads.
   expect_error(
     object = get_schedule(survey_process, no_axes_data),
-    regexp = "\"log_Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\""
+    regexp = "\"Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\""
   )
-  #' @description Test that the catch-at-age model still takes a process on the log_Fmort of a survey, which it reads as the survey's F.
+  #' @description Test that the catch-at-age model still takes a process on the log(Fmort) of a survey, which it reads as the survey's F.
   expect_no_error(
     object = withr::with_options(
       list(fims.core = "catch_at_age"),
@@ -353,10 +353,10 @@ test_that("fleet_reach() returns correct error messages", {
     dplyr::mutate(sex = "female", observed = 0.1 * observed)
   gap_data <- dplyr::bind_rows(male_catch_data, female_catch)
   gap <- uniform_partition(setup_default_parameters(FIMSFrame(gap_data)))
-  #' @description Test that the schedule core stops when a category the fleet fishes has no log_Fmort row in a year, and names the year.
+  #' @description Test that the schedule core stops when a category the fleet fishes has no Fmort row in a year, and names the year.
   expect_error(
     object = get_schedule(gap, FIMSFrame(gap_data)),
-    regexp = "no \"log_Fmort\" row for \"female\" in 30"
+    regexp = "no \"Fmort\" row for \"female\" in 30"
   )
 
   female_missing_data <- dplyr::bind_rows(
@@ -450,10 +450,10 @@ test_that("fleet_reach() returns correct error messages", {
 
   # F by sex each year, with catch only summed over sex.
   f_by_sex <- two_sex |>
-    dplyr::filter(!(label %in% "log_Fmort" & fleet %in% "fleet1")) |>
+    dplyr::filter(!(label %in% "Fmort" & fleet %in% "fleet1")) |>
     dplyr::bind_rows(
       two_sex |>
-        dplyr::filter(label %in% "log_Fmort", fleet %in% "fleet1") |>
+        dplyr::filter(label %in% "Fmort", fleet %in% "fleet1") |>
         dplyr::select(-sex) |>
         tidyr::crossing(sex = c("female", "male"))
     )

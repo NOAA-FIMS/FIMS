@@ -20,11 +20,12 @@ cores <- c("catch_at_age", "schedule")
 # The parameter tibble with Retention rows for fleet1, with the given
 # values of the Retention labels.
 with_retention <- function(parameters = default_parameters,
-                           logit_asymptote = 20, discard_mortality = 1,
+                           asymptote = stats::plogis(20),
+                           discard_mortality = 1,
                            module_type = "Logistic", data = data_4_model) {
   retention <- setup_default_Retention(data, "fleet1", module_type) |>
     dplyr::mutate(value = dplyr::case_when(
-      label == "logit_asymptote" ~ logit_asymptote,
+      label == "asymptote" ~ asymptote,
       label == "discard_mortality" ~ discard_mortality,
       label == "inflection_point" ~ 4,
       label == "slope" ~ 1.5,
@@ -82,17 +83,17 @@ retention_by_sex <- dplyr::bind_rows(
     dplyr::mutate(sex = "male")
 ) |>
   dplyr::mutate(value = dplyr::if_else(
-    sex == "female" & label == "logit_asymptote", -20, value
+    sex == "female" & label == "asymptote", stats::plogis(-20), value
   ))
 # A quantity of the report by year and age, which it lists by year, then
 # age.
 by_year_age <- function(values) {
   matrix(values, ncol = n_ages, byrow = TRUE)
 }
-# Retention at age of fleet1 in with_retention(): inv_logit(logit_asymptote)
-# times a logistic curve with inflection point 4 and slope 1.5.
-retention_by_hand <- function(logit_asymptote) {
-  stats::plogis(logit_asymptote) * stats::plogis(1.5 * (ages - 4))
+# Retention at age of fleet1 in with_retention(): asymptote times a logistic
+# curve with inflection point 4 and slope 1.5.
+retention_by_hand <- function(asymptote) {
+  asymptote * stats::plogis(1.5 * (ages - 4))
 }
 
 ## IO correctness ----
@@ -101,12 +102,12 @@ test_that("`fleet_retention()` works with correct inputs", {
     "Logistic",
     list(
       inflection_point = 2, slope = 1,
-      logit_asymptote = matrix(c(0, 20), ncol = 1),
+      asymptote = matrix(c(0.5, stats::plogis(20)), ncol = 1),
       discard_mortality = c(0.2, 0.4, 0.6)
     ),
     ages = 1:3, n_years = 2
   )
-  #' @description Test that retention at age is the logistic form times the inverse logit of logit_asymptote in each year.
+  #' @description Test that retention at age is the logistic form times asymptote in each year.
   expect_equal(
     object = retention[["retention_at_age"]],
     expected = rbind(
@@ -122,15 +123,15 @@ test_that("`fleet_retention()` works with correct inputs", {
 })
 
 test_that("Z, the catch and its split at 1 age and year match the retention equations by hand", {
-  logit_asymptote <- 0.5
+  asymptote <- stats::plogis(0.5)
   discard_mortality <- 0.4
   parameters <- with_retention(
-    logit_asymptote = logit_asymptote, discard_mortality = discard_mortality
+    asymptote = asymptote, discard_mortality = discard_mortality
   )
   year <- 10
   age <- 6
-  retention <- retention_by_hand(logit_asymptote)[age]
-  # fleet1's capture F is exp(log_Fmort) times its logistic selectivity with
+  retention <- retention_by_hand(asymptote)[age]
+  # fleet1's capture F is Fmort, exp(-3), times its logistic selectivity with
   # inflection point 2 and slope 1. survey1's is about 1e-87.
   capture_f <- exp(-3) * stats::plogis(age - 2)
   removal_f <- capture_f * (retention + (1 - retention) * discard_mortality)
@@ -162,7 +163,7 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
       expected = catch,
       tolerance = 1e-12
     )
-    #' @description Test that the retained catch at age is the catch times R, from logit_asymptote and the logistic form, by hand, in each core.
+    #' @description Test that the retained catch at age is the catch times R, from asymptote and the logistic form, by hand, in each core.
     expect_equal(
       object = by_year_age(
         report[["catch_retained_numbers_at_age"]][[1]]
@@ -201,7 +202,7 @@ test_that("Z, the catch and its split at 1 age and year match the retention equa
 test_that("with discard mortality 1, retention splits the catch and changes nothing else", {
   for (core in cores) {
     without <- at_moved_point(default_parameters, core = core)
-    with <- at_moved_point(with_retention(logit_asymptote = 0), core = core)
+    with <- at_moved_point(with_retention(asymptote = 0.5), core = core)
     #' @description Test that with discard mortality 1, the objective away from the starting values is exactly that with no retention, in each core.
     expect_identical(object = with[["fn"]], expected = without[["fn"]])
     #' @description Test that with discard mortality 1, the gradient away from the starting values is exactly that with no retention, in each core.
@@ -244,7 +245,7 @@ test_that("with discard mortality 1, retention splits the catch and changes noth
 })
 
 test_that("with discard mortality 0, a fleet with retention R kills as a fleet with selectivity S * R that keeps every fish", {
-  retention <- retention_by_hand(0)
+  retention <- retention_by_hand(0.5)
   # fleet1's selectivity times its retention, as age-specific selectivity,
   # in the place of its selectivity rows, so the fleets keep their order.
   is_selectivity <- default_parameters[["module_name"]] == "Selectivity" &
@@ -255,13 +256,13 @@ test_that("with discard mortality 0, a fleet with retention R kills as a fleet w
     default_parameters[position < first, ],
     setup_default_Selectivity(data_4_model, "fleet1", "AgeSpecific") |>
       dplyr::mutate(
-        value = stats::qlogis(stats::plogis(ages - 2) * retention)
+        value = stats::plogis(ages - 2) * retention
       ),
     default_parameters[position > first & !is_selectivity, ]
   )
   for (core in cores) {
     with <- model_report(
-      with_retention(logit_asymptote = 0, discard_mortality = 0),
+      with_retention(asymptote = 0.5, discard_mortality = 0),
       core = core
     )
     kept <- model_report(selected_and_kept, core = core)
@@ -319,8 +320,8 @@ test_that("the schedule core gives each sex its own removal F", {
   # Each rate is reported for both sexes, then for females and males.
   mortality_M <- report[["mortality_M"]][2:3]
   mortality_Z <- report[["mortality_Z"]][2:3]
-  # fleet1's capture F at age, exp(log_Fmort) times its logistic selectivity
-  # with inflection point 2 and slope 1. survey1's is about 1e-87.
+  # fleet1's capture F at age, Fmort, exp(-3), times its logistic
+  # selectivity with inflection point 2 and slope 1. survey1's is about 1e-87.
   capture_f <- rep(exp(-3) * stats::plogis(ages - 2), n_years)
   #' @description Test that with every female discarded and discard mortality 0, female Z is M, in the schedule core.
   expect_equal(
@@ -341,10 +342,10 @@ test_that("discard_mortality by year sets the share of discards that die in each
   parameters <- with_retention_rows(
     "discard_mortality",
     tibble::tibble(timing = years, value = discard_mortality),
-    with_retention(logit_asymptote = 0)
+    with_retention(asymptote = 0.5)
   )
   age <- 6
-  retention <- retention_by_hand(0)[age]
+  retention <- retention_by_hand(0.5)[age]
   for (core in cores) {
     report <- model_report(parameters, core = core)
     capture_f <- by_year_age(report[["mortality_F_capture"]][[1]])[, age]
@@ -366,21 +367,20 @@ test_that("discard_mortality by year sets the share of discards that die in each
   }
 })
 
-test_that("logit_asymptote by year sets the highest share kept in each year", {
-  logit_asymptote <- seq(-2, 2, length.out = n_years)
+test_that("asymptote by year sets the highest share kept in each year", {
+  asymptote <- stats::plogis(seq(-2, 2, length.out = n_years))
   parameters <- with_retention_rows(
-    "logit_asymptote", tibble::tibble(timing = years, value = logit_asymptote)
+    "asymptote", tibble::tibble(timing = years, value = asymptote)
   )
   age <- 6
   for (core in cores) {
     report <- model_report(parameters, core = core)
     retained <- by_year_age(report[["catch_retained_numbers_at_age"]][[1]])
     catch <- by_year_age(report[["catch_numbers_at_age"]][[1]])
-    #' @description Test that with logit_asymptote by year, the share of the catch at 1 age that is kept is inv_logit(logit_asymptote) of each year times the logistic form, in each core.
+    #' @description Test that with asymptote by year, the share of the catch at 1 age that is kept is asymptote of each year times the logistic form, in each core.
     expect_equal(
       object = retained[, age] / catch[, age],
-      expected = stats::plogis(logit_asymptote) *
-        stats::plogis(1.5 * (ages[age] - 4)),
+      expected = asymptote * stats::plogis(1.5 * (ages[age] - 4)),
       tolerance = 1e-12
     )
   }
@@ -426,17 +426,17 @@ test_that("a random effect on a Retention label builds in both cores", {
 test_that("`fleet_retention()` returns correct outputs for edge cases", {
   for (core in cores) {
     report <- model_report(
-      with_retention(logit_asymptote = -20),
+      with_retention(asymptote = stats::plogis(-20)),
       core = core
     )
-    #' @description Test that with logit_asymptote -20, almost nothing is kept, in each core.
+    #' @description Test that with asymptote plogis(-20), almost nothing is kept, in each core.
     expect_lt(
       object = max(
         report[["catch_retained_numbers"]][[1]] / report[["catch_numbers"]][[1]]
       ),
       expected = 2.1e-9
     )
-    #' @description Test that with logit_asymptote -20, the discarded catch is the catch, in each core.
+    #' @description Test that with asymptote plogis(-20), the discarded catch is the catch, in each core.
     expect_equal(
       object = report[["catch_discarded_numbers"]][[1]],
       expected = report[["catch_numbers"]][[1]],
@@ -452,42 +452,45 @@ test_that("`fleet_retention()` returns correct outputs for edge cases", {
 
 ## Error handling ----
 test_that("Retention returns correct error messages", {
-  # fleet_retention() reads logit_asymptote as 1 value per year, so a row by
-  # age would be read as a year. check_retention_rows() has its own tests, and
+  # fleet_retention() reads asymptote as 1 value per year, so a row by age
+  # would be read as a year. check_retention_rows() has its own tests, and
   # check_values_not_by_age() stops the rows by age.
-  by_age <- tibble::tibble(age = ages, value = 20)
-  by_year_and_age <- tidyr::expand_grid(timing = years, age = ages, value = 20)
-  #' @description Test that initialize_fims() stops logit_asymptote rows for 2 of the years.
+  asymptote <- stats::plogis(20)
+  by_age <- tibble::tibble(age = ages, value = asymptote)
+  by_year_and_age <- tidyr::expand_grid(
+    timing = years, age = ages, value = asymptote
+  )
+  #' @description Test that initialize_fims() stops asymptote rows for 2 of the years.
   expect_error(
     object = with_retention_rows(
-      "logit_asymptote", tibble::tibble(timing = years[1:2], value = 20)
+      "asymptote", tibble::tibble(timing = years[1:2], value = asymptote)
     ) |>
       initialize_fims(data = data_4_model),
-    regexp = "logit_asymptote size mismatch(.|\n)*1 value per year"
+    regexp = "asymptote size mismatch(.|\n)*1 value per year"
   )
-  #' @description Test that initialize_fims() stops Retention rows with no logit_asymptote, and names the fleet.
+  #' @description Test that initialize_fims() stops Retention rows with no asymptote, and names the fleet.
   expect_error(
     object = with_retention() |>
-      dplyr::filter(label != "logit_asymptote") |>
+      dplyr::filter(label != "asymptote") |>
       initialize_fims(data = data_4_model),
-    regexp = "fleet1.* has Retention rows but no .*logit_asymptote"
+    regexp = "fleet1.* has Retention rows but no .*asymptote"
   )
   for (core in cores) {
     withr::local_options(fims.core = core)
-    #' @description Test that initialize_fims() stops logit_asymptote rows by age, in each core.
+    #' @description Test that initialize_fims() stops asymptote rows by age, in each core.
     expect_error(
       object = initialize_fims(
-        with_retention_rows("logit_asymptote", by_age), data_4_model
+        with_retention_rows("asymptote", by_age), data_4_model
       ),
-      regexp = "Retention.fleet1.logit_asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
+      regexp = "Retention.fleet1.asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
     )
-    #' @description Test that initialize_fims() stops logit_asymptote rows by year and age, in each core.
+    #' @description Test that initialize_fims() stops asymptote rows by year and age, in each core.
     expect_error(
       object = initialize_fims(
-        with_retention_rows("logit_asymptote", by_year_and_age),
+        with_retention_rows("asymptote", by_year_and_age),
         data_4_model
       ),
-      regexp = "Retention.fleet1.logit_asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
+      regexp = "Retention.fleet1.asymptote\"(.|\n)*not\\s+read\\s+it\\s+by\\s+age"
     )
   }
 })

@@ -29,8 +29,8 @@ clear()
 get_input <- function(x) {
   dplyr::filter(parameters, label == x)[["value"]]
 }
-r0 <- exp(get_input("log_rzero"))
-m <- exp(unique(get_input("log_M")))
+r0 <- get_input("R0")
+m <- unique(get_input("M"))
 n_ages <- get_n_ages(data_4_model)
 unfished_numbers <- report[["unfished_numbers_at_age"]][[1]]
 unfished_spawning_biomass <- report[["unfished_spawning_biomass"]][[1]]

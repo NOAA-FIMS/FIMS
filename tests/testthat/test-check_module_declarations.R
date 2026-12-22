@@ -16,9 +16,10 @@ example_declaration <- list(
   owner = NULL,
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    ~process_mean, ~process_structures,
-    "example_label", NA, NA, FALSE, FALSE, FALSE, NA, NA
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    "example_label", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, FALSE, NA,
+    NA
   )
 )
 
@@ -45,7 +46,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
   #' @description Test that labels with ages are found in the forms' default rows, such as age-specific selectivity and the initial numbers.
   expect_contains(
     object = labels_by_age,
-    expected = c("logit_sel_at_age", "log_init_naa")
+    expected = c("sel_at_age", "init_naa")
   )
   rules <- FIMS:::declared_rules()
   read_by_age <- rules[["label"]][!is.na(rules[["by_age"]])]
@@ -57,20 +58,20 @@ test_that("`check_module_declarations()` works with correct inputs", {
   #' @description Test that natural mortality, proportion female and discard mortality take 1 value per age or 1 value for all ages.
   expect_setequal(
     object = rules[["label"]][rules[["by_age"]] %in% "each_or_all"],
-    expected = c("log_M", "proportion_female", "discard_mortality")
+    expected = c("M", "proportion_female", "discard_mortality")
   )
   rows <- tibble::tribble(
     ~module_name, ~module_type, ~label,
     "Growth", "VonBertalanffySchnute", "reference_age_for_length_young",
     "Growth", "VonBertalanffySchnute", "log_sd_growth_coefficient",
-    "Recruitment", "BevertonHolt", "log_rzero",
-    "Recruitment", "BevertonHolt", "logit_steep",
+    "Recruitment", "BevertonHolt", "R0",
+    "Recruitment", "BevertonHolt", "steepness",
     "Recruitment", "Ricker", "steep_max",
-    "InitialNumbers", "Free", "log_init_naa",
+    "InitialNumbers", "Free", "init_naa",
     "InitialNumbers", "Equilibrium", "log_init_rzero_offset",
     "Population", NA, "proportion_female",
     "Growth", "VonBertalanffySchnute", "mean_length_young",
-    "NaturalMortality", "AgeSpecific", "log_M",
+    "NaturalMortality", "AgeSpecific", "M",
     "Selectivity", "Logistic", "inflection_point",
     "Recruitment", "BevertonHolt", "log_devs"
   )
@@ -91,10 +92,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     "Recruitment", "BevertonHolt", "log_devs",
     "Population", NA, "log_survival_devs",
     "Recruitment", "BevertonHolt", "log_r",
-    "NaturalMortality", "AgeSpecific", "log_M"
+    "NaturalMortality", "AgeSpecific", "M"
   )
   process_rules <- FIMS:::parameter_rules(process_rows)
-  #' @description Test that recruitment log_devs and log_M declare no process mean, so add_process() writes expected_mean rows, that survival deviations have mean 0, and that log_r has the log of the stock-recruit curve.
+  #' @description Test that recruitment log_devs and M declare no process mean, so add_process() writes expected_mean rows, that survival deviations have mean 0, and that log_r has the log of the stock-recruit curve.
   expect_equal(
     object = process_rules[["process_mean"]],
     expected = c(NA, "zero", "log_expected_recruitment", NA)
@@ -146,7 +147,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
   expect_equal(
     object = FIMS:::parameter_rules(tibble::tibble(
       module_name = c("Selectivity", "Retention"),
-      module_type = "AgeSpecific", label = "logit_sel_at_age"
+      module_type = "AgeSpecific", label = "sel_at_age"
     ))[["by_age"]],
     expected = c("each", "each")
   )
@@ -196,7 +197,7 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   # A label of Selectivity's AgeSpecific form, with other rules in a new
   # module type.
   other_rules <- example_declaration
-  other_rules[["labels"]][["label"]] <- "logit_sel_at_age"
+  other_rules[["labels"]][["label"]] <- "sel_at_age"
   other_rules[["labels"]][["by_year"]] <- "no"
   with_example <- c(FIMS:::module_declarations(), list(Example = other_rules))
   #' @description Test that 2 module types can give 1 label different rules.
@@ -205,7 +206,7 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   rows <- tibble::tibble(
     module_name = c("Selectivity", "Example"),
     module_type = c("AgeSpecific", NA),
-    label = "logit_sel_at_age"
+    label = "sel_at_age"
   )
   #' @description Test that each row of a label shared by 2 module types gets the rules of its own module type, not those found by label alone.
   expect_equal(
@@ -219,6 +220,7 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
     )),
     expected = tibble::tibble(
       by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
+      transformation = "identity", lower = list(-Inf), upper = list(Inf),
       schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
       process_structures = list(NULL)
     )
@@ -351,10 +353,10 @@ test_that("`check_module_declarations()` returns correct error messages", {
   )
   form_label <- FIMS:::module_declarations()[["Selectivity"]]
   form_label[["labels"]] <- example_declaration[["labels"]] |>
-    dplyr::mutate(label = "logit_sel_at_age")
+    dplyr::mutate(label = "sel_at_age")
   #' @description Test that a label of the module type that is also a label of 1 of its forms returns an error, since the form's rule would be read.
   expect_error(
     object = FIMS:::check_module_declarations(list(Selectivity = form_label)),
-    regexp = "\"logit_sel_at_age\" has more than 1 rule"
+    regexp = "\"sel_at_age\" has more than 1 rule"
   )
 })

@@ -30,8 +30,8 @@ simulations <- withr::with_seed(
 # helper-partition.R.
 two_sex_parameters <- setup_default_parameters(data = FIMSFrame(data_big)) |>
   uniform_partition() |>
-  split_population_rows("log_M", "sex", \(value, level) {
-    value + log(c(female = 1, male = 1.2)[[level]])
+  split_population_rows("M", "sex", \(value, level) {
+    value * c(female = 1, male = 1.2)[[level]]
   }, module_name = "NaturalMortality")
 
 ## IO correctness ----
@@ -128,9 +128,8 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
   # With random effects kept, the recruitment deviations stay at their
   # values in the fit, 0. When they are redrawn, they are Normal(0, sd).
   recruitment_sd <- default_parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "log_sd") |>
-    dplyr::pull(value) |>
-    exp()
+    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::pull(value)
   # 40 deviations: the 29 years after the first, the first year and the 10
   # cohorts before it in the first-year numbers at age (Equilibrium).
   #' @description Test that `simulate_fims()` keeps the recruitment deviations at their values in the fit, 0, by default.
@@ -157,10 +156,10 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
     object = abs(stats::sd(redrawn_deviations) / recruitment_sd - 1),
     expected = 0.1
   )
-  #' @description Test that `simulate_fims()` with redrawn random effects keeps the fixed effects, e.g., log_rzero, at their values in the fit.
+  #' @description Test that `simulate_fims()` with redrawn random effects keeps the fixed effects, e.g., log_R0, at their values in the fit.
   expect_equal(
-    object = redrawn[[1]][["parameters"]][["Recruitment.log_rzero"]],
-    expected = simulations[[1]][["parameters"]][["Recruitment.log_rzero"]]
+    object = redrawn[[1]][["parameters"]][["Recruitment.log_R0"]],
+    expected = simulations[[1]][["parameters"]][["Recruitment.log_R0"]]
   )
 })
 
@@ -309,7 +308,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
   process_sd <- 0.4
   rho <- 0.5
   target <- "Catchability.survey1.log_q"
-  # 400 redraws of a process on survey log_q with years 5 (middle) and 10
+  # 400 redraws of a process on survey log(q) with years 5 (middle) and 10
   # (end) constant: 1 row per draw and 1 column per year, and the values
   # they were drawn from. The AR1 process estimates its mean, so
   # initialize_fims() warns that the constant years do not inform it.
@@ -323,7 +322,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
         rho = list(value = rho, estimation_type = "constant")
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "log_q" & fleet %in% "survey1" & timing %in% c(5, 10),
+        label == "q" & fleet %in% "survey1" & timing %in% c(5, 10),
         "constant", estimation_type
       ))
     fit <- suppressWarnings(initialize_fims(parameters, data = data_10_years)) |>
@@ -343,7 +342,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
     )
   }
 
-  random_walk <- redraw_log_q(log_q ~ rw(1 | year))
+  random_walk <- redraw_log_q(log(q) ~ rw(1 | year))
   unchanged_years <- c(1, 5, 10)
   #' @description Test that a redrawn random walk keeps the constant years and its first year, a fixed effect, at their values.
   expect_equal(
@@ -376,7 +375,7 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
     expected = 0.15
   )
 
-  ar1 <- redraw_log_q(log_q ~ 1 + ar1(1 | year))
+  ar1 <- redraw_log_q(log(q) ~ 1 + ar1(1 | year))
   #' @description Test that a redrawn AR1 process keeps the constant years at their values.
   expect_equal(
     object = unname(ar1[["draws"]][, c(5, 10)]),
@@ -422,7 +421,7 @@ test_that("`redraw_random_effects()` redraws a random walk by age across constan
     dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(age_specific) |>
     add_process(
-      logit_sel_at_age ~ rw(1 | age),
+      logit(sel_at_age) ~ rw(1 | age),
       module_name = "Selectivity",
       fleet = "survey1",
       sd = list(value = process_sd, estimation_type = "constant")
@@ -472,7 +471,7 @@ test_that("`redraw_random_effects()` redraws a correlated process with its corre
     ) |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_sd" & target_label %in% "slope" ~ log(sds[2]),
+        label == "sd" & target_label %in% "slope" ~ sds[2],
         label == "cholesky_correlation" ~ 0.75,
         .default = value
       ),

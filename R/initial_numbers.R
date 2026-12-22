@@ -7,14 +7,14 @@
 
 #' Free initial numbers at age
 #'
-#' 1 value of log numbers for each age, as given.
+#' 1 value of numbers for each age, as given, estimated on the log scale.
 #'
 #' @param age Ages in years.
-#' @param log_init_naa Numbers at age in the first year, on the log scale.
+#' @param init_naa Numbers at age in the first year.
 #' @return Numbers at age.
 #' @noRd
-free_initial_numbers <- function(age, log_init_naa) {
-  exp(log_init_naa)
+free_initial_numbers <- function(age, init_naa) {
+  init_naa
 }
 
 #' Equilibrium initial numbers at age
@@ -78,8 +78,9 @@ initial_numbers_forms <- list(
     },
     inputs = c("unfished_numbers_at_age", "cohort_log_devs"),
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_init_rzero_offset", NA, "no", FALSE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "log_init_rzero_offset", NA, "no", FALSE, "identity", -Inf, Inf
     )
   ),
   # The unfished numbers at age of the default R0 and M, estimated. They are
@@ -88,27 +89,28 @@ initial_numbers_forms <- list(
   Free = fims_form(
     evaluate = free_initial_numbers,
     parameters = function(data) {
-      log_rzero <- setup_default_Recruitment(data) |>
-        dplyr::filter(.data[["label"]] == "log_rzero") |>
+      rzero <- setup_default_Recruitment(data) |>
+        dplyr::filter(.data[["label"]] == "R0") |>
         dplyr::pull(.data[["value"]])
-      # The default log_M is 1 row for every age and year.
-      log_M <- setup_default_NaturalMortality(data) |>
-        dplyr::filter(.data[["label"]] == "log_M") |>
+      # The default M is 1 row for every age and year.
+      natural_mortality <- setup_default_NaturalMortality(data) |>
+        dplyr::filter(.data[["label"]] == "M") |>
         dplyr::pull(.data[["value"]])
       tibble::tibble(
-        label = "log_init_naa",
+        label = "init_naa",
         age = get_ages(data),
-        value = setup_default_log_init_naa(
+        value = exp(setup_default_log_init_naa(
           n_ages = get_n_ages(data),
-          log_rzero = log_rzero,
-          log_M = log_M
-        ),
+          log_rzero = log(rzero),
+          log_M = log(natural_mortality)
+        )),
         estimation_type = "fixed_effects"
       )
     },
     rules = tibble::tribble(
-      ~label, ~by_age, ~by_year, ~per_category,
-      "log_init_naa", "each", "no", TRUE
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "init_naa", "each", "no", TRUE, "log", 0, Inf
     )
   )
 )
@@ -172,7 +174,7 @@ check_initial_numbers_rows <- function(parameters, ages) {
     return(invisible(TRUE))
   }
   check_rows <- "Use {.code setup_default_parameters(data, initial_numbers =
-    \"Free\")} for initial numbers from {.val log_init_naa} instead."
+    \"Free\")} for initial numbers from {.val init_naa} instead."
   recruitment_labels <- parameters[["label"]][
     parameters[["module_name"]] %in% "Recruitment"
   ]

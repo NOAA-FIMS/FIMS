@@ -20,7 +20,7 @@
 # stops is a known gap, and its test is skipped with the reason.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-# The seeded errors here include log_init_naa rows, so the initial numbers
+# The seeded errors here include init_naa rows, so the initial numbers
 # are Free.
 default_parameters <- setup_default_parameters(
   data = data_4_model,
@@ -159,14 +159,14 @@ test_that("a module that returns 6 values for 12 ages stops the model", {
 })
 
 test_that("2 initial numbers at age for 12 ages stop the model", {
-  rows <- which(default_parameters[["label"]] == "log_init_naa")
-  #' @description Test that initialize_fims() stops when log_init_naa has 2 rows for 12 ages.
+  rows <- which(default_parameters[["label"]] == "init_naa")
+  #' @description Test that initialize_fims() stops when init_naa has 2 rows for 12 ages.
   expect_error(
     object = initialize_fims(
       default_parameters[-rows[-(1:2)], ],
       data = data_4_model
     ),
-    regexp = "log_init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+ages\\s+3-12"
+    regexp = "init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+ages\\s+3-12"
   )
 })
 
@@ -175,16 +175,16 @@ test_that("initial numbers at an age the model does not have stop the model", {
   # Read in order of age, the value for age 40 would be the plus group's.
   age_40 <- default_parameters |>
     dplyr::mutate(age = dplyr::if_else(
-      label %in% "log_init_naa" & age %in% 12, 40, age
+      label %in% "init_naa" & age %in% 12, 40, age
     ))
   for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when log_init_naa has 1 row per age but at ages 1 to 11 and 40, in each model core.
+    #' @description Test that initialize_fims() stops when init_naa has 1 row per age but at ages 1 to 11 and 40, in each model core.
     expect_error(
       object = withr::with_options(
         list(fims.core = core),
         initialize_fims(age_40, data = data_4_model)
       ),
-      regexp = "log_init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+age\\s+12\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,",
+      regexp = "init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+age\\s+12\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,",
       label = core
     )
   }
@@ -194,8 +194,8 @@ test_that("a missing age among more than 20 ages is named", {
   # cli shortens a list of more than 20 values, which would hide age 22.
   init_30 <- tibble::tibble(
     module_name = "InitialNumbers", module_type = "Free",
-    fleet = NA_character_, label = "log_init_naa",
-    timing = NA_real_, age = c(setdiff(1:30, 22), 40), value = 0
+    fleet = NA_character_, label = "init_naa",
+    timing = NA_real_, age = c(setdiff(1:30, 22), 40), value = 1
   )
   #' @description Test that the age check names the 1 missing age and the 1 extra age of a model with 30 ages.
   expect_error(
@@ -206,20 +206,20 @@ test_that("a missing age among more than 20 ages is named", {
 
 test_that("M by age in only some years stops the model", {
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
-  log_M <- dplyr::filter(default_parameters, label == "log_M")
+  m_row <- dplyr::filter(default_parameters, label == "M")
   m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
     dplyr::mutate(
-      module_name = "NaturalMortality", module_type = log_M[["module_type"]],
-      label = "log_M", value = log_M[["value"]], estimation_type = "constant"
+      module_name = "NaturalMortality", module_type = m_row[["module_type"]],
+      label = "M", value = m_row[["value"]], estimation_type = "constant"
     )
-  without_m <- dplyr::filter(default_parameters, label != "log_M")
+  without_m <- dplyr::filter(default_parameters, label != "M")
   some_years <- dplyr::bind_rows(
     without_m, dplyr::filter(m_by_age_and_year, timing != max(years))
   )
-  #' @description Test that initialize_fims() stops when log_M has rows by age for all but the last year, which the model would read as too few years.
+  #' @description Test that initialize_fims() stops when M has rows by age for all but the last year, which the model would read as too few years.
   expect_error(
     object = initialize_fims(some_years, data = data_4_model),
-    regexp = "\"NaturalMortality.log_M\"(.|\n)*It\\s+needs\\s+rows\\s+for\\s+each\\s+year"
+    regexp = "\"NaturalMortality.M\"(.|\n)*It\\s+needs\\s+rows\\s+for\\s+each\\s+year"
   )
   no_year_and_by_year <- dplyr::bind_rows(
     without_m,
@@ -227,23 +227,23 @@ test_that("M by age in only some years stops the model", {
     dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1), timing = NA)
   )
   for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when log_M has rows by age with no year and rows by age and year, as both cores read rows with no year or rows by year, not both.
+    #' @description Test that initialize_fims() stops when M has rows by age with no year and rows by age and year, as both cores read rows with no year or rows by year, not both.
     expect_error(
       object = withr::with_options(
         list(fims.core = core),
         initialize_fims(no_year_and_by_year, data = data_4_model)
       ),
-      regexp = "\"NaturalMortality.log_M\"(.|\n)*some\\s+with\\s+no\\s+timing",
+      regexp = "\"NaturalMortality.M\"(.|\n)*some\\s+with\\s+no\\s+timing",
       label = core
     )
   }
   two_sex <- uniform_partition(default_parameters)
   male_by_year <- dplyr::bind_rows(
-    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::filter(two_sex, label != "M"),
     dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1), timing = NA),
     dplyr::mutate(m_by_age_and_year, sex = "male")
   )
-  #' @description Test that initialize_fims() stops when males read log_M rows by age with no year for every sex and their own rows by year.
+  #' @description Test that initialize_fims() stops when males read M rows by age with no year for every sex and their own rows by year.
   expect_error(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -255,11 +255,11 @@ test_that("M by age in only some years stops the model", {
 
 test_that("M with no age in some years and by age in others stops the model", {
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
-  log_M <- dplyr::filter(default_parameters, label == "log_M")
+  m_row <- dplyr::filter(default_parameters, label == "M")
   m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
     dplyr::mutate(
-      module_name = "NaturalMortality", module_type = log_M[["module_type"]],
-      label = "log_M", value = log_M[["value"]], estimation_type = "constant"
+      module_name = "NaturalMortality", module_type = m_row[["module_type"]],
+      label = "M", value = m_row[["value"]], estimation_type = "constant"
     )
   # 1 row with no age in year 1, and rows by age in the other years.
   no_age_in_year_1 <- dplyr::bind_rows(
@@ -268,9 +268,9 @@ test_that("M with no age in some years and by age in others stops the model", {
     ),
     dplyr::filter(m_by_age_and_year, timing > 1)
   )
-  without_m <- dplyr::filter(default_parameters, label != "log_M")
+  without_m <- dplyr::filter(default_parameters, label != "M")
   for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when log_M has 1 row with no age in year 1 and rows by age in the other years, which the model would read with the wrong number of values.
+    #' @description Test that initialize_fims() stops when M has 1 row with no age in year 1 and rows by age in the other years, which the model would read with the wrong number of values.
     expect_error(
       object = withr::with_options(
         list(fims.core = core),
@@ -279,17 +279,17 @@ test_that("M with no age in some years and by age in others stops the model", {
           data = data_4_model
         )
       ),
-      regexp = "\"NaturalMortality.log_M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\.",
+      regexp = "\"NaturalMortality.M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\.",
       label = core
     )
   }
   two_sex <- uniform_partition(default_parameters)
   male_no_age_in_year_1 <- dplyr::bind_rows(
-    dplyr::filter(two_sex, label != "log_M"),
+    dplyr::filter(two_sex, label != "M"),
     dplyr::mutate(m_by_age_and_year, sex = "female"),
     dplyr::mutate(no_age_in_year_1, sex = "male")
   )
-  #' @description Test that initialize_fims() stops when males have 1 log_M row with no age in year 1 and rows by age in the other years, and names the category.
+  #' @description Test that initialize_fims() stops when males have 1 M row with no age in year 1 and rows by age in the other years, and names the category.
   expect_error(
     object = withr::with_options(
       list(fims.core = "schedule"),
@@ -302,8 +302,8 @@ test_that("M with no age in some years and by age in others stops the model", {
 test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
   withr::local_options(fims.core = "schedule")
   female_two_ages <- uniform_partition(default_parameters) |>
-    dplyr::filter(!(label %in% "log_init_naa" & sex %in% "female" & age > 2))
-  #' @description Test that initialize_fims() stops when 1 of 2 categories has 2 log_init_naa rows for 12 ages.
+    dplyr::filter(!(label %in% "init_naa" & sex %in% "female" & age > 2))
+  #' @description Test that initialize_fims() stops when 1 of 2 categories has 2 init_naa rows for 12 ages.
   expect_error(
     object = initialize_fims(
       female_two_ages,

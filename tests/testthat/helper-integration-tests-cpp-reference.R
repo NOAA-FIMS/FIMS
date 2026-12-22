@@ -3,38 +3,73 @@
 # (tests/testthat/fixtures/integration_cpp_reference.RDS, made by
 # data-raw/integration_cpp_reference.R).
 
-#' The C++ reference with q, M and the initial numbers as module types
+#' The C++ reference with q, M and the initial numbers as module types, and
+#' natural labels
 #'
 #' C++ FIMS gives q as the Fleet parameter log_q, and M and the initial
 #' numbers as the Population parameters log_M and log_init_naa. Here q is the
 #' Linear form of each fleet's Catchability module, M the AgeSpecific form of
 #' the NaturalMortality module and the initial numbers the Free form of the
-#' InitialNumbers module, with the same rows and values. The fixture itself
-#' keeps what C++ FIMS was given.
+#' InitialNumbers module, with the same rows. C++ FIMS also names and gives
+#' each parameter on the scale it is estimated on, such as log_q. Here each
+#' `parameters` row has its natural label and value, such as q = exp(log_q),
+#' so the RTMB model reads the same values. Each `values` row has its natural
+#' label, as rtmb_parameter_keys() keys the RTMB values, and keeps its value
+#' and gradient, as both models estimate on the same scale. The fixture
+#' itself keeps what C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
 with_module_types <- function(cpp_reference) {
-  convert <- function(table, has_module_type) {
-    moves <- list(
-      list(
-        from = "Fleet", label = "log_q", to = "Catchability", form = "Linear"
-      ),
-      list(
-        from = "Population", label = "log_M", to = "NaturalMortality",
-        form = "AgeSpecific"
-      ),
-      list(
-        from = "Population", label = "log_init_naa", to = "InitialNumbers",
-        form = "Free"
-      )
+  moves <- list(
+    list(
+      from = "Fleet", label = "log_q", to = "Catchability", form = "Linear"
+    ),
+    list(
+      from = "Population", label = "log_M", to = "NaturalMortality",
+      form = "AgeSpecific"
+    ),
+    list(
+      from = "Population", label = "log_init_naa", to = "InitialNumbers",
+      form = "Free"
     )
+  )
+  # Each C++ label, its natural label, and the function that turns a C++
+  # value into a natural value. The recruitment log_sd is the log of the sd.
+  # Steepness is Beverton-Holt steepness, between 0.2 and 1, the only
+  # stock-recruit form in the fixture. Selectivity at age is between 0 and 1.
+  renamed <- list(
+    log_q = list(label = "q", natural = exp),
+    log_M = list(label = "M", natural = exp),
+    log_init_naa = list(label = "init_naa", natural = exp),
+    log_Fmort = list(label = "Fmort", natural = exp),
+    log_rzero = list(label = "R0", natural = exp),
+    logit_steep = list(
+      label = "steepness",
+      natural = function(value) FIMS::inv_logit(0.2, 1, value)
+    ),
+    logit_sel_at_age = list(
+      label = "sel_at_age",
+      natural = function(value) FIMS::inv_logit(0, 1, value)
+    ),
+    log_sd = list(label = "sd", natural = exp)
+  )
+  convert <- function(table, is_parameters) {
     for (move in moves) {
       is_moved <- table[["module_name"]] %in% move[["from"]] &
         table[["label"]] %in% move[["label"]]
       table[["module_name"]][is_moved] <- move[["to"]]
-      if (has_module_type) {
+      if (is_parameters) {
         table[["module_type"]][is_moved] <- move[["form"]]
+      }
+    }
+    for (old_label in names(renamed)) {
+      is_renamed <- table[["label"]] %in% old_label
+      table[["label"]][is_renamed] <- renamed[[old_label]][["label"]]
+      if (is_parameters) {
+        table[["value"]][is_renamed] <- renamed[[old_label]][["natural"]](
+          table[["value"]][is_renamed]
+        )
       }
     }
     table
@@ -74,11 +109,12 @@ rtmb_objective <- function(parameters, data, laplace = FALSE, get_sd = FALSE) {
 
 #' Key each value of an RTMB objective by the columns of the parameter tibble
 #'
-#' Gives the same keys as cpp_parameter_keys() in
-#' data-raw/integration_cpp_reference.R: `module_name`, `fleet`, the tibble
-#' `label` (growth parameters keep their natural-scale label, as in C++), and
-#' the position among the estimated values of that parameter in tibble row
-#' order.
+#' Gives the keys of cpp_parameter_keys() in
+#' data-raw/integration_cpp_reference.R, with the natural labels of
+#' with_module_types(): `module_name`, `fleet`, the natural tibble `label`,
+#' such as q (growth parameters keep their natural-scale label, as in C++),
+#' and the position among the estimated values of that parameter in tibble
+#' row order.
 #'
 #' @param par_names Names of the estimated values, e.g., `names(obj[["par"]])`.
 #' @param parameter_table The `parameter_table` from initialize_fims().

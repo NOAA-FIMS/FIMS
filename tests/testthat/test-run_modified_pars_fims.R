@@ -51,27 +51,27 @@ test_that("run_modified_pars_fims() works with correct inputs", {
 ## Edge handling ----
 test_that("run_modified_pars_fims() profiles a parameter that has a prior", {
   # `data_10_years` is in helper-data-10-years.R.
-  # The recruitment log_sd and its prior both have a "log_sd" row in the
-  # Recruitment module.
+  # The recruitment sd and the rows of its prior, such as the prior's own
+  # "log_sd", are all in the Recruitment module.
   parameters_with_prior <- setup_default_parameters(data_10_years) |>
     add_priors(
-      log_sd ~ normal(mean = log(0.6), sd = 0.2),
+      log(sd) ~ normal(mean = log(0.6), sd = 0.2),
       module_name = "Recruitment"
     )
   fit <- run_modified_pars_fims(
-    new_value = log(0.5),
-    parameter_name = "log_sd",
+    new_value = 0.5,
+    parameter_name = "sd",
     module_name = "Recruitment",
     # Grouped, as a user might leave it after dplyr::group_by().
     parameters = dplyr::group_by(parameters_with_prior, module_name),
     data = data_10_years
   )
-  log_sd <- get_estimates(fit) |>
-    dplyr::filter(module_name == "Recruitment", label == "log_sd")
-  #' @description Test that run_modified_pars_fims() takes a FIMSFrame and sets the parameter, not its prior's row with the same label.
+  recruitment_sd <- get_estimates(fit) |>
+    dplyr::filter(module_name == "Recruitment", label == "sd")
+  #' @description Test that run_modified_pars_fims() takes a FIMSFrame and sets the parameter, not a row of its prior.
   expect_equal(
-    object = log_sd[["input"]],
-    expected = log(0.5)
+    object = recruitment_sd[["input"]],
+    expected = 0.5
   )
   #' @description Test that run_modified_pars_fims() keeps the prior, scored at the profiled value, as the first likelihood component.
   expect_equal(
@@ -85,8 +85,8 @@ test_that("run_modified_pars_fims() returns correct error messages", {
   #' @description Test that run_modified_pars_fims() errors when the label is not in the module given by module_name.
   expect_error(
     object = run_modified_pars_fims(
-      new_value = 13,
-      parameter_name = "log_rzero",
+      new_value = exp(13),
+      parameter_name = "R0",
       module_name = "Selectivity",
       parameters = parameters,
       data = data_big

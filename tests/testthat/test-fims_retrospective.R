@@ -96,7 +96,7 @@ test_that("run_fims_retrospective() works with correct inputs", {
   #' no expected catch, fishing mortality, or recruitment deviation after that
   #' year.
   last_years <- retro_fit[["estimates"]] |>
-    dplyr::filter(label %in% c("catch_expected", "log_Fmort", "log_devs")) |>
+    dplyr::filter(label %in% c("catch_expected", "Fmort", "log_devs")) |>
     dplyr::summarise(
       last_year = max(year),
       .by = c(retrospective_peel, label)

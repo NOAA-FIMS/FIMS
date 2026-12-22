@@ -28,14 +28,14 @@ The rest is discarded, and \code{discard_mortality} is the share of discards
 that die. A fleet with no retention rows keeps every fish it catches, so
 \code{\link[=setup_default_parameters]{setup_default_parameters()}} writes none.
 
-Retention at age is \code{inv_logit(logit_asymptote) * form(age)}, where the
+Retention at age is \code{asymptote * form(age)}, where the
 form is a selectivity form, such as \code{"Logistic"}. The rows are:
 \itemize{
 \item The form's parameters, as \code{\link[=setup_default_Selectivity]{setup_default_Selectivity()}} writes them.
-\item \code{logit_asymptote}: the highest share kept, where the form is 1, on the
-logit scale. It starts at 20, so all but 2e-9 of those fish are kept.
-Use -20 for a fleet that discards every fish. It has 1 value, or 1 per
-year.
+\item \code{asymptote}: the highest share kept, where the form is 1, between 0
+and 1. It is estimated on the logit scale. It starts at \code{plogis(20)},
+so all but 2e-9 of those fish are kept. Use \code{plogis(-20)} for a fleet
+that discards every fish. It has 1 value, or 1 per year.
 \item \code{discard_mortality}: from 0 to 1, as 1 row for all ages or 1 per age. It
 starts at 1. Give rows by year (\code{timing}) for a share that changes, such
 as after a change in how fish are released. It comes from studies
@@ -43,7 +43,7 @@ outside the model, so it is always constant.
 }
 
 A fleet with retention has 2 F. Capture F is the rate at which it catches
-fish, from \code{log_Fmort} and selectivity. The catch data are fit to the
+fish, from \code{Fmort} and selectivity. The catch data are fit to the
 catch from capture F, every fish caught, so total catch and compositions
 are of all catch, including fish released alive.
 

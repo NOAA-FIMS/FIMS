@@ -7,10 +7,11 @@
 # Retention has the selectivity forms (R/selectivity.R), so a retention curve
 # rises with age as a selectivity curve does, or is dome-shaped for a slot
 # limit. Retention at age is
-#   R(a) = inv_logit(logit_asymptote) * form(a),
-# so inv_logit(logit_asymptote) is the highest share kept, where the form is
-# 1. Its default of 20 keeps all but 2e-9 of those fish, and a constant -20
-# stands in for discarding every fish.
+#   R(a) = asymptote * form(a),
+# so asymptote, between 0 and 1, is the highest share kept, where the form is
+# 1. It is estimated on the logit scale. Its default of plogis(20) keeps all
+# but 2e-9 of those fish, and a constant plogis(-20) stands in for
+# discarding every fish.
 #
 # A fleet with retention has 2 F at age:
 # - capture F, the rate at which it catches fish: annual F * selectivity.
@@ -28,14 +29,14 @@
 
 # The labels of the Retention module itself. The other Retention labels are
 # those of its form.
-retention_labels <- c("logit_asymptote", "discard_mortality")
+retention_labels <- c("asymptote", "discard_mortality")
 
 #' Retention at age and discard mortality of 1 fleet in each year
 #'
 #' @param module_type The fleet's Retention form, a selectivity form such as
 #'   "Logistic".
 #' @param parameters The fleet's Retention parameters by label, or 1 set of
-#'   them with axes: the form's labels, `logit_asymptote` and
+#'   them with axes: the form's labels, `asymptote` and
 #'   `discard_mortality`.
 #' @param ages Ages in years.
 #' @param n_years The number of model years.
@@ -48,9 +49,7 @@ fleet_retention <- function(module_type, parameters, ages, n_years) {
     parameters[setdiff(names(parameters), retention_labels)], n_years
   )
   # 1 value per year, which scales every age of its year (row).
-  asymptote <- inv_logit(
-    0, 1, per_year(parameters[["logit_asymptote"]], n_years)
-  )
+  asymptote <- per_year(parameters[["asymptote"]], n_years)
   list(
     retention_at_age = asymptote * form,
     discard_mortality_at_age = discard_mortality_at_age(
@@ -141,7 +140,7 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' Check the Retention rows
 #'
 #' Each fleet with Retention rows needs 1 form, named by `module_type` in
-#' every row, and 1 set of `logit_asymptote` and `discard_mortality` rows
+#' every row, and 1 set of `asymptote` and `discard_mortality` rows
 #' besides its form's. The model finds a fleet's retention by its fleet and
 #' form, so a row with no fleet or no form would be left out with no message.
 #' `discard_mortality` is a share, from 0 to 1, taken from studies outside the
@@ -151,7 +150,7 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' No data in the model give retained or discarded catch. So with
 #' `discard_mortality` 1, which leaves Z unchanged, nothing informs retention,
 #' and an estimated Retention value has a gradient of 0. This warns, as
-#' check_initialize_inputs() does for log_Fmort in a year with a catch of 0.
+#' check_initialize_inputs() does for Fmort in a year with a catch of 0.
 #' With axes, each category reads the more specific of 2 rows
 #' (category_rows()), so a value is informed when any category that reads it
 #' has `discard_mortality` below 1.
@@ -278,7 +277,7 @@ check_retention_rows <- function(parameters,
 # columns are described in "Module declarations" in R/modules.R. Retention is
 # not required, because a fleet with no Retention rows keeps every fish.
 # discard_mortality has 1 row for all ages or 1 per age, in every year or in
-# each year. logit_asymptote has 1 value or 1 per year, which
+# each year. asymptote has 1 value or 1 per year, between 0 and 1, which
 # check_fleet_parameter_sizes() checks. The form's labels follow the rules of
 # the selectivity forms, such as 1 row per age for AgeSpecific.
 retention_declaration <- list(
@@ -286,9 +285,10 @@ retention_declaration <- list(
   owner = "fleet",
   required = FALSE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    ~process_mean, ~process_structures,
-    "logit_asymptote", NA, NA, FALSE, FALSE, FALSE, NA, NA,
-    "discard_mortality", "each_or_all", NA, FALSE, FALSE, FALSE, NA, NA
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    "asymptote", NA, NA, FALSE, "logit", 0, 1, FALSE, FALSE, NA, NA,
+    "discard_mortality", "each_or_all", NA, FALSE, "identity", -Inf, Inf,
+    FALSE, FALSE, NA, NA
   )
 )

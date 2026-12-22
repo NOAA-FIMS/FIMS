@@ -13,7 +13,7 @@
 # helper-integration-tests-properties.R.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-# The fished run below sets log_init_naa, so the initial numbers are Free.
+# The fished run below sets init_naa, so the initial numbers are Free.
 # Equilibrium initial numbers are in
 # test-integration-properties-initial-numbers.R.
 default_parameters <- setup_default_parameters(
@@ -32,10 +32,10 @@ fleet_number <- stats::setNames(seq_along(fleet_names), fleet_names)
 
 # Unfished quantities from the default inputs. The closed forms assume 1
 # natural mortality and 1 set of weights at age, which the first test checks.
-r0 <- exp(pull_input(default_parameters, "Recruitment", "log_rzero"))
-natural_mortality <- exp(unique(
-  pull_input(default_parameters, "NaturalMortality", "log_M")
-))
+r0 <- pull_input(default_parameters, "Recruitment", "R0")
+natural_mortality <- unique(
+  pull_input(default_parameters, "NaturalMortality", "M")
+)
 # The FIMS logistic with slope s is the logistic distribution function with
 # scale 1 / s.
 maturity <- stats::plogis(
@@ -62,10 +62,10 @@ unfished_spawning_biomass <- sum(
 fished_parameters <- default_parameters |>
   dplyr::mutate(
     value = dplyr::case_when(
-      label == "log_Fmort" & fleet == "fleet1" ~
-        log(seq(0.05, 0.6, length.out = n_years))[timing],
+      label == "Fmort" & fleet == "fleet1" ~
+        seq(0.05, 0.6, length.out = n_years)[timing],
       label == "log_devs" ~ 0.3 * sin(timing),
-      label == "log_init_naa" ~ value + log(0.5),
+      label == "init_naa" ~ value * 0.5,
       .default = value
     )
   )
@@ -78,16 +78,16 @@ test_that("an unfished population stays at its equilibrium age structure", {
   #' @description Test that the setup has a single set of weights at age, which the closed form assumes.
   expect_equal(nrow(unique(weight_at_age)), 1)
 
-  # FIMS represents a fleet that does not fish with log_Fmort = -200, as in
+  # FIMS represents a fleet that does not fish with Fmort = exp(-200), as in
   # the default survey. Starting at equilibrium with no recruitment
   # deviations, Beverton-Holt recruitment at unfished spawning biomass is R0
   # for any steepness.
   parameters <- default_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_Fmort" ~ -200,
+        label == "Fmort" ~ exp(-200),
         label == "log_devs" ~ 0,
-        label == "log_init_naa" ~ log(equilibrium_numbers)[match(age, ages)],
+        label == "init_naa" ~ equilibrium_numbers[match(age, ages)],
         .default = value
       )
     )
@@ -117,9 +117,9 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
   parameters <- default_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_Fmort" & fleet == "fleet1" ~
-          log(seq(0.05, 0.6, length.out = n_years))[timing],
-        label == "log_Fmort" & fleet == "survey1" ~ log(0.1),
+        label == "Fmort" & fleet == "fleet1" ~
+          seq(0.05, 0.6, length.out = n_years)[timing],
+        label == "Fmort" & fleet == "survey1" ~ 0.1,
         module_name == "Selectivity" & fleet == "survey1" &
           label == "inflection_point" ~ 5,
         module_name == "Selectivity" & fleet == "survey1" &
@@ -133,8 +133,8 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
   fishing_mortality <- lapply(
     stats::setNames(nm = fleet_names),
     \(fleet_name) {
-      fishing_mortality_by_year <- exp(
-        pull_input(parameters, "Fleet", "log_Fmort", fleet_name)
+      fishing_mortality_by_year <- pull_input(
+        parameters, "Fleet", "Fmort", fleet_name
       )
       selectivity <- stats::plogis(
         ages,
@@ -147,7 +147,7 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
     }
   )
   # The default M is 1 value for every age and year.
-  natural_mortality <- exp(pull_input(parameters, "NaturalMortality", "log_M"))
+  natural_mortality <- pull_input(parameters, "NaturalMortality", "M")
   total_mortality <- natural_mortality +
     fishing_mortality[["fleet1"]] + fishing_mortality[["survey1"]]
   # Numbers at age come from the model output. The expected values follow
@@ -195,19 +195,19 @@ test_that("an unfished population with M by age stays at its equilibrium", {
   )
 
   # M by age with no year, the same in every year.
-  m_by_age <- dplyr::filter(default_parameters, label == "log_M")[
+  m_by_age <- dplyr::filter(default_parameters, label == "M")[
     rep(1, n_ages),
   ] |>
-    dplyr::mutate(age = ages, value = log(natural_mortality_at_age))
+    dplyr::mutate(age = ages, value = natural_mortality_at_age)
   parameters <- default_parameters |>
-    dplyr::filter(label != "log_M") |>
+    dplyr::filter(label != "M") |>
     dplyr::bind_rows(m_by_age) |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_Fmort" ~ -200,
+        label == "Fmort" ~ exp(-200),
         label == "log_devs" ~ 0,
-        label == "log_init_naa" ~
-          log(equilibrium_numbers_m_at_age)[match(age, ages)],
+        label == "init_naa" ~
+          equilibrium_numbers_m_at_age[match(age, ages)],
         .default = value
       )
     )
@@ -292,8 +292,8 @@ test_that("R0 and initial numbers times k scale N, SB, and catch by k", {
   scaled_parameters <- fished_parameters |>
     dplyr::mutate(
       value = dplyr::if_else(
-        label %in% c("log_rzero", "log_init_naa"),
-        value + log(scale_factor),
+        label %in% c("R0", "init_naa"),
+        value * scale_factor,
         value
       )
     )

@@ -16,8 +16,8 @@ withr::local_options(fims.core = "schedule")
 data_4_model <- FIMSFrame(data_big)
 two_sex <- setup_default_parameters(data = data_4_model) |>
   uniform_partition() |>
-  split_population_rows("log_M", "sex", \(value, level) {
-    value + log(c(female = 1, male = 1.2)[[level]])
+  split_population_rows("M", "sex", \(value, level) {
+    value * c(female = 1, male = 1.2)[[level]]
   }, module_name = "NaturalMortality")
 fit <- fit_fims(
   initialize_fims(two_sex, FIMSFrame(data_with_axis())),

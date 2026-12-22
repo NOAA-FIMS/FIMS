@@ -58,28 +58,28 @@ weight_at_age <- initialize_fims(default_parameters, data_4_model)[[
 
 ## IO correctness ----
 test_that("`age_specific_natural_mortality()` works with correct inputs", {
-  #' @description Test that AgeSpecific natural mortality is exp(log_M) at each age.
+  #' @description Test that AgeSpecific natural mortality is M at each age.
   expect_equal(
-    object = FIMS:::age_specific_natural_mortality(1:3, log(c(0.1, 0.2, 0.3))),
+    object = FIMS:::age_specific_natural_mortality(1:3, c(0.1, 0.2, 0.3)),
     expected = c(0.1, 0.2, 0.3)
   )
-  #' @description Test that AgeSpecific natural mortality with 1 log_M is exp(log_M) at every age.
+  #' @description Test that AgeSpecific natural mortality with 1 M is that M at every age.
   expect_equal(
-    object = FIMS:::age_specific_natural_mortality(1:3, log(0.2)),
+    object = FIMS:::age_specific_natural_mortality(1:3, 0.2),
     expected = rep(0.2, 3)
   )
 })
 
-test_that("the default 1 log_M is the same model as log_M given by age and year", {
-  m_row <- dplyr::filter(default_parameters, label == "log_M")
-  #' @description Test that the default log_M is 1 row with no age or year.
+test_that("the default 1 M is the same model as M given by age and year", {
+  m_row <- dplyr::filter(default_parameters, label == "M")
+  #' @description Test that the default M is 1 row with no age or year.
   expect_equal(
     object = m_row[c("age", "timing", "value")],
-    expected = tibble::tibble(age = NA_real_, timing = NA_integer_, value = log(0.2))
+    expected = tibble::tibble(age = NA_real_, timing = NA_integer_, value = 0.2)
   )
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
   by_age_and_year <- dplyr::bind_rows(
-    dplyr::filter(default_parameters, label != "log_M"),
+    dplyr::filter(default_parameters, label != "M"),
     dplyr::mutate(m_row[rep(1, length(ages) * n_years), ],
       age = rep(ages, n_years), timing = rep(years, each = length(ages))
     )
@@ -89,19 +89,19 @@ test_that("the default 1 log_M is the same model as log_M given by age and year"
     full <- joint_objective(by_age_and_year, core = core)
     moved <- scalar[["par"]] +
       withr::with_seed(1, stats::runif(length(scalar[["par"]]), -0.1, 0.1))
-    #' @description Test that the default 1 log_M gives M of 0.2 at every age in every year, in each core.
+    #' @description Test that the default 1 M gives M of 0.2 at every age in every year, in each core.
     expect_equal(
       object = mortality_at_age(scalar),
       expected = matrix(0.2, n_years, length(ages)),
       label = paste(core, "M at age")
     )
-    #' @description Test that the default 1 log_M gives the objective of log_M of log(0.2) given by age and year, exactly, in each core.
+    #' @description Test that the default 1 M gives the objective of M of 0.2 given by age and year, exactly, in each core.
     expect_identical(
       object = scalar[["fn"]](moved),
       expected = full[["fn"]](moved),
       label = paste(core, "objective")
     )
-    #' @description Test that the default 1 log_M gives the gradient of log_M of log(0.2) given by age and year, exactly, in each core.
+    #' @description Test that the default 1 M gives the gradient of M of 0.2 given by age and year, exactly, in each core.
     expect_identical(
       object = scalar[["gr"]](moved),
       expected = full[["gr"]](moved),
@@ -110,41 +110,41 @@ test_that("the default 1 log_M is the same model as log_M given by age and year"
   }
 })
 
-test_that("a process on the default log_M gives M by year, by age, or scales M at age", {
+test_that("a process on the default M gives M by year, by age, or scales M at age", {
   constant_sd <- list(value = 0.1, estimation_type = "constant")
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
   # 1 M per year for every age, with known values.
   log_m_by_year <- log(0.2) + 0.05 * sin(seq_len(n_years))
-  by_year <- add_process(default_parameters, log_M ~ 1 + (1 | year),
+  by_year <- add_process(default_parameters, log(M) ~ 1 + (1 | year),
     module_name = "NaturalMortality", sd = constant_sd
   ) |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "NaturalMortality" & label == "log_M",
-      log_m_by_year[match(timing, years)], value
+      module_name == "NaturalMortality" & label == "M",
+      exp(log_m_by_year[match(timing, years)]), value
     ))
   # 1 M per age for every year.
   log_m_by_age <- log(0.2) + 0.1 * (max(ages) - ages) / max(ages)
-  by_age <- add_process(default_parameters, log_M ~ 1 + (1 | age),
+  by_age <- add_process(default_parameters, log(M) ~ 1 + (1 | age),
     module_name = "NaturalMortality", sd = constant_sd, data = data_4_model
   ) |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "NaturalMortality" & label == "log_M",
-      log_m_by_age[match(age, ages)], value
+      module_name == "NaturalMortality" & label == "M",
+      exp(log_m_by_age[match(age, ages)]), value
     ))
   # M at age given by age and year and held constant, scaled in each year by
   # a deviation shared by every age.
   deviation_by_year <- 0.1 * cos(seq_len(n_years))
   m_at_age <- dplyr::bind_rows(
-    dplyr::filter(default_parameters, label != "log_M"),
-    dplyr::filter(default_parameters, label == "log_M")[
+    dplyr::filter(default_parameters, label != "M"),
+    dplyr::filter(default_parameters, label == "M")[
       rep(1, length(ages) * n_years),
     ] |>
       dplyr::mutate(
         age = rep(ages, n_years), timing = rep(years, each = length(ages)),
-        value = log_m_by_age[match(age, ages)]
+        value = exp(log_m_by_age[match(age, ages)])
       )
   )
-  scaled <- add_process(m_at_age, log_M ~ factor(age) + (1 | year),
+  scaled <- add_process(m_at_age, log(M) ~ factor(age) + (1 | year),
     module_name = "NaturalMortality", sd = constant_sd
   ) |>
     dplyr::mutate(
@@ -159,30 +159,30 @@ test_that("a process on the default log_M gives M by year, by age, or scales M a
     )
   # The same M at age and year, given as constant rows with no process.
   scaled_given <- dplyr::mutate(m_at_age, value = dplyr::if_else(
-    label == "log_M", value + deviation_by_year[match(timing, years)], value
+    label == "M", value * exp(deviation_by_year[match(timing, years)]), value
   ))
   for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that `log_M ~ 1 + (1 | year)` gives exp(log_M) of each year at every age, in each core.
+    #' @description Test that `log(M) ~ 1 + (1 | year)` gives M of each year at every age, in each core.
     expect_equal(
       object = mortality_at_age(joint_objective(by_year, core = core)),
       expected = matrix(exp(log_m_by_year), n_years, length(ages)),
       label = paste(core, "M by year")
     )
-    #' @description Test that `log_M ~ 1 + (1 | age)` gives exp(log_M) of each age in every year, in each core.
+    #' @description Test that `log(M) ~ 1 + (1 | age)` gives M of each age in every year, in each core.
     expect_equal(
       object = mortality_at_age(joint_objective(by_age, core = core)),
       expected = matrix(exp(log_m_by_age), n_years, length(ages), byrow = TRUE),
       label = paste(core, "M by age")
     )
     scaled_objective <- joint_objective(scaled, core = core)
-    #' @description Test that `log_M ~ factor(age) + (1 | year)` with constant means gives the M at age given times exp(deviation) of each year, in each core.
+    #' @description Test that `log(M) ~ factor(age) + (1 | year)` with constant means gives the M at age given times exp(deviation) of each year, in each core.
     expect_equal(
       object = mortality_at_age(scaled_objective),
       expected = exp(deviation_by_year) %o% exp(log_m_by_age),
       label = paste(core, "scaled M at age")
     )
     given_objective <- joint_objective(scaled_given, core = core)
-    #' @description Test that `log_M ~ factor(age) + (1 | year)` scores each year's deviation once, not once per age, as a normal with mean 0 and sd 0.1, computed by hand, in each core.
+    #' @description Test that `log(M) ~ factor(age) + (1 | year)` scores each year's deviation once, not once per age, as a normal with mean 0 and sd 0.1, computed by hand, in each core.
     expect_equal(
       object = scaled_objective[["fn"]](scaled_objective[["par"]]) -
         given_objective[["fn"]](given_objective[["par"]]),
@@ -196,8 +196,8 @@ test_that("a process on the default log_M gives M by year, by age, or scales M a
 # No edge cases to test.
 
 ## Error handling ----
-# No built-in errors to test. initialize_fims() stops for a Population log_M
-# row (test-initialize_fims.R).
+# No built-in errors to test. initialize_fims() stops for a Population M row
+# (test-initialize_fims.R).
 
 # weight_based_natural_mortality ----
 ## Setup ----
@@ -211,7 +211,7 @@ test_that("`weight_based_natural_mortality()` works with correct inputs", {
   expect_equal(
     object = FIMS:::weight_based_natural_mortality(
       age = 1:3, weight_at_age = c(1, 8, 27), reference_age = 3,
-      log_M_ref = log(0.2), weight_exponent = -1 / 3
+      M_ref = 0.2, weight_exponent = -1 / 3
     ),
     expected = c(0.6, 0.3, 0.2)
   )
@@ -219,7 +219,7 @@ test_that("`weight_based_natural_mortality()` works with correct inputs", {
   expect_equal(
     object = FIMS:::weight_based_natural_mortality(
       age = 1:3, weight_at_age = c(1, 8, 27), reference_age = 2,
-      log_M_ref = log(0.2), weight_exponent = 0
+      M_ref = 0.2, weight_exponent = 0
     ),
     expected = rep(0.2, 3)
   )
@@ -274,7 +274,7 @@ test_that("WeightBased natural mortality gives M from weight at age in both core
   estimated <- with_natural_mortality("WeightBased") |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       module_name %in% "NaturalMortality" &
-        label %in% c("log_M_ref", "weight_exponent"),
+        label %in% c("M_ref", "weight_exponent"),
       "fixed_effects", estimation_type
     ))
   obj <- joint_objective(estimated)
@@ -285,7 +285,7 @@ test_that("WeightBased natural mortality gives M from weight at age in both core
     minus <- replace(obj[["par"]], index, obj[["par"]][index] - step)
     (obj[["fn"]](plus) - obj[["fn"]](minus)) / (2 * step)
   }, numeric(1))
-  #' @description Test that the gradient of log_M_ref and weight_exponent matches central differences.
+  #' @description Test that the gradient of log(M_ref) and weight_exponent matches central differences.
   expect_equal(
     object = as.vector(obj[["gr"]](obj[["par"]]))[is_natural_mortality],
     expected = unname(central_difference),
@@ -295,11 +295,11 @@ test_that("WeightBased natural mortality gives M from weight at age in both core
 
 test_that("WeightBased natural mortality gives 1 M at the reference age per sex", {
   by_sex <- uniform_partition(with_natural_mortality("WeightBased")) |>
-    add_process(log_M_ref ~ sex, module_name = "NaturalMortality") |>
+    add_process(log(M_ref) ~ sex, module_name = "NaturalMortality") |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "NaturalMortality", label = "log_M_ref",
-        sex = c("female", "male"), value = log(c(0.2, 0.3))
+        module_name = "NaturalMortality", label = "M_ref",
+        sex = c("female", "male"), value = c(0.2, 0.3)
       ),
       by = c("module_name", "label", "sex")
     )
@@ -307,7 +307,7 @@ test_that("WeightBased natural mortality gives 1 M at the reference age per sex"
   # The report's population groups are the pooled population, then each
   # category, female then male.
   ratio <- (weight_at_age / weight_at_age[, length(ages)])^-0.288
-  #' @description Test that each sex has the M of its own log_M_ref at each age, with the same weight at age.
+  #' @description Test that each sex has the M of its own M_ref at each age, with the same weight at age.
   expect_equal(
     object = list(mortality_at_age(obj, 2), mortality_at_age(obj, 3)),
     expected = list(0.2 * ratio, 0.3 * ratio),
@@ -330,7 +330,7 @@ test_that("`weight_based_natural_mortality()` returns correct outputs for edge c
       ),
       by = c("module_name", "label")
     )
-  #' @description Test that WeightBased natural mortality with the youngest reference age gives M of exp(log_M_ref) at that age in each year.
+  #' @description Test that WeightBased natural mortality with the youngest reference age gives M of M_ref at that age in each year.
   expect_equal(
     object = mortality_at_age(joint_objective(youngest))[, 1],
     expected = rep(0.2, n_years),

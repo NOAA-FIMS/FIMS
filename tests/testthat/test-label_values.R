@@ -10,7 +10,7 @@
 # label_values ----
 ## Setup ----
 parameter_names <- c(
-  "Recruitment.1.log_rzero.1",
+  "Recruitment.1.log_R0.1",
   "Selectivity.2.slope.47",
   "Catchability.1.log_q.3"
 )

@@ -120,7 +120,7 @@ population_biology <- function(module_parameters, model_data, population_data) {
 
   # Capture F at age = annual fishing mortality * selectivity at age, by
   # fleet. Every fleet adds its removal F to Z, which is capture F unless
-  # some of its discards survive (R/retention.R). A survey has log_Fmort
+  # some of its discards survive (R/retention.R). A survey has Fmort
   # fixed at -200, so its F is about 0.
   selectivity <- list()
   fishing_mortality_at_age <- list()
@@ -133,7 +133,7 @@ population_biology <- function(module_parameters, model_data, population_data) {
       module_parameters[["Selectivity"]][[fleet]], n_years
     )
     annual_f <- per_year(
-      exp(module_parameters[["Fleet"]][[fleet]][["log_Fmort"]]), n_years
+      module_parameters[["Fleet"]][[fleet]][["Fmort"]], n_years
     )
     fishing_mortality_at_age[[fleet]] <- annual_f * selectivity[[fleet]]
     removal_mortality[[fleet]] <- fishing_mortality_at_age[[fleet]]
@@ -198,12 +198,12 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   process_values <- recruitment_parameters[[recruitment_process]]
   n_initial_devs <- length(process_values) - (n_years - 1)
   initial_devs <- process_values[seq_len(n_initial_devs)]
-  rzero <- exp(recruitment_parameters[["log_rzero"]])
+  rzero <- recruitment_parameters[["R0"]]
   # Every other Recruitment parameter belongs to the stock-recruit function.
   # An unused log_r (when log_devs is the process) is left out too.
   stock_recruit_parameters <- recruitment_parameters[setdiff(
     names(recruitment_parameters),
-    c(names(recruitment_process_functions), "log_sd")
+    c(names(recruitment_process_functions), "sd")
   )]
   stock_recruit_functions <- lapply(recruitment_forms, `[[`, "evaluate")
   # Survival deviations, a [year, age] matrix from the 2nd model year and the

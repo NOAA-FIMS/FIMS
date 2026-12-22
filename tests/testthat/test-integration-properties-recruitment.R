@@ -19,10 +19,10 @@ n_ages <- get_n_ages(data_4_model)
 n_years <- get_n_years(data_4_model)
 weight_at_age <- weight_at_age_matrix(data_big)
 
-r0 <- exp(pull_input(default_parameters, "Recruitment", "log_rzero"))
-natural_mortality <- exp(unique(
-  pull_input(default_parameters, "NaturalMortality", "log_M")
-))
+r0 <- pull_input(default_parameters, "Recruitment", "R0")
+natural_mortality <- unique(
+  pull_input(default_parameters, "NaturalMortality", "M")
+)
 # The FIMS logistic with slope s is the logistic distribution function with
 # scale 1 / s.
 maturity <- stats::plogis(
@@ -145,14 +145,13 @@ test_that("Beverton-Holt recruitment is R0 at SB0 and h R0 at 0.2 SB0", {
         type == "weight_at_age" & timing == low_year, 0.2 * observed, observed
       )
     )
-  # FIMS bounds steepness between 0.2 and 1 with a scaled logit.
   parameters <- default_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "logit_steep" ~ stats::qlogis((steepness - 0.2) / 0.8),
-        label == "log_Fmort" ~ -200,
+        label == "steepness" ~ steepness,
+        label == "Fmort" ~ exp(-200),
         label == "log_devs" ~ 0,
-        label == "log_init_naa" ~ log(equilibrium_numbers)[match(age, ages)],
+        label == "init_naa" ~ equilibrium_numbers[match(age, ages)],
         .default = value
       )
     )
@@ -193,8 +192,7 @@ test_that("recruitment is Beverton-Holt of last year's SB times exp(dev)", {
   spawning_biomass <- pull_output(report, "spawning_biomass")
   recruitment <- pull_output(report, "expected_recruitment")
 
-  steepness <- 0.2 +
-    0.8 * stats::plogis(pull_input(parameters, "Recruitment", "logit_steep"))
+  steepness <- pull_input(parameters, "Recruitment", "steepness")
   # Beverton-Holt in the standard steepness form. Spawning biomass comes from
   # the model output and the other terms from the inputs.
   beverton_holt <- function(spawning_biomass) {
@@ -226,7 +224,7 @@ test_that("Ricker recruitment is Ricker of last year's SB times exp(dev)", {
     dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker")) |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "logit_steep" ~ stats::qlogis((steepness - 0.2) / (5 - 0.2)),
+        label == "steepness" ~ steepness,
         label == "log_devs" ~ 0.3 * sin(timing),
         .default = value
       )

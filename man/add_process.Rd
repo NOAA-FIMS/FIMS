@@ -34,12 +34,12 @@ rows when there is a random term, or of its estimated rows when some are
 constant.}
 
 \item{sd, rho}{Starting value and estimation type of the process SD (on the
-natural scale, > 0) and AR1 correlation (between -1 and 1). Each rho of
-an AR1 process across ages starts from \code{rho}.}
+natural scale, > 0) and AR1 correlation (above -1 and below 1). Each
+rho of an AR1 process across ages starts from \code{rho}.}
 
 \item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
 for the model ages when the formula uses age and the target has 1 row
-for all ages, such as the default \code{log_M}. Without it, the ages come from
+for all ages, such as the default \code{M}. Without it, the ages come from
 the rows of \code{parameters}. With Equilibrium initial numbers no row may
 have an age, and \code{add_process()} stops. \code{log_survival_devs},
 \code{log_numbers_at_age} and \code{log_r} with no rows need it for the model
@@ -53,8 +53,13 @@ process's hyperparameter rows added.
 Rules:
 \enumerate{
 \item The left side of the formula is the target \code{label}, keyed by
-\code{module_name} and \code{fleet}. A growth parameter is named by the scale the
-model estimates it on, as in \code{\link[=add_priors]{add_priors()}}, such as
+\code{module_name} and \code{fleet}, on the scale the model estimates it: \code{log(q)}
+for q, which is estimated on the log scale, \code{logit(sel_at_age)} for
+selectivity at age, and \code{inflection_point} for a label that is not
+transformed. Any other scale stops. The process, its \code{expected_mean}
+and its blocks are on that scale, and the \code{target_label} of its own
+rows names the target on that scale, such as \code{log_q}. A growth parameter is named by the
+scale the model estimates it on, as in \code{\link[=add_priors]{add_priors()}}, such as
 \code{log_growth_coefficient}. \code{cbind()} on the left names several targets
 whose deviations are correlated (see Details).
 \item 1 call per target. A second call is an error.
@@ -65,7 +70,7 @@ whose deviations are correlated (see Details).
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the process values
 vary around, and each estimated row is its own process value. \verb{0 +},
-as in \code{log_q ~ 0 + ar1(1 | year)}, leaves the \code{expected_mean} out, so
+as in \code{log(q) ~ 0 + ar1(1 | year)}, leaves the \code{expected_mean} out, so
 the values vary around 0. The random term can group rows more coarsely
 than they are, such as 1 deviation per year shared by every age of M at
 age, or shared by both sexes. The deviations are then rows of their own
@@ -87,7 +92,7 @@ effect. Set constant rows before \code{add_process()}, not after.
 random term, each \code{expected_mean} starts from the mean of the estimated
 values in its block, and the process values keep their own starting
 values.
-\item A constant row, such as \code{log_Fmort} at -200 in a year with no catch,
+\item A constant row, such as \code{Fmort} at exp(-200) in a year with no catch,
 or the oldest age of \code{AgeSpecific} selectivity, is not part of the
 process. The process keeps it constant and leaves it out of its
 density, whatever its \code{distribution_type}. Blocks with no random term,
@@ -100,8 +105,8 @@ the difference of the years or ages. \code{initialize_fims()} warns when a
 process with constant rows estimates its mean, sd or rho, because the
 constant rows do not inform them.
 \item A process on 1 estimated value, or with an estimated mean for each
-estimated value, such as \code{log_q ~ factor(year) + (1 | year)} or
-\code{log_q ~ sex + (1 | sex)}, is allowed, but an estimated sd can then go
+estimated value, such as \code{log(q) ~ factor(year) + (1 | year)} or
+\code{log(q) ~ sex + (1 | sex)}, is allowed, but an estimated sd can then go
 to 0. \code{initialize_fims()} warns when such a process estimates its sd or
 rho with no prior on them, and points to \code{\link[=sanity_fims]{sanity_fims()}}. With its mean,
 sd and rho constant, an
@@ -119,27 +124,27 @@ in the parameter tibble instead.
 The formula describes 1 parameter, the target. Its right side has a fixed
 term, a random term, or both:
 \itemize{
-\item \code{log_q ~ cut(year, c(-Inf, 10, 20, Inf))}: 3 time blocks.
+\item \code{log(q) ~ cut(year, c(-Inf, 10, 20, Inf))}: 3 time blocks.
 \item \code{inflection_point ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year)}: an AR1
 process around 2 block means.
-\item \code{log_q ~ 1 + (1 | year)}: an iid process around 1 mean.
-\item \code{log_M ~ 1 + (1 | year)}: 1 M per year for every age. On M given by
+\item \code{log(q) ~ 1 + (1 | year)}: an iid process around 1 mean.
+\item \code{log(M) ~ 1 + (1 | year)}: 1 M per year for every age. On M given by
 age, the 1 mean starts from the mean of the values given.
-\item \code{log_M ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)}: an iid process by
+\item \code{log(M) ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)}: an iid process by
 age and year.
-\item \code{log_M ~ 1 + ar1(0 + age | year)}: an AR1 process across the ages of
+\item \code{log(M) ~ 1 + ar1(0 + age | year)}: an AR1 process across the ages of
 each year, with the years independent, as the term is in glmmTMB.
-\item \code{log_M ~ 1 + ar1(ar1(0 + age | year))}: the 2D AR1 by age and year. The
+\item \code{log(M) ~ 1 + ar1(ar1(0 + age | year))}: the 2D AR1 by age and year. The
 outer \code{ar1()} links the years with an AR1 process too.
-\item \code{log_M ~ factor(age) + (1 | year)} on M given by age: 1 mean per age, and
+\item \code{log(M) ~ factor(age) + (1 | year)} on M given by age: 1 mean per age, and
 1 deviation per year shared by every age, so each year's deviation
 scales M at every age by the same factor. To keep the M at age given,
 set the \code{expected_mean} rows constant. On M given by age and year, each
 mean starts from the mean over years.
-\item \code{log_q ~ rw(1 | year)}: a random walk.
-\item \code{logit_sel_at_age ~ rw(1 | age)}: a random walk from each age to the next,
-for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)} give iid
-and AR1 processes by age.
+\item \code{log(q) ~ rw(1 | year)}: a random walk.
+\item \code{logit(sel_at_age) ~ rw(1 | age)}: a random walk from each age to the
+next, for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)}
+give iid and AR1 processes by age.
 \item \code{log_growth_coefficient ~ (1 | year)} with \code{module_name = "Growth"},
 \code{estimation_type = "fixed_effects"} and a constant \code{sd}, as
 \code{sd = list(value = 0.1, estimation_type = "constant")}: log k of von
@@ -162,16 +167,16 @@ hold it constant, which puts L1 on the logit scale.
 
 With a partition, the axes are variables too:
 \itemize{
-\item \code{log_M ~ sex}: 1 M per sex.
+\item \code{log(M) ~ sex}: 1 M per sex.
 \item \code{inflection_point ~ sex + (1 | year)}: 1 inflection point per sex, and 1
 deviation per year shared by both sexes, so the gap between them is the
 same every year. \code{(1 | sex:year)} gives each sex its own deviations.
 \item \code{logit_probability ~ from + (1 | from:year)} on a transition: 1 mean per
 level fish move from, and 1 deviation per from level and year. \code{from} and
 \code{to} are the levels of the transition's flows.
-\item \code{log_init_naa ~ 1 + ar1(1 | age)} on initial numbers by sex: 1 deviation
+\item \code{log(init_naa) ~ 1 + ar1(1 | age)} on initial numbers by sex: 1 deviation
 per age shared by both sexes, so both have 1 shape by age.
-\item \code{log_q ~ 1 + (1 | area)} on a survey in 2 areas: 1 log_q per area, a
+\item \code{log(q) ~ 1 + (1 | area)} on a survey in 2 areas: 1 q per area, a
 shared mean plus an iid deviation for each area, the same in every year.
 \code{(1 | sex:area)} gives each category its own deviation.
 }
@@ -196,7 +201,7 @@ and fleet, whose deviations in each year are correlated:
 \itemize{
 \item \code{cbind(inflection_point, slope) ~ 1 + (1 | year)}: each year's
 deviations of the 2 parameters from their means are bivariate normal.
-Each parameter has its own mean and its own \code{log_sd} row, as with 1 call
+Each parameter has its own mean and its own \code{sd} row, as with 1 call
 per parameter.
 \item \code{cbind(log_mean_length_young, log_difference_mean_length_old, log_growth_coefficient) ~ (1 | year)} with \code{module_name = "Growth"}:
 correlated deviations of L1, L2 and k, each named by the scale the model
@@ -224,12 +229,12 @@ parameter needs 1 estimated value in each of the same years. \code{ar1()} and
 effects) parameters, \code{\link[=initialize_fims]{initialize_fims()}} warns unless the correlation rows
 are constant or have a prior. The prior's sd then sets how near 1 or -1
 the estimate can go. In simulation tests with 30 years of data, yearly
-fixed effects of other parameters, such as \code{log_Fmort}, pulled the
+fixed effects of other parameters, such as \code{Fmort}, pulled the
 estimate of a correlation toward 1. Check an estimated correlation by
 simulation, and give it a prior or hold it constant.
 
-An AR1 process across ages writes a \code{logit_rho_age} row, and the 2D AR1
-also a \code{logit_rho_year} row, each starting from \code{rho}. 2 values k ages and
+An AR1 process across ages writes a \code{rho_age} row, and the 2D AR1 also a
+\code{rho_year} row, each starting from \code{rho}. 2 values k ages and
 j years apart then have correlation rho_age^k * rho_year^j.
 
 Their sd is the innovation sd: the sd of e, the part of each value that its
@@ -239,15 +244,15 @@ rho_age rho_year x\link{y - 1, a - 1} + e. The sd of each value is then
 sd / sqrt((1 - rho_age^2) * (1 - rho_year^2)). glmmTMB's \code{ar1()} gives the
 sd of each value instead.
 
-Both forms work on any target with 1 row per year and age, such as \code{log_M}
+Both forms work on any target with 1 row per year and age, such as \code{M}
 or \code{log_survival_devs}. Each value must be estimated, with \code{NA} on every
 axis. Other glmmTMB structures, such as \code{us()}, and \code{rw()} around
 \code{0 + age | year} are not implemented.
 
 A process by age is for a target with 1 row per age and no years, such as
-\code{logit_sel_at_age}, \code{log_init_naa}, or the default \code{log_M}, which it gives
-1 row per age. Give \code{data} for the model's ages, e.g.,
-\code{add_process(parameters, log_M ~ 1 + (1 | age), module_name = "NaturalMortality", data = data)}. Use \code{(1 | age:year)} for an iid process
+\code{sel_at_age}, \code{init_naa}, or the default \code{M}, which it gives 1 row per
+age. Give \code{data} for the model's ages, e.g.,
+\code{add_process(parameters, log(M) ~ 1 + (1 | age), module_name = "NaturalMortality", data = data)}. Use \code{(1 | age:year)} for an iid process
 by age and year.
 With \code{estimation_type = "fixed_effects"} and a constant SD, a random walk
 by age is a smoothness penalty on the differences between neighboring
@@ -255,7 +260,7 @@ ages. A penalty with weight w, \code{w * sum(diff(x)^2) / 2}, equals the
 negative log density of a random walk with SD 1 / sqrt(w), up to a
 constant.
 
-On \code{logit_sel_at_age} the process is on the logit scale.
+On \code{sel_at_age} the process is on the logit scale.
 \href{https://github.com/GMACS-project/GMACS_Assessment_code}{GMACS}, the
 size-structured model used for Alaska crab assessments, penalizes
 differences in log selectivity instead. The 2 are close where selectivity
@@ -299,12 +304,12 @@ the log of the curve with the same sd. With Free initial numbers, these
 are 2 ways to write the same model.
 
 The process replaces every \code{log_devs} row and the default recruitment
-\code{log_sd} row, with a message. It writes 1 \code{log_r} row per year from the
-2nd model year, with value \code{NA}, and a \code{log_sd} row. \code{log_devs} and
+\code{sd} row, with a message. It writes 1 \code{log_r} row per year from the
+2nd model year, with value \code{NA}, and an \code{sd} row. \code{log_devs} and
 \code{log_r} share 1 recruitment sd, so without \code{sd} the new row keeps the
 value and estimation type of the default row. A given \code{sd} replaces them.
 A prior on a removed row stops. Add it after \code{add_process()}, as
-\code{add_priors(log_r_log_sd ~ normal(...), module_name = "Recruitment")}.
+\code{add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")}.
 There is no \code{expected_mean} row: the curve is the mean, also with
 \code{ar1(1 | year)}. \code{rw(1 | year)} stops, because a random walk has no mean
 and would not follow the curve.
@@ -358,11 +363,11 @@ Fit the model without process error first, and start the states from its
 estimates with \code{\link[=update_parameters]{update_parameters()}}. From the default start values, fits
 to data simulated from \code{data_big} can reach a worse optimum.
 
-On \code{log_init_naa} the plus group is part of the process, so the step from
+On \code{init_naa} the plus group is part of the process, so the step from
 the age before it into the plus group is penalized like any other step. A
 small SD pulls the numbers at those 2 ages toward each other.
 
-An estimated process SD on \code{logit_sel_at_age} needs selectivity that is
+An estimated process SD on \code{sel_at_age} needs selectivity that is
 not near 1 at most ages. Near 1, the data hardly inform the logit values,
 so the SD and those values can drift together. For such a curve, hold the
 SD constant with \code{sd = list(value = 0.5, estimation_type = "constant")}.
@@ -372,17 +377,17 @@ SD constant with \code{sd = list(value = 0.5, estimation_type = "constant")}.
 parameters <- setup_default_parameters(FIMSFrame(data_big))
 # An AR1 process on survey catchability
 parameters |>
-  add_process(log_q ~ 1 + ar1(1 | year),
+  add_process(log(q) ~ 1 + ar1(1 | year),
     module_name = "Catchability", fleet = "survey1"
   )
 # Fishing mortality in 2 time blocks
 parameters |>
-  add_process(log_Fmort ~ cut(year, c(-Inf, 15, Inf)),
+  add_process(log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
     module_name = "Fleet", fleet = "fleet1"
   )
 # Smooth age-specific survey selectivity: a penalized random walk by age.
 # The oldest age stays constant and is left out of the random walk. The
-# other ages can settle below it, and log_q then takes up the scale.
+# other ages can settle below it, and q then takes up the scale.
 parameters |>
   dplyr::filter(!(module_name == "Selectivity" & fleet == "survey1")) |>
   dplyr::bind_rows(
@@ -391,17 +396,17 @@ parameters |>
       module_type = "AgeSpecific"
     )
   ) |>
-  add_process(logit_sel_at_age ~ rw(1 | age),
+  add_process(logit(sel_at_age) ~ rw(1 | age),
     module_name = "Selectivity", fleet = "survey1",
     estimation_type = "fixed_effects",
     sd = list(value = 0.5, estimation_type = "constant")
   )
-# A survey in 2 areas: each area's log_q is a shared mean plus an area
+# A survey in 2 areas: each area's log q is a shared mean plus an area
 # deviation. The constant sd sets how far the 2 are expected to differ on
 # the log scale. The survey index needs rows by area.
 parameters |>
   add_partition(area = c("west", "east")) |>
-  add_process(log_q ~ 1 + (1 | area),
+  add_process(log(q) ~ 1 + (1 | area),
     module_name = "Catchability", fleet = "survey1",
     sd = list(value = 0.3, estimation_type = "constant")
   )

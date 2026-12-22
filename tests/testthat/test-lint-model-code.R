@@ -155,10 +155,11 @@ test_that("each use of a watched function in the model code is known", {
   # Uses known to be on data only, by file, function and call. Lines are left
   # out, so an edit above a use does not change the list. The as.integer()
   # and ifelse() uses are in code that RTMB does not record: map levels and
-  # the bullets of an input message. The pmax() and pmin() uses act on ages
-  # and length bin edges, round() on observed counts, sort() on timing
-  # labels, flow keys, row numbers and the years in a message, and median()
-  # on the ages for a starting value.
+  # the bullets of an input message. The pmax() and pmin() uses act on ages,
+  # such as the default AgeSpecific selectivity values, and length bin edges,
+  # round() on observed counts, sort() on timing labels, flow keys, row
+  # numbers and the years in a message, and median() on the ages for a
+  # starting value.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
     "age_to_length_conversion.R", "rebin_weights", "pmax",
@@ -174,6 +175,7 @@ test_that("each use of a watched function in the model code is known", {
     "parameters.R", "levels_from_map", "as.integer",
     "partition.R", "category_rows", "sort",
     "partition.R", "check_fishing_columns", "sort",
+    "selectivity.R", "selectivity_forms", "pmin",
     "transitions.R", "transition_positions", "sort",
     "transitions.R", "transition_proportions", "sort",
     "transitions.R", "transition_starting_values", "median",

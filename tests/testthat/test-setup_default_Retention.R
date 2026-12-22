@@ -23,9 +23,9 @@ test_that("setup_default_Retention() works with correct inputs", {
     expected = tibble::tibble(
       module_name = "Retention", fleet = "fleet1", module_type = "Logistic",
       label = c(
-        "inflection_point", "slope", "logit_asymptote", "discard_mortality"
+        "inflection_point", "slope", "asymptote", "discard_mortality"
       ),
-      value = c(2, 1, 20, 1), estimation_type = "constant"
+      value = c(2, 1, stats::plogis(20), 1), estimation_type = "constant"
     )
   )
   #' @description Test that the rows have every column of the parameter tibble, in its order.
@@ -38,7 +38,7 @@ test_that("setup_default_Retention() works with correct inputs", {
     object = setup_default_Retention(data_4_model, "fleet1", "AgeSpecific") |>
       dplyr::count(label),
     expected = tibble::tibble(
-      label = c("discard_mortality", "logit_asymptote", "logit_sel_at_age"),
+      label = c("asymptote", "discard_mortality", "sel_at_age"),
       n = c(1L, 1L, get_n_ages(data_4_model))
     )
   )

@@ -32,9 +32,12 @@ model_predictions <- function(parameters, model_data) {
   parameters <- assemble_split_parameters(
     parameters, model_data[["split_parameters"]]
   ) |>
-    derive_parameters(model_data)
+    derive_parameters(model_data) |>
+    natural_parameters(model_data)
   # Prior, process and likelihood parameters are read by their densities,
   # by flat name, so they have no path and are not passed to the modules.
+  # Nor are the working values of transformed parameters, as the forms read
+  # natural values.
   module_parameters <- group_parameters(
     parameters, model_data[["module_parameter_paths"]]
   )

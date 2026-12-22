@@ -266,7 +266,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     fit_mixed_estimation_types <- modified_parameters |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
-          fleet == "fleet1" & label == "log_Fmort" & timing %in% 1:10,
+          fleet == "fleet1" & label == "Fmort" & timing %in% 1:10,
           "constant",
           estimation_type
         )
@@ -276,7 +276,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     clear()
 
     mixed_output <- get_estimates(fit_mixed_estimation_types) |>
-      dplyr::filter(label == "log_Fmort", module_id == 1)
+      dplyr::filter(label == "Fmort", module_id == 1)
     #' @description Test that there are 10 years of constant fishing mortality values and 20 years of fixed effects for the fishing fleet.
     expect_equal(
       dplyr::pull(dplyr::count(mixed_output, estimation_type)),
@@ -320,10 +320,10 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
         by = c("label", "timing")
       ) |>
       dplyr::rows_update(
-        # log_sd has a special error when there isn't a log_devs or log_r parameter set
+        # sd has a special error when there isn't a log_devs or log_r parameter set
         y = tibble::tibble(
           module_name = "Recruitment",
-          label = "log_sd",
+          label = "sd",
           distribution_type = NA_character_,
           distribution = NA_character_,
         ),

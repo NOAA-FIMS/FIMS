@@ -34,7 +34,7 @@ set_shared_inputs <- function(parameters) {
   parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_q" & fleet == "survey1" ~ log(2.5),
+        label == "q" & fleet == "survey1" ~ 2.5,
         module_name == "Selectivity" & fleet == "survey1" &
           label == "inflection_point" ~ 5,
         module_name == "Selectivity" & fleet == "survey1" &
@@ -62,7 +62,7 @@ survey_selectivity <- stats::plogis(
 
 ## IO correctness ----
 test_that("expected survey index is q times selected biomass in each year", {
-  catchability <- exp(pull_input(parameters, "Catchability", "log_q", "survey1"))
+  catchability <- pull_input(parameters, "Catchability", "q", "survey1")
   # The survey samples numbers at the start of the year. The data_big survey
   # index is in mt, so the expected index is in weight.
   selected_numbers <- sweep(
@@ -86,13 +86,13 @@ test_that("expected survey index uses the q of each year", {
   # q differs in every year, so a q taken from the wrong year changes the
   # expected index.
   catchability <- seq(1.5, 3.5, length.out = n_years)
-  log_q_by_year <- parameters |>
-    dplyr::filter(label == "log_q", fleet == "survey1") |>
+  q_by_year <- parameters |>
+    dplyr::filter(label == "q", fleet == "survey1") |>
     dplyr::slice(rep(1, n_years)) |>
-    dplyr::mutate(timing = data_years, value = log(catchability))
+    dplyr::mutate(timing = data_years, value = catchability)
   q_by_year_parameters <- parameters |>
-    dplyr::filter(!(label == "log_q" & fleet == "survey1")) |>
-    dplyr::bind_rows(log_q_by_year)
+    dplyr::filter(!(label == "q" & fleet == "survey1")) |>
+    dplyr::bind_rows(q_by_year)
   q_by_year_report <- run_deterministic(q_by_year_parameters, data_4_model)
   q_by_year_numbers <- pull_output(q_by_year_report, "numbers_at_age") |>
     matrix(ncol = n_ages, byrow = TRUE)
@@ -101,9 +101,9 @@ test_that("expected survey index uses the q of each year", {
       weight_at_age[data_years, ]
   )
 
-  #' @description Test that the setup gives survey1 a log_q for each year.
+  #' @description Test that the setup gives survey1 a q for each year.
   expect_length(
-    pull_input(q_by_year_parameters, "Catchability", "log_q", "survey1"),
+    pull_input(q_by_year_parameters, "Catchability", "q", "survey1"),
     n_years
   )
   #' @description Test that the expected survey index with q by year is the q of that year times the sum over ages of numbers, selectivity, and weight.
@@ -207,7 +207,7 @@ test_that("projection years leave the hindcast unchanged", {
     set_shared_inputs() |>
     dplyr::mutate(
       value = dplyr::case_when(
-        label == "log_Fmort" & fleet == "fleet1" & timing > n_years ~ log(0.8),
+        label == "Fmort" & fleet == "fleet1" & timing > n_years ~ 0.8,
         .default = value
       )
     )

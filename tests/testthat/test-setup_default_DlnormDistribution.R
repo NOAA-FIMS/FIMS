@@ -15,10 +15,11 @@ data <- FIMS::FIMSFrame(data_big)
 test_that("`setup_default_DlnormDistribution()` works with correct inputs", {
   result <- FIMS:::setup_default_DlnormDistribution(value = 0.2, data = data)
 
-  #' @description Test that output values are on the log scale for Dlnorm.
+  #' @description Test that the sd label holds the natural sd for Dlnorm.
   expect_s3_class(result, "tbl_df")
   expect_true(all(result[["distribution"]] == "Dlnorm"))
-  expect_true(all(result[["value"]] == log(0.2)))
+  expect_true(all(result[["label"]] == "sd"))
+  expect_true(all(result[["value"]] == 0.2))
 
   clear()
 })

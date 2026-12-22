@@ -59,7 +59,7 @@ appended so the full context is available for filtering and plotting.
 FIMS distinguishes three \code{estimation_type} values:
 \describe{
 \item{\code{"fixed_effects"}}{Directly optimized parameters (selectivity,
-log_Fmort, log_q, etc.).}
+Fmort, q, etc.).}
 \item{\code{"random_effects"}}{Integrated-out random effects (log_devs, etc.).}
 \item{\code{"derived_quantity"}}{Model outputs that are not parameters
 (spawning biomass, expected catches, etc.). Uncertainty here comes from

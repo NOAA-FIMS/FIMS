@@ -15,14 +15,14 @@ ages <- get_ages(data_4_model)
 ## IO correctness ----
 test_that("setup_default_NaturalMortality() works with correct inputs", {
   age_specific <- setup_default_NaturalMortality(data_4_model)
-  #' @description Test that the default natural mortality is the AgeSpecific form, with 1 constant log_M of log(0.2) for every age and year.
+  #' @description Test that the default natural mortality is the AgeSpecific form, with 1 constant M of 0.2 for every age and year.
   expect_equal(
     object = age_specific[
       c("module_name", "module_type", "label", "age", "timing", "value", "estimation_type")
     ],
     expected = tibble::tibble(
       module_name = "NaturalMortality", module_type = "AgeSpecific",
-      label = "log_M", age = NA_real_, timing = NA_integer_, value = log(0.2),
+      label = "M", age = NA_real_, timing = NA_integer_, value = 0.2,
       estimation_type = "constant"
     )
   )
@@ -37,12 +37,12 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
       c("label", "value", "estimation_type")
     ],
     expected = tibble::tibble(
-      label = c("log_M_ref", "weight_exponent", "reference_age"),
-      value = c(log(0.2), -0.288, max(ages)),
+      label = c("M_ref", "weight_exponent", "reference_age"),
+      value = c(0.2, -0.288, max(ages)),
       estimation_type = "constant"
     )
   )
-  #' @description Test that setup_default_parameters() writes the NaturalMortality rows just before the InitialNumbers and Population rows, and no Population log_M rows.
+  #' @description Test that setup_default_parameters() writes the NaturalMortality rows just before the InitialNumbers and Population rows, and no Population M rows.
   expect_equal(
     object = setup_default_parameters(data_4_model) |>
       dplyr::filter(
@@ -51,7 +51,7 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
       dplyr::distinct(module_name, label),
     expected = tibble::tibble(
       module_name = c("NaturalMortality", "InitialNumbers", "Population"),
-      label = c("log_M", "log_init_rzero_offset", "proportion_female")
+      label = c("M", "log_init_rzero_offset", "proportion_female")
     )
   )
 })
