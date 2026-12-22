@@ -363,7 +363,7 @@ test_that("every density has a tape that matches plain R", {
   # 0.5 and rho = 0.5. An AR1 process across ages gets a [year, age] matrix
   # of 3 years and 2 ages, with rho 0.5 across ages and -0.2 across years.
   # dmvnorm gets 3 years of 2 targets, joined target by target, with sds 0.5
-  # and 0.3 and correlation 0.6.
+  # and 0.3 and correlation 0.6. As a prior, it gets M of 2 sexes and 1 k.
   data_families <- names(FIMS:::data_families())
   test_inputs <- list(
     data = list(
@@ -425,7 +425,7 @@ test_that("every density has a tape that matches plain R", {
     # OSA residuals.
     # The draws of a multivariate normal prior and the values each is given
     # (multivariate_prior_draws()) are positions, constants that are not
-    # taped.
+    # taped. They are tested below.
     hyperparameter_names <- setdiff(
       names(formals(lpdf))[-(1:2)],
       c("osa_observed", "draws", "given", if (has_steps) "steps")
@@ -457,6 +457,25 @@ test_that("every density has a tape that matches plain R", {
         evaluate,
         c(inputs[c("observed", "expected")], hyperparameters),
         if (has_steps) paste(density_name, "with", step_case) else density_name
+      )
+    }
+    # A prior on M of 2 sexes and 1 k: k is drawn alone, then each M with k,
+    # given k.
+    if (density_name == "dmvnorm") {
+      prior_draws <- list(
+        draws = rbind(c(0, 3), c(1, 3), c(2, 3)),
+        given = rbind(c(0, 0), c(0, 3), c(0, 3))
+      )
+      evaluate_prior <- function(taped) {
+        do.call(lpdf, c(unname(taped[1:2]), taped[-(1:2)], prior_draws))
+      }
+      expect_tape_matches_r(
+        evaluate_prior,
+        list(
+          observed = c(-1.6, -1.2, -1.7), expected = c(-1.4, -1.4, -1.5),
+          log_sd = log(c(0.2, 0.3)), cholesky_correlation = 0.75
+        ),
+        "dmvnorm prior with a shared value"
       )
     }
     if (input_type == "process") {
