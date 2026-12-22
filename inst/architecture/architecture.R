@@ -695,7 +695,7 @@ adding_rows <- list(
     layer = "Module types and forms", band = "run",
     form = c(edit = paste(
       "R/<type>.R: the function and 1 fims_form() entry with its default",
-      "rows. A label by age also needs a by_age rule in the declaration."
+      "rows and the rules of each label, such as by age."
     )),
     module_type = c(edit = paste(
       "R/<type>.R: its declaration and table of forms. 1 line in",
@@ -766,7 +766,8 @@ adding_rows <- list(
     layer = "Tests with no edit", band = "tests",
     form = c(no_edit = paste(
       "test-call_module.R, test-integration-retape.R and",
-      "test-integration-tape-vs-r.R loop over the table."
+      "test-integration-tape-vs-r.R loop over the table. test-fims_form.R",
+      "checks that each label has a rule."
     )),
     density = c(no_edit = "test-fims_density.R loops over the densities."),
     data_type = c(no_edit = paste(
