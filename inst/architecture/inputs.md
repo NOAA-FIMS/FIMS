@@ -61,7 +61,7 @@ Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for ever
 | Column | Meaning |
 |---|---|
 | `module_name` | The module type, such as `Selectivity`. |
-| `module_type` | The form, such as `Logistic`. |
+| `module_type` | The form, such as `Logistic`. A row of a form's label names its form, or `initialize_fims()` stops, as the rules of the row are in the form. A module type's own labels, such as `recruitment_lag`, need no form, and a process's or prior's own rows are read with their target. |
 | `label` | The parameter, such as `inflection_point`. |
 | `fleet` | The fleet the row belongs to. `NA` is the population. |
 | `age`, `timing` | The age and year the row is for. |
