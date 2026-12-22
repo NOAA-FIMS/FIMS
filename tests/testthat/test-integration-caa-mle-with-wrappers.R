@@ -246,7 +246,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     )
   })
 
-  test_that("catch-at-age model (estimation MLE with wrappers) works with mixed estimation types", {
+  test_that("catch-at-age model (estimation MLE with wrappers) works with mixed estimation type", {
     # Load setup data
     data_age_comp <- readRDS(testthat::test_path("fixtures", "data_age_comp.RDS"))
 
@@ -255,19 +255,19 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     ) |>
       dplyr::mutate(
         value = dplyr::if_else(
-          estimation_type != "constant",
+          estimation_type != "not_estimated",
           value / initial_value_scale,
           value
         )
       )
 
-    # Force fleet1's Fmort to be constant for the first 10 years.
+    # Force fleet1's Fmort to be not_estimated for the first 10 years.
     # From years 11-30, the Fmort estimation type is fixed_effects.
-    fit_mixed_estimation_types <- modified_parameters |>
+    fit_mixed_estimation_type <- modified_parameters |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
           fleet == "fleet1" & label == "log_Fmort" & timing %in% 1:10,
-          "constant",
+          "not_estimated",
           estimation_type
         )
       ) |>
@@ -275,12 +275,11 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       fit_fims(optimize = TRUE)
     clear()
 
-    mixed_output <- get_estimates(fit_mixed_estimation_types) |>
+    mixed_output <- get_estimates(fit_mixed_estimation_type) |>
       dplyr::filter(label == "log_Fmort", module_id == 1)
-    #' @description Test that there are 10 years of constant fishing mortality values and 20 years of fixed effects for the fishing fleet.
     expect_equal(
-      dplyr::pull(dplyr::count(mixed_output, estimation_type)),
-      c(10, 20)
+      dplyr::count(mixed_output, estimation_type) |> tibble::deframe(),
+      c(fixed_effects = 20, not_estimated = 10)
     )
     #' @description Test that there are 20 years of estimates with standard errors because they are estimated as fixed effects.
     expect_equal(
@@ -290,8 +289,8 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
 
     #' @description Test that the output from FIMS matches the model comparison project OM values when Fmort estimation types are mixed.
     validate_fims(
-      report = get_report(fit_mixed_estimation_types),
-      estimates = get_estimates(fit_mixed_estimation_types),
+      report = get_report(fit_mixed_estimation_type),
+      estimates = get_estimates(fit_mixed_estimation_type),
       om_input = om_input_list[[iter_id]],
       om_output = om_output_list[[iter_id]],
       em_input = em_input_list[[iter_id]],
@@ -307,10 +306,10 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     parameters <- readRDS(
       testthat::test_path("fixtures", "parameters_model_comparison_project.RDS")
     )
-    # Set all non-NA estimation types to "constant" and initialize the model
+    # Set all non-NA estimation types to "not_estimated" and initialize the model
     initialized_model <- parameters |>
       dplyr::rows_update(
-        # log_devs has a special error when set to constant
+        # log_devs has a special error when set to not_estimated
         y = tibble::tibble(
           label = "log_devs",
           timing = 2:get_n_years(data_age_length_comp),
@@ -332,7 +331,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       dplyr::mutate(
         estimation_type = dplyr::if_else(
           !is.na(estimation_type),
-          "constant",
+          "not_estimated",
           estimation_type
         )
       ) |>
@@ -376,18 +375,18 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     parameters <- readRDS(
       testthat::test_path("fixtures", "parameters_model_comparison_project.RDS")
     )
-    # Set log_devs constant but leave in Recruitment distribution parameters.
+    # Set log_devs not_estimated but leave in Recruitment distribution parameters.
     initialized_parameters <- parameters |>
       dplyr::rows_update(
         y = tibble::tibble(
           label = "log_devs",
           timing = 2:get_n_years(data_age_length_comp),
-          estimation_type = "constant"
+          estimation_type = "not_estimated"
         ),
         by = c("label", "timing")
       )
 
-    #' @description Test that FIMS returns an error when log_devs are constant but Recruitment expects a distribution process.
+    #' @description Test that FIMS returns an error when log_devs are not_estimated but Recruitment expects a distribution process.
     expect_error(
       object = initialized_parameters |>
         initialize_fims(

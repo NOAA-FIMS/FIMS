@@ -349,8 +349,8 @@ test_that("estimated reference lengths load on the correct working scales", {
       FIMS::clear()
 
       vb <- new_vonb(ctx)
-      vb$mean_length_young[1]$estimation_type$set("constant")
-      vb$mean_length_old[1]$estimation_type$set("constant")
+      vb$mean_length_young[1]$estimation_type$set("not_estimated")
+      vb$mean_length_old[1]$estimation_type$set("not_estimated")
       vb[[field]][1]$estimation_type$set(estimation_type)
 
       FIMS::CreateTMBModel()
@@ -368,7 +368,7 @@ test_that("estimated reference lengths load on the correct working scales", {
       expect_equal(length(working), 1L, info = case)
       expect_equal(length(other), 0L, info = case)
 
-      #' @description Younger length uses a bounded logit and older length uses a log difference when the other length is constant.
+      #' @description Younger length uses a bounded logit and older length uses a log difference when the other length is not estimated.
       expect_equal(
         as.numeric(working),
         unname(expected_working[[field]]),

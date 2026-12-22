@@ -62,7 +62,7 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
     expect_equal(catchability[["value"]], 0)
     expect_equal(
       catchability[["estimation_type"]],
-      if ("index" %in% data_types) "fixed_effects" else "constant"
+      if ("index" %in% data_types) "fixed_effects" else "not_estimated"
     )
 
     fishing_years <- "catch" %in% data_types & mortality[["timing"]] != 3
@@ -74,7 +74,7 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
     )
     expect_equal(
       mortality[["estimation_type"]],
-      dplyr::if_else(fishing_years, "fixed_effects", "constant")
+      dplyr::if_else(fishing_years, "fixed_effects", "not_estimated")
     )
   }
 

@@ -41,11 +41,11 @@ test_that("`initialize_fims()` works with edge cases", {
   modified_log_devs <- default_parameters |>
     dplyr::filter(label == "log_devs") |>
     # change first 10 estimation_type for label of log_devs from fixed_effects
-    # to constant
+    # to not_estimated
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         timing <= 11,
-        "constant",
+        "not_estimated",
         estimation_type
       ),
       distribution_type = dplyr::if_else(
@@ -68,7 +68,7 @@ test_that("`initialize_fims()` works with edge cases", {
     parameters = default_parameters,
     data = data
   )
-  #' @description Test that `initialize_fims()` warns when some process values are constant but still included in the process distribution.
+  #' @description Test that `initialize_fims()` warns when some process values are not_estimated but still included in the process distribution.
   expect_warning(
     init_parm_multiple_types <- initialize_fims(
       parameters = parameters_multiple_types,
@@ -88,12 +88,12 @@ test_that("`initialize_fims()` works with edge cases", {
   parameters_na_types <- parameters_multiple_types |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "log_devs" & estimation_type == "constant",
+        label == "log_devs" & estimation_type == "not_estimated",
         NA_character_,
         estimation_type
       )
     )
-  #' @description Test that `initialize_fims()` treats an NA estimation_type in `log_devs` as constant and warns instead of erroring.
+  #' @description Test that `initialize_fims()` treats an NA estimation_type in `log_devs` as not_estimated and warns instead of erroring.
   expect_warning(
     initialize_fims(parameters = parameters_na_types, data = data),
     regexp = "10 of the 29"
@@ -194,7 +194,7 @@ test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` correctly returns an error on an unknown estimation_type.
   expect_error(
     initialize_fims(parameters = parameters_wrong_type, data = data),
-    "The `estimation_type` must be one of: constant, fixed_effects, and random_effects."
+    "The `estimation_type` must be one of: not_estimated, fixed_effects, and random_effects."
   )
   clear()
 
@@ -236,7 +236,7 @@ test_that("`initialize_fims()` returns correct error messages", {
           module_name = "Recruitment",
           label = "log_devs",
           timing = 2:get_n_years(data),
-          estimation_type = "constant"
+          estimation_type = "not_estimated"
         ),
         by = c("module_name", "label", "timing")
       )
@@ -901,7 +901,7 @@ test_that("`initialize_catch()` treats a catch of 0 as a year with no fishing", 
         value = dplyr::if_else(.data[["fix_year"]], -200, .data[["value"]]),
         estimation_type = dplyr::if_else(
           .data[["fix_year"]],
-          "constant",
+          "not_estimated",
           .data[["estimation_type"]]
         )
       ) |>
@@ -1052,11 +1052,11 @@ test_that("`initialize_fims()` works with edge cases", {
   modified_log_devs <- default_parameters |>
     dplyr::filter(label == "log_devs") |>
     # change first 10 estimation_type for label of log_devs from random_effects
-    # to constant
+    # to not_estimated
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         timing <= 11,
-        "constant",
+        "not_estimated",
         estimation_type
       ),
       distribution_type = dplyr::if_else(
@@ -1076,7 +1076,7 @@ test_that("`initialize_fims()` works with edge cases", {
     dplyr::filter(label != "log_devs" | is.na(label)) |>
     dplyr::bind_rows(modified_log_devs)
   init_parm_default <- initialize_fims(parameters = default_parameters, data = data)
-  #' @description Test that `initialize_fims()` warns when some `log_devs` are constant but still included in the process distribution.
+  #' @description Test that `initialize_fims()` warns when some `log_devs` are not_estimated but still included in the process distribution.
   expect_warning(
     init_parm_multiple_types <- initialize_fims(parameters = parameters_multiple_types, data = data),
     regexp = "10 of the 29"
@@ -1151,7 +1151,7 @@ test_that("parameter initialization preserves mixed types, order and identities"
     age = NA_real_,
     length = NA_real_,
     value = c(-2, 100, -1, -3),
-    estimation_type = c("constant", "constant", "fixed_effects", "random_effects")
+    estimation_type = c("not_estimated", "not_estimated", "fixed_effects", "random_effects")
   )
   FIMS:::set_param_vector("log_M", module, rows, "Population")
   target <- module$log_M
@@ -1161,11 +1161,11 @@ test_that("parameter initialization preserves mixed types, order and identities"
   #' @description Test that bulk initialization preserves the order of values for the selected parameter.
   expect_equal(values(), c(-2, -1, -3))
   #' @description Test that bulk initialization preserves mixed estimation types in parameter order.
-  expect_equal(types(), c("constant", "fixed_effects", "random_effects"))
+  expect_equal(types(), c("not_estimated", "fixed_effects", "random_effects"))
   original_ids <- ids()
   vector_id <- target$get_id()
   rows[["value"]] <- rows[["value"]] + 0.25
-  rows[["estimation_type"]][c(1, 3, 4)] <- c("random_effects", "constant", "fixed_effects")
+  rows[["estimation_type"]][c(1, 3, 4)] <- c("random_effects", "not_estimated", "fixed_effects")
   FIMS:::set_param_vector("log_M", module, rows, "Population")
   #' @description Test that updating values preserves the parameter vector identity.
   expect_identical(target$get_id(), vector_id)
@@ -1174,7 +1174,7 @@ test_that("parameter initialization preserves mixed types, order and identities"
   #' @description Test that bulk initialization updates every selected parameter value.
   expect_equal(values(), c(-1.75, -0.75, -2.75))
   #' @description Test that bulk initialization updates mixed estimation types in parameter order.
-  expect_equal(types(), c("random_effects", "constant", "fixed_effects"))
+  expect_equal(types(), c("random_effects", "not_estimated", "fixed_effects"))
   # Resizing must preserve surviving identities and reset values/types in order.
   FIMS:::set_param_vector("log_M", module, rows[c(1, 3), ], "Population")
   #' @description Test that initializing fewer rows resizes the parameter vector.
@@ -1184,7 +1184,7 @@ test_that("parameter initialization preserves mixed types, order and identities"
   #' @description Test that shrinking a parameter vector preserves values in row order.
   expect_equal(values(), c(-1.75, -0.75))
   #' @description Test that shrinking a parameter vector preserves estimation types in row order.
-  expect_equal(types(), c("random_effects", "constant"))
+  expect_equal(types(), c("random_effects", "not_estimated"))
 })
 
 test_that("`set_param_vector()` works with rows in any order", {
@@ -1259,7 +1259,7 @@ test_that("`set_param_vector()` works with rows in any order", {
 })
 
 ## Edge handling ----
-test_that("parameter initialization preserves missing and legacy types", {
+test_that("parameter initialization preserves missing and legacy statuses", {
   on.exit(FIMS::clear(), add = TRUE)
   module <- methods::new(FIMS::Population)
   rows_with_na <- tibble::tibble(
@@ -1268,7 +1268,7 @@ test_that("parameter initialization preserves missing and legacy types", {
     age = NA_real_,
     length = NA_real_,
     value = c(-1.75, -0.75),
-    estimation_type = c("random_effects", "constant")
+    estimation_type = c("random_effects", "not_estimated")
   )
   FIMS:::set_param_vector("log_M", module, rows_with_na, "Population")
   target <- module$log_M
@@ -1281,13 +1281,13 @@ test_that("parameter initialization preserves missing and legacy types", {
   #' @description Test that a missing estimation type preserves variable identities.
   expect_identical(ids(), original_ids)
   #' @description Test that a missing estimation type retains the legacy NA string representation.
-  expect_equal(types(), c("NA", "constant"))
+  expect_equal(types(), c("NA", "not_estimated"))
   #' @description Test that a missing estimation type does not change parameter values.
   expect_equal(values(), rows_with_na[["value"]])
   rows_with_na[["estimation_type"]][1] <- "legacy_type"
   FIMS:::set_param_vector("log_M", module, rows_with_na, "Population")
   #' @description Test that initialization preserves unrecognized legacy estimation types.
-  expect_equal(types(), c("legacy_type", "constant"))
+  expect_equal(types(), c("legacy_type", "not_estimated"))
 })
 
 
@@ -1301,7 +1301,7 @@ test_that("parameter initialization rejects rows for another parameter", {
     age = NA_real_,
     length = NA_real_,
     value = 100,
-    estimation_type = "constant"
+    estimation_type = "not_estimated"
   )
   #' @description Test that initialization rejects rows without values or estimation types for the requested parameter.
   expect_error(

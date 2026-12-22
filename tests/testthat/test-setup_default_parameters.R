@@ -292,13 +292,13 @@ test_that("`setup_default_parameters()` works with edge cases", {
 
   expect_equal(log_sd_value, numeric(0))
 
-  #' @description Test that `log_devs` estimation_type is constant when distribution is not specified.
+  #' @description Test that `log_devs` estimation_type is not_estimated when distribution is not specified.
   log_devs_value <- recruitment_without_distribution |>
     dplyr::filter(.data[["label"]] == "log_devs") |>
     dplyr::pull(.data[["estimation_type"]]) |>
     unique()
 
-  expect_equal(log_devs_value, "constant")
+  expect_equal(log_devs_value, "not_estimated")
 
   #' @description Test that `log_devs` distribution_type is `NA` when distribution is not specified.
   log_devs_distribution_type <- recruitment_without_distribution |>
@@ -322,7 +322,7 @@ test_that("`setup_default_parameters()` works with edge cases", {
   expect_equal(
     dplyr::filter(log_Fmort_defaults, .data[["timing"]] == 3) |>
       dplyr::select("value", "estimation_type"),
-    tibble::tibble(value = -200, estimation_type = "constant")
+    tibble::tibble(value = -200, estimation_type = "not_estimated")
   )
   #' @description Test that `log_Fmort` stays estimated in years with catch.
   expect_equal(

@@ -51,7 +51,7 @@
 #'   \item{\code{length}:}{The length bin the parameter applies to.}
 #'   \item{\code{timing}:}{The timing step (year) the parameter applies to.}
 #'   \item{\code{value}:}{The initial value of the parameter.}
-#'   \item{\code{estimation_type}:}{The estimation type (e.g., "constant",
+#'   \item{\code{estimation_type}:}{The estimation type (e.g., "not_estimated",
 #'     "fixed_effects", "random_effects").}
 #'   \item{\code{distribution_type}:}{The type of distribution (e.g., "data",
 #'     "process"), where a process distribution can refer to a fixed effect or a
@@ -436,12 +436,12 @@ setup_default_Growth <- function(
         "fixed_effects",
         "fixed_effects",
         "fixed_effects",
-        "constant",
-        "constant",
-        "constant",
-        "constant",
-        "constant",
-        "constant"
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated"
       )
     )
 
@@ -554,7 +554,7 @@ setup_default_Population <- function(
       value = .env$log_M,
       age = rep(ages, n_years),
       timing = rep(years, each = n_ages),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     ) |>
     dplyr::add_row(
       label = "log_init_naa",
@@ -566,7 +566,7 @@ setup_default_Population <- function(
       label = "proportion_female",
       age = if (length(proportion_female) == 1) NA else ages,
       value = .env$proportion_female,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     ) |>
     dplyr::mutate(
       module_name = "Population"
@@ -644,7 +644,7 @@ setup_default_DoubleLogistic <- function() {
 #' Following recommended practices for age-specific selectivity, default
 #' realized selectivity at ages >= 10 is functionally equal to 1.
 #' The default estimation type for the max age selectivity parameter
-#' is also set to "constant".
+#' is also set to "not_estimated".
 #' @return
 #' A tibble containing the default age-specific parameters on the logit scale.
 #' Number of parameters is equal to the number of age classes
@@ -666,7 +666,7 @@ setup_default_AgeSpecific <- function(
       value = qlogis(1 / (1 + (exp(-1 * (get_ages(data) - 2))))),
       estimation_type = c(
         rep("fixed_effects", length(get_ages(data)) - 1),
-        "constant"
+        "not_estimated"
       )
     )
 }
@@ -727,11 +727,11 @@ setup_default_Selectivity <- function(
 #' This function sets up default parameters for a fleet module, including natural log of
 #' catchability coefficients (log_q) and fishing mortality (log_Fmort) for fleets.
 #' Fleets with index data have log_q set to "fixed_effects"; otherwise, log_q is
-#' set to "constant". The default value of log_q is 0. Fleets with catch data
+#' set to "not_estimated". The default value of log_q is 0. Fleets with catch data
 #' have log_Fmort set to "fixed_effects" at -3, even if they also have index data.
 #' Fleets without catch data, including composition-only fleets, have log_Fmort
-#' set to "constant" at -200. For a year with a catch of 0, log_Fmort is also set
-#' to "constant" at -200, so fishing mortality is effectively 0 that year.
+#' set to "not_estimated" at -200. For a year with a catch of 0, log_Fmort is also set
+#' to "not_estimated" at -200, so fishing mortality is effectively 0 that year.
 #'
 #' @param fleet A character. Name of the fleet.
 #' @inherit setup_default_parameters
@@ -773,7 +773,7 @@ setup_default_Fleet <- function(
       fleet = .env$fleet,
       label = "log_q",
       value = 0,
-      estimation_type = if (has_index) "fixed_effects" else "constant"
+      estimation_type = if (has_index) "fixed_effects" else "not_estimated"
     )
 
   # Set up default parameters for fishing mortality
@@ -786,7 +786,7 @@ setup_default_Fleet <- function(
       label = "log_Fmort",
       timing = get_start_year(data):get_end_year(data),
       value = if (has_catch) -3 else -200,
-      estimation_type = if (has_catch) "fixed_effects" else "constant"
+      estimation_type = if (has_catch) "fixed_effects" else "not_estimated"
     )
 
   # A catch of 0 means the fleet did not fish that year. Nothing in the data
@@ -805,7 +805,7 @@ setup_default_Fleet <- function(
         .data$timing %in% zero_catch_years, -200, .data$value
       ),
       estimation_type = dplyr::if_else(
-        .data$timing %in% zero_catch_years, "constant", .data$estimation_type
+        .data$timing %in% zero_catch_years, "not_estimated", .data$estimation_type
       )
     )
   # Compile all default parameters into a single list
@@ -851,11 +851,11 @@ setup_default_Maturity <- function(
     "Logistic" = setup_default_Logistic()
   ) |>
     # We don't have an option to input maturity data into FIMS, so the maturity
-    # parameters aren't really estimable. The parameters should be constant for
+    # parameters aren't really estimable. The parameters should be not_estimated for
     # now. See more details from
     # https://github.com/orgs/NOAA-FIMS/discussions/944.
     dplyr::mutate(
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       module_name = "Maturity"
     )
 }
@@ -905,7 +905,7 @@ setup_default_BevertonHoltRecruitment <- function(
     dplyr::mutate(
       label = "logit_steep",
       value = -log(1.0 - 0.75) + log(0.75 - 0.2),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
 
   log_devs <- setup_default_parameters_template(
@@ -926,7 +926,7 @@ setup_default_BevertonHoltRecruitment <- function(
         tibble::tibble(
           label = "log_devs",
           timing = (get_start_year(data) + 1):get_end_year(data),
-          estimation_type = "constant",
+          estimation_type = "not_estimated",
           distribution_type = NA_character_
         ),
         by = c("label", "timing")
@@ -979,7 +979,7 @@ setup_default_DnormDistribution <- function(
     dplyr::mutate(
       label = "log_sd",
       value = !!value,
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dnorm"
     )
@@ -1031,7 +1031,7 @@ setup_default_DlnormDistribution <- function(
 
   default <- default |>
     dplyr::mutate(
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dlnorm"
     )

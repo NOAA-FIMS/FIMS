@@ -311,14 +311,14 @@ class EWAAGrowthInterface : public GrowthInterfaceBase {
       ss << "\"id\": null,\n";
       ss << "\"value\": " << weights[i] << ",\n";
       ss << "\"estimated_value\": " << weights[i] << ",\n";
-      ss << "\"estimation_type\": \"constant\"\n";
+      ss << "\"estimation_type\": \"not_estimated\"\n";
       ss << "},\n";
     }
     ss << "{\n";
     ss << "\"id\": null,\n";
     ss << "\"value\": " << weights[weights.size() - 1] << ",\n";
     ss << "\"estimated_value\": " << weights[weights.size() - 1] << ",\n";
-    ss << "\"estimation_type\": \"constant\"\n";
+    ss << "\"estimation_type\": \"not_estimated\"\n";
     ss << "}\n]\n";
     ss << "}\n]\n}\n";
     return ss.str();
@@ -512,7 +512,7 @@ class VonBertalanffySchnuteGrowthInterface
     auto set_final = [](VariableVector& pv, const fims::Vector<double>& src,
                         bool log_scale) {
       for (size_t i = 0; i < pv.size(); i++) {
-        if (pv[i].estimation_type_m.get() == "constant") {
+        if (pv[i].estimation_type_m.get() == "not_estimated") {
           pv[i].final_value_m = pv[i].initial_value_m;
         } else {
           double v = src[i];
@@ -596,12 +596,12 @@ class VonBertalanffySchnuteGrowthInterface
 
  private:
   bool IsEstimated(VariableVector& pv) {
-    return pv.size() > 0 && pv[0].estimation_type_m.get() != "constant";
+    return pv.size() > 0 && pv[0].estimation_type_m.get() != "not_estimated";
   }
 
   void SetFinalLengthParameter(VariableVector& pv, double final_value) const {
     for (size_t i = 0; i < pv.size(); i++) {
-      if (pv[i].estimation_type_m.get() == "constant") {
+      if (pv[i].estimation_type_m.get() == "not_estimated") {
         pv[i].final_value_m = pv[i].initial_value_m;
       } else {
         pv[i].final_value_m = final_value;

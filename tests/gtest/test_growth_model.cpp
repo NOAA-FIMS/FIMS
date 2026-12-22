@@ -145,7 +145,7 @@ TEST(GrowthModel, SingleAgeRejectsCoincidentReferenceAges) {
   EXPECT_THROW(gm.Prepare(), std::runtime_error);
 }
 
-TEST(GrowthModel, HoldsSdConstantOutsideReferenceAges) {
+TEST(GrowthModel, HoldsSdFixedOutsideReferenceAges) {
   fims_popdy::GrowthModel<double> gm(1, 21, 0.0);
 
   gm.SetVonBertalanffySchnuteParameters(
@@ -166,7 +166,7 @@ TEST(GrowthModel, HoldsSdConstantOutsideReferenceAges) {
     EXPECT_NEAR(products.SdLAA(0, age), 73.0, 1e-6);
   }
 
-  // Holding SD constant must not stop mean growth.
+  // Holding SD fixed must not stop mean growth.
   EXPECT_LT(products.MeanLAA(0, 2), products.MeanLAA(0, 4));
   EXPECT_GT(products.MeanLAA(0, 20), products.MeanLAA(0, 18));
 }

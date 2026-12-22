@@ -15,6 +15,19 @@ fit_big_optimized <- FIMS::fit_big_optimized
 fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 
 ## IO correctness ----
+test_that("bundled model data use estimation_type", {
+  #' @description Test that bundled parameters retain the estimation_type column and new not_estimated value.
+  expect_true("estimation_type" %in% names(FIMS::parameters_big))
+  expect_true("not_estimated" %in% FIMS::parameters_big[["estimation_type"]])
+  for (fit in list(fit_big_unoptimized, fit_big_optimized)) {
+    #' @description Test that stored model output retains estimation_type and uses not_estimated.
+    output <- get_model_output(fit)
+    expect_match(output, '"estimation_type"')
+    expect_match(output, '"not_estimated"')
+    expect_false(grepl('"estimation_status"', output, fixed = TRUE))
+  }
+})
+
 # Define the expected column names for the estimates tibble
 expected_colnames <- c(
   "module_name", "module_id", "module_type", "label", "type", "type_id",
@@ -155,7 +168,7 @@ test_that("`get_estimates()` handles non-finite derived quantities", {
     parameters[["fleet"]] == "fleet1" & parameters[["label"]] == "log_Fmort"
   )[1]
   parameters[["value"]][first_log_fmort] <- -1000
-  parameters[["estimation_type"]][first_log_fmort] <- "constant"
+  parameters[["estimation_type"]][first_log_fmort] <- "not_estimated"
   fit <- parameters |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
@@ -258,13 +271,13 @@ test_that("`get_estimates()` works for a model without random effects", {
   data_4_model <- FIMSFrame(data_big)
   # Without a distribution on the recruitment deviations, the model has no
   # random-effect distribution and so no distribution parameters to report.
-  # initialize_fims() requires the deviations to be constant in that case.
+  # initialize_fims() requires the deviations to be not_estimated in that case.
   recruitment_deviations <- c("log_devs", "log_sd")
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         .data$module_name == "Recruitment" & .data$label == "log_devs",
-        "constant",
+        "not_estimated",
         .data$estimation_type
       ),
       distribution_type = dplyr::if_else(
@@ -313,7 +326,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
       ),
       value = rep(seq_len(n_years), each = n_ages) / 10 +
         rep(seq_len(n_ages), times = n_years) / 100,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::filter(
@@ -363,10 +376,10 @@ test_that("`get_estimates()` works with time-varying log_q", {
   get_survey_index <- function(fit) {
     get_report(fit)[["index_expected"]][[2]]
   }
-  constant_fit <- set_survey_log_q(-10) |>
+  fixed_q_fit <- set_survey_log_q(-10) |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = FALSE)
-  constant_index <- get_survey_index(constant_fit)
+  fixed_q_index <- get_survey_index(fixed_q_fit)
   clear()
   fit <- set_survey_log_q(-10 + years / 100) |>
     initialize_fims(data = data_4_model) |>
@@ -379,7 +392,7 @@ test_that("`get_estimates()` works with time-varying log_q", {
   expect_equal(object = log_q[["input"]], expected = -10 + years / 100)
   #' @description Test that the expected index in each year uses that year's log_q.
   expect_equal(
-    object = get_survey_index(fit) / constant_index,
+    object = get_survey_index(fit) / fixed_q_index,
     expected = exp(years / 100)
   )
   clear()
