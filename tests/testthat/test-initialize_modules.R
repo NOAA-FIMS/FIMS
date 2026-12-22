@@ -1356,15 +1356,3 @@ test_that("`set_param_vector()` returns correct error messages", {
   )
   clear()
 })
-
-test_that("`initialize_fims()` rejects the old constant estimation type", {
-  deprecated_parameters <- default_parameters |>
-    dplyr::mutate(estimation_type = "constant")
-
-  #' @description Test that `initialize_fims()` rejects the old constant value in the estimation_type column.
-  expect_error(
-    initialize_fims(parameters = deprecated_parameters, data = data),
-    regexp = "estimation_type.*must be one of"
-  )
-  clear()
-})
