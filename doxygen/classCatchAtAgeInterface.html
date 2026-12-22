@@ -242,7 +242,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ababc562cfa4f58d4ca39be9cd2967256" id="r_ababc562cfa4f58d4ca39be9cd2967256"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ababc562cfa4f58d4ca39be9cd2967256">IsReporting</a> ()</td></tr>
 <tr class="memdesc:ababc562cfa4f58d4ca39be9cd2967256"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check if reporting is enabled for the CatchAtAge model.  <br /></td></tr>
 <tr class="memitem:a6fe0cf95a2ac7792df4810d9f442b42a" id="r_a6fe0cf95a2ac7792df4810d9f442b42a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6fe0cf95a2ac7792df4810d9f442b42a">ReportAgeToLengthConversionDerivedTensor</a> (bool report)</td></tr>
-<tr class="memdesc:a6fe0cf95a2ac7792df4810d9f442b42a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Turn reporting of the Growth-derived age-to-length tensor on or off.  <br /></td></tr>
+<tr class="memdesc:a6fe0cf95a2ac7792df4810d9f442b42a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Turn reporting of Growth-derived age-to-length probabilities on or off.  <br /></td></tr>
 <tr class="memitem:a7bdfe469de81b88c082b37fe36dab1d6" id="r_a7bdfe469de81b88c082b37fe36dab1d6"><td class="memItemLeft" align="right" valign="top">virtual uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7bdfe469de81b88c082b37fe36dab1d6">get_id</a> ()</td></tr>
 <tr class="memdesc:a7bdfe469de81b88c082b37fe36dab1d6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Method to get this id.  <br /></td></tr>
 <tr class="memitem:a2db07cca50b03739a4fb0872a7e95c4b" id="r_a2db07cca50b03739a4fb0872a7e95c4b"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2db07cca50b03739a4fb0872a7e95c4b">finalize</a> ()</td></tr>
@@ -582,10 +582,11 @@ std::shared_ptr&lt; std::set&lt; uint32_t &gt; &gt;&#160;</td><td class="memItem
 </table>
 </div><div class="memdoc">
 
-<p>Turn reporting of the Growth-derived age-to-length tensor on or off. </p>
+<p>Turn reporting of Growth-derived age-to-length probabilities on or off. </p>
+<p>These probabilities describe how fish of each modeled age are distributed across each fleet's length bins for every modeled year.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">report</td><td>Whether to include the derived tensor in model reports. </td></tr>
+    <tr><td class="paramname">report</td><td>Whether to include these probabilities in standard output and TMB reports. </td></tr>
   </table>
   </dd>
 </dl>

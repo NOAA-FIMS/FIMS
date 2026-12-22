@@ -9,8 +9,8 @@ calculations.
 
 The `VonBertalanffySchnute` growth module uses two reference ages to
 estimate the specific lengths on the growth curve instead of the
-standard $`t_0`$ and \$L\_{\infinity}\$. Thus, the growth curve is
-defined by length at two reference ages, young and old, and the growth
+standard $`t_0`$ and $`L_{\infty}`$. Thus, the growth curve is defined
+by length at two reference ages, young and old, and the growth
 coefficient, $`K`$. In this example, the following three Growth
 parameters are estimated: - `mean_length_young` - `mean_length_old` -
 `growth_coefficient`
@@ -531,9 +531,8 @@ affects the growth-derived age-to-length probabilities.
 ### Fit the Model
 
 Initialize and fit the model using the prepared parameter table. The
-report flag requests the complete realized Growth-derived age-to-length
-conversion tensor, which is used later to inspect the handoff from
-growth to fleet length bins.
+reporting flag includes Growth-derived age-to-length conversion
+probabilities in standard output.
 
 ``` r
 
@@ -541,8 +540,7 @@ growth to fleet length bins.
 input <- parameters |>
   FIMS::initialize_fims(data = demo$frame)
 
-# Ask FIMS to include the Growth-derived age-to-length conversion tensor in the report
-# so we can inspect it.
+# Include age-to-length conversion probabilities in standard output.
 input$model$ReportAgeToLengthConversionDerivedTensor(TRUE)
 
 # Fit the VonBertalanffySchnute demo
@@ -555,21 +553,24 @@ fit <- FIMS::fit_fims(
 )
 #> ✔ Starting optimization ...
 #> ℹ Restarting optimizer 5 times to improve gradient.
-#> ℹ Maximum gradient went from 0.00038 to 7e-05 after 5 steps.
+#> ℹ Maximum gradient went from 0.00045 to 9e-05 after 5 steps.
 #> ✔ Finished optimization
 #> ℹ Convergence: "NOTE" from "sdreport". Use `sanity_fims(fit)` to see each
 #>   check.
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 4.1887 seconds
+#> ℹ Total run time was 3.90484 seconds
 #> ℹ Number of parameters: fixed_effects=39, random_effects=1, and total=40
-#> ℹ Maximum gradient= 7e-05
+#> ℹ Maximum gradient= 9e-05
 #> ℹ Negative log likelihood (NLL):
 #> • Marginal NLL= 186.55891
-#> • Total NLL= 91.6051
-#> ℹ Terminal SB= 30195.85217
+#> • Total NLL= 91.72993
+#> ℹ Terminal SB= 30167.30953
+
+# Save standard output for the Growth comparison and later derived-output plot.
+model_estimates <- FIMS::get_estimates(fit)
 
 # Keep only the core VonBertalanffySchnute Growth estimates.
-growth_estimates <- FIMS::get_estimates(fit) |>
+growth_estimates <- model_estimates |>
   dplyr::filter(
     module_name == "Growth",
     label %in% core_growth_labels
@@ -611,7 +612,7 @@ tibble::tibble(
 #> # A tibble: 1 × 2
 #>   convergence max_gradient
 #>         <int>        <dbl>
-#> 1           0    0.0000727
+#> 1           0    0.0000913
 ```
 
 A convergence code of `0` indicates normal optimizer convergence. The
@@ -821,84 +822,88 @@ lengths were created only for plotting. They are still useful for a
 branch-level check because they make it easy to see whether the fitted
 curve is tracking the known growth pattern.
 
-### One Light Downstream Check of the Shared Size Path
+### Inspect the Realized Age-to-Length Conversion
 
-The final plot is not meant to duplicate the test suite. It shows one
-visible downstream object from the migrated pathway: a realized
-growth-derived age-to-length row for a representative age.
+The requested Growth-derived age-to-length conversion is available
+through
+[`get_estimates()`](https://NOAA-FIMS.github.io/FIMS/reference/get_FIMSFit.md).
+These probabilities describe how fish of each modeled age are
+distributed across each fleet’s length bins.
 
 ``` r
 
-# Pull the report here because the realized age-to-length conversion tensor and path flags are
-# only available there.
+# The path flags remain available through the TMB report.
 report <- FIMS::get_report(fit)
 
-# View the ages in the demo object to understand the age range.
-demo$ages
-#>  [1]  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
-#> [26] 26 27 28 29 30
-
-# Pick a representative age/year slice so we can show one realized age-to-length conversion row.
-# `ceiling(length(demo$ages) / 2)` picks the middle modeled age, rounding up
-# when there are an even number of ages.
-representative_age <- demo$ages[ceiling(length(demo$ages) / 2)]
-representative_year <- demo$years[1]
-
-# Pull the full realized Growth-derived age-to-length conversion tensor from the report.
-realized_age_to_length_conversion <- report[["age_to_length_conversion_derived"]][[1]]
-
-# Reshape the flattened tensor into length x age x year form for slicing.
-realized_age_to_length_conversion_array <- array(
-  realized_age_to_length_conversion,
-  dim = c(
-    length(demo$lengths),
-    length(demo$ages),
-    length(demo$years)
+# Standard output includes the modeled years, ages, and fleet length-bin values.
+age_to_length_output <- model_estimates |>
+  dplyr::filter(
+    .data[["label"]] == "age_to_length_conversion"
   )
-)
-
-# Extract one age-year row so the probability mass across fleet bins is easy to read.
-downstream_check <- tibble::tibble(
-  length = demo$lengths,
-  probability = realized_age_to_length_conversion_array[
-    ,
-    match(representative_age, demo$ages),
-    match(representative_year, demo$years)
-  ]
-)
-
-# Plot the realized age-to-length conversion row as probabilities over the fleet observation bins.
-ggplot2::ggplot(
-  downstream_check,
-  ggplot2::aes(x = length, y = probability)
-) +
-  ggplot2::geom_col() +
-  ggplot2::labs(
-    title = paste(
-      "Realized Growth-derived age-to-length conversion row at age",
-      representative_age,
-      "in year",
-      representative_year
-    ),
-    x = "Fleet observation bin",
-    y = "Probability"
-  ) +
-  stockplotr::theme_noaa()
 ```
 
-![Bar plot of one realized growth-derived age-to-length row across fleet
-observation bins labeled by their lower edges for a representative
-age.](fims-growth-vonb-schnute_files/figure-html/growth-size-handoff-plot-1.png)
+Plot the demo fleet (`fleet_demo`), with separate panels for each
+modeled year.
 
-One realized growth-derived age-to-length row, showing how the fitted
-growth curve is mapped into fleet observation-bin probabilities.
-
-The probabilities in the plotted row should sum to one:
+**Note:** This example requires a version of stockplotr that retains the
+`year` column during conversion.
 
 ``` r
 
-sum(downstream_check$probability)
-#> [1] 1
+# Convert the complete estimates table before selecting the plot data.
+converted_model <- stockplotr::convert_output(
+  files = list(growth_demo = model_estimates),
+  models = "fims"
+)
+#> ✔ Conversion finished!
+
+# Select the demo fleet explicitly rather than choosing the first fleet.
+selected_fleet <- "fleet_demo"
+
+age_to_length_plot_data <- converted_model |>
+  dplyr::filter(
+    .data[["label"]] == "age_to_length_conversion",
+    .data[["fleet"]] == selected_fleet
+  )
+
+stockplotr::plot_age_to_length_conversion(
+  dat = age_to_length_plot_data,
+  facet = "year",
+  unit_label = "model length units",
+  interactive = FALSE
+)
+#> ℹ Faceting by year, length_bins.
+```
+
+![Distributions showing length-bin probabilities for each age, arranged
+in separate panels by modeled
+year.](fims-growth-vonb-schnute_files/figure-html/growth-size-handoff-plot-1.png)
+
+Growth-derived length-bin probabilities by age for fleet_demo, with
+separate panels for each modeled year.
+
+Each age-specific distribution should sum to one for every modeled year:
+
+``` r
+
+age_to_length_output |>
+  dplyr::group_by(
+    .data[["fleet"]],
+    .data[["year"]],
+    .data[["age"]]
+  ) |>
+  dplyr::summarize(
+    probability_sum = sum(.data[["estimated"]]),
+    .groups = "drop"
+  ) |>
+  dplyr::summarize(
+    min_probability_sum = min(.data[["probability_sum"]]),
+    max_probability_sum = max(.data[["probability_sum"]])
+  )
+#> # A tibble: 1 × 2
+#>   min_probability_sum max_probability_sum
+#>                 <dbl>               <dbl>
+#> 1                1.00                1.00
 ```
 
 For a quick non-graphical check, the report flag should also be `1` when

@@ -306,18 +306,18 @@ projection_fit <- parameters_projection |>
 
     ## ✔ Starting optimization ...
     ## ℹ Restarting optimizer 3 times to improve gradient.
-    ## ℹ Maximum gradient went from 0.0062 to 0.00027 after 3 steps.
+    ## ℹ Maximum gradient went from 0.0025 to 0.00028 after 3 steps.
     ## ✔ Finished optimization
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 13.24725 seconds
+    ## ℹ Total run time was 9.81005 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88
-    ## ℹ Maximum gradient= 0.00027
+    ## ℹ Maximum gradient= 0.00028
     ## ℹ Negative log likelihood (NLL):
     ## • Marginal NLL= 1627.68778
     ## • Total NLL= 1561.77451
-    ## ℹ Terminal SB= 986.09333
+    ## ℹ Terminal SB= 986.09338
 
 ``` r
 
