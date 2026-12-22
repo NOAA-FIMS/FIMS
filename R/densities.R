@@ -140,18 +140,7 @@ prior_densities <- function(parameter_table, model_data = NULL) {
       fleet = NA_character_
     )
     if (is_natural) {
-      # The transformation and bounds of the target's natural value. The
-      # bound of a growth length is the other length, by its natural name.
-      natural_spec <- natural_parameter_specs(parameter_table)[[target]]
-      # Without it, fit_fims(jacobian = TRUE) would add no Jacobian.
-      if (is.null(natural_spec)) {
-        cli::cli_abort(c(
-          "x" = "The prior on {.val {target}} has no natural value to score.",
-          "i" = "Write the prior on the scale the model estimates its target
-          on, such as {.code log(q) ~ ...}."
-        ))
-      }
-      spec[["jacobian"]] <- natural_spec[c("transformation", "lower", "upper")]
+      spec[["jacobian"]] <- prior_jacobian(parameter_table, target)
       target_rows[["value"]] <- target_rows[["original_value"]]
     }
     # The prior's rows must be its density's parameters, such as log_sd,
@@ -160,6 +149,29 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     check_prior_values(rows, target_rows, target, family)
     spec
   })
+}
+
+#' The Jacobian of a prior on a natural value
+#'
+#' The transformation and bounds of the target's natural value. The bound of
+#' a growth length is the other length, by its natural name.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param target The target's natural name, such as "NaturalMortality.M".
+#' @return The `transformation`, `lower` and `upper` of the target, for
+#'   log_jacobian().
+#' @noRd
+prior_jacobian <- function(parameter_table, target) {
+  natural_spec <- natural_parameter_specs(parameter_table)[[target]]
+  # Without it, fit_fims(jacobian = TRUE) would add no Jacobian.
+  if (is.null(natural_spec)) {
+    cli::cli_abort(c(
+      "x" = "The prior on {.val {target}} has no natural value to score.",
+      "i" = "Write the prior on the scale the model estimates its target
+      on, such as {.code log(q) ~ ...}."
+    ))
+  }
+  natural_spec[c("transformation", "lower", "upper")]
 }
 
 #' The density of a prior, from its `distribution` column
@@ -534,15 +546,45 @@ process_densities <- function(parameter_table, axes = character(0)) {
   join_correlated_densities(densities, correlated_processes(parameter_table))
 }
 
+#' The targets of correlation rows, in the order RTMB::unstructured() reads
+#' them
+#'
+#' Each row's `target_label` names 2 targets, such as
+#' "inflection_point:slope". The free values of RTMB::unstructured() are the
+#' lower triangle of the correlation matrix, by column, so for targets a, b
+#' and c the rows are a:b, a:c and b:c. With n targets, the first target is
+#' then first in n - 1 pairs, the second in n - 2, and so on, which gives the
+#' targets' order.
+#'
+#' @param pair_labels The `target_label` of each correlation row.
+#' @return A list with the `targets` in order, the `pairs` in the order
+#'   RTMB::unstructured() reads them, and `is_complete`, TRUE when the rows
+#'   name each pair of the targets once.
+#' @noRd
+correlation_order <- function(pair_labels) {
+  pairs <- strsplit(pair_labels, ":", fixed = TRUE)
+  first <- vapply(pairs, `[`, character(1), 1)
+  second <- vapply(pairs, `[`, character(1), 2)
+  targets <- unique(c(first, second))
+  targets <- targets[order(-tabulate(match(first, targets), length(targets)))]
+  lower <- which(lower.tri(diag(length(targets))), arr.ind = TRUE)
+  ordered_pairs <- paste(
+    targets[lower[, "col"]], targets[lower[, "row"]],
+    sep = ":"
+  )
+  list(
+    targets = targets,
+    pairs = ordered_pairs,
+    is_complete = all(lengths(pairs) == 2) &&
+      length(pair_labels) == nrow(lower) &&
+      setequal(pair_labels, ordered_pairs)
+  )
+}
+
 #' The targets and correlation rows of each correlated process
 #'
 #' A correlated process is the cholesky_correlation rows of 1 module and
-#' owner. Each row's `target_label` names 2 targets, such as
-#' "inflection_point:slope". The free values of RTMB::unstructured() are the
-#' lower triangle of the correlation matrix, by column, so for targets a, b
-#' and c the rows are a:b, a:c and b:c. The first target is then first in
-#' k - 1 pairs, the second in k - 2, and so on, which gives the targets'
-#' order.
+#' owner, read in the order correlation_order() gives.
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @return A list with 1 element per correlated process: its `nll_label`,
@@ -578,23 +620,15 @@ correlated_processes <- function(parameter_table) {
   )
   lapply(unique(group_of_row), function(group) {
     rows <- correlation_rows[group_of_row == group, ]
-    pairs <- strsplit(rows[["target_label"]], ":", fixed = TRUE)
-    first <- vapply(pairs, `[`, character(1), 1)
-    second <- vapply(pairs, `[`, character(1), 2)
-    labels <- unique(c(first, second))
-    labels <- labels[order(-tabulate(match(first, labels), length(labels)))]
-    lower <- which(lower.tri(diag(length(labels))), arr.ind = TRUE)
-    pair_labels <- paste(
-      labels[lower[, "col"]], labels[lower[, "row"]],
-      sep = ":"
-    )
+    pair_order <- correlation_order(rows[["target_label"]])
+    labels <- pair_order[["targets"]]
+    pair_labels <- pair_order[["pairs"]]
     module_name <- rows[["module_name"]][1]
     count_rows <- "Count the rows with {.code dplyr::filter(parameters,
       module_name == \"{module_name}\", distribution_type == \"process\") |>
       dplyr::count(fleet, label, target_label, re_structure,
       estimation_type)}."
-    if (any(lengths(pairs) != 2) || nrow(rows) != nrow(lower) ||
-      !setequal(rows[["target_label"]], pair_labels)) {
+    if (!pair_order[["is_complete"]]) {
       cli::cli_abort(c(
         "x" = "The {.val cholesky_correlation} rows of {.val {group}} name the
         pairs {.val {rows[['target_label']]}}.",
