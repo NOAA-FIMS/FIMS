@@ -5,7 +5,8 @@
 #    parameter tibble, and data_density_specs() 1 per data set. A spec names
 #    what the density scores (`target`), its expected values (`expected`)
 #    and its own parameters (`hyperparameters`). A character value is a name
-#    and a number is a constant.
+#    and a number is a constant. A multivariate normal prior names several
+#    targets, with 1 `jacobian` per target.
 # 2. resolve_densities() looks up each name at setup, in the table from
 #    density_name_table(): a parameter, a population quantity, a fleet
 #    prediction or a data set, and the positions each density reads. So
@@ -56,18 +57,22 @@ initialize_densities <- function(parameter_table, axes = character(0),
 #' because a constant is not a process value (process_densities()). A
 #' penalty on a model quantity, such as spawning_biomass, scores it in the
 #' years of its rows (quantity_prior_density()).
+#' A multivariate normal prior on several targets is read from its own rows
+#' (multivariate_prior_densities()) and comes after the other priors.
 #' @inheritParams initialize_densities
 #' @noRd
 prior_densities <- function(parameter_table, model_data = NULL) {
   prior_rows <- dplyr::filter(
     parameter_table,
     .data[["distribution_type"]] %in% "prior",
-    !is.na(.data[["target_label"]])
+    !is.na(.data[["target_label"]]),
+    !tolower(.data[["distribution"]]) %in% "dmvnorm",
+    .data[["label"]] != "cholesky_correlation"
   )
   groups <- dplyr::distinct(
     prior_rows, .data[["module_name"]], .data[["fleet"]], .data[["target_label"]]
   )
-  lapply(seq_len(nrow(groups)), function(group) {
+  densities <- lapply(seq_len(nrow(groups)), function(group) {
     module_name <- groups[["module_name"]][group]
     fleet <- groups[["fleet"]][group]
     target_label <- groups[["target_label"]][group]
@@ -149,6 +154,206 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     check_prior_values(rows, target_rows, target, family)
     spec
   })
+  multivariate <- multivariate_prior_densities(parameter_table)
+  # A parameter with 2 priors would be scored twice. add_priors() stops on
+  # it, but rows written by hand can repeat a target.
+  check_one_prior(
+    as.character(unlist(lapply(densities, `[[`, "target"))),
+    as.character(unlist(lapply(multivariate, `[[`, "target"))),
+    parameter_table
+  )
+  c(densities, multivariate)
+}
+
+#' 1 density spec per multivariate normal prior
+#'
+#' add_priors() with `cbind()` writes an expected_mean and a log_sd row for
+#' each target, with the distribution "Dmvnorm", and 1 cholesky_correlation
+#' row per pair of targets (add_multivariate_prior()). A pair's
+#' `target_label` names its 2 targets by flat name, such as
+#' "NaturalMortality.log_M:Growth.log_growth_coefficient". The targets of a
+#' set of pairs are 1 prior, and each target is paired with every other
+#' target. Its density is dmvnorm, with the targets, means, sds and
+#' correlation free values in the order correlation_order() gives. Each
+#' target is 1 value, so the density scores 1 draw.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @return A list of density specs, 1 per multivariate normal prior.
+#' @noRd
+multivariate_prior_densities <- function(parameter_table) {
+  prior_rows <- dplyr::filter(
+    parameter_table,
+    .data[["distribution_type"]] %in% "prior",
+    !is.na(.data[["target_label"]])
+  )
+  is_correlation <- prior_rows[["label"]] == "cholesky_correlation"
+  correlation_rows <- prior_rows[is_correlation, ]
+  target_rows <- dplyr::filter(
+    prior_rows[!is_correlation, ],
+    tolower(.data[["distribution"]]) %in% "dmvnorm"
+  )
+  # The flat name of each row's target, as a pair names it.
+  row_target <- flat_name(target_rows, target_rows[["target_label"]])
+  pairs <- strsplit(correlation_rows[["target_label"]], ":", fixed = TRUE)
+  unpaired <- setdiff(row_target, unlist(pairs))
+  if (length(unpaired) > 0) {
+    cli::cli_abort(c(
+      "x" = "The multivariate normal prior rows of {.val {unpaired}} have no
+      {.val cholesky_correlation} row.",
+      "i" = "A {.val Dmvnorm} prior is on 2 or more targets, with 1
+      correlation row per pair. {.fn add_priors} writes them from
+      {.code cbind()}.",
+      "i" = "Find the prior rows with {.code dplyr::filter(parameters,
+      distribution_type == \"prior\")}."
+    ))
+  }
+  # Each target is paired with every other target of its prior. So the
+  # targets paired with the first target of an unread pair, and every pair
+  # among them, are 1 prior.
+  densities <- list()
+  is_read <- rep(FALSE, length(pairs))
+  while (!all(is_read)) {
+    first_target <- pairs[[which(!is_read)[1]]][1]
+    prior_targets <- unique(unlist(Filter(
+      function(pair) first_target %in% pair, pairs
+    )))
+    is_in_prior <- !is_read & vapply(
+      pairs, function(pair) any(pair %in% prior_targets), logical(1)
+    )
+    is_read <- is_read | is_in_prior
+    densities[[length(densities) + 1]] <- multivariate_prior_density(
+      parameter_table, correlation_rows[is_in_prior, ],
+      target_rows, row_target
+    )
+  }
+  densities
+}
+
+#' The density spec of 1 multivariate normal prior
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @param rows The prior's cholesky_correlation rows.
+#' @param target_rows The expected_mean and log_sd rows of every
+#'   multivariate normal prior.
+#' @param row_target The flat name of the target of each of `target_rows`.
+#' @noRd
+multivariate_prior_density <- function(parameter_table, rows, target_rows,
+                                       row_target) {
+  pair_order <- correlation_order(rows[["target_label"]])
+  targets <- pair_order[["targets"]]
+  find_rows <- "Find the prior rows with {.code dplyr::filter(parameters,
+    distribution_type == \"prior\")}."
+  if (!pair_order[["is_complete"]]) {
+    cli::cli_abort(c(
+      "x" = "The {.val cholesky_correlation} rows of the multivariate normal
+      prior on {.val {targets}} name the pairs
+      {.val {rows[['target_label']]}}.",
+      "i" = "A multivariate normal prior on n targets needs 1 row per pair of
+      targets, n (n - 1) / 2 rows, and each target is in 1 prior.
+      {.fn add_priors} writes them from {.code cbind()}.",
+      "i" = find_rows
+    ))
+  }
+  own_row <- function(target, label) {
+    name <- target_rows[["name"]][
+      row_target == target & target_rows[["label"]] == label
+    ]
+    if (length(name) != 1) {
+      cli::cli_abort(c(
+        "x" = "The multivariate normal prior on {.val {target}} has
+        {length(name)} {.val {label}} rows.",
+        "i" = "Each target needs 1 {.val expected_mean} and 1 {.val log_sd}
+        row with the distribution {.val Dmvnorm}.",
+        "i" = find_rows
+      ))
+    }
+    name
+  }
+  jacobian <- lapply(targets, function(target) {
+    values <- dplyr::filter(
+      parameter_table,
+      .data[["name"]] == target | .data[["natural_name"]] == target
+    )
+    # Values by axis level, such as M by sex, would need 1 draw per
+    # category, which this prior does not have.
+    if (nrow(values) != 1) {
+      is_by_time <- any(!is.na(values[["timing"]]) | !is.na(values[["age"]]))
+      cli::cli_abort(c(
+        "x" = "The multivariate normal prior on {.val {targets}} scores
+        {.val {target}}, which has {nrow(values)} values in the model, by
+        {if (is_by_time) 'year or age' else 'axis level'}.",
+        "i" = if (is_by_time) {
+          "Each target of a multivariate normal prior is 1 value."
+        } else {
+          "A multivariate normal prior on values by axis level, such as M by
+          sex, is not supported yet."
+        },
+        "i" = find_rows
+      ))
+    }
+    # NULL for a target on the scale the model estimates it.
+    if (!target %in% parameter_table[["name"]]) {
+      prior_jacobian(parameter_table, target)
+    }
+  })
+  spec <- list(
+    distribution_type = "prior",
+    nll_label = paste(targets, collapse = ":"),
+    family = "dmvnorm",
+    target = targets,
+    positions = NULL,
+    expected = vapply(
+      targets, own_row, character(1), "expected_mean",
+      USE.NAMES = FALSE
+    ),
+    hyperparameters = list(
+      log_sd = vapply(
+        targets, own_row, character(1), "log_sd",
+        USE.NAMES = FALSE
+      ),
+      cholesky_correlation = rows[["name"]][
+        match(pair_order[["pairs"]], rows[["target_label"]])
+      ]
+    ),
+    fleet = NA_character_
+  )
+  if (!all(vapply(jacobian, is.null, logical(1)))) {
+    spec[["jacobian"]] <- jacobian
+  }
+  check_density_arguments(spec)
+  spec
+}
+
+#' Stop when a parameter has more than 1 prior
+#'
+#' @param targets,multivariate_targets The flat names the priors on 1
+#'   target and the multivariate normal priors score.
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @noRd
+check_one_prior <- function(targets, multivariate_targets, parameter_table) {
+  # A natural name, such as NaturalMortality.M, is the parameter of its
+  # working name, NaturalMortality.log_M.
+  parameter_of <- function(names) {
+    natural <- match(names, parameter_table[["natural_name"]])
+    dplyr::if_else(
+      is.na(natural), names, parameter_table[["name"]][natural]
+    )
+  }
+  multivariate_parameters <- parameter_of(multivariate_targets)
+  repeated <- multivariate_targets[
+    duplicated(multivariate_parameters) |
+      multivariate_parameters %in% parameter_of(targets)
+  ]
+  if (length(repeated) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {repeated}} {?has/have} more than 1 prior.",
+      "i" = "A parameter can have 1 prior, on 1 target or with others in
+      {.code cbind()}.",
+      "i" = "Find the prior rows with {.code dplyr::filter(parameters,
+      distribution_type == \"prior\")}."
+    ))
+  }
+  invisible(TRUE)
 }
 
 #' The Jacobian of a prior on a natural value
@@ -595,22 +800,28 @@ correlated_processes <- function(parameter_table) {
   correlation_rows <- dplyr::filter(
     parameter_table, .data[["label"]] == "cholesky_correlation"
   )
-  # A correlation row is read only as part of a process, so a row of another
-  # distribution_type would be left out of the model without a word.
-  is_other_type <- !correlation_rows[["distribution_type"]] %in% "process"
+  # A correlation row is read only as part of a process or of a multivariate
+  # normal prior, so a row of another distribution_type would be left out of
+  # the model without a word.
+  is_other_type <- !correlation_rows[["distribution_type"]] %in%
+    c("process", "prior")
   if (any(is_other_type)) {
     cli::cli_abort(c(
       "x" = "The {.val cholesky_correlation} row{?s}
       {.val {correlation_rows[['target_label']][is_other_type]}} {?has/have} a
-      {.var distribution_type} other than {.val process}.",
-      "i" = "A correlation row is part of a correlated process, so its
-      {.var distribution_type} is {.val process}. {.fn add_process} writes
+      {.var distribution_type} other than {.val process} or {.val prior}.",
+      "i" = "A correlation row is part of a correlated process, with
+      {.var distribution_type} {.val process}, or of a multivariate normal
+      prior, with {.val prior}. {.fn add_process} and {.fn add_priors} write
       them from {.code cbind()}.",
       "i" = "Check them with {.code dplyr::filter(parameters, label ==
       \"cholesky_correlation\") |> dplyr::count(module_name, fleet,
       target_label, distribution_type)}."
     ))
   }
+  correlation_rows <- dplyr::filter(
+    correlation_rows, .data[["distribution_type"]] == "process"
+  )
   owner <- parameter_owner(correlation_rows)
   # The module and owner, as in flat names: "Selectivity.fleet1", or
   # "Maturity" for a module with no fleet.
@@ -632,8 +843,8 @@ correlated_processes <- function(parameter_table) {
       cli::cli_abort(c(
         "x" = "The {.val cholesky_correlation} rows of {.val {group}} name the
         pairs {.val {rows[['target_label']]}}.",
-        "i" = "A correlated process on k targets needs 1 row per pair of
-        targets, k (k - 1) / 2 rows, each with a {.var target_label} such as
+        "i" = "A correlated process on n targets needs 1 row per pair of
+        targets, n (n - 1) / 2 rows, each with a {.var target_label} such as
         {.val inflection_point:slope}. {.fn add_process} writes them from
         {.code cbind()}.",
         "i" = count_rows

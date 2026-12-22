@@ -887,6 +887,51 @@ log_jacobian <- function(natural_value, jacobian) {
   log(natural_value - lower) + log(upper - natural_value) - log(upper - lower)
 }
 
+#' Log Jacobian of the natural values a prior scores
+#'
+#' A prior on 1 target has a log density for each value, so it gets a log
+#' Jacobian for each value. A multivariate normal prior has 1 value per
+#' target and 1 log density, and its `jacobian` has 1 entry per target, NULL
+#' for a target on the scale the model estimates it. Its log Jacobian is the
+#' sum over its natural targets, which is the log determinant of the
+#' derivatives of the natural values by the working values. That matrix is
+#' triangular. Each natural value depends on its own working value, and an
+#' estimated L2 = L1 + exp(w) also depends on L1. So the determinant is the
+#' product of its diagonal.
+#'
+#' @param density The prior's density, from resolve_densities().
+#' @param natural_value The values it scores, joined target by target.
+#' @param parameters The flat parameter list, with natural values.
+#' @noRd
+prior_log_jacobian <- function(density, natural_value, parameters) {
+  # The bound of a growth length is the other length, read at the values
+  # the prior scores.
+  with_bounds <- function(jacobian, positions) {
+    jacobian[["lower"]] <- model_bound(
+      jacobian[["lower"]], parameters, positions
+    )
+    jacobian[["upper"]] <- model_bound(
+      jacobian[["upper"]], parameters, positions
+    )
+    jacobian
+  }
+  if (density[["family"]] != "dmvnorm") {
+    positions <- density[["observed"]][[1]][["positions"]]
+    return(log_jacobian(
+      natural_value, with_bounds(density[["jacobian"]], positions)
+    ))
+  }
+  total <- 0
+  for (index in seq_along(density[["jacobian"]])) {
+    jacobian <- density[["jacobian"]][[index]]
+    if (!is.null(jacobian)) {
+      total <- total +
+        log_jacobian(natural_value[index], with_bounds(jacobian, NULL))
+    }
+  }
+  total
+}
+
 # Labels that were written on their working scale, by their old label, with
 # the natural label that replaced them and how an old value x becomes natural
 # (cli markup, for check_renamed_labels()).

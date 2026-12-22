@@ -266,12 +266,14 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     ))
 }
 
-#' 1 row per pair of targets of a correlated process, with their correlation
+#' 1 row per pair of targets of a correlated process or multivariate normal
+#' prior, with their correlation
 #'
 #' A cholesky_correlation row is a free value of RTMB::unstructured(), not a
 #' correlation. With 3 or more targets, the correlation of each pair depends
 #' on every free value of the process. So each pair's correlation is added
-#' as a derived quantity, labeled "<first>:<second>_correlation". Its
+#' as a derived quantity, labeled "<first>:<second>_correlation", or
+#' "<first>:<second>_prior_correlation" for a prior. Its
 #' standard error is by the delta method: with J the Jacobian of the
 #' correlations with respect to the free values and S the free values'
 #' covariance, the standard errors are sqrt(diag(J S J')). A constant free
@@ -328,16 +330,14 @@ correlation_rows <- function(parameter_table, densities, sdreport) {
     }
     rows[[length(rows) + 1]] <- free_rows |>
       dplyr::select(dplyr::any_of(c(
-        "module_name", "module_type", "fleet", "transition_name",
-        "target_label"
+        "module_name", "module_type", "fleet", "transition_name", "label"
       ))) |>
       dplyr::mutate(
-        label = paste0(.data[["target_label"]], "_correlation"),
+        label = sub("cholesky_correlation$", "correlation", .data[["label"]]),
         estimated = pair_correlations(free_values),
         uncertainty = standard_errors,
         estimation_type = "derived_quantity"
-      ) |>
-      dplyr::select(-"target_label")
+      )
   }
   dplyr::bind_rows(rows)
 }

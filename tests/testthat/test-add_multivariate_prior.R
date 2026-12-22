@@ -32,6 +32,64 @@ add_m_k_prior <- function(parameters, mean = prior_mean, sigma = prior_sigma) {
   )
 }
 m_k_prior <- add_m_k_prior(parameters)
+# A prior on 3 targets, log M, log k and log L1, with sds 0.2, 0.3 and 0.1
+# and a different correlation for each pair: 0.5, -0.2 and 0.3.
+mean_3 <- c(prior_mean, log(280))
+sigma_3 <- matrix(
+  c(0.04, 0.03, -0.004, 0.03, 0.09, 0.009, -0.004, 0.009, 0.01), 3
+)
+three_target_prior <- add_priors(
+  parameters,
+  cbind(log(M), log(growth_coefficient), log(mean_length_young)) ~
+    dmvnorm(mean = mean_3, sigma = sigma_3),
+  module_name = c("NaturalMortality", "Growth", "Growth")
+)
+# The multivariate normal log density, written out.
+mvn_log_density <- function(x, mean, sigma) {
+  deviation <- x - mean
+  -0.5 * (
+    length(x) * log(2 * pi) +
+      as.numeric(determinant(sigma, logarithm = TRUE)[["modulus"]]) +
+      drop(t(deviation) %*% solve(sigma) %*% deviation)
+  )
+}
+with_values <- function(parameters, values) {
+  for (label in names(values)) {
+    is_row <- parameters[["label"]] == label &
+      is.na(parameters[["target_label"]])
+    parameters[["value"]][is_row] <- values[[label]]
+  }
+  parameters
+}
+# The same model in 2 sexes, the 1-sex model split evenly
+# (uniform_partition()), with M estimated. M and growth are shared by both
+# sexes, so each is 1 value.
+two_sex <- setup_default_parameters(
+  data_von_bertalanffy,
+  initial_numbers = "Free"
+) |>
+  uniform_partition() |>
+  dplyr::mutate(estimation_type = dplyr::if_else(
+    label == "M", "fixed_effects", estimation_type
+  ))
+data_two_sex_von_bertalanffy <- FIMSFrame(
+  dplyr::filter(data_with_axis(), type != "weight_at_age")
+)
+# 10 years of the same data keep the fits fast, as data_10_years does.
+data_10_years_von_bertalanffy <- FIMSFrame(dplyr::filter(
+  data_big, type != "weight_at_age", is.na(timing) | timing <= 10
+))
+# The derivative of each natural value by each working value, 1 column per
+# working value (finite_difference()).
+finite_difference_matrix <- function(to_natural, working) {
+  vapply(seq_along(working), function(index) {
+    finite_difference(
+      function(value) to_natural(replace(working, index, value)),
+      working[index]
+    )
+  }, numeric(length(working)))
+}
+
 ## IO correctness ----
 test_that("`add_priors()` with cbind() writes rows that give back the mean and covariance", {
   rows <- dplyr::filter(m_k_prior, distribution_type %in% "prior")
@@ -72,17 +130,9 @@ test_that("`add_priors()` with cbind() writes rows that give back the mean and c
     tolerance = 1e-12
   )
 
-  # 3 targets with sds 0.2, 0.3 and 0.1 and correlations 0.5, -0.2 and 0.3.
-  sigma_3 <- matrix(
-    c(0.04, 0.03, -0.004, 0.03, 0.09, 0.009, -0.004, 0.009, 0.01), 3
+  three_target_rows <- dplyr::filter(
+    three_target_prior, distribution_type %in% "prior"
   )
-  three_target_rows <- parameters |>
-    add_priors(
-      cbind(log(M), log(growth_coefficient), log(mean_length_young)) ~
-        dmvnorm(mean = c(prior_mean, log(280)), sigma = sigma_3),
-      module_name = c("NaturalMortality", "Growth", "Growth")
-    ) |>
-    dplyr::filter(distribution_type %in% "prior")
   sd_3 <- exp(three_target_rows[["value"]][
     three_target_rows[["label"]] == "log_sd"
   ])
@@ -108,6 +158,371 @@ test_that("`add_priors()` with cbind() writes rows that give back the mean and c
   )
 })
 
+test_that("a multivariate normal prior adds its log density, and equals 2 normal priors when the covariance is diagonal", {
+  no_prior <- start_objective(parameters, data = data_von_bertalanffy)
+  start <- start_objective(m_k_prior, data = data_von_bertalanffy)
+  #' @description Test that the prior's negative log-likelihood component is the multivariate normal density, from solve() and determinant(), at the start M = 0.2 and k = 0.18.
+  expect_equal(
+    object = start[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), prior_mean, prior_sigma)
+  )
+  moved <- start_objective(
+    with_values(m_k_prior, c(M = 0.3, growth_coefficient = 0.15)),
+    data = data_von_bertalanffy
+  )
+  #' @description Test that the prior's negative log-likelihood component is the multivariate normal density at a 2nd point, M = 0.3 and k = 0.15.
+  expect_equal(
+    object = moved[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.3), log(0.15)), prior_mean, prior_sigma)
+  )
+  #' @description Test that the prior adds exactly its negative log density to the objective.
+  expect_equal(
+    object = start[["fn"]] - no_prior[["fn"]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), prior_mean, prior_sigma)
+  )
+  # The same prior with k first, so its correlation row is a Growth row.
+  growth_first <- parameters |>
+    add_priors(
+      cbind(log(growth_coefficient), log(M)) ~
+        dmvnorm(mean = rev(prior_mean), sigma = prior_sigma[2:1, 2:1]),
+      module_name = c("Growth", "NaturalMortality")
+    )
+  #' @description Test that the prior written with k first, and its correlation row in Growth, gives the same objective.
+  expect_equal(
+    object = start_objective(growth_first, data = data_von_bertalanffy)[["fn"]],
+    expected = start[["fn"]]
+  )
+  #' @description Test that a prior on 3 targets with a different correlation for each pair is the multivariate normal density of log M, log k and log L1, at the start L1 = 275.
+  expect_equal(
+    object = start_objective(
+      three_target_prior,
+      data = data_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(
+      c(log(0.2), log(0.18), log(275)), mean_3, sigma_3
+    )
+  )
+
+  diagonal <- start_objective(
+    add_m_k_prior(parameters, sigma = diag(c(0.04, 0.09))),
+    data = data_von_bertalanffy
+  )
+  normal_priors <- parameters |>
+    add_priors(
+      log(M) ~ normal(mean = prior_mean[1], sd = 0.2),
+      module_name = "NaturalMortality"
+    ) |>
+    add_priors(
+      log(growth_coefficient) ~ normal(mean = prior_mean[2], sd = 0.3),
+      module_name = "Growth"
+    ) |>
+    start_objective(data = data_von_bertalanffy)
+  #' @description Test that a prior with a diagonal covariance gives the objective of 2 normal priors with the same means and sds.
+  expect_equal(object = diagonal[["fn"]], expected = normal_priors[["fn"]])
+  #' @description Test that a prior with a diagonal covariance gives the gradient of 2 normal priors with the same means and sds.
+  expect_equal(object = diagonal[["gr"]], expected = normal_priors[["gr"]])
+
+  # q of 2 fleets in 1 module, with a correlation of 0.6. Both start at 1.
+  q_sigma <- matrix(c(0.25, 0.15, 0.15, 0.25), 2)
+  estimated_q <- dplyr::mutate(parameters, estimation_type = dplyr::if_else(
+    label == "q", "fixed_effects", estimation_type
+  ))
+  q_prior <- estimated_q |>
+    add_priors(
+      cbind(log(q), log(q)) ~ dmvnorm(mean = c(0.1, -0.1), sigma = q_sigma),
+      module_name = "Catchability", fleet = c("fleet1", "survey1")
+    )
+  #' @description Test that a prior on q of 2 fleets in 1 module adds the multivariate normal negative log density at log q = 0 for both.
+  expect_equal(
+    object = start_objective(q_prior, data = data_von_bertalanffy)[["fn"]] -
+      start_objective(estimated_q, data = data_von_bertalanffy)[["fn"]],
+    expected = -mvn_log_density(c(0, 0), c(0.1, -0.1), q_sigma)
+  )
+  #' @description Test that 2 multivariate normal priors in 1 model, on log M and log k and on q of 2 fleets, add the sum of their negative log densities.
+  expect_equal(
+    object = start_objective(
+      add_m_k_prior(q_prior),
+      data = data_von_bertalanffy
+    )[["fn"]] -
+      start_objective(estimated_q, data = data_von_bertalanffy)[["fn"]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), prior_mean, prior_sigma) -
+      mvn_log_density(c(0, 0), c(0.1, -0.1), q_sigma)
+  )
+
+  # Steepness, between 0.2 and 1, is estimated on the logit scale.
+  steepness <- parameters[["value"]][parameters[["label"]] == "steepness"]
+  steepness_sigma <- matrix(c(0.04, 0.02, 0.02, 0.25), 2)
+  steepness_prior <- parameters |>
+    add_priors(
+      cbind(log(M), logit(steepness)) ~ dmvnorm(
+        mean = c(log(0.25), logit(0.2, 1, 0.7)), sigma = steepness_sigma
+      ),
+      module_name = c("NaturalMortality", "Recruitment")
+    )
+  #' @description Test that a prior on log M and the logit of steepness is their multivariate normal density, at the start M = 0.2 and the start steepness.
+  expect_equal(
+    object = start_objective(
+      steepness_prior,
+      data = data_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(
+      c(log(0.2), logit(0.2, 1, steepness)),
+      c(log(0.25), logit(0.2, 1, 0.7)), steepness_sigma
+    )
+  )
+  clear()
+})
+
+test_that("a multivariate normal prior on 4 targets is their density, with the correlation of each pair", {
+  # log M, log k, log L1 and log q of survey1, with a different correlation
+  # for each pair. With 4 targets, the 6 pairs by column of the lower
+  # triangle, as RTMB::unstructured() reads them, differ from those by row.
+  mean_4 <- c(prior_mean, log(280), log(1.2))
+  sd_4 <- c(0.2, 0.3, 0.1, 0.4)
+  correlation_4 <- matrix(c(
+    1, 0.5, -0.2, 0.1,
+    0.5, 1, 0.3, -0.4,
+    -0.2, 0.3, 1, 0.2,
+    0.1, -0.4, 0.2, 1
+  ), 4)
+  sigma_4 <- correlation_4 * outer(sd_4, sd_4)
+  four_target_prior <- parameters |>
+    add_priors(
+      cbind(log(M), log(growth_coefficient), log(mean_length_young), log(q)) ~
+        dmvnorm(mean = mean_4, sigma = sigma_4),
+      module_name = c("NaturalMortality", "Growth", "Growth", "Catchability"),
+      fleet = c(NA, NA, NA, "survey1")
+    )
+  q_start <- parameters[["value"]][
+    parameters[["label"]] == "q" & parameters[["fleet"]] %in% "survey1"
+  ]
+  #' @description Test that a prior on 4 targets is the multivariate normal density of log M, log k, log L1 and log q, from solve() and determinant(), at their start values.
+  expect_equal(
+    object = start_objective(
+      four_target_prior,
+      data = data_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(
+      c(log(0.2), log(0.18), log(275), log(q_start)), mean_4, sigma_4
+    )
+  )
+  estimates <- four_target_prior |>
+    initialize_fims(data = data_von_bertalanffy) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates()
+  targets <- c(
+    "NaturalMortality.log_M", "Growth.log_growth_coefficient",
+    "Growth.log_mean_length_young", "Catchability.survey1.log_q"
+  )
+  pairs <- which(lower.tri(correlation_4), arr.ind = TRUE)
+  pair_labels <- paste0(
+    targets[pairs[, "col"]], ":", targets[pairs[, "row"]],
+    "_prior_correlation"
+  )
+  #' @description Test that get_estimates() reports the correlation of each of the 6 pairs of a prior on 4 targets, as cov2cor() gives it from the covariance.
+  expect_equal(
+    object = estimates[["estimated"]][match(pair_labels, estimates[["label"]])],
+    expected = stats::cov2cor(sigma_4)[pairs]
+  )
+  clear()
+})
+
+test_that("`get_estimates()` reports the correlation of a multivariate normal prior", {
+  estimates <- m_k_prior |>
+    initialize_fims(data = data_von_bertalanffy) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates()
+  correlation <- dplyr::filter(
+    estimates,
+    label == paste0(
+      "NaturalMortality.log_M:Growth.log_growth_coefficient",
+      "_prior_correlation"
+    )
+  )
+  #' @description Test that get_estimates() reports the prior's correlation, 0.03 / (0.2 * 0.3) = 0.5, on 1 derived row of the first target's module.
+  expect_equal(
+    object = dplyr::select(correlation, module_name, estimated),
+    expected = tibble::tibble(module_name = "NaturalMortality", estimated = 0.5)
+  )
+  clear()
+})
+
+test_that("fit_fims(jacobian = TRUE) adds the log determinant of the transformation of a multivariate normal prior", {
+  natural_sigma <- prior_sigma * 0.01
+  natural_prior <- parameters |>
+    add_priors(
+      cbind(M, growth_coefficient) ~
+        dmvnorm(mean = c(0.25, 0.22), sigma = natural_sigma),
+      module_name = c("NaturalMortality", "Growth")
+    )
+  without_jacobian <- start_objective(
+    natural_prior, data_von_bertalanffy,
+    jacobian = FALSE
+  )
+  with_jacobian <- start_objective(
+    natural_prior, data_von_bertalanffy,
+    jacobian = TRUE
+  )
+  # M = exp(w1) and k = exp(w2).
+  derivatives <- finite_difference_matrix(exp, log(c(0.2, 0.18)))
+  #' @description Test that the Jacobian of a prior on the natural M and k, in 2 modules, lowers the objective by the log determinant of the finite-difference derivatives of M and k by log M and log k.
+  expect_equal(
+    object = with_jacobian[["fn"]] - without_jacobian[["fn"]],
+    expected = -log(abs(det(derivatives))),
+    tolerance = 1e-8
+  )
+  #' @description Test that the Jacobian of a prior on the natural M and k is the sum of each target's log Jacobian, log M + log k.
+  expect_equal(
+    object = with_jacobian[["fn"]] - without_jacobian[["fn"]],
+    expected = -(log(0.2) + log(0.18))
+  )
+  gradient_names <- c("NaturalMortality.log_M", "Growth.log_growth_coefficient")
+  #' @description Test that the Jacobian changes the gradient with respect to log M and log k by -1 each.
+  expect_equal(
+    object = with_jacobian[["gr"]][gradient_names] -
+      without_jacobian[["gr"]][gradient_names],
+    expected = c(-1, -1),
+    ignore_attr = TRUE
+  )
+
+  mixed_prior <- parameters |>
+    add_priors(
+      cbind(M, log(growth_coefficient)) ~
+        dmvnorm(mean = c(0.25, log(0.22)), sigma = diag(c(0.0004, 0.09))),
+      module_name = c("NaturalMortality", "Growth")
+    )
+  #' @description Test that a prior on the natural M and on log k adds the log Jacobian of M only, as log k is the scale the model estimates.
+  expect_equal(
+    object = start_objective(
+      mixed_prior, data_von_bertalanffy,
+      jacobian = TRUE
+    )[["fn"]] -
+      start_objective(
+        mixed_prior, data_von_bertalanffy,
+        jacobian = FALSE
+      )[["fn"]],
+    expected = -log(0.2)
+  )
+
+  length_prior <- parameters |>
+    add_priors(
+      cbind(mean_length_young, mean_length_old) ~
+        dmvnorm(mean = c(280, 720), sigma = matrix(c(100, 50, 50, 400), 2)),
+      module_name = "Growth"
+    )
+  # L1 = exp(w1) and L2 = L1 + exp(w2), so the derivatives are triangular.
+  lengths <- function(working) {
+    c(exp(working[1]), exp(working[1]) + exp(working[2]))
+  }
+  length_derivatives <- finite_difference_matrix(
+    lengths, c(log(275), log(725 - 275))
+  )
+  #' @description Test that the Jacobian of a prior on the natural L1 and L2 together lowers the objective by the log determinant of the finite-difference derivatives of L1 and L2 by log L1 and log(L2 - L1).
+  expect_equal(
+    object = start_objective(
+      length_prior, data_von_bertalanffy,
+      jacobian = TRUE
+    )[["fn"]] -
+      start_objective(
+        length_prior, data_von_bertalanffy,
+        jacobian = FALSE
+      )[["fn"]],
+    expected = -log(abs(det(length_derivatives))),
+    tolerance = 1e-8
+  )
+  clear()
+})
+
+test_that("a fit with a tight multivariate normal prior moves log M and log k toward the prior mean", {
+  parameters_10_years <- setup_default_parameters(
+    data = data_10_years_von_bertalanffy
+  ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "M", "fixed_effects", estimation_type
+    ))
+  fit_estimates <- function(parameters) {
+    fit <- parameters |>
+      initialize_fims(data = data_10_years_von_bertalanffy) |>
+      fit_fims(get_sd = FALSE)
+    estimates <- get_estimates(fit)
+    stats::setNames(
+      log(estimates[["estimated"]][
+        match(c("M", "growth_coefficient"), estimates[["label"]])
+      ]),
+      c("M", "growth_coefficient")
+    )
+  }
+  tight_mean <- c(log(0.3), log(0.25))
+  no_prior <- fit_estimates(parameters_10_years)
+  with_prior <- parameters_10_years |>
+    add_m_k_prior(
+      mean = tight_mean,
+      sigma = matrix(c(1, 0.5, 0.5, 1), 2) * 0.02^2
+    ) |>
+    fit_estimates()
+  #' @description Test that a tight multivariate normal prior brings the estimates of log M and log k closer to its mean than the fit with no prior.
+  expect_true(all(abs(with_prior - tight_mean) < abs(no_prior - tight_mean)))
+  clear()
+})
+
+test_that("a multivariate normal prior on a constant M acts on k as its density given M", {
+  # M is constant by default, at 0.2.
+  default_parameters <- setup_default_parameters(data = data_von_bertalanffy)
+  tight_mean <- c(log(0.25), log(0.25))
+  tight_sigma <- matrix(c(1, 0.5, 0.5, 1), 2) * 0.02^2
+  constant_m <- add_m_k_prior(
+    default_parameters,
+    mean = tight_mean, sigma = tight_sigma
+  )
+  #' @description Test that a prior on a constant M and an estimated k is the multivariate normal density of log M and log k, at the start M = 0.2 and k = 0.18.
+  expect_equal(
+    object = start_objective(
+      constant_m,
+      data = data_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), tight_mean, tight_sigma)
+  )
+  # The mean of log k given log M = log(0.2) is its mean plus
+  # cov(log M, log k) / var(log M) times the distance of log M from its mean.
+  conditional_mean <- tight_mean[2] +
+    tight_sigma[1, 2] / tight_sigma[1, 1] * (log(0.2) - tight_mean[1])
+  fitted_log_k <- function(parameters) {
+    estimates <- parameters |>
+      initialize_fims(data = data_10_years_von_bertalanffy) |>
+      fit_fims(get_sd = FALSE) |>
+      get_estimates()
+    log(estimates[["estimated"]][
+      match("growth_coefficient", estimates[["label"]])
+    ])
+  }
+  default_10_years <- setup_default_parameters(
+    data = data_10_years_von_bertalanffy
+  )
+  #' @description Test that a tight prior on a constant M and an estimated k brings the estimate of log k closer to its mean given M than the fit with no prior.
+  expect_lt(
+    object = abs(
+      fitted_log_k(
+        add_m_k_prior(default_10_years, mean = tight_mean, sigma = tight_sigma)
+      ) - conditional_mean
+    ),
+    expected = abs(fitted_log_k(default_10_years) - conditional_mean)
+  )
+  clear()
+})
+
+test_that("a multivariate normal prior in a model with 2 sexes scores the values they share as 1 draw", {
+  withr::local_options(fims.core = "schedule")
+  #' @description Test that a prior on M and k, each 1 value shared by both sexes, is 1 multivariate normal density of log M and log k.
+  expect_equal(
+    object = start_objective(
+      add_m_k_prior(two_sex),
+      data = data_two_sex_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), prior_mean, prior_sigma)
+  )
+  clear()
+})
+
 ## Edge handling ----
 test_that("`add_priors()` with cbind() reads names in the order of cbind()", {
   named_mean <- stats::setNames(
@@ -120,6 +535,22 @@ test_that("`add_priors()` with cbind() reads names in the order of cbind()", {
     object = add_m_k_prior(parameters, named_mean, named_sigma),
     expected = m_k_prior
   )
+})
+
+test_that("a multivariate normal prior scores a target held constant", {
+  # A likelihood profile holds the profiled parameter constant.
+  constant_m <- dplyr::mutate(m_k_prior, estimation_type = dplyr::if_else(
+    label == "M", "constant", estimation_type
+  ))
+  #' @description Test that a target held constant after add_priors() is still scored, as a likelihood profile needs.
+  expect_equal(
+    object = start_objective(
+      constant_m,
+      data = data_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.2), log(0.18)), prior_mean, prior_sigma)
+  )
+  clear()
 })
 
 ## Error handling ----
@@ -296,5 +727,73 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
       module_name = "Catchability", fleet = c("fleet1", "survey:1")
     ),
     regexp = "fleet.*survey:1.*has\\s+a.*:.*in\\s+its\\s+name"
+  )
+})
+
+test_that("`initialize_fims()` errors for multivariate normal prior rows edited by hand", {
+  no_correlation <- dplyr::filter(m_k_prior, label != "cholesky_correlation")
+  #' @description Test that initialize_fims() errors for multivariate normal prior rows with no correlation row.
+  expect_error(
+    object = initialize_fims(no_correlation, data_von_bertalanffy),
+    regexp = "no\\s+.*cholesky_correlation.*\\s+row"
+  )
+  # The pair of log k and log L1 is left out.
+  missing_pair <- dplyr::filter(
+    three_target_prior,
+    !(label == "cholesky_correlation" & startsWith(target_label, "Growth"))
+  )
+  #' @description Test that initialize_fims() errors for a prior on 3 targets with a correlation row for only 2 of its 3 pairs.
+  expect_error(
+    object = initialize_fims(missing_pair, data_von_bertalanffy),
+    regexp = "name\\s+the\\s+pairs"
+  )
+  no_mean <- dplyr::filter(
+    m_k_prior,
+    !(label == "expected_mean" & distribution %in% "Dmvnorm" &
+      module_name == "NaturalMortality")
+  )
+  #' @description Test that initialize_fims() errors for a target of a multivariate normal prior with no expected_mean row.
+  expect_error(
+    object = initialize_fims(no_mean, data_von_bertalanffy),
+    regexp = "NaturalMortality.log_M.*has\\s+0.*expected_mean.*\\s+rows"
+  )
+  # M by year, after the prior was added.
+  is_m <- m_k_prior[["label"]] == "M" & is.na(m_k_prior[["target_label"]])
+  m_by_year <- dplyr::bind_rows(
+    m_k_prior[!is_m, ],
+    dplyr::mutate(m_k_prior[rep(which(is_m), 30), ], timing = 1:30)
+  )
+  #' @description Test that initialize_fims() errors for a target that has values by year after the prior was added.
+  expect_error(
+    object = initialize_fims(m_by_year, data_von_bertalanffy),
+    regexp = "NaturalMortality.log_M.*has\\s+30\\s+values\\s+in"
+  )
+  with_normal_prior <- dplyr::bind_rows(
+    m_k_prior,
+    dplyr::filter(
+      add_priors(
+        parameters, M ~ normal(mean = 0.2, sd = 0.1),
+        module_name = "NaturalMortality"
+      ),
+      distribution_type %in% "prior"
+    )
+  )
+  #' @description Test that initialize_fims() errors for a parameter given a multivariate normal prior and a normal prior by hand.
+  expect_error(
+    object = initialize_fims(with_normal_prior, data_von_bertalanffy),
+    regexp = "more\\s+than\\s+1\\s+prior"
+  )
+})
+
+test_that("`initialize_fims()` errors for a multivariate normal prior on a target split by sex after `add_priors()`", {
+  withr::local_options(fims.core = "schedule")
+  m_by_sex_after <- split_population_rows(
+    add_m_k_prior(two_sex), "M", "sex", \(value, level) value,
+    module_name = "NaturalMortality"
+  )
+  #' @description Test that initialize_fims() errors for a target with values by sex, which a multivariate normal prior does not support yet.
+  expect_error(
+    object = initialize_fims(m_by_sex_after, data_two_sex_von_bertalanffy),
+    regexp = "NaturalMortality.log_M.*axis\\s+level.*not\\s+supported\\s+yet"
   )
 })

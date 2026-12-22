@@ -616,13 +616,13 @@ ar1_age_process_lpdf <- function(values, expected_mean, log_sd,
   )
 }
 
-#' Multivariate normal process across several targets
+#' Multivariate normal process or prior across several targets
 #'
-#' A process on k targets, such as 2 selectivity parameters, has 1 value per
+#' A process on n targets, such as 2 selectivity parameters, has 1 value per
 #' target in each year. Each year's deviations from the means are
 #' multivariate normal, x_t - m_t ~ MVN(0, Sigma), independent across years,
 #' with Sigma = diag(sd) R diag(sd). Each target has its own sd. R is the
-#' correlation matrix RTMB::unstructured() makes from k (k - 1) / 2 free
+#' correlation matrix RTMB::unstructured() makes from n (n - 1) / 2 free
 #' values, so any free values give a valid correlation matrix. With 2
 #' targets the correlation is x / sqrt(1 + x^2). With 3 or more, the free
 #' values fill the lower triangle, by column, of a lower triangular L with
@@ -630,13 +630,14 @@ ar1_age_process_lpdf <- function(values, expected_mean, log_sd,
 #' value is not the correlation of 1 pair: the free values c(1, 1, 0) give
 #' the second and third targets a correlation of 0.5.
 #' With every free value 0, R is the identity, and this is an iid normal
-#' process on each target.
+#' process on each target. A multivariate normal prior has 1 value per
+#' target, so it is 1 draw (multivariate_prior_densities()).
 #'
 #' @param values The values of the targets, joined target by target, each
 #'   with its values in the same order (density_inputs()).
 #' @param expected_mean Their means, the same length, or 1 value.
 #' @param log_sd Log of the sd of each target, 1 per target.
-#' @param cholesky_correlation The k (k - 1) / 2 free values of R: the lower
+#' @param cholesky_correlation The n (n - 1) / 2 free values of R: the lower
 #'   triangle, by column, of the Cholesky factor of R with each row divided
 #'   by its diagonal value.
 #' @noRd
@@ -661,7 +662,7 @@ multivariate_normal_process_lpdf <- function(values, expected_mean, log_sd,
 }
 
 #' Stop unless a multivariate normal process has 1 sd per target, at least 2
-#' targets with the same number of values, and k (k - 1) / 2 correlation
+#' targets with the same number of values, and n (n - 1) / 2 correlation
 #' values
 #'
 #' The values are read as a matrix with 1 column per sd, so another number
@@ -678,7 +679,7 @@ check_multivariate_normal_lengths <- function(n_values, n_targets,
     {.val {n_targets}} sd value{?s} and {.val {n_correlations}}
     correlation value{?s}.",
     "i" = "It needs at least 2 targets, 1 sd per target, the same number of
-    values for each target, and k (k - 1) / 2 correlation values for k
+    values for each target, and n (n - 1) / 2 correlation values for n
     targets.",
     "i" = "Count the rows with {.code dplyr::filter(parameters,
     label %in% c(\"sd\", \"cholesky_correlation\")) |>
@@ -992,8 +993,9 @@ density_functions <- list(
     draw = ar1_age_year_process_draw,
     distribution = "normal"
   ),
-  # Several targets whose values in each year are correlated. It is not an
-  # re_structure: a process's correlation rows choose it.
+  # Several targets whose values in each year are correlated, or the targets
+  # of a multivariate normal prior. It is not an re_structure: the
+  # correlation rows of a process or prior choose it.
   dmvnorm = fims_density(
     lpdf = multivariate_normal_process_lpdf,
     draw = multivariate_normal_process_draw,

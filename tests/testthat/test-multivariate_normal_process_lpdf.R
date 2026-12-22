@@ -128,7 +128,7 @@ test_that("`multivariate_normal_process_lpdf()` returns correct error messages",
     object = FIMS:::multivariate_normal_process_lpdf(
       values_2, means_2, log(sd_2), c(0.75, 0)
     ),
-    regexp = "k \\(k - 1\\) / 2 correlation values"
+    regexp = "n \\(n - 1\\) / 2 correlation values"
   )
   #' @description Test that `multivariate_normal_process_lpdf()` errors for 2 means for 6 values, rather than recycling them.
   expect_error(

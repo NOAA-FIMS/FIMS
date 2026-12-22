@@ -402,14 +402,14 @@ test_that("`correlated_processes()` returns correct error messages", {
       initialize_fims(data_10_years),
     regexp = "1\\s+row\\s+per\\s+pair"
   )
-  #' @description Test that `initialize_fims()` errors for a cholesky_correlation row that is not a process row, which would be left out of the model.
+  #' @description Test that `initialize_fims()` errors for a cholesky_correlation row that is neither a process row nor a prior row, which would be left out of the model.
   expect_error(
     object = correlated_parameters |>
       dplyr::mutate(distribution_type = dplyr::if_else(
         label == "cholesky_correlation", NA_character_, distribution_type
       )) |>
       initialize_fims(data_10_years),
-    regexp = "other\\s+than\\s+\"process\""
+    regexp = "other\\s+than\\s+\"process\"\\s+or\\s+\"prior\""
   )
   #' @description Test that `initialize_fims()` errors for a correlation row that pairs a target with an AR1 process.
   expect_error(

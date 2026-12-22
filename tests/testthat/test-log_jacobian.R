@@ -15,22 +15,6 @@ estimated_m <- setup_default_parameters(data = data_4_model) |>
   dplyr::mutate(estimation_type = dplyr::if_else(
     label == "M", "fixed_effects", estimation_type
   ))
-# The objective and gradient at the starting values.
-start_objective <- function(parameters, jacobian, data = data_4_model) {
-  obj <- parameters |>
-    initialize_fims(data = data) |>
-    fit_fims(optimize = FALSE, jacobian = jacobian) |>
-    get_obj()
-  list(
-    fn = as.numeric(obj[["fn"]]()),
-    gr = stats::setNames(as.numeric(obj[["gr"]]()), names(obj[["par"]]))
-  )
-}
-# The derivative of each natural value by its working value, by central
-# finite differences.
-finite_difference <- function(to_natural, working, step = 1e-6) {
-  (to_natural(working + step) - to_natural(working - step)) / (2 * step)
-}
 # A von Bertalanffy model of data_big with no weight at age. L1 = 275,
 # L2 = 725 and k = 0.18 are estimated, so L1 is on the log scale and L2 is
 # estimated as log(L2 - L1).
@@ -97,8 +81,11 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural v
     M ~ normal(mean = 0.2, sd = 0.05),
     module_name = "NaturalMortality"
   )
-  without_jacobian <- start_objective(natural_prior, jacobian = FALSE)
-  with_jacobian <- start_objective(natural_prior, jacobian = TRUE)
+  without_jacobian <- start_objective(
+    natural_prior, data_4_model,
+    jacobian = FALSE
+  )
+  with_jacobian <- start_objective(natural_prior, data_4_model, jacobian = TRUE)
   #' @description Test that the Jacobian of a prior on M lowers the negative log-likelihood by log(M), at M = 0.2.
   expect_equal(
     object = with_jacobian[["fn"]] - without_jacobian[["fn"]],
@@ -117,8 +104,14 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural v
   )
   #' @description Test that a prior on log(M), the scale the model estimates M on, adds no Jacobian.
   expect_equal(
-    object = start_objective(working_prior, jacobian = TRUE)[["fn"]],
-    expected = start_objective(working_prior, jacobian = FALSE)[["fn"]]
+    object = start_objective(
+      working_prior, data_4_model,
+      jacobian = TRUE
+    )[["fn"]],
+    expected = start_objective(
+      working_prior, data_4_model,
+      jacobian = FALSE
+    )[["fn"]]
   )
   clear()
 })
@@ -134,12 +127,17 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural g
       module_name = "Growth"
     )
   no_prior <- start_objective(
-    von_bertalanffy_parameters, FALSE, data_von_bertalanffy
+    von_bertalanffy_parameters, data_von_bertalanffy,
+    jacobian = FALSE
   )
   without_jacobian <- start_objective(
-    natural_priors, FALSE, data_von_bertalanffy
+    natural_priors, data_von_bertalanffy,
+    jacobian = FALSE
   )
-  with_jacobian <- start_objective(natural_priors, TRUE, data_von_bertalanffy)
+  with_jacobian <- start_objective(
+    natural_priors, data_von_bertalanffy,
+    jacobian = TRUE
+  )
   #' @description Test that priors on the natural k and L2 add their normal negative log densities at k = 0.18 and L2 = 725.
   expect_equal(
     object = without_jacobian[["fn"]] - no_prior[["fn"]],
@@ -176,9 +174,18 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural g
     mean_length_young ~ normal(mean = 280, sd = 20),
     module_name = "Growth"
   )
-  no_prior <- start_objective(constant_old, FALSE, data_von_bertalanffy)
-  without_jacobian <- start_objective(young_prior, FALSE, data_von_bertalanffy)
-  with_jacobian <- start_objective(young_prior, TRUE, data_von_bertalanffy)
+  no_prior <- start_objective(
+    constant_old, data_von_bertalanffy,
+    jacobian = FALSE
+  )
+  without_jacobian <- start_objective(
+    young_prior, data_von_bertalanffy,
+    jacobian = FALSE
+  )
+  with_jacobian <- start_objective(
+    young_prior, data_von_bertalanffy,
+    jacobian = TRUE
+  )
   #' @description Test that a prior on the natural L1 below a constant L2 adds its normal negative log density at L1 = 275.
   expect_equal(
     object = without_jacobian[["fn"]] - no_prior[["fn"]],

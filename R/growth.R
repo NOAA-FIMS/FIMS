@@ -824,8 +824,13 @@ growth_process_rows <- function(parameters, process, working_label) {
 #' @noRd
 check_growth_process_labels <- function(growth) {
   growth <- add_process_columns(growth)
+  # A multivariate normal prior's correlation rows name their targets by
+  # flat name, so they are left out. Its other rows name each growth target
+  # as a normal prior does.
   is_own_row <- growth[["distribution_type"]] %in% c("process", "prior") &
-    !is.na(growth[["target_label"]])
+    !is.na(growth[["target_label"]]) &
+    !(growth[["distribution_type"]] %in% "prior" &
+      growth[["label"]] %in% "cholesky_correlation")
   target_rows <- dplyr::filter(growth, is.na(.data[["target_label"]]))
   growth_type <- unique(stats::na.omit(target_rows[["module_type"]]))
   if (!any(is_own_row) || length(growth_type) != 1) {
