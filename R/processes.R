@@ -1498,41 +1498,10 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
       values."
     ))
   }
-  is_target <- prior_target_rows(parameters, target, module_name, fleet)
-  first_row <- dplyr::slice(parameters, which(is_target)[1])
-  transformation <- target_transformation(parameters, first_row)
-  check_prior_link(target, left[["link"]], transformation)
-  # The prior's target_label is the target's working flat label for a prior
-  # on the working scale, such as log_M or log_q_log_sd, and its natural flat
-  # label otherwise.
-  target_labels <- c(
-    target,
-    flat_label(dplyr::mutate(
-      first_row,
-      label = working_label(first_row, transformation)
-    ))
-  )
-  if (left[["link"]] != "identity") {
-    target <- target_labels[2]
-  }
-  prior <- read_prior(formula[[3]], target, environment(formula))
-  target_fleets <- unique(parameters[["fleet"]][is_target])
-  if (has_prior(parameters, target_labels, module_name, target_fleets)) {
-    cli::cli_abort(c(
-      "x" = "{.val {target}} already has a prior.",
-      "i" = "Use 1 call per target."
-    ))
-  }
-  template <- dplyr::slice(parameters, which(is_target)[1]) |>
-    dplyr::mutate(
-      age = NA, timing = NA, estimation_type = "constant",
-      map_group = NA_integer_, re_structure = NA_character_,
-      target_label = target, distribution_type = "prior",
-      distribution = prior[["distribution"]]
-    )
-  # The prior scores every value of its target, so its rows have NA in every
-  # column that is not reserved, such as an axis, which covers every level.
-  template[setdiff(names(template), partition_reserved_names)] <- NA
+  target <- prior_target(parameters, left, module_name, fleet)
+  prior <- read_prior(formula[[3]], target[["label"]], environment(formula))
+  check_new_prior(parameters, target, module_name)
+  template <- prior_template(parameters, target, prior[["distribution"]])
   parameter_rows <- Map(function(row_label, row_value) {
     dplyr::mutate(template, label = row_label, value = row_value)
   }, names(prior[["rows"]]), prior[["rows"]])
@@ -1749,6 +1718,80 @@ read_prior <- function(prior, target, environment) {
     mean = values[[family_formula[["expected"]]]],
     rows = rows
   )
+}
+
+#' The target a prior formula names
+#'
+#' @param parameters The parameter tibble.
+#' @param left The label and link of the left side of the formula, such as
+#'   `log(M)` (formula_target()).
+#' @inheritParams add_priors
+#' @return A list with `label`, the prior's target_label, `is_target`, the
+#'   target's rows, `labels`, the target's natural and working flat labels,
+#'   and `fleets`, the fleets of its rows.
+#' @noRd
+prior_target <- function(parameters, left, module_name, fleet) {
+  target <- left[["label"]]
+  is_target <- prior_target_rows(parameters, target, module_name, fleet)
+  first_row <- dplyr::slice(parameters, which(is_target)[1])
+  transformation <- target_transformation(parameters, first_row)
+  check_prior_link(target, left[["link"]], transformation)
+  # The prior's target_label is the target's working flat label for a prior
+  # on the working scale, such as log_M or log_q_log_sd, and its natural flat
+  # label otherwise.
+  target_labels <- c(
+    target,
+    flat_label(dplyr::mutate(
+      first_row,
+      label = working_label(first_row, transformation)
+    ))
+  )
+  if (left[["link"]] != "identity") {
+    target <- target_labels[2]
+  }
+  list(
+    label = target, is_target = is_target, labels = target_labels,
+    fleets = unique(parameters[["fleet"]][is_target])
+  )
+}
+
+#' Stop when a prior's target already has a prior
+#'
+#' @param parameters The parameter tibble.
+#' @param target The output of prior_target().
+#' @param module_name The target's module.
+#' @noRd
+check_new_prior <- function(parameters, target, module_name) {
+  is_repeated <- has_prior(
+    parameters, target[["labels"]], module_name, target[["fleets"]]
+  )
+  if (is_repeated) {
+    cli::cli_abort(c(
+      "x" = "{.val {target[['label']]}} already has a prior.",
+      "i" = "Use 1 call per target."
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' The row a prior's own rows are made from
+#'
+#' @param parameters The parameter tibble.
+#' @param target The output of prior_target().
+#' @param distribution The `distribution` column, such as "Dnorm".
+#' @noRd
+prior_template <- function(parameters, target, distribution) {
+  template <- dplyr::slice(parameters, which(target[["is_target"]])[1]) |>
+    dplyr::mutate(
+      age = NA, timing = NA, estimation_type = "constant",
+      map_group = NA_integer_, re_structure = NA_character_,
+      target_label = target[["label"]], distribution_type = "prior",
+      distribution = .env[["distribution"]]
+    )
+  # The prior scores every value of its target, so its rows have NA in every
+  # column that is not reserved, such as an axis, which covers every level.
+  template[setdiff(names(template), partition_reserved_names)] <- NA
+  template
 }
 
 #' The tibble rows a prior's target names
