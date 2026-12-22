@@ -4,7 +4,8 @@
 # recorded, and get_schedule() prints it. Each event sets rates, changes
 # numbers or observes them, at a fraction of the year, and names its function
 # in `event_functions` (R/events.R). step_year() (R/step_year.R) runs a
-# year's events in order. Between events, numbers decline by exp(-Z dt).
+# year's events in order. Between events, numbers decline by exp(-Z dt) and
+# fleets take their catch (apply_mortality_and_catch()).
 #
 # Ageing and recruitment happen at the year boundary. The code runs them as
 # the last events of the year before, and get_schedule() prints them at

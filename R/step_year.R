@@ -10,8 +10,9 @@
 # them the same way.
 #
 # step_year() runs the year's events (R/events.R) in the order of the
-# schedule (R/schedule.R). Between 2 events, numbers decline by
-# exp(-Z * dt) and each fleet takes its Baranov catch for the interval.
+# schedule (R/schedule.R). Between 2 events, apply_mortality_and_catch()
+# applies M and F: numbers decline by exp(-Z * dt), and each fleet takes its
+# Baranov catch for the interval.
 #
 # The numbers at age of a population are 1 [category, age] matrix, with 1
 # row per row of the category table and dimnames `category` and `age`. Each
@@ -55,7 +56,7 @@ step_year <- function(populations, events, biology) {
   time <- 0
   for (event in events) {
     for (population in seq_along(populations)) {
-      state <- decline(
+      state <- apply_mortality_and_catch(
         populations[[population]], event[["fraction"]] - time,
         biology[[population]]
       )
@@ -68,19 +69,20 @@ step_year <- function(populations, events, biology) {
   populations
 }
 
-#' Numbers decline by exp(-Z * dt), and each fleet takes its catch
+#' Apply natural and fishing mortality between 2 events
 #'
-#' The Baranov catch of an interval of `dt` years is F / Z * N * (1 -
-#' exp(-Z * dt)), with N at the start of the interval. With rates constant
-#' within the year, the catches of the intervals add up to the catch of the
-#' whole year. A fleet's F and catch have 1 row per category it fishes
-#' (`reach`).
+#' Numbers decline by exp(-Z * dt), and each fleet takes its Baranov catch
+#' of the interval of `dt` years, F / Z * N * (1 - exp(-Z * dt)), with N at
+#' the start of the interval. With rates constant within the year, the
+#' catches of the intervals add up to the catch of the whole year. Z and F
+#' are the year's rates, which event_mortality() sets (R/events.R). A fleet's
+#' F and catch have 1 row per category it fishes (`reach`).
 #'
 #' @param state The population state.
 #' @param dt The length of the interval, in years. 0 changes nothing.
 #' @param biology The biology of the population (schedule_biology()).
 #' @noRd
-decline <- function(state, dt, biology) {
+apply_mortality_and_catch <- function(state, dt, biology) {
   if (dt == 0) {
     return(state)
   }

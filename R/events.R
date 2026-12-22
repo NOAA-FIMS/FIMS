@@ -14,8 +14,10 @@
 # (year_step_inputs() in R/step_year.R).
 #
 # Where to find each process:
-# - Natural and fishing mortality: event_mortality() reads M and F by
-#   category, made by schedule_biology() from the modules.
+# - Natural and fishing mortality: event_mortality() sets the year's Z and F
+#   by category, made by schedule_biology() and fleet_biology() from the
+#   modules. apply_mortality_and_catch() in R/step_year.R applies them
+#   between events, and event_catch() records each fleet's catch.
 # - Recruitment: event_recruitment(), from the stock-recruit and recruitment
 #   process modules (R/recruitment.R).
 # - Ageing: event_ageing().
@@ -38,7 +40,7 @@ event_mortality <- function(state, event, biology) {
   }
   state[["Z"]] <- rates[["mortality_Z"]]
   state[["F"]] <- rates[["fishing_mortality_at_age"]]
-  # Each fleet's catch of the year, which decline() adds to.
+  # Each fleet's catch of the year, which apply_mortality_and_catch() adds to.
   state[["catch"]] <- lapply(state[["F"]], function(mortality_F) 0)
   state
 }
@@ -100,8 +102,9 @@ event_survey <- function(state, event, biology) {
 
 #' A fleet's catch numbers at age over the year
 #'
-#' The catch is taken over each interval between events (decline() in
-#' R/step_year.R), so this event at the end of the year records it. The
+#' The catch is taken over each interval between events
+#' (apply_mortality_and_catch() in R/step_year.R), so this event at the end
+#' of the year records it. The
 #' catch has 1 row per category the fleet fishes (`reach`).
 #' @noRd
 event_catch <- function(state, event, biology) {

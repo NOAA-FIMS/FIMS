@@ -1327,8 +1327,9 @@ draw_structure <- function() {
   )
   grid.text(
     paste(
-      "Year 1 starts from the initial numbers. Between events, N declines",
-      "by exp(-Z dt), where dt is the time since the last event (decline())."
+      "Year 1 starts from the initial numbers. Between events dt apart, N",
+      "declines by exp(-Z dt) and fleets take their catch",
+      "(apply_mortality_and_catch())."
     ),
     x = native(3), y = native(55.6), just = c("left", "center"),
     gp = gpar(fontsize = 6.8, col = text_col)
