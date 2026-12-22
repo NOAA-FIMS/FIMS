@@ -42,4 +42,20 @@ test_that("`get_obj()` returns correct outputs for edge cases", {
 })
 
 ## Error handling ----
-# No built-in errors to test.
+test_that("`get_obj()` returns correct error messages", {
+  # A fit saved by another version of FIMS can lack a field of the model data
+  # that the model code reads, here the parameters that mix random and fixed
+  # effects.
+  old_fit <- fit_big_optimized
+  old_fit@input[["model_data"]][["split_parameters"]] <- NULL
+  #' @description Test that `get_obj()` errors for a fit whose saved model data lacks a field the model code reads, saying to run `initialize_fims()` and `fit_fims()` again.
+  error <- expect_error(
+    object = get_obj(old_fit),
+    regexp = "another\\s+version\\s+of\\s+FIMS(.|\n)*fit_fims\\(\\)`?\\s+again"
+  )
+  #' @description Test that the `get_obj()` error for a fit it cannot record again keeps the error of the model code as its cause.
+  expect_match(
+    object = conditionMessage(error[["parent"]]),
+    regexp = "no\\s+element\\s+named\\s+\"split_parameters\""
+  )
+})

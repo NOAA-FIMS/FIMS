@@ -213,13 +213,14 @@ methods::setMethod("get_report", "FIMSFit", function(x) x@report)
 #' another model is set up. A fit read with [readRDS()], or sent to a
 #' parallel worker, keeps the object without RTMB's tapes. For such a fit made
 #' by [fit_fims()], [get_obj()] records the model again each time it is
-#' called and sets it to the fit's estimates. It stops if the fit's input now
-#' gives a model with other parameters, and warns if the model gives a
-#' different `jnll` than the fit's report. An object that [fit_fims()] did not
-#' make is returned as it is. After [readRDS()], call its `retape()` method
-#' before using it. [get_report()], [get_gradient()], and [get_estimates()]
-#' return values stored during fitting, so they do not evaluate the model
-#' again.
+#' called and sets it to the fit's estimates. It stops if the model cannot be
+#' recorded again, as for a fit made by another version of FIMS, or if the
+#' fit's input now gives a model with other parameters. It warns if the model
+#' gives a different `jnll` than the fit's report. An object that
+#' [fit_fims()] did not make is returned as it is. After [readRDS()], call its
+#' `retape()` method before using it. [get_report()], [get_gradient()], and
+#' [get_estimates()] return values stored during fitting, so they do not
+#' evaluate the model again.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims
@@ -244,11 +245,25 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   # model with random effects that was saved before its first evaluation
   # crashes R. fit_fims() records the model again with its own settings and
   # checks. obj$retape() would leave out the atomic matrix products, the stop
-  # on R's coercion warning and the comparison with the report.
-  rebuilt <- get_obj(do.call(
-    fit_fims,
-    c(list(x@input, optimize = FALSE), obj[["env"]][["fit_fims_arguments"]])
-  ))
+  # on R's coercion warning and the comparison with the report. The model code
+  # reads the saved model data by name, so a fit saved by another version of
+  # FIMS can stop here.
+  get_obj_env <- environment()
+  rebuilt_fit <- tryCatch(
+    do.call(
+      fit_fims,
+      c(list(x@input, optimize = FALSE), obj[["env"]][["fit_fims_arguments"]])
+    ),
+    error = function(e) {
+      cli::cli_abort(c(
+        "x" = "The model of this fit could not be recorded again.",
+        "i" = "The fit may have been made by another version of FIMS, or its
+        input edited after the fit. Run {.fn initialize_fims} and
+        {.fn fit_fims} again."
+      ), parent = e, call = get_obj_env)
+    }
+  )
+  rebuilt <- get_obj(rebuilt_fit)
   # The fit's input can be edited after the fit, so the new model must have
   # the parameters of the saved one before it takes the saved values.
   if (!identical(names(rebuilt[["env"]][["par"]]), names(obj[["env"]][["par"]])) ||
