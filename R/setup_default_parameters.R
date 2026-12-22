@@ -1108,8 +1108,7 @@ setup_default_Maturity <- function(
 #' @description
 #' This function sets up default parameters to calculate the density of a
 #' normal distribution, i.e., `DnormDistribution`, module.
-#' @param value The sd, a number > 0. The default is `exp(0.1)`, about
-#'   1.1.
+#' @param value The sd, a number > 0. The default is 1.
 #' @param input_type A string specifying the input type. The available options
 #'   are
 #'   `r toString(formals(setup_default_DnormDistribution)[["input_type"]])`.
@@ -1122,7 +1121,7 @@ setup_default_Maturity <- function(
 #' * [setup_default_parameters()]
 #' @noRd
 setup_default_DnormDistribution <- function(
-  value = exp(0.1),
+  value = 1,
   data,
   input_type = c("data", "process", "prior")
 ) {

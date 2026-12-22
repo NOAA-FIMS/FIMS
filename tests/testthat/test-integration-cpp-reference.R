@@ -54,8 +54,26 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     parameters[first, c("age", "timing")] <- NA
     parameters[!is_M | seq_along(is_M) == first, ]
   }
+  # C++ FIMS starts the recruitment sd at exp(0.1), a log_sd of 0.1. The
+  # default here is 1.
+  with_sd_of_1 <- function(parameters) {
+    is_sd <- parameters[["module_name"]] %in% "Recruitment" &
+      parameters[["label"]] %in% "sd"
+    parameters[["value"]][is_sd] <- 1
+    parameters
+  }
   for (configuration in c("default", "von_bertalanffy")) {
     cpp <- cpp_reference[[configuration]]
+    cpp_sd <- dplyr::filter(
+      cpp[["parameters"]],
+      module_name == "Recruitment", label == "sd"
+    )
+    #' @description Test that C++ FIMS was given a recruitment sd of exp(0.1), a log_sd of 0.1.
+    expect_equal(
+      object = cpp_sd[["value"]],
+      expected = exp(0.1),
+      label = configuration
+    )
     cpp_M <- dplyr::filter(cpp[["parameters"]], label == "M")
     #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, an M of 0.2, the value of the 1 default M row.
     expect_equal(
@@ -64,7 +82,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
       label = configuration
     )
     # C++ FIMS has Free initial numbers.
-    #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1 and the 1 M row, with and without weight-at-age data.
+    #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1, the 1 M row and the recruitment sd of 1, with and without weight-at-age data.
     expect_equal(
       object = without_multiplier(
         setup_default_parameters(
@@ -72,7 +90,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
           initial_numbers = "Free"
         )
       ),
-      expected = with_one_M(cpp[["parameters"]]),
+      expected = with_sd_of_1(with_one_M(cpp[["parameters"]])),
       label = configuration
     )
   }

@@ -20,7 +20,7 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
   expect_true(all(result[["module_name"]] == "Recruitment"))
   expect_true("sd" %in% result[["label"]])
 
-  #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated sd of exp(0.1).
+  #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated sd of 1.
   expect_equal(
     object = dplyr::distinct(
       result, module_type, label, value, estimation_type
@@ -28,7 +28,7 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
     expected = tibble::tibble(
       module_type = "BevertonHolt",
       label = c("R0", "steepness", "log_devs", "sd"),
-      value = c(1e6, 0.75, 0, exp(0.1)),
+      value = c(1e6, 0.75, 0, 1),
       estimation_type = c(
         "fixed_effects", "constant", "random_effects", "fixed_effects"
       )
@@ -69,7 +69,7 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
     expected = tibble::tibble(
       module_type = "Mean",
       label = c("R0", "log_devs", "sd"),
-      value = c(1e6, 0, exp(0.1)),
+      value = c(1e6, 0, 1),
       estimation_type = c("fixed_effects", "random_effects", "fixed_effects")
     )
   )
@@ -80,7 +80,7 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
     expected = tibble::tibble(
       module_type = "Ricker",
       label = c("R0", "steepness", "steep_max", "log_devs", "sd"),
-      value = c(1e6, 0.75, 5, 0, exp(0.1)),
+      value = c(1e6, 0.75, 5, 0, 1),
       estimation_type = c(
         "fixed_effects", "constant", "constant", "random_effects",
         "fixed_effects"

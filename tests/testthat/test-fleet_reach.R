@@ -217,10 +217,16 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     dplyr::mutate(year_5_catch, sex = "female", observed = 0.4 * observed),
     dplyr::mutate(year_5_catch, sex = "male", observed = 0.6 * observed)
   ))
-  # The known values below are for Free initial numbers and the default
-  # multinomial offsets of 1e-5.
+  # The known values below are for Free initial numbers, the default
+  # multinomial offsets of 1e-5 and a recruitment sd of exp(0.1).
   total_and_sexes <- uniform_partition(
-    setup_default_parameters(total_and_sexes_data, initial_numbers = "Free")
+    setup_default_parameters(total_and_sexes_data, initial_numbers = "Free") |>
+      dplyr::rows_update(
+        tibble::tibble(
+          module_name = "Recruitment", label = "sd", value = exp(0.1)
+        ),
+        by = c("module_name", "label")
+      )
   )
   #' @description Test that the schedule core builds a 2-sex model with a total catch and catch by sex in 1 year, as only a model with no partition stops for more than 1 catch row a year.
   expect_no_error(

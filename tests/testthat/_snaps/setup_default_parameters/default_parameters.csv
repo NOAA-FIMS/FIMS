@@ -108,7 +108,7 @@
 "107","Recruitment",NA,"BevertonHolt","log_devs",NA,NA,28,0,"random_effects","process","Dnorm"
 "108","Recruitment",NA,"BevertonHolt","log_devs",NA,NA,29,0,"random_effects","process","Dnorm"
 "109","Recruitment",NA,"BevertonHolt","log_devs",NA,NA,30,0,"random_effects","process","Dnorm"
-"110","Recruitment",NA,"BevertonHolt","sd",NA,NA,NA,1.10517091807565,"fixed_effects","process","Dnorm"
+"110","Recruitment",NA,"BevertonHolt","sd",NA,NA,NA,1,"fixed_effects","process","Dnorm"
 "111","Maturity",NA,"Logistic","inflection_point",NA,NA,NA,2,"constant",NA,NA
 "112","Maturity",NA,"Logistic","slope",NA,NA,NA,1,"constant",NA,NA
 "113","Growth",NA,"EWAA","weight_at_age",NA,NA,NA,NA,NA,NA,NA
