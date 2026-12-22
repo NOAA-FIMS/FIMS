@@ -63,16 +63,20 @@ prior is a density of the natural value.
 \item The same label with the link of its scale, such as \code{log(q)} or
 \code{logit(steepness)}, for a prior on the scale the model estimates it,
 which needs no Jacobian. Any other link stops.
-\item A growth parameter estimated on a log or logit scale by that label, such
-as \code{log_mean_length_young ~ normal(mean = log(280), sd = 0.1)}, so the
-prior's scale is the one the label says. An estimated \code{mean_length_old}
-is \code{log_difference_mean_length_old}, the log of \code{mean_length_old - mean_length_young}. An estimated \code{mean_length_young} below a constant
-\code{mean_length_old} is \code{logit_mean_length_young}, so set the estimation of
-both before \code{add_priors()}.
+\item A growth parameter the same way. L1 is \code{mean_length_young}, L2 is
+\code{mean_length_old} and k is \code{growth_coefficient}. Examples are
+\code{growth_coefficient ~ normal(mean = 0.2, sd = 0.05)} on k and
+\code{log(mean_length_young) ~ normal(mean = log(280), sd = 0.1)} on log L1.
+When L2 is estimated, the model estimates log(L2 - L1), and a prior on
+that scale is \code{log(mean_length_old - mean_length_young) ~ ...}. An
+estimated L1 below a constant L2 is on the logit scale, above 0 and
+below L2. Set the estimation of both lengths before a prior on the log
+or logit of a length.
 \item A process's own parameter by the name \code{\link[=get_estimates]{get_estimates()}} shows, such as
 \code{log_q_sd} for the sd of a process on \code{log(q)},
-\code{log_growth_coefficient_sd} on growth, or \code{sd} for recruitment. Add a
-link for a prior on its log, such as \code{log(log_q_sd)}.
+\code{log_growth_coefficient_sd} for one on \code{log(growth_coefficient)}, or
+\code{sd} for recruitment. Add a link for a prior on its log, such as
+\code{log(log_q_sd)}.
 \item An estimated likelihood parameter by its Data label, such as
 \code{index_log_sd}.
 }

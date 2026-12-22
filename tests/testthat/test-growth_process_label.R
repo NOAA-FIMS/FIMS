@@ -25,8 +25,10 @@ von_bertalanffy_parameters <- setup_default_parameters(
     module_name == "Growth" & !startsWith(label, "reference_age"),
     "fixed_effects", estimation_type
   ))
-growth_label <- function(parameters, target) {
-  FIMS:::growth_process_label(FIMS:::add_process_columns(parameters), target)
+growth_label <- function(parameters, target, link) {
+  FIMS:::growth_process_label(
+    FIMS:::add_process_columns(parameters), target, link
+  )
 }
 
 #' Give the estimated L2 1 row per model year that share 1 estimate through
@@ -48,22 +50,24 @@ with_old_length_by_year <- function(parameters) {
 
 ## IO correctness ----
 test_that("`growth_process_label()` works with correct inputs", {
-  #' @description Test that `growth_process_label()` finds the tibble label of each growth parameter from the label of the scale it is estimated on.
+  #' @description Test that `growth_process_label()` gives the working label of each growth parameter named with the link of the scale it is estimated on.
   expect_equal(
-    object = vapply(
-      c(
-        "log_growth_coefficient", "log_difference_mean_length_old",
-        "log_mean_length_young", "log_length_weight_b",
-        "log_length_at_age_sd_old"
-      ),
+    object = mapply(
       growth_label,
-      character(1),
-      parameters = with_old_length_by_year(von_bertalanffy_parameters),
+      target = c(
+        "growth_coefficient", "mean_length_old", "mean_length_young",
+        "length_weight_b", "length_at_age_sd_old"
+      ),
+      link = c("log", "log_difference", "log", "log", "log"),
+      MoreArgs = list(
+        parameters = with_old_length_by_year(von_bertalanffy_parameters)
+      ),
       USE.NAMES = FALSE
     ),
     expected = c(
-      "growth_coefficient", "mean_length_old", "mean_length_young",
-      "length_weight_b", "length_at_age_sd_old"
+      "log_growth_coefficient", "log_difference_mean_length_old",
+      "log_mean_length_young", "log_length_weight_b",
+      "log_length_at_age_sd_old"
     )
   )
 })
@@ -73,15 +77,15 @@ test_that("`growth_process_label()` returns correct outputs for edge cases", {
   # with_constant_mean_length_old() is in
   # helper-integration-tests-setup-function.R.
   constant_old <- with_constant_mean_length_old(von_bertalanffy_parameters)
-  #' @description Test that `growth_process_label()` names L1 by its logit scale when L2 is constant, as the model then estimates it.
+  #' @description Test that `growth_process_label()` takes L1 on its logit scale when L2 is constant, as the model then estimates it.
   expect_equal(
-    object = growth_label(constant_old, "logit_mean_length_young"),
-    expected = "mean_length_young"
+    object = growth_label(constant_old, "mean_length_young", "logit"),
+    expected = "logit_mean_length_young"
   )
-  #' @description Test that `growth_process_label()` names a constant L2 by log(L2 - L1), the scale it has once the process estimates it.
+  #' @description Test that `growth_process_label()` takes a constant L2 as log(L2 - L1), the scale it has once the process estimates it.
   expect_equal(
-    object = growth_label(constant_old, "log_difference_mean_length_old"),
-    expected = "mean_length_old"
+    object = growth_label(constant_old, "mean_length_old", "log_difference"),
+    expected = "log_difference_mean_length_old"
   )
   # A process on L2 gives it 1 row per year, so a process on L1 can follow.
   # Fixed effects with a constant sd, as random effects on growth by year
@@ -94,8 +98,8 @@ test_that("`growth_process_label()` returns correct outputs for edge cases", {
     )
   }
   both_lengths <- von_bertalanffy_parameters |>
-    penalized_process(log_difference_mean_length_old ~ (1 | year)) |>
-    penalized_process(log_mean_length_young ~ (1 | year))
+    penalized_process(log(mean_length_old - mean_length_young) ~ (1 | year)) |>
+    penalized_process(log(mean_length_young) ~ (1 | year))
   length_rows <- dplyr::filter(
     both_lengths, is.na(target_label), grepl("^mean_length", label)
   )
@@ -118,48 +122,90 @@ test_that("`growth_process_label()` returns correct outputs for edge cases", {
 
 ## Error handling ----
 test_that("`growth_process_label()` returns correct error messages", {
-  #' @description Test that `add_process()` stops on a growth tibble label and names the label of the scale the model estimates it on.
+  #' @description Test that `add_process()` stops on a growth label with no link and names the log link k is estimated on.
   expect_error(
     object = add_process(
       von_bertalanffy_parameters, growth_coefficient ~ (1 | year),
       module_name = "Growth"
     ),
-    regexp = "named \"log_growth_coefficient\", not \"growth_coefficient\""
+    regexp = "\"growth_coefficient\"\\s+on\\s+the\\s+natural\\s+scale(.|\n)*log\\(growth_coefficient\\)\\s+~"
   )
-  #' @description Test that `add_process()` stops on a growth label with the prefix of another scale and names the right one.
+  #' @description Test that `add_process()` stops on log(mean_length_old) for L2, which a process estimates as log(L2 - L1), and names that formula.
   expect_error(
     object = add_process(
-      von_bertalanffy_parameters, log_mean_length_old ~ (1 | year),
+      von_bertalanffy_parameters, log(mean_length_old) ~ (1 | year),
       module_name = "Growth"
     ),
-    regexp = "named \"log_difference_mean_length_old\""
+    regexp = "estimated\\s+on\\s+the\\s+log\\(mean_length_old\\s+-\\s+mean_length_young\\)\\s+scale"
   )
-  #' @description Test that `add_process()` stops on a label that names no growth parameter and lists the labels a process can name.
+  #' @description Test that `add_process()` stops on log(mean_length_young) when L2 is constant, as L1 is then on the logit scale, and names that formula.
   expect_error(
     object = add_process(
-      von_bertalanffy_parameters, log_k ~ (1 | year),
+      with_constant_mean_length_old(von_bertalanffy_parameters),
+      log(mean_length_young) ~ (1 | year),
       module_name = "Growth"
     ),
-    regexp = "no \"log_k\" rows.*log_growth_coefficient"
+    regexp = "estimated\\s+on\\s+the\\s+logit\\s+scale(.|\n)*logit\\(mean_length_young\\)"
   )
-  with_prior <- add_priors(
-    von_bertalanffy_parameters,
-    log_growth_coefficient ~ normal(mean = log(0.2), sd = 0.5),
-    module_name = "Growth"
+  # The old names, by the scale of each label once the process estimates it.
+  old_names <- c(
+    log_growth_coefficient = "log\\(growth_coefficient\\)",
+    log_mean_length_young = "log\\(mean_length_young\\)",
+    logit_mean_length_young = "log\\(mean_length_young\\)",
+    log_difference_mean_length_old =
+      "log\\(mean_length_old\\s+-\\s+mean_length_young\\)",
+    log_mean_length_old =
+      "log\\(mean_length_old\\s+-\\s+mean_length_young\\)",
+    log_length_weight_a = "log\\(length_weight_a\\)",
+    log_length_at_age_sd_young = "log\\(length_at_age_sd_young\\)"
   )
-  #' @description Test that `add_process()` stops on a growth parameter that has a prior, named by its working label.
+  for (old_name in names(old_names)) {
+    #' @description Test that `add_process()` stops on an old growth name and gives the formula it is now written as.
+    expect_error(
+      object = add_process(
+        von_bertalanffy_parameters,
+        stats::as.formula(paste(old_name, "~ (1 | year)")),
+        module_name = "Growth"
+      ),
+      regexp = paste0(
+        "names\\s+\"", old_name, "\"(.|\n)*is\\s+now\\s+written\\s+`",
+        old_names[[old_name]], "`"
+      ),
+      info = old_name
+    )
+  }
+  #' @description Test that `add_process()` stops on a label that names no growth parameter and lists the formulas a process can be on.
   expect_error(
     object = add_process(
-      with_prior, log_growth_coefficient ~ (1 | year),
+      von_bertalanffy_parameters, log(k) ~ (1 | year),
       module_name = "Growth"
     ),
-    regexp = "has a prior"
+    regexp = "no \"k\" rows(.|\n)*log\\(growth_coefficient\\)"
   )
+  priors <- list(
+    log(growth_coefficient) ~ normal(mean = log(0.2), sd = 0.5),
+    growth_coefficient ~ normal(mean = 0.2, sd = 0.05)
+  )
+  for (prior in priors) {
+    with_prior <- add_priors(
+      von_bertalanffy_parameters, prior,
+      module_name = "Growth"
+    )
+    #' @description Test that `add_process()` stops on a growth parameter that has a prior, on its natural value or on the scale it is estimated on.
+    expect_error(
+      object = add_process(
+        with_prior, log(growth_coefficient) ~ (1 | year),
+        module_name = "Growth"
+      ),
+      regexp = "has a prior",
+      info = deparse1(prior)
+    )
+  }
   # An estimated L2 is L1 + exp(x), so its 1 row cannot follow L1 by year.
   #' @description Test that `add_process()` stops on L1 by year while the estimated L2 has 1 row, and says to add the process on L2 first or give L2 1 row per year.
   expect_error(
     object = add_process(
-      von_bertalanffy_parameters, log_mean_length_young ~ (1 | year),
+      von_bertalanffy_parameters, log(mean_length_young) ~ (1 | year),
       module_name = "Growth", estimation_type = "fixed_effects"
     ),
     regexp = "by year.*mean_length_old\\s+first.*1\\s+row\\s+per\\s+model"
@@ -169,8 +215,8 @@ test_that("`growth_process_label()` returns correct error messages", {
   ewaa_parameters <- setup_default_parameters(FIMSFrame(data_big))
   formulas <- list(
     weight_at_age ~ (1 | year),
-    log_growth_coefficient ~ (1 | year),
-    cbind(log_growth_coefficient, log_mean_length_young) ~ (1 | year)
+    log(growth_coefficient) ~ (1 | year),
+    cbind(log(growth_coefficient), log(mean_length_young)) ~ (1 | year)
   )
   for (formula in formulas) {
     #' @description Test that `add_process()` stops on a growth parameter of EWAA growth and says EWAA has no growth parameters to vary.
@@ -189,7 +235,7 @@ test_that("`growth_process_label()` returns correct error messages", {
 # values.
 process_sd <- 0.1
 k_process <- add_process(
-  von_bertalanffy_parameters, log_growth_coefficient ~ (1 | year),
+  von_bertalanffy_parameters, log(growth_coefficient) ~ (1 | year),
   module_name = "Growth", estimation_type = "fixed_effects",
   sd = list(value = process_sd, estimation_type = "constant")
 )
@@ -231,7 +277,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
         )
     ) |>
     add_process(
-      log_growth_coefficient ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
+      log(growth_coefficient) ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
       module_name = "Growth"
     )
   means <- dplyr::filter(k_by_period, label == "expected_mean")
@@ -242,7 +288,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
   )
   l2_process <- add_process(
     von_bertalanffy_parameters,
-    log_difference_mean_length_old ~ ar1(1 | year),
+    log(mean_length_old - mean_length_young) ~ ar1(1 | year),
     module_name = "Growth"
   )
   #' @description Test that the expected_mean of a process on L2 starts from log(L2 - L1), the scale an estimated L2 has.
@@ -269,7 +315,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
   # random effects is dense through the length keys of every year, and
   # building the model takes more than 16 GB of memory.
   k_random <- add_process(
-    von_bertalanffy_parameters, log_growth_coefficient ~ (1 | year),
+    von_bertalanffy_parameters, log(growth_coefficient) ~ (1 | year),
     module_name = "Growth"
   ) |>
     dplyr::filter(module_name == "Growth", !is.na(estimation_type)) |>
@@ -288,7 +334,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
   )
   k_blocks <- add_process(
     von_bertalanffy_parameters,
-    log_growth_coefficient ~ cut(year, c(-Inf, 15, Inf)),
+    log(growth_coefficient) ~ cut(year, c(-Inf, 15, Inf)),
     module_name = "Growth"
   )
   k_rows <- dplyr::filter(k_blocks, label == "growth_coefficient")
@@ -365,15 +411,18 @@ test_that("a process on a growth parameter gives the known objective and lengths
 
 ## Error handling ----
 test_that("`growth_process_rows()` returns correct error messages", {
-  #' @description Test that `add_priors()` stops on a growth parameter that has a process, named by its working label.
-  expect_error(
-    object = add_priors(
-      k_process,
-      log_growth_coefficient ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Growth"
-    ),
-    regexp = "has a process"
+  priors <- list(
+    log(growth_coefficient) ~ normal(mean = log(0.2), sd = 0.5),
+    growth_coefficient ~ normal(mean = 0.2, sd = 0.05)
   )
+  for (prior in priors) {
+    #' @description Test that `add_priors()` stops on a growth parameter that has a process, for a prior on its natural value or on the scale it is estimated on.
+    expect_error(
+      object = add_priors(k_process, prior, module_name = "Growth"),
+      regexp = "has a process",
+      info = deparse1(prior)
+    )
+  }
 })
 
 # check_growth_process_labels ----
@@ -385,7 +434,20 @@ test_that("`growth_process_rows()` returns correct error messages", {
 # the check passes them.
 
 ## Edge handling ----
-# No edge cases to test.
+test_that("`check_growth_process_labels()` returns correct outputs for edge cases", {
+  # A prior on the natural L1, written while L1 is on the log scale, then L2
+  # held constant, which puts L1 on the logit scale.
+  natural_then_logit <- von_bertalanffy_parameters |>
+    add_priors(
+      mean_length_young ~ normal(mean = 275, sd = 20),
+      module_name = "Growth"
+    ) |>
+    with_constant_mean_length_old()
+  #' @description Test that `initialize_fims()` takes a prior on the natural L1 after a change to L2 puts L1 on another scale, as the natural value fits any scale.
+  expect_no_error(
+    object = initialize_fims(natural_then_logit, data_von_bertalanffy)
+  )
+})
 
 ## Error handling ----
 test_that("`check_growth_process_labels()` returns correct error messages", {
@@ -394,22 +456,22 @@ test_that("`check_growth_process_labels()` returns correct error messages", {
   logit_then_log <- von_bertalanffy_parameters |>
     with_constant_mean_length_old() |>
     add_process(
-      logit_mean_length_young ~ (1 | year),
+      logit(mean_length_young) ~ (1 | year),
       module_name = "Growth", estimation_type = "fixed_effects",
       sd = list(value = 0.1, estimation_type = "constant")
     ) |>
     with_old_length_by_year()
-  #' @description Test that `initialize_fims()` stops when a process names L1 by its logit scale and a later change to L2 puts L1 on the log scale.
+  #' @description Test that `initialize_fims()` stops when a process is on logit(mean_length_young) and a later change to L2 puts L1 on the log scale.
   expect_error(
     object = initialize_fims(logit_then_log, data_von_bertalanffy),
-    regexp = "names it.*logit_mean_length_young.*log_mean_length_young"
+    regexp = "is\\s+on\\s+`logit\\(mean_length_young\\)`(.|\n)*as\\s+`log\\(mean_length_young\\)`"
   )
   # L1 is on the log scale above an estimated L2 by year when its process is
   # added. With L2 then constant, L1 is on the logit scale.
   log_then_logit <- von_bertalanffy_parameters |>
     with_old_length_by_year() |>
     add_process(
-      log_mean_length_young ~ (1 | year),
+      log(mean_length_young) ~ (1 | year),
       module_name = "Growth", estimation_type = "fixed_effects",
       sd = list(value = 0.1, estimation_type = "constant")
     ) |>
@@ -417,34 +479,34 @@ test_that("`check_growth_process_labels()` returns correct error messages", {
     dplyr::mutate(map_group = dplyr::if_else(
       label == "mean_length_old", NA_integer_, map_group
     ))
-  #' @description Test that `initialize_fims()` stops when a process names L1 by its log scale and a later change to L2 puts L1 on the logit scale.
+  #' @description Test that `initialize_fims()` stops when a process is on log(mean_length_young) and a later change to L2 puts L1 on the logit scale.
   expect_error(
     object = initialize_fims(log_then_logit, data_von_bertalanffy),
-    regexp = "names it.*\"log_mean_length_young\".*logit_mean_length_young"
+    regexp = "is\\s+on\\s+`log\\(mean_length_young\\)`(.|\n)*as\\s+`logit\\(mean_length_young\\)`"
   )
 
   # A prior on L1 names it by its scale in the same way.
   prior_logit_then_log <- von_bertalanffy_parameters |>
     with_constant_mean_length_old() |>
     add_priors(
-      logit_mean_length_young ~ normal(mean = logit(0, 725, 275), sd = 0.1),
+      logit(mean_length_young) ~ normal(mean = logit(0, 725, 275), sd = 0.1),
       module_name = "Growth"
     ) |>
     with_old_length_by_year()
-  #' @description Test that `initialize_fims()` stops when a prior names L1 by its logit scale and a later change to L2 puts L1 on the log scale.
+  #' @description Test that `initialize_fims()` stops when a prior is on logit(mean_length_young) and a later change to L2 puts L1 on the log scale.
   expect_error(
     object = initialize_fims(prior_logit_then_log, data_von_bertalanffy),
-    regexp = "prior on.*logit_mean_length_young.*log_mean_length_young"
+    regexp = "prior(.|\n)*`logit\\(mean_length_young\\)`(.|\n)*`log\\(mean_length_young\\)`"
   )
   prior_log_then_logit <- von_bertalanffy_parameters |>
     add_priors(
-      log_mean_length_young ~ normal(mean = log(275), sd = 0.1),
+      log(mean_length_young) ~ normal(mean = log(275), sd = 0.1),
       module_name = "Growth"
     ) |>
     with_constant_mean_length_old()
-  #' @description Test that `initialize_fims()` stops when a prior names L1 by its log scale and a later change to L2 puts L1 on the logit scale.
+  #' @description Test that `initialize_fims()` stops when a prior is on log(mean_length_young) and a later change to L2 puts L1 on the logit scale, and says a prior on L1 itself fits either scale.
   expect_error(
     object = initialize_fims(prior_log_then_logit, data_von_bertalanffy),
-    regexp = "\"log_mean_length_young\".*logit_mean_length_young.*add_priors"
+    regexp = "`log\\(mean_length_young\\)`(.|\n)*`logit\\(mean_length_young\\)`(.|\n)*add_priors(.|\n)*itself\\s+fits\\s+either\\s+scale"
   )
 })

@@ -58,10 +58,12 @@ for q, which is estimated on the log scale, \code{logit(sel_at_age)} for
 selectivity at age, and \code{inflection_point} for a label that is not
 transformed. Any other scale stops. The process, its \code{expected_mean}
 and its blocks are on that scale, and the \code{target_label} of its own
-rows names the target on that scale, such as \code{log_q}. A growth parameter is named by the
-scale the model estimates it on, as in \code{\link[=add_priors]{add_priors()}}, such as
-\code{log_growth_coefficient}. \code{cbind()} on the left names several targets
-whose deviations are correlated (see Details).
+rows names the target on that scale, such as \code{log_q}. A growth
+parameter is written the same way, such as \code{log(growth_coefficient)}.
+A process on an estimated \code{mean_length_old} is written
+\code{log(mean_length_old - mean_length_young)} (see Details). \code{cbind()} on
+the left names several targets whose deviations are correlated (see
+Details).
 \item 1 call per target. A second call is an error.
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}. A random term groups by \code{year}, \code{age} or
@@ -145,7 +147,7 @@ mean starts from the mean over years.
 \item \code{logit(sel_at_age) ~ rw(1 | age)}: a random walk from each age to the
 next, for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)}
 give iid and AR1 processes by age.
-\item \code{log_growth_coefficient ~ (1 | year)} with \code{module_name = "Growth"},
+\item \code{log(growth_coefficient) ~ (1 | year)} with \code{module_name = "Growth"},
 \code{estimation_type = "fixed_effects"} and a constant \code{sd}, as
 \code{sd = list(value = 0.1, estimation_type = "constant")}: log k of von
 Bertalanffy growth by year around 1 mean, with length carried along
@@ -154,16 +156,21 @@ scale. As random effects, k by year can take a lot of memory to build,
 because k in 1 year changes the length keys of every later year.
 }
 
-A growth parameter's label follows the scale the model estimates it on.
-An estimated L2 is \code{log_difference_mean_length_old}, so its process is on
-log(L2 - L1). L1 is \code{logit_mean_length_young} below a constant L2 and
-\code{log_mean_length_young} otherwise, so set the estimation of
-\code{mean_length_young} and \code{mean_length_old} before \code{add_process()}. A
-process or blocks by year on L1 with an estimated L2 need L2 by year too:
-add the process on L2 first, or give \code{mean_length_old} 1 row per model
-year before \code{add_process()}. Rows that share 1 estimate through
-\code{map_group} keep L2 - L1 the same every year, not L2. To keep L2 the same,
-hold it constant, which puts L1 on the logit scale.
+L1 is \code{mean_length_young} and L2 is \code{mean_length_old}. The scale of each
+follows how both are estimated. An estimated L2 is L1 plus a difference
+estimated on the log scale. Its process is on
+\code{log(mean_length_old - mean_length_young)}, and \code{log(mean_length_old)}
+stops. An estimated L1 below a constant L2 is on the logit scale, above 0
+and below L2, and its process is on \code{logit(mean_length_young)}. Otherwise
+L1 is on \code{log(mean_length_young)}. Set the estimation of both lengths
+before \code{add_process()}. A process or blocks by year on L1 with an
+estimated L2 need L2 by year too: add the process on L2 first, or give
+\code{mean_length_old} 1 row per model year before \code{add_process()}. Rows that
+share 1 estimate through \code{map_group} keep L2 - L1 the same every year, not
+L2. To keep L2 the same, hold it constant, which puts L1 on the logit
+scale. The \code{target_label} of the rows the process adds names the target
+on its scale, such as \code{log_growth_coefficient} or
+\code{log_difference_mean_length_old}.
 
 With a partition, the axes are variables too:
 \itemize{
@@ -203,8 +210,8 @@ and fleet, whose deviations in each year are correlated:
 deviations of the 2 parameters from their means are bivariate normal.
 Each parameter has its own mean and its own \code{sd} row, as with 1 call
 per parameter.
-\item \code{cbind(log_mean_length_young, log_difference_mean_length_old, log_growth_coefficient) ~ (1 | year)} with \code{module_name = "Growth"}:
-correlated deviations of L1, L2 and k, each named by the scale the model
+\item \code{cbind(log(mean_length_young), log(mean_length_old - mean_length_young), log(growth_coefficient)) ~ (1 | year)} with \code{module_name = "Growth"}:
+correlated deviations of L1, L2 and k, each on the scale the model
 estimates it on (rule 1). L1 by year needs L2 by year, so the process on
 L2 is written first.
 }

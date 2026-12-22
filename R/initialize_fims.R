@@ -172,14 +172,20 @@ initialize_fims <- function(parameters, data) {
   # includes a process removed from its target, whose rows
   # hold_unused_process_parameters() holds constant. The forms read the
   # natural values of transformed parameters, not their working values.
+  # Growth reads its working values (growth_to_working_scale()), so its
+  # natural values, which only priors read, are left out instead.
   is_own_row <- !is.na(parameter_table[["target_label"]])
+  natural_names <- names(model_data[["natural_parameters"]])
+  working_names <- vapply(
+    model_data[["natural_parameters"]], `[[`, character(1), "working_name"
+  )
+  is_growth_value <- startsWith(as.character(natural_names), "Growth.")
   not_module_parameter_names <- unique(c(
     model_data[["density_parameter_names"]],
     parameter_table[["name"]][is_own_row],
     parameter_table[["natural_name"]][is_own_row],
-    vapply(
-      model_data[["natural_parameters"]], `[[`, character(1), "working_name"
-    )
+    working_names[!is_growth_value],
+    natural_names[is_growth_value]
   ))
   # Set here, once, so the objective groups the parameters by these paths
   # and never splits a name.
@@ -1436,8 +1442,8 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
     c(
       moving = "mean_length_old", by_year = "mean_length_young",
       form = paste(
-        "An estimated mean_length_old is mean_length_young +",
-        "exp(log_difference_mean_length_old)."
+        "An estimated mean_length_old is mean_length_young plus an estimated",
+        "difference."
       ),
       shared = "the difference from mean_length_young"
     )

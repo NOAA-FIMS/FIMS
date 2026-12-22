@@ -16,9 +16,9 @@ estimated_m <- setup_default_parameters(data = data_4_model) |>
     label == "M", "fixed_effects", estimation_type
   ))
 # The objective and gradient at the starting values.
-start_objective <- function(parameters, jacobian) {
+start_objective <- function(parameters, jacobian, data = data_4_model) {
   obj <- parameters |>
-    initialize_fims(data = data_4_model) |>
+    initialize_fims(data = data) |>
     fit_fims(optimize = FALSE, jacobian = jacobian) |>
     get_obj()
   list(
@@ -31,6 +31,15 @@ start_objective <- function(parameters, jacobian) {
 finite_difference <- function(to_natural, working, step = 1e-6) {
   (to_natural(working + step) - to_natural(working - step)) / (2 * step)
 }
+# A von Bertalanffy model of data_big with no weight at age. L1 = 275,
+# L2 = 725 and k = 0.18 are estimated, so L1 is on the log scale and L2 is
+# estimated as log(L2 - L1).
+data_von_bertalanffy <- FIMSFrame(
+  dplyr::filter(data_big, type != "weight_at_age")
+)
+von_bertalanffy_parameters <- setup_default_parameters(
+  data = data_von_bertalanffy
+)
 
 ## IO correctness ----
 test_that("log_jacobian() works with correct inputs", {
@@ -66,6 +75,20 @@ test_that("log_jacobian() works with correct inputs", {
     )),
     tolerance = 1e-8
   )
+  #' @description Test that log_jacobian() of an estimated L2 = L1 + exp(w), with L1 = 275 as its bound, is the log of the derivative from finite differences.
+  expect_equal(
+    object = FIMS:::log_jacobian(
+      275 + exp(working),
+      list(transformation = "log_difference", lower = 275, upper = Inf)
+    ),
+    # L1 is large next to exp(w), so a larger step keeps the rounding error
+    # of the difference small.
+    expected = log(finite_difference(
+      function(x) 275 + exp(x), working,
+      step = 1e-4
+    )),
+    tolerance = 1e-8
+  )
 })
 
 test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural value", {
@@ -98,6 +121,103 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural v
     expected = start_objective(working_prior, jacobian = FALSE)[["fn"]]
   )
   clear()
+})
+
+test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural growth value", {
+  natural_priors <- von_bertalanffy_parameters |>
+    add_priors(
+      growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
+      module_name = "Growth"
+    ) |>
+    add_priors(
+      mean_length_old ~ normal(mean = 700, sd = 50),
+      module_name = "Growth"
+    )
+  no_prior <- start_objective(
+    von_bertalanffy_parameters, FALSE, data_von_bertalanffy
+  )
+  without_jacobian <- start_objective(
+    natural_priors, FALSE, data_von_bertalanffy
+  )
+  with_jacobian <- start_objective(natural_priors, TRUE, data_von_bertalanffy)
+  #' @description Test that priors on the natural k and L2 add their normal negative log densities at k = 0.18 and L2 = 725.
+  expect_equal(
+    object = without_jacobian[["fn"]] - no_prior[["fn"]],
+    expected = -stats::dnorm(0.18, 0.2, 0.05, log = TRUE) -
+      stats::dnorm(725, 700, 50, log = TRUE)
+  )
+  # k = exp(w), and L2 = L1 + exp(w) with w = log(L2 - L1).
+  k_derivative <- finite_difference(exp, log(0.18))
+  old_length_derivative <- finite_difference(
+    function(x) 275 + exp(x), log(725 - 275)
+  )
+  #' @description Test that the Jacobians of priors on the natural k and L2 lower the objective by the log of each derivative by its working value, from finite differences.
+  expect_equal(
+    object = with_jacobian[["fn"]] - without_jacobian[["fn"]],
+    expected = -log(k_derivative) - log(old_length_derivative),
+    tolerance = 1e-8
+  )
+  gradient_names <- c(
+    "Growth.log_growth_coefficient", "Growth.log_difference_mean_length_old",
+    "Growth.log_mean_length_young"
+  )
+  #' @description Test that the Jacobians change the gradient by log k and by log(L2 - L1) by -1, and by log L1 by 0, as L2 - L1 does not depend on L1.
+  expect_equal(
+    object = with_jacobian[["gr"]][gradient_names] -
+      without_jacobian[["gr"]][gradient_names],
+    expected = c(-1, -1, 0),
+    ignore_attr = TRUE
+  )
+
+  # L2 constant, so L1 is on the logit scale bounded by 0 and L2.
+  constant_old <- with_constant_mean_length_old(von_bertalanffy_parameters)
+  young_prior <- add_priors(
+    constant_old,
+    mean_length_young ~ normal(mean = 280, sd = 20),
+    module_name = "Growth"
+  )
+  no_prior <- start_objective(constant_old, FALSE, data_von_bertalanffy)
+  without_jacobian <- start_objective(young_prior, FALSE, data_von_bertalanffy)
+  with_jacobian <- start_objective(young_prior, TRUE, data_von_bertalanffy)
+  #' @description Test that a prior on the natural L1 below a constant L2 adds its normal negative log density at L1 = 275.
+  expect_equal(
+    object = without_jacobian[["fn"]] - no_prior[["fn"]],
+    expected = -stats::dnorm(275, 280, 20, log = TRUE)
+  )
+  young_length_derivative <- finite_difference(
+    function(x) FIMS:::inv_logit(0, 725, x), logit(0, 725, 275)
+  )
+  #' @description Test that the Jacobian of a prior on the natural L1 below a constant L2 lowers the objective by the log of the derivative of L1 by its logit, from finite differences.
+  expect_equal(
+    object = with_jacobian[["fn"]] - without_jacobian[["fn"]],
+    expected = -log(young_length_derivative),
+    tolerance = 1e-8
+  )
+  clear()
+})
+
+## Edge handling ----
+test_that("model_bound() returns correct outputs for edge cases", {
+  parameters <- list(Growth.mean_length_young = c(270, 275, 280))
+  #' @description Test that model_bound() reads a growth length bound by its natural name at the positions a prior scores.
+  expect_equal(
+    object = FIMS:::model_bound(
+      "Growth.mean_length_young", parameters, c(1, 3)
+    ),
+    expected = c(270, 280)
+  )
+  #' @description Test that model_bound() reads a growth length bound with 1 value as that value at every position.
+  expect_equal(
+    object = FIMS:::model_bound(
+      "Growth.mean_length_young", list(Growth.mean_length_young = 275), 1:3
+    ),
+    expected = 275
+  )
+  #' @description Test that model_bound() returns a bound that is a number as it is.
+  expect_equal(
+    object = FIMS:::model_bound(0.2, parameters, 1:3),
+    expected = 0.2
+  )
 })
 
 ## Error handling ----

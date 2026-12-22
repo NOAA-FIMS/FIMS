@@ -160,11 +160,12 @@ core_configurations <- function() {
       module_name = "Recruitment"
     ) |>
     add_priors(
-      log_mean_length_young ~ normal(mean = log(280), sd = 0.1),
+      log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
       module_name = "Growth"
     ) |>
     add_priors(
-      log_difference_mean_length_old ~ normal(mean = log(440), sd = 0.1),
+      log(mean_length_old - mean_length_young) ~
+        normal(mean = log(440), sd = 0.1),
       module_name = "Growth"
     )
   # A prior on a parameter by year with a mean for each year, on the log

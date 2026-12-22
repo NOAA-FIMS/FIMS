@@ -642,21 +642,64 @@ check_growth_has_parameters <- function(growth_type, target, kind) {
   ))
 }
 
-#' The tibble label of the growth parameter a process names
+#' The scale the model estimates each growth value on
+#'
+#' @param parameters The parameter tibble, or its Growth rows.
+#' @return The scale of each Growth row that is not a process's or prior's
+#'   own row, named by its label: "log", "logit", "log_difference", or
+#'   "identity" for a value that is not transformed
+#'   (von_bertalanffy_schnute_working_scale()).
+#' @noRd
+growth_scales <- function(parameters) {
+  growth <- dplyr::filter(
+    parameters,
+    .data[["module_name"]] %in% "Growth", is.na(.data[["target_label"]])
+  )
+  growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+  scale <- growth_modules[[growth_type]][["working_scale"]](growth)
+  stats::setNames(dplyr::coalesce(scale, "identity"), growth[["label"]])
+}
+
+#' Stop when a process or prior names a growth parameter by its old name
+#'
+#' Labels are natural, so log_growth_coefficient, the name of k on the log
+#' scale it is estimated on, is written `log(growth_coefficient)`, and
+#' log_difference_mean_length_old is
+#' `log(mean_length_old - mean_length_young)`.
+#'
+#' @param target The label the formula names.
+#' @param scales The scale of each growth label, by label (growth_scales()).
+#' @param formula_type "process" or "prior".
+#' @noRd
+check_old_growth_label <- function(target, scales, formula_type) {
+  label <- sub("^(log_difference|logit|log)_", "", target)
+  is_transformed <- names(scales)[scales != "identity"]
+  if (target %in% names(scales) || !label %in% is_transformed) {
+    return(invisible(TRUE))
+  }
+  stop_old_label(
+    target, label, link_form(label, scales[[label]]), formula_type
+  )
+}
+
+#' The working label of the growth parameter a process names
 #'
 #' A process on a growth parameter acts on the scale the model estimates it
-#' on, so add_process() names it by its working label, as add_priors() names
-#' a prior (growth_prior_target()), such as log_growth_coefficient. The
-#' scale is the one the parameter has once the process estimates it, so a
-#' process on L2 names log_difference_mean_length_old. The tibble label, or
-#' another scale's prefix, is an error, so the scale is never guessed. A
+#' on, so its formula names the label with the link of that scale, as
+#' `log(growth_coefficient) ~ ...`. The scale is the one the parameter has
+#' once the process estimates it, so a process on L2 is on
+#' `log(mean_length_old - mean_length_young)`. Another link stops and names
+#' the right one, as for any label (check_process_link()), and so does an old
+#' name such as log_growth_coefficient, so the scale is never guessed. A
 #' growth type with no parameters, such as EWAA, is an error too.
 #'
 #' @param parameters The parameter tibble.
-#' @param target The left side of the add_process() formula.
-#' @return The tibble label, such as "growth_coefficient".
+#' @param target The label the add_process() formula names.
+#' @param link The link the formula writes (formula_target()).
+#' @return The target's working label, such as "log_growth_coefficient",
+#'   which names the target in the process's own rows.
 #' @noRd
-growth_process_label <- function(parameters, target) {
+growth_process_label <- function(parameters, target, link) {
   growth <- dplyr::filter(
     parameters,
     .data[["module_name"]] %in% "Growth", is.na(.data[["target_label"]])
@@ -668,64 +711,59 @@ growth_process_label <- function(parameters, target) {
   }
   check_growth_has_parameters(growth_type, target, "process")
   labels <- unique(growth[["label"]])
-  # The working label of each tibble label once it is estimated.
-  working_labels <- vapply(labels, function(label) {
-    is_label <- growth[["label"]] == label
+  # The scale of each label once it is estimated.
+  scales <- vapply(labels, function(label) {
     estimated <- growth
-    estimated[["estimation_type"]][is_label] <- "fixed_effects"
-    scale <- growth_modules[[growth_type]][["working_scale"]](estimated)
-    scale <- scale[is_label][1]
-    if (is.na(scale)) label else paste(scale, label, sep = "_")
+    estimated[["estimation_type"]][estimated[["label"]] == label] <-
+      "fixed_effects"
+    growth_scales(estimated)[[label]]
   }, character(1))
-  if (has_prior(parameters, target, "Growth", NA_character_)) {
+  check_old_growth_label(target, scales, "process")
+  if (!target %in% labels) {
+    label_rows <- growth[match(labels, growth[["label"]]), ]
+    can_vary <- !parameter_rules(label_rows)[["by_year"]] %in% "no"
+    working_forms <- unname(mapply(link_form, labels, scales))
+    cli::cli_abort(c(
+      "x" = "There are no {.val {target}} rows for {.val Growth}.",
+      "i" = "A growth process can be on
+      {.or {.code {working_forms[can_vary]}}}."
+    ))
+  }
+  scale <- scales[[target]]
+  check_process_link(target, link, scale)
+  working_label <- if (scale == "identity") {
+    target
+  } else {
+    paste(scale, target, sep = "_")
+  }
+  target_labels <- c(target, working_label)
+  if (has_prior(parameters, target_labels, "Growth", NA_character_)) {
     cli::cli_abort(c(
       "x" = "{.val {target}} has a prior, so it cannot also take a process.",
       "i" = "Add the process first, then put priors on its parameters, such
-      as {.code {target}_sd ~ normal(...)}."
+      as {.code {working_label}_sd ~ normal(...)}."
     ))
   }
-  if (target %in% working_labels) {
-    label <- labels[working_labels == target]
-    # An estimated L2 is L1 + exp(x), so with L1 by year its 1 row would
-    # change every year, which initialize_fims() refuses
-    # (validate_von_bertalanffy_schnute_growth_inputs()).
-    old_rows <- growth[growth[["label"]] == "mean_length_old", ]
-    if (label == "mean_length_young" && nrow(old_rows) == 1 &&
-      !standard_estimation_type(old_rows[["estimation_type"]]) %in%
-        c("constant", NA)) {
-      cli::cli_abort(c(
-        "x" = "A process or blocks by year on {.val {target}} need
-        {.val mean_length_old} by year, because the estimated mean_length_old
-        is mean_length_young + exp(log_difference_mean_length_old).",
-        "i" = "Add the process on mean_length_old first, as
-        {.code log_difference_mean_length_old ~ ...}. Or, before
-        {.fn add_process}, give mean_length_old 1 row per model year. Rows
-        that share 1 estimate through {.var map_group} keep the difference
-        from mean_length_young, not mean_length_old, the same every year. To
-        keep mean_length_old the same, hold it constant."
-      ))
-    }
-    return(label)
-  }
-  # The tibble label, or the label with the prefix of another scale.
-  is_named <- target == labels | endsWith(target, paste0("_", labels))
-  if (any(is_named)) {
-    working_label <- working_labels[is_named][1]
+  # An estimated L2 is L1 + exp(x), so with L1 by year its 1 row would
+  # change every year, which initialize_fims() refuses
+  # (validate_von_bertalanffy_schnute_growth_inputs()).
+  old_rows <- growth[growth[["label"]] == "mean_length_old", ]
+  if (target == "mean_length_young" && nrow(old_rows) == 1 &&
+    !standard_estimation_type(old_rows[["estimation_type"]]) %in%
+      c("constant", NA)) {
     cli::cli_abort(c(
-      "x" = "A process on {.val {labels[is_named][1]}} acts on the scale the
-      model estimates it on, so it is named {.val {working_label}}, not
-      {.val {target}}.",
-      "i" = "Write the formula as {.code {working_label} ~ ...}. Its mean and
-      sd are on that scale."
+      "x" = "A process or blocks by year on {.val {target}} need
+      {.val mean_length_old} by year, because an estimated mean_length_old is
+      mean_length_young plus a difference estimated on the log scale.",
+      "i" = "Add the process on mean_length_old first, as
+      {.code {deparse1(length_difference)} ~ ...}. Or, before
+      {.fn add_process}, give mean_length_old 1 row per model year. Rows
+      that share 1 estimate through {.var map_group} keep the difference
+      from mean_length_young, not mean_length_old, the same every year. To
+      keep mean_length_old the same, hold it constant."
     ))
   }
-  label_rows <- growth[match(labels, growth[["label"]]), ]
-  can_vary <- !parameter_rules(label_rows)[["by_year"]] %in% "no"
-  cli::cli_abort(c(
-    "x" = "There are no {.val {target}} rows for {.val Growth}.",
-    "i" = "A process names a growth parameter by the scale the model
-    estimates it on: {.or {.val {unname(working_labels[can_vary])}}}."
-  ))
+  working_label
 }
 
 #' Name a growth process's own rows by the target's working label
@@ -774,11 +812,13 @@ growth_process_rows <- function(parameters, process, working_label) {
 #' has
 #'
 #' The own rows of a process or prior name the target by the working label it
-#' had when add_process() or add_priors() wrote them. The scale of L1 follows
-#' the estimation of L1 and L2 (logit when L1 is estimated below a constant
-#' L2, log otherwise), and an estimated L2 is log_difference. So a change to
-#' their estimation afterward would leave the process or prior on a label the
-#' model does not have.
+#' had when add_process() or add_priors() wrote them, such as
+#' logit_mean_length_young for `logit(mean_length_young) ~ ...`. The scale of
+#' L1 follows the estimation of L1 and L2 (logit when L1 is estimated below a
+#' constant L2, log otherwise), and an estimated L2 is log_difference. So a
+#' change to their estimation afterward would leave the process or prior on a
+#' label the model does not have. A prior on a natural value, such as
+#' `mean_length_young ~ ...`, fits any scale.
 #'
 #' @param growth The Growth rows of the parameter tibble.
 #' @noRd
@@ -791,15 +831,17 @@ check_growth_process_labels <- function(growth) {
   if (!any(is_own_row) || length(growth_type) != 1) {
     return(invisible(TRUE))
   }
-  scale <- growth_modules[[growth_type]][["working_scale"]](target_rows)
+  scale <- growth_scales(target_rows)
   working_labels <- dplyr::if_else(
-    is.na(scale), target_rows[["label"]],
+    scale == "identity", target_rows[["label"]],
     paste(scale, target_rows[["label"]], sep = "_")
   )
   # A prior can also be on a process's own parameter, by its flat name, such
   # as log_growth_coefficient_sd.
   is_process_row <- is_own_row & growth[["distribution_type"]] == "process"
-  model_labels <- c(working_labels, flat_label(growth)[is_process_row])
+  model_labels <- c(
+    working_labels, target_rows[["label"]], flat_label(growth)[is_process_row]
+  )
   for (kind in c("process", "prior")) {
     # A correlation row names its 2 targets, such as
     # "log_mean_length_young:log_growth_coefficient".
@@ -814,17 +856,69 @@ check_growth_process_labels <- function(growth) {
         next
       }
       add_function <- if (kind == "process") "add_process" else "add_priors"
+      target <- target_rows[["label"]][is_target][1]
+      # The label's prefix is the scale it had, such as logit.
+      old_form <- link_form(target, sub(paste0("_", target, "$"), "", label))
+      new_form <- link_form(target, scale[is_target][1])
       cli::cli_abort(c(
-        "x" = "The {kind} on {.val {target_rows[['label']][is_target][1]}}
-        names it {.val {label}}, but the model now estimates it as
-        {.val {working_labels[is_target][1]}}.",
+        "x" = "The {kind} on {.val {target}} is on {.code {old_form}}, but the
+        model now estimates {.val {target}} as {.code {new_form}}.",
         "i" = "The scales of mean_length_young and mean_length_old follow
         how both are estimated. Set the estimation of both before
-        {.fn {add_function}}, then add the {kind} again."
+        {.fn {add_function}}, then add the {kind} again.",
+        "i" = if (kind == "prior") {
+          "A prior on {.val {target}} itself fits either scale."
+        }
       ))
     }
   }
   invisible(TRUE)
+}
+
+#' The natural growth values that priors score
+#'
+#' Growth reads the values the model estimates (growth_to_working_scale()),
+#' so a natural value is computed only for a prior on it, such as
+#' `growth_coefficient ~ normal(mean = 0.2, sd = 0.05)`
+#' (natural_parameters()). L1 on the logit scale is bounded by 0 and L2, and
+#' an estimated L2 is L1 + exp(x), so the bound of each is the other length,
+#' a value of the model, named by its natural name. That length is on the
+#' log scale, so it comes first and the model computes it first.
+#'
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @return A list by natural name, as natural_parameter_specs() gives.
+#' @noRd
+growth_natural_specs <- function(parameter_table) {
+  is_growth <- parameter_table[["module_name"]] %in% "Growth"
+  is_prior <- is_growth &
+    parameter_table[["distribution_type"]] %in% "prior" &
+    !is.na(parameter_table[["target_label"]])
+  is_value <- is_growth & is.na(parameter_table[["target_label"]]) &
+    !is.na(parameter_table[["working_scale"]])
+  prior_targets <- paste0(
+    "Growth.", unique(parameter_table[["target_label"]][is_prior])
+  )
+  scales <- parameter_table[["working_scale"]][
+    is_value & parameter_table[["natural_name"]] %in% prior_targets
+  ]
+  bounds <- c(
+    logit = "Growth.mean_length_old",
+    log_difference = "Growth.mean_length_young"
+  )
+  rows <- parameter_table[is_value & parameter_table[["natural_name"]] %in%
+    c(prior_targets, bounds[intersect(names(bounds), scales)]), ]
+  rows <- rows[!duplicated(rows[["natural_name"]]), ]
+  rows <- rows[order(rows[["working_scale"]] != "log"), ]
+  specs <- lapply(seq_len(nrow(rows)), function(row) {
+    scale <- rows[["working_scale"]][row]
+    list(
+      working_name = rows[["name"]][row],
+      transformation = scale,
+      lower = if (scale == "log_difference") bounds[["log_difference"]] else 0,
+      upper = if (scale == "logit") bounds[["logit"]] else Inf
+    )
+  })
+  stats::setNames(specs, rows[["natural_name"]])
 }
 
 #' Stop when a growth module returns an output of the wrong size

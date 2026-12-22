@@ -345,9 +345,19 @@ model_likelihood <- function(parameters, model_data, model) {
       }
     }
     log_density <- evaluate_density(density, inputs)
-    if (!is.null(density[["jacobian"]]) && model_data[["jacobian"]]) {
+    jacobian <- density[["jacobian"]]
+    if (!is.null(jacobian) && model_data[["jacobian"]]) {
+      # The bound of a growth length is the other length, read at the values
+      # the prior scores.
+      positions <- density[["observed"]][[1]][["positions"]]
+      jacobian[["lower"]] <- model_bound(
+        jacobian[["lower"]], parameters, positions
+      )
+      jacobian[["upper"]] <- model_bound(
+        jacobian[["upper"]], parameters, positions
+      )
       log_density <- log_density +
-        log_jacobian(inputs[["observed"]], density[["jacobian"]])
+        log_jacobian(inputs[["observed"]], jacobian)
     }
     nll_components <- c(nll_components, -sum(log_density))
     if (density[["distribution_type"]] == "data") {

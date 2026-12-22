@@ -22,10 +22,12 @@
 #'    selectivity at age, and `inflection_point` for a label that is not
 #'    transformed. Any other scale stops. The process, its `expected_mean`
 #'    and its blocks are on that scale, and the `target_label` of its own
-#'    rows names the target on that scale, such as `log_q`. A growth parameter is named by the
-#'    scale the model estimates it on, as in [add_priors()], such as
-#'    `log_growth_coefficient`. `cbind()` on the left names several targets
-#'    whose deviations are correlated (see Details).
+#'    rows names the target on that scale, such as `log_q`. A growth
+#'    parameter is written the same way, such as `log(growth_coefficient)`.
+#'    A process on an estimated `mean_length_old` is written
+#'    `log(mean_length_old - mean_length_young)` (see Details). `cbind()` on
+#'    the left names several targets whose deviations are correlated (see
+#'    Details).
 #' 2. 1 call per target. A second call is an error.
 #' 3. Formula variables are the target's index columns: `year` (from
 #'    `timing`) and `age`. A random term groups by `year`, `age` or
@@ -107,7 +109,7 @@
 #' - `logit(sel_at_age) ~ rw(1 | age)`: a random walk from each age to the
 #'   next, for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)`
 #'   give iid and AR1 processes by age.
-#' - `log_growth_coefficient ~ (1 | year)` with `module_name = "Growth"`,
+#' - `log(growth_coefficient) ~ (1 | year)` with `module_name = "Growth"`,
 #'   `estimation_type = "fixed_effects"` and a constant `sd`, as
 #'   `sd = list(value = 0.1, estimation_type = "constant")`: log k of von
 #'   Bertalanffy growth by year around 1 mean, with length carried along
@@ -115,16 +117,21 @@
 #'   scale. As random effects, k by year can take a lot of memory to build,
 #'   because k in 1 year changes the length keys of every later year.
 #'
-#' A growth parameter's label follows the scale the model estimates it on.
-#' An estimated L2 is `log_difference_mean_length_old`, so its process is on
-#' log(L2 - L1). L1 is `logit_mean_length_young` below a constant L2 and
-#' `log_mean_length_young` otherwise, so set the estimation of
-#' `mean_length_young` and `mean_length_old` before `add_process()`. A
-#' process or blocks by year on L1 with an estimated L2 need L2 by year too:
-#' add the process on L2 first, or give `mean_length_old` 1 row per model
-#' year before `add_process()`. Rows that share 1 estimate through
-#' `map_group` keep L2 - L1 the same every year, not L2. To keep L2 the same,
-#' hold it constant, which puts L1 on the logit scale.
+#' L1 is `mean_length_young` and L2 is `mean_length_old`. The scale of each
+#' follows how both are estimated. An estimated L2 is L1 plus a difference
+#' estimated on the log scale. Its process is on
+#' `log(mean_length_old - mean_length_young)`, and `log(mean_length_old)`
+#' stops. An estimated L1 below a constant L2 is on the logit scale, above 0
+#' and below L2, and its process is on `logit(mean_length_young)`. Otherwise
+#' L1 is on `log(mean_length_young)`. Set the estimation of both lengths
+#' before `add_process()`. A process or blocks by year on L1 with an
+#' estimated L2 need L2 by year too: add the process on L2 first, or give
+#' `mean_length_old` 1 row per model year before `add_process()`. Rows that
+#' share 1 estimate through `map_group` keep L2 - L1 the same every year, not
+#' L2. To keep L2 the same, hold it constant, which puts L1 on the logit
+#' scale. The `target_label` of the rows the process adds names the target
+#' on its scale, such as `log_growth_coefficient` or
+#' `log_difference_mean_length_old`.
 #'
 #' With a partition, the axes are variables too:
 #' - `log(M) ~ sex`: 1 M per sex.
@@ -161,9 +168,9 @@
 #'   deviations of the 2 parameters from their means are bivariate normal.
 #'   Each parameter has its own mean and its own `sd` row, as with 1 call
 #'   per parameter.
-#' - `cbind(log_mean_length_young, log_difference_mean_length_old,
-#'   log_growth_coefficient) ~ (1 | year)` with `module_name = "Growth"`:
-#'   correlated deviations of L1, L2 and k, each named by the scale the model
+#' - `cbind(log(mean_length_young), log(mean_length_old - mean_length_young),
+#'   log(growth_coefficient)) ~ (1 | year)` with `module_name = "Growth"`:
+#'   correlated deviations of L1, L2 and k, each on the scale the model
 #'   estimates it on (rule 1). L1 by year needs L2 by year, so the process on
 #'   L2 is written first.
 #'
@@ -490,19 +497,21 @@ add_process <- function(parameters,
       parameters, parse_process_formula(formula), data, keeps_sd
     )
   }
-  # A growth parameter is named by the scale the model estimates it on, and
-  # its tibble label finds its rows (growth_process_label()). Any other
-  # target is its label, with the link of the scale it is estimated on, such
-  # as log(q) (check_process_link()).
+  # The target is its label, with the link of the scale it is estimated on,
+  # such as log(q) (check_process_link()). The scale of a growth parameter
+  # follows how L1 and L2 are estimated (growth_process_label()).
   working_label <- NULL
   link <- NULL
-  if (identical(module_name, "Growth") && length(formula) == 3) {
-    working_label <- as.character(formula[[2]])
-    formula[[2]] <- as.name(growth_process_label(parameters, working_label))
-  } else if (length(formula) == 3) {
+  if (length(formula) == 3) {
     target <- formula_target(formula[[2]], "process")
     formula[[2]] <- as.name(target[["label"]])
     link <- target[["link"]]
+    if (identical(module_name, "Growth")) {
+      working_label <- growth_process_label(
+        parameters, target[["label"]], link
+      )
+      link <- NULL
+    }
   }
   process <- check_process(
     parameters, formula, module_name, fleet, estimation_type, sd, rho,
@@ -1068,39 +1077,35 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
   check_correlated_formula(formula, target_terms, targets)
   check_one_correlated_process(parameters, module_name, fleet, transition_name)
   is_growth <- identical(module_name, "Growth")
-  labels <- targets
-  links <- vector("list", length(targets))
-  # Any other target is its label, with the link of the scale it is
-  # estimated on, such as log(q). The process rows, and so the correlation
-  # rows, name it by its working label. growth_process_label() checks the
-  # name of a growth parameter.
+  # Each target is its label, with the link of the scale it is estimated on,
+  # such as log(q). The process rows, and so the correlation rows, name it by
+  # its working label. growth_process_label() checks a growth parameter.
+  target_parts <- lapply(target_terms, formula_target, "process")
+  labels <- vapply(target_parts, `[[`, character(1), "label")
+  links <- lapply(target_parts, `[[`, "link")
   if (!is_growth) {
-    target_parts <- lapply(target_terms, formula_target, "process")
-    labels <- vapply(target_parts, `[[`, character(1), "label")
-    links <- lapply(target_parts, `[[`, "link")
     check_correlated_module(parameters, labels, module_name, fleet)
   }
   processes <- vector("list", length(targets))
   # Each target is written as 1 call would write it. L1 by year needs L2 by
   # year (growth_process_label()), and the process on L2 gives L2 rows by
   # year, so L2 goes first, as add_process() on L2 before L1 would.
-  for (index in order(targets != "log_difference_mean_length_old")) {
-    # A growth parameter is named by the scale the model estimates it on, and
-    # its tibble label finds its rows. Its process rows, and so the
-    # correlation rows, keep the name on that scale.
+  for (index in order(labels != "mean_length_old")) {
+    link <- links[[index]]
     if (is_growth) {
-      labels[[index]] <- growth_process_label(parameters, targets[[index]])
+      targets[[index]] <- growth_process_label(
+        parameters, labels[[index]], link
+      )
+      link <- NULL
     }
     target_formula <- formula
     target_formula[[2]] <- as.name(labels[[index]])
     process <- check_process(
       parameters, target_formula, module_name, fleet, estimation_type, sd,
-      rho, transition_name, data, links[[index]]
+      rho, transition_name, data, link
     )
-    targets[[index]] <- if (is_growth) {
-      targets[[index]]
-    } else {
-      process[["process_label"]]
+    if (!is_growth) {
+      targets[[index]] <- process[["process_label"]]
     }
     process[["owner"]] <- unique(parameter_owner(
       dplyr::filter(parameters, process[["is_target"]])
@@ -1149,14 +1154,16 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
 #' @noRd
 check_correlated_formula <- function(formula, target_terms, targets) {
   is_label <- vapply(target_terms, function(term) {
-    is.name(term) || (is.call(term) && length(term) == 2 && is.name(term[[2]]))
+    is.name(term) || identical(term, length_difference) ||
+      (is.call(term) && length(term) == 2 && is.name(term[[2]]))
   }, logical(1))
   if (length(targets) < 2 || !all(is_label) || anyDuplicated(targets) > 0) {
     cli::cli_abort(c(
       "x" = "{.code cbind()} names {.val {targets}}.",
       "i" = "A correlated process needs at least 2 different targets, each a
       label or its link, such as {.code cbind(inflection_point, slope)} or
-      {.code cbind(log(q), power)}."
+      {.code cbind(log(q), power)}. An estimated {.val mean_length_old} is
+      written {.code {deparse1(length_difference)}}."
     ))
   }
   formula_terms <- parse_process_formula(formula)
@@ -1370,17 +1377,20 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' - The same label with the link of its scale, such as `log(q)` or
 #'   `logit(steepness)`, for a prior on the scale the model estimates it,
 #'   which needs no Jacobian. Any other link stops.
-#' - A growth parameter estimated on a log or logit scale by that label, such
-#'   as `log_mean_length_young ~ normal(mean = log(280), sd = 0.1)`, so the
-#'   prior's scale is the one the label says. An estimated `mean_length_old`
-#'   is `log_difference_mean_length_old`, the log of `mean_length_old -
-#'   mean_length_young`. An estimated `mean_length_young` below a constant
-#'   `mean_length_old` is `logit_mean_length_young`, so set the estimation of
-#'   both before `add_priors()`.
+#' - A growth parameter the same way. L1 is `mean_length_young`, L2 is
+#'   `mean_length_old` and k is `growth_coefficient`. Examples are
+#'   `growth_coefficient ~ normal(mean = 0.2, sd = 0.05)` on k and
+#'   `log(mean_length_young) ~ normal(mean = log(280), sd = 0.1)` on log L1.
+#'   When L2 is estimated, the model estimates log(L2 - L1), and a prior on
+#'   that scale is `log(mean_length_old - mean_length_young) ~ ...`. An
+#'   estimated L1 below a constant L2 is on the logit scale, above 0 and
+#'   below L2. Set the estimation of both lengths before a prior on the log
+#'   or logit of a length.
 #' - A process's own parameter by the name [get_estimates()] shows, such as
 #'   `log_q_sd` for the sd of a process on `log(q)`,
-#'   `log_growth_coefficient_sd` on growth, or `sd` for recruitment. Add a
-#'   link for a prior on its log, such as `log(log_q_sd)`.
+#'   `log_growth_coefficient_sd` for one on `log(growth_coefficient)`, or
+#'   `sd` for recruitment. Add a link for a prior on its log, such as
+#'   `log(log_q_sd)`.
 #' - An estimated likelihood parameter by its Data label, such as
 #'   `index_log_sd`.
 #'
@@ -1456,8 +1466,7 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
                        years = NULL, ages = NULL) {
   parameters <- add_process_columns(parameters)
   # The target is its natural label, or its link on the scale it is
-  # estimated on, such as log(M). A growth parameter is named by the scale
-  # the model estimates it on (growth_prior_target()).
+  # estimated on, such as log(M).
   left <- formula_target(formula[[2]], "prior")
   target <- left[["label"]]
   if (module_name %in% "Population" && target %in% prior_quantities) {
@@ -1491,7 +1500,7 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
   }
   is_target <- prior_target_rows(parameters, target, module_name, fleet)
   first_row <- dplyr::slice(parameters, which(is_target)[1])
-  transformation <- parameter_rules(first_row)[["transformation"]]
+  transformation <- target_transformation(parameters, first_row)
   check_prior_link(target, left[["link"]], transformation)
   # The prior's target_label is the target's working flat label for a prior
   # on the working scale, such as log_M or log_q_log_sd, and its natural flat
@@ -1756,15 +1765,23 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
   if (!any(is_target)) {
     check_working_target(parameters, target, in_module & !is_prior_row)
   }
+  # Labels are natural, so a prior on k is `growth_coefficient ~ ...` on k,
+  # or `log(growth_coefficient) ~ ...` on the log scale it is estimated on,
+  # not `log_growth_coefficient ~ ...`. EWAA has no growth parameters.
   if (module_name == "Growth") {
-    # A growth process's own rows keep their flat names, such as
-    # log_growth_coefficient_sd (growth_process_rows()).
-    is_target <- (is_target & !is.na(parameters[["target_label"]])) |
-      growth_prior_target(parameters, target, in_module)
+    growth <- dplyr::filter(
+      parameters, in_module, is.na(.data[["target_label"]])
+    )
+    growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+    check_growth_has_parameters(growth_type, target, "prior")
+    check_old_growth_label(target, growth_scales(growth), "prior")
   }
   check_target_rows(parameters, is_target, target, module_name, fleet)
   # The process on the target names it by its working label (add_process()).
-  process_label <- working_label(dplyr::slice(parameters, which(is_target)[1]))
+  first_row <- dplyr::slice(parameters, which(is_target)[1])
+  process_label <- working_label(
+    first_row, target_transformation(parameters, first_row)
+  )
   # A transition is found by its name, which add_priors() does not take.
   if (module_name == "Transition") {
     cli::cli_abort(c(
@@ -1835,53 +1852,42 @@ check_working_target <- function(parameters, target, is_candidate) {
 #'
 #' @param target The target's label.
 #' @param link The link the formula writes.
-#' @param transformation The target's transformation, from its rules.
+#' @param transformation The scale the model estimates the target on
+#'   (target_transformation()).
 #' @noRd
 check_prior_link <- function(target, link, transformation) {
   if (link %in% c("identity", transformation)) {
     return(invisible(TRUE))
   }
-  working_formula <- paste0(transformation, "(", target, ") ~ ...")
+  working_formula <- paste(link_form(target, transformation), "~ ...")
   cli::cli_abort(c(
-    "x" = "The prior formula names {.val {target}} on the {link} scale.",
+    "x" = "The prior formula names {.val {target}} on the {scale_name(link)}
+    scale.",
     "i" = if (transformation == "identity") {
       "{.val {target}} is estimated on the natural scale. Write
       {.code {target} ~ ...}."
     } else {
-      "{.val {target}} is estimated on the {transformation} scale. Write
-      {.code {target} ~ ...} for a prior on {.val {target}}, or
+      "{.val {target}} is estimated on the {scale_name(transformation)}
+      scale. Write {.code {target} ~ ...} for a prior on {.val {target}}, or
       {.code {working_formula}} for a prior on that scale."
     }
   ))
 }
 
-#' The Growth rows a prior's target names, on the scale they are estimated on
+#' The scale the model estimates a row on
 #'
-#' A growth parameter estimated on a log, logit or log-difference scale is
-#' named with that prefix (log_mean_length_young). The tibble label alone is
-#' an error, so the scale of the prior's mean and sd is never guessed. A
-#' growth type with no parameters, such as EWAA, is an error too.
+#' From the rules of its label, or for a growth value, from how L1 and L2
+#' are estimated (growth_scales()).
+#'
+#' @param parameters The parameter tibble.
+#' @param row 1 row of it.
+#' @return "identity", "log", "logit" or "log_difference".
 #' @noRd
-growth_prior_target <- function(parameters, target, in_module) {
-  growth <- dplyr::filter(parameters, in_module, is.na(.data[["target_label"]]))
-  growth_type <- unique(stats::na.omit(growth[["module_type"]]))
-  check_growth_has_parameters(growth_type, target, "prior")
-  working_scale <- growth_modules[[growth_type]][["working_scale"]](growth)
-  model_label <- dplyr::if_else(
-    is.na(working_scale), growth[["label"]],
-    paste(working_scale, growth[["label"]], sep = "_")
-  )
-  is_transformed_label <- growth[["label"]] == target & !is.na(working_scale)
-  if (any(is_transformed_label)) {
-    target_scale <- working_scale[is_transformed_label][1]
-    cli::cli_abort(c(
-      "x" = "{.val {target}} is estimated on the {target_scale} scale.",
-      "i" = "Give the prior on that scale, e.g.,
-      {.code {target_scale}_{target} ~ normal(mean = , sd = )}."
-    ))
+target_transformation <- function(parameters, row) {
+  if (row[["module_name"]] %in% "Growth" && is.na(row[["target_label"]])) {
+    return(growth_scales(parameters)[[row[["label"]]]])
   }
-  in_module & is.na(parameters[["target_label"]]) &
-    parameters[["label"]] %in% growth[["label"]][model_label == target]
+  parameter_rules(row)[["transformation"]]
 }
 
 # Helpers ----------------------------------------------------------------------
@@ -1897,17 +1903,27 @@ process_rules <- tibble::tribble(
   "rho_year", NA, NA, FALSE, "logit", -1, 1
 )
 
+# An estimated L2 is estimated as log(L2 - L1), so L2 stays above L1
+# (growth_to_working_scale()). A process or prior on it names that
+# difference. This is the only formula target that is not 1 label.
+length_difference <- quote(log(mean_length_old - mean_length_young))
+
 #' The label and link of the left side of a process or prior formula
 #'
-#' `q` is the label q, and `log(q)` is q on the log scale. An old label, such
-#' as `log_q`, stops, so its value is never read on the natural scale.
+#' `q` is the label q, and `log(q)` is q on the log scale.
+#' `log(mean_length_old - mean_length_young)` is mean_length_old on the
+#' log_difference scale. An old label, such as `log_q`, stops, so its value
+#' is never read on the natural scale.
 #'
 #' @param left The left side of the formula.
 #' @param formula_type "process" or "prior", for the message.
-#' @return A list with the `label` and its `link`: "identity", "log" or
-#'   "logit".
+#' @return A list with the `label` and its `link`: "identity", "log",
+#'   "logit" or "log_difference".
 #' @noRd
 formula_target <- function(left, formula_type) {
+  if (identical(left, length_difference)) {
+    return(list(label = "mean_length_old", link = "log_difference"))
+  }
   is_link <- is.call(left) && length(left) == 2 && is.name(left[[2]]) &&
     deparse1(left[[1]]) %in% c("log", "logit")
   if (!is.name(left) && !is_link) {
@@ -1915,7 +1931,9 @@ formula_target <- function(left, formula_type) {
       "x" = "The left side of the {formula_type} formula is
       {.code {deparse1(left)}}.",
       "i" = "Write a label, such as {.code steepness}, or its log or logit,
-      such as {.code log(q)}."
+      such as {.code log(q)}. A process or prior on an estimated
+      {.val mean_length_old} is written
+      {.code {deparse1(length_difference)} ~ ...}."
     ))
   }
   target <- if (is_link) {
@@ -1927,21 +1945,61 @@ formula_target <- function(left, formula_type) {
     renamed_labels[["old_label"]] == target[["label"]],
   ]
   if (nrow(renamed) > 0) {
-    new_label <- renamed[["label"]]
     # The old label's prefix is the scale it is estimated on, such as logit
     # for logit_steep.
     link <- sub("_.*", "", renamed[["old_label"]])
-    cli::cli_abort(c(
-      "x" = "The {formula_type} formula names {.val {target[['label']]}}.",
-      "i" = "{.val {target[['label']]}} is now written
-      {.code {link}({new_label})}.",
-      "i" = if (formula_type == "prior") {
-        "For a prior on {.val {new_label}} itself, write
-        {.code {new_label} ~ ...}."
-      }
-    ))
+    new_label <- renamed[["label"]]
+    stop_old_label(
+      target[["label"]], new_label, link_form(new_label, link), formula_type
+    )
   }
   target
+}
+
+#' Stop on a formula that names an old label
+#'
+#' @param old_label The label the formula names, such as log_q.
+#' @param label The natural label that replaced it, such as q.
+#' @param working_form The left side that names the label on the scale it is
+#'   estimated on, such as `log(q)` (link_form()).
+#' @param formula_type "process" or "prior".
+#' @noRd
+stop_old_label <- function(old_label, label, working_form, formula_type) {
+  cli::cli_abort(c(
+    "x" = "The {formula_type} formula names {.val {old_label}}.",
+    "i" = "{.val {old_label}} is now written {.code {working_form}}.",
+    "i" = if (formula_type == "prior") {
+      "For a prior on {.val {label}} itself, write {.code {label} ~ ...}."
+    }
+  ))
+}
+
+#' The left side of a formula that names a label on a scale
+#'
+#' `log(q)` for q on the log scale, the label itself on the natural scale,
+#' and `log(mean_length_old - mean_length_young)` for mean_length_old on the
+#' log_difference scale.
+#'
+#' @param label The label.
+#' @param link "identity", "log", "logit" or "log_difference".
+#' @noRd
+link_form <- function(label, link) {
+  switch(link,
+    identity = label,
+    log_difference = deparse1(length_difference),
+    paste0(link, "(", label, ")")
+  )
+}
+
+#' The name of a scale in messages
+#' @param link "identity", "log", "logit" or "log_difference".
+#' @noRd
+scale_name <- function(link) {
+  switch(link,
+    identity = "natural",
+    log_difference = deparse1(length_difference),
+    link
+  )
 }
 
 #' Stop when a process names its target on another scale than the model
@@ -1953,27 +2011,18 @@ formula_target <- function(left, formula_type) {
 #'
 #' @param target The target's label.
 #' @param link The link the formula writes.
-#' @param transformation The target's transformation, from its rules.
+#' @param transformation The scale the model estimates the target on.
 #' @noRd
 check_process_link <- function(target, link, transformation) {
   if (link == transformation) {
     return(invisible(TRUE))
   }
-  right_formula <- if (transformation == "identity") {
-    target
-  } else {
-    paste0(transformation, "(", target, ")")
-  }
-  scale <- if (transformation == "identity") {
-    "natural"
-  } else {
-    transformation
-  }
+  right_formula <- link_form(target, transformation)
   cli::cli_abort(c(
     "x" = "The process formula names {.val {target}} on the
-    {if (link == 'identity') 'natural' else link} scale.",
-    "i" = "{.val {target}} is estimated on the {scale} scale, and its process
-    runs on that scale.",
+    {scale_name(link)} scale.",
+    "i" = "{.val {target}} is estimated on the {scale_name(transformation)}
+    scale, and its process runs on that scale.",
     "i" = "Write {.code {right_formula} ~ ...}."
   ))
 }

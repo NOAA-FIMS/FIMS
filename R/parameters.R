@@ -745,7 +745,9 @@ to_natural_scale <- function(value, transformation, lower, upper) {
   switch(transformation,
     identity = value,
     log = exp(value),
-    logit = inv_logit(lower, upper, value)
+    logit = inv_logit(lower, upper, value),
+    # An estimated L2 is L1 + exp(x), with L1 as `lower`.
+    log_difference = lower + exp(value)
   )
 }
 
@@ -796,7 +798,9 @@ check_natural_values <- function(parameters, transformation, lower, upper) {
 #' is added under its natural name, such as "NaturalMortality.M", with the
 #' expressions the forms used before they read natural values, so the
 #' objective does not change: exp(x) and inv_logit(lower, upper, x) =
-#' lower + (upper - lower) / (1 + exp(-x)).
+#' lower + (upper - lower) / (1 + exp(-x)). A growth value is added only for
+#' a prior on it, and the bound of a growth length is the other length, read
+#' by its natural name (growth_natural_specs()).
 #'
 #' @param parameters The flat parameter list, with derived values.
 #' @param model_data The model data, whose `natural_parameters` give the
@@ -808,13 +812,34 @@ natural_parameters <- function(parameters, model_data) {
     spec <- model_data[["natural_parameters"]][[natural_name]]
     parameters[[natural_name]] <- to_natural_scale(
       parameters[[spec[["working_name"]]]], spec[["transformation"]],
-      spec[["lower"]], spec[["upper"]]
+      model_bound(spec[["lower"]], parameters),
+      model_bound(spec[["upper"]], parameters)
     )
   }
   parameters
 }
 
+#' The value of a bound in the model
+#'
+#' A number, or for a growth length the other length, by its natural name
+#' (growth_natural_specs()). With `positions`, a bound with more than 1 value
+#' is read at them, the values a prior scores.
+#'
+#' @param bound A number or a natural name.
+#' @param parameters The flat parameter list, with natural values.
+#' @param positions The positions to read, or NULL for every value.
+#' @noRd
+model_bound <- function(bound, parameters, positions = NULL) {
+  if (!is.character(bound)) {
+    return(bound)
+  }
+  value <- parameters[[bound]]
+  if (is.null(positions) || length(value) == 1) value else value[positions]
+}
+
 #' The working name, transformation and bounds of each natural name
+#'
+#' Growth values follow, only those a prior scores (growth_natural_specs()).
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @return A list by natural name, for `model_data$natural_parameters`.
@@ -830,7 +855,10 @@ natural_parameter_specs <- function(parameter_table) {
       upper = rows[["upper"]][row]
     )
   })
-  stats::setNames(specs, rows[["natural_name"]])
+  c(
+    stats::setNames(specs, rows[["natural_name"]]),
+    growth_natural_specs(parameter_table)
+  )
 }
 
 #' Log of the derivative of each natural value by its working value
@@ -839,17 +867,22 @@ natural_parameter_specs <- function(parameter_table) {
 #' and the model samples the working value, so the posterior needs
 #' log |d natural / d working|. For x = exp(w) it is log(x). For
 #' x = a + (b - a) / (1 + exp(-w)) it is log(x - a) + log(b - x) -
-#' log(b - a).
+#' log(b - a), so log(L1) + log(L2 - L1) - log(L2) for L1 on the logit scale
+#' bounded by 0 and L2. For an estimated L2 = L1 + exp(w) it is log(L2 - L1).
 #'
 #' @param natural_value The natural values the prior scores.
 #' @param jacobian The prior's `jacobian`: the `transformation`, `lower`
-#'   and `upper` of its target.
+#'   and `upper` of its target. A bound that is a growth length holds its
+#'   values (model_bound()).
 #' @noRd
 log_jacobian <- function(natural_value, jacobian) {
   if (jacobian[["transformation"]] == "log") {
     return(log(natural_value))
   }
   lower <- jacobian[["lower"]]
+  if (jacobian[["transformation"]] == "log_difference") {
+    return(log(natural_value - lower))
+  }
   upper <- jacobian[["upper"]]
   log(natural_value - lower) + log(upper - natural_value) - log(upper - lower)
 }

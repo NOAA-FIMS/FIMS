@@ -62,7 +62,7 @@ parameters_with_priors <- small_parameters |>
     fleet = "survey1"
   ) |>
   add_priors(
-    log_mean_length_young ~ normal(mean = log(280), sd = 0.1),
+    log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
     module_name = "Growth"
   )
 
@@ -153,6 +153,53 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
   )
   #' @description Test that a prior on log(q) has no Jacobian, as it is on the scale the model estimates.
   expect_null(working_density[["jacobian"]])
+  # Priors on the natural k, L1 and L2 of growth with L1 and L2 estimated.
+  growth_densities <- small_parameters |>
+    dplyr::bind_rows(growth) |>
+    add_priors(
+      growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
+      module_name = "Growth"
+    ) |>
+    add_priors(
+      mean_length_old ~ normal(mean = 700, sd = 50),
+      module_name = "Growth"
+    ) |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    FIMS:::prior_densities()
+  #' @description Test that priors on the natural k and L2 score them by their natural names, with the Jacobian of log k and of log(L2 - L1), whose bound is L1.
+  expect_equal(
+    object = lapply(growth_densities, `[`, c("target", "jacobian")),
+    expected = list(
+      list(
+        target = "Growth.growth_coefficient",
+        jacobian = list(transformation = "log", lower = 0, upper = Inf)
+      ),
+      list(
+        target = "Growth.mean_length_old",
+        jacobian = list(
+          transformation = "log_difference",
+          lower = "Growth.mean_length_young", upper = Inf
+        )
+      )
+    )
+  )
+  logit_density <- small_parameters |>
+    dplyr::bind_rows(with_constant_mean_length_old(growth)) |>
+    add_priors(
+      mean_length_young ~ normal(mean = 280, sd = 20),
+      module_name = "Growth"
+    ) |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    FIMS:::prior_densities()
+  #' @description Test that a prior on the natural L1 below a constant L2 has the Jacobian of the logit scale bounded by 0 and L2.
+  expect_equal(
+    object = logit_density[[1]][["jacobian"]],
+    expected = list(
+      transformation = "logit", lower = 0, upper = "Growth.mean_length_old"
+    )
+  )
 })
 
 test_that("`add_priors()` takes any density of the uncertainty column by its names there", {
@@ -242,13 +289,14 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
   # An estimated L2 is estimated as log(L2 - L1).
   difference_densities <- parameters_with_priors |>
     add_priors(
-      log_difference_mean_length_old ~ normal(mean = log(440), sd = 0.1),
+      log(mean_length_old - mean_length_young) ~
+        normal(mean = log(440), sd = 0.1),
       module_name = "Growth"
     ) |>
     FIMS:::initialize_parameters() |>
     purrr::pluck("parameter_table") |>
     FIMS:::initialize_densities()
-  #' @description Test that a prior on an estimated L2 targets log_difference_mean_length_old, the log of L2 - L1, in the model.
+  #' @description Test that a prior on log(mean_length_old - mean_length_young), for an estimated L2, targets log_difference_mean_length_old in the model.
   expect_contains(
     object = purrr::map_chr(difference_densities, "target"),
     expected = "Growth.log_difference_mean_length_old"
@@ -689,24 +737,51 @@ test_that("`add_priors()` returns correct error messages", {
     ),
     regexp = "already has a prior"
   )
-  #' @description Test that `add_priors()` errors for a growth label without its estimation scale, so the scale is never guessed.
+  # L1 and L2 estimated, so L1 is on the log scale and L2 is log(L2 - L1).
+  growth_parameters <- dplyr::bind_rows(small_parameters, growth)
+  #' @description Test that `add_priors()` errors for log(mean_length_old) on an estimated L2, which is estimated as log(L2 - L1), and names that formula.
   expect_error(
     object = add_priors(
       parameters_with_priors,
-      growth_coefficient ~ normal(mean = 0.2, sd = 0.1),
+      log(mean_length_old) ~ normal(mean = log(720), sd = 0.1),
       module_name = "Growth"
     ),
-    regexp = "log scale"
+    regexp = "estimated\\s+on\\s+the\\s+log\\(mean_length_old\\s+-\\s+mean_length_young\\)\\s+scale"
   )
-  #' @description Test that `add_priors()` errors for an estimated L2 named on the log scale, since it is estimated as log(L2 - L1).
+  #' @description Test that `add_priors()` errors for log(mean_length_young) below a constant L2, as L1 is then on the logit scale, and names that formula.
   expect_error(
     object = add_priors(
-      parameters_with_priors,
-      log_mean_length_old ~ normal(mean = log(720), sd = 0.1),
+      with_constant_mean_length_old(growth_parameters),
+      log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
       module_name = "Growth"
     ),
-    regexp = "There are no"
+    regexp = "logit\\s+scale(.|\n)*logit\\(mean_length_young\\)\\s+~"
   )
+  # The old names, by the scale each label is estimated on.
+  old_names <- c(
+    log_growth_coefficient = "log\\(growth_coefficient\\)",
+    log_difference_mean_length_old =
+      "log\\(mean_length_old\\s+-\\s+mean_length_young\\)",
+    log_mean_length_old =
+      "log\\(mean_length_old\\s+-\\s+mean_length_young\\)",
+    logit_mean_length_young = "log\\(mean_length_young\\)"
+  )
+  for (old_name in names(old_names)) {
+    #' @description Test that `add_priors()` stops on an old growth name, gives the formula it is now written as, and gives the prior on the natural label.
+    expect_error(
+      object = add_priors(
+        growth_parameters,
+        stats::as.formula(paste(old_name, "~ normal(mean = 0, sd = 1)")),
+        module_name = "Growth"
+      ),
+      regexp = paste0(
+        "names\\s+\"", old_name, "\"(.|\n)*is\\s+now\\s+written\\s+`",
+        old_names[[old_name]], "`(.|\n)*write\\s+`",
+        sub("^(log_difference|logit|log)_", "", old_name), "\\s+~"
+      ),
+      info = old_name
+    )
+  }
   # data_big has weight at age, so growth defaults to EWAA, whose 1 row
   # names the type and holds no value.
   #' @description Test that `add_priors()` stops on a growth parameter of EWAA growth and says EWAA has no growth parameters to vary.
@@ -877,7 +952,7 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
   # The growth coefficient of 0.2 is estimated as its log, about -1.61.
   growth_prior <- parameters_with_priors |>
     add_priors(
-      log_growth_coefficient ~ dlnorm(meanlog = 0, sdlog = 1),
+      log(growth_coefficient) ~ dlnorm(meanlog = 0, sdlog = 1),
       module_name = "Growth"
     )
   #' @description Test that a lognormal prior on a growth value is checked on the log scale the model estimates it, where a coefficient of 0.2 is negative.
@@ -886,6 +961,28 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
       FIMS:::initialize_parameters(growth_prior)[["parameter_table"]]
     ),
     regexp = "\"Growth.log_growth_coefficient\"\\s+has\\s+a\\s+value\\s+of\\s+0"
+  )
+})
+
+test_that("`prior_densities()` errors for a prior on a natural value it cannot compute", {
+  # A natural growth value is computed from the scale it is estimated on
+  # (growth_natural_specs()), so a table without that scale has none.
+  parameter_table <- small_parameters |>
+    dplyr::bind_rows(growth) |>
+    add_priors(
+      growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
+      module_name = "Growth"
+    ) |>
+    FIMS:::initialize_parameters() |>
+    purrr::pluck("parameter_table") |>
+    dplyr::mutate(working_scale = dplyr::if_else(
+      natural_name %in% "Growth.growth_coefficient",
+      NA_character_, working_scale
+    ))
+  #' @description Test that a prior on a natural value with no transformation stops, so jacobian = TRUE cannot leave out its Jacobian silently.
+  expect_error(
+    object = FIMS:::prior_densities(parameter_table),
+    regexp = "\"Growth.growth_coefficient\"\\s+has\\s+no\\s+natural\\s+value"
   )
 })
 

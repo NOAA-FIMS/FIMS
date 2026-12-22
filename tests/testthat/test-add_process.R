@@ -635,7 +635,7 @@ test_that("`add_process()` with `cbind()` writes an iid process on each target a
   )
 })
 
-test_that("`add_process()` with `cbind()` names growth parameters by the scale the model estimates them on", {
+test_that("`add_process()` with `cbind()` takes growth parameters with the link of the scale the model estimates them on", {
   # Penalized processes with a constant sd, so the model is only checked
   # through its inputs.
   add_growth_process <- function(parameters, formula) {
@@ -649,15 +649,15 @@ test_that("`add_process()` with `cbind()` names growth parameters by the scale t
   correlated <- add_growth_process(
     von_bertalanffy_parameters,
     cbind(
-      log_mean_length_young, log_difference_mean_length_old,
-      log_growth_coefficient
+      log(mean_length_young), log(mean_length_old - mean_length_young),
+      log(growth_coefficient)
     ) ~ (1 | year)
   )
   # L1 by year needs L2 by year, so 1 call per target puts L2 first.
   separate <- von_bertalanffy_parameters |>
-    add_growth_process(log_difference_mean_length_old ~ (1 | year)) |>
-    add_growth_process(log_mean_length_young ~ (1 | year)) |>
-    add_growth_process(log_growth_coefficient ~ (1 | year))
+    add_growth_process(log(mean_length_old - mean_length_young) ~ (1 | year)) |>
+    add_growth_process(log(mean_length_young) ~ (1 | year)) |>
+    add_growth_process(log(growth_coefficient) ~ (1 | year))
   #' @description Test that `add_process()` with `cbind()` of L1, L2 and k, while L2 has 1 estimated row, writes the rows of 1 call per target with L2 first, named by the working labels.
   expect_equal(
     object = dplyr::filter(correlated, label != "cholesky_correlation"),
@@ -668,8 +668,8 @@ test_that("`add_process()` with `cbind()` names growth parameters by the scale t
     object = add_growth_process(
       von_bertalanffy_parameters,
       cbind(
-        log_difference_mean_length_old, log_mean_length_young,
-        log_growth_coefficient
+        log(mean_length_old - mean_length_young), log(mean_length_young),
+        log(growth_coefficient)
       ) ~ (1 | year)
     ) |>
       dplyr::filter(label != "cholesky_correlation"),
@@ -1387,6 +1387,15 @@ test_that("`add_process()` returns correct error messages for the formula", {
     ),
     regexp = "left\\s+side\\s+of\\s+the\\s+process\\s+formula"
   )
+  #' @description Test that `add_process()` errors for a difference of lengths other than L2 - L1 and names the 1 difference a formula can take.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      log(mean_length_young - mean_length_old) ~ (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "left\\s+side(.|\n)*log\\(mean_length_old\\s+-\\s+mean_length_young\\)"
+  )
 })
 
 test_that("`add_process()` returns correct error messages for a process by age", {
@@ -1690,20 +1699,42 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
     ),
     regexp = "\"q\"(.|\n)*is\\s+not\\s+a\\s+parameter(.|\n)*across\\s+modules"
   )
-  #' @description Test that `add_process()` errors for `cbind()` with a growth tibble label and names the label of the scale the model estimates it on, as for 1 target.
+  #' @description Test that `add_process()` errors for `cbind()` with a growth label with no link and names the link of the scale the model estimates it on, as for 1 target.
   expect_error(
     object = add_process(
       von_bertalanffy_parameters,
-      cbind(growth_coefficient, log_difference_mean_length_old) ~ (1 | year),
+      cbind(
+        growth_coefficient, log(mean_length_old - mean_length_young)
+      ) ~ (1 | year),
       module_name = "Growth"
     ),
-    regexp = "named \"log_growth_coefficient\", not \"growth_coefficient\""
+    regexp = "\"growth_coefficient\"\\s+on\\s+the\\s+natural(.|\n)*log\\(growth_coefficient\\)"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with an old growth name and gives the formula to write, as for 1 target.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      cbind(log_mean_length_young, log(growth_coefficient)) ~ (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "names\\s+\"log_mean_length_young\"(.|\n)*log\\(mean_length_young\\)"
+  )
+  #' @description Test that `add_process()` errors for `cbind()` with L1 - L2 in place of L2 - L1 and gives the formula for an estimated L2.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      cbind(
+        log(mean_length_young - mean_length_old), log(growth_coefficient)
+      ) ~ (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "2\\s+different\\s+targets(.|\n)*log\\(mean_length_old\\s+-\\s+mean_length_young\\)"
   )
   #' @description Test that `add_process()` errors for `cbind()` with L1 but not L2 while the estimated L2 has 1 row, as for 1 target.
   expect_error(
     object = add_process(
       von_bertalanffy_parameters,
-      cbind(log_mean_length_young, log_growth_coefficient) ~ (1 | year),
+      cbind(log(mean_length_young), log(growth_coefficient)) ~ (1 | year),
       module_name = "Growth"
     ),
     regexp = "need.*mean_length_old.*by year"

@@ -140,11 +140,18 @@ prior_densities <- function(parameter_table, model_data = NULL) {
       fleet = NA_character_
     )
     if (is_natural) {
-      spec[["jacobian"]] <- list(
-        transformation = target_rows[["working_scale"]][1],
-        lower = target_rows[["lower"]][1],
-        upper = target_rows[["upper"]][1]
-      )
+      # The transformation and bounds of the target's natural value. The
+      # bound of a growth length is the other length, by its natural name.
+      natural_spec <- natural_parameter_specs(parameter_table)[[target]]
+      # Without it, fit_fims(jacobian = TRUE) would add no Jacobian.
+      if (is.null(natural_spec)) {
+        cli::cli_abort(c(
+          "x" = "The prior on {.val {target}} has no natural value to score.",
+          "i" = "Write the prior on the scale the model estimates its target
+          on, such as {.code log(q) ~ ...}."
+        ))
+      }
+      spec[["jacobian"]] <- natural_spec[c("transformation", "lower", "upper")]
       target_rows[["value"]] <- target_rows[["original_value"]]
     }
     # The prior's rows must be its density's parameters, such as log_sd,
@@ -1051,11 +1058,11 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
 #' Stop when a prior's density cannot score a value of its target
 #'
 #' The target's values are on the scale the prior names, such as
-#' log(growth_coefficient) for a prior on log_growth_coefficient, so a
-#' lognormal prior on a value of 0 or less, which would make the objective
-#' NaN, is found here. add_priors() checks only the prior's own parameters,
-#' because the values can be edited after it and growth values reach their
-#' estimation scale only here (growth_to_working_scale()).
+#' log k for a prior on `log(growth_coefficient)`, so a lognormal prior on
+#' a value of 0 or less, which would make the objective NaN, is found here.
+#' add_priors() checks only the prior's own parameters, because the values
+#' can be edited after it and growth values reach their estimation scale
+#' only here (growth_to_working_scale()).
 #'
 #' @param rows The prior's own rows.
 #' @param target_rows The target's rows in the parameter table.
