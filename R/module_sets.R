@@ -92,8 +92,11 @@ set_value <- function(value, sets, set) {
 #'   "Selectivity.fleet1".
 #' @param sets The output of parameter_sets().
 #' @param n_categories The number of categories.
-#' @return A list with `set` (the module set of each category) and `values`
-#'   (by module set, the parameters by label).
+#' @return A list with `set` (the module set of each category), `values`
+#'   (by module set, the parameters by label) and `by_category` (by
+#'   category, the parameters by label of its set). A module that is called
+#'   once per set reads `values`, and maps its results to the categories with
+#'   `set`.
 #' @noRd
 module_sets <- function(values, prefix, sets, n_categories) {
   flat_names <- paste(prefix, names(values), sep = ".")
@@ -104,12 +107,15 @@ module_sets <- function(values, prefix, sets, n_categories) {
   }, character(1))
   set <- match(keys, unique(keys))
   first_category <- match(unique(keys), keys)
+  values_by_set <- lapply(first_category, function(category) {
+    Map(function(value, name) {
+      set_value(value, sets[[name]], sets[[name]][["set"]][category])
+    }, values, flat_names)
+  })
   list(
     set = set,
-    values = lapply(first_category, function(category) {
-      Map(function(value, name) {
-        set_value(value, sets[[name]], sets[[name]][["set"]][category])
-      }, values, flat_names)
-    })
+    values = values_by_set,
+    # The same values, not copies, so no more is recorded on the tape.
+    by_category = values_by_set[set]
   )
 }
