@@ -1212,7 +1212,9 @@ check_correlated_formula <- function(formula, target_terms, targets) {
 check_one_correlated_process <- function(parameters, module_name, fleet,
                                          transition_name) {
   owner <- dplyr::coalesce(fleet, transition_name)
+  # A multivariate normal prior's correlation rows are not a process.
   is_correlation <- parameters[["label"]] %in% "cholesky_correlation" &
+    parameters[["distribution_type"]] %in% "process" &
     parameters[["module_name"]] %in% module_name &
     parameter_owner(parameters) %in% owner
   if (!any(is_correlation)) {
@@ -1344,7 +1346,8 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
   ))
 }
 
-#' Add a prior on 1 parameter, or a penalty on a model quantity
+#' Add a prior on 1 parameter or on several together, or a penalty on a
+#' model quantity
 #'
 #' `log(q) ~ normal(mean = log(0.5), sd = 0.2)`. The prior's mean is written as
 #' a constant expected_mean row, and its other parameters as constant rows by
@@ -1394,6 +1397,42 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' - An estimated likelihood parameter by its Data label, such as
 #'   `index_log_sd`.
 #'
+#' A multivariate normal prior scores 2 or more targets together, such as M
+#' and the von Bertalanffy growth coefficient k, with a mean and covariance
+#' from FishLife:
+#' `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean,
+#' sigma = prior_sigma)`, with `module_name = c("NaturalMortality",
+#' "Growth")`. Each target is named as above, and `mean` and `sigma` are on
+#' the scales `cbind()` names. Their values are in the order of `cbind()`.
+#'
+#' A constant target is scored too, as in a prior on 1 target. With M
+#' constant and k estimated, the prior acts on k as its density given M,
+#' plus a constant.
+#'
+#' Names are not needed, but any names of `mean`, or of the rows and columns
+#' of `sigma`, must be the targets as `cbind()` writes them, in its order,
+#' such as `c("log(M)", "log(growth_coefficient)")`. So a mean from FishLife,
+#' whose names differ, is renamed or given to [unname()].
+#'
+#' To correlate the values of 1 parameter by year, by age, or across the
+#' levels of an axis, such as q by area, use [add_process()]. Each target of
+#' a multivariate normal prior is 1 value, such as k shared by both sexes in
+#' a model with 2 sexes. A target with values by axis level, such as M by
+#' sex, is not supported yet, and `add_priors()` stops.
+#'
+#' The prior writes an `expected_mean` and a `log_sd` row for each target,
+#' with the distribution "Dmvnorm", and 1 `cholesky_correlation` row per
+#' pair of targets in the first target's module. Each correlation row names
+#' its pair, such as
+#' `NaturalMortality.log_M:Growth.log_growth_coefficient`. It holds the
+#' value a correlated process stores (see [add_process()]), so both use 1
+#' density. That value is not the correlation itself: with 2 targets, a
+#' value x is a correlation of x / sqrt(1 + x^2), so a correlation of 0.5 is
+#' stored as 0.577. [get_estimates()] reports the pair's correlation on a
+#' row labeled with the pair and `_prior_correlation`. With
+#' `jacobian = TRUE`, [fit_fims()] adds the log Jacobian of each natural
+#' target, such as M in `cbind(M, growth_coefficient)`.
+#'
 #' `add_priors()` also adds a penalty on a model quantity: a term in the
 #' objective that pulls the quantity toward the mean you give. Give
 #' `module_name = "Population"` and the years it scores in `years`, such as
@@ -1432,7 +1471,12 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' @inheritParams add_process
 #' @param formula `target ~ normal(mean = , sd = )`, or `target ~` another
 #'   distribution with its arguments. Each argument is 1 number, and the
-#'   distribution scores the target on the scale the left side names.
+#'   distribution scores the target on the scale the left side names. Or
+#'   `cbind(target_1, target_2) ~ dmvnorm(mean = , sigma = )`, with 1 mean
+#'   per target and a covariance matrix.
+#' @param module_name,fleet Which module and fleet the target belongs to.
+#'   For a prior with `cbind()`, 1 value shared by all targets, or 1 per
+#'   target in the order of `cbind()`.
 #' @param years,ages For a penalty, the years it scores, and for a quantity
 #'   by age, the ages. A prior on a parameter scores each of its values and
 #'   takes neither.
@@ -1461,10 +1505,40 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
 #'     module_name = "Population", years = 30
 #'   )
+#' # A multivariate normal prior on log M and log k, such as from FishLife.
+#' # Data with no weight at age give von Bertalanffy growth.
+#' data_von_bertalanffy <- FIMSFrame(
+#'   dplyr::filter(data_big, type != "weight_at_age")
+#' )
+#' prior_mean <- c(log(0.25), log(0.18))
+#' prior_sigma <- matrix(c(0.04, 0.03, 0.03, 0.09), 2)
+#' setup_default_parameters(data_von_bertalanffy) |>
+#'   # Estimate M, which is constant by default, so the prior acts on M and k.
+#'   dplyr::mutate(estimation_type = dplyr::if_else(
+#'     label == "M", "fixed_effects", estimation_type
+#'   )) |>
+#'   add_priors(
+#'     cbind(log(M), log(growth_coefficient)) ~
+#'       dmvnorm(mean = prior_mean, sigma = prior_sigma),
+#'     module_name = c("NaturalMortality", "Growth")
+#'   )
 #' }
 add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
                        years = NULL, ages = NULL) {
   parameters <- add_process_columns(parameters)
+  if (length(formula) == 3 && is.call(formula[[2]]) &&
+    identical(formula[[2]][[1]], as.name("cbind"))) {
+    if (!is.null(years) || !is.null(ages)) {
+      cli::cli_abort(c(
+        "x" = "{.arg years} or {.arg ages} is given for a prior on
+        {.code {deparse1(formula[[2]])}}.",
+        "i" = "They pick the values of a model quantity, such as
+        {.val spawning_biomass}. A prior on parameters scores each of their
+        values."
+      ))
+    }
+    return(add_multivariate_prior(parameters, formula, module_name, fleet))
+  }
   # The target is its natural label, or its link on the scale it is
   # estimated on, such as log(M).
   left <- formula_target(formula[[2]], "prior")
@@ -1644,6 +1718,14 @@ read_prior <- function(prior, target, environment) {
   families <- data_families()
   name <- if (is.call(prior)) deparse1(prior[[1]]) else ""
   family <- if (name == "normal") "dnorm" else name
+  if (family == "dmvnorm") {
+    cli::cli_abort(c(
+      "x" = "The prior on {.val {target}} is {.code dmvnorm()}.",
+      "i" = "A multivariate normal prior is on 2 or more targets, named in
+      {.code cbind()}, such as {.code cbind(log(M), log(growth_coefficient))
+      ~ dmvnorm(mean = , sigma = )}."
+    ))
+  }
   if (!family %in% names(families)) {
     cli::cli_abort(c(
       "x" = "The prior is {.code {deparse1(prior)}}.",
@@ -1792,6 +1874,266 @@ prior_template <- function(parameters, target, distribution) {
   # column that is not reserved, such as an axis, which covers every level.
   template[setdiff(names(template), partition_reserved_names)] <- NA
   template
+}
+
+#' Write 1 multivariate normal prior on several targets
+#'
+#' `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean,
+#' sigma = prior_sigma)` writes an expected_mean and a log_sd row for each
+#' target, as a normal prior does, with the distribution "Dmvnorm". It then
+#' writes 1 cholesky_correlation row per pair of targets in the first
+#' target's module and owner, in the order RTMB::unstructured() reads its
+#' free values. A
+#' pair's `target_label` names its 2 targets by flat name, such as
+#' "NaturalMortality.log_M:Growth.log_growth_coefficient", because the
+#' targets can be in 2 modules. multivariate_prior_densities() reads the rows
+#' as 1 density.
+#' @inheritParams add_priors
+#' @noRd
+add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
+  target_terms <- as.list(formula[[2]])[-1]
+  terms <- vapply(target_terms, deparse1, character(1))
+  n_targets <- length(terms)
+  if (n_targets < 2) {
+    cli::cli_abort(c(
+      "x" = "{.code cbind()} names {.val {terms}}.",
+      "i" = "A multivariate normal prior needs 2 or more targets. For 1
+      target, write {.code {terms} ~ normal(mean = , sd = )}."
+    ))
+  }
+  if (!length(module_name) %in% c(1, n_targets) ||
+    !length(fleet) %in% c(1, n_targets)) {
+    cli::cli_abort(c(
+      "x" = "{.code cbind()} names {n_targets} targets, with
+      {length(module_name)} {.arg module_name} and {length(fleet)}
+      {.arg fleet} value{?s}.",
+      "i" = "Give 1 {.arg module_name} and 1 {.arg fleet} shared by all
+      targets, or 1 per target in the order of {.code cbind()}."
+    ))
+  }
+  module_name <- rep_len(module_name, n_targets)
+  fleet <- rep_len(fleet, n_targets)
+  targets <- lapply(seq_len(n_targets), function(index) {
+    target <- prior_target(
+      parameters, formula_target(target_terms[[index]], "prior"),
+      module_name[index], fleet[index]
+    )
+    check_multivariate_prior_target(parameters, target, terms[index])
+    check_new_prior(parameters, target, module_name[index])
+    target
+  })
+  # 1 parameter named twice, such as cbind(M, log(M)), would be scored as 2
+  # values.
+  target_row <- vapply(targets, function(target) {
+    which(target[["is_target"]])
+  }, integer(1))
+  if (anyDuplicated(target_row) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.code cbind()} names {.val {terms}}, and
+      {.val {terms[target_row %in% target_row[duplicated(target_row)]]}} are
+      the same parameter.",
+      "i" = "Name each parameter once."
+    ))
+  }
+  prior <- read_multivariate_prior(formula[[3]], terms, environment(formula))
+  templates <- lapply(targets, function(target) {
+    prior_template(parameters, target, "Dmvnorm")
+  })
+  target_names <- vapply(templates, function(template) {
+    flat_name(template, template[["target_label"]])
+  }, character(1))
+  # A pair's target_label joins its 2 flat names with ":", and
+  # multivariate_prior_densities() splits it there.
+  has_colon <- grepl(":", target_names, fixed = TRUE)
+  if (any(has_colon)) {
+    colon_fleets <- vapply(templates[has_colon], function(template) {
+      template[["fleet"]][1]
+    }, character(1))
+    cli::cli_abort(c(
+      "x" = "The fleet {.val {unique(colon_fleets)}} has a {.val :} in its
+      name.",
+      "i" = "The correlation rows of a multivariate normal prior name their 2
+      targets joined by {.val :}, so a fleet in the prior cannot have one.",
+      "i" = "Rename the fleet in the data, such as {.val survey_1}."
+    ))
+  }
+  target_rows <- lapply(seq_len(n_targets), function(index) {
+    dplyr::mutate(templates[[index]][c(1, 1), ],
+      label = c("expected_mean", "log_sd"),
+      value = c(prior[["mean"]][index], prior[["log_sd"]][index])
+    )
+  })
+  # The lower triangle of the correlation matrix, by column: a:b, a:c, b:c.
+  pairs <- which(lower.tri(diag(n_targets)), arr.ind = TRUE)
+  correlations <- dplyr::mutate(templates[[1]][rep(1, nrow(pairs)), ],
+    label = "cholesky_correlation",
+    value = prior[["cholesky_correlation"]],
+    target_label = paste(
+      target_names[pairs[, "col"]], target_names[pairs[, "row"]],
+      sep = ":"
+    )
+  )
+  dplyr::bind_rows(parameters, target_rows, correlations)
+}
+
+#' Stop unless a target of a multivariate normal prior is 1 value
+#'
+#' The prior scores 1 value of each target. A target with values by year or
+#' age has several values, and the prior would score 1 of them. A target
+#' with values by axis level, such as M by sex, needs 1 draw per category,
+#' which is not supported yet. A constant target is scored, as in a prior on
+#' 1 target.
+#'
+#' @param parameters The parameter tibble.
+#' @param target The output of prior_target().
+#' @param term The target as `cbind()` names it.
+#' @noRd
+check_multivariate_prior_target <- function(parameters, target, term) {
+  rows <- dplyr::filter(parameters, target[["is_target"]])
+  if (any(!is.na(rows[["timing"]]) | !is.na(rows[["age"]]))) {
+    cli::cli_abort(c(
+      "x" = "{.code {term}} has values by year or age.",
+      "i" = "A multivariate normal prior scores 1 value of each target.",
+      "i" = "To link the values of 1 parameter by year, use
+      {.fn add_process}, such as {.code log(M) ~ 1 + (1 | year)}."
+    ))
+  }
+  # Columns that are not reserved are axes, such as sex.
+  axes <- setdiff(names(rows), partition_reserved_names)
+  by_axis <- axes[vapply(axes, function(axis) {
+    any(!is.na(rows[[axis]]))
+  }, logical(1))]
+  if (length(by_axis) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.code {term}} has values by {.val {by_axis}}.",
+      "i" = "A multivariate normal prior on values by axis level, such as M
+      by sex, is not supported yet.",
+      "i" = "Give the target 1 value shared by every category, or link its
+      values across levels with {.fn add_process}."
+    ))
+  }
+  if (nrow(rows) != 1) {
+    cli::cli_abort(c(
+      "x" = "{.code {term}} has {nrow(rows)} values.",
+      "i" = "A multivariate normal prior scores 1 value of each target."
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Read a multivariate normal prior's mean and covariance
+#'
+#' `sigma` becomes 1 sd per target and the free values of
+#' RTMB::unstructured() for its correlation matrix R. unstructured() makes R
+#' the correlation matrix of L L', with L lower triangular with 1s on its
+#' diagonal, from the lower triangle of L by column. The Cholesky factor of R
+#' with each row divided by its diagonal value is such an L.
+#'
+#' @param prior The right side of the add_priors() formula.
+#' @param terms The targets as `cbind()` names them, which the names of
+#'   `mean` and `sigma`, if any, must be.
+#' @param environment Where the formula was written, for variables in it.
+#' @return A list with the `mean`, the `log_sd` and the
+#'   `cholesky_correlation` free values.
+#' @noRd
+read_multivariate_prior <- function(prior, terms, environment) {
+  usage <- "dmvnorm(mean = , sigma = )"
+  name <- if (is.call(prior)) deparse1(prior[[1]]) else ""
+  if (name != "dmvnorm") {
+    cli::cli_abort(c(
+      "x" = "The prior on {.code cbind()} is {.code {deparse1(prior)}}.",
+      "i" = "A prior on 2 or more targets is {.code {usage}}."
+    ))
+  }
+  unknown <- setdiff(names(prior[-1]), c("mean", "sigma", ""))
+  if (length(unknown) > 0) {
+    cli::cli_abort(c(
+      "x" = "The {.code dmvnorm()} prior gives {.arg {unknown}}.",
+      "i" = "Give it as {.code {usage}}."
+    ))
+  }
+  arguments <- as.list(match.call(function(mean, sigma) NULL, prior))[-1]
+  if (!all(c("mean", "sigma") %in% names(arguments))) {
+    cli::cli_abort(c(
+      "x" = "The {.code dmvnorm()} prior leaves out
+      {.arg {setdiff(c('mean', 'sigma'), names(arguments))}}.",
+      "i" = "Give it as {.code {usage}}."
+    ))
+  }
+  mean <- eval(arguments[["mean"]], environment)
+  sigma <- eval(arguments[["sigma"]], environment)
+  check_multivariate_prior_values(mean, sigma, terms)
+  standard_deviation <- sqrt(diag(sigma))
+  lower <- t(chol(sigma / outer(standard_deviation, standard_deviation)))
+  # Element [i, j] divided by the diagonal value of row i.
+  unit_lower <- lower / diag(lower)
+  list(
+    mean = unname(mean),
+    log_sd = unname(log(standard_deviation)),
+    cholesky_correlation = unit_lower[lower.tri(unit_lower)]
+  )
+}
+
+#' Stop unless a multivariate normal prior's mean and covariance fit its
+#' targets
+#'
+#' Names are read only as a check, so a mean in another order than
+#' `cbind()` stops rather than being read against the wrong target.
+#'
+#' @param mean,sigma The prior's mean and covariance.
+#' @param terms The targets as `cbind()` names them.
+#' @noRd
+check_multivariate_prior_values <- function(mean, sigma, terms) {
+  n_targets <- length(terms)
+  shape <- "{.arg mean} is {n_targets} numbers and {.arg sigma} is a
+  {n_targets} by {n_targets} matrix, 1 row and column per target of
+  {.code cbind()}, in its order."
+  if (!is.numeric(mean) || length(mean) != n_targets ||
+    !all(is.finite(mean)) || !is.matrix(sigma) || !is.numeric(sigma) ||
+    !identical(dim(sigma), c(n_targets, n_targets)) ||
+    !all(is.finite(sigma))) {
+    cli::cli_abort(c(
+      "x" = "The {.code dmvnorm()} prior on {.code {terms}} has a
+      {.arg mean} of length {.val {length(mean)}} and a {.arg sigma} of size
+      {.val {NROW(sigma)}} by {.val {NCOL(sigma)}}.",
+      "i" = shape,
+      "i" = "Every value must be a finite number."
+    ))
+  }
+  given_names <- list(names(mean), rownames(sigma), colnames(sigma))
+  is_misnamed <- vapply(given_names, function(given) {
+    !is.null(given) && !identical(unname(given), terms)
+  }, logical(1))
+  if (any(is_misnamed)) {
+    cli::cli_abort(c(
+      "x" = "The {.code dmvnorm()} prior names its targets
+      {.val {unique(unlist(given_names[is_misnamed]))}}.",
+      "i" = "Names of {.arg mean}, and of the rows and columns of
+      {.arg sigma}, are the targets as {.code cbind()} names them, in its
+      order: {.val {terms}}.",
+      "i" = "Rename them, or remove them with {.fn unname}."
+    ))
+  }
+  if (!isSymmetric(unname(sigma))) {
+    cli::cli_abort(c(
+      "x" = "The {.arg sigma} of the {.code dmvnorm()} prior is not
+      symmetric.",
+      "i" = "A covariance matrix has {.code sigma[i, j] == sigma[j, i]}."
+    ))
+  }
+  is_positive_definite <- !inherits(
+    tryCatch(chol(sigma), error = function(error) error), "error"
+  )
+  if (!is_positive_definite) {
+    cli::cli_abort(c(
+      "x" = "The {.arg sigma} of the {.code dmvnorm()} prior is not positive
+      definite.",
+      "i" = "A covariance matrix has a positive variance for every target and
+      correlations that fit together, so {.code chol(sigma)} works.",
+      "i" = "Check its eigenvalues with {.code eigen(sigma)[[\"values\"]]}."
+    ))
+  }
+  invisible(TRUE)
 }
 
 #' The tibble rows a prior's target names

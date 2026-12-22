@@ -2,7 +2,8 @@
 % Please edit documentation in R/processes.R
 \name{add_priors}
 \alias{add_priors}
-\title{Add a prior on 1 parameter, or a penalty on a model quantity}
+\title{Add a prior on 1 parameter or on several together, or a penalty on a
+model quantity}
 \usage{
 add_priors(
   parameters,
@@ -18,9 +19,13 @@ add_priors(
 
 \item{formula}{\code{target ~ normal(mean = , sd = )}, or \verb{target ~} another
 distribution with its arguments. Each argument is 1 number, and the
-distribution scores the target on the scale the left side names.}
+distribution scores the target on the scale the left side names. Or
+\code{cbind(target_1, target_2) ~ dmvnorm(mean = , sigma = )}, with 1 mean
+per target and a covariance matrix.}
 
-\item{module_name, fleet}{Which module the target belongs to.}
+\item{module_name, fleet}{Which module and fleet the target belongs to.
+For a prior with \code{cbind()}, 1 value shared by all targets, or 1 per
+target in the order of \code{cbind()}.}
 
 \item{years, ages}{For a penalty, the years it scores, and for a quantity
 by age, the ages. A prior on a parameter scores each of its values and
@@ -81,6 +86,40 @@ or logit of a length.
 \code{index_log_sd}.
 }
 
+A multivariate normal prior scores 2 or more targets together, such as M
+and the von Bertalanffy growth coefficient k, with a mean and covariance
+from FishLife:
+\code{cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)}, with \code{module_name = c("NaturalMortality", "Growth")}. Each target is named as above, and \code{mean} and \code{sigma} are on
+the scales \code{cbind()} names. Their values are in the order of \code{cbind()}.
+
+A constant target is scored too, as in a prior on 1 target. With M
+constant and k estimated, the prior acts on k as its density given M,
+plus a constant.
+
+Names are not needed, but any names of \code{mean}, or of the rows and columns
+of \code{sigma}, must be the targets as \code{cbind()} writes them, in its order,
+such as \code{c("log(M)", "log(growth_coefficient)")}. So a mean from FishLife,
+whose names differ, is renamed or given to \code{\link[=unname]{unname()}}.
+
+To correlate the values of 1 parameter by year, by age, or across the
+levels of an axis, such as q by area, use \code{\link[=add_process]{add_process()}}. Each target of
+a multivariate normal prior is 1 value, such as k shared by both sexes in
+a model with 2 sexes. A target with values by axis level, such as M by
+sex, is not supported yet, and \code{add_priors()} stops.
+
+The prior writes an \code{expected_mean} and a \code{log_sd} row for each target,
+with the distribution "Dmvnorm", and 1 \code{cholesky_correlation} row per
+pair of targets in the first target's module. Each correlation row names
+its pair, such as
+\code{NaturalMortality.log_M:Growth.log_growth_coefficient}. It holds the
+value a correlated process stores (see \code{\link[=add_process]{add_process()}}), so both use 1
+density. That value is not the correlation itself: with 2 targets, a
+value x is a correlation of x / sqrt(1 + x^2), so a correlation of 0.5 is
+stored as 0.577. \code{\link[=get_estimates]{get_estimates()}} reports the pair's correlation on a
+row labeled with the pair and \verb{_prior_correlation}. With
+\code{jacobian = TRUE}, \code{\link[=fit_fims]{fit_fims()}} adds the log Jacobian of each natural
+target, such as M in \code{cbind(M, growth_coefficient)}.
+
 \code{add_priors()} also adds a penalty on a model quantity: a term in the
 objective that pulls the quantity toward the mean you give. Give
 \code{module_name = "Population"} and the years it scores in \code{years}, such as
@@ -139,6 +178,23 @@ parameters |>
 parameters |>
   add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
     module_name = "Population", years = 30
+  )
+# A multivariate normal prior on log M and log k, such as from FishLife.
+# Data with no weight at age give von Bertalanffy growth.
+data_von_bertalanffy <- FIMSFrame(
+  dplyr::filter(data_big, type != "weight_at_age")
+)
+prior_mean <- c(log(0.25), log(0.18))
+prior_sigma <- matrix(c(0.04, 0.03, 0.03, 0.09), 2)
+setup_default_parameters(data_von_bertalanffy) |>
+  # Estimate M, which is constant by default, so the prior acts on M and k.
+  dplyr::mutate(estimation_type = dplyr::if_else(
+    label == "M", "fixed_effects", estimation_type
+  )) |>
+  add_priors(
+    cbind(log(M), log(growth_coefficient)) ~
+      dmvnorm(mean = prior_mean, sigma = prior_sigma),
+    module_name = c("NaturalMortality", "Growth")
   )
 }
 }
