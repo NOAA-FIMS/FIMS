@@ -88,24 +88,13 @@ natural_mortality_forms <- list(
   )
 )
 
-# The rules of the NaturalMortality labels. The columns are described in
-# "Module declarations" in R/modules.R.
-# - log_M: 1 row for all ages, or 1 row per age, in all years or in each
-#   year. Each form returns M at every age, so both cores read a
-#   years-by-ages matrix of M (natural_mortality_at_age()).
-# - reference_age: 1 value for all years, read when the model is built
-#   (natural_mortality_inputs()), so it is not an RTMB parameter. is_input is
-#   FALSE because the schedule does not read it.
+# The NaturalMortality module type. Its labels are those of its forms, whose
+# rules sit with each form. See "Module declarations" in R/modules.R.
 natural_mortality_declaration <- list(
   forms = "natural_mortality_forms",
   owner = "population",
   required = TRUE,
-  by_year = TRUE,
-  labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_M", "each_or_all", NA, FALSE, FALSE, FALSE,
-    "reference_age", NA, "no", FALSE, FALSE, FALSE
-  )
+  labels = NULL
 )
 
 #' M at age in every model year

@@ -274,20 +274,20 @@ check_retention_rows <- function(parameters,
   invisible(TRUE)
 }
 
-# The rules of the Retention labels. The columns are described in "Module
-# declarations" in R/modules.R. Retention is not required, because a fleet
-# with no Retention rows keeps every fish. discard_mortality has 1 row for
-# all ages or 1 per age, in every year or in each year. logit_asymptote has
-# 1 value or 1 per year, which check_fleet_parameter_sizes() checks. The
-# form's labels follow the Selectivity rules, such as 1 row per age for
-# AgeSpecific.
+# The rules of the Retention labels that are not labels of a form. The
+# columns are described in "Module declarations" in R/modules.R. Retention is
+# not required, because a fleet with no Retention rows keeps every fish.
+# discard_mortality has 1 row for all ages or 1 per age, in every year or in
+# each year. logit_asymptote has 1 value or 1 per year, which
+# check_fleet_parameter_sizes() checks. The form's labels follow the rules of
+# the selectivity forms, such as 1 row per age for AgeSpecific.
 retention_declaration <- list(
   forms = "selectivity_forms",
   owner = "fleet",
   required = FALSE,
-  by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+    "logit_asymptote", NA, NA, FALSE, FALSE, FALSE,
     "discard_mortality", "each_or_all", NA, FALSE, FALSE, FALSE
   )
 )

@@ -458,6 +458,7 @@ check_parameter_axes <- function(parameters, categories, ages,
     module_rows <- dplyr::filter(module_rows, is.na(.data[["to"]]))
   }
   coverage <- row_coverage(module_rows, categories)
+  rules <- parameter_rules(module_rows)
   names <- parameter_row_names(module_rows)
   for (name in unique(names)) {
     rows <- which(names == name)
@@ -488,14 +489,15 @@ check_parameter_axes <- function(parameters, categories, ages,
     for (category in seq_along(read[["rows"]])) {
       problem <- check_rows_by_age(
         module_rows[rows[read[["rows"]][[category]]], ], ages, name,
-        category_labels(categories)[category]
+        by_age = rules[["by_age"]][rows[1]],
+        category = category_labels(categories)[category]
       )
       if (!is.null(problem)) {
         problems <- c(problems, problem)
         break
       }
     }
-    if (isTRUE(label_rule(label, "per_category")) &&
+    if (rules[["per_category"]][rows[1]] &&
       any(lengths(coverage[rows]) > 1)) {
       problems <- c(problems, cli::format_inline(
         "{.val {name}} has rows that cover more than 1 category. With axes,

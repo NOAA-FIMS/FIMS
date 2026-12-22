@@ -78,13 +78,12 @@ catchability_forms <- list(
   )
 )
 
-# The rules of the Catchability labels. No label has a rule of its own. See
-# "Module declarations" in R/modules.R.
+# The Catchability module type. Its labels are those of its forms, whose rules
+# sit with each form. See "Module declarations" in R/modules.R.
 catchability_declaration <- list(
   forms = "catchability_forms",
   owner = "fleet",
   required = TRUE,
-  by_year = TRUE,
   labels = NULL
 )
 

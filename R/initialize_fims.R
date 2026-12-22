@@ -60,6 +60,9 @@ initialize_fims <- function(parameters, data) {
   check_survival_deviation_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
   check_maturity_rows(parameters)
+  # The rules of a form's rows are found by its name (parameter_rules()), so
+  # a form that is not in its table is named before any rule is read.
+  check_form_names(parameters)
   check_values_not_by_age(parameters)
   # The schedule core reads the partition and the schedule inputs, and
   # leaves the parameters that modules read.
@@ -216,7 +219,10 @@ model_core <- function() {
 #' @inheritParams initialize_fims
 #' @noRd
 check_catch_at_age_inputs <- function(parameters, data) {
-  schedule_labels <- labels_with("schedule_only")
+  # Found by label, whatever the module_name, since the catch-at-age model
+  # reads no row of these labels.
+  rules <- declared_rules()
+  schedule_labels <- unique(rules[["label"]][rules[["schedule_only"]]])
   # setup_default_parameters() gives every fleet with catch a multiplier of
   # 1, which the catch-at-age model has too.
   is_default_multiplier <- parameters[["label"]] %in% "Fmort_multiplier" &
@@ -538,14 +544,14 @@ parameter_row_names <- function(rows) {
 #' @param rows The rows of 1 parameter that 1 category reads.
 #' @param ages The ages of the model.
 #' @param name The parameter's name (parameter_row_names()).
+#' @param by_age The parameter's by_age rule: "each", "each_or_all",
+#'   "each_after_first" or NA (parameter_rules()).
 #' @param category The category's label, or NULL with no axes.
 #' @return NULL, or the bullets of a cli message: the problem ("x"), what the
 #'   parameter needs ("i"), and how to find its rows ("i").
 #' @noRd
-check_rows_by_age <- function(rows, ages, name, category = NULL) {
+check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
   label <- rows[["label"]][1]
-  # The label's by_age rule: "each", "each_or_all", "each_after_first" or NA.
-  by_age <- label_rule(label, "by_age")
   is_by_age <- by_age %in% c("each", "each_after_first")
   if (is.na(by_age)) {
     return(NULL)
@@ -676,18 +682,18 @@ check_rows_by_age <- function(rows, ages, name, category = NULL) {
 #' @noRd
 check_parameter_ages <- function(parameters, ages) {
   parameters <- add_process_columns(parameters)
+  by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's own rows (with a target_label) are not values by age.
-  by_age <- dplyr::filter(
-    parameters,
-    .data[["label"]] %in% labels_with(
-      "by_age", c("each", "each_or_all", "each_after_first")
-    ),
-    is.na(.data[["target_label"]])
-  )
+  is_by_age <- by_age_rule %in% c("each", "each_or_all", "each_after_first") &
+    is.na(parameters[["target_label"]])
+  by_age <- parameters[is_by_age, ]
+  by_age_rule <- by_age_rule[is_by_age]
   names <- parameter_row_names(by_age)
   for (name in unique(names)) {
-    rows <- by_age[names == name, ]
-    problem <- check_rows_by_age(rows, ages, name)
+    is_name <- names == name
+    problem <- check_rows_by_age(
+      by_age[is_name, ], ages, name, by_age_rule[is_name][1]
+    )
     if (!is.null(problem)) {
       cli::cli_abort(problem)
     }
@@ -707,19 +713,21 @@ check_parameter_ages <- function(parameters, ages) {
 #' @noRd
 check_values_not_by_age <- function(parameters) {
   parameters <- add_process_columns(parameters)
+  by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's or prior's own rows (with a target_label) are checked
   # against their target in initialize_densities().
   by_age <- dplyr::filter(
     parameters,
     is.na(.data[["target_label"]]),
     !is.na(.data[["age"]]),
-    is.na(label_rule(.data[["label"]], "by_age"))
+    is.na(by_age_rule)
   )
   if (nrow(by_age) > 0) {
     names <- unique(parameter_row_names(by_age))
-    read_by_age <- unique(labels_with(
-      "by_age", c("each", "each_or_all", "each_after_first")
-    ))
+    rules <- declared_rules()
+    read_by_age <- unique(rules[["label"]][
+      rules[["by_age"]] %in% c("each", "each_or_all", "each_after_first")
+    ])
     is_ewaa <- by_age[["module_name"]] == "Growth" &
       by_age[["label"]] == "weight_at_age"
     cli::cli_abort(c(
@@ -741,22 +749,24 @@ check_values_not_by_age <- function(parameters) {
 
 #' Stop when a parameter the model does not read by year has a timing
 #'
-#' The module declarations say which parameters the model reads by age only,
-#' such as proportion female, or as 1 value, such as the stock-recruit
-#' parameters and the growth reference ages (can_vary_by_year()). Values by
-#' year would be recycled against ages or years, with no error.
+#' The rules of the forms and module types say which parameters the model
+#' reads by age only, such as proportion female, or as 1 value, such as the
+#' stock-recruit parameters and the growth reference ages
+#' (parameter_rules()). Values by year would be recycled against ages or
+#' years, with no error.
 #'
 #' @inheritParams initialize_fims
 #' @noRd
 check_parameters_not_by_year <- function(parameters) {
   parameters <- add_process_columns(parameters)
+  by_year_rule <- parameter_rules(parameters)[["by_year"]]
   # A process's or prior's own rows (with a target_label) are checked
   # against their target in initialize_densities().
   by_year <- dplyr::filter(
     parameters,
     is.na(.data[["target_label"]]),
     !is.na(.data[["timing"]]),
-    !can_vary_by_year(.data[["label"]], .data[["module_name"]])
+    by_year_rule %in% "no"
   )
   if (nrow(by_year) > 0) {
     labels <- unique(paste(by_year[["module_name"]], by_year[["label"]],
@@ -807,6 +817,12 @@ check_parameters_not_by_year <- function(parameters) {
 check_parameter_years <- function(parameters, years, ages,
                                   axes = character(0)) {
   parameters <- add_process_columns(parameters)
+  # The by_year rule of each row's label, or of its target_label for the rows
+  # of a process or prior, which have the years of their target.
+  by_year_rule <- parameter_rules(dplyr::mutate(
+    parameters,
+    label = dplyr::coalesce(.data[["target_label"]], .data[["label"]])
+  ))[["by_year"]]
   cohort_form <- Filter(
     initial_numbers_reads_cohort_devs,
     module_type(parameters, "InitialNumbers")
@@ -854,7 +870,8 @@ check_parameter_years <- function(parameters, years, ages,
       target %in% c("log_devs", "log_r")
     # Labels with the by_year rule "after_first" have rows from the 2nd model
     # year, such as survival deviations. So do the rows of their process.
-    is_after_first <- label_rule(target, "by_year") %in% "after_first"
+    is_after_first <- by_year_rule[parameters[["name"]] == name][1] %in%
+      "after_first"
     is_after_first_value <- is_after_first && is.na(rows[["target_label"]][1])
     # 1 value with a timing of NA is the same in every year. With axes,
     # log_Fmort rows of 1 set of levels cover only the years with catch by
@@ -1135,7 +1152,6 @@ check_initialize_inputs <- function(parameters, data) {
 
   check_recruitment_process(parameters)
   check_steep_max(parameters)
-  check_form_names(parameters)
   check_module_rows(parameters)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")

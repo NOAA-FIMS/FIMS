@@ -15,7 +15,6 @@ example_declaration <- list(
   forms = NULL,
   owner = NULL,
   required = TRUE,
-  by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
     "example_label", NA, NA, FALSE, FALSE, FALSE
@@ -47,36 +46,48 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = labels_by_age,
     expected = c("logit_sel_at_age", "log_init_naa")
   )
+  rules <- FIMS:::declared_rules()
+  read_by_age <- rules[["label"]][!is.na(rules[["by_age"]])]
   #' @description Test that every label with an age in a form's default rows has a by_age rule.
   expect_equal(
-    object = labels_by_age[is.na(FIMS:::label_rule(labels_by_age, "by_age"))],
+    object = setdiff(labels_by_age, read_by_age),
     expected = character(0)
   )
   #' @description Test that natural mortality, proportion female and discard mortality take 1 value per age or 1 value for all ages.
   expect_setequal(
-    object = FIMS:::labels_with("by_age", "each_or_all"),
+    object = rules[["label"]][rules[["by_age"]] %in% "each_or_all"],
     expected = c("log_M", "proportion_female", "discard_mortality")
   )
-  #' @description Test that the growth reference ages and delta-method SDs, the stock-recruit parameters, the initial numbers and the proportion female cannot vary by year, and L1, natural mortality and selectivity can.
-  expect_equal(
-    object = FIMS:::can_vary_by_year(
-      label = c(
-        "reference_age_for_length_young", "log_sd_growth_coefficient",
-        "log_rzero", "logit_steep", "log_init_naa", "proportion_female",
-        "mean_length_young", "log_M", "inflection_point"
-      ),
-      module_name = c(
-        "Growth", "Growth", "Recruitment", "Recruitment", "InitialNumbers",
-        "Population", "Growth", "NaturalMortality", "Selectivity"
-      )
-    ),
-    expected = c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE)
+  rows <- tibble::tribble(
+    ~module_name, ~module_type, ~label,
+    "Growth", "VonBertalanffySchnute", "reference_age_for_length_young",
+    "Growth", "VonBertalanffySchnute", "log_sd_growth_coefficient",
+    "Recruitment", "BevertonHolt", "log_rzero",
+    "Recruitment", "BevertonHolt", "logit_steep",
+    "Recruitment", "Ricker", "steep_max",
+    "InitialNumbers", "Free", "log_init_naa",
+    "InitialNumbers", "Equilibrium", "log_init_rzero_offset",
+    "Population", NA, "proportion_female",
+    "Growth", "VonBertalanffySchnute", "mean_length_young",
+    "NaturalMortality", "AgeSpecific", "log_M",
+    "Selectivity", "Logistic", "inflection_point",
+    "Recruitment", "BevertonHolt", "log_devs"
   )
-  #' @description Test that the upper bound of Ricker steepness cannot vary by year, as steepness cannot.
-  expect_false(FIMS:::can_vary_by_year("steep_max", "Recruitment"))
+  #' @description Test that the growth reference ages and delta-method SDs, the stock-recruit parameters, the upper bound of Ricker steepness, the initial numbers and the proportion female cannot vary by year, and L1, natural mortality, selectivity and the recruitment deviations can.
+  expect_equal(
+    object = FIMS:::parameter_rules(rows)[["by_year"]] %in% "no",
+    expected = c(rep(TRUE, 8), rep(FALSE, 4))
+  )
+  #' @description Test that each row's rules come from its form, or from its module type for a label of the module type itself, such as the proportion female.
+  expect_equal(
+    object = FIMS:::parameter_rules(rows)[["by_age"]],
+    expected = c(
+      rep(NA, 5), "each", NA, "each_or_all", NA, "each_or_all", NA, NA
+    )
+  )
   #' @description Test that the schedule inputs are the spawning fraction and the recruitment lag.
   expect_setequal(
-    object = FIMS:::labels_with("is_input"),
+    object = rules[["label"]][rules[["is_input"]]],
     expected = c("spawning_fraction", "recruitment_lag")
   )
   #' @description Test that each table of forms is the one its declaration names.
@@ -107,10 +118,13 @@ test_that("`check_module_declarations()` works with correct inputs", {
   )
   #' @description Test that a module type without a table of forms is left out.
   expect_false("Growth" %in% names(forms))
-  #' @description Test that a label with no rule gives NA.
+  #' @description Test that the rule of a label is that of its form, so Retention's age-specific form reads 1 value per age as Selectivity's does.
   expect_equal(
-    object = FIMS:::label_rule(c("log_M", "slope"), "by_age"),
-    expected = c("each_or_all", NA)
+    object = FIMS:::parameter_rules(tibble::tibble(
+      module_name = c("Selectivity", "Retention"),
+      module_type = "AgeSpecific", label = "logit_sel_at_age"
+    ))[["by_age"]],
+    expected = c("each", "each")
   )
   owned <- c(
     FIMS:::module_names_owned_by("fleet"),
@@ -145,34 +159,54 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   expect_true(FIMS:::check_module_declarations(
     list(Maturity = list(
       forms = "maturity_forms", owner = "population", required = TRUE,
-      by_year = TRUE, labels = NULL
+      labels = NULL
     ))
   ))
   #' @description Test that a module type that is not required passes the check.
   expect_true(FIMS:::check_module_declarations(
     list(Maturity = list(
       forms = "maturity_forms", owner = "population", required = FALSE,
-      by_year = TRUE, labels = NULL
+      labels = NULL
     ))
   ))
+  # A label of Selectivity's AgeSpecific form, with other rules in a new
+  # module type.
+  other_rules <- example_declaration
+  other_rules[["labels"]][["label"]] <- "logit_sel_at_age"
+  other_rules[["labels"]][["by_year"]] <- "no"
+  with_example <- c(FIMS:::module_declarations(), list(Example = other_rules))
+  #' @description Test that 2 module types can give 1 label different rules.
+  expect_true(FIMS:::check_module_declarations(with_example))
+  local_mocked_bindings(module_declarations = function() with_example)
+  rows <- tibble::tibble(
+    module_name = c("Selectivity", "Example"),
+    module_type = c("AgeSpecific", NA),
+    label = "logit_sel_at_age"
+  )
+  #' @description Test that each row of a label shared by 2 module types gets the rules of its own module type, not those found by label alone.
+  expect_equal(
+    object = FIMS:::parameter_rules(rows)[c("by_age", "by_year")],
+    expected = tibble::tibble(by_age = c("each", NA), by_year = c(NA, "no"))
+  )
+  #' @description Test that a row with a label that has no rule, such as a misspelled label, takes the defaults.
+  expect_equal(
+    object = FIMS:::parameter_rules(tibble::tibble(
+      module_name = "Selectivity", module_type = "Logistic", label = "slop"
+    )),
+    expected = tibble::tibble(
+      by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
+      schedule_only = FALSE, is_input = FALSE
+    )
+  )
 })
 
 ## Error handling ----
 test_that("`check_module_declarations()` returns correct error messages", {
-  #' @description Test that a declaration with no `by_year` returns an error.
-  expect_error(
-    object = FIMS:::check_module_declarations(
-      list(Example = list(
-        forms = NULL, owner = NULL, required = TRUE, labels = NULL
-      ))
-    ),
-    regexp = "`by_year` is not TRUE or FALSE"
-  )
   #' @description Test that a declaration with no `required` returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
       list(Example = list(
-        forms = NULL, owner = NULL, by_year = TRUE, labels = NULL
+        forms = NULL, owner = NULL, labels = NULL
       ))
     ),
     regexp = "`required` is not TRUE or FALSE"
@@ -181,7 +215,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_module_declarations(
       list(Example = list(
-        owner = NULL, required = TRUE, by_year = TRUE, labels = NULL
+        owner = NULL, required = TRUE, labels = NULL
       ))
     ),
     regexp = "is not the name of a table of forms or NULL"
@@ -190,7 +224,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_module_declarations(
       list(Example = list(
-        forms = NULL, required = TRUE, by_year = TRUE, labels = NULL
+        forms = NULL, required = TRUE, labels = NULL
       ))
     ),
     regexp = "`owner` is not"
@@ -198,16 +232,14 @@ test_that("`check_module_declarations()` returns correct error messages", {
   #' @description Test that an owner other than a fleet or the population returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(list(Example = list(
-      forms = NULL, owner = "stock", required = TRUE, by_year = TRUE,
-      labels = NULL
+      forms = NULL, owner = "stock", required = TRUE, labels = NULL
     ))),
     regexp = "`owner` is not"
   )
   #' @description Test that a module type with an owner and no setup function returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(list(NoSetup = list(
-      forms = NULL, owner = "fleet", required = TRUE, by_year = TRUE,
-      labels = NULL
+      forms = NULL, owner = "fleet", required = TRUE, labels = NULL
     ))),
     regexp = "setup_default_NoSetup"
   )
@@ -215,7 +247,7 @@ test_that("`check_module_declarations()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_module_declarations(list(Maturity = list(
       forms = "maturity_forms", owner = "fleet", required = TRUE,
-      by_year = TRUE, labels = NULL
+      labels = NULL
     ))),
     regexp = "with the first arguments"
   )
@@ -255,11 +287,21 @@ test_that("`check_module_declarations()` returns correct error messages", {
     ),
     regexp = "not `schedule_only`"
   )
-  #' @description Test that a label with rules in 2 module types returns an error.
+  repeated <- example_declaration
+  repeated[["labels"]] <- dplyr::bind_rows(
+    example_declaration[["labels"]], example_declaration[["labels"]]
+  )
+  #' @description Test that a label with 2 rules in 1 module type returns an error.
   expect_error(
-    object = FIMS:::check_module_declarations(
-      list(Example = example_declaration, Fleet = example_declaration)
-    ),
-    regexp = "more than 1 module type"
+    object = FIMS:::check_module_declarations(list(Example = repeated)),
+    regexp = "\"example_label\" has more than 1 rule"
+  )
+  form_label <- FIMS:::module_declarations()[["Selectivity"]]
+  form_label[["labels"]] <- example_declaration[["labels"]] |>
+    dplyr::mutate(label = "logit_sel_at_age")
+  #' @description Test that a label of the module type that is also a label of 1 of its forms returns an error, since the form's rule would be read.
+  expect_error(
+    object = FIMS:::check_module_declarations(list(Selectivity = form_label)),
+    regexp = "\"logit_sel_at_age\" has more than 1 rule"
   )
 })

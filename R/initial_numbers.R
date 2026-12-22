@@ -113,21 +113,13 @@ initial_numbers_forms <- list(
   )
 )
 
-# The rules of the InitialNumbers labels. The columns are described in
-# "Module declarations" in R/modules.R.
-# - log_init_naa: read by age only. With axes, each row covers 1 category,
-#   since a shared row would give every category all the initial numbers.
-# - log_init_rzero_offset: read as 1 value, for every category.
+# The InitialNumbers module type. Its labels are those of its forms, whose
+# rules sit with each form. See "Module declarations" in R/modules.R.
 initial_numbers_declaration <- list(
   forms = "initial_numbers_forms",
   owner = "population",
   required = TRUE,
-  by_year = FALSE,
-  labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_init_naa", "each", "no", TRUE, FALSE, FALSE,
-    "log_init_rzero_offset", NA, "no", FALSE, FALSE, FALSE
-  )
+  labels = NULL
 )
 
 #' Does an initial numbers form read the recruitment deviations of its

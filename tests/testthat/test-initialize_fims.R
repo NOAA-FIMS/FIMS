@@ -1368,6 +1368,25 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   )
 })
 
+test_that("`initialize_fims()` reads a module type's own label written with no form", {
+  # recruitment_lag is a label of the Recruitment module type, not of a
+  # stock-recruit form, so a hand-written row needs no module_type.
+  with_lag <- default_parameters |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Recruitment",
+      label = "recruitment_lag",
+      value = 1,
+      estimation_type = "constant"
+    ))
+  #' @description Test that `initialize_fims()` builds a schedule-core model with a recruitment_lag row that names no form.
+  expect_no_error(
+    object = withr::with_options(
+      list(fims.core = "schedule"),
+      initialize_fims(with_lag, data)
+    )
+  )
+})
+
 ## Error handling ----
 test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` handles missing parameters input correctly.
@@ -1402,6 +1421,26 @@ test_that("`initialize_fims()` returns correct error messages", {
   expect_error(
     initialize_fims(parameters = parameters_unknown_form, data = data),
     "\"DomeNormal\" is not a form of Selectivity"
+  )
+  parameters_misspelled_by_age <- default_parameters |>
+    dplyr::filter(!(module_name == "Selectivity" & fleet == "fleet1")) |>
+    dplyr::bind_rows(
+      setup_default_Selectivity(data, "fleet1", "AgeSpecific") |>
+        dplyr::mutate(module_type = "Agespecific")
+    )
+  #' @description Test that `initialize_fims()` names a misspelled form with rows by age, rather than stopping on the ages its rules would allow.
+  expect_error(
+    initialize_fims(parameters = parameters_misspelled_by_age, data = data),
+    "\"Agespecific\" is not a form of Selectivity"
+  )
+  parameters_no_form <- default_parameters |>
+    dplyr::mutate(module_type = dplyr::if_else(
+      module_name == "InitialNumbers", NA_character_, module_type
+    ))
+  #' @description Test that `initialize_fims()` stops on a row of a module type with forms that names no form, whose rules it could not find.
+  expect_error(
+    initialize_fims(parameters = parameters_no_form, data = data),
+    "InitialNumbers\\s+\"log_init_naa\"\\s+has\\s+rows\\s+with\\s+no\\s+form"
   )
   parameters_unknown_maturity <- default_parameters |>
     dplyr::mutate(

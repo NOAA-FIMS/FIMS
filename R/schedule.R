@@ -27,9 +27,8 @@ event_phase_order <- c("ageing", "transition", "recruitment", "rates", "observe"
 read_schedule_inputs <- function(parameters, years) {
   # Rows declared `is_input` place events in the year, so the build reads
   # them and leaves them out of the RTMB parameters.
-  rules <- dplyr::filter(label_rules(), .data[["is_input"]])
-  is_input <- paste(parameters[["module_name"]], parameters[["label"]]) %in%
-    paste(rules[["module_name"]], rules[["label"]])
+  is_input <- parameter_rules(parameters)[["is_input"]]
+  rules <- dplyr::filter(declared_rules(), .data[["is_input"]])
   # A row with an input label and another module name is read by nothing, so
   # its value would be lost with no message.
   is_misplaced <- parameters[["label"]] %in% rules[["label"]] & !is_input

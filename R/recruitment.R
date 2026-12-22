@@ -222,23 +222,20 @@ recruitment_process_means <- list(
   log_r = "log_expected_recruitment"
 )
 
-# The rules of the Recruitment labels. The columns are described in "Module
-# declarations" in R/modules.R.
-# - log_rzero, logit_steep and steep_max: read as 1 value by the
-#   stock-recruit form. steep_max is the upper bound of Ricker steepness,
-#   a constant the user sets (check_steep_max()).
+# The rules of the Recruitment labels that are not labels of a form. The
+# columns are described in "Module declarations" in R/modules.R. The
+# stock-recruit forms' rules sit with each form.
+# - log_devs and log_r: the recruitment process, 1 value per year.
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
   forms = "recruitment_forms",
   owner = "population",
   required = TRUE,
-  by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_rzero", NA, "no", FALSE, FALSE, FALSE,
-    "logit_steep", NA, "no", FALSE, FALSE, FALSE,
-    "steep_max", NA, "no", FALSE, FALSE, FALSE,
+    "log_devs", NA, NA, FALSE, FALSE, FALSE,
+    "log_r", NA, NA, FALSE, FALSE, FALSE,
     "recruitment_lag", NA, NA, FALSE, TRUE, TRUE
   )
 )

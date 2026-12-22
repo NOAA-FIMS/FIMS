@@ -123,30 +123,14 @@ per_year <- function(value, n_years) {
   rep_len(as.vector(value), n_years)
 }
 
-#' Can the model take 1 value of this parameter per year?
-#'
-#' Module parameters evaluated with evaluate_by_year() or per_year() can.
-#' A module type declared with `by_year = FALSE`, such as InitialNumbers,
-#' and a label declared with `by_year = "no"`, such as log_rzero, cannot,
-#' because the model reads them as 1 value or by age only.
-#'
-#' @param label The parameter labels.
-#' @param module_name The modules they belong to.
-#' @return TRUE or FALSE for each label.
-#' @noRd
-can_vary_by_year <- function(label, module_name) {
-  declarations <- module_declarations()
-  is_fixed <- !vapply(declarations, `[[`, logical(1), "by_year")
-  !module_name %in% names(declarations)[is_fixed] &
-    !label %in% labels_with("by_year", "no")
-}
-
 # Module declarations ---------------------------------------------------------
 #
-# Each module type declares its rules in 1 list at the bottom of its own
-# file, such as selectivity_declaration in R/selectivity.R. Code that checks
-# parameters reads the rules through the functions below, rather than naming
-# labels. A declaration has:
+# Each module type declares itself in 1 list at the bottom of its own file,
+# such as selectivity_declaration in R/selectivity.R. The rules of a form's
+# labels sit with the form (fims_form() in R/forms.R), and the declaration
+# holds the rules of the labels that belong to the module type and no form.
+# Code that checks parameters reads the rules of each row with
+# parameter_rules(), rather than naming labels. A declaration has:
 # - forms: the name of the module type's table of forms, such as
 #   "selectivity_forms", or NULL when its forms are not fims_form() entries.
 # - owner: "fleet" when each fleet has 1 module of the module type, as for
@@ -160,23 +144,10 @@ can_vary_by_year <- function(label, module_name) {
 #   initialize_fims() does not stop for missing rows. The module type's code
 #   then says what no rows mean, such as no discards. TRUE for Population
 #   and Fleet, where it is not read.
-# - by_year: FALSE when the model reads every parameter of the module type as
-#   1 value for all years, as for InitialNumbers. TRUE otherwise.
-# - labels: 1 row for each label of the module type, or of its forms, that
-#   has a rule, or NULL. A label with no row follows the defaults (NA or
-#   FALSE).
-#   - by_age: "each" when the model reads 1 value per age, so each age needs
-#     a row. "each_or_all" when it takes 1 row per age or 1 row with no age
-#     for every age. "each_after_first" when it reads 1 value per age above
-#     the youngest, such as survival deviations. NA otherwise: the label is 1
-#     value for every age, and initialize_fims() stops on its rows with an
-#     age.
-#   - by_year: "no" when the model reads 1 value for all years.
-#     "after_first" when it reads 1 value per model year from the 2nd, such
-#     as survival deviations. NA when the label may vary by year.
-#   - per_category: TRUE when each row must cover exactly 1 category in a
-#     model with axes. A shared row would give every category the whole
-#     value, such as all the initial numbers.
+# - labels: 1 row for each label of the module type that is not a label of a
+#   form, such as Recruitment's recruitment_lag, or NULL. Growth, whose forms
+#   are not fims_form() entries, lists its labels here too. The columns are
+#   those of a form's rules (R/forms.R) and 2 more:
 #   - schedule_only: TRUE when only the schedule core reads the label.
 #   - is_input: TRUE when the schedule reads the label when the model is
 #     built, to place events in the year. It is then an input, not an RTMB
@@ -218,37 +189,67 @@ declared_forms <- function() {
   })
 }
 
-#' The rules of every label that has one
+#' The rules of every label of every module type and form
 #'
-#' @return A tibble with `module_name` and the columns of the declarations'
-#'   `labels`, 1 row per label.
+#' @return A tibble with 1 row per rule: `module_name`, `module_type` (the
+#'   form, or NA for a label of the module type itself), `label`, `by_age`,
+#'   `by_year`, `per_category`, `schedule_only` and `is_input`. A module
+#'   type's own labels come before its forms' labels.
 #' @noRd
-label_rules <- function() {
-  # bind_rows() leaves out a module type with no label rules (NULL).
-  dplyr::bind_rows(
-    lapply(module_declarations(), `[[`, "labels"),
-    .id = "module_name"
+declared_rules <- function() {
+  declarations <- module_declarations()
+  forms <- declared_forms()
+  rules <- lapply(names(declarations), function(module_name) {
+    form_rules <- lapply(forms[[module_name]], `[[`, "rules")
+    # bind_rows() leaves out a module type with no rules of its own (NULL).
+    dplyr::bind_rows(
+      declarations[[module_name]][["labels"]],
+      dplyr::bind_rows(form_rules, .id = "module_type")
+    )
+  })
+  names(rules) <- names(declarations)
+  dplyr::bind_rows(rules, .id = "module_name") |>
+    dplyr::mutate(
+      # No form label is read only by the schedule core, or as its input.
+      schedule_only = dplyr::coalesce(.data[["schedule_only"]], FALSE),
+      is_input = dplyr::coalesce(.data[["is_input"]], FALSE)
+    )
+}
+
+#' The rules of each row of the parameter tibble
+#'
+#' A row of a form takes the rule of its label in that form's rules, matched
+#' on `module_name`, `module_type` and `label`. Any other row takes the rule
+#' of its label in its module type's declaration, matched on `module_name`
+#' and `label`. So 2 module types, or 2 forms, can give 1 label different
+#' rules. A row with no rule, such as a process's sd or a Transition value,
+#' takes the defaults: 1 value for every age, may vary by year, not per
+#' category, read by both cores, and not an input.
+#'
+#' @param parameters Rows of the parameter tibble.
+#' @return A tibble with 1 row per row of `parameters`: `by_age`, `by_year`,
+#'   `per_category`, `schedule_only` and `is_input`.
+#' @noRd
+parameter_rules <- function(parameters) {
+  rules <- declared_rules()
+  key <- function(module_type, rows) {
+    paste(rows[["module_name"]], module_type, rows[["label"]],
+      sep = "|", recycle0 = TRUE
+    )
+  }
+  rule_keys <- key(rules[["module_type"]], rules)
+  # A module type's own labels have NA in module_type.
+  index <- dplyr::coalesce(
+    match(key(parameters[["module_type"]], parameters), rule_keys),
+    match(key(NA_character_, parameters), rule_keys)
   )
-}
-
-#' The labels whose rule in `column` is in `values`
-#'
-#' @param column A column of the declarations' `labels`, such as "by_age".
-#' @param values The values of the rule, such as "each".
-#' @noRd
-labels_with <- function(column, values = TRUE) {
-  rules <- label_rules()
-  rules[["label"]][rules[[column]] %in% values]
-}
-
-#' The rule of each label in `column`, NA for a label with no rule
-#'
-#' @param label The parameter labels.
-#' @inheritParams labels_with
-#' @noRd
-label_rule <- function(label, column) {
-  rules <- label_rules()
-  rules[[column]][match(label, rules[["label"]])]
+  defaults <- tibble::tibble(
+    by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
+    schedule_only = FALSE, is_input = FALSE
+  )
+  rules <- dplyr::bind_rows(rules[names(defaults)], defaults)
+  index[is.na(index)] <- nrow(rules)
+  rules[index, ]
 }
 
 #' The module types that each fleet, or the population, has
@@ -266,25 +267,21 @@ module_names_owned_by <- function(owner) {
 
 #' Check the module declarations
 #'
-#' Each declaration needs `forms`, `owner`, `required`, `by_year` and
-#' `labels`, and each label's rules need the columns and values described in
-#' "Module declarations" above. A module type with an owner needs a setup
-#' function with the arguments described there. A label has rules in 1 module
-#' type only, because the checks read the rules by label.
+#' Each declaration needs `forms`, `owner`, `required` and `labels`, and each
+#' label's rules need the columns and values described in "Module
+#' declarations" above. A module type with an owner needs a setup function
+#' with the arguments described there. A label has 1 rule in its module type,
+#' and is not also a label of 1 of its forms, whose rule would be read
+#' instead (parameter_rules()).
 #'
 #' @param declarations A list of declarations named by module type.
 #' @noRd
 check_module_declarations <- function(declarations = module_declarations()) {
-  columns <- c(
-    "label", "by_age", "by_year", "per_category", "schedule_only", "is_input"
+  allowed <- c(
+    rule_values,
+    list(schedule_only = c(TRUE, FALSE), is_input = c(TRUE, FALSE))
   )
-  allowed <- list(
-    by_age = c("each", "each_or_all", "each_after_first", NA),
-    by_year = c("no", "after_first", NA),
-    per_category = c(TRUE, FALSE),
-    schedule_only = c(TRUE, FALSE),
-    is_input = c(TRUE, FALSE)
-  )
+  columns <- c("label", names(allowed))
   problems <- character(0)
   for (module_name in names(declarations)) {
     declaration <- declarations[[module_name]]
@@ -321,11 +318,6 @@ check_module_declarations <- function(declarations = module_declarations()) {
         "{module_name}: {.var required} is not TRUE or FALSE."
       ))
     }
-    if (!rlang::is_bool(declaration[["by_year"]])) {
-      problems <- c(problems, cli::format_inline(
-        "{module_name}: {.var by_year} is not TRUE or FALSE."
-      ))
-    }
     labels <- declaration[["labels"]]
     if (is.null(labels)) {
       next
@@ -353,15 +345,22 @@ check_module_declarations <- function(declarations = module_declarations()) {
         input/are inputs} but not {.var schedule_only}."
       ))
     }
-  }
-  all_labels <- unlist(lapply(declarations, function(declaration) {
-    declaration[["labels"]][["label"]]
-  }))
-  repeated <- unique(all_labels[duplicated(all_labels)])
-  if (length(repeated) > 0) {
-    problems <- c(problems, cli::format_inline(
-      "{.val {repeated}} {?has/have} rules in more than 1 module type."
+    form_labels <- if (rlang::is_string(forms) &&
+      exists(forms, envir = asNamespace("FIMS"))) {
+      unlist(lapply(get(forms, envir = asNamespace("FIMS")), function(form) {
+        form[["rules"]][["label"]]
+      }))
+    }
+    repeated <- unique(c(
+      labels[["label"]][duplicated(labels[["label"]])],
+      intersect(labels[["label"]], form_labels)
     ))
+    if (length(repeated) > 0) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.val {repeated}} {?has/have} more than 1 rule, in
+        {.var labels} or in the rules of its forms."
+      ))
+    }
   }
   if (length(problems) > 0) {
     cli::cli_abort(c(

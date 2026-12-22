@@ -18,12 +18,10 @@ optional_declarations <- c(
   FIMS:::module_declarations(),
   list(
     Retention = list(
-      forms = NULL, owner = "fleet", required = FALSE, by_year = TRUE,
-      labels = NULL
+      forms = NULL, owner = "fleet", required = FALSE, labels = NULL
     ),
     Movement = list(
-      forms = NULL, owner = "population", required = FALSE, by_year = TRUE,
-      labels = NULL
+      forms = NULL, owner = "population", required = FALSE, labels = NULL
     )
   )
 )

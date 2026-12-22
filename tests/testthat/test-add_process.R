@@ -15,6 +15,7 @@
 parameters_with_init_naa <- small_parameters |>
   dplyr::bind_rows(tibble::tibble(
     module_name = "InitialNumbers",
+    module_type = "Free",
     label = "log_init_naa",
     age = 1:4,
     value = 10,
@@ -870,6 +871,7 @@ test_that("`add_process()` returns correct error messages", {
   with_constant_m <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
+      module_type = "AgeSpecific",
       label = "log_M",
       age = rep(1:3, 6),
       timing = rep(1:6, each = 3),
@@ -978,6 +980,19 @@ test_that("`add_process()` returns correct error messages when finding the targe
     ),
     regexp = "more than 1 fleet"
   )
+  misspelled_form <- dplyr::mutate(two_fleets,
+    module_type = dplyr::if_else(label == "slope", "Logistc", module_type)
+  )
+  #' @description Test that `add_process()` names a misspelled form before it reads the rules of the target, which are found by form.
+  expect_error(
+    object = add_process(
+      misspelled_form,
+      slope ~ (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ),
+    regexp = "\"Logistc\"\\s+is\\s+not\\s+a\\s+form\\s+of\\s+Selectivity"
+  )
   # Breaks outside the years give 1 group, such as breaks 10 and 20 with
   # calendar years.
   calendar_years <- small_parameters |>
@@ -1020,6 +1035,7 @@ test_that("`add_process()` returns correct error messages when finding the targe
   with_log_rzero <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "Recruitment",
+      module_type = "BevertonHolt",
       label = "log_rzero",
       value = 13,
       estimation_type = "fixed_effects"
@@ -1160,6 +1176,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   log_m_by_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
+      module_type = "AgeSpecific",
       label = "log_M",
       age = rep(1:3, times = 6),
       timing = rep(1:6, each = 3),
@@ -1192,6 +1209,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   log_m_by_age <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
+      module_type = "AgeSpecific",
       label = "log_M",
       age = 1:3,
       value = log(0.2),
@@ -1253,6 +1271,7 @@ test_that("`add_process()` returns correct error messages for a process by age",
   log_m_one_year <- small_parameters |>
     dplyr::bind_rows(tibble::tibble(
       module_name = "NaturalMortality",
+      module_type = "AgeSpecific",
       label = "log_M",
       timing = 1L,
       age = 1:3,

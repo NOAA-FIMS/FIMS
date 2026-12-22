@@ -10,14 +10,15 @@
 # discards survive (R/retention.R).
 
 # The rules of the Fleet labels. The columns are described in "Module
-# declarations" in R/modules.R.
+# declarations" in R/modules.R. log_Fmort has 1 value per catch cell
+# (fishing_cells()).
 fleet_declaration <- list(
   forms = NULL,
   owner = NULL,
   required = TRUE,
-  by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
+    "log_Fmort", NA, NA, FALSE, FALSE, FALSE,
     "Fmort_multiplier", NA, NA, FALSE, TRUE, FALSE
   )
 )

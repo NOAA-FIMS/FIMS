@@ -190,12 +190,11 @@ maturity_forms <- list(
   )
 )
 
-# The rules of the Maturity labels. No label has a rule of its own. See
-# "Module declarations" in R/modules.R.
+# The Maturity module type. Its labels are those of its forms, whose rules sit
+# with each form. See "Module declarations" in R/modules.R.
 maturity_declaration <- list(
   forms = "maturity_forms",
   owner = "population",
   required = TRUE,
-  by_year = TRUE,
   labels = NULL
 )

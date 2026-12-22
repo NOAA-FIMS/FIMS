@@ -719,7 +719,8 @@ growth_process_label <- function(parameters, target) {
       sd are on that scale."
     ))
   }
-  can_vary <- can_vary_by_year(labels, "Growth")
+  label_rows <- growth[match(labels, growth[["label"]]), ]
+  can_vary <- !parameter_rules(label_rows)[["by_year"]] %in% "no"
   cli::cli_abort(c(
     "x" = "There are no {.val {target}} rows for {.val Growth}.",
     "i" = "A process names a growth parameter by the scale the model
@@ -942,7 +943,6 @@ growth_declaration <- list(
   forms = NULL,
   owner = "population",
   required = TRUE,
-  by_year = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
     "reference_age_for_length_young", NA, "no", FALSE, FALSE, FALSE,

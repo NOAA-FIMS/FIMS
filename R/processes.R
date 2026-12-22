@@ -426,6 +426,11 @@ check_process <- function(parameters, formula, module_name, fleet,
   )
   old_rows <- dplyr::filter(parameters, is_target)
   check_new_target(old_rows, target)
+  # The rules are read by form, so a misspelled or missing form would give
+  # the default rules.
+  check_form_names(old_rows)
+  # The rules of the target's label in its module type and form.
+  target_rules <- parameter_rules(old_rows[1, ])
 
   # Some values constant and some estimated (e.g., log_Fmort in years with no
   # catch). Blocks would estimate the constant ones. A process keeps them
@@ -459,7 +464,7 @@ check_process <- function(parameters, formula, module_name, fleet,
   # from the tibble, where with Equilibrium initial numbers no row may have
   # an age.
   if (uses_age && all(is.na(old_rows[["age"]])) &&
-    label_rule(target, "by_age") %in% "each_or_all") {
+    target_rules[["by_age"]] %in% "each_or_all") {
     ages <- if (is.null(data)) all_ages(parameters) else get_ages(data)
     if (length(ages) == 0) {
       cli::cli_abort(c(
@@ -518,10 +523,10 @@ check_process <- function(parameters, formula, module_name, fleet,
   # as they are. A formula in year needs 1 row per year.
   rows <- old_rows
   if ("year" %in% variables) {
-    if (!can_vary_by_year(target, module_name)) {
+    if (target_rules[["by_year"]] %in% "no") {
       cli::cli_abort(c(
         "x" = "{.val {target}} is not indexed by year in the model.",
-        "i" = if (is.na(label_rule(target, "by_age"))) {
+        "i" = if (is.na(target_rules[["by_age"]])) {
           "It is 1 value for every year and age, so it takes no blocks or
           process."
         } else {
@@ -642,7 +647,7 @@ check_process <- function(parameters, formula, module_name, fleet,
       per age, so it cannot take a process by age.",
       "i" = "A process by age needs 1 row per age and no years
       ({.var timing} of {.code NA}).",
-      "i" = if (can_vary_by_year(target, module_name)) {
+      "i" = if (!target_rules[["by_year"]] %in% "no") {
         "Use {.code (1 | age:year)} for an iid process by age and year."
       },
       "i" = if (can_drop_timing) {

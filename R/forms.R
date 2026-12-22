@@ -10,16 +10,18 @@
 # parameter with no rule, stops the build.
 #
 # The rules say how the model reads the rows of each label, and
-# initialize_fims() checks the rows against them. A rules tibble has 1 row
-# per label and these columns:
+# initialize_fims() checks the rows against them (parameter_rules() in
+# R/modules.R). A rules tibble has 1 row per label and these columns:
 # - label: a parameter of the form, or an input written as a row, such as the
 #   reference age of WeightBased natural mortality.
 # - by_age: "each" when the model reads 1 value per age, so each age needs a
 #   row. "each_or_all" when it takes 1 row per age or 1 row with no age for
-#   every age. NA otherwise: the label is 1 value for every age, and
-#   initialize_fims() stops on its rows with an age.
-# - by_year: "no" when the model reads 1 value for all years. NA when the
-#   label may vary by year.
+#   every age. "each_after_first" when it reads 1 value per age above the
+#   youngest, such as survival deviations. NA otherwise: the label is 1 value
+#   for every age, and initialize_fims() stops on its rows with an age.
+# - by_year: "no" when the model reads 1 value for all years. "after_first"
+#   when it reads 1 value per model year from the 2nd, such as survival
+#   deviations. NA when the label may vary by year.
 # - per_category: TRUE when each row must cover exactly 1 category in a model
 #   with axes. A shared row would give every category the whole value, such
 #   as all the initial numbers.
@@ -30,8 +32,8 @@
 
 # The values each rule column can take.
 rule_values <- list(
-  by_age = c("each", "each_or_all", NA),
-  by_year = c("no", NA),
+  by_age = c("each", "each_or_all", "each_after_first", NA),
+  by_year = c("no", "after_first", NA),
   per_category = c(TRUE, FALSE)
 )
 
@@ -174,15 +176,36 @@ form_rows <- function(forms, module_type, data) {
 #' Check that each row of a module type with a table of forms names a form
 #'
 #' Without this check, a model with a misspelled form builds, and stops only
-#' when fit_fims() calls the form.
+#' when fit_fims() calls the form. A row of a form's label with no form would
+#' take the default rules (parameter_rules()), not those of its form. A
+#' module type's own labels, such as recruitment_lag, have no form. A
+#' process's or prior's own rows are read with their target, so they are not
+#' checked.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
 check_form_names <- function(parameters) {
   forms <- declared_forms()
+  declarations <- module_declarations()
+  parameters <- add_process_columns(parameters)
   for (module_name in names(forms)) {
     rows <- parameters[parameters[["module_name"]] %in% module_name, ]
     form_names <- names(forms[[module_name]])
+    own_labels <- declarations[[module_name]][["labels"]][["label"]]
+    no_form <- unique(rows[["label"]][
+      is.na(rows[["module_type"]]) & is.na(rows[["target_label"]]) &
+        !rows[["label"]] %in% own_labels
+    ])
+    if (length(no_form) > 0) {
+      cli::cli_abort(c(
+        "x" = "{module_name} {.val {no_form}} {?has/have} rows with no form
+        in {.var module_type}.",
+        "i" = "The rules of a form's labels are in the form, so each of
+        these rows names 1 of the forms {.val {form_names}}.",
+        "i" = "Find the rows with {.code dplyr::filter(parameters,
+        module_name == \"{module_name}\", is.na(module_type))}."
+      ))
+    }
     unknown <- setdiff(stats::na.omit(rows[["module_type"]]), form_names)
     if (length(unknown) > 0) {
       cli::cli_abort(c(
