@@ -17,7 +17,8 @@ source_of <- function(kind, name, positions = NULL, value = NULL) {
   )
 }
 # A prior on a parameter with 3 values, where values 1 and 2 share 1 estimate,
-# so the prior scores positions 1 and 3.
+# so the prior scores positions 1 and 3. Its mean of 1 value is read once for
+# each of the 2 values.
 prior_entry <- list(
   distribution_type = "prior",
   nll_label = "Fleet.fleet1.log_Fmort",
@@ -25,9 +26,10 @@ prior_entry <- list(
   observed = list(
     source_of("parameter", "Fleet.fleet1.log_Fmort", positions = c(1L, 3L))
   ),
-  expected = list(
-    source_of("parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean")
-  ),
+  expected = list(source_of(
+    "parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean",
+    positions = c(1L, 1L)
+  )),
   hyperparameters = list(
     log_sd = list(source_of("parameter", "Fleet.fleet1.log_Fmort_prior_log_sd"))
   )
@@ -49,10 +51,10 @@ test_that("`density_inputs()` works with correct inputs", {
     object = inputs[["observed"]],
     expected = c(-1, -2)
   )
-  #' @description Test that `density_inputs()` keeps a single prior mean as it is.
+  #' @description Test that `density_inputs()` reads a prior mean of 1 value once for each value the prior scores, at the positions setup gives it.
   expect_equal(
     object = inputs[["expected"]],
-    expected = -1.5
+    expected = c(-1.5, -1.5)
   )
   #' @description Test that `density_inputs()` looks up the prior's hyperparameters by name.
   expect_equal(
@@ -97,15 +99,15 @@ test_that("`density_inputs()` takes a process mean from the population or 0", {
   )
   zero_mean_entry <- log_r_entry
   zero_mean_entry[["expected"]] <- list(
-    source_of("constant", NA_character_, value = 0)
+    source_of("constant", NA_character_, positions = rep(1L, 3), value = 0)
   )
-  #' @description Test that `density_inputs()` reads a constant mean of 0, as for recruitment deviations.
+  #' @description Test that `density_inputs()` reads a constant mean of 0 once for each process value, as for recruitment deviations.
   expect_equal(
     object = FIMS:::density_inputs(
       zero_mean_entry, parameters, model,
       model_data = NULL
     )[["expected"]],
-    expected = 0
+    expected = c(0, 0, 0)
   )
 })
 
@@ -146,10 +148,14 @@ test_that("`density_inputs()` returns correct outputs for edge cases", {
     expected = log(c(0.5, 0.7))
   )
   parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(0.5)
+  whole_mean_entry <- prior_entry
+  whole_mean_entry[["expected"]] <- list(
+    source_of("parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean")
+  )
   #' @description Test that `density_inputs()` reads a source with no positions whole, whatever its length, so a mean the same length as the target is not subset unless setup says so.
   expect_error(
     object = FIMS:::density_inputs(
-      prior_entry, parameters,
+      whole_mean_entry, parameters,
       model = NULL, model_data = NULL
     ),
     regexp = "Fleet.fleet1.log_Fmort.*3.*expected.*for.*2"
@@ -218,10 +224,13 @@ test_that("`density_inputs()` returns correct error messages", {
     Fleet.fleet1.log_Fmort_prior_expected_mean = c(-1.1, -1.2),
     Fleet.fleet1.log_Fmort_prior_log_sd = log(0.5)
   )
-  # The prior scores all 3 values.
+  # The prior scores all 3 values, and its mean is read whole.
   every_value_entry <- prior_entry
   every_value_entry[["observed"]] <- list(
     source_of("parameter", "Fleet.fleet1.log_Fmort")
+  )
+  every_value_entry[["expected"]] <- list(
+    source_of("parameter", "Fleet.fleet1.log_Fmort_prior_expected_mean")
   )
   #' @description Test that `density_inputs()` errors for 2 means for a prior on 3 values, naming the density, rather than recycling them.
   expect_error(
@@ -232,6 +241,15 @@ test_that("`density_inputs()` returns correct error messages", {
     regexp = "Fleet.fleet1.log_Fmort.*2.*expected.*for.*3"
   )
   parameters[["Fleet.fleet1.log_Fmort_prior_expected_mean"]] <- -1.5
+  #' @description Test that `density_inputs()` errors for 1 mean with no positions for a prior on 3 values, because only setup repeats a mean of 1 value.
+  expect_error(
+    object = FIMS:::density_inputs(
+      every_value_entry, parameters,
+      model = NULL, model_data = NULL
+    ),
+    regexp = "Fleet.fleet1.log_Fmort.*1.*expected.*for.*3"
+  )
+  every_value_entry[["expected"]][[1]][["positions"]] <- rep(1L, 3)
   parameters[["Fleet.fleet1.log_Fmort_prior_log_sd"]] <- log(c(0.5, 0.6))
   #' @description Test that `density_inputs()` errors for 2 sds for a prior on 3 values, naming the density and the sd, rather than recycling them.
   expect_error(

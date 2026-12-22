@@ -450,6 +450,24 @@ test_that("`correlated_processes()` returns correct error messages", {
       suppressWarnings(),
     regexp = "other\\s+years"
   )
+  # The slope's mean as 1 row in place of 1 per year. A correlated process
+  # reads each target's mean whole, so it has 11 means for the 20 values of
+  # its 2 targets over 10 years.
+  one_slope_mean <- correlated_parameters |>
+    dplyr::mutate(
+      is_slope_mean = label == "expected_mean" & target_label %in% "slope"
+    ) |>
+    dplyr::filter(!is_slope_mean | timing == 1) |>
+    dplyr::mutate(timing = dplyr::if_else(is_slope_mean, NA, timing)) |>
+    dplyr::select(-"is_slope_mean")
+  #' @description Test that `fit_fims()` errors when it builds a correlated process whose target has 1 mean row, naming the process and saying that each target needs 1 mean row per value.
+  expect_error(
+    object = fit_fims(
+      initialize_fims(one_slope_mean, data_10_years),
+      optimize = FALSE
+    ),
+    regexp = "inflection_point:slope.*11.*expected.*for.*20(.|\n)*correlated\\s+process\\s+needs\\s+1\\s+mean\\s+row\\s+per\\s+value"
+  )
   # Both targets penalized, with their sds held so that only the correlation
   # can make the objective unbounded.
   penalized <- default_parameters |>

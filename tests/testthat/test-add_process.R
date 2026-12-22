@@ -702,6 +702,55 @@ test_that("a process log_sd for each year skips the sd of a constant year", {
   )
 })
 
+test_that("a hand-written process mean of 1 row is read once for each year", {
+  # An iid process on fleet1's log_Fmort (years 1 to 6) with 1 hand-written
+  # expected_mean row of -1, with no timing, in place of the 6 rows by year
+  # that add_process() writes.
+  log_Fmort_values <- c(-1.2, -0.9, -1.1, -0.6, -1.4, -0.8)
+  process_parameters <- small_parameters |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "log_Fmort", log_Fmort_values[timing], value
+    )) |>
+    add_process(
+      log_Fmort ~ 1 + (1 | year),
+      module_name = "Fleet",
+      fleet = "fleet1"
+    )
+  mean_row <- process_parameters |>
+    dplyr::filter(label == "expected_mean") |>
+    dplyr::slice(1) |>
+    dplyr::mutate(timing = NA_real_, value = -1, map_group = NA_integer_)
+  initialized <- FIMS:::initialize_parameters(
+    process_parameters |>
+      dplyr::filter(label != "expected_mean") |>
+      dplyr::bind_rows(mean_row)
+  )
+  process <- FIMS:::resolve_densities(
+    FIMS:::process_densities(initialized[["parameter_table"]]),
+    FIMS:::density_name_table(
+      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      fleets = character(0), data_sets = character(0)
+    )
+  )[[1]]
+  #' @description Test that `resolve_densities()` reads a process mean of 1 row once for each of the 6 years, at positions set at setup.
+  expect_equal(
+    object = process[["expected"]][[1]][["positions"]],
+    expected = rep(1L, 6)
+  )
+  inputs <- FIMS:::density_inputs(
+    process, initialized[["parameters"]],
+    model = NULL, model_data = NULL
+  )
+  process_sd <- exp(
+    dplyr::filter(process_parameters, label == "log_sd")[["value"]]
+  )
+  #' @description Test that a process with 1 mean row scores each year's value with that mean, as plain R does.
+  expect_equal(
+    object = sum(FIMS:::evaluate_density(process, inputs)),
+    expected = sum(stats::dnorm(log_Fmort_values, -1, process_sd, log = TRUE))
+  )
+})
+
 ## Error handling ----
 test_that("`add_process()` returns correct error messages", {
   #' @description Test that `add_process()` errors for a random walk around time blocks.

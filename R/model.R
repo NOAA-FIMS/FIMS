@@ -137,9 +137,9 @@ density_inputs <- function(density, parameters, model, model_data) {
   "c" <- RTMB::ADoverload("c")
   # A source with positions, set by resolve_densities(), is read at them. A
   # prior's or process's target, and a mean or sd with 1 value per target
-  # value, are read at the values the density scores. A population quantity
-  # by year is read at the model years. A source with no positions is read
-  # whole.
+  # value, are read at the values the density scores. A mean with 1 value is
+  # read once for each value. A population quantity by year is read at the
+  # model years. A source with no positions is read whole.
   read <- function(density_source) {
     value <- density_source_value(
       density_source, density, parameters, model, model_data
@@ -221,10 +221,10 @@ model_quantity <- function(quantities, name, density, fleet) {
 
 #' Stop unless a density has 1 expected value per value it scores
 #'
-#' Data need 1 expected value per observation. A prior's or process's mean
-#' can also be 1 value, shared by every value (evaluate_density()). The own
-#' parameters of a prior or iid process, such as its sd, have 1 value or 1
-#' per value. A density with no `formula`, such as an AR1 process or a
+#' Data need 1 expected value per observation, and so does a prior or
+#' process: resolve_densities() reads a mean of 1 row once for each value.
+#' The own parameters of a prior or iid process, such as its sd, have 1 value
+#' or 1 per value. A density with no `formula`, such as an AR1 process or a
 #' random walk, checks the sizes of its own parameters in its lpdf.
 #'
 #' @inheritParams density_inputs
@@ -253,19 +253,23 @@ check_density_sizes <- function(density, observed, expected,
   # A density with a formula scores each value on its own, so each of its
   # parameters is 1 value or 1 per value.
   is_by_value <- !is.null(density_functions[[density[["family"]]]][["formula"]])
-  sizes <- c(
+  sizes <- unlist(c(
     list(expected = length(expected)),
     if (is_by_value) lapply(hyperparameters, length)
-  )
-  is_wrong <- !unlist(sizes) %in% c(1L, n_values)
+  ))
+  is_wrong <- c(sizes[1] != n_values, !sizes[-1] %in% c(1L, n_values))
   if (any(is_wrong)) {
     cli::cli_abort(c(
       "x" = "The {density[['distribution_type']]} density
-      {.val {density[['nll_label']]}} has {.val {unlist(sizes)[is_wrong]}}
+      {.val {density[['nll_label']]}} has {.val {sizes[is_wrong]}}
       value{?s} of {.val {names(sizes)[is_wrong]}} for {.val {n_values}}
       value{?s}.",
-      "i" = "A prior's or process's mean and its sd need 1 value, or 1 per
-      value it scores.",
+      "i" = "A prior's or process's mean and its sd need 1 row, or 1 row per
+      row of its target.",
+      "i" = if (density[["family"]] == "dmvnorm") {
+        "Each target of a correlated process needs 1 mean row per value, as
+        {.fn add_process} writes them."
+      },
       "i" = "Count the rows of each process and prior with
       {.code dplyr::count(parameters, module_name, fleet, label,
       target_label)}."
@@ -276,20 +280,14 @@ check_density_sizes <- function(density, observed, expected,
 
 #' The log density of the values a density scores
 #'
-#' A prior's or process's mean can be 1 value, shared by every value it
-#' scores. The log densities take 1 expected value per value, as data need,
-#' so the shared mean is repeated here.
-#'
 #' @inheritParams density_inputs
-#' @param inputs The output of density_inputs().
+#' @param inputs The output of density_inputs(), with 1 expected value per
+#'   value scored.
 #' @noRd
 evaluate_density <- function(density, inputs) {
-  expected <- inputs[["expected"]]
-  if (density[["distribution_type"]] != "data" && length(expected) == 1) {
-    expected <- rep_len(expected, length(inputs[["observed"]]))
-  }
   arguments <- c(
-    list(inputs[["observed"]], expected), inputs[["hyperparameters"]]
+    list(inputs[["observed"]], inputs[["expected"]]),
+    inputs[["hyperparameters"]]
   )
   # The index and catch observations marked for OSA residuals
   # (model_likelihood()).

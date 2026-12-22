@@ -26,8 +26,8 @@
 #'   a penalty on a model quantity reads (quantity_prior_density()), or NULL
 #'   for a model with no penalty.
 #' @return A list of density specs, each with its type, nll_components label,
-#'   family, target, positions, expected values and hyperparameters, by flat
-#'   name.
+#'   family, target, positions, number of values it scores, expected values
+#'   and hyperparameters, by flat name.
 #' @noRd
 initialize_densities <- function(parameter_table, axes = character(0),
                                  model_data = NULL) {
@@ -122,6 +122,7 @@ prior_densities <- function(parameter_table, model_data = NULL) {
       family = family,
       target = target,
       positions = positions[!duplicated(shared_key)],
+      n_values = sum(!duplicated(shared_key)),
       expected = expected,
       hyperparameters = hyperparameters,
       by_value = names(Filter(
@@ -487,6 +488,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
       family = family,
       target = target,
       positions = positions,
+      n_values = sum(is_estimated),
       expected = expected,
       hyperparameters = density_parameters,
       by_value = by_value,
@@ -1199,10 +1201,12 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #' own fleet's prediction. A number is a constant, such as the steps of an
 #' AR1 process. The positions of a prior or process are those of its 1
 #' target, and its mean and own parameters with 1 value per target value
-#' (`by_value`) are read at the same positions. A density on several
-#' parameters has no positions and scores every value. A data set with 1
-#' value per year reads a population quantity by year
-#' (population_quantities_by_year) at the model years (`model_years`).
+#' (`by_value`) are read at the same positions. Its mean with 1 value is
+#' read once for each value it scores (`n_values`). A density on several
+#' parameters, such as a correlated process, has no positions and reads each
+#' source whole. A data set with 1 value per year reads a population
+#' quantity by year (population_quantities_by_year) at the model years
+#' (`model_years`).
 #'
 #' @param specs Density specs, from initialize_densities() and
 #'   data_density_specs().
@@ -1218,8 +1222,16 @@ density_name_table <- function(parameter_names, model_type, fleets,
 resolve_densities <- function(specs, name_table) {
   densities <- lapply(specs, function(spec) {
     check_density_arguments(spec)
+    # A prior's or process's mean that is not by value has 1 value: 1 row
+    # (check_density_parameter_rows()) or the constant 0. Reading it once per
+    # value here gives the density 1 mean per value from setup, so the taped
+    # code compares no lengths.
     positions_of <- function(role) {
-      if (role %in% spec[["by_value"]]) spec[["positions"]]
+      if (role %in% spec[["by_value"]]) {
+        spec[["positions"]]
+      } else if (role == "expected" && !is.null(spec[["n_values"]])) {
+        rep(1L, spec[["n_values"]])
+      }
     }
     expected <- resolve_sources(
       spec[["expected"]], "expected value", spec, name_table,

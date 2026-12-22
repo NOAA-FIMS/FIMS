@@ -317,6 +317,23 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
     object = jnll_with_lognormal_prior - jnll_without_prior,
     expected = -stats::dlnorm(2, log(3), 0.5, log = TRUE)
   )
+
+  # The fishery's log_Fmort has 1 value per year, and the prior 1 mean.
+  log_Fmort_start <- dplyr::filter(
+    parameters, label == "log_Fmort", fleet %in% "fleet1"
+  )[["value"]]
+  jnll_with_by_year_prior <- parameters |>
+    add_priors(
+      log_Fmort ~ normal(mean = -1, sd = 0.5),
+      module_name = "Fleet",
+      fleet = "fleet1"
+    ) |>
+    get_jnll()
+  #' @description Test that a normal prior with 1 mean on the fishery's log_Fmort by year adds the negative log density of each year's starting value with that mean to the joint negative log-likelihood.
+  expect_equal(
+    object = jnll_with_by_year_prior - jnll_without_prior,
+    expected = -sum(stats::dnorm(log_Fmort_start, -1, 0.5, log = TRUE))
+  )
 })
 
 test_that("`add_priors()` puts a penalty on a model quantity in chosen years and ages", {
