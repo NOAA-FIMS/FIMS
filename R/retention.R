@@ -200,6 +200,10 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' discarded catch above 0, or a `discard_mortality` below 1, in a year it is
 #' read. A data row with NA on an axis covers every level of it.
 #'
+#' Rows that share 1 estimate (`map_group`) are informed when 1 of them is. A
+#' label with a process or a prior counts as informed, as the process ties
+#' its values to each other and the prior scores them.
+#'
 #' @param parameters The parameter tibble.
 #' @param categories The category table (category_table()).
 #' @param data A FIMSFrame, or NULL for no retained or discarded catch data.
@@ -306,17 +310,34 @@ check_retention_rows <- function(parameters,
     # discarded catch above 0 in a year it is read, or reads a
     # discard_mortality below 1 then, through which retention changes Z.
     is_estimated_value <- is_estimated[of_fleet & is_value]
-    is_uninformed <- vapply(seq_len(nrow(values)), function(row) {
+    readers <- lapply(seq_len(nrow(values)), function(row) {
+      which(vapply(read, `%in%`, logical(1), x = row))
+    })
+    is_informed <- vapply(seq_len(nrow(values)), function(row) {
       timing <- values[["timing"]][row]
-      readers <- which(vapply(read, `%in%`, logical(1), x = row))
-      is_informed <- vapply(readers, function(category) {
+      any(vapply(readers[[row]], function(category) {
         dead <- intersect(read[[category]], which(is_dead))
         dead <- dead[shares_year(values[["timing"]][dead], timing)]
         any(!values[["value"]][dead] %in% 1) ||
           any(shares_year(fit_years[[category]], timing))
-      }, logical(1))
-      is_estimated_value[row] && length(readers) > 0 && !any(is_informed)
+      }, logical(1)))
     }, logical(1))
+    # Rows of 1 label with the same map level share 1 estimate, which is
+    # informed when 1 of them is. A process or prior on a label also informs
+    # its rows.
+    estimate <- paste(
+      values[["label"]],
+      map_levels(is_estimated_value, values[["map_group"]])
+    )
+    # A process or prior names its target by the natural label, such as
+    # asymptote, or by the label on the scale it is estimated on, such as
+    # logit_asymptote for logit(asymptote) ~ ...
+    targets <- rows[["target_label"]][of_fleet]
+    has_density <- values[["label"]] %in% targets |
+      working_label(values) %in% targets
+    is_uninformed <- is_estimated_value & lengths(readers) > 0 &
+      !is_informed & !has_density &
+      !estimate %in% estimate[is_estimated_value & is_informed]
     uninformed <- values[is_uninformed, ]
     if (nrow(uninformed) > 0) {
       levels <- unlist(lapply(names(categories), function(axis) {
@@ -346,7 +367,7 @@ check_retention_rows <- function(parameters,
         The gradient is 0.",
         "i" = "Set {.var estimation_type} to {.val constant}, set
         {.val discard_mortality} below 1 from a study of discard survival,
-        or fit retained or discarded catch for them: catch rows with the
+        or fit retained or discarded catch data: catch rows with the
         {.var disposition} {.val retained} or {.val discarded}.",
         "i" = find_rows
       ))

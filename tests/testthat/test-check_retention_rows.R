@@ -90,6 +90,10 @@ asymptote_by_year <- dplyr::bind_rows(
     dplyr::cross_join(tibble::tibble(timing = years))
 ) |>
   with_estimated(labels = "asymptote")
+# fleet1's retained catch in years 1 to 10.
+early_retained_data <- with_catch_rows(
+  catch_part("retained", years = years[1:10])
+)
 # The parameters with fleet1's Retention rows of `labels`, by default every
 # row, given `module_type`.
 with_module_type <- function(module_type,
@@ -164,6 +168,30 @@ test_that("`check_retention_rows()` works with correct inputs", {
     ),
     message = "Nothing in the data informs"
   )
+  #' @description Test that `check_retention_rows()` does not warn for asymptote by year that shares 1 estimate (map_group) when the fleet has retained catch in only some years, as the years with data inform the shared estimate.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      dplyr::mutate(asymptote_by_year, map_group = dplyr::if_else(
+        module_name == "Retention" & label == "asymptote", 1L, NA_integer_
+      )),
+      data = early_retained_data
+    )
+  )
+  for (estimation_type in c("random_effects", "fixed_effects")) {
+    with_process <- add_process(
+      asymptote_by_year, logit(asymptote) ~ 1 + (1 | year),
+      module_name = "Retention", fleet = "fleet1",
+      estimation_type = estimation_type,
+      sd = list(value = 1, estimation_type = "constant")
+    )
+    #' @description Test that `check_retention_rows()` does not warn for asymptote by year with a process, as random effects or a penalty, when the fleet has retained catch in only some years, as the process ties the years together.
+    expect_no_warning(
+      object = FIMS:::check_retention_rows(
+        with_process,
+        data = early_retained_data
+      )
+    )
+  }
 })
 
 ## Edge handling ----
@@ -279,11 +307,24 @@ test_that("`check_retention_rows()` returns correct error messages", {
   expect_warning(
     object = FIMS:::check_retention_rows(
       asymptote_by_year,
-      data = with_catch_rows(catch_part("retained", years = years[1:10]))
+      data = early_retained_data
     ),
     regexp = paste0(
       "asymptote(.|\n)*fleet1(.|\n)*in\\s+years\\s+",
       years[11], "-", max(years)
+    )
+  )
+  #' @description Test that `check_retention_rows()` warns for asymptote in time blocks with retained catch in only some years, and names only the years of the block with no data.
+  expect_warning(
+    object = asymptote_by_year |>
+      add_process(
+        logit(asymptote) ~ cut(year, c(-Inf, 15, Inf)),
+        module_name = "Retention", fleet = "fleet1"
+      ) |>
+      FIMS:::check_retention_rows(data = early_retained_data),
+    regexp = paste0(
+      "asymptote(.|\n)*fleet1(.|\n)*in\\s+years\\s+16-",
+      max(years), "\\."
     )
   )
   #' @description Test that `check_retention_rows()` stops Retention rows with no fleet, which the model would leave out.
