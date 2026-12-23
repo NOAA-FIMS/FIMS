@@ -44,7 +44,9 @@ area, in its total catch rows (\code{catch} rows with \code{disposition} \code{N
 level goes in a column of the same name, such as \code{sex}. With no total
 catch rows, it gets them from its retained and discarded catch rows. So
 retained catch of males only, with a catch of both sexes, still gives 1
-Fmort a year.
+Fmort a year. Shares of the catch retained or discarded (\code{unit}
+\code{"proportion_mt"} or \code{"proportion_number"}) are not amounts, so they set
+no Fmort rows.
 
 A year with catch by area and a sum over areas gets Fmort by area only.
 

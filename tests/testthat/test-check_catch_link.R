@@ -42,6 +42,13 @@ test_that("`check_catch_link()` works with correct inputs", {
       catch_likelihood(data_type, paste0(data_type, "_expected"))
     ))
   }
+  share_types <- c("catch_retained_proportion", "catch_discarded_proportion")
+  for (data_type in share_types) {
+    #' @description Test that `check_catch_link()` passes each share of the catch compared with its own expected value.
+    expect_true(FIMS:::check_catch_link(
+      catch_likelihood(data_type, paste0(data_type, "_expected"))
+    ))
+  }
   #' @description Test that `check_catch_link()` passes catch, or retained catch, compared with another quantity of the same part of the catch, such as catch_weight.
   expect_true(FIMS:::check_catch_link(
     catch_likelihood("catch", "catch_weight")
@@ -108,6 +115,36 @@ test_that("`check_catch_link()` returns correct error messages", {
     ),
     regexp = "quantity\\s+of\\s+the\\s+dead\\s+discards"
   )
+  #' @description Test that `check_catch_link()` errors for the share discarded compared with the expected discarded catch, and names the share's own expected value and a normal formula.
+  expect_error(
+    object = FIMS:::check_catch_link(catch_likelihood(
+      "catch_discarded_proportion", "log_catch_discarded_expected"
+    )),
+    regexp = paste0(
+      "data\\s+on\\s+the\\s+share\\s+discarded\\s+compared\\s+with(.|\n)*",
+      "quantity\\s+of\\s+the\\s+discarded\\s+catch",
+      "(.|\n)*dnorm\\(mean\\s+=\\s+catch_discarded_proportion_expected",
+      "(.|\n)*unit\\s+%in%"
+    )
+  )
+  #' @description Test that `check_catch_link()` errors for the share retained compared with the share discarded.
+  expect_error(
+    object = FIMS:::check_catch_link(catch_likelihood(
+      "catch_retained_proportion", "catch_discarded_proportion_expected"
+    )),
+    regexp = "quantity\\s+of\\s+the\\s+share\\s+discarded"
+  )
+  #' @description Test that `check_catch_link()` errors for discarded catch, an amount, compared with the expected share discarded.
+  expect_error(
+    object = FIMS:::check_catch_link(catch_likelihood(
+      "catch_discarded", "catch_discarded_proportion_expected"
+    )),
+    regexp = paste0(
+      "discarded\\s+catch\\s+data\\s+compared\\s+with(.|\n)*",
+      "quantity\\s+of\\s+the\\s+share\\s+discarded",
+      "(.|\n)*dlnorm\\(meanlog\\s+=\\s+log_catch_discarded_expected"
+    )
+  )
   #' @description Test that `check_catch_link()` errors for 1 data set whose rows name more than 1 quantity.
   expect_error(
     object = FIMS:::check_catch_link(catch_likelihood(
@@ -116,8 +153,25 @@ test_that("`check_catch_link()` returns correct error messages", {
     )),
     regexp = "compared\\s+with\\s+more\\s+than\\s+1\\s+quantity"
   )
+  share_as_amount <- with_catch_rows(
+    catch_part(NA),
+    dplyr::mutate(
+      catch_share("discarded"),
+      uncertainty = "~ dnorm(mean = catch_expected, sd = 0.05)"
+    )
+  )
   for (core in cores) {
     withr::local_options(fims.core = core)
+    #' @description Test that `initialize_fims()` errors for the share discarded compared with catch_expected, the expected catch, in each core.
+    expect_error(
+      object = initialize_fims(retention_parameters, share_as_amount),
+      regexp = paste0(
+        "data\\s+on\\s+the\\s+share\\s+discarded\\s+compared\\s+with(.|\n)*",
+        "quantity\\s+of\\s+the\\s+catch",
+        "(.|\n)*catch_discarded_proportion_expected"
+      ),
+      label = core
+    )
     #' @description Test that `initialize_fims()` errors for retained catch compared with log_catch_expected, the expected catch, and names the formula to use, in each core.
     expect_error(
       object = initialize_fims(

@@ -36,6 +36,13 @@ retained_number <- with_catch_rows(
 both_mt <- with_catch_rows(
   catch_part("retained"), catch_part("discarded")
 )
+# The catch, with the share discarded by weight and the share retained by
+# numbers. catch_share() is in helper-data-types.R.
+shares <- with_catch_rows(
+  catch_part(NA),
+  catch_share("discarded"),
+  catch_share("retained", unit = "proportion_number")
+)
 
 ## IO correctness ----
 test_that("`retained_and_discarded_expected()` works with correct inputs", {
@@ -101,6 +108,60 @@ test_that("`retained_and_discarded_expected()` works with correct inputs", {
   }
 })
 
+test_that("`retained_and_discarded_expected()` gives the shares of the catch retained and discarded", {
+  year <- 10
+  weight_at_age <- data_big |>
+    dplyr::filter(type == "weight_at_age", timing == year) |>
+    dplyr::arrange(age) |>
+    dplyr::pull(observed)
+  share_names <- c(
+    "catch_retained_proportion_expected", "catch_discarded_proportion_expected"
+  )
+  reports <- lapply(stats::setNames(nm = cores), function(core) {
+    model_report(retention_parameters, shares, core)
+  })
+  for (core in cores) {
+    report <- reports[[core]]
+    catch_at_age <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
+    #' @description Test that the expected share discarded by weight in 1 year is (1 - R) times catch at age times weight at age summed over ages, over the catch weight, by hand, in each core.
+    expect_equal(
+      object = report[["catch_discarded_proportion_expected"]][[1]][year],
+      expected = sum((1 - retention) * catch_at_age[year, ] * weight_at_age) /
+        sum(catch_at_age[year, ] * weight_at_age),
+      tolerance = 1e-12
+    )
+    #' @description Test that the expected share retained by numbers in 1 year is R times catch at age summed over ages, over the catch in numbers, by hand, in each core.
+    expect_equal(
+      object = report[["catch_retained_proportion_expected"]][[1]][year],
+      expected = sum(retention * catch_at_age[year, ]) /
+        sum(catch_at_age[year, ]),
+      tolerance = 1e-12
+    )
+    #' @description Test that the share discarded by weight is below the share discarded by numbers in every year, as retention and weight both rise with age, so the discards are the lighter fish, in each core.
+    expect_true(all(
+      report[["catch_discarded_proportion_expected"]][[1]] <
+        1 - report[["catch_retained_proportion_expected"]][[1]]
+    ))
+  }
+  #' @description Test that the catch-at-age and schedule cores give the same expected shares retained and discarded.
+  expect_equal(
+    object = reports[["schedule"]][share_names],
+    expected = reports[["catch_at_age"]][share_names]
+  )
+  same_basis <- with_catch_rows(
+    catch_part(NA),
+    catch_share("discarded", unit = "proportion_number"),
+    catch_share("retained", unit = "proportion_number")
+  )
+  report <- model_report(retention_parameters, same_basis)
+  #' @description Test that the expected shares retained and discarded by numbers add up to 1.
+  expect_equal(
+    object = report[["catch_retained_proportion_expected"]][[1]] +
+      report[["catch_discarded_proportion_expected"]][[1]],
+    expected = rep(1, get_n_years(same_basis))
+  )
+})
+
 test_that("the tape with retained and discarded catch gives the model in plain R", {
   parameters <- estimate_retention(retention_parameters)
   for (core in cores) {
@@ -113,6 +174,28 @@ test_that("the tape with retained and discarded catch gives the model in plain R
       )
     )
     #' @description Test that the tape of a model with retained and discarded catch and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values, in each core.
+    expect_equal(
+      object = c(
+        comparison[["value_failures"]], comparison[["gradient_failures"]]
+      ),
+      expected = character(0),
+      label = core
+    )
+  }
+})
+
+test_that("the tape with shares of the catch gives the model in plain R", {
+  parameters <- estimate_retention(retention_parameters)
+  for (core in cores) {
+    # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+    comparison <- withr::with_options(
+      list(fims.core = core),
+      compare_tape_with_plain_r(
+        parameters, shares,
+        n_points = 3, n_gradient_points = 1
+      )
+    )
+    #' @description Test that the tape of a model with shares of the catch retained and discarded and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values, in each core.
     expect_equal(
       object = c(
         comparison[["value_failures"]], comparison[["gradient_failures"]]
@@ -140,10 +223,29 @@ test_that("`retained_and_discarded_expected()` returns correct outputs for edge 
     with_retention(default_parameters, data_4_model),
     data_4_model
   )
-  #' @description Test that a fleet with no retained or discarded catch data does not report expected values for them.
+  #' @description Test that a fleet with no retained or discarded catch data, or shares, does not report expected values for them.
   expect_false(any(
-    c("catch_retained_expected", "catch_discarded_expected") %in% names(report)
+    c(
+      "catch_retained_expected", "catch_discarded_expected",
+      "catch_retained_proportion_expected",
+      "catch_discarded_proportion_expected"
+    ) %in% names(report)
   ))
+  nothing_discarded <- with_catch_rows(
+    catch_part(NA),
+    catch_share("discarded", values = 0)
+  )
+  likelihoods <- initialize_fims(retention_parameters, nothing_discarded)[[
+    "model_data"
+  ]][["likelihoods"]]
+  share_likelihood <- Filter(function(likelihood) {
+    likelihood[["data_type"]] == "catch_discarded_proportion"
+  }, likelihoods)[[1]]
+  #' @description Test that a share of 0, nothing discarded, is data that stays in the likelihood, where a catch of 0 does not.
+  expect_equal(
+    object = share_likelihood[["observed"]],
+    expected = rep(0, get_n_years(nothing_discarded))
+  )
 })
 
 ## Error handling ----

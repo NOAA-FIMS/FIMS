@@ -19,11 +19,15 @@
 # returned to the water, alive or dead. NA is all of the catch. The rows of
 # 1 fleet, type and disposition are 1 data set, whose type is the `type`
 # with the disposition after it, such as "catch_retained" or
-# "age_comp_discarded" (data_set_type()).
+# "age_comp_discarded" (data_set_type()). A catch row with a disposition and
+# a unit in `share_units` is a share of the catch, such as the share
+# discarded, and its data set type ends in "_proportion", such as
+# "catch_discarded_proportion".
 #
-# Each data set type has its entry here, so entries such as catch_retained
-# and age_comp_discarded are for rows with a disposition. Users never give
-# those names as a `type`, and FIMSFrame() stops for them. The steps to add
+# Each data set type has its entry here, so entries such as catch_retained,
+# age_comp_discarded and catch_discarded_proportion are for rows with a
+# disposition. Users never give those names as a `type`, and FIMSFrame()
+# stops for them. The steps to add
 # a disposition are in "Adding a data type" in
 # vignettes/adding-new-module.Rmd.
 #
@@ -86,6 +90,8 @@ observation_types <- function() {
     catch = catch_data_type,
     catch_retained = catch_retained_data_type,
     catch_discarded = catch_discarded_data_type,
+    catch_retained_proportion = catch_retained_proportion_data_type,
+    catch_discarded_proportion = catch_discarded_proportion_data_type,
     age_comp = age_comp_data_type,
     age_comp_retained = age_comp_retained_data_type,
     age_comp_discarded = age_comp_discarded_data_type,
@@ -111,13 +117,24 @@ data_dispositions <- list(
   conditional_age_at_length = c("retained", "discarded")
 )
 
+#' The units of a share of the catch
+#'
+#' A catch row with a disposition and 1 of these units is the share of the
+#' catch its disposition names, from 0 to 1, such as the share discarded:
+#' of the catch weight ("proportion_mt") or of the fish caught
+#' ("proportion_number").
+#' @noRd
+share_units <- c("proportion_mt", "proportion_number")
+
 #' The data set type of each data row
 #'
 #' The row's `type`, with its `disposition` after it when it has one, such
-#' as "catch_retained" for catch rows with the disposition "retained". The
-#' rows of 1 fleet and 1 data set type are 1 data set.
+#' as "catch_retained" for catch rows with the disposition "retained", and
+#' "_proportion" after that for a share (`share_units`), such as
+#' "catch_retained_proportion". The rows of 1 fleet and 1 data set type are
+#' 1 data set.
 #'
-#' @param rows Data rows, with a `type` column and optionally a
+#' @param rows Data rows, with `type` and `unit` columns and optionally a
 #'   `disposition` column.
 #' @return A character vector, 1 value per row.
 #' @noRd
@@ -126,9 +143,11 @@ data_set_type <- function(rows) {
   if (is.null(disposition)) {
     return(rows[["type"]])
   }
-  dplyr::if_else(
-    is.na(disposition), rows[["type"]],
-    paste(rows[["type"]], disposition, sep = "_")
+  is_share <- !is.na(disposition) & rows[["unit"]] %in% share_units
+  dplyr::case_when(
+    is.na(disposition) ~ rows[["type"]],
+    is_share ~ paste(rows[["type"]], disposition, "proportion", sep = "_"),
+    .default = paste(rows[["type"]], disposition, sep = "_")
   )
 }
 
@@ -190,8 +209,9 @@ data_type_rows <- function(data, fleet, data_type) {
   dplyr::filter(
     get_data(data),
     .data[["fleet"]] %in% .env[["fleet"]],
-    data_set_type(dplyr::pick(dplyr::any_of(c("type", "disposition")))) ==
-      .env[["data_type"]]
+    data_set_type(
+      dplyr::pick(dplyr::any_of(c("type", "disposition", "unit")))
+    ) == .env[["data_type"]]
   )
 }
 

@@ -63,11 +63,13 @@ data above 0 that inform it in the years and levels it covers.
 Retained and discarded catch data, \code{catch} rows with the \code{disposition}
 "retained" or "discarded", inform retention directly: the expected retained
 catch is R times the catch at age, and the expected discarded catch, every
-discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
-needs Retention rows to fit discarded catch, or catch and retained catch in
-the same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To estimate
-\code{asymptote}, start it below \code{plogis(20)}, such as at 0.5: on the logit
-scale it is estimated on, the share kept barely changes near
+discarded fish alive or dead, is (1 - R) times the catch at age. Shares of
+the catch retained or discarded, \code{catch} rows with a \code{disposition} and the
+\code{unit} \code{"proportion_mt"} or \code{"proportion_number"}, inform it too. A fleet
+needs Retention rows to fit discarded catch, a share, or catch and retained
+catch in the same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops otherwise. To
+estimate \code{asymptote}, start it below \code{plogis(20)}, such as at 0.5: on the
+logit scale it is estimated on, the share kept barely changes near
 \code{plogis(20)}, so its gradient is about 0.
 
 Age, length and conditional age-at-length compositions with the

@@ -76,6 +76,8 @@ quantity_dimensions <- c(
   log_catch_retained_expected = "year",
   catch_discarded_expected = "year",
   log_catch_discarded_expected = "year",
+  catch_retained_proportion_expected = "year",
+  catch_discarded_proportion_expected = "year",
   agecomp_expected = "year_age",
   agecomp_proportion = "year_age",
   lengthcomp_expected = "year_length",

@@ -13,7 +13,9 @@ type, fleet, age, length, timing, observed, unit, and uncertainty.
 See the \code{data_big} object in FIMS, e.g., \code{data(data_big, package = "FIMS")}.
 An optional \code{disposition} column says which part of the catch a \code{catch},
 \code{age_comp}, \code{length_comp} or \code{conditional_age_at_length} row measures:
-\code{NA} for all of it, \code{"retained"} or \code{"discarded"} (see
+\code{NA} for all of it, \code{"retained"} or \code{"discarded"}. With the unit
+\code{"proportion_mt"} or \code{"proportion_number"}, a \code{catch} row is the share
+of the catch retained or discarded, from 0 to 1 (see
 \code{vignette("fims-input-data", package = "FIMS")}).}
 }
 \value{

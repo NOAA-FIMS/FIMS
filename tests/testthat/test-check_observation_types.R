@@ -25,10 +25,13 @@ test_that("`check_observation_types()` works with correct inputs", {
   expect_true(FIMS:::check_observation_types())
   #' @description Test that a new data type with its own expected values passes the check.
   expect_true(FIMS:::check_observation_types(with_entry()))
-  #' @description Test that index, catch, retained catch and discarded catch are the data types with 1 value per year.
+  #' @description Test that index, catch, retained catch, discarded catch and their shares are the data types with 1 value per year.
   expect_equal(
     object = FIMS:::data_types_with("layout", "year"),
-    expected = c("index", "catch", "catch_retained", "catch_discarded")
+    expected = c(
+      "index", "catch", "catch_retained", "catch_discarded",
+      "catch_retained_proportion", "catch_discarded_proportion"
+    )
   )
   #' @description Test that the age and length compositions and conditional age-at-length, each of all of the catch, of the retained catch and of the discarded catch, are the composition types.
   expect_equal(
@@ -58,21 +61,27 @@ test_that("`check_observation_types()` works with correct inputs", {
     expected = c("index", "catch", "catch_retained", "catch_discarded")
   )
   # The data set types users can give: each type, and each type with a
-  # disposition after it, such as "catch_retained" (data_set_type()).
+  # disposition after it, such as "catch_retained", with "_proportion" after
+  # that for a share of the catch (data_set_type()).
   disposition_sets <- unlist(
     purrr::imap(FIMS:::data_dispositions, \(values, type) {
       paste(type, values, sep = "_")
     }),
     use.names = FALSE
   )
-  user_data_sets <- c(FIMS::fims_input_types, disposition_sets)
-  #' @description Test that every data set type the model fits is a type in fims_input_types, which users see, or 1 of those types with a disposition.
+  share_sets <- paste0(
+    "catch_", FIMS:::data_dispositions[["catch"]], "_proportion"
+  )
+  user_data_sets <- c(FIMS::fims_input_types, disposition_sets, share_sets)
+  #' @description Test that every data set type the model fits is a type in fims_input_types, which users see, or 1 of those types with a disposition, or a share of the catch.
   expect_contains(
     object = user_data_sets,
     expected = names(FIMS:::observation_types())
   )
-  #' @description Test that retained and discarded catch and compositions are given as rows with a disposition, not as types of their own.
-  expect_false(any(disposition_sets %in% FIMS::fims_input_types))
+  #' @description Test that retained and discarded catch and compositions, and shares of the catch, are given as rows with a disposition, not as types of their own.
+  expect_false(
+    any(c(disposition_sets, share_sets) %in% FIMS::fims_input_types)
+  )
 })
 
 ## Edge handling ----

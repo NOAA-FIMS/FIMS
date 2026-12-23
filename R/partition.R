@@ -714,9 +714,10 @@ check_data_axes <- function(data_rows, categories) {
   )
   # Rows that differ in a data type's key, such as a birth year, or in
   # disposition, such as retained and discarded catch, are different
-  # observations.
+  # observations. So are a share and an amount of 1 disposition, which
+  # differ in unit.
   shared <- c(
-    "type", "fleet", "timing", "age", "length", "disposition",
+    "type", "fleet", "timing", "age", "length", "disposition", "unit",
     data_type_keys()
   )
   repeated <- observation_rows |>

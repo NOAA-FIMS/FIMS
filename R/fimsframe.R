@@ -1732,41 +1732,118 @@ validate_conditional_age_at_length <- function(data, ages) {
 # Each fleet fits catch and index to expected weight (mt) or expected numbers,
 # chosen from `unit`, and the model holds 1 unit per fleet for index and 1
 # for each disposition of catch, so retained catch can be in weight and
-# discarded catch in numbers.
+# discarded catch in numbers. A share of the catch retained or discarded is
+# a data set of its own (data_set_type()), with its own unit, so a fleet can
+# give its discards in mt and the share discarded by numbers.
 validate_catch_and_index_units <- function(data) {
   by_columns <- intersect(c("fleet", "type", "disposition"), names(data))
   fleet_units <- data |>
     dplyr::filter(.data[["type"]] %in% c("catch", "index")) |>
     dplyr::select(dplyr::all_of(c(by_columns, "unit"))) |>
     dplyr::distinct()
-  unknown_units <- setdiff(fleet_units[["unit"]], c("mt", "number"))
+  fleet_units[["data_set"]] <- data_set_type(fleet_units)
+  count_columns <- paste(c(by_columns, "unit"), collapse = ", ")
+  unknown_units <- setdiff(
+    fleet_units[["unit"]], c("mt", "number", share_units)
+  )
   if (length(unknown_units) > 0) {
     cli::cli_abort(c(
       "x" = "Catch and index data have the following units that FIMS does not
       use: {.val {unknown_units}}.",
       "i" = "The {.var unit} of catch and index data must be {.val mt} for
-      weight or {.val number} for numbers.",
+      weight or {.val number} for numbers. A share of the catch retained or
+      discarded takes {.or {.val {share_units}}}.",
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('catch',
       'index')), fleet, type, unit)} to find the rows with each unit."
     ))
   }
+  # A share is of the part of the catch its disposition names, so an index
+  # row or a catch row with no disposition cannot be one.
+  shares_of_nothing <- fleet_units |>
+    dplyr::filter(
+      .data[["unit"]] %in% share_units,
+      !.data[["data_set"]] %in% catch_share_types
+    )
+  if (NROW(shares_of_nothing) > 0) {
+    share_fleets <- unique(shares_of_nothing[["fleet"]])
+    share_types <- unique(shares_of_nothing[["type"]])
+    cli::cli_abort(c(
+      "x" = "Some {.val {share_types}} rows of
+      {cli::qty(length(share_fleets))}fleet{?s} {.val {share_fleets}} have the
+      unit {.or {.val {share_units}}}, but they are not shares of the catch.",
+      "i" = "These units are for the share of a fleet's catch that is
+      retained or discarded: {.val catch} rows with the {.var disposition}
+      {.val retained} or {.val discarded}. Index rows, and catch rows with no
+      {.var disposition}, take {.val mt} or {.val number}.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('catch',
+      'index')), {count_columns})} to find the rows with each unit."
+    ))
+  }
   mixed_units <- fleet_units |>
-    dplyr::filter(dplyr::n() > 1, .by = dplyr::all_of(by_columns)) |>
-    dplyr::distinct(dplyr::across(dplyr::all_of(by_columns)))
+    dplyr::filter(dplyr::n() > 1, .by = c("fleet", "data_set")) |>
+    dplyr::distinct(.data[["fleet"]], .data[["data_set"]])
   if (NROW(mixed_units) > 0) {
     # Such as "fleet1 catch retained", or "fleet1 catch" with no disposition.
     mixed_labels <- paste(
       mixed_units[["fleet"]],
-      gsub("_", " ", data_set_type(mixed_units), fixed = TRUE)
+      gsub("_", " ", mixed_units[["data_set"]], fixed = TRUE)
     )
-    count_columns <- paste(c(by_columns, "unit"), collapse = ", ")
     cli::cli_abort(c(
       "x" = "The following fleet and data types have more than one unit:
       {.val {mixed_labels}}.",
       "i" = "Use 1 unit for all catch rows of a fleet and disposition, and 1
-      unit for all index rows of a fleet.",
+      unit for all index rows of a fleet. Shares of the catch retained or
+      discarded take 1 unit of their own, {.or {.val {share_units}}}.",
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('catch',
       'index')), {count_columns})} to find the rows with each unit."
+    ))
+  }
+  invisible(TRUE)
+}
+
+# A share of the catch retained or discarded (data_set_type()) is from 0 to
+# 1. A share outside 0 to 1 warns rather than stops: dnorm can score it, and
+# simulate_fims() draws such shares from dnorm, which a refit must read. A
+# share is not an amount, so it sets no F: a fleet with shares needs catch
+# in mt or numbers too, of any disposition. Without it, the fleet does not
+# fish, and a share of a catch of 0 is not defined.
+validate_catch_shares <- function(data) {
+  data_sets <- data_set_type(data)
+  share_rows <- data[data_sets %in% catch_share_types, ]
+  if (NROW(share_rows) == 0) {
+    return(invisible(TRUE))
+  }
+  observed <- share_rows[["observed"]]
+  is_outside <- observed != -999 & (observed < 0 | observed > 1)
+  if (any(is_outside %in% TRUE)) {
+    outside_fleets <- unique(share_rows[["fleet"]][is_outside %in% TRUE])
+    cli::cli_warn(c(
+      "!" = "{cli::qty(length(outside_fleets))}Fleet{?s} {.val {outside_fleets}}
+      {?has/have} shares of the catch retained or discarded outside 0 to 1:
+      {.val {unique(observed[is_outside %in% TRUE])}}.",
+      "i" = "A {.val catch} row with a {.var disposition} and the unit
+      {.or {.val {share_units}}} is the share of the catch kept or
+      discarded, from 0 to 1. Use -999 for a share that is not known.",
+      "i" = "Find the rows with {.code dplyr::filter(data, type == \"catch\",
+      unit %in% c(\"proportion_mt\", \"proportion_number\"), observed != -999,
+      observed < 0 | observed > 1)}."
+    ))
+  }
+  no_amount_fleets <- setdiff(
+    share_rows[["fleet"]], data[["fleet"]][data_sets %in% catch_amount_types]
+  )
+  if (length(no_amount_fleets) > 0) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(length(no_amount_fleets))}Fleet{?s}
+      {.val {no_amount_fleets}} {?has/have} shares of the catch retained or
+      discarded, but no catch in {.val mt} or {.val number}.",
+      "i" = "A share sets no F. F follows the catch, retained catch or
+      discarded catch, so without them the fleet does not fish, and a share
+      of a catch of 0 is not defined.",
+      "i" = "Give the fleet's catch, retained catch or discarded catch in at
+      least 1 year, or remove its shares.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type == \"catch\"),
+      fleet, disposition, unit)} to find each fleet's catch rows."
     ))
   }
   invisible(TRUE)
@@ -1778,7 +1855,8 @@ validate_catch_and_index_units <- function(data) {
 # separate observations, as are catch rows of different dispositions. So
 # rows of a data type count as repeated when they match in fleet, timing,
 # disposition, the age or length its layout reads, and every column FIMS
-# does not read.
+# does not read. A share of the catch and an amount of 1 disposition differ
+# in unit (data_set_type()), so with shares the unit is matched too.
 validate_observation_duplicates <- function(data) {
   layout_columns <- list(
     year = NULL, year_age = "age", year_length = "length",
@@ -1793,13 +1871,15 @@ validate_observation_duplicates <- function(data) {
     if (length(read_columns) > 0 && !any(read_columns %in% names(data))) {
       next
     }
+    type_rows <- dplyr::filter(data, .data[["type"]] == data_type)
+    is_share <- data_set_type(type_rows) %in% catch_share_types
+    unit_column <- if (any(is_share)) "unit"
     key_columns <- c(
       "type", "fleet", "timing",
-      intersect(c("disposition", read_columns), names(data)),
+      intersect(c("disposition", unit_column, read_columns), names(data)),
       setdiff(names(data), data_columns)
     )
-    duplicated_rows <- data |>
-      dplyr::filter(.data[["type"]] == data_type) |>
+    duplicated_rows <- type_rows |>
       dplyr::count(
         dplyr::across(dplyr::all_of(key_columns)),
         name = "number_of_rows"
@@ -2174,17 +2254,19 @@ validate_fecundity_at_age <- function(data, ages, years) {
 # density_functions), so a value it cannot score, such as an index of 0 fit
 # with dlnorm, stops here rather than making the objective NaN. A catch of 0,
 # of any disposition, is not checked: the catch reader leaves it out of the
-# likelihood (read_catch() in R/data_type_catch.R).
+# likelihood (read_catch() in R/data_type_catch.R). A share of 0 is data, so
+# it is checked.
 validate_observation_support <- function(data) {
   if (!"uncertainty" %in% colnames(data)) {
     return(invisible(TRUE))
   }
+  is_amount <- data_set_type(data) %in% catch_amount_types
   rows <- data |>
     dplyr::filter(
       .data[["type"]] %in% names(observation_types()),
       !is.na(.data[["observed"]]),
       .data[["observed"]] != -999,
-      !(.data[["type"]] == "catch" & .data[["observed"]] == 0)
+      !(.env[["is_amount"]] & .data[["observed"]] == 0)
     )
   if (NROW(rows) == 0) {
     return(invisible(TRUE))
@@ -2266,12 +2348,12 @@ validate_data_type_keys <- function(data) {
 # `disposition` is the part of the catch a catch or composition row
 # measures: NA for all of it, or a value in `data_dispositions`
 # (R/observations.R), such as "retained". Other data types take NA only. The
-# data set types, such as "catch_retained" (data_set_type()), have entries
-# in observation_types() but are not user types: as a `type`, they would
-# skip the checks of catch and compositions. A fleet's compositions are of
-# its catch only when it has catch rows (new_component() in
-# R/observations.R). Otherwise they are of its index, which has no retained
-# or discarded part, so a disposition there stops.
+# data set types, such as "catch_retained" or "catch_retained_proportion"
+# (data_set_type()), have entries in observation_types() but are not user
+# types: as a `type`, they would skip the checks of catch and compositions.
+# A fleet's compositions are of its catch only when it has catch rows
+# (new_component() in R/observations.R). Otherwise they are of its index,
+# which has no retained or discarded part, so a disposition there stops.
 validate_disposition <- function(data) {
   set_types <- purrr::imap(data_dispositions, \(values, type) {
     tibble::tibble(
@@ -2280,6 +2362,14 @@ validate_disposition <- function(data) {
     )
   }) |>
     dplyr::bind_rows()
+  # Only catch rows give shares (share_units).
+  set_types <- dplyr::bind_rows(
+    set_types,
+    dplyr::mutate(
+      set_types[set_types[["type"]] %in% "catch", ],
+      set_type = paste0(.data[["set_type"]], "_proportion")
+    )
+  )
   data_types <- unique(data[["type"]])
   wrong <- dplyr::filter(
     set_types, .data[["set_type"]] %in% .env[["data_types"]]
@@ -2291,6 +2381,10 @@ validate_disposition <- function(data) {
       "i" = "Give the part of the catch in the {.var disposition} column
       instead, such as {.code type = \"{wrong[['type']][1]}\"} and
       {.code disposition = \"{wrong[['disposition']][1]}\"}.",
+      "i" = if (any(endsWith(wrong[["set_type"]], "_proportion"))) {
+        "For a share of the catch, also give the {.var unit}
+        {.or {.val {share_units}}}."
+      },
       "i" = "Use {.code dplyr::count(data, type)} to find the rows."
     ))
   }
@@ -2628,7 +2722,9 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #'   See the `data_big` object in FIMS, e.g., `data(data_big, package = "FIMS")`.
 #'   An optional `disposition` column says which part of the catch a `catch`,
 #'   `age_comp`, `length_comp` or `conditional_age_at_length` row measures:
-#'   `NA` for all of it, `"retained"` or `"discarded"` (see
+#'   `NA` for all of it, `"retained"` or `"discarded"`. With the unit
+#'   `"proportion_mt"` or `"proportion_number"`, a `catch` row is the share
+#'   of the catch retained or discarded, from 0 to 1 (see
 #'   `vignette("fims-input-data", package = "FIMS")`).
 #'
 #' @return
@@ -2681,6 +2777,7 @@ FIMSFrame <- function(data) {
   validate_fleets_have_observations(data)
   validate_disposition(data)
   validate_catch_and_index_units(data)
+  validate_catch_shares(data)
   validate_data_type_keys(data)
   validate_uncertainty(data)
   validate_observation_support(data)

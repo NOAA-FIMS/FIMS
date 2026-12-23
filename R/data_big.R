@@ -38,7 +38,11 @@
 #'   \item{observed}{The observed measurement of interest.}
 #'   \item{unit}{A character string specifying the units of `observed`. Allowed
 #'     units for each data type are as follows. `mt` or `number` are used for
-#'     `index` and `catch` data, with 1 unit per fleet for each type. `mt` is
+#'     `index` and `catch` data, with 1 unit per fleet for each type.
+#'     `proportion_mt` or `proportion_number` are used for `catch` rows with a
+#'     `disposition` that give the share of the catch retained or discarded,
+#'     by weight or by numbers (see
+#'     `vignette("fims-input-data", package = "FIMS")`). `mt` is
 #'     used for `weight_at_age` data. `number` or `proportion` are each viable
 #'     units for the composition data, where the former is the preferred unit
 #'     of measurement. `proportion` is also used for `ageing_error` data, the

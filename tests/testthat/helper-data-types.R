@@ -175,3 +175,28 @@ with_fleet1_rows <- function(...) {
     dplyr::bind_rows(rows) |>
     FIMSFrame()
 }
+
+#' fleet1's share of its catch retained or discarded, in the years of its
+#' catch in data_big
+#'
+#' @param disposition "retained" or "discarded".
+#' @param values The share in each year, 1 value or 1 per year.
+#' @param unit "proportion_mt" for a share of the catch weight, or
+#'   "proportion_number" for a share of the fish caught.
+#' @param sd The sd of the normal in the `uncertainty` column.
+#' @return A data frame of data rows, compared with the expected share of
+#'   their disposition, such as catch_discarded_proportion_expected.
+catch_share <- function(disposition, values = 0.3, unit = "proportion_mt",
+                        sd = 0.05) {
+  data_big |>
+    dplyr::filter(type == "catch") |>
+    dplyr::mutate(
+      disposition = .env[["disposition"]],
+      unit = .env[["unit"]],
+      observed = .env[["values"]],
+      uncertainty = paste0(
+        "~ dnorm(mean = catch_", .env[["disposition"]],
+        "_proportion_expected, sd = ", .env[["sd"]], ")"
+      )
+    )
+}

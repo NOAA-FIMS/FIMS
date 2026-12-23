@@ -221,10 +221,10 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
     observed_index_units = fleet_units(fleet_rows, "index"),
     length_bins = length_bins
   )
-  # Only a fleet with retained or discarded catch data predicts them, so the
-  # report of other fleets does not change.
+  # Only a fleet with retained or discarded catch data, or shares, predicts
+  # them, so the report of other fleets does not change.
   for (data_type in intersect(
-    setdiff(catch_amount_types, "catch"), data_types
+    c(setdiff(catch_amount_types, "catch"), catch_share_types), data_types
   )) {
     units_name <- paste0("observed_", data_type, "_units")
     fleet_data[[units_name]] <- fleet_units(fleet_rows, data_type)
@@ -584,6 +584,9 @@ check_weight_at_age_dimensions <- function(values, n_years, n_ages,
 
 #' FIMSFrame units "mt" and "number" become the model's "weight" and "number"
 #'
+#' So do the units of a share (`share_units`), "proportion_mt" and
+#' "proportion_number", which say whether the share is of weight or numbers.
+#'
 #' @param fleet_rows The data rows of 1 fleet.
 #' @param data_type A data set type (data_set_type()), such as
 #'   "catch_retained".
@@ -593,7 +596,10 @@ fleet_units <- function(fleet_rows, data_type) {
   if (length(unit) == 0) {
     return("weight")
   }
-  model_unit <- c(mt = "weight", number = "number")[unit]
+  model_unit <- c(
+    mt = "weight", number = "number",
+    proportion_mt = "weight", proportion_number = "number"
+  )[unit]
   # A unit with no rule here would otherwise be fit as the wrong quantity.
   if (anyNA(model_unit)) {
     cli::cli_abort(c(

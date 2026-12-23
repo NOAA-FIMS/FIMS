@@ -383,20 +383,23 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     }
     # A composition of a fleet with catch comes from its catch in the
     # composition's categories, which is 0 where the fleet does not fish, so
-    # the expected proportions would be 0 / 0. An index reads the fleet's
-    # survey numbers, which every category has. A composition with only
-    # missing values (-999) adds nothing to the likelihood, as for catch
+    # the expected proportions would be 0 / 0. So would a share of the catch
+    # retained or discarded. An index reads the fleet's survey numbers,
+    # which every category has. A composition with only missing values
+    # (-999) adds nothing to the likelihood, as for catch
     # (catch_components()). Data types with the source "catch" that are
     # neither catch nor a composition, such as parent_offspring in the
     # vignette on adding a module, are not checked. Their expected values
     # need not be shares of the fleet's catch, so they need not be 0 / 0
     # where it does not fish.
     for (component in components) {
-      is_composition <- component[["fleet"]] == fleet &&
+      data_type <- component[["data_type"]]
+      is_share_of_catch <- component[["fleet"]] == fleet &&
         component[["source"]] == "catch" &&
-        observation_types()[[component[["data_type"]]]][["composition"]]
+        (observation_types()[[data_type]][["composition"]] ||
+          data_type %in% catch_share_types)
       has_values <- any(component[["rows"]][["observed"]] != -999)
-      if (is_composition && has_values &&
+      if (is_share_of_catch && has_values &&
         length(intersect(component[["categories"]], fished)) == 0) {
         problems <- c(problems, cli::format_inline(
           "Fleet {.val {fleet}} has the data set {.val {component[['name']]}}

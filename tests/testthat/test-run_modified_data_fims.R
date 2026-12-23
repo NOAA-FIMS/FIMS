@@ -154,3 +154,40 @@ test_that("run_modified_data_fims() removes conditional age-at-length data with 
       get_data(get_input(peel)[["frame"]])[["type"]]
   )
 })
+
+test_that("run_modified_data_fims() removes a share of the catch with only missing values left and keeps the amount of its disposition", {
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  # fleet1's catch and discarded catch in every year, and the share
+  # discarded in the last year only, given as -999 in the other years, so a
+  # 1-year peel leaves only -999 share rows. catch_part(), catch_share() and
+  # with_retention() are in helper-data-types.R and helper-retention.R.
+  last_year <- get_end_year(FIMSFrame(data_big))
+  share_data <- data_big |>
+    dplyr::filter(type != "catch") |>
+    dplyr::bind_rows(
+      catch_part(NA),
+      catch_part("discarded", share = 0.3),
+      dplyr::mutate(
+        catch_share("discarded"),
+        observed = dplyr::if_else(timing == last_year, 0.3, -999)
+      )
+    )
+  share_frame <- FIMSFrame(share_data)
+  peel <- suppressMessages(run_modified_data_fims(
+    years_to_remove = 1,
+    data = share_data,
+    parameters = with_retention(
+      setup_default_parameters(share_frame), share_frame
+    )
+  ))
+  discarded <- get_data(get_input(peel)[["frame"]]) |>
+    dplyr::filter(type == "catch", disposition %in% "discarded")
+  #' @description Test that a 1-year peel removes the share discarded when only -999 rows are left, and keeps the discarded catch in mt, as each is its own data set by unit.
+  expect_equal(
+    object = dplyr::count(discarded, unit),
+    expected = tibble::tibble(unit = "mt", n = last_year - 1L)
+  )
+})

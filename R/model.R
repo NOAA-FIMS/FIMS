@@ -91,6 +91,8 @@ model_quantities <- list(
       # discarded catch data
       "catch_retained_expected", "log_catch_retained_expected",
       "catch_discarded_expected", "log_catch_discarded_expected",
+      "catch_retained_proportion_expected",
+      "catch_discarded_proportion_expected",
       "agecomp_expected",
       "agecomp_proportion", "age_to_length_conversion_derived",
       "growth_derived_mean_WAA", "lengthcomp_expected",

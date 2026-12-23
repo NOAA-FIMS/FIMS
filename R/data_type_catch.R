@@ -22,6 +22,22 @@ read_catch <- function(data, fleet, data_type, fleet_data) {
   catch
 }
 
+#' Read 1 fleet's share of its catch retained or discarded, 1 value per year
+#'
+#' Missing values (-999) become NA. A share of 0, such as nothing discarded,
+#' is data, so it stays in the likelihood, where an amount of 0 does not.
+#'
+#' @inheritParams read_index
+#' @return A list with `observed`, `rows` and `positions`, as described in
+#'   "Data types" in R/observations.R.
+#' @noRd
+read_catch_share <- function(data, fleet, data_type, fleet_data) {
+  read_index(
+    data = data, fleet = fleet, data_type = data_type,
+    fleet_data = fleet_data
+  )
+}
+
 # The data set types (data_set_type() in R/observations.R) that give an
 # amount of a fleet's catch: catch rows with no disposition, all of the
 # catch, and catch rows with the disposition "retained" or "discarded", the
@@ -36,6 +52,21 @@ catch_amount_words <- c(
   catch_discarded = "discarded catch"
 )
 
+# The data set types that give a share of a fleet's catch: catch rows with
+# the disposition "retained" or "discarded" and a unit in `share_units`
+# (R/observations.R), the share of the catch kept or discarded. A share is
+# not an amount, so it sets no F and says nothing about whether the fleet
+# fished.
+catch_share_types <- c(
+  "catch_retained_proportion", "catch_discarded_proportion"
+)
+
+# `catch_share_types` in words, for messages.
+catch_share_words <- c(
+  catch_retained_proportion = "share retained",
+  catch_discarded_proportion = "share discarded"
+)
+
 #' Stop when catch data name a quantity of another part of the catch
 #'
 #' Each part of the catch has its own quantities, such as
@@ -43,20 +74,38 @@ catch_amount_words <- c(
 #' formula names 1. Retained catch compared with `log_catch_expected` or
 #' `catch_weight`, quantities of all of the catch, would be fit to the wrong
 #' values, so it stops. So does a data set whose rows name more than 1
-#' quantity.
+#' quantity. A share, such as the share discarded, is compared with its own
+#' expected value on the natural scale, such as
+#' `catch_discarded_proportion_expected`, and an amount cannot name it.
 #'
 #' @param likelihood 1 entry of the model data's likelihoods.
 #' @noRd
 check_catch_link <- function(likelihood) {
   data_type <- likelihood[["data_type"]]
   links <- unique(likelihood[["link"]])
-  if (!data_type %in% catch_amount_types || length(links) == 0) {
+  catch_words <- c(catch_amount_words, catch_share_words)
+  if (!data_type %in% names(catch_words) || length(links) == 0) {
     return(invisible(TRUE))
   }
   fleet <- likelihood[["fleet"]]
-  words <- catch_amount_words[[data_type]]
+  # Such as "retained catch data" or "data on the share discarded".
+  is_share <- data_type %in% catch_share_types
+  words <- catch_words[[data_type]]
+  data_words <- if (is_share) {
+    paste("data on the", words)
+  } else {
+    paste(words, "data")
+  }
+  # The quantity the data set names. A share can be 0, so it is fit on the
+  # natural scale.
+  own <- if (is_share) {
+    paste0(data_type, "_expected")
+  } else {
+    paste0("log_", data_type, "_expected")
+  }
   # Catch rows of 1 part, such as disposition "retained" for
   # "catch_retained". Rows with no disposition are all of the catch.
+  disposition <- sub("_proportion$", "", sub("^catch_", "", data_type))
   find_rows <- if (data_type == "catch" &&
     utils::hasName(likelihood[["rows"]], "disposition")) {
     "Find the rows with {.code dplyr::filter(get_data(data),
@@ -64,26 +113,31 @@ check_catch_link <- function(likelihood) {
   } else if (data_type == "catch") {
     "Find the rows with {.code dplyr::filter(get_data(data),
     fleet == \"{fleet}\", type == \"catch\")}."
+  } else if (is_share) {
+    "Find the rows with {.code dplyr::filter(get_data(data),
+    fleet == \"{fleet}\", type == \"catch\", disposition == \"{disposition}\",
+    unit %in% c(\"proportion_mt\", \"proportion_number\"))}."
   } else {
     "Find the rows with {.code dplyr::filter(get_data(data),
     fleet == \"{fleet}\", type == \"catch\",
-    disposition == \"{sub('^catch_', '', data_type)}\")}."
+    disposition == \"{disposition}\")}."
   }
   if (length(links) > 1) {
     cli::cli_abort(c(
-      "x" = "Fleet {.val {fleet}} has {words} data compared with more than 1
+      "x" = "Fleet {.val {fleet}} has {data_words} compared with more than 1
       quantity: {.val {links}}.",
       "i" = "Compare every row of 1 fleet and part of the catch with the same
-      quantity, such as {.val {paste0('log_', data_type, '_expected')}}.",
+      quantity, such as {.val {own}}.",
       "i" = find_rows
     ))
   }
   # The link can name its fleet, such as "fleet1.log_catch_expected".
   quantity <- sub("^log_", "", sub("^.*\\.", "", links))
   # The part of the catch a quantity is of, from the longest start of its
-  # name, so "catch_retained_weight" is of the retained catch, and
+  # name, so "catch_retained_weight" is of the retained catch,
+  # "catch_retained_proportion_expected" of the share retained, and
   # "catch_discarded_dead_weight" of the dead discards, which no data give.
-  parts <- c(catch_amount_words, catch_discarded_dead = "dead discards")
+  parts <- c(catch_words, catch_discarded_dead = "dead discards")
   starts <- names(parts)[startsWith(quantity, paste0(names(parts), "_"))]
   if (length(starts) == 0) {
     return(invisible(TRUE))
@@ -93,11 +147,15 @@ check_catch_link <- function(likelihood) {
     return(invisible(TRUE))
   }
   cli::cli_abort(c(
-    "x" = "Fleet {.val {fleet}} has {words} data compared with
+    "x" = "Fleet {.val {fleet}} has {data_words} compared with
     {.val {links}}, a quantity of the {parts[[part]]}.",
-    "i" = "Compare them with {.val {paste0('log_', data_type, '_expected')}}
-    in the {.var uncertainty} formula, such as
-    {.code ~ dlnorm(meanlog = log_{data_type}_expected, sdlog = 0.05)}.",
+    "i" = if (is_share) {
+      "Compare them with {.val {own}} in the {.var uncertainty} formula,
+      such as {.code ~ dnorm(mean = {own}, sd = 0.05)}."
+    } else {
+      "Compare them with {.val {own}} in the {.var uncertainty} formula,
+      such as {.code ~ dlnorm(meanlog = {own}, sdlog = 0.05)}."
+    },
     "i" = find_rows
   ))
 }

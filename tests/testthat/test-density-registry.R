@@ -366,12 +366,13 @@ test_that("the declared quantity names are the ones the model makes", {
       dplyr::bind_rows(caal_rows)
   )
   # fleet1 with retention makes its retained and discarded catch, and with
-  # its catch given as retained and discarded catch data, their expected
-  # values. catch_part() and with_catch_rows() are in helper-data-types.R.
-  # The states of numbers at age make their mean,
+  # its catch given as retained and discarded catch data and shares, their
+  # expected values. catch_part(), catch_share() and with_catch_rows() are in
+  # helper-data-types.R. The states of numbers at age make their mean,
   # log_predicted_numbers_at_age.
   data_parts <- with_catch_rows(
-    catch_part("retained"), catch_part("discarded")
+    catch_part("retained"), catch_part("discarded"),
+    catch_share("retained"), catch_share("discarded")
   )
   states <- default_parameters |>
     add_process(log_r ~ (1 | year),

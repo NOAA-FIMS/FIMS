@@ -34,7 +34,11 @@ bin and all fish of 1100 mm or more in the last. \code{length_bin} rows with
 \item{observed}{The observed measurement of interest.}
 \item{unit}{A character string specifying the units of \code{observed}. Allowed
 units for each data type are as follows. \code{mt} or \code{number} are used for
-\code{index} and \code{catch} data, with 1 unit per fleet for each type. \code{mt} is
+\code{index} and \code{catch} data, with 1 unit per fleet for each type.
+\code{proportion_mt} or \code{proportion_number} are used for \code{catch} rows with a
+\code{disposition} that give the share of the catch retained or discarded,
+by weight or by numbers (see
+\code{vignette("fims-input-data", package = "FIMS")}). \code{mt} is
 used for \code{weight_at_age} data. \code{number} or \code{proportion} are each viable
 units for the composition data, where the former is the preferred unit
 of measurement. \code{proportion} is also used for \code{ageing_error} data, the

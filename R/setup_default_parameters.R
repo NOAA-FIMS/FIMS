@@ -707,11 +707,13 @@ setup_default_Catchability <- function(
 #' Retained and discarded catch data, `catch` rows with the `disposition`
 #' "retained" or "discarded", inform retention directly: the expected retained
 #' catch is R times the catch at age, and the expected discarded catch, every
-#' discarded fish alive or dead, is (1 - R) times the catch at age. A fleet
-#' needs Retention rows to fit discarded catch, or catch and retained catch in
-#' the same year, and [initialize_fims()] stops otherwise. To estimate
-#' `asymptote`, start it below `plogis(20)`, such as at 0.5: on the logit
-#' scale it is estimated on, the share kept barely changes near
+#' discarded fish alive or dead, is (1 - R) times the catch at age. Shares of
+#' the catch retained or discarded, `catch` rows with a `disposition` and the
+#' `unit` `"proportion_mt"` or `"proportion_number"`, inform it too. A fleet
+#' needs Retention rows to fit discarded catch, a share, or catch and retained
+#' catch in the same year, and [initialize_fims()] stops otherwise. To
+#' estimate `asymptote`, start it below `plogis(20)`, such as at 0.5: on the
+#' logit scale it is estimated on, the share kept barely changes near
 #' `plogis(20)`, so its gradient is about 0.
 #'
 #' Age, length and conditional age-at-length compositions with the
@@ -824,7 +826,9 @@ setup_default_Retention <- function(
 #' level goes in a column of the same name, such as `sex`. With no total
 #' catch rows, it gets them from its retained and discarded catch rows. So
 #' retained catch of males only, with a catch of both sexes, still gives 1
-#' Fmort a year.
+#' Fmort a year. Shares of the catch retained or discarded (`unit`
+#' `"proportion_mt"` or `"proportion_number"`) are not amounts, so they set
+#' no Fmort rows.
 #'
 #' A year with catch by area and a sum over areas gets Fmort by area only.
 #'
@@ -871,11 +875,14 @@ setup_default_Fleet <- function(
 
   # Set up default parameters for fishing mortality: 1 per year for a fleet
   # without catch, and 1 per catch cell for a fleet with catch
-  # (fishing_cells()), from the catch rows named in the roxygen above.
+  # (fishing_cells()), from the catch rows named in the roxygen above. A
+  # share of the catch is not an amount, so it sets no cell. FIMSFrame()
+  # stops a fleet with shares and no amounts.
   cells <- if (has_catch) {
     amount_rows <- fleet_rows |>
       dplyr::filter(.data[["type"]] == "catch") |>
-      with_data_set_types()
+      with_data_set_types() |>
+      dplyr::filter(.data[["type"]] %in% catch_amount_types)
     cell_rows <- if ("catch" %in% amount_rows[["type"]]) {
       dplyr::filter(amount_rows, .data[["type"]] == "catch")
     } else {

@@ -2499,6 +2499,23 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
       "`setup_default_parameters\\(\\)`"
     )
   )
+  # survey1 also has the share of its catch discarded, which is not an
+  # amount, so it does not inform F.
+  survey_share_data <- FIMSFrame(dplyr::bind_rows(
+    data_big, survey_catch_rows,
+    dplyr::mutate(
+      survey_catch_rows,
+      disposition = "discarded", unit = "proportion_number", observed = 0.3,
+      uncertainty = "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)"
+    )
+  ))
+  #' @description Test that the catch-at-age model stops for a survey whose catch is -999 in every year and whose Fmort is estimated, when it has shares of its catch discarded, as a share does not inform F.
+  expect_error(
+    object = initialize_fims(
+      setup_default_parameters(survey_share_data), survey_share_data
+    ),
+    regexp = "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999"
+  )
   # A constant F needs no catch data, as in a model with no data that
   # samples from the priors.
   constant_survey_f <- dplyr::mutate(

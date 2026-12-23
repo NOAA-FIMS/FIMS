@@ -127,6 +127,64 @@ test_that("`setup_default_Fleet()` writes Fmort from retained and discarded catc
   clear()
 })
 
+test_that("`setup_default_Fleet()` writes no Fmort from shares of the catch", {
+  # Shares of 0 in year 3, where both parts would say the fleet caught
+  # nothing if shares were amounts. catch_part(), catch_share() and
+  # with_catch_rows() are in helper-data-types.R.
+  zero_in_year_3 <- c(0.3, 0.3, 0, rep(0.3, 27))
+  fleet_rows <- function(...) {
+    setup_default_Fleet(data = with_catch_rows(...), fleet = "fleet1")
+  }
+  #' @description Test that setup_default_Fleet() writes the same Fmort and Fmort_multiplier rows with and without shares of the catch retained and discarded, beside the catch.
+  expect_equal(
+    object = fleet_rows(
+      catch_part(NA, zero_years = 30),
+      catch_share("retained", values = zero_in_year_3),
+      catch_share("discarded", values = zero_in_year_3)
+    ),
+    expected = fleet_rows(catch_part(NA, zero_years = 30))
+  )
+  #' @description Test that setup_default_Fleet() writes the same rows with and without a share, for a fleet whose catch is its retained and discarded catch.
+  expect_equal(
+    object = fleet_rows(
+      catch_part("discarded", 1:29, zero_years = 2),
+      catch_part("retained", 11:29),
+      catch_share("retained", values = 0, unit = "proportion_number")
+    ),
+    expected = fleet_rows(
+      catch_part("discarded", 1:29, zero_years = 2),
+      catch_part("retained", 11:29)
+    )
+  )
+  # The share discarded by sex beside catch rows with sex NA of 1
+  # disposition. data_with_axis() is in helper-partition.R.
+  sex_rows <- function(disposition) {
+    data_with_axis(
+      fecundity = list(female = 1, male = 1),
+      data = dplyr::filter(data_big, type != "catch")
+    ) |>
+      dplyr::bind_rows(
+        catch_part(disposition),
+        dplyr::mutate(catch_share("discarded"), sex = "female"),
+        dplyr::mutate(catch_share("discarded"), sex = "male")
+      ) |>
+      FIMSFrame() |>
+      setup_default_Fleet(fleet = "fleet1") |>
+      dplyr::filter(label == "Fmort") |>
+      dplyr::select(dplyr::any_of(c("timing", "sex"))) |>
+      dplyr::distinct()
+  }
+  one_per_year <- setup_default_Fleet(data = data, fleet = "fleet1") |>
+    dplyr::filter(label == "Fmort") |>
+    dplyr::select("timing")
+  #' @description Test that setup_default_Fleet() writes 1 Fmort a year, with no sex, from catch with sex NA and the share discarded by sex, as a share sets no F.
+  expect_equal(object = sex_rows(NA), expected = one_per_year)
+  #' @description Test that setup_default_Fleet() writes 1 Fmort a year, with no sex, from retained catch with sex NA and the share discarded by sex, as F follows the retained catch when the fleet has no catch rows with no disposition, and a share is not one of them.
+  expect_equal(object = sex_rows("retained"), expected = one_per_year)
+
+  clear()
+})
+
 test_that("`setup_default_Fleet()` writes Fmort from the catch rows when the fleet gives them", {
   withr::local_options(fims.core = "schedule")
   # Catch for both sexes (sex NA) in every year, as for a crab fishery, and

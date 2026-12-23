@@ -73,6 +73,14 @@ na_catch <- with_catch_rows(
 )
 na_catch_parameters <- setup_default_parameters(na_catch)
 
+# Catch, retained catch and the share discarded in every year. catch_share()
+# is in helper-data-types.R.
+catch_retained_share <- with_catch_rows(
+  catch_part(NA),
+  catch_part("retained", share = 0.6),
+  catch_share("discarded", values = 0.4)
+)
+
 ## IO correctness ----
 test_that("`check_discard_data()` works with correct inputs", {
   withr::local_options(rlib_message_verbosity = "default")
@@ -123,6 +131,12 @@ test_that("`check_discard_data()` returns correct outputs for edge cases", {
     sex_part("retained", "male", 7, share = 0),
     sex_part("discarded", "male", 7, share = 0)
   )
+  catch_and_share <- with_catch_rows(catch_part(NA), catch_share("discarded"))
+  missing_share <- with_catch_rows(
+    catch_part(NA),
+    catch_part("retained", share = 0.6),
+    catch_share("discarded", values = -999)
+  )
   #' @description Test that `check_discard_data()` does not warn or stop when the retained catch is 0 in a year with catch and discards above 0, as the fleet discarded all it caught and a 0 is not fit.
   expect_no_condition(
     object = FIMS:::check_discard_data(retention_parameters, all_discarded)
@@ -141,6 +155,25 @@ test_that("`check_discard_data()` returns correct outputs for edge cases", {
   expect_no_condition(
     object = FIMS:::check_discard_data(retention_parameters, males_zero)
   )
+  #' @description Test that `check_discard_data()` does not warn for catch and the share discarded alone, or for catch, retained catch and a share discarded of -999 (missing).
+  expect_no_warning(
+    object = FIMS:::check_discard_data(retention_parameters, catch_and_share)
+  )
+  expect_no_warning(
+    object = FIMS:::check_discard_data(
+      retention_parameters, missing_share
+    )
+  )
+  #' @description Test that `check_discard_data()` passes a share of 0 or 1 in a year with a catch of 0, as the contradiction rules read only amounts.
+  expect_no_error(
+    object = FIMS:::check_discard_data(
+      retention_parameters,
+      with_catch_rows(
+        catch_part(NA, zero_years = 4:5),
+        catch_share("discarded", values = c(0, 0, 0, 1, 1, rep(0.3, 25)))
+      )
+    )
+  )
 })
 
 ## Error handling ----
@@ -157,6 +190,23 @@ test_that("`check_discard_data()` returns correct error messages", {
       "(.|\n)*separate fleet(.|\n)*Find the rows"
     )
   )
+  for (disposition in c("retained", "discarded")) {
+    #' @description Test that `check_discard_data()` stops for a share of the catch retained or discarded for a fleet with no Retention rows, says its share retained would be 1 and its share discarded 0, and names the fix.
+    expect_error(
+      object = FIMS:::check_discard_data(
+        default_parameters,
+        with_catch_rows(catch_part(NA), catch_share(disposition))
+      ),
+      regexp = paste0(
+        "fleet1.* has shares of its catch retained or discarded, but no",
+        "(.|\n)*\"proportion_mt\" or \"proportion_number\"",
+        "(.|\n)*", any_wrap("its share retained is 1 and its share discarded"),
+        "(.|\n)*To fit shares(.|\n)*",
+        "setup_default_Retention\\(data, \"fleet1\"\\)"
+      ),
+      label = disposition
+    )
+  }
   #' @description Test that `check_discard_data()` stops for catch and retained catch in the same years for a fleet with no Retention rows, and names the years.
   expect_error(
     object = FIMS:::check_discard_data(
@@ -267,8 +317,9 @@ test_that("`check_discard_data()` returns correct error messages", {
   expect_warning(
     object = FIMS:::check_discard_data(retention_parameters, all_three),
     regexp = paste0(
-      "fleet1.* has catch, retained catch and discarded\\s+catch for\\s+",
-      "years\\s+26-30(.|\n)*counted twice in the\\s+likelihood(.|\n)*",
+      "fleet1.* has catch, retained catch and discarded\\s+catch, or\\s+",
+      "shares\\s+of\\s+them, for\\s+years\\s+26-30(.|\n)*counted twice in ",
+      "the\\s+likelihood(.|\n)*",
       "leave out 1 of the 3 in"
     )
   )
@@ -280,6 +331,27 @@ test_that("`check_discard_data()` returns correct error messages", {
     sex_part("retained", "male", 5, share = 0.3),
     sex_part("discarded", "female", 5, share = 0.2),
     sex_part("discarded", "male", 5, share = 0.2)
+  )
+  #' @description Test that `check_discard_data()` warns for catch, retained catch and the share discarded in the same years, as the share counts as discarded catch, and for a share of 0.
+  expect_warning(
+    object = FIMS:::check_discard_data(
+      retention_parameters, catch_retained_share
+    ),
+    regexp = paste0(
+      "fleet1.* has catch, retained catch and discarded\\s+catch, or shares",
+      "\\s+of\\s+them,\\s+for\\s+years\\s+1-30"
+    )
+  )
+  expect_warning(
+    object = FIMS:::check_discard_data(
+      retention_parameters,
+      with_catch_rows(
+        catch_part(NA),
+        catch_share("retained", values = 0, unit = "proportion_number"),
+        catch_part("discarded", 30, share = 0.4)
+      )
+    ),
+    regexp = "fleet1.* has catch, retained catch(.|\n)*year\\s+30\\."
   )
   #' @description Test that `check_discard_data()` warns for catch with sex NA and retained and discarded catch by sex in 1 year, as the catch with sex NA covers every part.
   expect_warning(
@@ -422,4 +494,55 @@ test_that("`check_discard_data()` returns correct error messages", {
       )
     )
   }
+  # The catch with the share discarded, or with its retained catch in years
+  # 11-20 and the share retained in every year, or with the share discarded
+  # of males beside catch of females. Made before the expectations.
+  catch_and_share <- with_catch_rows(catch_part(NA), catch_share("discarded"))
+  catch_retained_and_share <- with_catch_rows(
+    catch_part(NA),
+    catch_part("retained", 11:20, share = 0.6),
+    catch_share("retained", values = 0.6)
+  )
+  males_share <- sex_frame(
+    females_catch,
+    dplyr::mutate(catch_share("discarded"), sex = "male")
+  )
+  catch_and_retained_share <- with_catch_rows(
+    catch_part(NA), catch_share("retained")
+  )
+  #' @description Test that `check_discard_data()` counts a share as its part in the message for catch with 1 part, and names the share.
+  expect_message(
+    object = FIMS:::check_discard_data(retention_parameters, catch_and_share),
+    regexp = paste0(
+      any_wrap("fits its total catch with its share discarded in years 1-30."),
+      "(.|\n)*",
+      any_wrap("Discarded catch is part of the total catch"),
+      "(.|\n)*larger\\s+SD(.|\n)*uncertainty"
+    )
+  )
+  #' @description Test that `check_discard_data()` names both the retained catch and the share retained when both give the 1 part in the years it names.
+  expect_message(
+    object = FIMS:::check_discard_data(
+      retention_parameters, catch_retained_and_share
+    ),
+    regexp = any_wrap(paste(
+      "fits its total catch with its retained catch or share retained in",
+      "years 1-30."
+    ))
+  )
+  #' @description Test that `check_discard_data()` gives no message for catch of females with the share discarded of males, as the 2 do not overlap.
+  expect_no_message(
+    object = FIMS:::check_discard_data(retention_parameters, males_share)
+  )
+  #' @description Test that `check_discard_data()` gives the message for a share of the catch with discard_mortality 1, as a share counts every discarded fish too.
+  expect_message(
+    object = FIMS:::check_discard_data(
+      with_retention(default_parameters, data_4_model),
+      catch_and_retained_share
+    ),
+    regexp = paste0(
+      "fleet1.* fits shares of its catch retained or discarded with",
+      ".*discard_mortality.* 1(.|\n)*shares of the catch count\\s+every"
+    )
+  )
 })

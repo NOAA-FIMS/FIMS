@@ -261,6 +261,29 @@ test_that("`check_retention_rows()` returns correct outputs for edge cases", {
     ),
     regexp = "Nothing\\s+in\\s+the\\s+data\\s+informs"
   )
+  # fleet1's catch, with the share discarded 0 in every year, which is data,
+  # or -999, which is missing. catch_share() is in helper-data-types.R.
+  zero_share_data <- with_catch_rows(
+    catch_part(NA), catch_share("discarded", values = 0)
+  )
+  missing_share_data <- with_catch_rows(
+    catch_part(NA), catch_share("discarded", values = -999)
+  )
+  #' @description Test that `check_retention_rows()` does not warn for retention estimated with discard mortality 1 when every share discarded is 0, as a share of 0 is data.
+  expect_no_warning(
+    FIMS:::check_retention_rows(
+      with_estimated("asymptote"),
+      data = zero_share_data
+    )
+  )
+  #' @description Test that `check_retention_rows()` warns for retention estimated with discard mortality 1 when every share discarded is -999.
+  expect_warning(
+    FIMS:::check_retention_rows(
+      with_estimated("asymptote"),
+      data = missing_share_data
+    ),
+    regexp = "Nothing\\s+in\\s+the\\s+data\\s+informs"
+  )
   #' @description Test that `check_retention_rows()` passes a discard mortality of 0, where every discard survives.
   expect_true(
     object = FIMS:::check_retention_rows(with_discard_mortality(0))

@@ -384,8 +384,11 @@ check_missing_catch <- function(parameters, data) {
       !.data[["estimation_type"]] %in% c("constant", NA)
     ) |>
     dplyr::pull("fleet")
-  missing_catch <- get_data(data) |>
-    dplyr::filter(.data[["type"]] == "catch") |>
+  # A share of the catch (catch_share_types) is not an amount, so it does
+  # not inform F.
+  data_rows <- get_data(data)
+  missing_catch <- data_rows |>
+    dplyr::filter(data_set_type(data_rows) %in% catch_amount_types) |>
     dplyr::summarize(
       is_missing = all(.data[["observed"]] == -999),
       .by = "fleet"
@@ -614,6 +617,13 @@ check_catch_and_index_rows_by_year <- function(data) {
       } else {
         sprintf("disposition == \"%s\"", disposition)
       })
+    }
+    # A share and an amount of 1 disposition differ in unit.
+    if (data_type %in% catch_share_types) {
+      data_set <- catch_share_words[[data_type]]
+      condition <- paste0(
+        condition, ", unit %in% c(\"proportion_mt\", \"proportion_number\")"
+      )
     }
     cli::cli_abort(c(
       "x" = "Fleet {.val {fleet}} has more than 1 {data_set} row in
@@ -1216,13 +1226,16 @@ check_initialize_inputs <- function(parameters, data) {
   # the likelihood (read_catch()), so an estimated F there has nothing in the
   # data to inform it. A fleet with no Retention rows keeps every fish, so
   # its retained catch of 0 is a catch of 0. A retained or a discarded catch
-  # of 0 alone gets its own warning, as the fleet may still have fished.
+  # of 0 alone gets its own warning, as the fleet may still have fished. A
+  # share of the catch is not an amount, so it says nothing about whether the
+  # fleet fished.
   retention_fleets <- parameters[["fleet"]][
     parameters[["module_name"]] %in% "Retention"
   ]
   catch_rows <- get_data(data) |>
     dplyr::filter(.data[["type"]] == "catch") |>
     with_data_set_types() |>
+    dplyr::filter(.data[["type"]] %in% catch_amount_types) |>
     dplyr::mutate(kept_type = dplyr::if_else(
       .data[["type"]] == "catch_retained" &
         !.data[["fleet"]] %in% retention_fleets,
