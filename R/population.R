@@ -48,7 +48,8 @@ zero_mean_labels <- "log_survival_devs"
 #' the 2nd model year and per age above the youngest, plus group included,
 #' each 0. The first year's numbers come from the initial numbers and the
 #' youngest age from recruitment. Each row has `NA` on every axis, so every
-#' category has the same deviation. Rows already in the tibble are kept.
+#' category has the same deviation. Rows already in the tibble are kept, and
+#' check_survival_deviation_rows() checks them as initialize_fims() does.
 #'
 #' The process is iid by age and year, with mean 0 and no bias correction, so
 #' a deviation of 0 is the median survival, as for recruitment log_devs.
@@ -72,23 +73,7 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   is_deviation_row <- parameters[["module_name"]] %in% "Population" &
     parameters[["label"]] %in% "log_survival_devs"
   if (any(is_deviation_row)) {
-    # A row with an axis level or a map_group would make the process a
-    # process by level or a shared process, with an estimated mean
-    # (write_deviation_process()).
-    rows <- parameters[is_deviation_row, ]
-    level_columns <- Filter(
-      function(column) any(!is.na(rows[[column]])),
-      c("map_group", setdiff(names(rows), partition_reserved_names))
-    )
-    if (length(level_columns) > 0) {
-      cli::cli_abort(c(
-        "x" = "The {.val log_survival_devs} rows have values in
-        {.var {level_columns}}.",
-        "i" = "Survival deviations are 1 value per year and age, the same in
-        every category, so their rows need {.code NA} in
-        {.var {level_columns}}."
-      ))
-    }
+    check_survival_deviation_rows(parameters)
     return(parameters)
   }
   if (is.null(data)) {
@@ -115,11 +100,13 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   dplyr::bind_rows(parameters, deviation_rows)
 }
 
-#' Stop on survival deviations with a process other than iid with mean 0
+#' Stop on survival deviations other than 1 iid process with mean 0, the
+#' same in every category
 #'
 #' add_process() writes the process of survival deviations. A saved or
-#' edited table with another `re_structure`, or an expected_mean row, would
-#' fit another process with no error.
+#' edited table with another `re_structure`, an expected_mean row, or a
+#' deviation row with an axis level or a map_group would fit another process
+#' with no error.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
@@ -128,6 +115,26 @@ check_survival_deviation_rows <- function(parameters) {
   is_population <- parameters[["module_name"]] %in% "Population"
   is_deviation <- is_population &
     parameters[["label"]] %in% "log_survival_devs"
+  # A deviation row with an axis level gives its category deviations of its
+  # own, and add_process() would write a process by level for it. A process
+  # row with a level, such as a log_sd for females, would be read as the
+  # value of every category. A map_group would make the process a shared
+  # process, with an estimated mean (write_deviation_process()).
+  rows <- parameters[is_deviation | (is_population &
+    parameters[["target_label"]] %in% "log_survival_devs"), ]
+  level_columns <- Filter(
+    function(column) any(!is.na(rows[[column]])),
+    c("map_group", setdiff(names(rows), partition_reserved_names))
+  )
+  if (length(level_columns) > 0) {
+    cli::cli_abort(c(
+      "x" = "The {.val log_survival_devs} rows, or the rows of their
+      process, have values in {.var {level_columns}}.",
+      "i" = "Survival deviations are 1 value per year and age, the same in
+      every category, with 1 process, so these rows need {.code NA} in
+      {.var {level_columns}}."
+    ))
+  }
   structures <- setdiff(parameters[["re_structure"]][is_deviation], NA)
   has_mean <- any(is_population &
     parameters[["target_label"]] %in% "log_survival_devs" &

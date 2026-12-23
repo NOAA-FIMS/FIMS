@@ -377,6 +377,30 @@ test_that("`initialize_fims()` stops on a survival process other than iid with m
     ),
     regexp = "an\\s+expected_mean\\s+row"
   )
+  # data_with_axis() and uniform_partition() are in helper-partition.R. Only
+  # the schedule core reads axes.
+  withr::local_options(fims.core = "schedule")
+  data_two_sex <- FIMSFrame(data_with_axis())
+  two_sex <- uniform_partition(parameters)
+  is_deviation <- two_sex[["label"]] %in% "log_survival_devs"
+  by_sex <- dplyr::bind_rows(
+    two_sex[!is_deviation, ],
+    dplyr::mutate(two_sex[is_deviation, ], sex = "female"),
+    dplyr::mutate(two_sex[is_deviation, ], sex = "male")
+  )
+  #' @description Test that `initialize_fims()` stops on survival deviation rows by sex in an edited table, which would give each sex deviations of its own.
+  expect_error(
+    object = initialize_fims(by_sex, data_two_sex),
+    regexp = "have\\s+values\\s+in\\s+.sex"
+  )
+  sd_for_females <- dplyr::mutate(two_sex, sex = dplyr::if_else(
+    target_label %in% "log_survival_devs", "female", sex
+  ))
+  #' @description Test that `initialize_fims()` stops on a survival process sd row for females, which would be read as the sd of every category.
+  expect_error(
+    object = initialize_fims(sd_for_females, data_two_sex),
+    regexp = "have\\s+values\\s+in\\s+.sex"
+  )
 })
 
 test_that("`initialize_fims()` stops on survival deviation rows that miss a year or have the youngest age", {
