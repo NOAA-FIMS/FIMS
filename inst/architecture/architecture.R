@@ -396,7 +396,7 @@ draw <- function() {
       "4 kinds, listed in README.md: structure (axes, forms, estimation",
       "types, required modules), rows (sized by age and year, F follows the",
       "catch rows), values (shares sum to 1, fractions from 0 to 1) and",
-      "module rules, such as no Fleet log_q. They run before, between and",
+      "module rules, such as no Fleet q. They run before, between and",
       "after the steps below, which run left to right."
     ),
     col = build, fill = build[["fill"]]
@@ -426,8 +426,9 @@ draw <- function() {
     list(
       title = "Parameter list", file = "initialize_parameters()",
       body = paste(
-        "Each row becomes a value of 1 flat list for RTMB, with the map",
-        "(constant or shared values) and the random effects."
+        "Each row becomes a value of 1 flat list for RTMB, on its",
+        "estimation scale, with the map (constant or shared values) and the",
+        "random effects."
       )
     ),
     list(
@@ -497,9 +498,10 @@ draw <- function() {
   box(3, 24, 44.4, 57.6, "Parameter assembly",
     file = "R/parameters.R, R/module_sets.R",
     body = paste(
-      "assemble_split_parameters(), derive_parameters(), then",
-      "group_parameters() give each module its parameters. module_sets():",
-      "categories that read the same rows share 1 set of values."
+      "assemble_split_parameters(), derive_parameters(),",
+      "natural_parameters() and group_parameters() give each module its",
+      "natural values. module_sets(): categories that read the same rows",
+      "share 1 set."
     ),
     col = run
   )
@@ -697,7 +699,7 @@ adding_rows <- list(
     layer = "Module types and forms", band = "run",
     form = c(edit = paste(
       "R/<type>.R: the function and 1 fims_form() entry with its default",
-      "rows and the rules of each label, such as by age."
+      "rows and each label's rules: by age, scale, bounds."
     )),
     module_type = c(edit = paste(
       "R/<type>.R: its declaration and table of forms. 1 line in",
@@ -947,8 +949,8 @@ row_steps <- list(
     text = paste(
       "add_partition() adds a sex column, NA on every row, and NA covers",
       "every level. The user adds the female row, and males still read the",
-      "default row. A value is given on the scale its label names: slope as",
-      "it is, log_q as log(q)."
+      "default row. Every value is on its natural scale, such as q, not",
+      "log q."
     )
   ),
   list(
@@ -964,7 +966,9 @@ row_steps <- list(
     text = paste(
       "Rows are named module.fleet.label and sorted by their levels. Each",
       "value gets an id. Estimated values get a map level, and the map fixes",
-      "constant values."
+      "constant values. A label whose form's rules give it a log or logit",
+      "scale, such as q, is checked against its bounds and moved to that",
+      "scale as log_q. slope has none, so it stays as it is."
     )
   ),
   list(
@@ -985,17 +989,18 @@ row_steps <- list(
     band = "run", layer = "Parameter assembly",
     file = "model_predictions() in R/model.R",
     table = c(
-      "assemble_split_parameters() |> derive_parameters()",
-      "group_parameters():",
+      "assemble_split_parameters() |> derive_parameters() |>",
+      "  natural_parameters() |> group_parameters():",
       "module_parameters[[\"Selectivity\"]][[\"fleet1\"]][[\"slope\"]]",
       "  c(1.0, 1.5) at the start, AD values on the tape"
     ),
     text = paste(
       "Each evaluation starts from the optimizer's values. Split parameters",
-      "are put back together, derived values computed, and the flat names",
-      "grouped by module, owner and label. Model code finds a value by its",
-      "name, not by an id. A prior on the row would read the value at the",
-      "positions resolve_densities() set at the build."
+      "are put back together, derived values computed, natural values such",
+      "as q made from log_q, and the flat names grouped by module, owner",
+      "and label. Model code finds a value by its name, not by an id. A",
+      "prior on the row would read the value at the positions",
+      "resolve_densities() set at the build."
     )
   ),
   list(
@@ -1024,8 +1029,8 @@ row_steps <- list(
       "estimated is element rtmb_level of the RTMB parameter at the fit, and",
       "uncertainty its standard error from sdreport(). The data are pooled",
       "over sex, so the 2 slopes are about equal. Only males read the NA",
-      "row. Growth values are shown on the natural scale, and other log_ and",
-      "logit_ labels, such as log_q, on their own scale."
+      "row. Every value is shown on the natural scale, and a value estimated",
+      "on a log or logit scale, such as q, has a delta-method standard error."
     )
   )
 )
@@ -1279,7 +1284,7 @@ draw_structure <- function() {
     list(
       title = "Recruitment", file = "R/recruitment.R",
       body = paste(
-        "log R0 and steepness: BevertonHolt, Ricker or Mean. Deviations by",
+        "R0 and steepness: BevertonHolt, Ricker or Mean. Deviations by",
         "year, as fixed or random effects."
       )
     ),
@@ -1298,7 +1303,7 @@ draw_structure <- function() {
         "R/retention.R"
       ),
       body = paste(
-        "log F by year. Selectivity: Logistic, DoubleLogistic or",
+        "F by year. Selectivity: Logistic, DoubleLogistic or",
         "AgeSpecific. q: Linear or Power. Retention."
       )
     )
@@ -1368,8 +1373,8 @@ draw_structure <- function() {
     list(
       title = "Priors",
       body = paste(
-        "On any value, and penalties on model quantities, from",
-        "add_priors()"
+        "On any value, natural or as estimated, and penalties on model",
+        "quantities, from add_priors()"
       )
     ),
     list(
