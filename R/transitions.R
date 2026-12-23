@@ -60,22 +60,6 @@ transition_forms <- list(
   AdditiveLogistic = "logit_probability"
 )
 
-#' Starting values of a form's parameters when the user gives none
-#'
-#' A Logistic flow starts with half the fish moving at the middle age of the
-#' model and a slope of 1. An AdditiveLogistic flow starts at
-#' log(0.1 / 0.9), so with 1 flow out of a level, 1 fish in 10 moves.
-#'
-#' @param module_type The form.
-#' @param ages The ages of the model.
-#' @noRd
-transition_starting_values <- function(module_type, ages) {
-  switch(module_type,
-    Logistic = list(inflection_point = stats::median(ages), slope = 1),
-    AdditiveLogistic = list(logit_probability = log(0.1 / 0.9))
-  )
-}
-
 #' Add a transition between levels of 1 axis
 #'
 #' Fish move from each `from` level to the `to` level at the same position,
@@ -214,7 +198,13 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
         {.arg inflection_point} and {.arg slope}."
       ))
     }
-    values <- transition_starting_values(module_type, ages)
+    # A Logistic flow starts with half the fish moving at the middle age of
+    # the model and a slope of 1. An AdditiveLogistic flow starts at
+    # log(0.1 / 0.9), so with 1 flow out of a level, 1 fish in 10 moves.
+    values <- switch(module_type,
+      Logistic = list(inflection_point = stats::median(ages), slope = 1),
+      AdditiveLogistic = list(logit_probability = log(0.1 / 0.9))
+    )
   }
   if (!setequal(names(values), labels) ||
     !all(lengths(values) %in% c(1, length(from)))) {

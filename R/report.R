@@ -201,6 +201,15 @@ report_model <- function(model_data, model, likelihood) {
       )
     }
   }
+  # REPORT() or ADREPORT(), for quantities that get standard errors, each
+  # element of a named list under its name. The variables are made in the
+  # function's own frame, so a quantity cannot replace a variable here.
+  report_list <- function(quantities, reporter = "REPORT") {
+    for (name in names(quantities)) {
+      assign(name, quantities[[name]])
+      eval(call(reporter, as.name(name)))
+    }
+  }
   report_list(population_report)
   report_list(fleet_quantities)
   report_list(likelihood)
@@ -266,19 +275,6 @@ population_quantities <- function(model) {
     )
   }
   quantities
-}
-
-#' REPORT() or ADREPORT() each element of a named list under its name
-#'
-#' @param quantities A named list.
-#' @param reporter "REPORT", or "ADREPORT" for quantities that get standard
-#'   errors.
-#' @noRd
-report_list <- function(quantities, reporter = "REPORT") {
-  for (name in names(quantities)) {
-    assign(name, quantities[[name]])
-    eval(call(reporter, as.name(name)))
-  }
 }
 
 #' Flatten a years-by-ages (or years-by-lengths) matrix by year

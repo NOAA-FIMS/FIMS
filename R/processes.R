@@ -454,8 +454,15 @@ add_process <- function(parameters,
     data <- FIMSFrame(data)
   }
   estimation_type <- standard_estimation_type(estimation_type)
-  sd[["estimation_type"]] <- hyperparameter_estimation_type(sd)
-  rho[["estimation_type"]] <- hyperparameter_estimation_type(rho)
+  # The sd and rho lists take estimation_status or estimation_type, with
+  # fixed effects by default.
+  sd[["estimation_type"]] <- standard_estimation_type(
+    sd[["estimation_status"]] %||% sd[["estimation_type"]] %||% "fixed_effects"
+  )
+  rho[["estimation_type"]] <- standard_estimation_type(
+    rho[["estimation_status"]] %||% rho[["estimation_type"]] %||%
+      "fixed_effects"
+  )
   parameters <- add_process_columns(parameters)
   left <- if (length(formula) == 3) formula[[2]]
   if (is.call(left) && identical(left[[1]], as.name("cbind"))) {
@@ -2405,20 +2412,6 @@ standard_estimation_type <- function(estimation_type) {
   dplyr::if_else(estimation_type == "not_estimated", "constant", estimation_type)
 }
 
-#' The estimation type of a process hyperparameter (sd or rho), from its
-#' list's estimation_status or estimation_type, with fixed effects by default
-#' @noRd
-hyperparameter_estimation_type <- function(settings) {
-  estimation_type <- if (!is.null(settings[["estimation_status"]])) {
-    settings[["estimation_status"]]
-  } else if (!is.null(settings[["estimation_type"]])) {
-    settings[["estimation_type"]]
-  } else {
-    "fixed_effects"
-  }
-  standard_estimation_type(estimation_type)
-}
-
 #' Split a process formula into its target, fixed term and random term
 #' @noRd
 parse_process_formula <- function(formula) {
@@ -2427,6 +2420,13 @@ parse_process_formula <- function(formula) {
       "x" = "The formula has no target on the left.",
       "i" = "Write it as {.code log(q) ~ cut(year, c(-Inf, 10, Inf))}."
     ))
+  }
+  # The terms of the right side joined by `+`, as a list.
+  split_plus <- function(formula_part) {
+    if (is.call(formula_part) && identical(formula_part[[1]], as.name("+"))) {
+      return(c(split_plus(formula_part[[2]]), split_plus(formula_part[[3]])))
+    }
+    list(formula_part)
   }
   right_terms <- split_plus(formula[[3]])
   # 0 leaves out the estimated mean, as it leaves out the intercept in R
@@ -2476,15 +2476,6 @@ parse_process_formula <- function(formula) {
   )
 }
 
-#' The terms of a formula side joined by `+`, as a list
-#' @noRd
-split_plus <- function(formula_part) {
-  if (is.call(formula_part) && identical(formula_part[[1]], as.name("+"))) {
-    return(c(split_plus(formula_part[[2]]), split_plus(formula_part[[3]])))
-  }
-  list(formula_part)
-}
-
 #' Is a formula term a random term: `(1 | g)`, `ar1(1 | g)` or `rw(1 | g)`?
 #'
 #' glmmTMB's other covariance structures around a `|` term, such as
@@ -2532,6 +2523,13 @@ parse_random_term <- function(formula_term) {
   wrapper <- as.character(formula_term[[1]])
   inner <- formula_term[[2]]
   is_ar1 <- function(term) is.call(term) && identical(term[[1]], as.name("ar1"))
+  # `0 + age | year`, the ages of each year as in glmmTMB. `0 + factor(age)`
+  # is the same term, as age is a factor there.
+  is_age_within_year <- function(term) {
+    is.call(term) && identical(term[[1]], as.name("|")) &&
+      deparse1(term[[2]]) %in% c("0 + age", "0 + factor(age)") &&
+      identical(term[[3]], as.name("year"))
+  }
   if (is_ar1(formula_term) && is_age_within_year(inner)) {
     return(list(structure = "ar1_age", grouping = "age:year"))
   }
@@ -2595,16 +2593,6 @@ parse_random_term <- function(formula_term) {
     ))
   }
   list(structure = process_structure, grouping = random_grouping)
-}
-
-#' Is a term `0 + age | year`, the ages of each year as in glmmTMB?
-#'
-#' `0 + factor(age)` is the same term, as age is a factor there.
-#' @noRd
-is_age_within_year <- function(term) {
-  is.call(term) && identical(term[[1]], as.name("|")) &&
-    deparse1(term[[2]]) %in% c("0 + age", "0 + factor(age)") &&
-    identical(term[[3]], as.name("year"))
 }
 
 #' The tibble rows of a process's target, by label, module and fleet or
@@ -2869,6 +2857,16 @@ evaluate_fixed_term <- function(fixed, rows, formula_environment,
       unlist(lapply(categories[axes], unique)),
       levels(flow_levels[["from"]])
     ))
+    # The text constants in the term, such as "male" in `sex == "male"`.
+    formula_text_constants <- function(term) {
+      if (is.character(term)) {
+        return(term)
+      }
+      if (!is.call(term)) {
+        return(character(0))
+      }
+      unlist(lapply(as.list(term)[-1], formula_text_constants))
+    }
     unknown <- setdiff(formula_text_constants(fixed), levels)
     if (length(unknown) > 0) {
       cli::cli_abort(c(
@@ -2910,18 +2908,6 @@ evaluate_fixed_term <- function(fixed, rows, formula_environment,
     ))
   }
   as.integer(droplevels(as.factor(groups)))
-}
-
-#' The text constants in a formula term, such as "male" in `sex == "male"`
-#' @noRd
-formula_text_constants <- function(term) {
-  if (is.character(term)) {
-    return(term)
-  }
-  if (!is.call(term)) {
-    return(character(0))
-  }
-  unlist(lapply(as.list(term)[-1], formula_text_constants))
 }
 
 #' map_group from group numbers: NA when every row has its own value

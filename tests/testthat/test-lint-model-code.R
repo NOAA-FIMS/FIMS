@@ -180,7 +180,7 @@ test_that("each use of a watched function in the model code is known", {
     "selectivity.R", "selectivity_forms", "pmin",
     "transitions.R", "transition_positions", "sort",
     "transitions.R", "transition_proportions", "sort",
-    "transitions.R", "transition_starting_values", "median",
+    "transitions.R", "add_transition", "median",
     "utils.R", "assert_numeric_length", "ifelse",
     "utils.R", "assert_numeric_length", "ifelse"
   )
