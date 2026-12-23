@@ -174,7 +174,14 @@ gdb -batch -ex "run" -ex "bt" --args R --vanilla -e "devtools::test()" > backtra
 Failed tests might arise because different random numbers are used or the order of the simulation changes through model development (see [FIMS-planning discussion 25](https://github.com/NOAA-FIMS/FIMS-planning/issues/25)). One can try the following solutions:
   - Add a TRUE/FALSE parameter in each FIMS simulation module for setting up testing seed. When testing the module, set the parameter to TRUE to fix the seed number in R and conduct tests.
   - Use `set.seed()` and investigate using [{rstream}](https://www.iro.umontreal.ca/~lecuyer/myftp/papers/rstream.pdf) to generate multiple streams of random numbers to associate distinct streams of random numbers with different sources of randomness. [{rstream}](http://www-labs.iro.umontreal.ca/~lecuyer/myftp/streams00/) was specifically designed to address the issue of needing very long streams of pseudo-random numbers for parallel computations.
+### Retrieving Snapshot Artifacts from GitHub Actions
 
+When snapshot tests fail in the `R-CMD-check` GitHub Actions workflow, `{testthat}` (v3.3.0+) uploads downloadable snapshot artifacts and prints a `testthat::snapshot_download_gh()` command in the workflow logs.
+
+1. Open the failed `R-CMD-check` run in the **Actions** tab and search the logs for `snapshot_download_gh`.
+2. Run the printed command locally, or see the [testthat documentation](https://testthat.r-lib.org/reference/snapshot_download_gh.html) for general usage.
+
+> **Note:** Running `testthat::snapshot_download_gh()` requires repository access rights (contributors without admin permissions may hit a GitHub API `403` error). If you hit a `403`, download the snapshot artifact manually from the **Artifacts** section at the bottom of the GitHub Actions run summary page.
 ## :raising_hand: Need help?
 
 If any of the instructions above do not work as expected, please [report an issue on GitHub](https://github.com/NOAA-FIMS/FIMS/issues).
