@@ -760,10 +760,14 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
 #' unfished spawning output per recruit
 #'
 #' Recruitment is for the whole population, so its parameters have 1 set.
-#' Unfished spawning output per recruit (phi_0) sums each category's share
-#' of it, from first-year biology at the first year's spawning fraction.
-#' With transitions, it sums every category's spawning output from the
-#' numbers per recruit that include the transitions (`biology$per_recruit`).
+#' Unfished spawning output per recruit (phi_0) sums, over categories and
+#' ages, numbers per recruit times proportion female, proportion mature and
+#' spawning output at age, from first-year biology. Spawning output at age is
+#' fecundity times survival to the first year's spawning fraction.
+#' Without transitions, numbers per recruit come from numbers_per_recruit() in
+#' each category recruits enter, weighted by its share of recruits. With
+#' transitions, every category is summed, from the numbers per recruit that
+#' include the transitions (`biology$per_recruit`).
 #' @noRd
 recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
@@ -788,20 +792,19 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
   per_category <- if (utils::hasName(biology, "per_recruit")) {
     lapply(seq_along(biology[["categories"]]), function(category) {
       by_category <- biology[["categories"]][[category]]
-      sum(biology[["per_recruit"]][category, , drop = FALSE] *
-        by_category[["proportion_female"]] *
+      per_recruit <- biology[["per_recruit"]][category, , drop = FALSE]
+      sum(per_recruit * by_category[["proportion_female"]] *
         by_category[["proportion_mature_at_age"]][1, ] *
         spawning_at_age(by_category))
     })
   } else {
     lapply(schedule[["recruits_enter"]], function(category) {
       by_category <- biology[["categories"]][[category]]
-      per_recruit <- spawning_biomass_per_recruit(
-        by_category[["mortality_M"]][1, ], by_category[["proportion_female"]],
-        by_category[["proportion_mature_at_age"]][1, ],
-        spawning_at_age(by_category)
-      )
-      by_category[["recruitment_proportion"]] * per_recruit
+      per_recruit <- numbers_per_recruit(by_category[["mortality_M"]][1, ])
+      by_category[["recruitment_proportion"]] *
+        sum(per_recruit * by_category[["proportion_female"]] *
+          by_category[["proportion_mature_at_age"]][1, ] *
+          spawning_at_age(by_category))
     })
   }
   list(

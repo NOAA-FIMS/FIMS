@@ -18,7 +18,8 @@
 #'
 #' @param spawning_biomass Spawning biomass S in the previous year.
 #' @param phi_0 Unfished spawning biomass per recruit, from
-#'   spawning_biomass_per_recruit().
+#'   recruitment_inputs() in the schedule core or
+#'   spawning_biomass_per_recruit() in catch-at-age.
 #' @param log_rzero Log of unfished recruitment R0.
 #' @param logit_steep Steepness on the logit scale described above.
 #' @noRd
@@ -80,6 +81,11 @@ mean_recruitment <- function(spawning_biomass, phi_0, log_rzero) {
 #'   n_1 = 1, n_a = n_(a-1) exp(-M_(a-1)),
 #'   n_A = n_(A-1) exp(-M_(A-1)) / (1 - exp(-M_A)).
 #' phi0 = sum over ages of n_a * proportion female * proportion mature * weight.
+#'
+#' Called by catch-at-age (population_dynamics() in R/catch_at_age.R), which
+#' spawns at the start of the year with weight as spawning output. The
+#' schedule core computes phi0 in recruitment_inputs() (R/step_year.R), from
+#' fecundity and survival to spawning.
 #'
 #' @param mortality_M Natural mortality at age (first model year).
 #' @param proportion_female Proportion female at age, or 1 value for all ages.
