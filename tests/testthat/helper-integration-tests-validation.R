@@ -39,9 +39,20 @@
 #'   om_input = om_input_list[[1]],
 #'   om_output = om_output_list[[1]],
 #'   em_input = em_input_list[[1]],
-#'   use_fimsfit = FALSE
+#'   use_fimsfit = FALSE,
+#'   comp_theta = NULL
 #' )
 #' }
+validate_comp_nll <- function(observed_prop, sample_size, expected_prop, theta = NULL) {
+  observed_counts <- observed_prop * sample_size
+
+  if (is.null(theta)) {
+    return(FIMS_dmultinom(observed_counts, expected_prop))
+  } else {
+    return(FIMS_ddirichlet_multinom(observed_counts, expected_prop, theta))
+  }
+}
+
 validate_fims <- function(
   report,
   estimates,
@@ -49,7 +60,8 @@ validate_fims <- function(
   om_output,
   em_input,
   use_fimsfit = FALSE,
-  initial_value_scale = 1.0
+  initial_value_scale = 1.0,
+  comp_theta = NULL
 ) {
   # Helper function to validate estimates against expected values
   validate_error <- function(expected,
@@ -501,27 +513,39 @@ verify_fims_nll <- function(report,
                             om_input,
                             om_output,
                             em_input,
-                            offset = 1e-5) {
+                            offset = 1e-5, comp_theta = NULL) {
   # recruitment likelihood
   # log_devs is of length nyr-1
   rec_nll <- -sum(dnorm(
-    om_input[["logR.resid"]][-1], rep(0, om_input[["nyr"]] - 1),
-    om_input[["logR_sd"]], TRUE
+    om_input[["logR.resid"]][-1],
+    rep(0, om_input[["nyr"]] - 1),
+    om_input[["logR_sd"]],
+    TRUE
   ))
 
   # fishery catch expected likelihood
   catch_nll <- catch_nll_fleet <- -sum(dlnorm(
     em_input[["L.obs"]][["fleet1"]],
     log(om_output[["L.mt"]][["fleet1"]]),
-    sqrt(log(em_input[["cv.L"]][["fleet1"]]^2 + 1)), TRUE
+    sqrt(log(em_input[["cv.L"]][["fleet1"]]^2 + 1)),
+    TRUE
   ))
 
-  # survey index expected likelihood
+  # Survey index expected likelihood
   index_nll <- index_nll_survey <- -sum(dlnorm(
     em_input[["surveyB.obs"]][["survey1"]],
     log(om_output[["survey_index_biomass"]][["survey1"]]),
-    sqrt(log(em_input[["cv.survey"]][["survey1"]]^2 + 1)), TRUE
+    sqrt(log(em_input[["cv.survey"]][["survey1"]]^2 + 1)),
+    TRUE
   ))
+
+  comp_loglik <- function(x, p) {
+    if (is.null(comp_theta)) {
+      return(FIMS_dmultinom(x, p))
+    }
+    FIMS_ddirichlet_multinom(x, p, comp_theta)
+  }
+  if (!is.null(comp_theta)) offset <- 0
 
   # Proportions by year (rows) and bin (columns), with the offset added to
   # each bin and each year rescaled to sum to 1.
@@ -569,16 +593,16 @@ verify_fims_nll <- function(report,
   lengthcomp_nll_fleet <- lengthcomp_nll_survey <- 0
   for (y in 1:om_input[["nyr"]]) {
     age_comp_nll_fleet <- age_comp_nll_fleet -
-      FIMS_dmultinom(fishing_acomp_observed[y, ], fishing_acomp_expected[y, ])
+      comp_loglik(fishing_acomp_observed[y, ], fishing_acomp_expected[y, ])
     age_comp_nll_survey <- age_comp_nll_survey -
-      FIMS_dmultinom(survey_acomp_observed[y, ], survey_acomp_expected[y, ])
+      comp_loglik(survey_acomp_observed[y, ], survey_acomp_expected[y, ])
     lengthcomp_nll_fleet <- lengthcomp_nll_fleet -
-      FIMS_dmultinom(
+      comp_loglik(
         fishing_lengthcomp_observed[y, ],
         fishing_lengthcomp_expected[y, ]
       )
     lengthcomp_nll_survey <- lengthcomp_nll_survey -
-      FIMS_dmultinom(
+      comp_loglik(
         survey_lengthcomp_observed[y, ],
         survey_lengthcomp_expected[y, ]
       )
@@ -588,6 +612,7 @@ verify_fims_nll <- function(report,
 
   expected_jnll <- rec_nll + catch_nll + index_nll + age_comp_nll + lengthcomp_nll
   jnll <- report[["jnll"]]
+
   #' @description Test that the recruitment jnll is equal to the expected jnll.
   expect_equal(report[["nll_components"]][1], rec_nll)
   #' @description Test that the catch jnll is equal to the expected jnll.

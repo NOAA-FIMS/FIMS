@@ -1,0 +1,45 @@
+---
+title: "FIMS Path: Dirichlet Multinomial"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{FIMS Path: Dirichlet Multinomial}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "contributor"
+summary: "Construct and evaluate the Dirichlet multinomial through the power-user interface"
+---
+
+Power users can construct the Dirichlet multinomial directly through the
+exported Rcpp module. Set `theta$value` to a positive linear overdispersion
+parameter. The category precision is `theta * sum(counts) * probabilities`.
+For multiple rows, flatten counts and probabilities in row order.
+
+```{r dirichlet-multinomial-module, eval=FALSE}
+distribution <- methods::new(FIMS::DDirichletMultinomDistribution)
+distribution$dims$resize(2)
+distribution$dims$set(0, 1) # number of rows
+distribution$dims$set(1, 3) # number of categories
+distribution$observed_values[] <- c(12, 8, 20)
+distribution$expected_values[] <- c(0.3, 0.2, 0.5)
+distribution$theta$value <- 1
+distribution$evaluate() # summed log probability
+```
+
+For a composition likelihood in a manually assembled model, use
+`set_observed_data()` to link the composition data ID and
+`set_distribution_links("data", ...)` to link the expected composition ID,
+as with `DmultinomDistribution`.
+
+```{r dirichlet-multinomial-fleet, eval=FALSE}
+age_likelihood <- methods::new(FIMS::DDirichletMultinomDistribution)
+age_likelihood$theta$value <- 1
+age_likelihood$set_observed_data(fleet$GetObservedAgeCompDataID())
+age_likelihood$set_distribution_links(
+  "data", fleet$agecomp_proportion$get_id()
+)
+```
+
+Here `fleet` is an existing, configured `FIMS::Fleet` module. Dimensions are
+inferred from its linked composition data when the model is built. Use this
+likelihood in place of the multinomial likelihood for that data stream.
+`theta` is currently passed to the model as a fixed value.
