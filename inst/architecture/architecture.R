@@ -561,7 +561,7 @@ draw <- function() {
     file = "R/observations.R, R/data_type_<type>.R",
     body = paste(
       "observation_types() has 1 entry per type, and per type and",
-      "disposition, such as catch_retained: how it is read, its layout,",
+      "disposition, such as age_comp_retained: how it is read, its layout,",
       "whether it is a composition or gets OSA residuals, and optionally its",
       "own expected values."
     ),
@@ -796,7 +796,7 @@ adding_rows <- list(
     density = c(fact = "1 entry. At least 4 files, with its tests."),
     data_type = c(fact = paste(
       "6 or 7 files, or 1 more for a type in a list. A new disposition",
-      "(#2140): about 12 R files."
+      "(#2140, #2141): about 15 R files."
     )),
     module_type = c(fact = "At least 7 files.")
   ),
@@ -1276,7 +1276,7 @@ draw_structure <- function() {
       title = "Catch",
       body = paste(
         "Weight or numbers, over the year: all of it, or the part retained",
-        "or discarded"
+        "or discarded, as for its comps"
       )
     ),
     list(title = "Index", body = "Weight or numbers, at a time of the year"),
@@ -1370,8 +1370,9 @@ draw_structure <- function() {
     body = paste(
       "Each data set sums the categories its rows cover, at its time of the",
       "year, through ageing error and the age\u00adto\u00adlength key.",
-      "Retained catch is the catch times retention at age, and discarded",
-      "catch the rest. An unfished history runs beside the model, with no",
+      "Retained catch and its comps come from the catch times retention at",
+      "age, and discarded catch and its comps from the rest. An unfished",
+      "history runs beside the model, with no",
       "fishing (run_history() in R/step_year.R)."
     ),
     col = run, body_size = 6.8
