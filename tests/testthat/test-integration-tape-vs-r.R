@@ -423,7 +423,36 @@ test_that("each likelihood family's tape matches plain R", {
     estimated_sd("survey1", "age_comp_log_sd")
   ) |>
     expect_tape_matches_plain_r(data_normal, "normal")
-  families <- list(data_4_model, data_normal) |>
+  # In data_beta, fleet1's share discarded by numbers is beta. fleet1 keeps
+  # part of each age (with_retention() and estimate_retention() are in
+  # helper-retention.R). A Data row labeled `<data set type>_log_precision`
+  # estimates the precision.
+  data_beta <- data_big |>
+    dplyr::bind_rows(
+      catch_share("discarded", unit = "proportion_number") |>
+        dplyr::mutate(uncertainty = paste(
+          "~ dbeta(mean = catch_discarded_proportion_expected,",
+          "precision = 50)"
+        ))
+    ) |>
+    FIMSFrame()
+  estimated_precision <- tibble::tibble(
+    module_name = "Data",
+    fleet = "fleet1",
+    label = "catch_discarded_proportion_log_precision",
+    value = log(50),
+    estimation_type = "fixed_effects"
+  )
+  #' @description Test that the tape with a beta share of the catch, its precision and retention estimated, matches plain R near its starting values.
+  default_parameters |>
+    with_retention(
+      data_beta,
+      asymptote = stats::plogis(0.5), discard_mortality = 0.5
+    ) |>
+    estimate_retention() |>
+    dplyr::bind_rows(estimated_precision) |>
+    expect_tape_matches_plain_r(data_beta, "beta")
+  families <- list(data_4_model, data_normal, data_beta) |>
     purrr::map(\(data) get_data(data)[["uncertainty"]]) |>
     unlist() |>
     FIMS:::parse_data_distribution() |>

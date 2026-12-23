@@ -905,6 +905,28 @@ test_that("`FIMSFrame()` returns correct error messages", {
     regexp = "a value of 0 or less:\\s+\"catch fleet1 3\""
   )
 
+  #' @description Test that `FIMSFrame()` returns an error when a share of the catch of 0 is fit with dbeta, naming the share's data set, and suggests dnorm.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      data_big,
+      catch_share("discarded") |>
+        dplyr::mutate(
+          observed = dplyr::if_else(timing == 3, 0, observed),
+          uncertainty = paste(
+            "~ dbeta(mean = catch_discarded_proportion_expected,",
+            "precision = 50)"
+          )
+        )
+    )),
+    regexp = paste0(
+      "fit\\s+with\\s+`dbeta`\\s+but\\s+have\\s+a\\s+value\\s+of\\s+0\\s+or",
+      "\\s+less,\\s+or\\s+1\\s+or\\s+more:\\s+",
+      "\"catch_discarded_proportion fleet1 3\"(.|\n)*",
+      "`dbeta`\\s+scores\\s+values\\s+above\\s+0\\s+and\\s+below\\s+1(.|\n)*",
+      "`dnorm`"
+    )
+  )
+
   terminal_weight <- dplyr::filter(
     data_big,
     type == "weight_at_age",

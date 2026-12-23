@@ -231,7 +231,7 @@ A share is the part of a fleet's catch that it discards, or keeps, such as a dis
 
 The expected share discarded by weight is the sum over ages of (1 - R) C w, over the sum of C w. R is retention at age, C is the catch in numbers at age and w is the fleet's weight at age. By numbers it is the same without w, and the share retained uses R in place of 1 - R. A row with `NA` on an axis, such as sex, is the share of the catch of all levels together, not the mean of the shares of each level.
 
-Compare a share with `catch_discarded_proportion_expected` or `catch_retained_proportion_expected`, which are on the natural scale. FIMS has no density bounded by 0 and 1, so use the normal, such as `"~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)"`. The lognormal cannot fit a share of 0. A share of 0, nothing discarded, is data and stays in the likelihood.
+Compare a share with `catch_discarded_proportion_expected` or `catch_retained_proportion_expected`, which are on the natural scale. Fit it with the beta, such as `"~ dbeta(mean = catch_discarded_proportion_expected, precision = 50)"`. The variance of the beta is mean (1 - mean) / (1 + precision), so a precision of 50 gives a share near 0.3 an sd of about 0.06. `precision` is the `phi` of betareg and glmmTMB's `beta_family()`. A share of 0, nothing discarded, is data and stays in the likelihood. The beta cannot score a share of 0 or 1, so `FIMSFrame()` stops on one fit with `dbeta`. Fit the shares of a fleet that reach 0 or 1 with the normal, such as `"~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)"`. For a share near 1, fit the other part instead, such as a share discarded of 0.005 rather than a share retained of 0.995, because a draw near 1 can round to exactly 1, which `dbeta` cannot score.
 
 Shares by weight and by numbers are both offered because kept and discarded fish of 1 age have the same body weight in the model. When the smaller fish of an age are the ones discarded, the model gives the discards too much weight, so its expected share by weight is too high. A share by numbers avoids this.
 
@@ -242,11 +242,12 @@ A fleet with shares also needs Retention parameters, or `initialize_fims()` stop
 ```{r catch-shares}
 # A pot fishery keeps 1,200 mt in 2020, and observers count 20% of the crabs
 # it catches as discarded. A longline fishery catches 800 mt in 2020 and
-# discards 5% of it by weight, and discards nothing in 2021.
+# discards 5% of it by weight, and discards nothing in 2021. The beta
+# cannot score that 0, so the longline shares are normal.
 tibble::tribble(
   ~type, ~fleet, ~timing, ~disposition, ~observed, ~unit, ~uncertainty,
   "catch", "pot", 2020, "retained", 1200, "mt", "~ dlnorm(meanlog = log_catch_retained_expected, sdlog = 0.05)",
-  "catch", "pot", 2020, "discarded", 0.2, "proportion_number", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)",
+  "catch", "pot", 2020, "discarded", 0.2, "proportion_number", "~ dbeta(mean = catch_discarded_proportion_expected, precision = 50)",
   "catch", "longline", 2020, NA, 800, "mt", "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.05)",
   "catch", "longline", 2020, "discarded", 0.05, "proportion_mt", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.02)",
   "catch", "longline", 2021, "discarded", 0, "proportion_mt", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.02)"

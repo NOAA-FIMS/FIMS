@@ -115,7 +115,7 @@ test_that("`check_catch_link()` returns correct error messages", {
     ),
     regexp = "quantity\\s+of\\s+the\\s+dead\\s+discards"
   )
-  #' @description Test that `check_catch_link()` errors for the share discarded compared with the expected discarded catch, and names the share's own expected value and a normal formula.
+  #' @description Test that `check_catch_link()` errors for the share discarded compared with the expected discarded catch, and names the share's own expected value and a beta formula.
   expect_error(
     object = FIMS:::check_catch_link(catch_likelihood(
       "catch_discarded_proportion", "log_catch_discarded_expected"
@@ -123,7 +123,7 @@ test_that("`check_catch_link()` returns correct error messages", {
     regexp = paste0(
       "data\\s+on\\s+the\\s+share\\s+discarded\\s+compared\\s+with(.|\n)*",
       "quantity\\s+of\\s+the\\s+discarded\\s+catch",
-      "(.|\n)*dnorm\\(mean\\s+=\\s+catch_discarded_proportion_expected",
+      "(.|\n)*dbeta\\(mean\\s+=\\s+catch_discarded_proportion_expected",
       "(.|\n)*unit\\s+%in%"
     )
   )

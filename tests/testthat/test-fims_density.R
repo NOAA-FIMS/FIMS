@@ -54,6 +54,7 @@ test_that("fims_density() works with correct inputs", {
   )))
   normal_formula <- FIMS:::density_functions[["dnorm"]][["formula"]]
   lognormal_formula <- FIMS:::density_functions[["dlnorm"]][["formula"]]
+  beta_formula <- FIMS:::density_functions[["dbeta"]][["formula"]]
   #' @description Test that the normal formula gives its log density the log of the sd, and writes the sd back from it.
   expect_equal(
     object = normal_formula[["values"]](list(sd = list(0.3))),
@@ -72,6 +73,15 @@ test_that("fims_density() works with correct inputs", {
     object = lognormal_formula[["write"]](list(log_sd = log(0.4))),
     expected = list(sdlog = 0.4)
   )
+  #' @description Test that the beta formula gives its log density the log of the precision, and writes the precision back from it.
+  expect_equal(
+    object = beta_formula[["values"]](list(precision = list(50))),
+    expected = list(log_precision = log(50))
+  )
+  expect_equal(
+    object = beta_formula[["write"]](list(log_precision = log(50))),
+    expected = list(precision = 50)
+  )
   #' @description Test that the normal check finds an sd of 0 or less for each observation, and nothing for a positive sd.
   expect_equal(
     object = FIMS:::normal_check(c(1, 1, 1), list(sd = c(0.1, 0, -1))),
@@ -81,6 +91,19 @@ test_that("fims_density() works with correct inputs", {
   expect_equal(
     object = FIMS:::lognormal_check(c(1, 0, -1, NA), list(sdlog = 0.2)),
     expected = c(NA, "a value of 0 or less", "a value of 0 or less", NA)
+  )
+  outside <- "a value of 0 or less, or 1 or more"
+  #' @description Test that the beta check finds each observation at or outside 0 and 1, where its log density is infinite, and skips missing ones.
+  expect_equal(
+    object = FIMS:::beta_check(
+      c(0.5, 0, 1, -0.1, 1.2, NA), list(precision = 50)
+    ),
+    expected = c(NA, outside, outside, outside, outside, NA)
+  )
+  #' @description Test that the beta check finds a precision of 0 or less.
+  expect_equal(
+    object = FIMS:::beta_check(c(0.5, 0.5), list(precision = c(10, 0))),
+    expected = c(NA, "a `precision` of 0 or less")
   )
   #' @description Test that the multinomial skips each bin of a year with a missing bin, as its log density does.
   expect_equal(
@@ -96,11 +119,12 @@ test_that("fims_density() works with correct inputs", {
   expect_equal(
     object = fims_distributions,
     expected = tibble::tibble(
-      family = c("dnorm", "dlnorm", "dmultinom"),
-      central_parameter = c("mean", "meanlog", "prob"),
+      family = c("dnorm", "dlnorm", "dmultinom", "dbeta"),
+      central_parameter = c("mean", "meanlog", "prob", "mean"),
       other_parameters = list(
         list("sd"), list("sdlog"),
-        list("size", "offset_expected", "offset_observed")
+        list("size", "offset_expected", "offset_observed"),
+        list("precision")
       )
     )
   )

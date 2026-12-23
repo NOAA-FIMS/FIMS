@@ -1426,6 +1426,18 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
 #' @noRd
 check_prior_values <- function(rows, target_rows, target, family) {
   density <- density_functions[[family]]
+  # A beta mean at or outside 0 and 1 gives a shape of 0 or less, so every
+  # log density would be NaN.
+  means <- rows[["value"]][rows[["label"]] == "expected_mean"]
+  if (family == "dbeta" && any(means <= 0 | means >= 1)) {
+    cli::cli_abort(c(
+      "x" = "The {.code dbeta} prior on {.val {target}} has the mean
+      {.val {means[means <= 0 | means >= 1]}}, which is not above 0 and
+      below 1.",
+      "i" = "Find the prior rows with {.code dplyr::filter(parameters,
+      distribution_type == \"prior\")}."
+    ))
+  }
   if (is.null(density[["check"]])) {
     return(invisible(TRUE))
   }
@@ -1459,7 +1471,9 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' (e.g., "index_log_sd", or "catch_retained_log_sd" for retained catch, see
 #' data_set_type()), which replaces it so it can be estimated. A row for a
 #' parameter the log density takes but a fit never changes, such as a
-#' multinomial offset, stops.
+#' multinomial offset, stops. A parameter that neither gives stops, apart
+#' from the sd of dnorm and dlnorm, so a dbeta formula needs a precision or a
+#' Data row.
 #'
 #' A data set with 1 value per year (layout "year" in observation_types())
 #' is compared with the model years of a population quantity by year
@@ -1499,6 +1513,29 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
         ))
       }
       hyperparameters[[name]] <- flat_name
+    }
+    # A parameter of the family that neither the formula nor a Data row
+    # gives is NA, which makes every log density NaN.
+    # TODO: Stop the same way for dnorm and dlnorm, which give NaN with no
+    # message for a formula with no sd.
+    unset <- names(hyperparameters)[vapply(hyperparameters, function(value) {
+      is.numeric(value) && anyNA(value)
+    }, logical(1))]
+    if (length(unset) > 0 &&
+      !likelihood[["family"]] %in% c("dnorm", "dlnorm")) {
+      formula <- density_functions[[likelihood[["family"]]]][["formula"]]
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {likelihood[['fleet']]}} fits its
+        {.val {likelihood[['data_type']]}} data with
+        {.code {likelihood[['family']]}}, but its formula gives no
+        {.or {.arg {formula[['parameters']]}}} and no Data row estimates
+        it.",
+        "i" = "Give it in the {.var uncertainty} formula, or add a
+        {.val Data} row labeled
+        {.val {paste(likelihood[['data_type']], unset, sep = '_')}}.",
+        "i" = "Find the formulas with {.code dplyr::distinct(get_data(data),
+        fleet, type, uncertainty)}."
+      ))
     }
     layout <- observation_types()[[likelihood[["data_type"]]]][["layout"]]
     list(

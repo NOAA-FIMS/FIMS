@@ -13,7 +13,8 @@
 # initialize_fims() finds, by name, where each value a density reads comes
 # from (resolve_densities() in R/densities.R). These tests add densities only
 # with local_mocked_bindings(), so they show that 1 function and 1 entry are
-# enough, without editing the package.
+# enough, without editing the package. The beta test checks dbeta, a density
+# of the package, from its data to a refit.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
@@ -296,6 +297,138 @@ test_that("a data set can be compared with a population quantity", {
   )
 })
 
+test_that("dbeta scores a share of the catch and a prior as stats::dbeta() does, and its draws stay inside 0 to 1 and refit", {
+  # fleet1's share discarded by numbers in each year, 0.3, with a beta of
+  # precision 50. fleet1 keeps part of each age. catch_share() is in
+  # helper-data-types.R and with_retention() in helper-retention.R.
+  beta_uncertainty <- paste(
+    "~dbeta(mean = catch_discarded_proportion_expected,", "precision = 50)"
+  )
+  data_beta <- data_big |>
+    dplyr::bind_rows(
+      catch_share("discarded", unit = "proportion_number") |>
+        dplyr::mutate(uncertainty = beta_uncertainty)
+    ) |>
+    FIMSFrame()
+  parameters <- with_retention(
+    default_parameters, data_beta,
+    asymptote = stats::plogis(0.5), discard_mortality = 0.5
+  )
+  fit <- fit_fims(initialize_fims(parameters, data_beta), optimize = FALSE)
+  expected_share <- get_report(fit)[[
+    "catch_discarded_proportion_expected"
+  ]][[1]]
+  #' @description Test that dbeta scores a share of the catch as stats::dbeta() does, with shapes of the expected share times the precision and 1 minus the expected share times the precision.
+  expect_equal(
+    object = nll_components_of(fit)[["fleet1_catch_discarded_proportion"]],
+    expected = -sum(stats::dbeta(
+      0.3, expected_share * 50, (1 - expected_share) * 50,
+      log = TRUE
+    ))
+  )
+  share_rows <- get_estimates(fit) |>
+    dplyr::filter(
+      fleet == "fleet1", label == "catch_discarded_proportion_expected"
+    )
+  #' @description Test that get_estimates() names the beta by its distribution name and writes its precision back in the fitted uncertainty.
+  expect_equal(
+    object = dplyr::distinct(
+      share_rows, .data[["distribution"]], .data[["fitted_uncertainty"]]
+    ),
+    expected = tibble::tibble(
+      distribution = "beta", fitted_uncertainty = beta_uncertainty
+    )
+  )
+  # A prior scores its target on the scale the model estimates it, here
+  # survey1's selectivity slope on the natural scale, set to 0.5 so it is
+  # inside 0 to 1.
+  prior_fit <- parameters |>
+    dplyr::mutate(value = dplyr::if_else(
+      module_name == "Selectivity" & fleet %in% "survey1" & label == "slope",
+      0.5, value
+    )) |>
+    add_priors(
+      slope ~ dbeta(mean = 0.4, precision = 10),
+      module_name = "Selectivity", fleet = "survey1"
+    ) |>
+    initialize_fims(data = data_beta) |>
+    fit_fims(optimize = FALSE)
+  #' @description Test that a dbeta prior scores its target as stats::dbeta() does, here a slope of 0.5 with shapes 4 and 6.
+  expect_equal(
+    object = nll_components_of(prior_fit)[["Selectivity.survey1.slope"]],
+    expected = -stats::dbeta(0.5, 4, 6, log = TRUE)
+  )
+  #' @description Test that initialize_fims() stops for a dbeta prior with a mean of 0 or 1, which gives a shape of 0 and a NaN objective.
+  for (prior_mean in c(0, 1)) {
+    expect_error(
+      object = add_priors(
+        parameters, slope ~ dbeta(mean = prior_mean, precision = 10),
+        module_name = "Selectivity", fleet = "survey1"
+      ) |>
+        initialize_fims(data = data_beta),
+      regexp = "`dbeta`\\s+prior\\s+on.*survey1.slope.*\\s+has\\s+the\\s+mean"
+    )
+  }
+
+  n_simulations <- 20
+  simulations <- withr::with_seed(
+    1,
+    simulate_fims(fit, number_of_simulations = n_simulations)
+  )
+  draws <- purrr::map(simulations, \(simulation) {
+    dplyr::filter(
+      simulation[["data"]],
+      fleet == "fleet1", unit == "proportion_number"
+    )[["observed"]]
+  }) |>
+    unlist()
+  #' @description Test that simulate_fims() draws each share of the catch fit with dbeta inside 0 to 1.
+  expect_true(all(draws > 0 & draws < 1))
+  # The beta by mean and precision has variance mean * (1 - mean) /
+  # (1 + precision). With 600 draws, the mean of the errors has an sd of
+  # about 0.003, and their mean square is within 20% of the variance with
+  # about 3.5 sd to spare.
+  errors <- draws - rep(expected_share, n_simulations)
+  #' @description Test that the dbeta draws of a share have the expected share as their mean.
+  expect_lt(object = abs(mean(errors)), expected = 0.01)
+  #' @description Test that the dbeta draws of a share have the variance of the beta by mean and precision, mean * (1 - mean) / (1 + precision).
+  expect_equal(
+    object = mean(errors^2) /
+      mean(expected_share * (1 - expected_share) / (1 + 50)),
+    expected = 1,
+    tolerance = 0.2
+  )
+
+  # A Data row labeled `<data set type>_log_precision` estimates the
+  # precision. The only fixed effects are it and fleet1's retention, so the
+  # refit tests the beta, not the rest of the model. estimate_retention() is
+  # in helper-retention.R.
+  refit_parameters <- dplyr::bind_rows(
+    parameters |>
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        estimation_type %in% "fixed_effects", "constant", estimation_type
+      )) |>
+      estimate_retention(),
+    tibble::tibble(
+      module_name = "Data",
+      fleet = "fleet1",
+      label = "catch_discarded_proportion_log_precision",
+      value = log(50),
+      estimation_type = "fixed_effects"
+    )
+  )
+  refit <- FIMSFrame(simulations[[1]][["data"]]) |>
+    initialize_fims(parameters = refit_parameters) |>
+    fit_fims(get_sd = FALSE)
+  #' @description Test that a model refits simulated shares of the catch with dbeta and its precision estimated.
+  expect_equal(object = get_opt(refit)[["convergence"]], expected = 0L)
+  precision <- exp(fitted_values(refit)[[
+    "Data.fleet1.catch_discarded_proportion_log_precision"
+  ]])
+  #' @description Test that the refit estimates a precision near the 50 the shares were drawn with.
+  expect_true(precision > 25 && precision < 100)
+})
+
 test_that("a density added to the registry, a multivariate normal on 2 parameters from different modules, fits and matches plain R", {
   covariance <- matrix(c(0.25, 0.05, 0.05, 1), 2)
   prior_mean <- c(1.5, -14)
@@ -504,6 +637,47 @@ test_that("a fleet prediction can be named with or without its fleet", {
 })
 
 ## Error handling ----
+test_that("a dbeta formula with no precision stops unless a Data row estimates it", {
+  # catch_share() is in helper-data-types.R and with_retention() in
+  # helper-retention.R.
+  no_precision <- data_big |>
+    dplyr::bind_rows(
+      catch_share("discarded") |>
+        dplyr::mutate(
+          uncertainty = "~dbeta(mean = catch_discarded_proportion_expected)"
+        )
+    ) |>
+    FIMSFrame()
+  parameters <- with_retention(
+    default_parameters, no_precision,
+    asymptote = stats::plogis(0.5), discard_mortality = 0.5
+  )
+  #' @description Test that initialize_fims() stops on a dbeta formula with no precision and no Data row for it, naming the precision and the Data row label, rather than giving a NaN objective.
+  expect_error(
+    object = initialize_fims(parameters, no_precision),
+    regexp = paste0(
+      "fleet1(.|\n)*catch_discarded_proportion(.|\n)*dbeta(.|\n)*gives\\s+",
+      "no\\s+`precision`(.|\n)*catch_discarded_proportion_log_precision"
+    )
+  )
+  estimated_precision <- dplyr::bind_rows(
+    parameters,
+    tibble::tibble(
+      module_name = "Data",
+      fleet = "fleet1",
+      label = "catch_discarded_proportion_log_precision",
+      value = log(50),
+      estimation_type = "fixed_effects"
+    )
+  )
+  obj <- get_obj(fit_fims(
+    initialize_fims(estimated_precision, no_precision),
+    optimize = FALSE
+  ))
+  #' @description Test that a dbeta formula with no precision builds when a Data row estimates the precision, with a finite objective.
+  expect_true(is.finite(obj[["fn"]](obj[["par"]])))
+})
+
 test_that("a misspelled name in any density stops, naming it", {
   misspelled_link <- data_big |>
     dplyr::mutate(uncertainty = dplyr::if_else(

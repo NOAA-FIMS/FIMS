@@ -28,7 +28,8 @@ test_that("`parse_data_distribution()` works with correct inputs", {
       sdlog = list(0.00999975001354021),
       size = list(NA),
       offset_expected = list(NA),
-      offset_observed = list(NA)
+      offset_observed = list(NA),
+      precision = list(NA)
     )
   )
 
@@ -45,7 +46,8 @@ test_that("`parse_data_distribution()` works with correct inputs", {
       sdlog = list(NA),
       size = list(NA),
       offset_expected = list(NA),
-      offset_observed = list(NA)
+      offset_observed = list(NA),
+      precision = list(NA)
     )
   )
 
@@ -165,11 +167,33 @@ test_that("`parse_data_distribution()` returns correct error messages", {
     fixed = TRUE
   )
 
-  #' @description Test that distribution arguments must be formal arguments of the selected family.
+  #' @description Test that an argument the family does not take stops, naming it, the arguments the family takes and how to find the formulas in the data given to FIMSFrame().
   expect_error(
     parse_data_distribution("~dnorm(mean = x, sd = 1, extra = 2)"),
-    "are not formal arguments of the dnorm function",
-    fixed = TRUE
+    regexp = paste0(
+      "gives\\s+`extra`(.|\n)*dnorm`\\s+takes\\s+`mean`\\s+and\\s+`sd`",
+      "(.|\n)*`dplyr::distinct\\(data,\\s+fleet,\\s+type,\\s+uncertainty\\)`"
+    )
+  )
+  #' @description Test that a misspelled sd stops, naming it, rather than leaving the sd missing.
+  expect_error(
+    parse_data_distribution("~dnorm(mean = x, sdd = 0.1)"),
+    regexp = "gives\\s+`sdd`(.|\n)*dnorm`\\s+takes\\s+`mean`\\s+and\\s+`sd`"
+  )
+  #' @description Test that the shapes of stats::dbeta() stop for dbeta, which takes a mean and a precision, so a beta formula cannot leave its precision missing.
+  expect_error(
+    parse_data_distribution(
+      "~dbeta(mean = x, shape1 = 2, shape2 = 3)"
+    ),
+    regexp = paste0(
+      "gives\\s+`shape1`\\s+and\\s+`shape2`(.|\n)*",
+      "dbeta`\\s+takes\\s+`mean`\\s+and\\s+`precision`"
+    )
+  )
+  #' @description Test that `log`, an argument of stats::dnorm() but not of the FIMS family, stops.
+  expect_error(
+    parse_data_distribution("~dnorm(mean = x, sd = 1, log = TRUE)"),
+    regexp = "gives\\s+`log`"
   )
 
   #' @description Test that a normal distribution standard deviation must be positive.

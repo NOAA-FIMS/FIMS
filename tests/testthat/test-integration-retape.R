@@ -733,15 +733,28 @@ test_that("each likelihood family's tape is valid away from the start", {
     ) |>
     dplyr::select(-"is_index", -"is_survey_comp") |>
     FIMSFrame()
+  # In data_beta, fleet1's share discarded by numbers is beta. fleet1 keeps
+  # part of each age (with_retention() and estimate_retention() are in
+  # helper-retention.R).
+  data_beta <- data_big |>
+    dplyr::bind_rows(
+      catch_share("discarded", unit = "proportion_number") |>
+        dplyr::mutate(uncertainty = paste(
+          "~ dbeta(mean = catch_discarded_proportion_expected,",
+          "precision = 50)"
+        ))
+    ) |>
+    FIMSFrame()
   # A Data row for a fleet labeled `<data type>_log_sd`, such as
   # `index_log_sd`, replaces the sd in the uncertainty column, so the sd is
-  # estimated.
-  estimated_sd <- function(fleet, label) {
+  # estimated. `<data set type>_log_precision` does the same for the beta
+  # precision.
+  estimated_sd <- function(fleet, label, value = log(0.2)) {
     tibble::tibble(
       module_name = "Data",
       fleet = fleet,
       label = label,
-      value = log(0.2),
+      value = value,
       estimation_type = "fixed_effects"
     )
   }
@@ -767,6 +780,19 @@ test_that("each likelihood family's tape is valid away from the start", {
       nonzero_gradient = c(
         "Data.survey1.index_log_sd", "Data.survey1.age_comp_log_sd"
       )
+    ),
+    beta = list(
+      parameters = default_parameters |>
+        with_retention(
+          data_beta,
+          asymptote = stats::plogis(0.5), discard_mortality = 0.5
+        ) |>
+        estimate_retention() |>
+        dplyr::bind_rows(estimated_sd(
+          "fleet1", "catch_discarded_proportion_log_precision", log(50)
+        )),
+      data = data_beta,
+      nonzero_gradient = "Data.fleet1.catch_discarded_proportion_log_precision"
     )
   )
   for (case in names(family_cases)) {
@@ -775,7 +801,7 @@ test_that("each likelihood family's tape is valid away from the start", {
       family_case[["parameters"]], family_case[["data"]]
     )
 
-    #' @description Test that the tape with each likelihood family equals a new tape at a perturbed point, with the sd of each family that has one estimated.
+    #' @description Test that the tape with each likelihood family equals a new tape at a perturbed point, with the sd or precision of each family that has one estimated.
     expect_retape_matches(
       retape,
       nonzero_gradient = family_case[["nonzero_gradient"]],

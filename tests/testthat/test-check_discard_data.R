@@ -416,7 +416,7 @@ test_that("`check_discard_data()` returns correct error messages", {
     regexp = paste0(
       any_wrap("fits its total catch with its retained catch in years 11-20."),
       "(.|\n)*",
-      any_wrap("Retained catch is part of the total catch, so the 2 are not"),
+      any_wrap("The total catch includes the retained catch, so the 2 are not"),
       "(.|\n)*larger\\s+SD(.|\n)*uncertainty"
     )
   )
@@ -428,7 +428,7 @@ test_that("`check_discard_data()` returns correct error messages", {
     regexp = paste0(
       any_wrap("fits its total catch with its discarded catch in year 5."),
       "(.|\n)*",
-      any_wrap("Discarded catch is part of the total catch")
+      any_wrap("The total catch includes the discarded catch")
     )
   )
   #' @description Test that `check_discard_data()` warns, and gives no message, when a fleet has catch, retained and discarded catch in every year.
@@ -497,7 +497,17 @@ test_that("`check_discard_data()` returns correct error messages", {
   # The catch with the share discarded, or with its retained catch in years
   # 11-20 and the share retained in every year, or with the share discarded
   # of males beside catch of females. Made before the expectations.
-  catch_and_share <- with_catch_rows(catch_part(NA), catch_share("discarded"))
+  # The share discarded fit with dbeta. catch_share() fits it with dnorm.
+  catch_and_share <- with_catch_rows(
+    catch_part(NA),
+    dplyr::mutate(
+      catch_share("discarded"),
+      uncertainty = paste(
+        "~ dbeta(mean = catch_discarded_proportion_expected,",
+        "precision = 50)"
+      )
+    )
+  )
   catch_retained_and_share <- with_catch_rows(
     catch_part(NA),
     catch_part("retained", 11:20, share = 0.6),
@@ -510,20 +520,23 @@ test_that("`check_discard_data()` returns correct error messages", {
   catch_and_retained_share <- with_catch_rows(
     catch_part(NA), catch_share("retained")
   )
-  #' @description Test that `check_discard_data()` counts a share as its part in the message for catch with 1 part, and names the share.
+  #' @description Test that `check_discard_data()` counts a share as its part in the message for catch with 1 part, names the share, and says how to down-weight a share fit with dbeta.
   expect_message(
     object = FIMS:::check_discard_data(retention_parameters, catch_and_share),
     regexp = paste0(
       any_wrap("fits its total catch with its share discarded in years 1-30."),
       "(.|\n)*",
-      any_wrap("Discarded catch is part of the total catch"),
-      "(.|\n)*larger\\s+SD(.|\n)*uncertainty"
+      any_wrap("The total catch includes the discarded catch"),
+      "(.|\n)*larger\\s+SD(.|\n)*smaller\\s+.*precision.*\\s+for\\s+.*dbeta"
     )
   )
-  #' @description Test that `check_discard_data()` names both the retained catch and the share retained when both give the 1 part in the years it names.
+  #' @description Test that `check_discard_data()` names both the retained catch and the share retained when both give the 1 part in the years it names, and leaves out the precision of dbeta for a share fit with dnorm.
   expect_message(
-    object = FIMS:::check_discard_data(
-      retention_parameters, catch_retained_and_share
+    object = expect_no_message(
+      object = FIMS:::check_discard_data(
+        retention_parameters, catch_retained_and_share
+      ),
+      message = "precision"
     ),
     regexp = any_wrap(paste(
       "fits its total catch with its retained catch or share retained in",
@@ -533,6 +546,16 @@ test_that("`check_discard_data()` returns correct error messages", {
   #' @description Test that `check_discard_data()` gives no message for catch of females with the share discarded of males, as the 2 do not overlap.
   expect_no_message(
     object = FIMS:::check_discard_data(retention_parameters, males_share)
+  )
+  #' @description Test that `check_discard_data()` leaves the precision of dbeta out of the 1-part message of a fleet with no shares.
+  expect_message(
+    object = expect_no_message(
+      object = FIMS:::check_discard_data(
+        retention_parameters, catch_and_retained
+      ),
+      message = "precision"
+    ),
+    regexp = any_wrap("fits its total catch with its retained catch")
   )
   #' @description Test that `check_discard_data()` gives the message for a share of the catch with discard_mortality 1, as a share counts every discarded fish too.
   expect_message(

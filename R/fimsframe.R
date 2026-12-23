@@ -1803,10 +1803,12 @@ validate_catch_and_index_units <- function(data) {
 
 # A share of the catch retained or discarded (data_set_type()) is from 0 to
 # 1. A share outside 0 to 1 warns rather than stops: dnorm can score it, and
-# simulate_fims() draws such shares from dnorm, which a refit must read. A
-# share is not an amount, so it sets no F: a fleet with shares needs catch
-# in mt or numbers too, of any disposition. Without it, the fleet does not
-# fish, and a share of a catch of 0 is not defined.
+# simulate_fims() draws such shares from dnorm, which a refit must read.
+# dbeta cannot score a share at or outside 0 and 1, so beta_check() stops on
+# one (validate_observation_support()). A share is not an amount, so it sets
+# no F: a fleet with shares needs catch in mt or numbers too, of any
+# disposition. Without it, the fleet does not fish, and a share of a catch of
+# 0 is not defined.
 validate_catch_shares <- function(data) {
   data_sets <- data_set_type(data)
   share_rows <- data[data_sets %in% catch_share_types, ]
@@ -2297,18 +2299,26 @@ validate_observation_support <- function(data) {
   problem <- problems[is_invalid][1]
   invalid_rows <- rows[problems %in% problem & rows[["family"]] %in% family, ]
   invalid_labels <- paste(
-    invalid_rows[["type"]], invalid_rows[["fleet"]], invalid_rows[["timing"]]
+    data_set_type(invalid_rows), invalid_rows[["fleet"]],
+    invalid_rows[["timing"]]
   )
   cli::cli_abort(c(
     "x" = "The following {.var type}, {.var fleet}, and {.var timing}
     combinations are fit with {.code {family}} but have {problem}:
     {.val {invalid_labels}}.",
-    "i" = "Use -999 for a missing observation, or a distribution that
-    allows these values, such as {.code dnorm}. A catch of 0 is allowed and
-    means no fishing.",
+    "i" = if (family == "dbeta") {
+      "{.code dbeta} scores values above 0 and below 1. Use -999 for a
+      missing value, or fit these rows with a distribution that allows 0 or
+      1, such as {.code dnorm}."
+    } else {
+      "Use -999 for a missing observation, or a distribution that allows
+      these values, such as {.code dnorm}. A catch of 0 is allowed and means
+      no fishing."
+    },
     "i" = "Find the first row with {.code dplyr::filter(data,
     type == \"{invalid_rows[['type']][1]}\",
     fleet == \"{invalid_rows[['fleet']][1]}\",
+    unit == \"{invalid_rows[['unit']][1]}\",
     timing == {invalid_rows[['timing']][1]})}."
   ))
 }

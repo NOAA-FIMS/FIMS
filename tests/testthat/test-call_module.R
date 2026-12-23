@@ -358,12 +358,14 @@ test_that("every density has a tape that matches plain R", {
   # A density with a formula gets observed counts and predicted proportions
   # that sum to 1 in each year. Proportions are also valid expected values
   # for dnorm and log expected values for dlnorm. dmultinom gets offsets
-  # above 0, so the tape also covers the expected offset. A process structure (AR1,
-  # random walk) gets 5 years of process values and their mean, with sd =
-  # 0.5 and rho = 0.5. An AR1 process across ages gets a [year, age] matrix
-  # of 3 years and 2 ages, with rho 0.5 across ages and -0.2 across years.
-  # dmvnorm gets 3 years of 2 targets, joined target by target, with sds 0.5
-  # and 0.3 and correlation 0.6. As a prior, it gets M of 2 sexes and 1 k.
+  # above 0, so the tape also covers the expected offset. dbeta gets 4
+  # shares and their expected values, with precision 50, as counts are not
+  # inside 0 to 1. A process structure (AR1, random walk) gets 5 years of
+  # process values and their mean, with sd = 0.5 and rho = 0.5. An AR1
+  # process across ages gets a [year, age] matrix of 3 years and 2 ages,
+  # with rho 0.5 across ages and -0.2 across years. dmvnorm gets 3 years of
+  # 2 targets, joined target by target, with sds 0.5 and 0.3 and correlation
+  # 0.6. As a prior, it gets M of 2 sexes and 1 k.
   data_families <- names(FIMS:::data_families())
   test_inputs <- list(
     data = list(
@@ -375,6 +377,11 @@ test_that("every density has a tape that matches plain R", {
       hyperparameters = list(
         log_sd = log(0.2), offset_expected = 0.01, offset_observed = 0.02
       )
+    ),
+    dbeta = list(
+      observed = c(0.05, 0.3, 0.6, 0.95),
+      expected = c(0.1, 0.25, 0.5, 0.9),
+      hyperparameters = list(log_precision = log(50))
     ),
     process = list(
       observed = c(-0.3, 0.1, 0.4, -0.2, 0.25),

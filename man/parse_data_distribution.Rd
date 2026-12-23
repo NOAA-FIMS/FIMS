@@ -47,7 +47,10 @@ objects.
 }
 
 After conversion, the object must be a call whose head is \code{~}.
-Only one-sided formulas (\code{~ dist(...)}) are supported.
+Only one-sided formulas (\code{~ dist(...)}) are supported. Each argument must
+be one the family takes, by name, as \link{fims_distributions} lists them. So
+\code{shape1}, an argument of \code{\link[stats:dbeta]{stats::dbeta()}}, stops for \code{dbeta}, which takes
+\code{mean} and \code{precision}.
 
 The distribution call is decomposed into:
 \itemize{

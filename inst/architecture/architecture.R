@@ -759,7 +759,8 @@ adding_rows <- list(
     density = c(edit = paste(
       "Known values and a fit. A case in test-integration-retape.R and",
       "test-integration-tape-vs-r.R, which fail without one, and test",
-      "values in test-call_module.R."
+      "values in test-call_module.R. A data family also edits",
+      "test-fims_density.R and test-parse_data_distribution.R."
     )),
     data_type = c(edit = paste(
       "Known values and a fit. A case in test-integration-retape.R.",
@@ -779,7 +780,10 @@ adding_rows <- list(
       "test-integration-tape-vs-r.R loop over the table. test-fims_form.R",
       "checks that each label has a rule."
     )),
-    density = c(no_edit = "test-fims_density.R loops over the densities."),
+    density = c(no_edit = paste(
+      "The field checks of test-fims_density.R loop over the",
+      "densities."
+    )),
     data_type = c(no_edit = paste(
       "test-check_observation_types.R checks the entry. The lint test reads",
       "every data_type_ file."
@@ -794,7 +798,10 @@ adding_rows <- list(
       "1 entry. At least 2 files, with its test. Growth and transition",
       "forms have no fims_form() table and need more."
     )),
-    density = c(fact = "1 entry. At least 4 files, with its tests."),
+    density = c(fact = paste(
+      "1 entry. At least 4 files, with its tests, or 7 for a data",
+      "family."
+    )),
     data_type = c(fact = paste(
       "6 or 7 files, or 1 more for a type in a list. A new disposition",
       "(#2140, #2141): about 15 R files."
@@ -808,7 +815,8 @@ adding_rows <- list(
       "setup_default_Recruitment() and check_steep_max()."
     )),
     density = c(fact = paste(
-      "AR1 across ages (#2119): 5 R files and 5 test files."
+      "dbeta, the beta for shares of the catch: 3 R files and 7 test",
+      "files."
     )),
     data_type = c(fact = paste(
       "None since each type got its own file. The type in",
@@ -1400,7 +1408,10 @@ draw_structure <- function() {
         "for correlated deviations"
       )
     ),
-    list(title = "Data", body = "dnorm, dlnorm or dmultinom on each data set")
+    list(
+      title = "Data",
+      body = "dnorm, dlnorm, dmultinom or dbeta on each data set"
+    )
   ), col = run)
 
   arrow_path(c(10, 10), c(14.6, 13.4))

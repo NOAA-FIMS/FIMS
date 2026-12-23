@@ -151,7 +151,7 @@ check_catch_link <- function(likelihood) {
     {.val {links}}, a quantity of the {parts[[part]]}.",
     "i" = if (is_share) {
       "Compare them with {.val {own}} in the {.var uncertainty} formula,
-      such as {.code ~ dnorm(mean = {own}, sd = 0.05)}."
+      such as {.code ~ dbeta(mean = {own}, precision = 50)}."
     } else {
       "Compare them with {.val {own}} in the {.var uncertainty} formula,
       such as {.code ~ dlnorm(meanlog = {own}, sdlog = 0.05)}."

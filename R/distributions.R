@@ -277,6 +277,55 @@ lognormal_lpdf <- function(observed, log_expected, log_sd,
   log_density
 }
 
+#' Beta log density for data
+#'
+#' The beta by its mean and precision: shape1 = mean * precision and
+#' shape2 = (1 - mean) * precision, so the variance is
+#' mean * (1 - mean) / (1 + precision). The precision is the phi of betareg
+#' and glmmTMB's beta_family(). It is not named phi here, as FIMS uses phi_0
+#' for unfished spawning biomass per recruit, and RTMB::dautoreg() takes the
+#' AR1 correlation as phi.
+#'
+#' Any mean inside 0 to 1, such as an expected share of the catch, and any
+#' precision above 0 give shapes above 0. A mean and an sd would not: the sd
+#' must stay below sqrt(mean * (1 - mean)), a bound that moves with the
+#' expected value during a fit. When (1 - mean) * precision is below about
+#' 0.3, such as a share retained of 0.995 with precision 50, simulate_fims()
+#' can draw exactly 1, as a draw that near 1 rounds to 1, and dbeta cannot
+#' then fit it. For a share near 1, fit the other part instead, such as a
+#' share discarded of 0.005 rather than a share retained of 0.995, because
+#' a draw near 1 can round to exactly 1, which dbeta cannot score.
+#'
+#' @param observed Observed values, each inside 0 to 1.
+#' @param expected Expected values inside 0 to 1, same length as `observed`.
+#' @param log_precision Log of the precision, same length as `observed` or
+#'   length 1.
+#' @noRd
+beta_lpdf <- function(observed, expected, log_precision) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector.
+  "[<-" <- RTMB::ADoverload("[<-")
+  n_observations <- length(observed)
+  check_density_lengths(
+    n_observations,
+    expected = expected, log_precision = log_precision
+  )
+  precision <- rep_len(exp(log_precision), n_observations)
+  is_observed <- !is.na(observed)
+  log_density <- numeric(n_observations)
+  log_density[is_observed] <- RTMB::dbeta(
+    observed[is_observed],
+    expected[is_observed] * precision[is_observed],
+    (1 - expected[is_observed]) * precision[is_observed],
+    log = TRUE
+  )
+  # Compositions keep their years-by-ages (or bins) shape, so each cell's log
+  # density stays with its year in the report.
+  if (is.matrix(observed)) {
+    log_density <- RTMB::matrix(log_density, nrow(observed), ncol(observed))
+  }
+  log_density
+}
+
 #' Multinomial log probability for data
 #'
 #' log p(x) = lgamma(sum(x) + 1) - sum(lgamma(x + 1)) + sum(x log(prob))
@@ -376,6 +425,20 @@ normal_draw <- function(observed, expected, log_sd) {
     rep_len(exp(log_sd), n_observations)
   )
   # rnorm() returns a vector, so rebuild a composition matrix.
+  if (is.matrix(observed)) {
+    draws <- matrix(draws, nrow(observed), ncol(observed))
+  }
+  replace(draws, is.na(observed), NA)
+}
+
+beta_draw <- function(observed, expected, log_precision) {
+  n_observations <- length(observed)
+  expected <- rep_len(expected, n_observations)
+  precision <- rep_len(exp(log_precision), n_observations)
+  draws <- stats::rbeta(
+    n_observations, expected * precision, (1 - expected) * precision
+  )
+  # rbeta() returns a vector, so rebuild a composition matrix.
   if (is.matrix(observed)) {
     draws <- matrix(draws, nrow(observed), ncol(observed))
   }
@@ -869,6 +932,25 @@ multinomial_check <- function(observed, parameters) {
   problems
 }
 
+#' The problems of beta data or a beta prior
+#'
+#' The beta scores values inside 0 to 1 only. At 0 or 1 its log density is
+#' infinite unless a shape is exactly 1, and the shapes move with the
+#' expected value during a fit.
+#' @noRd
+beta_check <- function(observed, parameters) {
+  problems <- positive_parameter_problems(
+    observed, parameters[["precision"]], "a `precision` of 0 or less"
+  )
+  is_outside <- !is.na(observed) & (observed <= 0 | observed >= 1)
+  dplyr::coalesce(
+    problems,
+    dplyr::if_else(
+      is_outside, "a value of 0 or less, or 1 or more", NA_character_
+    )
+  )
+}
+
 #' The multinomial skips a row (a year, or a year and length bin) with any
 #' missing bin (multinomial_lpmf()), so no bin of that row is data.
 #' @noRd
@@ -1002,6 +1084,26 @@ density_functions <- list(
     ),
     check = multinomial_check,
     skips = multinomial_skips
+  ),
+  # A value inside 0 to 1, such as a share of the catch, by its mean and
+  # precision (beta_lpdf()). The precision is written as its log, as the sd
+  # is, so it is estimated with no bound. It has no OSA residuals, which
+  # need a normal scale.
+  dbeta = fims_density(
+    lpdf = beta_lpdf,
+    draw = beta_draw,
+    distribution = "beta",
+    formula = list(
+      expected = "mean",
+      parameters = "precision",
+      values = function(uncertainty) {
+        list(log_precision = log(unlist(uncertainty[["precision"]])))
+      },
+      write = function(parameters) {
+        list(precision = exp(parameters[["log_precision"]]))
+      }
+    ),
+    check = beta_check
   ),
   # The innovations of an AR1 process and the steps of a random walk are
   # normal, so their sd rows are labeled "normal" in get_estimates().

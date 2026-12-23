@@ -22,7 +22,10 @@
 #' * Any other input type throws an error.
 #'
 #' After conversion, the object must be a call whose head is `~`.
-#' Only one-sided formulas (`~ dist(...)`) are supported.
+#' Only one-sided formulas (`~ dist(...)`) are supported. Each argument must
+#' be one the family takes, by name, as [fims_distributions] lists them. So
+#' `shape1`, an argument of [stats::dbeta()], stops for `dbeta`, which takes
+#' `mean` and `precision`.
 #'
 #' The distribution call is decomposed into:
 #'
@@ -163,12 +166,10 @@ parse_one_data_distribution <- function(expr) {
   }
   family_formula <- families[[dist_name]][["formula"]]
   link_name <- family_formula[["expected"]]
-  # A family with an R function of the same name, such as stats::dnorm(),
-  # also takes that function's arguments.
-  dist_formals <- unique(c(
-    if (exists(dist_name, mode = "function")) names(formals(dist_name)),
-    link_name, family_formula[["parameters"]]
-  ))
+  # Only the family's own names, not those of the R function of the same
+  # name. stats::dbeta() takes shape1 and shape2, which FIMS does not read,
+  # so accepting them would leave the precision missing with no error.
+  argument_names <- c(link_name, family_formula[["parameters"]])
   if (length(args_list[[link_name]]) != 1) {
     cli::cli_abort(c(
       "The central parameter does not exist for {dist_name} in your formula",
@@ -176,12 +177,16 @@ parse_one_data_distribution <- function(expr) {
       "The {dist_name} expects {.code {link_name}} as a parameter"
     ))
   }
-  if (length(setdiff(names(args_list), dist_formals)) > 0) {
+  unknown <- setdiff(names(args_list), argument_names)
+  if (length(unknown) > 0) {
     cli::cli_abort(c(
-      x = "The arguments you passed in your distribution, {expr}, are not
-      formal arguments of the {.function {dist_name} function}",
-      i = "Argument options are {dist_formals}",
-      i = "Run {.code ?{dist_name}} for information on what each argument means"
+      x = "The distribution {.code {deparse1(lang)}} gives {.arg {unknown}},
+      which {.code {dist_name}} does not take.",
+      i = "{.code {dist_name}} takes {.arg {argument_names}}, each named.",
+      i = "{.code FIMS::fims_distributions} lists the arguments of each
+      distribution.",
+      i = "Find the formulas in the data given to {.fn FIMSFrame} with
+      {.code dplyr::distinct(data, fleet, type, uncertainty)}."
     ))
   }
   # The density's own check of its parameters, such as a positive sd. There

@@ -822,6 +822,19 @@ check_discard_data <- function(parameters, data) {
     }
     retained_words <- part_words("catch_retained", retained_years)
     discarded_words <- part_words("catch_discarded", discarded_years)
+    # A share fit with dbeta has a precision, not an SD.
+    beta_shares <- unique(share_rows[["type"]][
+      grepl("dbeta(", share_rows[["uncertainty"]], fixed = TRUE)
+    ])
+    precision_hint <- function(words) {
+      if (any(names(words) %in% beta_shares)) {
+        cli::format_inline(", or a smaller {.code precision} for {.code dbeta}")
+      } else {
+        ""
+      }
+    }
+    retained_hint <- precision_hint(retained_words)
+    discarded_hint <- precision_hint(discarded_words)
     if (length(retained_years) > 0 || length(discarded_years) > 0) {
       cli::cli_inform(c(
         "i" = if (length(retained_years) > 0) {
@@ -830,9 +843,9 @@ check_discard_data <- function(parameters, data) {
           {year_ranges(retained_years)}."
         },
         "i" = if (length(retained_years) > 0) {
-          "Retained catch is part of the total catch, so the 2 are not
+          "The total catch includes the retained catch, so the 2 are not
           independent. To down-weight one, give it a larger SD in its
-          {.var uncertainty} formula."
+          {.var uncertainty} formula{retained_hint}."
         },
         "i" = if (length(discarded_years) > 0) {
           "Fleet {.val {fleet}} fits its total catch with its
@@ -841,9 +854,9 @@ check_discard_data <- function(parameters, data) {
           {year_ranges(discarded_years)}."
         },
         "i" = if (length(discarded_years) > 0) {
-          "Discarded catch is part of the total catch, so the 2 are not
+          "The total catch includes the discarded catch, so the 2 are not
           independent. To down-weight one, give it a larger SD in its
-          {.var uncertainty} formula."
+          {.var uncertainty} formula{discarded_hint}."
         }
       ))
     }
