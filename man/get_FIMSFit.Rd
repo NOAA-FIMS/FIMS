@@ -134,7 +134,10 @@ is \code{NA} for missing observations. The multinomial skips a composition year
 with any missing bin, so \code{observed} and \code{estimated} are \code{NA} for every bin
 of that year, and for every year of a fleet without composition data. The
 proportions are reported as \code{agecomp_proportion} and
-\code{lengthcomp_proportion}. \code{fitted_uncertainty} is the \code{uncertainty} formula
+\code{lengthcomp_proportion}, and those of the retained or discarded catch as,
+for example, \code{agecomp_retained_proportion} and
+\code{lengthcomp_discarded_proportion}. \code{fitted_uncertainty} is the
+\code{uncertainty} formula
 of each observation's data row with the fitted values of its
 distribution's parameters, such as an estimated sd, at 6 significant
 digits. Joined back to the data in place of \code{uncertainty}, it gives a fit

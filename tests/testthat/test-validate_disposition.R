@@ -19,10 +19,26 @@ catch_by_disposition <- data_big |>
     catch_part("discarded", 11:30, share = 0.2)
   )
 
+# fleet1's age, length and conditional age-at-length compositions of its
+# retained and discarded catch. comp_part() and caal_part() are in
+# helper-data-types.R.
+compositions_by_disposition <- data_big |>
+  dplyr::filter(!(fleet == "fleet1" & type %in% c("age_comp", "length_comp"))) |>
+  dplyr::bind_rows(
+    comp_part("age_comp", NA, 1:10),
+    comp_part("age_comp", "retained", 11:30),
+    comp_part("age_comp", "discarded", 11:30),
+    comp_part("length_comp", "retained"),
+    comp_part("length_comp", "discarded"),
+    caal_part("retained"), caal_part("discarded")
+  )
+
 ## IO correctness ----
 test_that("`validate_disposition()` works with correct inputs", {
   #' @description Test that `validate_disposition()` passes catch rows with no disposition and catch rows with the disposition "retained" or "discarded".
   expect_true(FIMS:::validate_disposition(catch_by_disposition))
+  #' @description Test that `validate_disposition()` passes age, length and conditional age-at-length rows of a fleet with catch, with no disposition or the disposition "retained" or "discarded".
+  expect_true(FIMS:::validate_disposition(compositions_by_disposition))
   #' @description Test that `FIMSFrame()` keeps the disposition of each catch row it is given.
   expect_equal(
     object = get_data(FIMSFrame(catch_by_disposition)) |>
@@ -70,16 +86,54 @@ test_that("`validate_disposition()` returns correct error messages", {
       "type\\s+=\\s+\"catch\"(.|\n)*disposition\\s+=\\s+\"retained\""
     )
   )
-  for (data_type in c("index", "age_comp", "length_comp")) {
-    with_disposition <- dplyr::mutate(
-      data_big,
-      disposition = dplyr::if_else(type == data_type, "retained", NA)
+  index_retained <- dplyr::mutate(
+    data_big,
+    disposition = dplyr::if_else(type == "index", "retained", NA)
+  )
+  #' @description Test that `FIMSFrame()` errors for index rows with a disposition, and lists the types that take one.
+  expect_error(
+    object = FIMSFrame(index_retained),
+    regexp = paste0(
+      "index: retained(.|\n)*\"catch\", \"age_comp\", \"length_comp\",\\s+",
+      "or\\s+\"conditional_age_at_length\""
     )
-    #' @description Test that `FIMSFrame()` errors for index and composition rows with a disposition.
+  )
+  age_comp_landed <- dplyr::mutate(
+    data_big,
+    disposition = dplyr::if_else(type == "age_comp", "landed", NA)
+  )
+  #' @description Test that `FIMSFrame()` errors for a composition row with a disposition FIMS does not have.
+  expect_error(
+    object = FIMSFrame(age_comp_landed),
+    regexp = "age_comp: landed"
+  )
+  for (data_type in c("age_comp", "length_comp")) {
+    survey_retained <- dplyr::mutate(
+      data_big,
+      disposition = dplyr::if_else(
+        type == data_type & fleet == "survey1", "retained", NA
+      )
+    )
+    #' @description Test that `FIMSFrame()` errors for compositions with a disposition of a fleet with no catch rows, whose compositions are of its index.
     expect_error(
-      object = FIMSFrame(with_disposition),
-      regexp = paste0(data_type, ": retained"),
+      object = FIMSFrame(survey_retained),
+      regexp = paste0(
+        "survey1.* has\\s+compositions with a .*disposition.* but no",
+        "(.|\n)*of\\s+its\\s+index(.|\n)*Give\\s+the\\s+fleet\\s+its\\s+catch"
+      ),
       label = data_type
     )
   }
+  age_comp_retained_type <- dplyr::mutate(
+    data_big,
+    type = dplyr::if_else(type == "age_comp", "age_comp_retained", type)
+  )
+  #' @description Test that `FIMSFrame()` errors for rows with the type "age_comp_retained", and says to give the part of the catch in `disposition`.
+  expect_error(
+    object = FIMSFrame(age_comp_retained_type),
+    regexp = paste0(
+      "type\\s+=\\s+\"age_comp\"(.|\n)*",
+      "disposition\\s+=\\s+\"retained\""
+    )
+  )
 })

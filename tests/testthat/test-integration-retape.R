@@ -625,6 +625,38 @@ test_that("the tape with retained and discarded catch is valid away from the sta
   }
 })
 
+test_that("the tape with retained and discarded compositions is valid away from the start", {
+  # With discard_mortality 1, the form changes the objective only through
+  # the expected compositions of the retained and discarded catch. The
+  # conditional age-at-length reads the fixed key of data_big.
+  # comp_part(), caal_part() and with_fleet1_rows() are in
+  # helper-data-types.R.
+  data <- with_fleet1_rows(
+    comp_part("age_comp", "retained"), comp_part("age_comp", "discarded"),
+    comp_part("length_comp", "retained"),
+    comp_part("length_comp", "discarded"),
+    caal_part("retained"), caal_part("discarded")
+  )
+  parameters <- with_retention(
+    default_parameters, data,
+    asymptote = stats::plogis(0.5)
+  ) |>
+    estimate_retention()
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    retape <- retape_difference(parameters, data)
+
+    #' @description Test that the tape with retained and discarded age, length and conditional age-at-length compositions equals a new tape at a perturbed point, with retention estimated and discard mortality 1, in each core.
+    expect_retape_matches(
+      retape,
+      nonzero_gradient = c(
+        "Retention.fleet1.inflection_point", "Retention.fleet1.logit_asymptote"
+      ),
+      label = paste("retained and discarded compositions", core)
+    )
+  }
+})
+
 test_that("the tape with priors is valid away from the start", {
   # Priors on a selectivity parameter, a parameter by year in 2 time blocks
   # (scored once per block), a process sd, the recruitment sd and 2 growth

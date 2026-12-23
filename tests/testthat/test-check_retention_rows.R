@@ -229,6 +229,23 @@ test_that("`check_retention_rows()` works with correct inputs", {
       data = early_retained_data
     )
   )
+  # fleet1's age compositions as compositions of its discarded catch.
+  # comp_part() and with_fleet1_rows() are in helper-data-types.R.
+  discarded_comps_data <- with_fleet1_rows(comp_part("age_comp", "discarded"))
+  #' @description Test that `check_retention_rows()` does not warn for an estimated inflection point and asymptote with discard mortality 1 when the fleet has discarded age compositions, which inform both.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_estimated(c("inflection_point", "asymptote")),
+      data = discarded_comps_data
+    )
+  )
+  #' @description Test that `check_retention_rows()` does not warn for an estimated inflection point with discard mortality 1 when the fleet has retained age compositions, which inform the form's values.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_estimated("inflection_point"),
+      data = with_fleet1_rows(comp_part("age_comp", "retained"))
+    )
+  )
 })
 
 ## Edge handling ----
@@ -392,6 +409,22 @@ test_that("`check_retention_rows()` returns correct error messages", {
   expect_warning(
     object = FIMS:::check_retention_rows(age_specific),
     regexp = "sel_at_age(.|\n)*fleet1(.|\n)*at\\s+ages\\s+2-11\\."
+  )
+  #' @description Test that `check_retention_rows()` warns for an estimated asymptote with discard mortality 1 when the fleet's only retained or discarded data are retained age compositions, in which it cancels.
+  warning <- expect_warning(
+    object = FIMS:::check_retention_rows(
+      with_estimated(c("inflection_point", "asymptote")),
+      data = with_fleet1_rows(comp_part("age_comp", "retained"))
+    ),
+    regexp = paste0(
+      "informs the estimated Retention .*asymptote.* of fleet .*fleet1",
+      "(.|\n)*Retained compositions do not inform"
+    )
+  )
+  #' @description Test that the warning for retained age compositions does not name the inflection point, which they inform.
+  expect_no_match(
+    object = conditionMessage(warning),
+    regexp = "inflection_point"
   )
   #' @description Test that `check_retention_rows()` stops Retention rows with no fleet, which the model would leave out.
   expect_error(

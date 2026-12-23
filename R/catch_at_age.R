@@ -405,7 +405,8 @@ fleet_predictions <- function(catchability, model_data, biology, population) {
       n_years
     )
     # Compositions come from the catch numbers if the fleet has catch data,
-    # otherwise from the index numbers.
+    # otherwise from the index numbers. Those of the retained or discarded
+    # catch come from that part of the catch numbers.
     numbers_for_composition <- if (fleet_data[["has_catch"]]) {
       catch_and_index[["catch_numbers_at_age"]]
     } else {
@@ -423,7 +424,10 @@ fleet_predictions <- function(catchability, model_data, biology, population) {
       compositions[["age"]],
       age_to_length[["derived"]],
       compositions[["length"]],
-      age_to_length[["conditional_age_at_length"]]
+      age_to_length[["conditional_age_at_length"]],
+      retained_and_discarded_compositions(
+        fleet_data, catch_and_index, age_to_length[["key"]]
+      )
     )
   }
   predictions

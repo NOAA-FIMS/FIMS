@@ -381,6 +381,15 @@ test_that("the declared quantity names are the ones the model makes", {
       module_name = "Population", data = data_4_model
     ) |>
     suppressMessages()
+  # With age, length and conditional age-at-length data of its retained and
+  # discarded catch, fleet1 makes their expected compositions. comp_part(),
+  # caal_part() and with_fleet1_rows() are in helper-data-types.R.
+  data_part_compositions <- with_fleet1_rows(
+    comp_part("age_comp", "retained"), comp_part("age_comp", "discarded"),
+    comp_part("length_comp", "retained"),
+    comp_part("length_comp", "discarded"),
+    caal_part("retained"), caal_part("discarded")
+  )
   models <- list(
     default = list(default_parameters, data_4_model),
     growth = list(setup_default_parameters(data = data_growth), data_growth),
@@ -390,7 +399,14 @@ test_that("the declared quantity names are the ones the model makes", {
       ),
       data_parts
     ),
-    states = list(states, data_4_model)
+    states = list(states, data_4_model),
+    retention_compositions = list(
+      dplyr::bind_rows(
+        default_parameters,
+        setup_default_Retention(data_part_compositions, "fleet1")
+      ),
+      data_part_compositions
+    )
   )
   declared <- FIMS:::model_quantities[["CatchAtAge"]]
   made_population_names <- character(0)

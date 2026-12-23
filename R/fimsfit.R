@@ -372,7 +372,10 @@ methods::setMethod("get_convergence", "FIMSFit", function(x) {
 #' with any missing bin, so `observed` and `estimated` are `NA` for every bin
 #' of that year, and for every year of a fleet without composition data. The
 #' proportions are reported as `agecomp_proportion` and
-#' `lengthcomp_proportion`. `fitted_uncertainty` is the `uncertainty` formula
+#' `lengthcomp_proportion`, and those of the retained or discarded catch as,
+#' for example, `agecomp_retained_proportion` and
+#' `lengthcomp_discarded_proportion`. `fitted_uncertainty` is the
+#' `uncertainty` formula
 #' of each observation's data row with the fitted values of its
 #' distribution's parameters, such as an estimated sd, at 6 significant
 #' digits. Joined back to the data in place of `uncertainty`, it gives a fit

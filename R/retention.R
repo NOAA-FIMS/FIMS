@@ -178,6 +178,90 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
   quantities
 }
 
+#' Expected compositions of the retained and discarded catch of 1 fleet
+#'
+#' Only for the compositions the fleet has data of, such as
+#' `age_comp_retained` in its fleet data, so the report of other fleets does
+#' not change. The numbers at age of each part, R C for the retained catch
+#' and (1 - R) C for the discarded catch (retention_quantities()), become
+#' compositions as the catch numbers at age do in composition_predictions()
+#' and age_to_length_predictions() (R/catch_at_age.R): ageing error moves the
+#' age composition and conditional age-at-length to read ages, and the
+#' age-to-length key moves the proportions at true age to length. A fleet
+#' with no Retention rows keeps every fish, so its retained numbers are its
+#' catch numbers. check_discard_compositions() stops a fleet with no
+#' Retention rows that has discarded compositions, so a fleet with them has
+#' retention_quantities(). The schedule core calls this in
+#' observation_predictions() (R/step_year.R), and the catch-at-age core in
+#' fleet_predictions().
+#'
+#' @param fleet_data The fleet's data and settings (initialize_fleet()).
+#' @param catch_and_index The fleet's catch quantities, with its
+#'   retention_quantities() when it has retention.
+#' @param age_to_length The fleet's age-to-length key, or NULL.
+#' @return A list of the expected compositions of each part the fleet has
+#'   data of: `agecomp_<part>_expected` and `agecomp_<part>_proportion`,
+#'   `lengthcomp_<part>_expected` and `lengthcomp_<part>_proportion`, and
+#'   `conditional_age_at_length_<part>_proportion`, where `<part>` is
+#'   "retained" or "discarded".
+#' @noRd
+retained_and_discarded_compositions <- function(fleet_data, catch_and_index,
+                                                age_to_length) {
+  ageing_error <- if (utils::hasName(fleet_data, "ageing_error")) {
+    fleet_data[["ageing_error"]]
+  }
+  quantities <- list()
+  for (part in c("retained", "discarded")) {
+    age_comp <- paste0("age_comp_", part)
+    length_comp <- paste0("length_comp_", part)
+    conditional <- paste0("conditional_age_at_length_", part)
+    if (!any(utils::hasName(
+      fleet_data, c(age_comp, length_comp, conditional)
+    ))) {
+      next
+    }
+    numbers_name <- paste0("catch_", part, "_numbers_at_age")
+    numbers <- if (utils::hasName(catch_and_index, numbers_name)) {
+      catch_and_index[[numbers_name]]
+    } else {
+      catch_and_index[["catch_numbers_at_age"]]
+    }
+    age_composition <- evaluate_age_comp(
+      numbers, if (utils::hasName(fleet_data, age_comp)) fleet_data[[age_comp]]
+    )
+    if (utils::hasName(fleet_data, age_comp)) {
+      expected <- age_composition[["expected"]]
+      proportion <- age_composition[["proportion"]]
+      if (!is.null(ageing_error)) {
+        expected <- apply_ageing_error(expected, ageing_error)
+        proportion <- apply_ageing_error(proportion, ageing_error)
+      }
+      quantities[[paste0("agecomp_", part, "_expected")]] <- expected
+      quantities[[paste0("agecomp_", part, "_proportion")]] <- proportion
+    }
+    # The length composition uses true ages, as for all of the catch.
+    if (utils::hasName(fleet_data, length_comp)) {
+      length_composition <- evaluate_length_comp(
+        age_composition[["proportion"]], age_to_length,
+        fleet_data[[length_comp]]
+      )
+      quantities[[paste0("lengthcomp_", part, "_expected")]] <-
+        length_composition[["expected"]]
+      quantities[[paste0("lengthcomp_", part, "_proportion")]] <-
+        length_composition[["proportion"]]
+    }
+    if (utils::hasName(fleet_data, conditional)) {
+      observed <- fleet_data[[conditional]]
+      quantities[[paste0(conditional, "_proportion")]] <-
+        expected_conditional_age_at_length(
+          numbers, age_to_length, observed[["year"]], observed[["length_bin"]],
+          ageing_error = ageing_error
+        )
+    }
+  }
+  quantities
+}
+
 # Checks ----------------------------------------------------------------------
 
 #' Check the Retention rows
@@ -190,16 +274,18 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' model, so it is constant. A missing value is left to the check of finite
 #' values, which names the row.
 #'
-#' Retained and discarded catch data inform retention. Without them, and with
-#' `discard_mortality` 1, which leaves Z unchanged, nothing informs
-#' retention, and an estimated Retention value has a gradient of 0. This
+#' Retained and discarded catch and compositions inform retention. Without
+#' them, and with `discard_mortality` 1, which leaves Z unchanged, nothing
+#' informs retention, and an estimated Retention value has a gradient of 0.
+#' A retained composition is R C over the sum of R C, in which `asymptote`
+#' cancels, so it informs the form's values only. This
 #' warns, as check_initialize_inputs() does for Fmort in a year with a
 #' catch of 0. Each category reads the more specific of 2 rows
 #' (category_rows()), and a row with a timing of NA is read in every year. So
 #' a value is informed when a category that reads it has retained or
-#' discarded catch above 0 in a year it is read, or a `discard_mortality`
-#' below 1 in a year and age it is read. An age of NA is every age, and a
-#' data row with NA on an axis covers every level of it.
+#' discarded data above 0 that inform it in a year it is read, or a
+#' `discard_mortality` below 1 in a year and age it is read. An age of NA is
+#' every age, and a data row with NA on an axis covers every level of it.
 #'
 #' Rows that share 1 estimate (`map_group`) are informed when 1 of them is. A
 #' label with a process or a prior counts as informed, as the process ties
@@ -207,7 +293,7 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #'
 #' @param parameters The parameter tibble.
 #' @param categories The category table (category_table()).
-#' @param data A FIMSFrame, or NULL for no retained or discarded catch data.
+#' @param data A FIMSFrame, or NULL for no retained or discarded data.
 #' @noRd
 check_retention_rows <- function(parameters,
                                  categories = tibble::tibble(.rows = 1),
@@ -226,14 +312,26 @@ check_retention_rows <- function(parameters,
   }
   is_value <- is.na(rows[["target_label"]])
   is_estimated <- !rows[["estimation_type"]] %in% c("constant", NA)
-  # Retained and discarded catch rows that inform retention. A 0 is left out
-  # of the likelihood (read_catch()), so it informs nothing. A missing value,
-  # NA, informs nothing either.
+  # Retained and discarded data that inform retention: rows with a
+  # disposition. A 0 is left out of the likelihood (read_catch()), so it
+  # informs nothing, and a composition with no count above 0 adds nothing
+  # that depends on retention. A missing value, NA, informs nothing either.
   fit_rows <- if (is.null(data)) tibble::tibble() else get_data(data)
   fit_rows <- fit_rows[which(
-    data_set_type(fit_rows) %in% setdiff(catch_amount_types, "catch") &
-      fit_rows[["observed"]] > 0
+    data_set_type(fit_rows) != fit_rows[["type"]] & fit_rows[["observed"]] > 0
   ), ]
+  # asymptote scales retention at every age, so it cancels in a retained
+  # composition, R C over the sum of R C, and only the other rows inform it.
+  fit_rows[["informs_asymptote"]] <- !(
+    fit_rows[["type"]] %in% data_types_with("composition") &
+      fit_rows[["disposition"]] %in% "retained"
+  )
+  # 1 row per fleet, year, axis levels and kind, as the bins of a
+  # composition inform the same values.
+  fit_rows <- dplyr::distinct(fit_rows[intersect(
+    c("fleet", "timing", names(categories), "informs_asymptote"),
+    names(fit_rows)
+  )])
   # Whether 2 timings share a year, or 2 ages are the same age. NA is every
   # year or age.
   overlaps <- function(level, other) {
@@ -300,17 +398,16 @@ check_retention_rows <- function(parameters,
       values, categories, paste(values[["label"]], value_keys(values))
     )[["rows"]]
     is_dead <- values[["label"]] %in% "discard_mortality"
-    # The years in which each category has the fleet's retained or discarded
-    # catch above 0. On an axis, a data row with NA covers every level.
+    # The fleet's retained or discarded data rows that cover each category.
+    # On an axis, a data row with NA covers every level.
     fleet_fit_rows <- fit_rows[fit_rows[["fleet"]] %in% fleet, ]
-    fit_years <- lapply(seq_len(nrow(categories)), function(category) {
-      is_covering <- vapply(seq_len(nrow(fleet_fit_rows)), function(row) {
+    is_covering <- lapply(seq_len(nrow(categories)), function(category) {
+      vapply(seq_len(nrow(fleet_fit_rows)), function(row) {
         category %in% categories_covered(categories, fleet_fit_rows[row, ])
       }, logical(1))
-      fleet_fit_rows[["timing"]][is_covering]
     })
     # A row is informed when a category that reads it has retained or
-    # discarded catch above 0 in a year it is read, or reads a
+    # discarded data above 0 that inform it in a year it is read, or reads a
     # discard_mortality below 1 in a year and age it is read, through which
     # retention changes Z.
     is_estimated_value <- is_estimated[of_fleet & is_value]
@@ -320,12 +417,17 @@ check_retention_rows <- function(parameters,
     is_informed <- vapply(seq_len(nrow(values)), function(row) {
       timing <- values[["timing"]][row]
       age <- values[["age"]][row]
+      informs_value <- fleet_fit_rows[["informs_asymptote"]] |
+        !values[["label"]][row] %in% "asymptote"
       any(vapply(readers[[row]], function(category) {
         dead <- intersect(read[[category]], which(is_dead))
         dead <- dead[overlaps(values[["timing"]][dead], timing) &
           overlaps(values[["age"]][dead], age)]
+        fit_timings <- fleet_fit_rows[["timing"]][
+          is_covering[[category]] & informs_value
+        ]
         any(!values[["value"]][dead] %in% 1) ||
-          any(overlaps(fit_years[[category]], timing))
+          any(overlaps(fit_timings, timing))
       }, logical(1)))
     }, logical(1))
     # Rows of 1 label with the same map level share 1 estimate, which is
@@ -383,8 +485,13 @@ check_retention_rows <- function(parameters,
         The gradient is 0.",
         "i" = "Set {.var estimation_type} to {.val constant}, set
         {.val discard_mortality} below 1 from a study of discard survival,
-        or fit retained or discarded catch data: catch rows with the
+        or fit retained or discarded catch or compositions: rows with the
         {.var disposition} {.val retained} or {.val discarded}.",
+        "i" = if ("asymptote" %in% labels) {
+          "Retained compositions do not inform {.val asymptote}. It scales
+          retention at every age, so it cancels in the proportions of the
+          retained catch."
+        },
         "i" = find_rows
       ))
     }
@@ -691,10 +798,187 @@ check_discard_data <- function(parameters, data) {
         label == \"discard_mortality\")}."
       ))
     }
-    # TODO: Once compositions take a disposition, tell a fleet with Retention
-    # rows, retained catch and no catch that its compositions with no
-    # disposition are compared with all of its catch, and suggest the
-    # disposition "retained" for samples of the catch kept.
+  }
+  invisible(TRUE)
+}
+
+#' Check the compositions of the retained and discarded catch of each fleet
+#'
+#' Compositions with the `disposition` "retained" or "discarded" are of those
+#' parts of the catch, and compositions with no disposition of all of it.
+#' Each composition type, age, length or conditional age-at-length, is
+#' checked on its own. Rows of -999 are missing, so they do not count, apart
+#' from the stop for discarded compositions, as in check_discard_data().
+#'
+#' A fleet with no Retention rows keeps every fish, so it has no discards,
+#' and data that imply discards cannot be fit. This stops for:
+#' - discarded compositions, whose expected discards would be 0.
+#' - compositions of all of the catch and of the retained catch of 1 type
+#'   in the same year. Like the stop in check_discard_data(), it is by fleet
+#'   and year, whatever the axis levels of the rows.
+#' Retained compositions alone are compared with its catch, as its retained
+#' catch is (retained_and_discarded_compositions()).
+#'
+#' A fleet with Retention rows and compositions of 1 type of all of the
+#' catch, the retained and the discarded catch in the same year gets a
+#' warning: the same fish may be counted twice in the likelihood. With
+#' compositions of 1 type of all of the catch and of exactly 1 of its parts
+#' in a year, it gets a message instead: the part is in the catch, so the 2
+#' are not independent. Like the warning and the message in
+#' check_discard_data(), these are by fleet and year, whatever the axis
+#' levels of the rows. A fleet with Retention rows whose only catch
+#' given is retained catch, and that has compositions with no disposition,
+#' gets a message: those are compared with all of its catch, which its
+#' catch data do not give, while samples of landings are of the retained
+#' catch.
+#'
+#' @param parameters The parameter tibble.
+#' @param data A FIMSFrame.
+#' @noRd
+check_discard_compositions <- function(parameters, data) {
+  data_rows <- get_data(data)
+  if (!"disposition" %in% names(data_rows)) {
+    return(invisible(TRUE))
+  }
+  retention_fleets <- parameters[["fleet"]][
+    parameters[["module_name"]] %in% "Retention"
+  ]
+  composition_rows <- data_rows[
+    data_rows[["type"]] %in% data_types_with("composition"),
+  ]
+  # The types and years of some rows, such as "age composition in years
+  # 1-10", 1 bullet per type.
+  in_years <- function(rows) {
+    types <- unique(rows[["type"]])
+    bullets <- vapply(types[order(types)], function(type) {
+      years <- unique(rows[["timing"]][rows[["type"]] == type])
+      years <- years[order(years)]
+      cli::format_inline(
+        "{composition_words[[type]]} in {cli::qty(length(years))}year{?s}
+        {year_ranges(years)}"
+      )
+    }, character(1))
+    stats::setNames(bullets, rep("*", length(bullets)))
+  }
+  for (fleet in unique(composition_rows[["fleet"]])) {
+    find_rows <- "Find the rows with {.code dplyr::filter(get_data(data),
+      fleet == \"{fleet}\", type %in% c(\"age_comp\", \"length_comp\",
+      \"conditional_age_at_length\"))}."
+    fleet_rows <- composition_rows[composition_rows[["fleet"]] %in% fleet, ]
+    given_rows <- fleet_rows[fleet_rows[["observed"]] != -999, ]
+    if (!fleet %in% retention_fleets) {
+      discarded <- fleet_rows[fleet_rows[["disposition"]] %in% "discarded", ]
+      # Compositions of all of the catch and of the retained catch of 1 type
+      # in 1 year, at any axis levels.
+      # TODO: To check by axis level, group by year and overlapping levels: the
+      # same level, or a level and NA, which sums over the axis.
+      both <- given_rows |>
+        dplyr::filter(
+          is.na(.data[["disposition"]]) | .data[["disposition"]] == "retained"
+        ) |>
+        dplyr::filter(
+          dplyr::n_distinct(.data[["disposition"]]) == 2,
+          .by = c("type", "timing")
+        )
+      if (nrow(discarded) > 0 || nrow(both) > 0) {
+        cli::cli_abort(c(
+          "x" = "Fleet {.val {fleet}} has data that imply discards, but no
+          Retention parameters (rows from {.fn setup_default_Retention}).",
+          "i" = "Retention parameters set the share of the catch a fleet
+          keeps. Without them, it keeps every fish.",
+          "i" = if (nrow(discarded) > 0) {
+            "It has
+            {.and {composition_words[unique(data_set_type(discarded))]}}
+            data, rows with the {.var disposition} {.val discarded}."
+          },
+          "i" = if (nrow(both) > 0) {
+            "It has compositions of all of its catch and of its retained catch
+            of 1 type in the same year, at any axis levels:"
+          },
+          if (nrow(both) > 0) in_years(both),
+          "i" = "To fit discards, add Retention parameters:
+          {.code parameters <- dplyr::bind_rows(parameters,
+          setup_default_Retention(data, \"{fleet}\"))}.",
+          "i" = if (nrow(both) > 0) {
+            "Or give compositions of all of the catch or of the retained catch
+            in each year, not both."
+          },
+          "i" = find_rows
+        ))
+      }
+      next
+    }
+    all_three <- dplyr::filter(
+      given_rows,
+      dplyr::n_distinct(.data[["disposition"]]) == 3,
+      .by = c("type", "timing")
+    )
+    if (nrow(all_three) > 0) {
+      cli::cli_warn(c(
+        "!" = "Fleet {.val {fleet}} has compositions of its catch, retained
+        catch and discarded catch of 1 type in 1 year:",
+        in_years(all_three),
+        "i" = "Catch is retained plus discarded catch. If the samples of all
+        of the catch hold the retained or discarded samples, the same fish
+        are counted twice in the likelihood.",
+        "i" = "If so, leave out 1 of the 3 in those years.",
+        "i" = find_rows
+      ))
+    }
+    # The rows of a part in the types and years with compositions of all of
+    # the catch and of exactly 1 of its parts. The part is fit on its own and
+    # again inside the catch.
+    one_part <- given_rows |>
+      dplyr::filter(
+        any(is.na(.data[["disposition"]])) &
+          dplyr::n_distinct(.data[["disposition"]]) == 2,
+        .by = c("type", "timing")
+      ) |>
+      dplyr::filter(!is.na(.data[["disposition"]]))
+    one_part_sets <- dplyr::distinct(
+      one_part, .data[["type"]], .data[["disposition"]]
+    )
+    for (row in seq_len(nrow(one_part_sets))) {
+      type <- one_part_sets[["type"]][row]
+      part <- one_part_sets[["disposition"]][row]
+      years <- unique(one_part[["timing"]][
+        one_part[["type"]] == type & one_part[["disposition"]] == part
+      ])
+      years <- years[order(years)]
+      cli::cli_inform(c(
+        "i" = "Fleet {.val {fleet}} fits its {composition_words[[type]]} data
+        of the total catch with those of the {part} catch in
+        {cli::qty(length(years))}year{?s} {year_ranges(years)}.",
+        "i" = "The {part} catch is part of the total catch, so the 2 are not
+        independent. To down-weight one, give it a smaller {.code size} in its
+        {.var uncertainty} formula. {.code size} applies to compositions given
+        as proportions."
+      ))
+    }
+    catch_dispositions <- data_rows[["disposition"]][
+      data_rows[["fleet"]] %in% fleet & data_rows[["type"]] %in% "catch" &
+        data_rows[["observed"]] != -999
+    ]
+    all_catch_types <- unique(
+      given_rows[["type"]][is.na(given_rows[["disposition"]])]
+    )
+    if (length(catch_dispositions) > 0 &&
+      all(catch_dispositions %in% "retained") &&
+      length(all_catch_types) > 0) {
+      words <- composition_words[all_catch_types]
+      cli::cli_inform(c(
+        "i" = "Fleet {.val {fleet}} gives only retained catch, but its
+        {.and {words}} data with no {.var disposition} are compared with all
+        of its catch, kept and discarded.",
+        "i" = "For samples of the catch kept, such as from landings, give
+        those rows the {.var disposition} {.val retained}, and compare them
+        with the retained quantity, such as
+        {.val agecomp_retained_proportion}.",
+        "i" = "Find the rows with {.code dplyr::filter(get_data(data),
+        fleet == \"{fleet}\", type %in% c(\"age_comp\", \"length_comp\",
+        \"conditional_age_at_length\"), is.na(disposition))}."
+      ))
+    }
   }
   invisible(TRUE)
 }

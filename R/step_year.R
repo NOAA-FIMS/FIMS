@@ -1102,7 +1102,8 @@ population_by_category <- function(biology, by_category, records, model_data) {
 #'
 #' Each fleet's index comes from its first survey read, at its index's
 #' fraction of the year (0 when it has no index). Its compositions come from
-#' its catch if it has catch data, otherwise from that index.
+#' its catch if it has catch data, otherwise from that index. Those of its
+#' retained or discarded catch come from that part of its catch.
 #'
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param biology The output of schedule_biology().
@@ -1240,7 +1241,10 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     compositions[["age"]],
     age_to_length[["derived"]],
     compositions[["length"]],
-    age_to_length[["conditional_age_at_length"]]
+    age_to_length[["conditional_age_at_length"]],
+    retained_and_discarded_compositions(
+      fleet_data, catch_and_index, age_to_length[["key"]]
+    )
   )
 }
 

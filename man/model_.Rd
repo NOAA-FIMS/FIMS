@@ -99,14 +99,15 @@ fleet(s).
 \subsection{\code{model_age_comp()}}{
 
 Returns a numeric vector of age-composition data (type \code{"age_comp"}) for the
-specified fleet(s).
+specified fleet(s): of all of the catch, the rows with no \code{disposition}.
 }
 
 \subsection{\code{model_length_comp()}}{
 
 Returns a numeric vector of length-composition data (type \code{"length_comp"})
-for the specified fleet(s). This accessor requires that age-to-length
-conversion data are present in the \code{FIMSFrame} object.
+for the specified fleet(s): of all of the catch, the rows with no
+\code{disposition}. This accessor requires that age-to-length conversion data
+are present in the \code{FIMSFrame} object.
 }
 
 \subsection{\code{model_weight_at_age()}}{

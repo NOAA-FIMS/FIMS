@@ -137,3 +137,94 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
   sample_size <- rowSums(observed, na.rm = TRUE)
   list(proportion = proportion, expected = proportion * sample_size)
 }
+
+# Checks ------------------------------------------------------------------------
+
+# The composition data set types (data_set_type() in R/observations.R), in
+# words, for messages, as `catch_amount_words` (R/data_type_catch.R) is for
+# catch.
+composition_words <- c(
+  age_comp = "age composition",
+  age_comp_retained = "retained age composition",
+  age_comp_discarded = "discarded age composition",
+  length_comp = "length composition",
+  length_comp_retained = "retained length composition",
+  length_comp_discarded = "discarded length composition",
+  conditional_age_at_length = "conditional age-at-length",
+  conditional_age_at_length_retained = "retained conditional age-at-length",
+  conditional_age_at_length_discarded = "discarded conditional age-at-length"
+)
+
+#' Stop when compositions name a quantity of another part of the catch
+#'
+#' Compositions of each part of the catch have their own quantities, such as
+#' `agecomp_retained_proportion` for age compositions of the retained catch,
+#' and the `uncertainty` formula names 1. Retained compositions compared with
+#' `agecomp_proportion`, the age composition of all of the catch, would be
+#' fit to the wrong values, so it stops, as check_catch_link() does for
+#' catch. So does a data set whose rows name more than 1 quantity.
+#'
+#' @param likelihood 1 entry of the model data's likelihoods.
+#' @noRd
+check_composition_link <- function(likelihood) {
+  data_type <- likelihood[["data_type"]]
+  links <- unique(likelihood[["link"]])
+  if (!data_type %in% names(composition_words) || length(links) == 0) {
+    return(invisible(TRUE))
+  }
+  fleet <- likelihood[["fleet"]]
+  words <- composition_words[[data_type]]
+  row_type <- unique(likelihood[["rows"]][["type"]])
+  # The parts of the composition, by data set type and by the label that
+  # starts the names of their quantities, such as "agecomp_retained".
+  set_types <- c(
+    row_type, paste(row_type, data_dispositions[[row_type]], sep = "_")
+  )
+  labels <- vapply(observation_types()[set_types], `[[`, character(1), "label")
+  # The part, such as "retained", or "" for all of the catch.
+  part <- sub(paste0("^", row_type, "_?"), "", data_type)
+  find_rows <- if (nzchar(part)) {
+    "Find the rows with {.code dplyr::filter(get_data(data),
+    fleet == \"{fleet}\", type == \"{row_type}\",
+    disposition == \"{part}\")}."
+  } else if (utils::hasName(likelihood[["rows"]], "disposition")) {
+    "Find the rows with {.code dplyr::filter(get_data(data),
+    fleet == \"{fleet}\", type == \"{row_type}\", is.na(disposition))}."
+  } else {
+    "Find the rows with {.code dplyr::filter(get_data(data),
+    fleet == \"{fleet}\", type == \"{row_type}\")}."
+  }
+  own_quantity <- paste0(labels[[data_type]], "_proportion")
+  if (length(links) > 1) {
+    cli::cli_abort(c(
+      "x" = "Fleet {.val {fleet}} has {words} data compared with more than 1
+      quantity: {.val {links}}.",
+      "i" = "Compare every row of 1 fleet and part of the catch with the same
+      quantity, such as {.val {own_quantity}}.",
+      "i" = find_rows
+    ))
+  }
+  # The link can name its fleet, such as "fleet1.agecomp_proportion".
+  quantity <- sub("^.*\\.", "", links)
+  # The part a quantity is of, from the longest label that starts its name,
+  # so "agecomp_retained_proportion" is of the retained catch.
+  starts <- names(labels)[startsWith(quantity, paste0(labels, "_"))]
+  if (length(starts) == 0) {
+    return(invisible(TRUE))
+  }
+  quantity_type <- starts[nchar(labels[starts]) == max(nchar(labels[starts]))]
+  if (quantity_type == data_type) {
+    return(invisible(TRUE))
+  }
+  # The part of the catch the quantity is of, such as "catch_retained" for
+  # "age_comp_retained".
+  quantity_part <- sub(row_type, "catch", quantity_type, fixed = TRUE)
+  cli::cli_abort(c(
+    "x" = "Fleet {.val {fleet}} has {words} data compared with
+    {.val {links}}, a quantity of the {catch_amount_words[[quantity_part]]}.",
+    "i" = "Compare them with {.val {own_quantity}} in the {.var uncertainty}
+    formula, such as
+    {.code ~ dmultinom(prob = {own_quantity}, size = 200)}.",
+    "i" = find_rows
+  ))
+}

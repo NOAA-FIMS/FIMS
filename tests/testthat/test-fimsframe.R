@@ -535,6 +535,102 @@ test_that("`FIMSFrame()` keeps catch of each disposition apart", {
   ))
 })
 
+test_that("`FIMSFrame()` keeps compositions of each disposition apart", {
+  # comp_part() and with_fleet1_rows() are in helper-data-types.R. Each part
+  # is fleet1's compositions in data_big, which sum to 1 in each year, so a
+  # retained and a discarded composition in 1 year sum to 1 each, not 2
+  # together.
+  n_ages <- get_n_ages(FIMSFrame(data_big))
+  n_lengths <- dplyr::n_distinct(
+    dplyr::filter(data_big, type == "length_comp", fleet == "fleet1")[["length"]]
+  )
+  # Compositions of all of the catch in years 1 to 10, then of the retained
+  # and of the discarded catch in years 11 to 30. Each part is filled as
+  # missing in the years it does not give.
+  parts <- with_fleet1_rows(
+    comp_part("age_comp", NA, 1:10),
+    comp_part("age_comp", "retained", 11:30),
+    comp_part("age_comp", "discarded", 11:30),
+    comp_part("length_comp", NA, 1:10),
+    comp_part("length_comp", "retained", 11:30),
+    comp_part("length_comp", "discarded", 11:30)
+  )
+  fleet1_rows <- dplyr::filter(get_data(parts), fleet == "fleet1")
+  #' @description Test that `FIMSFrame()` fills each disposition of age and length compositions on its own.
+  expect_equal(
+    object = fleet1_rows |>
+      dplyr::filter(type %in% c("age_comp", "length_comp")) |>
+      dplyr::count(type, disposition, is_missing = observed == -999),
+    expected = tibble::tibble(
+      type = rep(c("age_comp", "length_comp"), each = 6),
+      disposition = rep(
+        c("discarded", "discarded", "retained", "retained", NA, NA), 2
+      ),
+      is_missing = rep(c(FALSE, TRUE), 6),
+      n = c(
+        c(20L, 10L, 20L, 10L, 10L, 20L) * n_ages,
+        c(20L, 10L, 20L, 10L, 10L, 20L) * n_lengths
+      )
+    )
+  )
+  #' @description Test that `FIMSFrame()` sorts the compositions of a fleet by disposition, with `NA` last.
+  expect_equal(
+    object = unique(dplyr::filter(fleet1_rows, type == "age_comp")[["disposition"]]),
+    expected = c("discarded", "retained", NA)
+  )
+  # The same fleet with only its compositions of all of the catch.
+  all_catch_only <- with_fleet1_rows(
+    comp_part("age_comp", NA, 1:10),
+    comp_part("length_comp", NA, 1:10)
+  )
+  #' @description Test that `model_age_comp()` and `model_length_comp()` return the compositions of all of the catch, not of the retained or discarded catch.
+  expect_equal(
+    object = model_age_comp(parts, "fleet1"),
+    expected = model_age_comp(all_catch_only, "fleet1")
+  )
+  expect_equal(
+    object = model_length_comp(parts, "fleet1"),
+    expected = model_length_comp(all_catch_only, "fleet1")
+  )
+
+  # The retained composition of year 15 sums to 0.5.
+  half_retained <- dplyr::mutate(
+    comp_part("age_comp", "retained", 11:30),
+    observed = dplyr::if_else(timing == 15, observed / 2, observed)
+  )
+  # Each bullet of the composition that does not sum to 1 is a message.
+  bullets <- capture_messages(expect_error(
+    with_fleet1_rows(half_retained, comp_part("age_comp", "discarded", 11:30)),
+    regexp = "found\\s+in\\s+your\\s+age_comp"
+  ))
+  #' @description Test that `FIMSFrame()` checks that each disposition of a composition sums to 1, and names the disposition and year that do not.
+  expect_match(bullets, "disposition = retained", all = FALSE)
+  expect_match(bullets, "timing = 15", all = FALSE)
+  expect_match(bullets, "sum is equal to 0\\.5", all = FALSE)
+  #' @description Test that `FIMSFrame()` finds a missing age in 1 disposition of a fleet's age compositions, and names the disposition.
+  expect_error(
+    with_fleet1_rows(
+      dplyr::filter(
+        comp_part("age_comp", "retained", 11:30),
+        !(timing == 15 & age == 3)
+      ),
+      comp_part("age_comp", "discarded", 11:30)
+    ),
+    regexp = "missing\\s+ages\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(retained\\),\\s+for\\s+the\\s+following\\s+timings,\\s+15,"
+  )
+  #' @description Test that `FIMSFrame()` finds a missing length in 1 disposition of a fleet's length compositions, and names the disposition.
+  expect_error(
+    with_fleet1_rows(
+      comp_part("length_comp", "retained", 11:30),
+      dplyr::filter(
+        comp_part("length_comp", "discarded", 11:30),
+        !(timing == 20 & length == min(length))
+      )
+    ),
+    regexp = "missing\\s+lengths\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(discarded\\),\\s+for\\s+the\\s+following\\s+timings,\\s+20,"
+  )
+})
+
 ## Error handling ----
 test_that("`FIMSFrame()` warns about weight-at-age rows for a fleet", {
   legacy_data <- dplyr::mutate(

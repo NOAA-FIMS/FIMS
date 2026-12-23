@@ -91,6 +91,7 @@ initialize_fims <- function(parameters, data) {
   check_catchability_rows(parameters, axes)
   check_retention_rows(parameters, categories, data)
   check_discard_data(parameters, data)
+  check_discard_compositions(parameters, data)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))

@@ -19,9 +19,17 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
                                            fleet_data) {
   length_bins <- fleet_data[["length_bins"]]
   if (length(length_bins) == 0) {
+    # The disposition of the rows, such as "retained", or "" for all of the
+    # catch, so the message names the type and disposition the user gave.
+    part <- sub("^conditional_age_at_length_?", "", data_type)
     cli::cli_abort(c(
-      "x" = "Fleet {.val {fleet}} has {.val {data_type}} data but no length
-      bins.",
+      "x" = if (nzchar(part)) {
+        "Fleet {.val {fleet}} has {.val conditional_age_at_length} rows with
+        the {.var disposition} {.val {part}} but no length bins."
+      } else {
+        "Fleet {.val {fleet}} has {.val conditional_age_at_length} data but no
+        length bins."
+      },
       "i" = "Conditional age-at-length needs length bins, from an
       age-to-length conversion or a growth module that models length.",
       "i" = "Check the data types of each fleet with
@@ -39,7 +47,7 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
       length bins.",
       "i" = "Use the fleet's length bins: {.val {length_bins}}.",
       "i" = "Find the rows with {.code dplyr::filter(get_data(data),
-      type == \"{data_type}\")}."
+      fleet == \"{fleet}\", type == \"conditional_age_at_length\")}."
     ))
   }
   repeated <- dplyr::filter(

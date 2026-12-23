@@ -1473,6 +1473,7 @@ check_prior_values <- function(rows, target_rows, target, family) {
 data_density_specs <- function(likelihoods, parameter_names, n_years) {
   lapply(unname(likelihoods), function(likelihood) {
     check_catch_link(likelihood)
+    check_composition_link(likelihood)
     hyperparameters <- likelihood[["parameters"]]
     # A parameter a fit never changes, such as a multinomial offset, keeps
     # the value its formula gives, which get_estimates() reports. The

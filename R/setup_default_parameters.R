@@ -690,8 +690,8 @@ setup_default_Catchability <- function(
 #' A fleet with retention has 2 F. Capture F is the rate at which it catches
 #' fish, from `Fmort` and selectivity. Total catch data (`catch` rows
 #' with no `disposition`) are fit to the catch from capture F, every fish
-#' caught, so total catch and compositions are of all catch, including fish
-#' released alive.
+#' caught, so total catch and compositions with no `disposition` are of all
+#' catch, including fish released alive.
 #'
 #' Removal F is the rate at which the fleet kills fish, the kept fish and the
 #' discards that die: capture F * (d + (1 - d) * R), with R the retention at
@@ -701,8 +701,8 @@ setup_default_Catchability <- function(
 #' Every row starts constant. With `discard_mortality` 1, total catch data
 #' say nothing about retention. Below 1 they inform it only through Z.
 #' [initialize_fims()] warns when a fleet estimates retention with
-#' `discard_mortality` 1 and no retained or discarded catch above 0 in the
-#' years and levels it covers.
+#' `discard_mortality` 1 and no retained or discarded catch or composition
+#' data above 0 that inform it in the years and levels it covers.
 #'
 #' Retained and discarded catch data, `catch` rows with the `disposition`
 #' "retained" or "discarded", inform retention directly: the expected retained
@@ -713,6 +713,16 @@ setup_default_Catchability <- function(
 #' `asymptote`, start it below `plogis(20)`, such as at 0.5: on the logit
 #' scale it is estimated on, the share kept barely changes near
 #' `plogis(20)`, so its gradient is about 0.
+#'
+#' Age, length and conditional age-at-length compositions with the
+#' `disposition` "retained" or "discarded" inform retention: they are compared
+#' with the compositions of R times the catch at age, or of (1 - R) times the
+#' catch at age. Retained compositions do not inform `asymptote`, which
+#' scales R at every age and so cancels in their proportions. Discarded
+#' compositions inform every value. A fleet needs Retention rows to fit
+#' discarded compositions, or compositions of all of its catch and of its
+#' retained catch of 1 type in the same year, and [initialize_fims()] stops
+#' otherwise.
 #'
 #' [get_estimates()] reports, by year and age:
 #' * `mortality_F`: removal F, summed over the fleets.

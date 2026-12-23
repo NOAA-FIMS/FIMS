@@ -648,7 +648,10 @@ value_dimensions <- function(name, dimension, n_values, model_data,
     if (is.null(fleet_data)) {
       fleet_data <- model_data[["fleets"]][[fleet]]
     }
-    rows <- fleet_data[["conditional_age_at_length"]]
+    # The rows of the quantity's own data set, such as
+    # conditional_age_at_length_retained for
+    # conditional_age_at_length_retained_proportion.
+    rows <- fleet_data[[sub("_proportion$", "", name)]]
     length_bins <- fleet_data[["length_bins"]]
     return(list(
       year = rep(first_year + rows[["year"]] - 1L, each = length(ages)),
@@ -731,7 +734,11 @@ estimate_row_for_link <- c(
   log_catch_discarded_expected = "catch_discarded_expected",
   log_index_expected = "index_expected",
   agecomp_proportion = "agecomp_expected",
-  lengthcomp_proportion = "lengthcomp_expected"
+  lengthcomp_proportion = "lengthcomp_expected",
+  agecomp_retained_proportion = "agecomp_retained_expected",
+  lengthcomp_retained_proportion = "lengthcomp_retained_expected",
+  agecomp_discarded_proportion = "agecomp_discarded_expected",
+  lengthcomp_discarded_proportion = "lengthcomp_discarded_expected"
 )
 
 #' The report group of a data component's expected values
@@ -912,7 +919,11 @@ fill_data_columns <- function(estimates, input, report, values, model) {
   # every year of a fleet without that data type. The proportions are kept
   # because they are predictions.
   is_count_without_data <- is.na(estimates[["observed"]]) &
-    estimates[["label"]] %in% c("agecomp_expected", "lengthcomp_expected")
+    estimates[["label"]] %in% c(
+      "agecomp_expected", "lengthcomp_expected",
+      "agecomp_retained_expected", "lengthcomp_retained_expected",
+      "agecomp_discarded_expected", "lengthcomp_discarded_expected"
+    )
   estimates[["estimated"]][is_count_without_data] <- NA
   estimates
 }

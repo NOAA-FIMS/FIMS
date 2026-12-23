@@ -46,8 +46,8 @@ discarded catch data count only the discards that die.
 A fleet with retention has 2 F. Capture F is the rate at which it catches
 fish, from \code{Fmort} and selectivity. Total catch data (\code{catch} rows
 with no \code{disposition}) are fit to the catch from capture F, every fish
-caught, so total catch and compositions are of all catch, including fish
-released alive.
+caught, so total catch and compositions with no \code{disposition} are of all
+catch, including fish released alive.
 
 Removal F is the rate at which the fleet kills fish, the kept fish and the
 discards that die: capture F * (d + (1 - d) * R), with R the retention at
@@ -57,8 +57,8 @@ age and d the \code{discard_mortality}. Total mortality Z adds removal F. With
 Every row starts constant. With \code{discard_mortality} 1, total catch data
 say nothing about retention. Below 1 they inform it only through Z.
 \code{\link[=initialize_fims]{initialize_fims()}} warns when a fleet estimates retention with
-\code{discard_mortality} 1 and no retained or discarded catch above 0 in the
-years and levels it covers.
+\code{discard_mortality} 1 and no retained or discarded catch or composition
+data above 0 that inform it in the years and levels it covers.
 
 Retained and discarded catch data, \code{catch} rows with the \code{disposition}
 "retained" or "discarded", inform retention directly: the expected retained
@@ -69,6 +69,16 @@ the same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops other
 \code{asymptote}, start it below \code{plogis(20)}, such as at 0.5: on the logit
 scale it is estimated on, the share kept barely changes near
 \code{plogis(20)}, so its gradient is about 0.
+
+Age, length and conditional age-at-length compositions with the
+\code{disposition} "retained" or "discarded" inform retention: they are compared
+with the compositions of R times the catch at age, or of (1 - R) times the
+catch at age. Retained compositions do not inform \code{asymptote}, which
+scales R at every age and so cancels in their proportions. Discarded
+compositions inform every value. A fleet needs Retention rows to fit
+discarded compositions, or compositions of all of its catch and of its
+retained catch of 1 type in the same year, and \code{\link[=initialize_fims]{initialize_fims()}} stops
+otherwise.
 
 \code{\link[=get_estimates]{get_estimates()}} reports, by year and age:
 \itemize{

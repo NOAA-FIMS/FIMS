@@ -306,12 +306,13 @@ NULL
 #'
 #' ## `model_age_comp()`
 #' Returns a numeric vector of age-composition data (type `"age_comp"`) for the
-#' specified fleet(s).
+#' specified fleet(s): of all of the catch, the rows with no `disposition`.
 #'
 #' ## `model_length_comp()`
 #' Returns a numeric vector of length-composition data (type `"length_comp"`)
-#' for the specified fleet(s). This accessor requires that age-to-length
-#' conversion data are present in the `FIMSFrame` object.
+#' for the specified fleet(s): of all of the catch, the rows with no
+#' `disposition`. This accessor requires that age-to-length conversion data
+#' are present in the `FIMSFrame` object.
 #'
 #' ## `model_weight_at_age()`
 #' Returns a numeric vector of weight at age (type `"weight_at_age"`), ordered
@@ -417,7 +418,7 @@ methods::setMethod(
   function(x, fleet) {
     dplyr::filter(
       .data = x@data,
-      .data[["type"]] == "age_comp",
+      data_set_type(x@data) == "age_comp",
       .data[["fleet"]] %in% .env$fleet
     ) |>
       dplyr::mutate(
@@ -461,7 +462,7 @@ methods::setMethod(
   function(x, fleet) {
     dplyr::filter(
       .data = x@data,
-      .data[["type"]] == "length_comp",
+      data_set_type(x@data) == "length_comp",
       .data[["fleet"]] %in% .env$fleet
     ) |>
       dplyr::mutate(
@@ -772,13 +773,15 @@ methods::setValidity(
     }
 
     # Ensure composition data sum to 1.0 per group if units are proportions.
-    # A composition is the rows that share fleet, timing and every column FIMS
-    # does not read itself, such as an axis of a partition (R/partition.R),
-    # so a female and a male composition each sum to 1. Conditional
+    # A composition is the rows that share fleet, timing, disposition and
+    # every column FIMS does not read itself, such as an axis of a partition
+    # (R/partition.R), so a female and a male composition each sum to 1, and
+    # so do a retained and a discarded composition. Conditional
     # age-at-length proportions sum to 1 within each length bin, so they are
     # not checked here.
     composition_columns <- c(
-      "fleet", "timing", setdiff(names(object@data), data_columns)
+      "fleet", "timing", intersect("disposition", names(object@data)),
+      setdiff(names(object@data), data_columns)
     )
     by_year_compositions <- intersect(
       composition_types, data_types_with("layout", c("year_age", "year_length"))
@@ -801,10 +804,15 @@ methods::setValidity(
           object@data,
           .data$type == present_type, .data$observed != -999
         )
-        fleet_year <- paste(type_rows[["fleet"]], type_rows[["timing"]])
+        # The disposition is NULL, and left out, when the data have no
+        # such column.
+        fleet_year <- paste(
+          type_rows[["fleet"]], type_rows[["timing"]],
+          type_rows[["disposition"]]
+        )
         split_columns <- Filter(function(column) {
           any(tapply(type_rows[[column]], fleet_year, dplyr::n_distinct) > 1)
-        }, setdiff(composition_columns, c("fleet", "timing")))
+        }, setdiff(composition_columns, c("fleet", "timing", "disposition")))
         cli::cli_abort(c(
           "x" = "The above errors were found in your {present_type}.",
           "i" = if (length(split_columns) > 0) {
@@ -2255,13 +2263,15 @@ validate_data_type_keys <- function(data) {
   invisible(TRUE)
 }
 
-# `disposition` is the part of the catch a catch row measures: NA for all of
-# it, or a value in `data_dispositions` (R/observations.R), such as
-# "retained". Other data types take NA only. Compositions by disposition
-# would also need the composition sums and the missing-age and -length
-# checks below to split rows by it. The data set types, such as
-# "catch_retained" (data_set_type()), have entries in observation_types()
-# but are not user types: as a `type`, they would skip the checks of catch.
+# `disposition` is the part of the catch a catch or composition row
+# measures: NA for all of it, or a value in `data_dispositions`
+# (R/observations.R), such as "retained". Other data types take NA only. The
+# data set types, such as "catch_retained" (data_set_type()), have entries
+# in observation_types() but are not user types: as a `type`, they would
+# skip the checks of catch and compositions. A fleet's compositions are of
+# its catch only when it has catch rows (new_component() in
+# R/observations.R). Otherwise they are of its index, which has no retained
+# or discarded part, so a disposition there stops.
 validate_disposition <- function(data) {
   set_types <- purrr::imap(data_dispositions, \(values, type) {
     tibble::tibble(
@@ -2290,23 +2300,44 @@ validate_disposition <- function(data) {
   allowed <- data_dispositions[data[["type"]]]
   is_allowed <- is.na(data[["disposition"]]) |
     purrr::map2_lgl(data[["disposition"]], allowed, `%in%`)
-  if (all(is_allowed)) {
-    return(invisible(TRUE))
+  if (!all(is_allowed)) {
+    wrong <- data |>
+      dplyr::filter(!.env[["is_allowed"]]) |>
+      dplyr::distinct(.data[["type"]], .data[["disposition"]])
+    # Such as "catch: landed".
+    wrong_labels <- paste(wrong[["type"]], wrong[["disposition"]], sep = ": ")
+    cli::cli_abort(c(
+      "x" = "Some rows have a {.var disposition} FIMS does not know, by type:
+      {.val {wrong_labels}}.",
+      "i" = "{.var disposition} is the part of the catch a row of
+      {.or {.val {names(data_dispositions)}}} measures:
+      {.or {.val {unique(unlist(data_dispositions))}}}, or {.code NA} for all
+      of the catch. Rows of other types take {.code NA}.",
+      "i" = "Use {.code dplyr::count(data, type, disposition)} to find the
+      rows."
+    ))
   }
-  wrong <- data |>
-    dplyr::filter(!.env[["is_allowed"]]) |>
-    dplyr::distinct(.data[["type"]], .data[["disposition"]])
-  # Such as "catch: landed".
-  wrong_labels <- paste(wrong[["type"]], wrong[["disposition"]], sep = ": ")
-  cli::cli_abort(c(
-    "x" = "Some rows have a {.var disposition} FIMS does not know, by type:
-    {.val {wrong_labels}}.",
-    "i" = "{.var disposition} is the part of the catch a {.val catch} row
-    measures: {.or {.val {data_dispositions[['catch']]}}}, or {.code NA}
-    for all of the catch. Rows of other types take {.code NA}.",
-    "i" = "Use {.code dplyr::count(data, type, disposition)} to find the
-    rows."
-  ))
+  composition_fleets <- unique(data[["fleet"]][
+    data[["type"]] %in% data_types_with("composition") &
+      !is.na(data[["disposition"]])
+  ])
+  no_catch <- setdiff(
+    composition_fleets, data[["fleet"]][data[["type"]] %in% "catch"]
+  )
+  if (length(no_catch) > 0) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(length(no_catch))}Fleet{?s} {.val {no_catch}}
+      {?has/have} compositions with a {.var disposition} but no {.val catch}
+      rows.",
+      "i" = "The compositions of a fleet with no catch rows are of its index,
+      which has no retained or discarded part.",
+      "i" = "Give the fleet its catch, or leave {.var disposition} {.code NA}
+      for compositions of its index.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data,
+      !is.na(disposition)), fleet, type)} to find the rows."
+    ))
+  }
+  invisible(TRUE)
 }
 
 # Keep fleet-bin resolution explicit by default. Fixed age-to-length rows are
@@ -2566,7 +2597,8 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' without a fleet come last.
 #' Next, within each fleet, data are sorted by type in alphabetical order. So,
 #' `age_comp` information for fleet1 will come before `catch` for fleet1.
-#' Catch rows are then sorted by `disposition`, with `NA` last. Next,
+#' Rows of catch and compositions are then sorted by `disposition`, with `NA`
+#' last. Next,
 #' all data within fleet and type are arranged by timing, e.g., by year, and
 #' rows without a timing come last. That is the end of the sorting for time
 #' series data like catch and indices. The biological data are further sorted by
@@ -2594,8 +2626,9 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #'   a `FIMSFrame-class` object. Currently, those columns are
 #'   `r glue::glue_collapse(colnames(data_big), sep = ", ", last = ", and ")`.
 #'   See the `data_big` object in FIMS, e.g., `data(data_big, package = "FIMS")`.
-#'   An optional `disposition` column says which part of the catch a `catch`
-#'   row measures: `NA` for all of it, `"retained"` or `"discarded"` (see
+#'   An optional `disposition` column says which part of the catch a `catch`,
+#'   `age_comp`, `length_comp` or `conditional_age_at_length` row measures:
+#'   `NA` for all of it, `"retained"` or `"discarded"` (see
 #'   `vignette("fims-input-data", package = "FIMS")`).
 #'
 #' @return
@@ -2815,13 +2848,13 @@ FIMSFrame <- function(data) {
       types = data_types_with("layout", "year_age"),
       axes = composition_axes
     ) |>
-      dplyr::count(dplyr::across(dplyr::all_of(
-        c("fleet", composition_axes, "timing")
+      dplyr::count(dplyr::across(dplyr::any_of(
+        c("fleet", "disposition", composition_axes, "timing")
       ))) |>
       dplyr::filter(.data$n != n_ages) |>
       dplyr::summarize(
         timings = paste(.data$timing, collapse = ", "),
-        .by = dplyr::all_of(c("fleet", composition_axes))
+        .by = dplyr::any_of(c("fleet", "disposition", composition_axes))
       )
     if (NROW(summary_by_name) > 0) {
       fleet_labels <- fleet_with_levels(summary_by_name, composition_axes)
@@ -2869,16 +2902,15 @@ FIMSFrame <- function(data) {
     )
 
     summary_by_name <- missing_length_rows(composition_axes) |>
-      dplyr::count(dplyr::across(dplyr::all_of(
-        c("fleet", composition_axes, "timing")
+      dplyr::count(dplyr::across(dplyr::any_of(
+        c("fleet", "disposition", composition_axes, "timing")
       ))) |>
       dplyr::left_join(expected_length_counts, by = "fleet") |>
       dplyr::filter(.data$n != .data$expected_n) |>
       dplyr::summarize(
         timings = paste(.data$timing, collapse = ", "),
-        .by = dplyr::all_of(c("fleet", composition_axes))
+        .by = dplyr::any_of(c("fleet", "disposition", composition_axes))
       )
-
     if (NROW(summary_by_name) > 0) {
       fleet_labels <- fleet_with_levels(summary_by_name, composition_axes)
       cli::cli_abort(c(
@@ -2997,12 +3029,24 @@ create_missing_data <- function(
     dplyr::ungroup()
 }
 
-# Fleet names with the axis levels of each row, such as "fleet1 (sex=male)".
+# Fleet names with the disposition and axis levels of each row, such as
+# "fleet1 (retained)", "fleet1 (sex=male)" or "fleet1 (retained, sex=male)".
+# A row of all of the catch, with no disposition, names only its levels.
 fleet_with_levels <- function(rows, axes) {
-  if (length(axes) == 0) {
-    return(rows[["fleet"]])
+  levels <- if (utils::hasName(rows, "disposition")) {
+    rows[["disposition"]]
+  } else {
+    rep(NA_character_, NROW(rows))
   }
-  paste0(rows[["fleet"]], " (", axis_key(rows, axes), ")")
+  if (length(axes) > 0) {
+    axis_levels <- axis_key(rows, axes)
+    levels <- dplyr::if_else(
+      is.na(levels), axis_levels, paste0(levels, ", ", axis_levels)
+    )
+  }
+  dplyr::if_else(
+    is.na(levels), rows[["fleet"]], paste0(rows[["fleet"]], " (", levels, ")")
+  )
 }
 
 pretty_type <- function(x) {

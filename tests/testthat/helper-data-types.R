@@ -106,3 +106,72 @@ with_catch_rows <- function(...) {
     dplyr::bind_rows(...) |>
     FIMSFrame()
 }
+
+# Helpers for the tests of retained and discarded compositions ----
+# fleet1's compositions in data_big given as compositions of all of the
+# catch, of the retained catch or of the discarded catch: rows with no
+# disposition, or the disposition "retained" or "discarded".
+
+#' fleet1's composition rows of data_big of 1 type and 1 disposition
+#'
+#' @param type "age_comp" or "length_comp".
+#' @param disposition NA for all of the catch, "retained" or "discarded".
+#' @param years The years of the rows, or NULL for every year.
+#' @return A data frame of data rows, compared with the expected proportions
+#'   of their disposition, such as agecomp_retained_proportion.
+comp_part <- function(type, disposition, years = NULL) {
+  label <- c(age_comp = "agecomp", length_comp = "lengthcomp")[[type]]
+  quantity <- paste(
+    c(label, stats::na.omit(disposition), "proportion"),
+    collapse = "_"
+  )
+  rows <- dplyr::filter(
+    data_big,
+    .data[["type"]] == .env[["type"]], fleet == "fleet1"
+  )
+  if (!is.null(years)) {
+    rows <- dplyr::filter(rows, timing %in% years)
+  }
+  dplyr::mutate(
+    rows,
+    disposition = .env[["disposition"]],
+    uncertainty = paste0("~ dmultinom(prob = ", quantity, ", size = 200)")
+  )
+}
+
+#' fleet1's conditional age-at-length rows of 1 disposition
+#'
+#' Every age in 3 length bins of 2 years, with equal proportions.
+#'
+#' @param disposition NA for all of the catch, "retained" or "discarded".
+#' @return A data frame of data rows, compared with the expected proportions
+#'   of their disposition, such as
+#'   conditional_age_at_length_retained_proportion.
+caal_part <- function(disposition) {
+  ages <- sort(unique(stats::na.omit(data_big[["age"]])))
+  quantity <- paste(
+    c("conditional_age_at_length", stats::na.omit(disposition), "proportion"),
+    collapse = "_"
+  )
+  tidyr::expand_grid(
+    timing = c(15, 20), length = c(300, 400, 500), age = ages
+  ) |>
+    dplyr::mutate(
+      type = "conditional_age_at_length", fleet = "fleet1",
+      disposition = .env[["disposition"]], observed = 1 / length(ages),
+      unit = "proportion",
+      uncertainty = paste0("~ dmultinom(prob = ", quantity, ", size = 50)")
+    )
+}
+
+#' A FIMSFrame of data_big with fleet1's rows of the types given replaced
+#'
+#' @param ... Data rows of fleet1, such as from comp_part() or catch_part().
+#'   fleet1's rows in data_big of each of their types are left out.
+with_fleet1_rows <- function(...) {
+  rows <- dplyr::bind_rows(...)
+  data_big |>
+    dplyr::filter(!(fleet == "fleet1" & type %in% rows[["type"]])) |>
+    dplyr::bind_rows(rows) |>
+    FIMSFrame()
+}

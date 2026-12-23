@@ -20,7 +20,9 @@
 # - "year_age": years by ages.
 # - "year_length": years by the fleet's length bins.
 # - "conditional_age_at_length": 1 row per year and length bin with
-#   conditional age-at-length data, by ages.
+#   conditional age-at-length data, by ages. The retained and discarded
+#   quantities have the rows of their own data, such as
+#   conditional_age_at_length_retained.
 # - "observations": 1 value per observation of a data set. Only a data type's
 #   own quantities have it (`quantities` in its entry).
 # Population quantities cover the model years, some with 1 more year for the
@@ -80,7 +82,17 @@ quantity_dimensions <- c(
   lengthcomp_proportion = "year_length",
   catch_numbers_at_length = "year_length",
   index_numbers_at_length = "year_length",
-  conditional_age_at_length_proportion = "conditional_age_at_length"
+  conditional_age_at_length_proportion = "conditional_age_at_length",
+  agecomp_retained_expected = "year_age",
+  agecomp_retained_proportion = "year_age",
+  lengthcomp_retained_expected = "year_length",
+  lengthcomp_retained_proportion = "year_length",
+  conditional_age_at_length_retained_proportion = "conditional_age_at_length",
+  agecomp_discarded_expected = "year_age",
+  agecomp_discarded_proportion = "year_age",
+  lengthcomp_discarded_expected = "year_length",
+  lengthcomp_discarded_proportion = "year_length",
+  conditional_age_at_length_discarded_proportion = "conditional_age_at_length"
 )
 
 #' Report the model's quantities

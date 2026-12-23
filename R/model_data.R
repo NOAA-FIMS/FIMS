@@ -212,7 +212,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   observed_rows <- dplyr::filter(
     get_data(observations), .data[["fleet"]] %in% .env[["fleet"]]
   )
-  observed_types <- unique(observed_rows[["type"]])
+  observed_types <- unique(data_set_type(observed_rows))
   check_composition_sizes(fleet_rows, fleet)
   fleet_data <- list(
     module_types = owned_module_types(parameters, "fleet", fleet),
@@ -247,29 +247,42 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   }
   # The cores scale the expected compositions to the observed total of each
   # year, and predict conditional age-at-length for the years and length
-  # bins with data, so the fleet keeps these observations.
-  if ("age_comp" %in% observed_types) {
-    fleet_data[["age_comp"]] <- read_age_comp(
-      data = observations, fleet = fleet, data_type = "age_comp",
+  # bins with data, so the fleet keeps these observations. Compositions of
+  # the retained or discarded catch are kept by their data set type, such as
+  # "age_comp_retained".
+  for (data_type in intersect(
+    c("age_comp", "age_comp_retained", "age_comp_discarded"), observed_types
+  )) {
+    fleet_data[[data_type]] <- read_age_comp(
+      data = observations, fleet = fleet, data_type = data_type,
       fleet_data = fleet_data
     )[["observed"]]
   }
   # Age compositions and conditional age-at-length give read ages, so these
   # fleets use ageing error.
-  if (any(c("age_comp", "conditional_age_at_length") %in% data_types)) {
+  row_types <- unique(fleet_rows[["type"]])
+  if (any(c("age_comp", "conditional_age_at_length") %in% row_types)) {
     fleet_data[["ageing_error"]] <- ageing_error_matrices(data, fleet)
   }
   warn_length_rows_outside_bins(observed_rows, fleet, length_bins)
-  if ("length_comp" %in% observed_types) {
-    fleet_data[["length_comp"]] <- read_length_comp(
-      data = observations, fleet = fleet, data_type = "length_comp",
+  for (data_type in intersect(
+    c("length_comp", "length_comp_retained", "length_comp_discarded"),
+    observed_types
+  )) {
+    fleet_data[[data_type]] <- read_length_comp(
+      data = observations, fleet = fleet, data_type = data_type,
       fleet_data = fleet_data
     )[["observed"]]
   }
-  if ("conditional_age_at_length" %in% observed_types) {
-    fleet_data[["conditional_age_at_length"]] <- read_conditional_age_at_length(
-      data = observations, fleet = fleet,
-      data_type = "conditional_age_at_length",
+  for (data_type in intersect(
+    c(
+      "conditional_age_at_length", "conditional_age_at_length_retained",
+      "conditional_age_at_length_discarded"
+    ),
+    observed_types
+  )) {
+    fleet_data[[data_type]] <- read_conditional_age_at_length(
+      data = observations, fleet = fleet, data_type = data_type,
       fleet_data = fleet_data
     )[c("observed", "year", "length_bin")]
   }
@@ -281,7 +294,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
     c(data_types_with("layout", "year_length"), "length_bin") %in% data_types
   )
   has_fixed_key <- any(get_data(data)[["type"]] == "age_to_length_conversion")
-  needs_key <- has_length_bins || "conditional_age_at_length" %in% data_types
+  needs_key <- has_length_bins || "conditional_age_at_length" %in% row_types
   if (needs_key && !is.null(rebin)) {
     fleet_data[["rebin_weights"]] <- rebin
   } else if (needs_key && has_fixed_key) {

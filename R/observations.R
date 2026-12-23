@@ -14,14 +14,15 @@
 # file and 1 line in observation_types(). Also add it to
 # data-raw/fims_input_types.R, the list of data types users see.
 #
-# Catch rows can also give a `disposition`, the part of the catch they
-# measure: "retained", the catch kept, or "discarded", the catch returned
-# to the water, alive or dead. NA is all of the catch. The rows of 1 fleet,
-# type and disposition are 1 data set, whose type is the `type` with the
-# disposition after it, such as "catch_retained" (data_set_type()).
+# Catch and composition rows can also give a `disposition`, the part of the
+# catch they measure: "retained", the catch kept, or "discarded", the catch
+# returned to the water, alive or dead. NA is all of the catch. The rows of
+# 1 fleet, type and disposition are 1 data set, whose type is the `type`
+# with the disposition after it, such as "catch_retained" or
+# "age_comp_discarded" (data_set_type()).
 #
-# Each data set type has its entry here, so the entries catch_retained and
-# catch_discarded are for catch rows with a disposition. Users never give
+# Each data set type has its entry here, so entries such as catch_retained
+# and age_comp_discarded are for rows with a disposition. Users never give
 # those names as a `type`, and FIMSFrame() stops for them. The steps to add
 # a disposition are in "Adding a data type" in
 # vignettes/adding-new-module.Rmd.
@@ -34,7 +35,8 @@
 #   "survey" data estimate q by default. "catch" is the catch the fleet
 #   takes over the year. "fleet" is "catch" for a fleet with catch data, of
 #   any disposition, and "survey" otherwise, as in the catch-at-age model,
-#   where a fishery's compositions come from its catch.
+#   where a fishery's compositions come from its catch. Compositions of the
+#   retained or discarded catch are "catch", as only catch has those parts.
 # - `layout`: "year" for 1 value per year, "year_age" for 1 per year and age,
 #   and "year_length" for 1 per year and length bin. FIMSFrame() and
 #   component_frame() fill the missing values of these with -999. "keyed" is
@@ -85,8 +87,16 @@ observation_types <- function() {
     catch_retained = catch_retained_data_type,
     catch_discarded = catch_discarded_data_type,
     age_comp = age_comp_data_type,
+    age_comp_retained = age_comp_retained_data_type,
+    age_comp_discarded = age_comp_discarded_data_type,
     length_comp = length_comp_data_type,
-    conditional_age_at_length = conditional_age_at_length_data_type
+    length_comp_retained = length_comp_retained_data_type,
+    length_comp_discarded = length_comp_discarded_data_type,
+    conditional_age_at_length = conditional_age_at_length_data_type,
+    conditional_age_at_length_retained =
+      conditional_age_at_length_retained_data_type,
+    conditional_age_at_length_discarded =
+      conditional_age_at_length_discarded_data_type
   )
 }
 
@@ -94,7 +104,12 @@ observation_types <- function() {
 #'
 #' NA is all of the catch. A data type not listed takes NA only.
 #' @noRd
-data_dispositions <- list(catch = c("retained", "discarded"))
+data_dispositions <- list(
+  catch = c("retained", "discarded"),
+  age_comp = c("retained", "discarded"),
+  length_comp = c("retained", "discarded"),
+  conditional_age_at_length = c("retained", "discarded")
+)
 
 #' The data set type of each data row
 #'

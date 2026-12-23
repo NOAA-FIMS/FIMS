@@ -11,8 +11,9 @@ FIMSFrame(data)
 a \code{FIMSFrame-class} object. Currently, those columns are
 type, fleet, age, length, timing, observed, unit, and uncertainty.
 See the \code{data_big} object in FIMS, e.g., \code{data(data_big, package = "FIMS")}.
-An optional \code{disposition} column says which part of the catch a \code{catch}
-row measures: \code{NA} for all of it, \code{"retained"} or \code{"discarded"} (see
+An optional \code{disposition} column says which part of the catch a \code{catch},
+\code{age_comp}, \code{length_comp} or \code{conditional_age_at_length} row measures:
+\code{NA} for all of it, \code{"retained"} or \code{"discarded"} (see
 \code{vignette("fims-input-data", package = "FIMS")}).}
 }
 \value{
@@ -88,7 +89,8 @@ lowercase letters. So, all fleet1 data will come before survey1 data. Rows
 without a fleet come last.
 Next, within each fleet, data are sorted by type in alphabetical order. So,
 \code{age_comp} information for fleet1 will come before \code{catch} for fleet1.
-Catch rows are then sorted by \code{disposition}, with \code{NA} last. Next,
+Rows of catch and compositions are then sorted by \code{disposition}, with \code{NA}
+last. Next,
 all data within fleet and type are arranged by timing, e.g., by year, and
 rows without a timing come last. That is the end of the sorting for time
 series data like catch and indices. The biological data are further sorted by
