@@ -94,6 +94,19 @@ asymptote_by_year <- dplyr::bind_rows(
 early_retained_data <- with_catch_rows(
   catch_part("retained", years = years[1:10])
 )
+# The parameters with fleet1's discard_mortality row split into 1 row per
+# value of `column`, "timing" or "age", with the values `values`.
+discard_mortality_by <- function(parameters, column, levels, values) {
+  is_discard_mortality <- parameters[["module_name"]] %in% "Retention" &
+    parameters[["label"]] %in% "discard_mortality"
+  dplyr::bind_rows(
+    parameters[!is_discard_mortality, ],
+    parameters[is_discard_mortality, ] |>
+      dplyr::select(-dplyr::all_of(column)) |>
+      dplyr::cross_join(tibble::tibble("{column}" := levels)) |>
+      dplyr::mutate(value = .env[["values"]])
+  )
+}
 # The parameters with fleet1's Retention rows of `labels`, by default every
 # row, given `module_type`.
 with_module_type <- function(module_type,
@@ -309,6 +322,18 @@ test_that("`check_retention_rows()` returns correct error messages", {
       asymptote_by_year,
       data = early_retained_data
     ),
+    regexp = paste0(
+      "asymptote(.|\n)*fleet1(.|\n)*in\\s+years\\s+",
+      years[11], "-", max(years)
+    )
+  )
+  #' @description Test that `check_retention_rows()` warns for asymptote by year with no retained or discarded catch data when discard mortality is below 1 only in other years, and names the years with discard mortality 1.
+  expect_warning(
+    object = asymptote_by_year |>
+      discard_mortality_by(
+        "timing", years, dplyr::if_else(years <= 10, 0.5, 1)
+      ) |>
+      FIMS:::check_retention_rows(),
     regexp = paste0(
       "asymptote(.|\n)*fleet1(.|\n)*in\\s+years\\s+",
       years[11], "-", max(years)
