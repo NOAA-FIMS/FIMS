@@ -261,3 +261,24 @@ test_that("`retained_and_discarded_compositions()` returns correct outputs for e
 # Compositions that a fleet cannot fit stop in check_discard_compositions(),
 # check_composition_link() and validate_disposition(), which have their own
 # tests.
+test_that("conditional age-at-length with no length bins names its disposition", {
+  no_length_bins <- list(length_bins = numeric(0))
+  #' @description Test that `read_conditional_age_at_length()` names the type and disposition a user gives, not the data set type, when a fleet has retained conditional age-at-length and no length bins.
+  expect_error(
+    object = FIMS:::read_conditional_age_at_length(
+      data_4_model, "fleet1", "conditional_age_at_length_retained",
+      no_length_bins
+    ),
+    regexp = paste0(
+      "fleet1.* has .*conditional_age_at_length.* rows with\\s+the\\s+",
+      ".*disposition.* .*retained.* but no length bins"
+    )
+  )
+  #' @description Test that `read_conditional_age_at_length()` names only the type when a fleet has conditional age-at-length of all of its catch and no length bins.
+  expect_error(
+    object = FIMS:::read_conditional_age_at_length(
+      data_4_model, "fleet1", "conditional_age_at_length", no_length_bins
+    ),
+    regexp = "fleet1.* has .*conditional_age_at_length.* data but no\\s+length"
+  )
+})

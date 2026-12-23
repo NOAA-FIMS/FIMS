@@ -629,6 +629,24 @@ test_that("`FIMSFrame()` keeps compositions of each disposition apart", {
     ),
     regexp = "missing\\s+lengths\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(discarded\\),\\s+for\\s+the\\s+following\\s+timings,\\s+20,"
   )
+  # Age compositions of the retained and discarded catch of each sex.
+  by_sex <- function(rows) {
+    dplyr::bind_rows(
+      dplyr::mutate(rows, sex = "female"),
+      dplyr::mutate(rows, sex = "male")
+    )
+  }
+  #' @description Test that `FIMSFrame()` names the disposition and the sex of the age compositions that leave out an age.
+  expect_error(
+    with_fleet1_rows(
+      dplyr::filter(
+        by_sex(comp_part("age_comp", "retained", 11:30)),
+        !(sex == "male" & timing == 15 & age == 3)
+      ),
+      by_sex(comp_part("age_comp", "discarded", 11:30))
+    ),
+    regexp = "missing\\s+ages\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(retained,\\s+sex=male\\),\\s+for\\s+the\\s+following\\s+timings,\\s+15,"
+  )
 })
 
 ## Error handling ----
