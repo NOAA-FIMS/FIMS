@@ -874,7 +874,9 @@ renamed_labels <- tibble::tribble(
   "logit_sel_at_age", "sel_at_age", "{.code inv_logit(0, 1, x)}",
   "logit_asymptote", "asymptote", "{.code inv_logit(0, 1, x)}",
   "log_sd", "sd", "{.code exp(x)}",
-  "logit_rho", "rho", "{.code inv_logit(-1, 1, x)}"
+  "logit_rho", "rho", "{.code inv_logit(-1, 1, x)}",
+  "logit_rho_age", "rho_age", "{.code inv_logit(-1, 1, x)}",
+  "logit_rho_year", "rho_year", "{.code inv_logit(-1, 1, x)}"
 )
 
 #' Stop on a row with an old label

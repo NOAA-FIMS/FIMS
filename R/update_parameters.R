@@ -72,9 +72,9 @@ update_parameters <- function(parameters, fit) {
     ))
   }
   fitted <- get_input(fit)[["parameter_table"]]
-  # The parameter table has the working-scale label of a growth parameter,
-  # such as log_mean_length_old, and get_estimates() its value on the scale
-  # of the tibble label.
+  # The parameter table has the working-scale label of a transformed
+  # parameter, such as log_M or log_mean_length_old, and get_estimates() its
+  # value on the scale of the tibble label.
   fitted[["label"]] <- fitted[["original_label"]]
   estimates <- get_estimates(fit)
   is_parameter <- !is.na(estimates[["parameter_id"]])
