@@ -239,6 +239,8 @@ A fleet with no Retention parameters keeps every fish. `initialize_fims()` stops
 
 `initialize_fims()` warns when a fleet has compositions of its catch, retained catch and discarded catch of 1 type in 1 year, as the same fish may be counted twice. With compositions of the catch and of only 1 of its parts, such as port samples that are also in the total, it gives a message that the 2 are not independent, so 1 of them can be down-weighted with a smaller `size` in its `uncertainty` formula, for compositions given as proportions. It also gives a message when a fleet gives only retained catch and has compositions with no disposition, because those are compared with all of its catch, kept and discarded.
 
+As for catch, the warning and the message count a part only where it overlaps the composition of all of the catch: on every axis, the 2 rows have the same level or 1 of them has `NA`. So compositions of all of the catch of females and of the retained catch of males are independent, and give no message.
+
 Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions. Discarded compositions, and retained or discarded catch, inform it.
 
 ```{r retained-discarded-compositions}

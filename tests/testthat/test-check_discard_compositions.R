@@ -214,4 +214,59 @@ test_that("`check_discard_compositions()` returns correct error messages", {
       "(.|\n)*is.na\\(disposition\\)"
     )
   )
+  # Length compositions of all of the catch of females, with those of the
+  # retained or discarded catch of 1 sex or of both (sex NA).
+  of_sex <- function(rows, sex) {
+    dplyr::mutate(rows, sex = .env[["sex"]])
+  }
+  female_catch <- of_sex(comp_part("length_comp", NA), "female")
+  #' @description Test that `check_discard_compositions()` gives no message for compositions of all of the catch of females and of the retained catch of males, which do not overlap, as `check_discard_data()` does for catch.
+  expect_no_message(
+    object = FIMS:::check_discard_compositions(
+      retention_parameters,
+      with_fleet1_rows(
+        female_catch, of_sex(comp_part("length_comp", "retained"), "male")
+      )
+    )
+  )
+  #' @description Test that `check_discard_compositions()` tells a fleet with compositions of all of the catch of females and of the retained catch of both sexes, which overlap, that the 2 are not independent.
+  expect_message(
+    object = FIMS:::check_discard_compositions(
+      retention_parameters,
+      with_fleet1_rows(female_catch, comp_part("length_comp", "retained"))
+    ),
+    regexp = paste0(
+      any_wrap("with those of the retained catch in years 1-30."),
+      "(.|\n)*not\\s+independent"
+    )
+  )
+  #' @description Test that `check_discard_compositions()` gives the message for the retained part and no warning when compositions of all of the catch of females overlap retained compositions of females but not discarded compositions of males.
+  expect_message(
+    object = expect_no_warning(
+      FIMS:::check_discard_compositions(
+        retention_parameters,
+        with_fleet1_rows(
+          female_catch,
+          of_sex(comp_part("length_comp", "retained"), "female"),
+          of_sex(comp_part("length_comp", "discarded"), "male")
+        )
+      )
+    ),
+    regexp = any_wrap("with those of the retained catch in years 1-30.")
+  )
+  #' @description Test that `check_discard_compositions()` warns when compositions of all of the catch of both sexes overlap retained compositions of females and discarded compositions of males.
+  expect_warning(
+    object = FIMS:::check_discard_compositions(
+      retention_parameters,
+      with_fleet1_rows(
+        comp_part("length_comp", NA),
+        of_sex(comp_part("length_comp", "retained"), "female"),
+        of_sex(comp_part("length_comp", "discarded"), "male")
+      )
+    ),
+    regexp = paste0(
+      any_wrap("length composition in years 1-30"),
+      "(.|\n)*counted\\s+twice"
+    )
+  )
 })

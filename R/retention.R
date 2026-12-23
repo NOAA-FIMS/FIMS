@@ -824,9 +824,11 @@ check_discard_data <- function(parameters, data) {
 #' warning: the same fish may be counted twice in the likelihood. With
 #' compositions of 1 type of all of the catch and of exactly 1 of its parts
 #' in a year, it gets a message instead: the part is in the catch, so the 2
-#' are not independent. Like the warning and the message in
-#' check_discard_data(), these are by fleet and year, whatever the axis
-#' levels of the rows. A fleet with Retention rows whose only catch
+#' are not independent. As in check_discard_data(), the warning and the
+#' message count a part only where its levels overlap those of the
+#' composition of all of the catch, the same level or NA on every axis.
+#' Compositions of all of the catch of females and of the retained catch of
+#' males are independent. A fleet with Retention rows whose only catch
 #' given is retained catch, and that has compositions with no disposition,
 #' gets a message: those are compared with all of its catch, which its
 #' catch data do not give, while samples of landings are of the retained
@@ -908,11 +910,38 @@ check_discard_compositions <- function(parameters, data) {
       }
       next
     }
-    all_three <- dplyr::filter(
+    # The axes with a level in the fleet's composition rows.
+    axes <- Filter(function(column) {
+      any(!is.na(fleet_rows[[column]]))
+    }, setdiff(names(fleet_rows), data_columns))
+    # Each composition of all of the catch, by type, year and axis levels,
+    # with the parts of its type and year whose levels overlap it. On every
+    # axis, the 2 have the same level or 1 of them has NA, the sum over the
+    # axis. A part is fit on its own and again inside the catch it overlaps.
+    composition_sets <- dplyr::distinct(
       given_rows,
-      dplyr::n_distinct(.data[["disposition"]]) == 3,
-      .by = c("type", "timing")
+      dplyr::across(dplyr::all_of(c("type", "timing", "disposition", axes)))
     )
+    pairs <- dplyr::inner_join(
+      composition_sets[is.na(composition_sets[["disposition"]]), ],
+      composition_sets[!is.na(composition_sets[["disposition"]]), ],
+      by = c("type", "timing"), suffix = c("", "_part"),
+      relationship = "many-to-many"
+    )
+    overlaps <- Reduce(`&`, lapply(axes, function(axis) {
+      level <- pairs[[axis]]
+      part_level <- pairs[[paste0(axis, "_part")]]
+      is.na(level) | is.na(part_level) | level == part_level
+    }), rep(TRUE, nrow(pairs)))
+    fit_parts <- pairs[overlaps, ] |>
+      dplyr::summarize(
+        has_retained = any(.data[["disposition_part"]] == "retained"),
+        has_discarded = any(.data[["disposition_part"]] == "discarded"),
+        .by = dplyr::all_of(c("type", "timing", axes))
+      )
+    all_three <- fit_parts[
+      fit_parts[["has_retained"]] & fit_parts[["has_discarded"]],
+    ]
     if (nrow(all_three) > 0) {
       cli::cli_warn(c(
         "!" = "Fleet {.val {fleet}} has compositions of its catch, retained
@@ -925,16 +954,18 @@ check_discard_compositions <- function(parameters, data) {
         "i" = find_rows
       ))
     }
-    # The rows of a part in the types and years with compositions of all of
-    # the catch and of exactly 1 of its parts. The part is fit on its own and
-    # again inside the catch.
-    one_part <- given_rows |>
-      dplyr::filter(
-        any(is.na(.data[["disposition"]])) &
-          dplyr::n_distinct(.data[["disposition"]]) == 2,
-        .by = c("type", "timing")
-      ) |>
-      dplyr::filter(!is.na(.data[["disposition"]]))
+    # The part in each type and year where a composition of all of the catch
+    # overlaps exactly 1 of its parts.
+    one_part <- dplyr::bind_rows(
+      dplyr::mutate(
+        fit_parts[fit_parts[["has_retained"]] & !fit_parts[["has_discarded"]], ],
+        disposition = "retained"
+      ),
+      dplyr::mutate(
+        fit_parts[!fit_parts[["has_retained"]] & fit_parts[["has_discarded"]], ],
+        disposition = "discarded"
+      )
+    )
     one_part_sets <- dplyr::distinct(
       one_part, .data[["type"]], .data[["disposition"]]
     )
