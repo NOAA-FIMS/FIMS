@@ -1328,8 +1328,8 @@ draw_structure <- function() {
       title = "Priors and processes", file = "R/processes.R",
       body = paste(
         "Priors, penalties on quantities, and processes of values or states:",
-        "iid, AR1, 2D AR1 or random walk. cbind() correlates yearly",
-        "deviations."
+        "iid, AR1, 2D AR1 or random walk. cbind() correlates several",
+        "values."
       )
     )
   ), col = user)
@@ -1373,8 +1373,8 @@ draw_structure <- function() {
     list(
       title = "Priors",
       body = paste(
-        "On any value, natural or as estimated, and penalties on model",
-        "quantities, from add_priors()"
+        "On 1 value or several (dmvnorm), natural or as estimated.",
+        "Penalties on model quantities"
       )
     ),
     list(
