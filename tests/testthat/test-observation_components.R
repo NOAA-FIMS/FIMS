@@ -47,6 +47,47 @@ survey1_by_sex <- function(label) {
   )
 }
 
+#' Data with 1 fleet's rows of 1 type given by level in some years
+#'
+#' Catch and index are split evenly between the levels, and each level keeps
+#' the pooled compositions. FIMSFrame() fills the other years with -999 rows
+#' that have NA on the axis.
+#'
+#' @param data A data frame for FIMSFrame(), with the axis column.
+#' @param data_type,fleet_name The data type and the fleet.
+#' @param years The years given by level.
+#' @param axis,levels The axis and its levels.
+by_level <- function(data, data_type, fleet_name, years, axis = "sex",
+                     levels = c("female", "male")) {
+  rows <- dplyr::filter(
+    data,
+    type == data_type, fleet == fleet_name, timing %in% years
+  )
+  share <- if (data_type %in% c("catch", "index")) 1 / length(levels) else 1
+  dplyr::bind_rows(
+    dplyr::filter(data, !(type == data_type & fleet == fleet_name)),
+    purrr::map(levels, \(level) {
+      dplyr::mutate(rows, "{axis}" := level, observed = share * observed)
+    })
+  )
+}
+
+#' The log-likelihood of each data set of a 2-sex model at its starting values
+#'
+#' @param frame A FIMSFrame with a sex column.
+#' @param growth The growth form.
+log_likelihoods <- function(frame, growth = "EWAA") {
+  parameters <- setup_default_parameters(frame) |>
+    dplyr::filter(module_name != "Growth") |>
+    dplyr::bind_rows(setup_default_Growth(data = frame, module_type = growth))
+  input <- initialize_fims(uniform_partition(parameters), frame)
+  report <- get_report(fit_fims(input, optimize = FALSE))
+  stats::setNames(
+    -report[["nll_components"]],
+    FIMS:::label_nll_components(input[["model_data"]])
+  )
+}
+
 ## IO correctness ----
 test_that("observation_components() works with correct inputs", {
   #' @description Test that observation_components() gives 1 likelihood per sex for an index given by sex, and 1 for each composition pooled over sex.
@@ -123,6 +164,193 @@ test_that("observation_components() returns correct outputs for edge cases", {
   expect_equal(
     object = toy_obj[["fn"]](point),
     expected = index_obj[["fn"]](point),
+    tolerance = 1e-12
+  )
+})
+
+test_that("observation_components() reads data by sex in only some years", {
+  every_year <- FIMSFrame(by_level(pooled_data, "catch", "fleet1", 1:30))
+  later_years <- FIMSFrame(by_level(pooled_data, "catch", "fleet1", 11:30))
+  every_year_parameters <- uniform_partition(
+    setup_default_parameters(every_year)
+  )
+  later_parameters <- uniform_partition(setup_default_parameters(later_years))
+  later_input <- initialize_fims(later_parameters, later_years)
+  likelihoods <- later_input[["model_data"]][["likelihoods"]]
+  #' @description Test that catch by sex in only years 11 to 30 gives 1 catch likelihood per sex and none summed over sex.
+  expect_equal(
+    object = names(likelihoods)[1:3],
+    expected = c("fleet1_catch_female", "fleet1_catch_male", "fleet1_age_comp")
+  )
+  #' @description Test that the female catch is -999 in years 1 to 10, which have no catch data, and half the catch after.
+  expect_equal(
+    object = likelihoods[["fleet1_catch_female"]][["rows"]][["observed"]],
+    expected = c(
+      rep(-999, 10),
+      dplyr::filter(
+        pooled_data,
+        type == "catch", fleet == "fleet1", timing > 10
+      )[["observed"]] / 2
+    )
+  )
+  #' @description Test that setup_default_parameters() gives 1 F with NA on sex in each year with no catch, and 1 F per sex in each year with catch by sex.
+  expect_equal(
+    object = later_parameters |>
+      dplyr::filter(label == "Fmort", fleet == "fleet1") |>
+      dplyr::arrange(timing, sex) |>
+      dplyr::select(timing, sex),
+    expected = tibble::tibble(
+      timing = c(1:10, rep(11:30, each = 2)),
+      sex = c(rep(NA, 10), rep(c("female", "male"), 20))
+    )
+  )
+
+  every_year_fit <- initialize_fims(every_year_parameters, every_year) |>
+    fit_fims(optimize = FALSE)
+  later_fit <- fit_fims(later_input, optimize = FALSE)
+  early_catch <- get_estimates(every_year_fit) |>
+    dplyr::filter(label == "catch_expected", !is.na(sex), year <= 10)
+  # At the start values, the F of years 1 to 10 is the same for each sex in
+  # both models, so the models differ only by the catch data of those years.
+  #' @description Test that leaving out the catch of years 1 to 10 changes the joint negative log-likelihood by exactly their log-likelihood, so the -999 rows add nothing.
+  expect_equal(
+    object = get_report(later_fit)[["jnll"]],
+    expected = get_report(every_year_fit)[["jnll"]] +
+      sum(early_catch[["likelihood"]]),
+    tolerance = 1e-12
+  )
+
+  types_and_fleets <- list(
+    c("index", "survey1"), c("age_comp", "survey1"), c("length_comp", "fleet1")
+  )
+  for (type_and_fleet in types_and_fleets) {
+    frame <- FIMSFrame(
+      by_level(pooled_data, type_and_fleet[[1]], type_and_fleet[[2]], 11:30)
+    )
+    input <- initialize_fims(
+      uniform_partition(setup_default_parameters(frame)), frame
+    )
+    likelihoods <- input[["model_data"]][["likelihoods"]]
+    name <- paste(type_and_fleet[[2]], type_and_fleet[[1]], sep = "_")
+    female_rows <- likelihoods[[paste0(name, "_female")]][["rows"]]
+    #' @description Test that an index or composition by sex in only years 11 to 30 gives 1 likelihood per sex and none summed over sex.
+    expect_equal(
+      object = intersect(
+        names(likelihoods), paste0(name, c("", "_female", "_male"))
+      ),
+      expected = paste0(name, c("_female", "_male"))
+    )
+    #' @description Test that an index or composition by sex in only years 11 to 30 is -999 in years 1 to 10.
+    expect_equal(
+      object = unique(female_rows[["observed"]][female_rows[["timing"]] <= 10]),
+      expected = -999
+    )
+  }
+
+  areas <- c("west", "east")
+  area_data <- data_with_axis("area", fecundity = list(west = 1, east = 1))
+  by_area <- FIMSFrame(
+    by_level(area_data, "catch", "fleet1", 11:30, axis = "area", levels = areas)
+  )
+  area_parameters <- uniform_partition(
+    setup_default_parameters(by_area),
+    axis = "area", levels = areas
+  )
+  area_input <- initialize_fims(area_parameters, by_area)
+  likelihoods <- area_input[["model_data"]][["likelihoods"]]
+  west_rows <- likelihoods[["fleet1_catch_west"]][["rows"]]
+  #' @description Test that catch by area in only years 11 to 30 gives 1 catch likelihood per area, with -999 in years 1 to 10.
+  expect_equal(
+    object = list(
+      names(likelihoods)[1:2],
+      unique(west_rows[["observed"]][west_rows[["timing"]] <= 10])
+    ),
+    expected = list(c("fleet1_catch_west", "fleet1_catch_east"), -999)
+  )
+})
+
+test_that("observation_components() keeps a fleet's bins and units by sex", {
+  sex_sets <- c("fleet1_lengthcomp_female", "fleet1_lengthcomp_male")
+  # fleet1 length compositions in bins 0 to 800, while the age-to-length
+  # conversion goes to 1100. The fleet's bins come from its compositions.
+  # The conversion above 800 moves into the last bin with a warning.
+  short_bins <- pooled_data |>
+    dplyr::filter(
+      !(type == "length_comp" & fleet == "fleet1" & length > 800)
+    ) |>
+    dplyr::mutate(
+      observed = dplyr::if_else(
+        type == "length_comp" & fleet == "fleet1",
+        observed / sum(observed), observed
+      ),
+      .by = c(type, fleet, timing)
+    )
+  for (years in list(11:30, 1:30)) {
+    pooled <- short_bins |>
+      dplyr::filter(
+        !(type == "length_comp" & fleet == "fleet1" & !timing %in% years)
+      ) |>
+      FIMSFrame() |>
+      log_likelihoods() |>
+      suppressWarnings()
+    by_sex <- by_level(short_bins, "length_comp", "fleet1", years) |>
+      FIMSFrame() |>
+      log_likelihoods() |>
+      suppressWarnings()
+    #' @description Test that a fleet with its own length bins and length compositions by sex in some years or every year gives each sex the log-likelihood of the same compositions pooled over sex.
+    expect_equal(
+      object = unname(by_sex[sex_sets]),
+      expected = rep(pooled[["fleet1_lengthcomp"]], 2),
+      tolerance = 1e-12
+    )
+  }
+
+  in_numbers <- pooled_data |>
+    dplyr::mutate(unit = dplyr::if_else(
+      type == "index" & fleet == "survey1", "number", unit
+    )) |>
+    by_level("index", "survey1", 11:30) |>
+    FIMSFrame()
+  input <- initialize_fims(
+    uniform_partition(setup_default_parameters(in_numbers)), in_numbers
+  )
+  index <- get_estimates(fit_fims(input, optimize = FALSE)) |>
+    dplyr::filter(label == "index_expected", fleet == "survey1")
+  #' @description Test that a survey index in numbers given by sex keeps its unit for the survey's index summed over sex.
+  expect_equal(
+    object = input[["model_data"]][["fleets"]][["survey1"]][[
+      "observed_index_units"
+    ]],
+    expected = "number"
+  )
+  #' @description Test that the expected index summed over sex is the sum of the expected index of each sex, in numbers.
+  expect_equal(
+    object = index[["estimated"]][is.na(index[["sex"]])],
+    expected = index[["estimated"]][index[["sex"]] %in% "female"] +
+      index[["estimated"]][index[["sex"]] %in% "male"],
+    tolerance = 1e-12
+  )
+
+  # von Bertalanffy growth gives the key, so the fleet's bins come only from
+  # its compositions. The pooled rows are all -999.
+  fleet1_length <- dplyr::filter(
+    pooled_data,
+    type == "length_comp", fleet == "fleet1"
+  )
+  pooled <- pooled_data |>
+    dplyr::filter(
+      !(type == "length_comp" & fleet == "fleet1" & timing <= 10)
+    ) |>
+    FIMSFrame() |>
+    log_likelihoods("VonBertalanffySchnute")
+  by_sex <- by_level(pooled_data, "length_comp", "fleet1", 11:30) |>
+    dplyr::bind_rows(dplyr::mutate(fleet1_length, observed = -999)) |>
+    FIMSFrame() |>
+    log_likelihoods("VonBertalanffySchnute")
+  #' @description Test that von Bertalanffy growth with length compositions by sex in years 11 to 30 and -999 summed over sex gives each sex the log-likelihood of the same compositions pooled.
+  expect_equal(
+    object = unname(by_sex[sex_sets]),
+    expected = rep(pooled[["fleet1_lengthcomp"]], 2),
     tolerance = 1e-12
   )
 })

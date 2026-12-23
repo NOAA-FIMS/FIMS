@@ -897,9 +897,10 @@ schedule_build <- function(parameters, data) {
 
 #' The model data of the schedule core
 #'
-#' The fleets' data are read from the data with no axis levels, for the
-#' fleet-level quantities in the report. The likelihoods are those of the
-#' data components, each read from its own rows.
+#' Each fleet's observations are read from its rows with no axis levels,
+#' for the fleet-level quantities in the report, and its settings from all
+#' its rows (initialize_model_data()). The likelihoods are those of the data
+#' components, each read from its own rows.
 #'
 #' @param build The output of schedule_build().
 #' @param parameters The parameter tibble without Partition and schedule
@@ -908,18 +909,7 @@ schedule_build <- function(parameters, data) {
 #' @param data A FIMSFrame.
 #' @noRd
 schedule_model_data <- function(build, parameters, parameter_table, data) {
-  model_data <- initialize_model_data(
-    parameters, pooled_frame(data, build[["axes"]])
-  )
-  # Whether a fleet has catch, and its catch units, come from all its data.
-  rows <- get_data(data)
-  for (fleet in names(model_data[["fleets"]])) {
-    fleet_rows <- rows[rows[["fleet"]] %in% fleet, ]
-    model_data[["fleets"]][[fleet]][["has_catch"]] <-
-      "catch" %in% fleet_rows[["type"]]
-    model_data[["fleets"]][[fleet]][["observed_catch_units"]] <-
-      fleet_units(fleet_rows, "catch")
-  }
+  model_data <- initialize_model_data(parameters, data, build[["axes"]])
   build[["components"]] <- read_components(
     build[["components"]], data, parameters, model_data[["fleets"]]
   )

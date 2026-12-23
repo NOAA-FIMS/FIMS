@@ -16,9 +16,14 @@
 #'
 #' @param parameters The parameter tibble.
 #' @param data A FIMSFrame.
+#' @param axes The axes of the partition. Each fleet's settings, such as its
+#'   units and length bins, come from all its rows. Its observations and
+#'   likelihoods come from its rows with no axis levels (pooled_frame()),
+#'   which the fleet-level quantities in the report are compared with. With
+#'   no axes, as in the catch-at-age model, these are all its rows.
 #' @return The model data list (the `model_data` element of initialize_fims()).
 #' @noRd
-initialize_model_data <- function(parameters, data) {
+initialize_model_data <- function(parameters, data, axes = character(0)) {
   fleet_names <- parameters |>
     dplyr::pull(.data[["fleet"]]) |>
     unique() |>
@@ -90,17 +95,19 @@ initialize_model_data <- function(parameters, data) {
     ),
     fleets = fleet_names
   ))
+  observations <- pooled_frame(data, axes)
   fleets <- lapply(stats::setNames(fleet_names, fleet_names), function(fleet) {
     edges <- fleet_edges[[fleet]]
     initialize_fleet(
       data, parameters, fleet, length_bins[[fleet]], edges,
       rebin = if (growth_models_length && !is.null(edges)) {
         rebin_weights(population_edges, edges)
-      }
+      },
+      observations = observations
     )
   })
   likelihoods <- do.call(c, lapply(fleet_names, function(fleet) {
-    initialize_likelihoods(data, fleet, fleets[[fleet]])
+    initialize_likelihoods(observations, fleet, fleets[[fleet]])
   }))
   # A data set's density reads its observations by its name.
   names(likelihoods) <- vapply(likelihoods, `[[`, character(1), "name")
@@ -191,14 +198,21 @@ recruitment_process_type <- function(recruitment_labels) {
 #'   NULL when it has no length bins.
 #' @param rebin Rebin weights from the population length grid to the fleet's
 #'   bins when its key comes from growth, otherwise NULL.
+#' @param observations The FIMSFrame the fleet's observations are read from.
+#'   Its settings, such as its units and key, come from all its rows in
+#'   `data`.
 #' @return A list of the fleet's module types, units, observations and key.
 #' @noRd
 initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
-                             rebin) {
+                             rebin, observations = data) {
   n_years <- get_n_years(data)
   n_ages <- get_n_ages(data)
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
   data_types <- unique(fleet_rows[["type"]])
+  observed_rows <- dplyr::filter(
+    get_data(observations), .data[["fleet"]] %in% .env[["fleet"]]
+  )
+  observed_types <- unique(observed_rows[["type"]])
   check_composition_sizes(fleet_rows, fleet)
   fleet_data <- list(
     module_types = owned_module_types(parameters, "fleet", fleet),
@@ -226,9 +240,9 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   # The cores scale the expected compositions to the observed total of each
   # year, and predict conditional age-at-length for the years and length
   # bins with data, so the fleet keeps these observations.
-  if ("age_comp" %in% data_types) {
+  if ("age_comp" %in% observed_types) {
     fleet_data[["age_comp"]] <- read_age_comp(
-      data = data, fleet = fleet, data_type = "age_comp",
+      data = observations, fleet = fleet, data_type = "age_comp",
       fleet_data = fleet_data
     )[["observed"]]
   }
@@ -237,16 +251,17 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   if (any(c("age_comp", "conditional_age_at_length") %in% data_types)) {
     fleet_data[["ageing_error"]] <- ageing_error_matrices(data, fleet)
   }
-  warn_length_rows_outside_bins(fleet_rows, fleet, length_bins)
-  if ("length_comp" %in% data_types) {
+  warn_length_rows_outside_bins(observed_rows, fleet, length_bins)
+  if ("length_comp" %in% observed_types) {
     fleet_data[["length_comp"]] <- read_length_comp(
-      data = data, fleet = fleet, data_type = "length_comp",
+      data = observations, fleet = fleet, data_type = "length_comp",
       fleet_data = fleet_data
     )[["observed"]]
   }
-  if ("conditional_age_at_length" %in% data_types) {
+  if ("conditional_age_at_length" %in% observed_types) {
     fleet_data[["conditional_age_at_length"]] <- read_conditional_age_at_length(
-      data = data, fleet = fleet, data_type = "conditional_age_at_length",
+      data = observations, fleet = fleet,
+      data_type = "conditional_age_at_length",
       fleet_data = fleet_data
     )[c("observed", "year", "length_bin")]
   }
