@@ -352,6 +352,23 @@ test_that("`check_retention_rows()` returns correct error messages", {
       max(years), "\\."
     )
   )
+  # fleet1's AgeSpecific retention with sel_at_age estimated at ages 1
+  # to 11, and discard mortality 0.5 at age 1 and 1 at the other ages.
+  ages <- get_ages(data_4_model)
+  age_specific <- default_parameters |>
+    dplyr::bind_rows(
+      setup_default_Retention(data_4_model, "fleet1", "AgeSpecific")
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "sel_at_age" & module_name == "Retention" & age <= 11,
+      "fixed_effects", estimation_type
+    )) |>
+    discard_mortality_by("age", ages, dplyr::if_else(ages == 1, 0.5, 1))
+  #' @description Test that `check_retention_rows()` warns for retention at age estimated at ages whose discard mortality is 1, and names those ages, as a discard mortality below 1 at another age does not inform them.
+  expect_warning(
+    object = FIMS:::check_retention_rows(age_specific),
+    regexp = "sel_at_age(.|\n)*fleet1(.|\n)*at\\s+ages\\s+2-11\\."
+  )
   #' @description Test that `check_retention_rows()` stops Retention rows with no fleet, which the model would leave out.
   expect_error(
     object = retention_parameters |>

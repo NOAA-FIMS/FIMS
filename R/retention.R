@@ -197,8 +197,9 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' catch of 0. Each category reads the more specific of 2 rows
 #' (category_rows()), and a row with a timing of NA is read in every year. So
 #' a value is informed when a category that reads it has retained or
-#' discarded catch above 0, or a `discard_mortality` below 1, in a year it is
-#' read. A data row with NA on an axis covers every level of it.
+#' discarded catch above 0 in a year it is read, or a `discard_mortality`
+#' below 1 in a year and age it is read. An age of NA is every age, and a
+#' data row with NA on an axis covers every level of it.
 #'
 #' Rows that share 1 estimate (`map_group`) are informed when 1 of them is. A
 #' label with a process or a prior counts as informed, as the process ties
@@ -232,9 +233,10 @@ check_retention_rows <- function(parameters,
     data_set_type(fit_rows) %in% setdiff(catch_amount_types, "catch") &
       fit_rows[["observed"]] > 0,
   ]
-  # Whether 2 timings share a year. A timing of NA is every year.
-  shares_year <- function(timing, other) {
-    is.na(timing) | is.na(other) | timing == other
+  # Whether 2 timings share a year, or 2 ages are the same age. NA is every
+  # year or age.
+  overlaps <- function(level, other) {
+    is.na(level) | is.na(other) | level == other
   }
   for (fleet in unique(rows[["fleet"]])) {
     find_rows <- "Find the rows with {.code dplyr::filter(parameters,
@@ -308,18 +310,21 @@ check_retention_rows <- function(parameters,
     })
     # A row is informed when a category that reads it has retained or
     # discarded catch above 0 in a year it is read, or reads a
-    # discard_mortality below 1 then, through which retention changes Z.
+    # discard_mortality below 1 in a year and age it is read, through which
+    # retention changes Z.
     is_estimated_value <- is_estimated[of_fleet & is_value]
     readers <- lapply(seq_len(nrow(values)), function(row) {
       which(vapply(read, `%in%`, logical(1), x = row))
     })
     is_informed <- vapply(seq_len(nrow(values)), function(row) {
       timing <- values[["timing"]][row]
+      age <- values[["age"]][row]
       any(vapply(readers[[row]], function(category) {
         dead <- intersect(read[[category]], which(is_dead))
-        dead <- dead[shares_year(values[["timing"]][dead], timing)]
+        dead <- dead[overlaps(values[["timing"]][dead], timing) &
+          overlaps(values[["age"]][dead], age)]
         any(!values[["value"]][dead] %in% 1) ||
-          any(shares_year(fit_years[[category]], timing))
+          any(overlaps(fit_years[[category]], timing))
       }, logical(1)))
     }, logical(1))
     # Rows of 1 label with the same map level share 1 estimate, which is
@@ -349,6 +354,15 @@ check_retention_rows <- function(parameters,
       } else {
         ""
       }
+      ages <- unique(stats::na.omit(uninformed[["age"]]))
+      ages <- ages[order(ages)]
+      at_ages <- if (length(ages) > 0) {
+        cli::format_inline(
+          " at {cli::qty(length(ages))}age{?s} {year_ranges(ages)}"
+        )
+      } else {
+        ""
+      }
       years <- unique(stats::na.omit(uninformed[["timing"]]))
       years <- years[order(years)]
       in_years <- if (length(years) > 0) {
@@ -361,7 +375,8 @@ check_retention_rows <- function(parameters,
       labels <- unique(uninformed[["label"]])
       cli::cli_warn(c(
         "!" = "Nothing in the data informs the estimated Retention
-        {.val {labels}} of fleet {.val {fleet}}{for_levels}{in_years}.",
+        {.val {labels}} of fleet
+        {.val {fleet}}{for_levels}{at_ages}{in_years}.",
         "i" = "With {.val discard_mortality} 1, every discard dies, so
         retention does not change Z or any prediction the data are fit to.
         The gradient is 0.",
