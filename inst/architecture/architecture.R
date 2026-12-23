@@ -561,9 +561,10 @@ draw <- function() {
     file = "R/observations.R, R/data_type_<type>.R",
     body = paste(
       "observation_types() has 1 entry per type, and per type and",
-      "disposition, such as age_comp_retained: how it is read, its layout,",
-      "whether it is a composition or gets OSA residuals, and optionally its",
-      "own expected values."
+      "disposition and share of it, such as age_comp_retained and",
+      "catch_discarded_proportion: how it is read, its layout, whether it is",
+      "a composition or gets OSA residuals, and optionally its own expected",
+      "values."
     ),
     col = run
   )
@@ -1276,7 +1277,7 @@ draw_structure <- function() {
       title = "Catch",
       body = paste(
         "Weight or numbers, over the year: all of it, or the part retained",
-        "or discarded, as for its comps"
+        "or discarded, as for its comps, or its share"
       )
     ),
     list(title = "Index", body = "Weight or numbers, at a time of the year"),
@@ -1370,9 +1371,9 @@ draw_structure <- function() {
     body = paste(
       "Each data set sums the categories its rows cover, at its time of the",
       "year, through ageing error and the age\u00adto\u00adlength key.",
-      "Retained and discarded catch and comps split the catch by retention",
-      "at age. An unfished history runs beside the model, with no fishing",
-      "(run_history() in R/step_year.R)."
+      "Retained and discarded catch, their comps and shares split the catch",
+      "by retention at age. An unfished history runs beside the model, with",
+      "no fishing (run_history() in R/step_year.R)."
     ),
     col = run, body_size = 6.8
   )
