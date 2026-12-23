@@ -227,12 +227,13 @@ check_retention_rows <- function(parameters,
   is_value <- is.na(rows[["target_label"]])
   is_estimated <- !rows[["estimation_type"]] %in% c("constant", NA)
   # Retained and discarded catch rows that inform retention. A 0 is left out
-  # of the likelihood (read_catch()), so it informs nothing.
+  # of the likelihood (read_catch()), so it informs nothing. A missing value,
+  # NA, informs nothing either.
   fit_rows <- if (is.null(data)) tibble::tibble() else get_data(data)
-  fit_rows <- fit_rows[
+  fit_rows <- fit_rows[which(
     data_set_type(fit_rows) %in% setdiff(catch_amount_types, "catch") &
-      fit_rows[["observed"]] > 0,
-  ]
+      fit_rows[["observed"]] > 0
+  ), ]
   # Whether 2 timings share a year, or 2 ages are the same age. NA is every
   # year or age.
   overlaps <- function(level, other) {
@@ -421,9 +422,10 @@ check_retention_rows <- function(parameters,
 #' gets a message, as every discarded fish then dies.
 #'
 #' The stop for discards, the warning and the message for 1 part are by fleet
-#' and year, whatever the axis levels of the rows. Rows of -999 are missing,
-#' so they do not count, apart from the stop for discarded catch rows. A 0 is
-#' left out of the likelihood (read_catch()), so it does not count as fit.
+#' and year, whatever the axis levels of the rows. Rows of -999 or NA are
+#' missing, so they do not count, apart from the stop for discarded catch
+#' rows. A 0 is left out of the likelihood (read_catch()), so it does not
+#' count as fit.
 #'
 #' @param parameters The parameter tibble.
 #' @param data A FIMSFrame.
@@ -441,7 +443,8 @@ check_discard_data <- function(parameters, data) {
     find_data_rows <- "Find the rows with {.code dplyr::filter(get_data(data),
       fleet == \"{fleet}\", type == \"catch\")}."
     fleet_rows <- catch_rows[catch_rows[["fleet"]] %in% fleet, ]
-    given_rows <- fleet_rows[fleet_rows[["observed"]] != -999, ]
+    # A value of NA is left to the check of finite values, which names it.
+    given_rows <- fleet_rows[which(fleet_rows[["observed"]] != -999), ]
     # The axes with a level in the fleet's catch rows.
     axes <- Filter(function(column) {
       any(!is.na(fleet_rows[[column]]))
@@ -655,10 +658,7 @@ check_discard_data <- function(parameters, data) {
         retention_rows[["label"]] %in% "discard_mortality" &
         is.na(retention_rows[["target_label"]])
     ]
-    has_discard_values <- any(
-      fleet_rows[["type"]] == "catch_discarded" &
-        fleet_rows[["observed"]] != -999
-    )
+    has_discard_values <- any(given_rows[["type"]] == "catch_discarded")
     if (has_discard_values && all(discard_mortality %in% 1)) {
       cli::cli_inform(c(
         "i" = "Fleet {.val {fleet}} fits discarded catch with

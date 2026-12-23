@@ -66,6 +66,12 @@ all_three <- with_catch_rows(
   catch_part("retained", share = 0.6),
   catch_part("discarded", 26:30, share = 0.4)
 )
+# fleet1's catch of NA in year 3, which gives an Fmort of NA.
+na_catch <- with_catch_rows(
+  catch_part(NA) |>
+    dplyr::mutate(observed = dplyr::if_else(timing == 3, NA, observed))
+)
+na_catch_parameters <- setup_default_parameters(na_catch)
 
 ## IO correctness ----
 test_that("`check_discard_data()` works with correct inputs", {
@@ -309,6 +315,12 @@ test_that("`check_discard_data()` returns correct error messages", {
   catch_and_zero_retained <- with_catch_rows(
     catch_part(NA), catch_part("retained", share = 0)
   )
+  # The catch with a retained catch of NA in year 3.
+  na_retained <- with_catch_rows(
+    catch_part(NA),
+    catch_part("retained", share = 0.6) |>
+      dplyr::mutate(observed = dplyr::if_else(timing == 3, NA, observed))
+  )
   #' @description Test that `check_discard_data()` gives a message, naming the years, when a fleet with Retention rows fits its catch and its retained catch in the same years.
   expect_message(
     object = FIMS:::check_discard_data(
@@ -351,4 +363,23 @@ test_that("`check_discard_data()` returns correct error messages", {
       retention_parameters, catch_and_zero_retained
     )
   )
+  #' @description Test that `check_discard_data()` leaves a retained catch of NA out of the years it names, as it is not given.
+  expect_message(
+    object = FIMS:::check_discard_data(retention_parameters, na_retained),
+    regexp = any_wrap("with its retained catch in years 1-2, 4-30.")
+  )
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    #' @description Test that `initialize_fims()` stops a catch of NA with the check of finite values, which names the Fmort row, in each core.
+    expect_error(
+      object = initialize_fims(na_catch_parameters, na_catch),
+      regexp = "no finite value: .*Fleet.fleet1.Fmort"
+    )
+    #' @description Test that `initialize_fims()` builds a model with a retained catch of NA, which is missing, in each core.
+    expect_no_error(
+      object = suppressMessages(
+        initialize_fims(retention_parameters, na_retained)
+      )
+    )
+  }
 })
