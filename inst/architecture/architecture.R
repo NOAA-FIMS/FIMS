@@ -439,10 +439,12 @@ draw <- function() {
       )
     ),
     list(
-      title = "Density inputs", file = "resolve_densities()",
+      title = "Density inputs",
+      file = "resolve_densities(), fill_process_means()",
       body = paste(
         "Each prior, process and data set finds its values by name, and the",
-        "positions it reads."
+        "positions it reads. NA log_r starts at the stock\u00adrecruit",
+        "curve."
       )
     )
   )
@@ -1298,7 +1300,7 @@ draw_structure <- function() {
       title = "Initial numbers", file = "R/initial_numbers.R",
       body = paste(
         "Equilibrium, from R0 and first\u00adyear M, or free numbers at",
-        "age."
+        "age. With log_r, Equilibrium starts at the unfished age structure."
       )
     ),
     list(

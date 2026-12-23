@@ -72,7 +72,7 @@ Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for ever
 
 The column names come from C++ FIMS, so `module_name` holds the module type and `module_type` holds the form.
 
-`initialize_fims()` stops on a `value` that is not finite. Derived rows are exempt, and so are the `weight_at_age` row of the EWAA (empirical weight-at-age) form and the `maturity_at_age` row of the Empirical form, which take their values from the data.
+`initialize_fims()` stops on a `value` that is not finite. Derived rows are exempt, and so are the `weight_at_age` row of the EWAA (empirical weight-at-age) form and the `maturity_at_age` row of the Empirical form, which take their values from the data. An estimated row of a label whose process mean is a model quantity, such as `log_r` around the stock-recruit curve, may hold `NA`. `initialize_fims()` starts it at that mean and keeps any number given. The tibble keeps `NA`. A constant row with `NA` stops. So does an `NA` row that shares 1 estimate (`map_group`), as its mean differs by year, or whose process has an `expected_mean` row, as the mean is then a parameter.
 
 ### Estimation types
 
@@ -121,6 +121,7 @@ Only the values the model reads by age take an `age`. `log_M`, `proportion_femal
 A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover every model year, and `initialize_fims()` stops when they do not, except in these cases:
 
 - Recruitment deviations (`log_devs`) cover every model year after the first. With an InitialNumbers form that reads cohort deviations, they start in the first model year or up to the number of ages minus 2 years before it, 1 for each cohort in the first-year numbers at age except the plus group.
+- Log recruitment (`log_r`) covers every model year after the first, with either InitialNumbers form, as its mean, the stock-recruit curve, reads the spawning biomass of the year before. `add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)` replaces every `log_devs` row and the default recruitment `log_sd` row with `log_r` rows at `NA`, and its process has no `expected_mean` row. The process keeps the recruitment sd unless `sd` gives another. `ar1(1 | year)` also takes the curve as its mean, and `rw(1 | year)` stops. Under Equilibrium the cohort `log_devs` rows are removed with a message, so every cohort deviation is 0 and the first year starts at the unfished age structure.
 - With axes, the `log_Fmort` rows of 1 set of levels cover only the years with catch at those levels.
 - Survival deviations (`log_survival_devs`) cover every model year after the first, as the first year's numbers come from the initial numbers. `add_process(log_survival_devs ~ (1 | age:year), module_name = "Population", data = data)` writes them at 0, with `NA` on every axis, and their process has mean 0 and no `expected_mean` row. `ar1(0 + age | year)` correlates them across ages, and `ar1(ar1(0 + age | year))` across years too. `initialize_fims()` stops on survival deviations with another `re_structure`, an `expected_mean` row, or a level on an axis or a `map_group`.
 - 1 row of a density's own parameter, a data sd or a process or prior row, is 1 value whatever its timing.
