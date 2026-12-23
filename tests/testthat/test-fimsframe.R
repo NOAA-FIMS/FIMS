@@ -1006,6 +1006,22 @@ test_that("`FIMSFrame()` checks missing ages and lengths within each sex", {
   }
   lengths_by_sex <- by_sex("length_comp", "fleet1")
   ages_by_sex <- by_sex("age_comp", "survey1")
+  # A sex with no rows in some years, or with -999 rows, still gives every
+  # age in the years it covers.
+  male_ages_from_year_11 <- dplyr::filter(
+    ages_by_sex,
+    !(type == "age_comp" & sex %in% "male" & timing <= 10)
+  )
+  #' @description Test that `FIMSFrame()` builds age compositions by sex when 1 sex has no rows in years 1 to 10.
+  expect_no_error(FIMSFrame(male_ages_from_year_11))
+  male_ages_missing_year_5 <- dplyr::mutate(
+    ages_by_sex,
+    observed = dplyr::if_else(
+      type == "age_comp" & sex %in% "male" & timing == 5, -999, observed
+    )
+  )
+  #' @description Test that `FIMSFrame()` builds age compositions by sex when 1 sex gives a year as -999 rows.
+  expect_no_error(FIMSFrame(male_ages_missing_year_5))
   #' @description Test that `FIMSFrame()` names the sex whose length compositions leave out lengths that the other sex gives.
   expect_error(
     FIMSFrame(without_rows(
