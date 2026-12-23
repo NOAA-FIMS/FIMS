@@ -161,7 +161,7 @@ The input has 1 fewer row than `data_big`. The stored data have that row restore
 
 ## Catch (`type == "catch"`)
 
-The catch data type contains catch in weight or numbers for each time step. Each fleet can have only 1 catch row per time step and `disposition`. With a partition, it can also have 1 for each level of an axis, such as an area (see `vignette("fims-partition", package = "FIMS")`). Catch rows with no `disposition` give all of the catch, kept and discarded. Catch rows can instead give the part kept or the part discarded, with the `disposition` column described in the next section. Composition data are of all catch. The catch are not associated with an age or length so those columns should only contain `NA` values. The `unit` column should be `mt` for catch in weight or `number` for catch in numbers, and all catch rows of a fleet with the same `disposition` must use the same unit. FIMS fits `mt` catch to the expected catch in weight and `number` catch to the expected catch in numbers. FIMS does not rescale catch, so catch in numbers must be on the same scale as numbers at age in the model. For example, when weight at age is in mt per fish, catch in numbers is the number of fish, not thousands of fish. The `uncertainty` column holds the distribution formula the catch is fit to, such as `"~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)"`. With the lognormal distribution, `sdlog` is the standard deviation of the logged observations. `Fmort` parameters for each fleet and time step with catch can be estimated to fit the model to the catch data, informed by `sdlog`. Common practice is to set `sdlog` to a small number, like 0.001, so the catch data are fit closely. A catch of 0 means the fleet did not fish in that time step. `setup_default_parameters()` fixes `Fmort` for that fleet and year at `exp(-200)`, so fishing mortality is effectively 0, and the 0 is left out of the likelihood. It is reported as `NA` in the output, the same as missing data. If you estimate `Fmort` in that year instead, `initialize_fims()` warns, because nothing in the data informs it. A fleet with a catch of 0 in every year and no composition data gives no information on its selectivity. Use -999, not 0, for a missing catch. A fleet with catch rows is fished every year. If its catch is -999 in every year and its `Fmort` is estimated, `initialize_fims()` stops, because no catch data inform it. Give a fishery known catch, or 0, in at least 1 year. For a fleet that does not fish, such as a survey, remove its catch rows and rerun `setup_default_parameters()`.
+The catch data type contains catch in weight or numbers for each time step. Each fleet can have only 1 catch row per time step and `disposition`. With a partition, it can also have 1 for each level of an axis, such as an area (see `vignette("fims-partition", package = "FIMS")`). Catch rows with no `disposition` give all of the catch, kept and discarded. Catch rows can instead give the part kept or the part discarded, with the `disposition` column described in the next section. Compositions with no `disposition` are of all of the catch. The catch are not associated with an age or length so those columns should only contain `NA` values. The `unit` column should be `mt` for catch in weight or `number` for catch in numbers, and all catch rows of a fleet with the same `disposition` must use the same unit. FIMS fits `mt` catch to the expected catch in weight and `number` catch to the expected catch in numbers. FIMS does not rescale catch, so catch in numbers must be on the same scale as numbers at age in the model. For example, when weight at age is in mt per fish, catch in numbers is the number of fish, not thousands of fish. The `uncertainty` column holds the distribution formula the catch is fit to, such as `"~dlnorm(meanlog = log_catch_expected, sdlog = 0.1)"`. With the lognormal distribution, `sdlog` is the standard deviation of the logged observations. `Fmort` parameters for each fleet and time step with catch can be estimated to fit the model to the catch data, informed by `sdlog`. Common practice is to set `sdlog` to a small number, like 0.001, so the catch data are fit closely. A catch of 0 means the fleet did not fish in that time step. `setup_default_parameters()` fixes `Fmort` for that fleet and year at `exp(-200)`, so fishing mortality is effectively 0, and the 0 is left out of the likelihood. It is reported as `NA` in the output, the same as missing data. If you estimate `Fmort` in that year instead, `initialize_fims()` warns, because nothing in the data informs it. A fleet with a catch of 0 in every year and no composition data gives no information on its selectivity. Use -999, not 0, for a missing catch. A fleet with catch rows is fished every year. If its catch is -999 in every year and its `Fmort` is estimated, `initialize_fims()` stops, because no catch data inform it. Give a fishery known catch, or 0, in at least 1 year. For a fleet that does not fish, such as a survey, remove its catch rows and rerun `setup_default_parameters()`.
 
 ```{r data_big-catch}
 # first three rows of the catch data
@@ -186,7 +186,7 @@ FIMS::data_big |>
 
 Retention is the share of a fleet's catch at each age that it keeps, set by the fleet's Retention parameters (rows from `setup_default_Retention()`). Retained catch is the part of the catch a fleet keeps, such as landings, and discarded catch is the part it returns to the water, alive or dead. The expected retained catch is the catch at age times retention, and the expected discarded catch is the rest.
 
-The `disposition` column says which part of the catch a `catch` row measures. `NA` is all of the catch, `"retained"` is the retained catch and `"discarded"` is the discarded catch. Leave the column out, or `NA`, on all other rows. `FIMSFrame()` stops for any other value.
+The `disposition` column says which part of the catch a `catch`, `age_comp`, `length_comp` or `conditional_age_at_length` row measures. `NA` is all of the catch, `"retained"` is the retained catch and `"discarded"` is the discarded catch. Leave the column out, or `NA`, on all other rows. `FIMSFrame()` stops for any other value.
 
 Each part is compared with its own expected value in the `uncertainty` formula: `log_catch_retained_expected` for retained catch and `log_catch_discarded_expected` for discarded catch. `initialize_fims()` stops when a row names the expected value of another part, such as retained catch compared with `log_catch_expected`.
 
@@ -222,6 +222,36 @@ tibble::tribble(
   "catch", "pot", 2020, "retained", 1200, "mt", "~ dlnorm(meanlog = log_catch_retained_expected, sdlog = 0.05)",
   "catch", "pot", 2020, "discarded", 300, "mt", "~ dlnorm(meanlog = log_catch_discarded_expected, sdlog = 0.2)",
   "catch", "trawl", 2020, "discarded", 45000, "number", "~ dlnorm(meanlog = log_catch_discarded_expected, sdlog = 0.3)"
+)
+```
+
+### Compositions of the retained and discarded catch
+
+Age compositions, length compositions and conditional age-at-length can also be of the retained or the discarded catch, with the `disposition` `"retained"` or `"discarded"`. For example, port samples of landings are of the retained catch, and observer samples of discarded fish are of the discarded catch. They inform the Retention parameters, because the ages or sizes kept and discarded show where retention rises.
+
+Each part is compared with its own expected proportions, such as `agecomp_retained_proportion`, `lengthcomp_discarded_proportion` or `conditional_age_at_length_retained_proportion`. These come from the retained or discarded catch at age, through ageing error and the age-to-length key as for all of the catch. `initialize_fims()` stops when a row names the proportions of another part, such as a retained length composition compared with `lengthcomp_proportion`.
+
+`FIMSFrame()` treats each part as its own composition. It fills the missing years of each part with -999, and checks that the proportions of each part sum to 1 in each year.
+
+Only a fleet with catch rows can give compositions with a disposition. The compositions of a fleet with no catch rows, such as a survey, are of its index, which has no retained or discarded part, so `FIMSFrame()` stops.
+
+A fleet with no Retention parameters keeps every fish. `initialize_fims()` stops when it has discarded compositions, or compositions of all of its catch and of its retained catch of 1 type in the same year. Its retained compositions alone are fit as compositions of all of its catch.
+
+`initialize_fims()` warns when a fleet has compositions of its catch, retained catch and discarded catch of 1 type in 1 year, as the same fish may be counted twice. With compositions of the catch and of only 1 of its parts, such as port samples that are also in the total, it gives a message that the 2 are not independent, so 1 of them can be down-weighted with a smaller `size` in its `uncertainty` formula, for compositions given as proportions. It also gives a message when a fleet gives only retained catch and has compositions with no disposition, because those are compared with all of its catch, kept and discarded.
+
+Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions. Discarded compositions, and retained or discarded catch, inform it.
+
+```{r retained-discarded-compositions}
+# Port samples of the pot fishery's landings and observer samples of its
+# discards in 2020, in 3 length bins.
+tibble::tribble(
+  ~type, ~fleet, ~timing, ~length, ~disposition, ~observed, ~unit, ~uncertainty,
+  "length_comp", "pot", 2020, 80, "retained", 0.1, "proportion", "~ dmultinom(prob = lengthcomp_retained_proportion, size = 150)",
+  "length_comp", "pot", 2020, 100, "retained", 0.4, "proportion", "~ dmultinom(prob = lengthcomp_retained_proportion, size = 150)",
+  "length_comp", "pot", 2020, 120, "retained", 0.5, "proportion", "~ dmultinom(prob = lengthcomp_retained_proportion, size = 150)",
+  "length_comp", "pot", 2020, 80, "discarded", 0.7, "proportion", "~ dmultinom(prob = lengthcomp_discarded_proportion, size = 40)",
+  "length_comp", "pot", 2020, 100, "discarded", 0.3, "proportion", "~ dmultinom(prob = lengthcomp_discarded_proportion, size = 40)",
+  "length_comp", "pot", 2020, 120, "discarded", 0, "proportion", "~ dmultinom(prob = lengthcomp_discarded_proportion, size = 40)"
 )
 ```
 

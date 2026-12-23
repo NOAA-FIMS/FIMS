@@ -253,6 +253,13 @@ A part of the catch is the exception to the rule that a data type needs no edits
 - Add the expected values and their logs to `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`, and the log to `estimate_row_for_link` in `R/output.R`.
 - Decide how the part enters the checks of catch: `caught_nothing()` and the `parts` of `check_catch_link()` in `R/data_type_catch.R`, the rules in `check_discard_data()` in `R/retention.R`, and the zero-catch warnings in `check_initialize_inputs()` in `R/initialize_fims.R`.
 
+Compositions of a part, such as `age_comp_retained`, also take the new value. For each of the 3 composition types:
+
+- Add the value to the type's `data_dispositions`, and an entry to `observation_types()`, as `length_comp_discarded` has in `R/data_type_length_comp_discarded.R`.
+- Read the rows in `initialize_fleet()` in `R/model_data.R`, and add the part to `retained_and_discarded_compositions()` in `R/retention.R`, which both cores call.
+- Add the expected values to `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`, and the expected counts to `estimate_row_for_link` and `is_count_without_data` in `R/output.R`.
+- Decide how the part enters `check_discard_compositions()` in `R/retention.R`. `check_composition_link()` in `R/compositions.R` reads the labels from `observation_types()`, so it needs no edit.
+
 # Adding a growth type
 
 Growth needs inputs that are not parameters (weight data, ages, a length grid), so a growth type is 1 entry in `growth_modules` at the bottom of `R/growth.R`:
