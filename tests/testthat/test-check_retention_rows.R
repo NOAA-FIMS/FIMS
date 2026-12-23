@@ -205,6 +205,30 @@ test_that("`check_retention_rows()` works with correct inputs", {
       )
     )
   }
+  # A prior on asymptote by year, on the logit scale it is estimated on or on
+  # the natural scale.
+  with_logit_prior <- add_priors(
+    asymptote_by_year, logit(asymptote) ~ normal(mean = 0, sd = 1),
+    module_name = "Retention", fleet = "fleet1"
+  )
+  with_natural_prior <- add_priors(
+    asymptote_by_year, asymptote ~ normal(mean = 0.5, sd = 0.1),
+    module_name = "Retention", fleet = "fleet1"
+  )
+  #' @description Test that `check_retention_rows()` does not warn for asymptote by year with a prior on the logit scale when the fleet has retained catch in only some years, as the prior scores every year.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_logit_prior,
+      data = early_retained_data
+    )
+  )
+  #' @description Test that `check_retention_rows()` does not warn for asymptote by year with a prior on the natural scale when the fleet has retained catch in only some years, as the prior scores every year.
+  expect_no_warning(
+    object = FIMS:::check_retention_rows(
+      with_natural_prior,
+      data = early_retained_data
+    )
+  )
 })
 
 ## Edge handling ----
