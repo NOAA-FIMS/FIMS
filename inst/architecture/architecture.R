@@ -560,9 +560,10 @@ draw <- function() {
   box(70, 92, 24.3, 43.2, "Data types",
     file = "R/observations.R, R/data_type_<type>.R",
     body = paste(
-      "observation_types() has 1 entry per type: how it is read, its",
-      "layout, whether it is a composition or gets OSA residuals, and",
-      "optionally its own expected values."
+      "observation_types() has 1 entry per type, and per type and",
+      "disposition, such as catch_retained: how it is read, its layout,",
+      "whether it is a composition or gets OSA residuals, and optionally its",
+      "own expected values."
     ),
     col = run
   )
@@ -685,7 +686,10 @@ adding_rows <- list(
       "No edit for a data density. A process density with new labels",
       "joins the label lists in R/densities.R and R/initialize_fims.R."
     )),
-    data_type = c(no_edit = "No edit: the build reads the entry."),
+    data_type = c(no_edit = paste(
+      "No edit: the build reads the entry. A new disposition is the",
+      "exception: its rules join the checks of catch."
+    )),
     module_type = c(edit = paste(
       "A check in initialize_fims(), only for a rule its declaration cannot",
       "hold, as check_retention_rows()."
@@ -712,9 +716,10 @@ adding_rows <- list(
       "No edit: call_module() and evaluate_by_year() call it through the",
       "table."
     )),
-    data_type = c(
-      no_edit = "No edit: the schedule core reads the entry, not its name."
-    ),
+    data_type = c(no_edit = paste(
+      "No edit: the schedule core reads the entry, not its name. A new",
+      "disposition is the exception."
+    )),
     module_type = c(edit = paste(
       "Code in each core that reads its parameters and calls its form:",
       "R/step_year.R and R/catch_at_age.R."
@@ -789,7 +794,10 @@ adding_rows <- list(
       "forms have no fims_form() table and need more."
     )),
     density = c(fact = "1 entry. At least 4 files, with its tests."),
-    data_type = c(fact = "6 or 7 files, or 1 more for a type in a list."),
+    data_type = c(fact = paste(
+      "6 or 7 files, or 1 more for a type in a list. A new disposition",
+      "(#2140): about 12 R files."
+    )),
     module_type = c(fact = "At least 7 files.")
   ),
   list(
@@ -1264,7 +1272,13 @@ draw_structure <- function() {
     )
   )
   box_row(3, 97, 82.9, 89.8, list(
-    list(title = "Catch", body = "Weight or numbers, over the year"),
+    list(
+      title = "Catch",
+      body = paste(
+        "Weight or numbers, over the year: all of it, or the part retained",
+        "or discarded"
+      )
+    ),
     list(title = "Index", body = "Weight or numbers, at a time of the year"),
     list(title = "Age comp", body = "Proportions at age, through ageing error"),
     list(
@@ -1355,9 +1369,10 @@ draw_structure <- function() {
     "After the last year: expected values",
     body = paste(
       "Each data set sums the categories its rows cover, at its time of the",
-      "year, through ageing error and the age\u00adto\u00adlength key. An",
-      "unfished history runs beside the model, with no fishing",
-      "(run_history() in R/step_year.R)."
+      "year, through ageing error and the age\u00adto\u00adlength key.",
+      "Retained catch is the catch times retention at age, and discarded",
+      "catch the rest. An unfished history runs beside the model, with no",
+      "fishing (run_history() in R/step_year.R)."
     ),
     col = run, body_size = 6.8
   )
