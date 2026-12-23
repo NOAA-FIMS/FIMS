@@ -15,6 +15,7 @@ on:
       - 'vignettes/**'
       - 'README.md'
       - 'pkgdown/**'
+      - '.github/workflows/call-r-cmd-check.yml'
   workflow_dispatch:
 
 jobs:
@@ -22,12 +23,13 @@ jobs:
     uses: nmfs-ost/ghactions4r/.github/workflows/r-cmd-check.yml@main
     with: 
       gha_timeout_minutes: 100
-      # SparseNUTS (in Suggests) installs StanEstimators from GitHub. Its
-      # bundled Stan Math does not compile with RcppEigen 0.5 (Eigen 5), so
-      # macOS fails whenever its package cache is empty. The r-universe binary
-      # comes from the same commit, so pak counts it as installed and skips
-      # the source build. Remove this once StanEstimators compiles with Eigen 5.
+      # SparseNUTS (in Suggests) installs StanEstimators from GitHub. The Stan
+      # Math 5.3 bundled in StanEstimators does not compile on macOS with
+      # RcppEigen 0.5. The r-universe binary below is built from the same
+      # commit, so pak counts it as installed and skips the source build.
+      # Remove this step once StanEstimators bundles Stan Math 5.4 or later.
       additional_args_macos: |
         mkdir -p "$RUNNER_TEMP/Library"
-        curl -fsSL https://andrjohns.r-universe.dev/bin/macosx/big-sur-arm64/contrib/4.6/StanEstimators_0.4.0.tgz | tar -xz -C "$RUNNER_TEMP/Library"
+        curl -fsSL -o "$RUNNER_TEMP/StanEstimators.tgz" https://andrjohns.r-universe.dev/bin/macosx/big-sur-arm64/contrib/4.6/StanEstimators_0.4.0.tgz
+        tar -xzf "$RUNNER_TEMP/StanEstimators.tgz" -C "$RUNNER_TEMP/Library"
       
