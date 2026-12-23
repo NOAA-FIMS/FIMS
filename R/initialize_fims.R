@@ -916,10 +916,13 @@ check_parameter_years <- function(parameters, years, ages,
                                   axes = character(0)) {
   parameters <- add_process_columns(parameters)
   # The by_year rule of each row's label, or of its target_label for the rows
-  # of a process or prior, which have the years of their target.
+  # of a process or prior, which have the years of their target. A row with a
+  # target_label reads the rule of its own label, such as sd
+  # (parameter_rules()), so target_label is cleared.
   by_year_rule <- parameter_rules(dplyr::mutate(
     parameters,
-    label = dplyr::coalesce(.data[["target_label"]], .data[["label"]])
+    label = dplyr::coalesce(.data[["target_label"]], .data[["label"]]),
+    target_label = NA_character_
   ))[["by_year"]]
   cohort_form <- Filter(
     initial_numbers_reads_cohort_devs,

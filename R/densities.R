@@ -433,9 +433,11 @@ process_densities <- function(parameter_table, axes = character(0)) {
       ))
     }
     # The rule of the target's label, also for the rows of a deviation
-    # process, which are labelled deviation.
+    # process, which are labelled deviation. Their target_label is cleared,
+    # as a row with a target_label reads the rule of its own label
+    # (parameter_rules()).
     process_mean <- parameter_rules(
-      dplyr::mutate(rows[1, ], label = label)
+      dplyr::mutate(rows[1, ], label = label, target_label = NA_character_)
     )[["process_mean"]]
     expected <- if (!is.na(hyperparameter_name["expected_mean"])) {
       hyperparameter_name[["expected_mean"]]

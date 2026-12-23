@@ -323,6 +323,23 @@ test_that("`add_process()` keeps log_r rows already in the tibble", {
   )
 })
 
+test_that("`initialize_fims()` reads an sd on log_r by year from the 2nd model year", {
+  one_sd <- switch_to_log_r(
+    free,
+    sd = list(value = 0.5, estimation_type = "fixed_effects")
+  )
+  # The sd as 1 row for each year of log_r, from the 2nd model year.
+  is_sd <- one_sd[["target_label"]] %in% "log_r"
+  sd_by_year <- one_sd[is_sd, ][rep(1, n_years - 1), ]
+  sd_by_year[["timing"]] <- (start_year + 1):get_end_year(data_4_model)
+  by_year <- dplyr::bind_rows(one_sd[!is_sd, ], sd_by_year)
+  #' @description Test that an sd of 0.5 in each year from the 2nd model year gives the joint negative log-likelihood of 1 sd row of 0.5.
+  expect_equal(
+    object = report_on(by_year, "schedule")[["jnll"]],
+    expected = report_on(one_sd, "schedule")[["jnll"]]
+  )
+})
+
 ## Error handling ----
 test_that("`add_process()` on log_r returns correct error messages", {
   #' @description Test that a random walk on log_r returns an error that says it would not follow the stock-recruit curve.
