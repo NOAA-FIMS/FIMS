@@ -688,7 +688,7 @@ adding_rows <- list(
     )),
     data_type = c(no_edit = paste(
       "No edit: the build reads the entry. A new disposition is the",
-      "exception: its rules join the checks of catch."
+      "exception: its rules join the checks of catch and compositions."
     )),
     module_type = c(edit = paste(
       "A check in initialize_fims(), only for a rule its declaration cannot",
@@ -1370,10 +1370,9 @@ draw_structure <- function() {
     body = paste(
       "Each data set sums the categories its rows cover, at its time of the",
       "year, through ageing error and the age\u00adto\u00adlength key.",
-      "Retained catch and its comps come from the catch times retention at",
-      "age, and discarded catch and its comps from the rest. An unfished",
-      "history runs beside the model, with no",
-      "fishing (run_history() in R/step_year.R)."
+      "Retained and discarded catch and comps split the catch by retention",
+      "at age. An unfished history runs beside the model, with no fishing",
+      "(run_history() in R/step_year.R)."
     ),
     col = run, body_size = 6.8
   )
