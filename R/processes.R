@@ -268,6 +268,10 @@
 #' `ar1(1 | year)`. `rw(1 | year)` stops, because a random walk has no mean
 #' and would not follow the curve.
 #'
+#' [initialize_fims()] starts each `NA` value of `log_r` at the curve. The
+#' start is then the model with no recruitment deviations. A number given in
+#' place of `NA` is kept. The tibble keeps `NA`.
+#'
 #' With Equilibrium initial numbers, the default `log_devs` rows up to the
 #' first model year are the deviations of the cohorts in the first-year
 #' numbers at age. `add_process()` removes them with a message. `log_r`

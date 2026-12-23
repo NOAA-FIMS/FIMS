@@ -300,13 +300,41 @@ map_levels <- function(is_estimated, map_group) {
 #'
 #' The model reads every value, estimated or constant, so 1 that is not
 #' finite would make the objective NaN. A derived value is computed from its
-#' process's mean and deviation, so its row holds NA (add_process()).
+#' process's mean and deviation, so its row holds NA (add_process()). An
+#' estimated value whose label's process mean is a model quantity, such as
+#' log_r, may hold NA too. initialize_fims() starts it at that mean
+#' (fill_process_means()), unless it shares 1 estimate with other rows.
 #' @noRd
 check_finite_values <- function(parameter_table) {
+  process_mean <- parameter_rules(parameter_table)[["process_mean"]]
+  # The labels whose process mean is a model quantity, for the message.
+  rules <- declared_rules()
+  mean_labels <- unique(
+    rules[["label"]][!rules[["process_mean"]] %in% c(NA, "zero")]
+  )
+  starts_at_mean <- is.na(parameter_table[["value"]]) &
+    parameter_table[["estimation_type"]] != "constant" &
+    !process_mean %in% c(NA, "zero")
+  # The mean differs by year, so rows that share 1 estimate would start at
+  # different values, which check_shared_values() refuses later.
+  is_shared_start <- starts_at_mean & !is.na(parameter_table[["map_group"]])
+  if (any(is_shared_start)) {
+    shared_labels <- unique(parameter_table[["label"]][is_shared_start])
+    n_shared <- sum(is_shared_start)
+    cli::cli_abort(c(
+      "x" = "{.val {n_shared}} row{?s} of {.val {shared_labels}} with a
+      {.var map_group} {cli::qty(n_shared)}{?holds/hold} NA.",
+      "i" = "An NA value starts at its process mean, which differs by year.
+      Rows that share 1 estimate need 1 start value.",
+      "i" = "Give the shared rows 1 value. Find them with
+      {.code dplyr::filter(parameters, is.na(value), !is.na(map_group))}."
+    ))
+  }
   not_finite <- dplyr::filter(
     parameter_table,
     !is.finite(.data[["value"]]),
-    !.data[["estimation_type"]] %in% "derived"
+    !.data[["estimation_type"]] %in% "derived",
+    !starts_at_mean
   )
   if (nrow(not_finite) > 0) {
     labels <- dplyr::if_else(
@@ -321,10 +349,13 @@ check_finite_values <- function(parameter_table) {
       "x" = "{.val {nrow(not_finite)}} row{?s} of {.var parameters}
       {?has/have} no finite value: {.val {unique(labels)}}.",
       "i" = "Every value the model reads, estimated or constant, must be a
-      finite number.",
+      finite number. An estimated {.val {mean_labels}} value may be NA, as it
+      starts at its process mean.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       !is.finite(value), !label %in% c(\"weight_at_age\",
-      \"maturity_at_age\"), !estimation_type %in% \"derived\")}."
+      \"maturity_at_age\"), !estimation_type %in% \"derived\",
+      !(is.na(value) & estimation_type != \"constant\" &
+      label %in% {deparse(mean_labels)}))}."
     ))
   }
   invisible(parameter_table)
@@ -372,10 +403,12 @@ check_unique_rows <- function(parameter_table) {
 #'
 #' Values that share 1 estimate (the same map level) must start from the
 #' same value. Otherwise the model would start from, and report at
-#' optimize = FALSE, a value other than the tibble's.
+#' optimize = FALSE, a value other than the tibble's. A value that starts at
+#' its process mean is NA here (fill_process_means()), so values are compared
+#' with unique(), which counts NA as 1 value.
 #' @noRd
 check_shared_values <- function(name, value, map_level) {
-  differs <- tapply(value, map_level, function(x) any(x != x[[1]]))
+  differs <- tapply(value, map_level, function(x) length(unique(x)) > 1)
   if (any(differs)) {
     differing_levels <- as.integer(names(differs)[differs])
     first_level <- differing_levels[1]
@@ -857,6 +890,74 @@ derive_parameters <- function(parameters, model_data) {
       whole <- RTMB::matrix(whole, spec[["dim"]][1], spec[["dim"]][2])
     }
     parameters[[name]] <- whole
+  }
+  parameters
+}
+
+#' Set the missing values of a process at its mean, when the mean is a model
+#' quantity
+#'
+#' The mean of log_r is the log of the stock-recruit curve, which reads the
+#' spawning biomass of the year before. That biomass reads the recruitment of
+#' earlier years, so the mean depends on the values being set. Each pass runs
+#' the model in plain R and sets the missing values (NA) to their mean plus
+#' `residuals`. A value's mean reads only the years before it, so each pass
+#' sets the values of at least 1 more year at their final numbers, and 1 pass
+#' per year after the first sets them all. A missing value whose mean is not
+#' known yet stays NA until a later pass, as NA carries through the model.
+#' Values that are not missing are kept. A process with an expected_mean row
+#' has a parameter as its mean, so its missing values stay NA, and
+#' initialize_fims() stops on them.
+#'
+#' @param parameters The flat parameter list, with split parameters in their
+#'   parts.
+#' @param model_data The model data, with its densities.
+#' @param residuals A list by target of the residuals added to the mean, 1
+#'   per value the process scores. A target with none is set at its mean.
+#' @return The parameter list with the missing values set.
+#' @noRd
+fill_process_means <- function(parameters, model_data, residuals = list()) {
+  splits <- model_data[["split_parameters"]]
+  # A process whose mean is a model quantity scores 1 target, such as
+  # Recruitment.log_r.
+  densities <- Filter(function(density) {
+    density[["distribution_type"]] == "process" &&
+      density[["expected"]][[1]][["kind"]] == "population"
+  }, model_data[["densities"]])
+  targets <- vapply(densities, density_targets, character(1))
+  whole <- assemble_split_parameters(parameters, splits)
+  is_missing <- lapply(whole[targets], is.na)
+  for (pass in seq_len(model_data[["n_years"]] - 1)) {
+    model <- model_predictions(parameters, model_data)
+    for (index in seq_along(densities)) {
+      target <- targets[[index]]
+      inputs <- density_inputs(
+        densities[[index]], model[["parameters"]], model, model_data
+      )
+      value <- model[["parameters"]][[target]]
+      # The process scores the values at its positions, or every value.
+      positions <- densities[[index]][["observed"]][[1]][["positions"]]
+      if (is.null(positions)) {
+        positions <- seq_along(value)
+      }
+      residual <- residuals[[target]]
+      if (is.null(residual)) {
+        residual <- 0
+      }
+      mean <- value
+      mean[positions] <- inputs[["expected"]] + residual
+      value[is_missing[[index]]] <- mean[is_missing[[index]]]
+      # A split target keeps its random and fixed values in 2 parts, in row
+      # order (assemble_split_parameters()).
+      if (utils::hasName(splits, target)) {
+        for (part in c("random", "fixed")) {
+          parameters[[paste0(target, "|", part)]] <-
+            as.vector(value)[splits[[target]][[part]]]
+        }
+      } else {
+        parameters[[target]][] <- value
+      }
+    }
   }
   parameters
 }

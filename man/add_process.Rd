@@ -308,6 +308,10 @@ There is no \code{expected_mean} row: the curve is the mean, also with
 \code{ar1(1 | year)}. \code{rw(1 | year)} stops, because a random walk has no mean
 and would not follow the curve.
 
+\code{\link[=initialize_fims]{initialize_fims()}} starts each \code{NA} value of \code{log_r} at the curve. The
+start is then the model with no recruitment deviations. A number given in
+place of \code{NA} is kept. The tibble keeps \code{NA}.
+
 With Equilibrium initial numbers, the default \code{log_devs} rows up to the
 first model year are the deviations of the cohorts in the first-year
 numbers at age. \code{add_process()} removes them with a message. \code{log_r}

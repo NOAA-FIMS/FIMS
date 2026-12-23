@@ -184,6 +184,46 @@ initialize_fims <- function(parameters, data) {
   check_random_effect_densities(
     model_parameters[["random"]], model_data[["densities"]]
   )
+  # An estimated value given as NA starts at its process mean, when that mean
+  # is a model quantity, such as log_r at the stock-recruit curve
+  # (check_finite_values()). An estimated log_r has a process
+  # (check_recruitment_process()). The tibble keeps NA, so a change to the
+  # curve's parameters moves these start values with it.
+  if (anyNA(unlist(model_parameters[["parameters"]]))) {
+    start <- fill_process_means(model_parameters[["parameters"]], model_data)
+    is_filled <- is.na(parameter_table[["value"]]) &
+      !is.na(parameter_table[["rtmb_name"]])
+    for (name in unique(parameter_table[["rtmb_name"]][is_filled])) {
+      rows <- which(parameter_table[["rtmb_name"]] == name)
+      position <- value_position(parameter_table[rows, ], start[[name]])
+      parameter_table[["value"]][rows] <- as.vector(start[[name]])[position]
+    }
+    # An expected_mean row makes the process mean a parameter, so
+    # fill_process_means() leaves the value NA, and the objective would be NA.
+    is_missing <- is.na(parameter_table[["value"]]) &
+      !is.na(parameter_table[["rtmb_name"]])
+    if (any(is_missing)) {
+      missing_names <- unique(parameter_table[["name"]][is_missing])
+      cli::cli_abort(c(
+        "x" = "{.val {missing_names}} {?has/have} {.val {sum(is_missing)}}
+        estimated value{?s} that {?is/are} NA and cannot start at
+        {?its/their} process mean.",
+        "i" = "An NA value starts at its process mean when that mean is a
+        model quantity, such as the stock-recruit curve for {.val log_r}. An
+        {.val expected_mean} row whose {.var target_label} is the target makes
+        the mean a parameter.",
+        "i" = "Give each row a value, or remove the {.val expected_mean}
+        rows.",
+        "i" = "Find the rows with {.code dplyr::filter(parameters,
+        is.na(value), !estimation_type %in% c(\"constant\", \"derived\"))}."
+      ))
+    }
+    # get_estimates() reports original_value, the value before any change of
+    # scale (growth_to_working_scale()). log_r has no other scale.
+    parameter_table[["original_value"]][is_filled] <-
+      parameter_table[["value"]][is_filled]
+    model_parameters[["parameters"]] <- start
+  }
   list(
     parameters = model_parameters[["parameters"]],
     map = model_parameters[["map"]],
