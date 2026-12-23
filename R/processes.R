@@ -30,15 +30,15 @@
 #'    With a random term, it defines the `expected_mean` the process values
 #'    vary around, and each estimated row is its own process value. `0 +`,
 #'    as in `log_q ~ 0 + ar1(1 | year)`, leaves the `expected_mean` out, so
-#'    the values vary around 0 (`log_r` around the stock-recruit curve). The
-#'    random term can group rows more coarsely than they are, such as 1
-#'    deviation per year shared by every age of M at age, or shared by both
-#'    sexes. The deviations are then rows of their own (`deviation`), and
-#'    each value of the target is its `expected_mean` plus the deviation of
-#'    its group, so the target's rows are `derived`. The model computes each
-#'    derived value, so its `value` is `NA`. [initialize_fims()] stops if a
-#'    derived row has a number or another estimation type. Set start values
-#'    on the `expected_mean` and `deviation` rows instead.
+#'    the values vary around 0. The random term can group rows more coarsely
+#'    than they are, such as 1 deviation per year shared by every age of M at
+#'    age, or shared by both sexes. The deviations are then rows of their own
+#'    (`deviation`), and each value of the target is its `expected_mean` plus
+#'    the deviation of its group, so the target's rows are `derived`. The
+#'    model computes each derived value, so its `value` is `NA`.
+#'    [initialize_fims()] stops if a derived row has a number or another
+#'    estimation type. Set start values on the `expected_mean` and
+#'    `deviation` rows instead.
 #' 5. `estimation_type` of the target's rows, or of its estimated rows when
 #'    some are constant: "random_effects" (integrated, the default with a
 #'    random term) or "fixed_effects" (penalized).
@@ -248,6 +248,36 @@
 #' estimates of a fit without them. From the default start values, a fit to
 #' `data_big` settled at a worse optimum.
 #'
+#' `log_r ~ (1 | year)` with `module_name = "Recruitment"` and `data` writes
+#' recruitment another way. A random effect is an estimated value that the
+#' model integrates out. By default the random effects are `log_devs`, the
+#' log deviations of recruitment from the stock-recruit curve, normal with
+#' mean 0 and the process sd. Recruitment is the curve times exp(`log_devs`).
+#' With `log_r` the random effect is log recruitment itself, normal around
+#' the log of the curve with the same sd. With Free initial numbers, these
+#' are 2 ways to write the same model.
+#'
+#' The process replaces every `log_devs` row and the default recruitment
+#' `log_sd` row, with a message. It writes 1 `log_r` row per year from the
+#' 2nd model year, with value `NA`, and a `log_sd` row. `log_devs` and
+#' `log_r` share 1 recruitment sd, so without `sd` the new row keeps the
+#' value and estimation type of the default row. A given `sd` replaces them.
+#' A prior on a removed row stops. Add it after `add_process()`, as
+#' `add_priors(log_r_log_sd ~ normal(...), module_name = "Recruitment")`.
+#' There is no `expected_mean` row: the curve is the mean, also with
+#' `ar1(1 | year)`. `rw(1 | year)` stops, because a random walk has no mean
+#' and would not follow the curve.
+#'
+#' With Equilibrium initial numbers, the default `log_devs` rows up to the
+#' first model year are the deviations of the cohorts in the first-year
+#' numbers at age. `add_process()` removes them with a message. `log_r`
+#' cannot give them, because the curve reads the spawning biomass of the
+#' year before, and the model has none before the first year. Every cohort
+#' deviation is then 0, so the first year starts at the unfished age
+#' structure. With `log_devs`, the same model holds those rows constant at
+#' 0. To estimate the first-year numbers at age, use
+#' `setup_default_parameters(data, initial_numbers = "Free")`.
+#'
 #' On `log_init_naa` the plus group is part of the process, so the step from
 #' the age before it into the plus group is penalized like any other step. A
 #' small SD pulls the numbers at those 2 ages toward each other.
@@ -274,8 +304,8 @@
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `log_M`. Without it, the ages come from
 #'   the rows of `parameters`. With Equilibrium initial numbers no row may
-#'   have an age, and `add_process()` stops. `log_survival_devs` with no rows
-#'   needs it for the model years and ages.
+#'   have an age, and `add_process()` stops. `log_survival_devs` and `log_r`
+#'   with no rows need it for the model years and ages.
 #' @return The parameter tibble with the target's rows replaced and the
 #'   process's hyperparameter rows added.
 #' @keywords setup_default_parameters
@@ -324,6 +354,13 @@
 #'     module_name = "Population", data = FIMSFrame(data_big),
 #'     sd = list(value = 0.2, estimation_type = "constant")
 #'   )
+#' # Log recruitment as random effects around the stock-recruit curve, with
+#' # an AR1 process by year
+#' parameters |>
+#'   add_process(log_r ~ ar1(1 | year),
+#'     module_name = "Recruitment", data = FIMSFrame(data_big),
+#'     sd = list(value = 0.5, estimation_type = "fixed_effects")
+#'   )
 #' # Fishery selectivity whose inflection point and slope vary by year with
 #' # correlated deviations. The correlation is estimated from 0.
 #' parameters |>
@@ -341,6 +378,8 @@ add_process <- function(parameters,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
                         rho = list(value = 0, estimation_type = "fixed_effects"),
                         data = NULL) {
+  # Read before sd is changed below, as missing() is only reliable until then.
+  is_sd_given <- !missing(sd)
   if (!is.null(estimation_status)) {
     estimation_type <- estimation_status
   }
@@ -358,11 +397,30 @@ add_process <- function(parameters,
       estimation_type, sd, rho, data
     ))
   }
-  # Survival deviations have no default rows, so their process writes them.
+  # Survival deviations have no default rows, and log_r replaces the default
+  # log_devs, so their processes write their rows.
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
       parameters, parse_process_formula(formula), data
+    )
+  }
+  if (identical(module_name, "Recruitment") && length(formula) == 3 &&
+    identical(formula[[2]], as.name("log_r"))) {
+    # log_devs and log_r are 2 ways to write 1 model with 1 recruitment sd.
+    # Without `sd`, the process on log_r keeps the sd of the default
+    # recruitment log_sd row, which add_log_r_rows() removes.
+    is_default_sd <- parameters[["module_name"]] %in% "Recruitment" &
+      parameters[["label"]] %in% "log_sd" & is.na(parameters[["target_label"]])
+    keeps_sd <- !is_sd_given && sum(is_default_sd) == 1
+    if (keeps_sd) {
+      sd <- list(
+        value = exp(parameters[["value"]][is_default_sd]),
+        estimation_type = parameters[["estimation_type"]][is_default_sd]
+      )
+    }
+    parameters <- add_log_r_rows(
+      parameters, parse_process_formula(formula), data, keeps_sd
     )
   }
   # A growth parameter is named by the scale the model estimates it on, and
@@ -762,12 +820,12 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
       estimation_type = sd[["estimation_type"]]
     )
   )
-  # A random walk has no mean, a label whose process_mean is "zero", such as
-  # log_survival_devs, has mean 0 (process_densities()), and 0 in the
-  # formula leaves the mean out.
-  if (process_structure != "rw" &&
-    !parameter_rules(rows[1, ])[["process_mean"]] %in% "zero" &&
-    process[["formula_terms"]][["has_mean"]]) {
+  # A random walk has no mean, and 0 in the formula leaves the mean out. A
+  # label with a declared process_mean, such as log_survival_devs (0) or
+  # log_r (the stock-recruit curve), has that mean and no expected_mean row
+  # (process_densities()).
+  if (process_structure != "rw" && process[["formula_terms"]][["has_mean"]] &&
+    is.na(parameter_rules(rows[1, ])[["process_mean"]])) {
     hyperparameters[[2]] <- rows |>
       dplyr::mutate(
         label = "expected_mean", value = process_mean,

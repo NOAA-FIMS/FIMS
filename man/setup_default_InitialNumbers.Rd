@@ -35,7 +35,11 @@ process and \code{log_sd}. Ages whose cohort has no \code{log_devs} row, and the
 plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
 deviation, remove their \code{log_devs} rows, starting with the earliest
 \code{timing}. \eqn{\delta} starts constant at 0. The population starts
-unfished, with no fishing before the first year.
+unfished, with no fishing before the first year. With recruitment as
+\code{log_r} (\code{\link[=add_process]{add_process()}}), every \eqn{\epsilon} is 0, so the first year
+starts at the unfished age structure. \code{log_r} starts in the 2nd year,
+because the stock-recruit curve reads the spawning biomass of the year
+before.
 \item \code{"Free"}: \code{log_init_naa} has 1 estimated value per age. The values are
 the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 (\code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}) and natural mortality \eqn{M} in the

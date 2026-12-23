@@ -167,7 +167,9 @@ recruitment_process_type <- function(recruitment_labels) {
       rows, but there can be only 1 recruitment process. The model uses
       {.val log_devs}.",
       "i" = "When fitting an AR1 to recruitment, use {.val log_r} for
-      improved performance.",
+      improved performance. {.code add_process(log_r ~ (1 | year),
+      module_name = \"Recruitment\", data = data)} replaces the
+      {.val log_devs} rows with {.val log_r} rows.",
       "i" = "Remove the unused rows. Find them with
       {.code dplyr::filter(parameters, label %in% c(\"log_devs\",
       \"log_r\"))}."

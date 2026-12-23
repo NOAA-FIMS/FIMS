@@ -153,11 +153,12 @@ initial_numbers_at_age <- function(module_type, parameters, inputs) {
 #' Check the rows that Equilibrium initial numbers read
 #'
 #' Equilibrium initial numbers read the log_devs of the cohorts in the
-#' first-year numbers at age. log_r cannot give them, because its mean is the
-#' stock-recruit curve at the spawning biomass of the year before, and the
-#' model has no spawning biomass before the first year. With 1 age, the only
-#' age is the plus group, which has no deviation. The offset is read as 1
-#' value, so a 2nd row would be recycled against ages.
+#' first-year numbers at age, so they need log_devs or log_r rows. With
+#' log_r, every cohort deviation is 0, since its mean is the stock-recruit
+#' curve at the spawning biomass of the year before, and the model has no
+#' spawning biomass before the first year (add_log_r_rows()). With 1 age, the
+#' only age is the plus group, which has no deviation. The offset is read as
+#' 1 value, so a 2nd row would be recycled against ages.
 #'
 #' @param parameters The parameter tibble.
 #' @param ages The model ages.
@@ -175,14 +176,14 @@ check_initial_numbers_rows <- function(parameters, ages) {
   recruitment_labels <- parameters[["label"]][
     parameters[["module_name"]] %in% "Recruitment"
   ]
-  if (!"log_devs" %in% recruitment_labels) {
+  if (!any(c("log_devs", "log_r") %in% recruitment_labels)) {
     cli::cli_abort(c(
-      "x" = "{form[1]} initial numbers need {.val log_devs} recruitment
-      deviations, but the Recruitment rows have none.",
-      "i" = "The deviations of the cohorts in the first-year numbers at age
-      are {.val log_devs} rows. {.val log_r} cannot give them, because its
-      mean is the stock-recruit curve at the spawning biomass of the year
-      before, and the model has no spawning biomass before the first year.",
+      "x" = "{form[1]} initial numbers need {.val log_devs} or {.val log_r}
+      recruitment rows, but the Recruitment rows have neither.",
+      "i" = "{.fn setup_default_parameters} writes {.val log_devs} rows, the
+      recruitment deviations. {.code add_process(log_r ~ (1 | year),
+      module_name = \"Recruitment\", data = data)} writes {.val log_r}
+      rows.",
       "i" = check_rows
     ))
   }

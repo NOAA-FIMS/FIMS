@@ -41,8 +41,8 @@ an AR1 process across ages starts from \code{rho}.}
 for the model ages when the formula uses age and the target has 1 row
 for all ages, such as the default \code{log_M}. Without it, the ages come from
 the rows of \code{parameters}. With Equilibrium initial numbers no row may
-have an age, and \code{add_process()} stops. \code{log_survival_devs} with no rows
-needs it for the model years and ages.}
+have an age, and \code{add_process()} stops. \code{log_survival_devs} and \code{log_r}
+with no rows need it for the model years and ages.}
 }
 \value{
 The parameter tibble with the target's rows replaced and the
@@ -65,15 +65,15 @@ whose deviations are correlated (see Details).
 With a random term, it defines the \code{expected_mean} the process values
 vary around, and each estimated row is its own process value. \verb{0 +},
 as in \code{log_q ~ 0 + ar1(1 | year)}, leaves the \code{expected_mean} out, so
-the values vary around 0 (\code{log_r} around the stock-recruit curve). The
-random term can group rows more coarsely than they are, such as 1
-deviation per year shared by every age of M at age, or shared by both
-sexes. The deviations are then rows of their own (\code{deviation}), and
-each value of the target is its \code{expected_mean} plus the deviation of
-its group, so the target's rows are \code{derived}. The model computes each
-derived value, so its \code{value} is \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} stops if a
-derived row has a number or another estimation type. Set start values
-on the \code{expected_mean} and \code{deviation} rows instead.
+the values vary around 0. The random term can group rows more coarsely
+than they are, such as 1 deviation per year shared by every age of M at
+age, or shared by both sexes. The deviations are then rows of their own
+(\code{deviation}), and each value of the target is its \code{expected_mean} plus
+the deviation of its group, so the target's rows are \code{derived}. The
+model computes each derived value, so its \code{value} is \code{NA}.
+\code{\link[=initialize_fims]{initialize_fims()}} stops if a derived row has a number or another
+estimation type. Set start values on the \code{expected_mean} and
+\code{deviation} rows instead.
 \item \code{estimation_type} of the target's rows, or of its estimated rows when
 some are constant: "random_effects" (integrated, the default with a
 random term) or "fixed_effects" (penalized).
@@ -288,6 +288,36 @@ takes memory and time to fit. With an estimated sd, start from the
 estimates of a fit without them. From the default start values, a fit to
 \code{data_big} settled at a worse optimum.
 
+\code{log_r ~ (1 | year)} with \code{module_name = "Recruitment"} and \code{data} writes
+recruitment another way. A random effect is an estimated value that the
+model integrates out. By default the random effects are \code{log_devs}, the
+log deviations of recruitment from the stock-recruit curve, normal with
+mean 0 and the process sd. Recruitment is the curve times exp(\code{log_devs}).
+With \code{log_r} the random effect is log recruitment itself, normal around
+the log of the curve with the same sd. With Free initial numbers, these
+are 2 ways to write the same model.
+
+The process replaces every \code{log_devs} row and the default recruitment
+\code{log_sd} row, with a message. It writes 1 \code{log_r} row per year from the
+2nd model year, with value \code{NA}, and a \code{log_sd} row. \code{log_devs} and
+\code{log_r} share 1 recruitment sd, so without \code{sd} the new row keeps the
+value and estimation type of the default row. A given \code{sd} replaces them.
+A prior on a removed row stops. Add it after \code{add_process()}, as
+\code{add_priors(log_r_log_sd ~ normal(...), module_name = "Recruitment")}.
+There is no \code{expected_mean} row: the curve is the mean, also with
+\code{ar1(1 | year)}. \code{rw(1 | year)} stops, because a random walk has no mean
+and would not follow the curve.
+
+With Equilibrium initial numbers, the default \code{log_devs} rows up to the
+first model year are the deviations of the cohorts in the first-year
+numbers at age. \code{add_process()} removes them with a message. \code{log_r}
+cannot give them, because the curve reads the spawning biomass of the
+year before, and the model has none before the first year. Every cohort
+deviation is then 0, so the first year starts at the unfished age
+structure. With \code{log_devs}, the same model holds those rows constant at
+0. To estimate the first-year numbers at age, use
+\code{setup_default_parameters(data, initial_numbers = "Free")}.
+
 On \code{log_init_naa} the plus group is part of the process, so the step from
 the age before it into the plus group is penalized like any other step. A
 small SD pulls the numbers at those 2 ages toward each other.
@@ -340,6 +370,13 @@ parameters |>
   add_process(log_survival_devs ~ (1 | age:year),
     module_name = "Population", data = FIMSFrame(data_big),
     sd = list(value = 0.2, estimation_type = "constant")
+  )
+# Log recruitment as random effects around the stock-recruit curve, with
+# an AR1 process by year
+parameters |>
+  add_process(log_r ~ ar1(1 | year),
+    module_name = "Recruitment", data = FIMSFrame(data_big),
+    sd = list(value = 0.5, estimation_type = "fixed_effects")
   )
 # Fishery selectivity whose inflection point and slope vary by year with
 # correlated deviations. The correlation is estimated from 0.

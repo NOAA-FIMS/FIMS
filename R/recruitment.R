@@ -230,7 +230,8 @@ recruitment_process_functions <- list(
 #   initial numbers (check_parameter_years()).
 # - log_r: log recruitment, with the log of the stock-recruit curve as its
 #   mean, from the 2nd model year. The curve reads the spawning biomass of
-#   the year before, which the first year does not have.
+#   the year before, which the first year does not have. Its process is iid
+#   or AR1 by year (add_log_r_rows()).
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
@@ -242,7 +243,149 @@ recruitment_declaration <- list(
     ~process_mean, ~process_structures,
     "log_devs", NA, NA, FALSE, FALSE, FALSE, NA, NA,
     "log_r", NA, "after_first", FALSE, FALSE, FALSE,
-    "log_expected_recruitment", NA,
+    "log_expected_recruitment", c("iid", "ar1"),
     "recruitment_lag", NA, NA, FALSE, TRUE, TRUE, NA, NA
   )
 )
+
+#' Write the rows of log recruitment for its process
+#'
+#' log_r is log recruitment by year as a random effect, normal around the log
+#' of the stock-recruit curve. The default log_devs write the same model as
+#' deviations: log R = log R_hat + log_devs, with log_devs normal around 0.
+#' So the process on log_r replaces every log_devs row and the default
+#' recruitment process row, the log_sd row with no target_label. Values of
+#' log_devs are dropped. The process keeps the sd of the default row when
+#' add_process() is given no `sd` (`keeps_sd`), as log_devs and log_r share 1
+#' recruitment sd. It writes 1 log_r row per model year from the 2nd, with
+#' value NA. log_r rows already in the tibble are kept. A prior on a removed
+#' row stops, as it would have no target.
+#'
+#' With Equilibrium initial numbers, the log_devs up to the first model year
+#' are the deviations of the cohorts in the first-year numbers at age. log_r
+#' cannot give them, because the curve reads the spawning biomass of the year
+#' before, and the model has none before the first year. They are removed
+#' with a message. Every cohort deviation is then 0, so the first year starts
+#' at the unfished age structure.
+#'
+#' The process is iid or AR1 by year (its `process_structures` in
+#' recruitment_declaration). Its mean is the curve, so it has no
+#' expected_mean row.
+#'
+#' @inheritParams add_process
+#' @param formula_terms The output of parse_process_formula().
+#' @param keeps_sd TRUE when the process takes the sd of the default
+#'   recruitment log_sd row, for the message.
+#' @return The parameter tibble with the rows replaced.
+#' @noRd
+add_log_r_rows <- function(parameters, formula_terms, data,
+                           keeps_sd = FALSE) {
+  parameters <- add_process_columns(parameters)
+  random_term <- formula_terms[["random"]]
+  if (isTRUE(random_term[["structure"]] == "rw")) {
+    cli::cli_abort(c(
+      "x" = "A random walk on {.val log_r} is not implemented.",
+      "i" = "A random walk has no mean, so recruitment would not follow the
+      stock-recruit curve.",
+      "i" = "Use {.code log_r ~ (1 | year)} or {.code log_r ~ ar1(1 | year)}."
+    ))
+  }
+  structures <- declared_rules() |>
+    dplyr::filter(
+      .data[["module_name"]] == "Recruitment",
+      .data[["label"]] == "log_r"
+    ) |>
+    dplyr::pull("process_structures") |>
+    unlist()
+  is_by_year <- isTRUE(random_term[["structure"]] %in% structures) &&
+    identical(formula_terms[["random_variables"]], "year")
+  if (!is_by_year || !identical(formula_terms[["fixed"]], 1)) {
+    cli::cli_abort(c(
+      "x" = "The process on {.val log_r} is not {.code (1 | year)} or
+      {.code ar1(1 | year)}.",
+      "i" = "Use {.code log_r ~ (1 | year)} or {.code log_r ~ ar1(1 | year)}."
+    ))
+  }
+  is_recruitment <- parameters[["module_name"]] %in% "Recruitment"
+  is_log_devs <- is_recruitment &
+    (parameters[["label"]] %in% "log_devs" |
+      parameters[["target_label"]] %in% "log_devs")
+  is_default_process <- is_recruitment &
+    parameters[["label"]] %in% "log_sd" & is.na(parameters[["target_label"]])
+  is_removed <- is_log_devs | is_default_process
+  # A prior names its target by the flat label, such as log_sd for the
+  # default recruitment process row (flat_label()).
+  prior_targets <- unique(parameters[["target_label"]][
+    is_recruitment & parameters[["distribution_type"]] %in% "prior" &
+      parameters[["target_label"]] %in% flat_label(parameters[is_removed, ])
+  ])
+  if (length(prior_targets) > 0) {
+    cli::cli_abort(c(
+      "x" = "The prior on Recruitment {.val {prior_targets}} would have no
+      target, as the process on {.val log_r} removes the {.val log_devs} rows
+      and the default recruitment {.val log_sd} row.",
+      "i" = "Remove the prior, and add it after {.fn add_process}, on the sd
+      of the process, as {.code add_priors(log_r_log_sd ~ normal(...),
+      module_name = \"Recruitment\")}."
+    ))
+  }
+  has_log_r <- any(is_recruitment & parameters[["label"]] %in% "log_r")
+  if (!has_log_r && is.null(data)) {
+    cli::cli_abort(c(
+      "x" = "There are no {.val log_r} rows, and {.arg data} is not given.",
+      "i" = "Give the FIMSFrame as {.arg data}, so the process writes 1 row
+      per model year from the 2nd."
+    ))
+  }
+  # Without data, the model years are those of the other rows by year.
+  start_year <- if (is.null(data)) {
+    min(all_years(parameters))
+  } else {
+    get_start_year(data)
+  }
+  n_cohort_rows <- sum(
+    is_recruitment & parameters[["label"]] %in% "log_devs" &
+      parameters[["timing"]] <= start_year,
+    na.rm = TRUE
+  )
+  cohort_message <- if (n_cohort_rows > 0) {
+    c(
+      "i" = "Removed the {n_cohort_rows} {.val log_devs} row{?s} up to the
+      first model year, the recruitment deviations of the cohorts in the
+      first-year numbers at age.",
+      "i" = "With {.val log_r}, every cohort deviation is 0, so the first
+      year starts at the unfished age structure.",
+      "i" = "To estimate the first-year numbers at age, use
+      {.code setup_default_parameters(data, initial_numbers = \"Free\")}."
+    )
+  }
+  sd_message <- if (any(is_default_process) && keeps_sd) {
+    c("i" = "Removed the default recruitment {.val log_sd} row. The process
+    on {.val log_r} keeps its sd and estimation type.")
+  } else if (any(is_default_process)) {
+    c("i" = "Removed the default recruitment {.val log_sd} row. The sd of
+    the process on {.val log_r} comes from {.arg sd}.")
+  }
+  if (length(c(cohort_message, sd_message)) > 0) {
+    cli::cli_inform(c(cohort_message, sd_message))
+  }
+  parameters <- parameters[!is_removed, ]
+  if (has_log_r) {
+    return(parameters)
+  }
+  years <- (get_start_year(data):get_end_year(data))[-1]
+  log_r_rows <- setup_default_parameters_template(
+    n_parameters = length(years)
+  ) |>
+    dplyr::mutate(
+      module_name = "Recruitment",
+      module_type = module_type(parameters, "Recruitment")[1],
+      label = "log_r",
+      timing = years,
+      value = NA_real_,
+      # As for survival deviations: the process makes every row of an
+      # all-constant target estimated (write_process()).
+      estimation_type = "constant"
+    )
+  dplyr::bind_rows(parameters, log_r_rows)
+}

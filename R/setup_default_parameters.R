@@ -999,7 +999,11 @@ setup_default_NaturalMortality <- function(
 #'   plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
 #'   deviation, remove their `log_devs` rows, starting with the earliest
 #'   `timing`. \eqn{\delta} starts constant at 0. The population starts
-#'   unfished, with no fishing before the first year.
+#'   unfished, with no fishing before the first year. With recruitment as
+#'   `log_r` ([add_process()]), every \eqn{\epsilon} is 0, so the first year
+#'   starts at the unfished age structure. `log_r` starts in the 2nd year,
+#'   because the stock-recruit curve reads the spawning biomass of the year
+#'   before.
 #' * `"Free"`: `log_init_naa` has 1 estimated value per age. The values are
 #'   the unfished equilibrium of the default unfished recruitment \eqn{R_0}
 #'   ([setup_default_Recruitment()]) and natural mortality \eqn{M} in the
@@ -1216,6 +1220,9 @@ setup_default_DlnormDistribution <- function(
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
 #' form, as random effects. Their years follow `initial_numbers`.
+#' `add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)`
+#' replaces them with `log_r`, log recruitment as random effects around the
+#' form. With Free initial numbers, these are 2 ways to write the same model.
 #'
 #' @param module_type A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is

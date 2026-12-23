@@ -157,7 +157,7 @@ per_year <- function(value, n_years) {
 #     writes, or 0 without them, as for log_devs. "zero": 0, with no
 #     expected_mean row, as for log_survival_devs. The name of a population
 #     quantity, such as "log_expected_recruitment" for log_r: that quantity,
-#     when there is no expected_mean row.
+#     and add_process() writes no expected_mean row.
 #   - process_structures: the process structures (re_structure values) that
 #     add_process() writes on the label, such as c("iid", "ar1"), or NA for
 #     any.
