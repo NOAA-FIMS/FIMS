@@ -64,7 +64,10 @@ model estimates it:
 \item A module parameter by its tibble label, such as \code{steepness} or \code{q}, for
 a prior on the natural value. For MCMC, \code{\link[=fit_fims]{fit_fims()}} with
 \code{jacobian = TRUE} adds the log Jacobian of the transformation, so the
-prior is a density of the natural value.
+prior is a density of the natural value. Its mean is on the natural
+scale too, so \code{\link[=initialize_fims]{initialize_fims()}} stops on a mean outside the bounds of
+the value, such as \code{M ~ normal(mean = log(0.2), sd = 0.2)}, as M cannot be
+below 0. A lognormal prior takes \code{meanlog}, which is on the log scale.
 \item The same label with the link of its scale, such as \code{log(q)} or
 \code{logit(steepness)}, for a prior on the scale the model estimates it,
 which needs no Jacobian. Any other link stops.

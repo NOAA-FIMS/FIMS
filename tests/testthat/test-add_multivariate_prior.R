@@ -969,6 +969,21 @@ test_that("`initialize_fims()` errors for multivariate normal prior rows edited 
   )
 })
 
+test_that("`initialize_fims()` errors for a multivariate normal prior mean outside the bounds of a natural target", {
+  # The FishLife means of log M and log k given to the natural M and k.
+  natural_targets <- add_priors(
+    parameters,
+    cbind(M, growth_coefficient) ~
+      dmvnorm(mean = prior_mean, sigma = prior_sigma),
+    module_name = c("NaturalMortality", "Growth")
+  )
+  #' @description Test that initialize_fims() stops for a multivariate normal prior on the natural M and k with means on the log scale, below their lower bound of 0, and names M on the log scale.
+  expect_error(
+    object = initialize_fims(natural_targets, data_von_bertalanffy),
+    regexp = "\"NaturalMortality.M\"\\s+has\\s+the\\s+mean(.|\n)*`log\\(M\\)`"
+  )
+})
+
 test_that("`initialize_fims()` errors for a multivariate normal prior on targets whose values do not nest", {
   withr::local_options(fims.core = "schedule")
   # 3 areas. M is shared by north and middle, and the fishery's inflection

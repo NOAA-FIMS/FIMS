@@ -50,7 +50,8 @@ initialize_densities <- function(parameter_table, axes = character(0),
 #' M, for a prior on the natural value. A prior on a natural value has a
 #' `jacobian`, the transformation and bounds of its target, which the model
 #' adds for MCMC (model_likelihood()). The row labeled expected_mean is the
-#' mean.
+#' mean, and a mean on the natural scale is inside the bounds
+#' (check_prior_mean()).
 #' Each other row is a parameter of the density, by its label, such as
 #' log_sd. add_priors() writes expected_mean and log_sd. The density is named
 #' in the `distribution` column (prior_family()). The target's own
@@ -150,6 +151,14 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     )
     if (is_natural) {
       spec[["jacobian"]] <- prior_jacobian(parameter_table, target)
+      # The meanlog of dlnorm is on the log scale, so only a mean argument is
+      # on the scale of the natural value.
+      if (density_functions[[family]][["formula"]][["expected"]] == "mean") {
+        check_prior_mean(
+          rows[["value"]][rows[["label"]] == "expected_mean"],
+          spec[["jacobian"]], target
+        )
+      }
       target_rows[["value"]] <- target_rows[["original_value"]]
     }
     # The prior's rows must be its density's parameters, such as log_sd,
@@ -310,13 +319,22 @@ multivariate_prior_density <- function(parameter_table, rows, target_rows,
       paste(values[["rtmb_name"]], values[["rtmb_level"]])
     )[row]
     position <- value_position(values, shape_parameter(values))[row]
+    # NULL for a target on the scale the model estimates it.
+    jacobian <- if (!target %in% parameter_table[["name"]]) {
+      prior_jacobian(parameter_table, target)
+    }
+    if (!is.null(jacobian)) {
+      check_prior_mean(
+        target_rows[["value"]][
+          row_target == target & target_rows[["label"]] == "expected_mean"
+        ],
+        jacobian, target
+      )
+    }
     list(
       positions = position[!duplicated(key)],
       index = match(key, unique(key)),
-      # NULL for a target on the scale the model estimates it.
-      jacobian = if (!target %in% parameter_table[["name"]]) {
-        prior_jacobian(parameter_table, target)
-      }
+      jacobian = jacobian
     )
   })
   draws <- multivariate_prior_draws(
@@ -487,6 +505,47 @@ prior_jacobian <- function(parameter_table, target) {
     ))
   }
   natural_spec[c("transformation", "lower", "upper")]
+}
+
+#' Stop on the mean of a prior on a natural value outside its bounds
+#'
+#' A prior on M takes its mean on the scale of M, so a mean of log(0.2) is
+#' below the lower bound of 0, and the prior pulls M to 0. A mean on a bound
+#' is kept, as a prior can pull a value toward its bound. A bound that is a
+#' growth length is a value of the model, so it is not checked here.
+#'
+#' @param mean The prior's mean, 1 value or 1 per target value.
+#' @param jacobian The target's `transformation`, `lower` and `upper`, from
+#'   prior_jacobian().
+#' @param target The target's natural name, such as "NaturalMortality.M".
+#' @noRd
+check_prior_mean <- function(mean, jacobian, target) {
+  lower <- if (is.numeric(jacobian[["lower"]])) jacobian[["lower"]] else -Inf
+  upper <- if (is.numeric(jacobian[["upper"]])) jacobian[["upper"]] else Inf
+  outside <- mean[mean < lower | mean > upper]
+  if (length(outside) == 0) {
+    return(invisible(TRUE))
+  }
+  label <- sub("^.*\\.", "", target)
+  transformation <- jacobian[["transformation"]]
+  bounds <- if (is.finite(lower) && is.finite(upper)) {
+    cli::format_inline("from {.val {lower}} to {.val {upper}}")
+  } else if (is.finite(lower)) {
+    cli::format_inline("at least {.val {lower}}")
+  } else {
+    cli::format_inline("at most {.val {upper}}")
+  }
+  cli::cli_abort(c(
+    "x" = "The prior on {.val {target}} has the mean
+    {.val {signif(outside, 3)}}, but {.code {label}} is {bounds}.",
+    "i" = "A prior on {.code {label}} takes its mean on the scale of
+    {.code {label}}.",
+    "i" = "For a mean on the scale the model estimates {.code {label}} on,
+    name the target {.code {transformation}({label})} in the formula of
+    {.fn add_priors}.",
+    "i" = "Find the prior rows with {.code dplyr::filter(parameters,
+    distribution_type == \"prior\")}."
+  ))
 }
 
 #' The density of a prior, from its `distribution` column

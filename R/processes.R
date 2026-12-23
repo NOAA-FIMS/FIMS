@@ -1376,7 +1376,10 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' - A module parameter by its tibble label, such as `steepness` or `q`, for
 #'   a prior on the natural value. For MCMC, [fit_fims()] with
 #'   `jacobian = TRUE` adds the log Jacobian of the transformation, so the
-#'   prior is a density of the natural value.
+#'   prior is a density of the natural value. Its mean is on the natural
+#'   scale too, so [initialize_fims()] stops on a mean outside the bounds of
+#'   the value, such as `M ~ normal(mean = log(0.2), sd = 0.2)`, as M cannot be
+#'   below 0. A lognormal prior takes `meanlog`, which is on the log scale.
 #' - The same label with the link of its scale, such as `log(q)` or
 #'   `logit(steepness)`, for a prior on the scale the model estimates it,
 #'   which needs no Jacobian. Any other link stops.

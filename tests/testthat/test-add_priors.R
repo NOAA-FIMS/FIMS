@@ -964,6 +964,61 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
   )
 })
 
+test_that("`initialize_fims()` errors for a prior mean outside the bounds of its natural value", {
+  data <- FIMSFrame(data_big)
+  parameters <- setup_default_parameters(data)
+  m_prior <- function(formula) {
+    initialize_fims(
+      add_priors(parameters, formula, module_name = "NaturalMortality"),
+      data
+    )
+  }
+  #' @description Test that the model stops for a normal prior on the natural M with the mean log(0.2), below the lower bound of 0, and names the target on the log scale.
+  expect_error(
+    object = m_prior(M ~ normal(mean = log(0.2), sd = 0.2)),
+    regexp = paste0(
+      "\"NaturalMortality.M\"\\s+has\\s+the\\s+mean\\s+-1.6(.|\n)*",
+      "`log\\(M\\)`"
+    )
+  )
+  #' @description Test that the model builds the same prior on log M, the scale the model estimates M on.
+  expect_no_error(m_prior(log(M) ~ normal(mean = log(0.2), sd = 0.2)))
+  #' @description Test that the model builds a lognormal prior on the natural M, as its meanlog of log(0.2) is on the log scale.
+  expect_no_error(m_prior(M ~ dlnorm(meanlog = log(0.2), sdlog = 0.2)))
+  #' @description Test that the model builds a normal prior on M with its mean on the lower bound of 0, which pulls M toward 0.
+  expect_no_error(m_prior(M ~ normal(mean = 0, sd = 0.1)))
+  steepness_prior <- add_priors(
+    parameters, steepness ~ normal(mean = 1.2, sd = 0.1),
+    module_name = "Recruitment"
+  )
+  #' @description Test that the model stops for a normal prior on steepness with a mean above its upper bound of 1, and names the target on the logit scale.
+  expect_error(
+    object = initialize_fims(steepness_prior, data),
+    regexp = paste0(
+      "\"Recruitment.steepness\"\\s+has\\s+the\\s+mean\\s+1.2(.|\n)*",
+      "`logit\\(steepness\\)`"
+    )
+  )
+  log_scale <- list(transformation = "log", lower = 0, upper = Inf)
+  #' @description Test that check_prior_mean() stops for a prior with 1 mean per value when 1 of the means is outside the bounds, and shows that mean.
+  expect_error(
+    object = FIMS:::check_prior_mean(
+      c(0.1, -0.2, 0.3), log_scale, "NaturalMortality.M"
+    ),
+    regexp = "has\\s+the\\s+mean\\s+-0.2,"
+  )
+  # An estimated L2 is L1 + exp(x), so its lower bound is L1, a value of the
+  # model (growth_natural_specs()).
+  length_bound <- list(
+    transformation = "log_difference",
+    lower = "Growth.mean_length_young", upper = Inf
+  )
+  #' @description Test that check_prior_mean() does not check a bound that is a growth length, which the model computes.
+  expect_true(
+    FIMS:::check_prior_mean(200, length_bound, "Growth.mean_length_old")
+  )
+})
+
 test_that("`prior_densities()` errors for a prior on a natural value it cannot compute", {
   # A natural growth value is computed from the scale it is estimated on
   # (growth_natural_specs()), so a table without that scale has none.
