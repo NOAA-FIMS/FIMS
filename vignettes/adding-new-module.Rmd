@@ -260,6 +260,8 @@ Compositions of a part, such as `age_comp_retained`, also take the new value. Fo
 - Add the expected values to `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`, and the expected counts to `estimate_row_for_link` and `is_count_without_data` in `R/output.R`.
 - Decide how the part enters `check_discard_compositions()` in `R/retention.R`. `check_composition_link()` in `R/compositions.R` reads the labels from `observation_types()`, so it needs no edit.
 
+A share of a part, such as the share discarded, is a catch row of that disposition with a unit in `share_units` (`R/observations.R`). Its data set type ends in `_proportion`, such as `catch_discarded_proportion`, with its own entry in `observation_types()`, and it is listed in `catch_share_types` and `catch_share_words` in `R/data_type_catch.R`. A share of a new part also needs its expected value in `retained_and_discarded_expected()`, `model_quantities` and `quantity_dimensions`. A share is not an amount, so `catch_amount_types` leaves it out, and it sets no F.
+
 # Adding a growth type
 
 Growth needs inputs that are not parameters (weight data, ages, a length grid), so a growth type is 1 entry in `growth_modules` at the bottom of `R/growth.R`:

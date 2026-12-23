@@ -190,7 +190,7 @@ The `disposition` column says which part of the catch a `catch`, `age_comp`, `le
 
 Each part is compared with its own expected value in the `uncertainty` formula: `log_catch_retained_expected` for retained catch and `log_catch_discarded_expected` for discarded catch. `initialize_fims()` stops when a row names the expected value of another part, such as retained catch compared with `log_catch_expected`.
 
-Each part has 1 row per fleet and time step, or 1 for each level of an axis, with `NA` for age and length, as catch does. Each takes `mt` or `number` for `unit`, with 1 unit for all rows of a fleet and disposition, so a fleet can give its retained catch in weight and its discards in numbers.
+Each part has 1 row per fleet and time step, or 1 for each level of an axis, with `NA` for age and length, as catch does. Each takes `mt` or `number` for `unit`, with 1 unit for all rows of a fleet and disposition, so a fleet can give its retained catch in weight and its discards in numbers. A share of either part, described [below](#shares-of-the-catch-retained-or-discarded), takes a unit of its own.
 
 `FIMSFrame()` fills the missing years of each part a fleet gives with -999. A 0 of either part is left out of the likelihood, as a catch of 0 is.
 
@@ -225,6 +225,34 @@ tibble::tribble(
 )
 ```
 
+### Shares of the catch retained or discarded
+
+A share is the part of a fleet's catch that it discards, or keeps, such as a discard rate from observers. Give it as a `catch` row with the `disposition` `"discarded"` or `"retained"` and an `observed` value from 0 to 1. The `unit` says what the share is of: `"proportion_mt"` for a share of the catch weight, and `"proportion_number"` for a share of the fish caught. `FIMSFrame()` warns on a share outside 0 to 1. Use -999 for a share that is not known.
+
+The expected share discarded by weight is the sum over ages of (1 - R) C w, over the sum of C w. R is retention at age, C is the catch in numbers at age and w is the fleet's weight at age. By numbers it is the same without w, and the share retained uses R in place of 1 - R. A row with `NA` on an axis, such as sex, is the share of the catch of all levels together, not the mean of the shares of each level.
+
+Compare a share with `catch_discarded_proportion_expected` or `catch_retained_proportion_expected`, which are on the natural scale. FIMS has no density bounded by 0 and 1, so use the normal, such as `"~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)"`. The lognormal cannot fit a share of 0. A share of 0, nothing discarded, is data and stays in the likelihood.
+
+Shares by weight and by numbers are both offered because kept and discarded fish of 1 age have the same body weight in the model. When the smaller fish of an age are the ones discarded, the model gives the discards too much weight, so its expected share by weight is too high. A share by numbers avoids this.
+
+A share is not an amount of catch (a row in `mt` or `number`). It sets no `Fmort` rows, and the rules above for a catch of 0 and for parts that contradict the catch do not read it. The warning for catch, retained catch and discarded catch in 1 year counts a share as its part, at overlapping axis levels, and so do the message for the catch with only 1 of its parts and the message for `discard_mortality` 1. A fleet with shares needs its catch, retained catch or discarded catch in `mt` or `number` too, or `FIMSFrame()` stops, because the fleet would not fish. All shares of a fleet and disposition take 1 unit, which need not match the unit of its catch in `mt` or `number`.
+
+A fleet with shares also needs Retention parameters, or `initialize_fims()` stops. Without them the fleet keeps all of its catch, so its share retained is 1 and its share discarded is 0.
+
+```{r catch-shares}
+# A pot fishery keeps 1,200 mt in 2020, and observers count 20% of the crabs
+# it catches as discarded. A longline fishery catches 800 mt in 2020 and
+# discards 5% of it by weight, and discards nothing in 2021.
+tibble::tribble(
+  ~type, ~fleet, ~timing, ~disposition, ~observed, ~unit, ~uncertainty,
+  "catch", "pot", 2020, "retained", 1200, "mt", "~ dlnorm(meanlog = log_catch_retained_expected, sdlog = 0.05)",
+  "catch", "pot", 2020, "discarded", 0.2, "proportion_number", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)",
+  "catch", "longline", 2020, NA, 800, "mt", "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.05)",
+  "catch", "longline", 2020, "discarded", 0.05, "proportion_mt", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.02)",
+  "catch", "longline", 2021, "discarded", 0, "proportion_mt", "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.02)"
+)
+```
+
 ### Compositions of the retained and discarded catch
 
 Age compositions, length compositions and conditional age-at-length can also be of the retained or the discarded catch, with the `disposition` `"retained"` or `"discarded"`. For example, port samples of landings are of the retained catch, and observer samples of discarded fish are of the discarded catch. They inform the Retention parameters, because the ages or sizes kept and discarded show where retention rises.
@@ -241,7 +269,7 @@ A fleet with no Retention parameters keeps every fish. `initialize_fims()` stops
 
 As for catch, the warning and the message count a part only where it overlaps the composition of all of the catch: on every axis, the 2 rows have the same level or 1 of them has `NA`. So compositions of all of the catch of females and of the retained catch of males are independent, and give no message.
 
-Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions. Discarded compositions, and retained or discarded catch, inform it.
+Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions. Discarded compositions, retained or discarded catch, and shares of the catch inform it.
 
 ```{r retained-discarded-compositions}
 # Port samples of the pot fishery's landings and observer samples of its
