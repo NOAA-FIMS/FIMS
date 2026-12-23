@@ -23,7 +23,10 @@
 #' @param fit A FIMSFit from fit_fims().
 #' @param number_of_simulations Number of data sets.
 #' @param random_effects "keep" to hold random effects at their fitted values,
-#'   or "redraw" to draw new ones from their densities.
+#'   or "redraw" to draw new ones from their densities. Recruitment as `log_r`
+#'   ([add_process()]) is redrawn year by year: each value is the log of the
+#'   stock-recruit curve at the new spawning biomass of the year before, plus
+#'   a residual from its process.
 #' @return A list with 1 element per data set. Each has `data` (a tibble for
 #'   FIMSFrame()), `parameters` (the flat parameter list used) and `truth`
 #'   (the model's predictions at those values).
@@ -71,10 +74,18 @@ simulate_fims <- function(fit, number_of_simulations = 1,
 #' process (fixed effects) keeps its fitted values, as do all other
 #' parameters. Constant values keep theirs (see process_densities()), and so
 #' does the first estimated value of a random walk, a fixed effect.
+#'
+#' A process whose mean is a model quantity, such as log_r around the
+#' stock-recruit curve, is redrawn after the others, as its mean reads the
+#' population they drive. Its residuals are drawn at mean 0 with its own
+#' draw, iid or AR1. Then each value is set to its mean plus its residual,
+#' year by year, as the curve reads the recruitment of the years before
+#' (fill_process_means()).
 #' @noRd
 redraw_random_effects <- function(parameters, input) {
   splits <- input[["model_data"]][["split_parameters"]]
   whole <- assemble_split_parameters(parameters, splits)
+  population_mean_densities <- list()
   for (density in input[["model_data"]][["densities"]]) {
     if (density[["distribution_type"]] != "process") {
       next
@@ -105,12 +116,8 @@ redraw_random_effects <- function(parameters, input) {
       ))
     }
     if (density[["expected"]][[1]][["kind"]] == "population") {
-      cli::cli_abort(c(
-        "x" = "Cannot redraw {.val {targets}}.",
-        "i" = "Its mean depends on the population it drives, so it cannot be
-        drawn before the population.",
-        "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
-      ))
+      population_mean_densities <- c(population_mean_densities, list(density))
+      next
     }
     inputs <- density_inputs(density, whole, model = NULL, model_data = NULL)
     drawn <- do.call(
@@ -140,7 +147,31 @@ redraw_random_effects <- function(parameters, input) {
       }
     }
   }
-  parameters
+  if (length(population_mean_densities) == 0) {
+    return(parameters)
+  }
+  model_data <- input[["model_data"]]
+  model <- model_predictions(parameters, model_data)
+  residuals <- list()
+  for (density in population_mean_densities) {
+    target <- density_targets(density)
+    inputs <- density_inputs(density, model[["parameters"]], model, model_data)
+    residuals[[target]] <- do.call(
+      density_draw(density),
+      c(
+        list(inputs[["observed"]], 0 * inputs[["expected"]]),
+        inputs[["hyperparameters"]]
+      )
+    )
+    # fill_process_means() sets the missing values, so the random effects are
+    # NA here and the fixed values are kept.
+    if (utils::hasName(splits, target)) {
+      parameters[[paste0(target, "|random")]][] <- NA
+    } else {
+      parameters[[target]][] <- NA
+    }
+  }
+  fill_process_means(parameters, model_data, residuals)
 }
 
 #' New observations for every data set, from the model's predictions

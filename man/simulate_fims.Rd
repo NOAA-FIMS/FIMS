@@ -16,7 +16,10 @@ simulate_fims(
 \item{number_of_simulations}{Number of data sets.}
 
 \item{random_effects}{"keep" to hold random effects at their fitted values,
-or "redraw" to draw new ones from their densities.}
+or "redraw" to draw new ones from their densities. Recruitment as \code{log_r}
+(\code{\link[=add_process]{add_process()}}) is redrawn year by year: each value is the log of the
+stock-recruit curve at the new spawning biomass of the year before, plus
+a residual from its process.}
 }
 \value{
 A list with 1 element per data set. Each has \code{data} (a tibble for

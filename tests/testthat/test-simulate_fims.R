@@ -507,24 +507,129 @@ test_that("`redraw_random_effects()` redraws a correlated process with its corre
   clear()
 })
 
-## Error handling ----
-test_that("`simulate_fims()` returns correct error messages", {
-  # A log_r process varies around the stock-recruit curve, which depends on
-  # the recruitment it drives, so it cannot be drawn first. log_r reads no
-  # deviations before the 2nd year, so the initial numbers are Free.
+test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve plus residuals from its process, on both cores", {
+  # log_r around the curve with a constant sd of 0.3, iid or AR1 with a
+  # constant rho of 0.6. log_r is the only random effect, so its residuals
+  # are the first draws after the seed, drawn again here from stats::rnorm().
+  process_sd <- 0.3
+  rho <- 0.6
+  n_values <- get_n_years(data_missing) - 1
+  iid_residuals <- withr::with_seed(1, stats::rnorm(n_values, 0, process_sd))
+  # An AR1 residual: the first from the stationary sd, and each later one
+  # rho times the one before plus an innovation with the process sd.
+  ar1_residuals <- withr::with_seed(1, {
+    residuals <- numeric(n_values)
+    residuals[1] <- stats::rnorm(1, 0, process_sd / sqrt(1 - rho^2))
+    for (year in 2:n_values) {
+      residuals[year] <- rho * residuals[year - 1] +
+        stats::rnorm(1, 0, process_sd)
+    }
+    residuals
+  })
+  free <- setup_default_parameters(data_missing, initial_numbers = "Free")
+  cases <- list(
+    iid = list(
+      parameters = add_process(
+        free, log_r ~ (1 | year),
+        module_name = "Recruitment", data = data_missing,
+        sd = list(value = process_sd, estimation_type = "constant")
+      ),
+      residuals = iid_residuals
+    ),
+    ar1 = list(
+      parameters = add_process(
+        free, log_r ~ ar1(1 | year),
+        module_name = "Recruitment", data = data_missing,
+        sd = list(value = process_sd, estimation_type = "constant"),
+        rho = list(value = rho, estimation_type = "constant")
+      ),
+      residuals = ar1_residuals
+    )
+  )
+  for (core in c("catch_at_age", "schedule")) {
+    for (structure in names(cases)) {
+      input <- withr::with_options(
+        list(fims.core = core),
+        initialize_fims(cases[[structure]][["parameters"]], data_missing)
+      )
+      redrawn <- withr::with_seed(
+        1, FIMS:::redraw_random_effects(input[["parameters"]], input)
+      )
+      # The curve at the redrawn values, which reads the redrawn recruitment
+      # of the years before.
+      curve <- FIMS:::model_predictions(redrawn, input[["model_data"]])[[
+        "population"
+      ]][["log_expected_recruitment"]]
+      #' @description Test that each redrawn log_r value is the stock-recruit curve at the redrawn values plus its residual, iid and AR1, on both cores.
+      expect_lt(
+        object = max(abs(
+          as.vector(redrawn[["Recruitment.log_r"]]) - curve -
+            cases[[structure]][["residuals"]]
+        )),
+        expected = 1e-12,
+        label = paste(core, structure)
+      )
+    }
+  }
+})
+
+test_that("refits to data simulated with redrawn log_r estimate its sd", {
+  # 2 refits, which take about 10 seconds.
+  testthat::skip_if(
+    Sys.getenv("RUN_SLOW_TESTS") != "true",
+    "Skipping: RUN_SLOW_TESTS is not set to true."
+  )
+  # log_r with an sd of 0.2, estimated in the refits. The truth is the model
+  # at its start values, with log_r at the stock-recruit curve.
   log_r_fit <- data_missing |>
     setup_default_parameters(initial_numbers = "Free") |>
-    dplyr::mutate(
-      label = dplyr::if_else(label == "log_devs", "log_r", label),
-      value = dplyr::if_else(label == "log_r", log(1e6), value)
+    add_process(
+      log_r ~ (1 | year),
+      module_name = "Recruitment", data = data_missing,
+      sd = list(value = 0.2, estimation_type = "fixed_effects")
     ) |>
     initialize_fims(data = data_missing) |>
     fit_fims(optimize = FALSE)
-  #' @description Test that `simulate_fims()` errors when asked to redraw log_r, whose mean depends on the population.
-  expect_error(
-    object = simulate_fims(log_r_fit, random_effects = "redraw"),
-    regexp = "Cannot redraw"
+  simulations <- withr::with_seed(
+    1, simulate_fims(log_r_fit, 2, random_effects = "redraw")
   )
+  for (simulation in simulations) {
+    # The refits may warn about their gradients. The test checks the size of
+    # the gradient instead.
+    refit <- suppressWarnings(
+      FIMSFrame(simulation[["data"]]) |>
+        initialize_fims(parameters = get_input(log_r_fit)[["tibble"]]) |>
+        fit_fims(get_sd = FALSE)
+    )
+    obj <- get_obj(refit)
+    estimates <- obj[["env"]][["parList"]](
+      par = obj[["env"]][["last.par.best"]]
+    )
+    population <- FIMS:::model_predictions(
+      estimates, get_input(refit)[["model_data"]]
+    )[["population"]]
+    #' @description Test that nlminb converges on each refit to data with redrawn log_r, with a largest gradient below 0.01.
+    expect_true(
+      get_opt(refit)[["convergence"]] == 0 && get_max_gradient(refit) <= 0.01
+    )
+    #' @description Test that each refit estimates the log_r sd within 25% of the 0.2 it was drawn at.
+    expect_lt(
+      object = abs(exp(estimates[["Recruitment.log_r_log_sd"]]) / 0.2 - 1),
+      expected = 0.25
+    )
+    #' @description Test that each refit recovers spawning biomass within 25% of the truth in every year.
+    expect_lt(
+      object = max(abs(
+        population[["spawning_biomass"]] /
+          simulation[["truth"]][["population"]][["spawning_biomass"]] - 1
+      )),
+      expected = 0.25
+    )
+  }
+})
+
+## Error handling ----
+test_that("`simulate_fims()` returns correct error messages", {
   #' @description Test that `simulate_fims()` errors for a `random_effects` value other than "keep" or "redraw".
   expect_error(
     object = simulate_fims(fit, random_effects = "resample"),
