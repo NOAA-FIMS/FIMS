@@ -281,7 +281,7 @@ test_that("`check_discard_data()` returns correct error messages", {
     sex_part("discarded", "female", 5, share = 0.2),
     sex_part("discarded", "male", 5, share = 0.2)
   )
-  #' @description Test that `check_discard_data()` warns for catch with sex NA and retained and discarded catch by sex in 1 year, as it checks by fleet and year only.
+  #' @description Test that `check_discard_data()` warns for catch with sex NA and retained and discarded catch by sex in 1 year, as the catch with sex NA covers every part.
   expect_warning(
     object = FIMS:::check_discard_data(retention_parameters, by_sex_data),
     regexp = "fleet1.* has catch, retained catch and(.|\n)*year\\s+5\\."
@@ -324,6 +324,17 @@ test_that("`check_discard_data()` returns correct error messages", {
     catch_part(NA),
     catch_part("retained", share = 0.6) |>
       dplyr::mutate(observed = dplyr::if_else(timing == 3, NA, observed))
+  )
+  # Catch of females in every year, with retained catch of males, or with
+  # retained catch of females and discarded catch of males.
+  females_catch <- sex_part(NA, "female", share = 0.5)
+  males_retained <- sex_frame(
+    females_catch, sex_part("retained", "male", share = 0.3)
+  )
+  females_retained_males_discarded <- sex_frame(
+    females_catch,
+    sex_part("retained", "female", share = 0.3),
+    sex_part("discarded", "male", share = 0.2)
   )
   #' @description Test that `check_discard_data()` gives a message, naming the years, when a fleet with Retention rows fits its catch and its retained catch in the same years.
   expect_message(
@@ -381,6 +392,21 @@ test_that("`check_discard_data()` returns correct error messages", {
   expect_message(
     object = FIMS:::check_discard_data(retention_parameters, na_retained),
     regexp = any_wrap("with its retained catch in years 1-2, 4-30.")
+  )
+  #' @description Test that `check_discard_data()` gives no message for catch of females with retained catch of males, as the 2 do not overlap, so they are independent.
+  expect_no_message(
+    object = FIMS:::check_discard_data(retention_parameters, males_retained)
+  )
+  #' @description Test that `check_discard_data()` does not warn for catch of females with retained catch of females and discarded catch of males, and gives the message for the retained catch, the only part the catch covers.
+  expect_message(
+    object = expect_no_warning(
+      object = FIMS:::check_discard_data(
+        retention_parameters, females_retained_males_discarded
+      )
+    ),
+    regexp = any_wrap(
+      "fits its total catch with its retained catch in years 1-30."
+    )
   )
   for (core in cores) {
     withr::local_options(fims.core = core)

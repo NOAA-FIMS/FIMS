@@ -204,6 +204,8 @@ Retained and discarded catch are parts of the catch, so `initialize_fims()` stop
 
 `initialize_fims()` warns when a fleet with Retention parameters has its catch, retained catch and discarded catch all above 0 in 1 year. If the discards are the catch minus the retained catch, the catch is counted twice in the likelihood. With the catch and only 1 of its parts above 0 in a year, it gives a message that the 2 are not independent, so 1 of them can be down-weighted with a larger SD in its `uncertainty` formula.
 
+The warning and the message count a part only where it overlaps the catch: on every axis, the 2 rows have the same level or 1 of them has `NA`. So catch of females and retained catch of males are independent, and give no message.
+
 A fleet with no Retention parameters keeps every fish, so its retained catch is its catch. `initialize_fims()` stops when it has discarded catch, or catch and retained catch in the same year. It warns when `Fmort` is estimated in a year with a retained catch of 0. Without Retention parameters, give dead discards as the `catch` of a fleet of their own.
 
 `asymptote` is the highest share kept at any age, from 0 to 1. It is estimated on the logit scale. Its default of `plogis(20)` keeps almost every fish, and a bycatch fleet that keeps none of its catch, such as the trawl fleet below, needs `asymptote` `plogis(-20)`. To estimate it, start it at 0.5, because near `plogis(20)` its gradient is about 0.

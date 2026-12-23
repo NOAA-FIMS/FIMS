@@ -421,11 +421,14 @@ check_retention_rows <- function(parameters,
 #' fleet with discarded catch above 0 and `discard_mortality` 1 in every row
 #' gets a message, as every discarded fish then dies.
 #'
-#' The stop for discards, the warning and the message for 1 part are by fleet
-#' and year, whatever the axis levels of the rows. Rows of -999 or NA are
-#' missing, so they do not count, apart from the stop for discarded catch
-#' rows. A 0 is left out of the likelihood (read_catch()), so it does not
-#' count as fit.
+#' The stop for discards is by fleet and year, whatever the axis levels of
+#' the rows. The warning and the message for 1 part are by year and catch
+#' row: a part counts for a catch row when their levels overlap, the same
+#' level or NA on every axis. Catch of females and retained catch of males
+#' do not overlap, so they are independent. Rows of -999 or NA are missing,
+#' so they do not count, apart from the stop for discarded catch rows. A 0
+#' is left out of the likelihood (read_catch()), so it does not count as
+#' fit.
 #'
 #' @param parameters The parameter tibble.
 #' @param data A FIMSFrame.
@@ -551,8 +554,6 @@ check_discard_data <- function(parameters, data) {
     }
     # In each year, the types given above 0, which are fit, and the types
     # given only as 0.
-    # TODO: To check by axis level, group by year and overlapping levels: the
-    # same level, or a level and NA, which sums over the axis.
     years <- given_rows |>
       dplyr::summarize(
         fit = list(unique(.data[["type"]][.data[["observed"]] > 0])),
@@ -601,9 +602,30 @@ check_discard_data <- function(parameters, data) {
       }
       next
     }
-    all_years <- years[["timing"]][has(years[["fit"]], "catch") &
-      has(years[["fit"]], "catch_retained") &
-      has(years[["fit"]], "catch_discarded")]
+    # The parts above 0 that each catch row above 0 overlaps, in its year. On
+    # every axis, the 2 rows have the same level or 1 of them has NA, the
+    # sum over the axis. A part is fit on its own and again inside the catch
+    # it overlaps.
+    overlaps <- Reduce(`&`, lapply(axes, function(axis) {
+      level <- pairs[[axis]]
+      part_level <- pairs[[paste0(axis, "_part")]]
+      is.na(level) | is.na(part_level) | level == part_level
+    }), rep(TRUE, nrow(pairs)))
+    fit_parts <- pairs[
+      pairs[["observed"]] > 0 & pairs[["observed_part"]] > 0 & overlaps,
+    ] |>
+      dplyr::summarize(
+        has_retained = any(.data[["type_part"]] == "catch_retained"),
+        has_discarded = any(.data[["type_part"]] == "catch_discarded"),
+        .by = c("timing", "catch_levels")
+      )
+    years_with <- function(is_year) {
+      years <- unique(fit_parts[["timing"]][is_year])
+      years[order(years)]
+    }
+    all_years <- years_with(
+      fit_parts[["has_retained"]] & fit_parts[["has_discarded"]]
+    )
     if (length(all_years) > 0) {
       cli::cli_warn(c(
         "!" = "Fleet {.val {fleet}} has catch, retained catch and discarded
@@ -616,19 +638,13 @@ check_discard_data <- function(parameters, data) {
         "i" = find_data_rows
       ))
     }
-    # Years in which the catch and exactly 1 of its parts are above 0. The
-    # part is fit on its own and again inside the catch.
-    is_one_part <- has(years[["fit"]], "catch") &
-      xor(
-        has(years[["fit"]], "catch_retained"),
-        has(years[["fit"]], "catch_discarded")
-      )
-    retained_years <- years[["timing"]][
-      is_one_part & has(years[["fit"]], "catch_retained")
-    ]
-    discarded_years <- years[["timing"]][
-      is_one_part & has(years[["fit"]], "catch_discarded")
-    ]
+    # Years in which a catch row overlaps exactly 1 of its parts.
+    retained_years <- years_with(
+      fit_parts[["has_retained"]] & !fit_parts[["has_discarded"]]
+    )
+    discarded_years <- years_with(
+      !fit_parts[["has_retained"]] & fit_parts[["has_discarded"]]
+    )
     if (length(retained_years) > 0 || length(discarded_years) > 0) {
       cli::cli_inform(c(
         "i" = if (length(retained_years) > 0) {
