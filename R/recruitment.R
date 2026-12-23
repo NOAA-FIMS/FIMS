@@ -122,7 +122,8 @@ numbers_per_recruit <- function(mortality_M) {
 # A process gives log recruitment in a year from that year's value of its
 # parameter (`process_value`) and the log of median recruitment from the
 # stock-recruit curve, R_hat. The mean of the process density is 0 for
-# deviations and log R_hat for log recruitment (see recruitment_process_means
+# deviations, unless add_process() wrote expected_mean rows, and log R_hat
+# for log recruitment (the `process_mean` of log_r in recruitment_declaration
 # below).
 
 #' Recruitment process: log deviations from the stock-recruit curve
@@ -221,17 +222,15 @@ recruitment_process_functions <- list(
   log_r = log_r_recruitment_process
 )
 
-# The mean of each process's density: "zero" for deviations, or the name of
-# the population quantity it varies around.
-recruitment_process_means <- list(
-  log_devs = "zero",
-  log_r = "log_expected_recruitment"
-)
-
 # The rules of the Recruitment labels that are not labels of a form. The
 # columns are described in "Module declarations" in R/modules.R. The
 # stock-recruit forms' rules sit with each form.
-# - log_devs and log_r: the recruitment process, 1 value per year.
+# - log_devs: log deviations from the stock-recruit curve, with mean 0 or
+#   the expected_mean rows add_process() writes. Their years follow the
+#   initial numbers (check_parameter_years()).
+# - log_r: log recruitment, with the log of the stock-recruit curve as its
+#   mean, from the 2nd model year. The curve reads the spawning biomass of
+#   the year before, which the first year does not have.
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
 #   when not given, as in the catch-at-age model.
 recruitment_declaration <- list(
@@ -240,8 +239,10 @@ recruitment_declaration <- list(
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_devs", NA, NA, FALSE, FALSE, FALSE,
-    "log_r", NA, NA, FALSE, FALSE, FALSE,
-    "recruitment_lag", NA, NA, FALSE, TRUE, TRUE
+    ~process_mean, ~process_structures,
+    "log_devs", NA, NA, FALSE, FALSE, FALSE, NA, NA,
+    "log_r", NA, "after_first", FALSE, FALSE, FALSE,
+    "log_expected_recruitment", NA,
+    "recruitment_lag", NA, NA, FALSE, TRUE, TRUE, NA, NA
   )
 )

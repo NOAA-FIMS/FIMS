@@ -27,7 +27,6 @@ lookup_tables <- list(
   recruitment_process_functions = FIMS:::recruitment_process_functions,
   growth_modules = FIMS:::growth_modules,
   density_functions = FIMS:::density_functions,
-  recruitment_process_means = FIMS:::recruitment_process_means,
   model_functions = FIMS:::model_functions
 )
 
@@ -518,11 +517,9 @@ test_that("no module function, or package function it calls, changes state outsi
       entry[["lpdf"]]
     }
   }
-  # The means tables hold names, not functions. model_functions builds the
-  # whole model, and its report assigns values to local names.
-  is_module_table <- !vapply(lookup_tables, function(table) {
-    is.character(table[[1]])
-  }, logical(1)) & names(lookup_tables) != "model_functions"
+  # model_functions builds the whole model, and its report assigns values to
+  # local names.
+  is_module_table <- names(lookup_tables) != "model_functions"
   module_functions <- lapply(lookup_tables[is_module_table], function(table) {
     lapply(table, module_function)
   })

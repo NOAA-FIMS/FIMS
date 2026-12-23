@@ -158,6 +158,39 @@ test_that("`add_process()` writes the rows of an AR1 process around time blocks"
   )
 })
 
+test_that("`add_process()` writes expected_mean rows around time blocks on recruitment deviations", {
+  # Free initial numbers give log_devs from the 2nd model year. The default
+  # recruitment process, its log_sd row and the process columns of log_devs,
+  # is removed, so add_process() writes the only process on them.
+  parameters <- setup_default_parameters(
+    FIMSFrame(data_big),
+    initial_numbers = "Free"
+  ) |>
+    dplyr::filter(!(module_name == "Recruitment" & label == "log_sd")) |>
+    dplyr::mutate(
+      is_log_devs = label == "log_devs",
+      estimation_type = dplyr::if_else(
+        is_log_devs, "constant", estimation_type
+      ),
+      distribution_type = dplyr::if_else(is_log_devs, NA, distribution_type),
+      distribution = dplyr::if_else(is_log_devs, NA, distribution)
+    ) |>
+    dplyr::select(-"is_log_devs") |>
+    add_process(
+      log_devs ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
+      module_name = "Recruitment",
+      sd = list(value = 0.5, estimation_type = "constant")
+    )
+  expected_mean_rows <- dplyr::filter(parameters, label == "expected_mean")
+  #' @description Test that `add_process()` on log_devs writes 1 expected_mean row per year from year 2, shared within each time block, as for any other parameter.
+  expect_equal(
+    object = expected_mean_rows[["map_group"]],
+    expected = rep(c(1L, 2L), c(14, 15))
+  )
+  #' @description Test that `add_process()` names log_devs in the target_label of the expected_mean rows.
+  expect_true(all(expected_mean_rows[["target_label"]] == "log_devs"))
+})
+
 test_that("`add_process()` makes the first year of a random walk a fixed effect", {
   parameters <- small_parameters |>
     add_process(

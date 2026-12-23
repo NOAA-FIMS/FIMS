@@ -147,11 +147,20 @@ per_year <- function(value, n_years) {
 # - labels: 1 row for each label of the module type that is not a label of a
 #   form, such as Recruitment's recruitment_lag, or NULL. Growth, whose forms
 #   are not fims_form() entries, lists its labels here too. The columns are
-#   those of a form's rules (R/forms.R) and 2 more:
+#   those of a form's rules (R/forms.R) and 4 more:
 #   - schedule_only: TRUE when only the schedule core reads the label.
 #   - is_input: TRUE when the schedule reads the label when the model is
 #     built, to place events in the year. It is then an input, not an RTMB
 #     parameter.
+#   - process_mean: the mean of a process on the label
+#     (process_densities()). NA: the expected_mean rows add_process()
+#     writes, or 0 without them, as for log_devs. "zero": 0, with no
+#     expected_mean row, as for log_survival_devs. The name of a population
+#     quantity, such as "log_expected_recruitment" for log_r: that quantity,
+#     when there is no expected_mean row.
+#   - process_structures: the process structures (re_structure values) that
+#     add_process() writes on the label, such as c("iid", "ar1"), or NA for
+#     any.
 
 #' The module declarations, by module type
 #'
@@ -193,8 +202,9 @@ declared_forms <- function() {
 #'
 #' @return A tibble with 1 row per rule: `module_name`, `module_type` (the
 #'   form, or NA for a label of the module type itself), `label`, `by_age`,
-#'   `by_year`, `per_category`, `schedule_only` and `is_input`. A module
-#'   type's own labels come before its forms' labels.
+#'   `by_year`, `per_category`, `schedule_only`, `is_input`, `process_mean`
+#'   and `process_structures`. A module type's own labels come before its
+#'   forms' labels.
 #' @noRd
 declared_rules <- function() {
   declarations <- module_declarations()
@@ -224,11 +234,13 @@ declared_rules <- function() {
 #' and `label`. So 2 module types, or 2 forms, can give 1 label different
 #' rules. A row with no rule, such as a process's sd or a Transition value,
 #' takes the defaults: 1 value for every age, may vary by year, not per
-#' category, read by both cores, and not an input.
+#' category, read by both cores, not an input, and NA for the process mean
+#' and structures.
 #'
 #' @param parameters Rows of the parameter tibble.
 #' @return A tibble with 1 row per row of `parameters`: `by_age`, `by_year`,
-#'   `per_category`, `schedule_only` and `is_input`.
+#'   `per_category`, `schedule_only`, `is_input`, `process_mean` and
+#'   `process_structures`.
 #' @noRd
 parameter_rules <- function(parameters) {
   rules <- declared_rules()
@@ -245,7 +257,8 @@ parameter_rules <- function(parameters) {
   )
   defaults <- tibble::tibble(
     by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
-    schedule_only = FALSE, is_input = FALSE
+    schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
+    process_structures = NA
   )
   rules <- dplyr::bind_rows(rules[names(defaults)], defaults)
   index[is.na(index)] <- nrow(rules)
@@ -277,11 +290,24 @@ module_names_owned_by <- function(owner) {
 #' @param declarations A list of declarations named by module type.
 #' @noRd
 check_module_declarations <- function(declarations = module_declarations()) {
+  # A process mean must be a quantity of both cores, so a model gives the
+  # same mean whichever core builds it.
+  population_quantities <- Reduce(intersect, lapply(
+    model_quantities, function(quantities) quantities[["population"]]
+  ))
   allowed <- c(
     rule_values,
-    list(schedule_only = c(TRUE, FALSE), is_input = c(TRUE, FALSE))
+    list(
+      schedule_only = c(TRUE, FALSE), is_input = c(TRUE, FALSE),
+      process_mean = c(NA, "zero", population_quantities)
+    )
   )
-  columns <- c("label", names(allowed))
+  columns <- c("label", names(allowed), "process_structures")
+  # The re_structure values that process_densities() reads: iid and each
+  # density with no formula, except dmvnorm, which no re_structure names.
+  structures <- c("iid", setdiff(names(Filter(
+    function(entry) is.null(entry[["formula"]]), density_functions
+  )), "dmvnorm"))
   problems <- character(0)
   for (module_name in names(declarations)) {
     declaration <- declarations[[module_name]]
@@ -337,6 +363,18 @@ check_module_declarations <- function(declarations = module_declarations()) {
           not {.val {allowed[[column]]}}."
         ))
       }
+    }
+    is_wrong_structure <- vapply(
+      as.list(labels[["process_structures"]]),
+      function(value) !all(is.na(value)) && !all(value %in% structures),
+      logical(1)
+    )
+    if (any(is_wrong_structure)) {
+      problems <- c(problems, cli::format_inline(
+        "{module_name}: {.val {labels[['label']][is_wrong_structure]}}
+        {?has/have} {.var process_structures} that are not NA or among
+        {.val {structures}}."
+      ))
     }
     is_input_only <- labels[["is_input"]] & !labels[["schedule_only"]]
     if (any(is_input_only)) {

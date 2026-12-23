@@ -17,30 +17,26 @@
 #   read, 1 value or 1 per year. 0 when not given, as in the catch-at-age
 #   model.
 # - log_survival_devs: the log deviation of survival into each age above the
-#   youngest, from the 2nd model year (add_survival_deviation_rows()).
+#   youngest, from the 2nd model year (add_survival_deviation_rows()). Their
+#   process has mean 0 and no expected_mean row, as recruitment log_devs
+#   have, because a mean survival deviation would be confounded with natural
+#   mortality. It is iid by age and year ((1 | age:year)), an AR1 process
+#   across the ages of each year (ar1(0 + age | year)) or the 2D AR1
+#   (ar1(ar1(0 + age | year))).
 population_declaration <- list(
   forms = NULL,
   owner = NULL,
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "proportion_female", "each_or_all", "no", TRUE, FALSE, FALSE,
-    "recruitment_proportion", NA, NA, TRUE, TRUE, FALSE,
-    "spawning_fraction", NA, NA, FALSE, TRUE, TRUE,
+    ~process_mean, ~process_structures,
+    "proportion_female", "each_or_all", "no", TRUE, FALSE, FALSE, NA, NA,
+    "recruitment_proportion", NA, NA, TRUE, TRUE, FALSE, NA, NA,
+    "spawning_fraction", NA, NA, FALSE, TRUE, TRUE, NA, NA,
     "log_survival_devs", "each_after_first", "after_first", FALSE, FALSE,
-    FALSE
+    FALSE, "zero", c("iid", "ar1_age", "ar1_age_year")
   )
 )
-
-# Labels whose process has mean 0 and no expected_mean row, as recruitment
-# log_devs have. A mean survival deviation would be confounded with natural
-# mortality.
-zero_mean_labels <- "log_survival_devs"
-
-# The process structures of survival deviations: iid by age and year
-# ((1 | age:year)), an AR1 process across the ages of each year
-# (ar1(0 + age | year)) and the 2D AR1 (ar1(ar1(0 + age | year))).
-survival_deviation_structures <- c("iid", "ar1_age", "ar1_age_year")
 
 #' Write the rows of survival deviations for their process
 #'
@@ -56,9 +52,9 @@ survival_deviation_structures <- c("iid", "ar1_age", "ar1_age_year")
 #' check_survival_deviation_rows() checks them as initialize_fims() does.
 #'
 #' The process is iid by age and year, an AR1 process across the ages of
-#' each year, or the 2D AR1 by age and year (survival_deviation_structures).
-#' It has mean 0 and no bias correction, so a deviation of 0 is the median
-#' survival, as for recruitment log_devs.
+#' each year, or the 2D AR1 by age and year (its `process_structures` in
+#' population_declaration). It has mean 0 and no bias correction, so a
+#' deviation of 0 is the median survival, as for recruitment log_devs.
 #'
 #' @inheritParams add_process
 #' @param formula_terms The output of parse_process_formula().
@@ -66,9 +62,15 @@ survival_deviation_structures <- c("iid", "ar1_age", "ar1_age_year")
 #' @noRd
 add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   random_term <- formula_terms[["random"]]
-  is_by_age_and_year <- isTRUE(
-    random_term[["structure"]] %in% survival_deviation_structures
-  ) && setequal(formula_terms[["random_variables"]], c("age", "year"))
+  structures <- declared_rules() |>
+    dplyr::filter(
+      .data[["module_name"]] == "Population",
+      .data[["label"]] == "log_survival_devs"
+    ) |>
+    dplyr::pull("process_structures") |>
+    unlist()
+  is_by_age_and_year <- isTRUE(random_term[["structure"]] %in% structures) &&
+    setequal(formula_terms[["random_variables"]], c("age", "year"))
   if (!is_by_age_and_year || !identical(formula_terms[["fixed"]], 1)) {
     cli::cli_abort(c(
       "x" = "The process on {.val log_survival_devs} is not
@@ -146,7 +148,14 @@ check_survival_deviation_rows <- function(parameters) {
   has_mean <- any(is_population &
     parameters[["target_label"]] %in% "log_survival_devs" &
     parameters[["label"]] %in% "expected_mean")
-  is_supported <- structures %in% survival_deviation_structures
+  supported <- declared_rules() |>
+    dplyr::filter(
+      .data[["module_name"]] == "Population",
+      .data[["label"]] == "log_survival_devs"
+    ) |>
+    dplyr::pull("process_structures") |>
+    unlist()
+  is_supported <- structures %in% supported
   if (all(is_supported) && !has_mean) {
     return(invisible(TRUE))
   }

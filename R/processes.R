@@ -762,10 +762,11 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
       estimation_type = sd[["estimation_type"]]
     )
   )
-  # A random walk has no mean, a zero-mean label, such as
-  # log_survival_devs, has mean 0 by its rule (process_densities()), and 0
-  # in the formula leaves the mean out.
-  if (process_structure != "rw" && !target %in% zero_mean_labels &&
+  # A random walk has no mean, a label whose process_mean is "zero", such as
+  # log_survival_devs, has mean 0 (process_densities()), and 0 in the
+  # formula leaves the mean out.
+  if (process_structure != "rw" &&
+    !parameter_rules(rows[1, ])[["process_mean"]] %in% "zero" &&
     process[["formula_terms"]][["has_mean"]]) {
     hyperparameters[[2]] <- rows |>
       dplyr::mutate(

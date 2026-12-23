@@ -219,7 +219,7 @@ test_that("each recruitment process's tape is valid away from the start", {
     dplyr::pull(value)
   is_process <- free_parameters[["label"]] == "log_devs"
   for (process in names(FIMS:::recruitment_process_functions)) {
-    is_deviation <- FIMS:::recruitment_process_means[[process]] == "zero"
+    is_deviation <- process == "log_devs"
     starting_value <- if (is_deviation) 0 else log_rzero
     retape <- free_parameters |>
       dplyr::mutate(

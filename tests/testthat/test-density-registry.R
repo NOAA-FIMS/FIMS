@@ -546,11 +546,11 @@ test_that("a misspelled name in any density stops, naming it", {
 })
 
 test_that("a misspelled process mean, or a quantity not made, stops", {
-  local_mocked_bindings(
-    recruitment_process_means = list(
-      log_devs = "zero", log_r = "log_expected_recruitmnt"
-    )
-  )
+  misspelled <- FIMS:::recruitment_declaration
+  is_log_r <- misspelled[["labels"]][["label"]] == "log_r"
+  misspelled[["labels"]][["process_mean"]][is_log_r] <-
+    "log_expected_recruitmnt"
+  local_mocked_bindings(recruitment_declaration = misspelled)
   # log_r reads no deviations before the 2nd year, so the initial numbers are
   # Free.
   log_r_parameters <- setup_default_parameters(

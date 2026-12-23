@@ -124,7 +124,7 @@ test_that("each recruitment process's tape matches plain R", {
     dplyr::pull(value)
   is_process <- free_parameters[["label"]] == "log_devs"
   for (process in names(FIMS:::recruitment_process_functions)) {
-    is_deviation <- FIMS:::recruitment_process_means[[process]] == "zero"
+    is_deviation <- process == "log_devs"
     starting_value <- if (is_deviation) 0 else log_rzero
     #' @description Test that the tape with each recruitment process matches plain R near its starting values.
     free_parameters |>

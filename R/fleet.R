@@ -18,8 +18,9 @@ fleet_declaration <- list(
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "log_Fmort", NA, NA, FALSE, FALSE, FALSE,
-    "Fmort_multiplier", NA, NA, FALSE, TRUE, FALSE
+    ~process_mean, ~process_structures,
+    "log_Fmort", NA, NA, FALSE, FALSE, FALSE, NA, NA,
+    "Fmort_multiplier", NA, NA, FALSE, TRUE, FALSE, NA, NA
   )
 )
 

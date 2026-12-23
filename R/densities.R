@@ -285,8 +285,9 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #' AR1 process across ages, by itself or with years linked too, scores the
 #' [year, age] matrix of the target, so every value must be estimated. The
 #' mean of the density is the expected_mean parameter if there is one.
-#' Otherwise it is the population quantity recruitment_process_means names
-#' for log_r, or 0 (log_devs, other deviations, random walks).
+#' Otherwise it is the population quantity the label's `process_mean` names,
+#' such as log_expected_recruitment for log_r, or 0 (log_devs, other
+#' deviations, random walks). See "Module declarations" in R/modules.R.
 #'
 #' A process whose random effects are shared across rows (add_process())
 #' scores its `deviation` rows, with mean 0. Its expected_mean rows are not
@@ -375,7 +376,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
       (parameter_table[["target_label"]] %in% label |
         (is.na(parameter_table[["target_label"]]) &
           parameter_table[["module_name"]] == "Recruitment" &
-          label %in% names(recruitment_process_means)))
+          label %in% names(recruitment_process_functions)))
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
     check_estimated_process(
@@ -409,11 +410,15 @@ process_densities <- function(parameter_table, axes = character(0)) {
         distribution_type == \"process\")}."
       ))
     }
+    # The rule of the target's label, also for the rows of a deviation
+    # process, which are labelled deviation.
+    process_mean <- parameter_rules(
+      dplyr::mutate(rows[1, ], label = label)
+    )[["process_mean"]]
     expected <- if (!is.na(hyperparameter_name["expected_mean"])) {
       hyperparameter_name[["expected_mean"]]
-    } else if (!is.null(recruitment_process_means[[label]]) &&
-      recruitment_process_means[[label]] != "zero") {
-      recruitment_process_means[[label]]
+    } else if (!process_mean %in% c(NA, "zero")) {
+      process_mean
     } else {
       0
     }

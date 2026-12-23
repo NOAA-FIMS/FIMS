@@ -17,7 +17,8 @@ example_declaration <- list(
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "example_label", NA, NA, FALSE, FALSE, FALSE
+    ~process_mean, ~process_structures,
+    "example_label", NA, NA, FALSE, FALSE, FALSE, NA, NA
   )
 )
 
@@ -84,6 +85,29 @@ test_that("`check_module_declarations()` works with correct inputs", {
     expected = c(
       rep(NA, 5), "each", NA, "each_or_all", NA, "each_or_all", NA, NA
     )
+  )
+  process_rows <- tibble::tribble(
+    ~module_name, ~module_type, ~label,
+    "Recruitment", "BevertonHolt", "log_devs",
+    "Population", NA, "log_survival_devs",
+    "Recruitment", "BevertonHolt", "log_r",
+    "NaturalMortality", "AgeSpecific", "log_M"
+  )
+  process_rules <- FIMS:::parameter_rules(process_rows)
+  #' @description Test that recruitment log_devs and log_M declare no process mean, so add_process() writes expected_mean rows, that survival deviations have mean 0, and that log_r has the log of the stock-recruit curve.
+  expect_equal(
+    object = process_rules[["process_mean"]],
+    expected = c(NA, "zero", "log_expected_recruitment", NA)
+  )
+  #' @description Test that log_r has rows from the 2nd model year, as the stock-recruit curve reads the spawning biomass of the year before.
+  expect_equal(
+    object = process_rules[["by_year"]][3],
+    expected = "after_first"
+  )
+  #' @description Test that survival deviations take an iid process by age and year and the 2 AR1 processes across ages.
+  expect_equal(
+    object = process_rules[["process_structures"]][[2]],
+    expected = c("iid", "ar1_age", "ar1_age_year")
   )
   #' @description Test that the schedule inputs are the spawning fraction and the recruitment lag.
   expect_setequal(
@@ -195,7 +219,8 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
     )),
     expected = tibble::tibble(
       by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
-      schedule_only = FALSE, is_input = FALSE
+      schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
+      process_structures = list(NULL)
     )
   )
 })
@@ -277,6 +302,34 @@ test_that("`check_module_declarations()` returns correct error messages", {
       list(Example = every_year)
     ),
     regexp = "\"example_label\" has a `by_year`"
+  )
+  misspelled_mean <- example_declaration
+  misspelled_mean[["labels"]][["process_mean"]] <- "log_expected_recruitmnt"
+  #' @description Test that a process mean that is not 0 or a population quantity of both cores, here a misspelled one, returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Example = misspelled_mean)
+    ),
+    regexp = "\"example_label\" has a `process_mean`"
+  )
+  # The spawning output is a population quantity of the schedule core only.
+  one_core_mean <- example_declaration
+  one_core_mean[["labels"]][["process_mean"]] <- "spawning_output"
+  #' @description Test that a process mean that only 1 core makes returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Example = one_core_mean)
+    ),
+    regexp = "\"example_label\" has a `process_mean`"
+  )
+  unknown_structure <- example_declaration
+  unknown_structure[["labels"]][["process_structures"]] <- list(c("iid", "us"))
+  #' @description Test that a process structure that is not a FIMS process structure returns an error.
+  expect_error(
+    object = FIMS:::check_module_declarations(
+      list(Example = unknown_structure)
+    ),
+    regexp = "\"example_label\" has `process_structures`"
   )
   input_in_both_cores <- example_declaration
   input_in_both_cores[["labels"]][["is_input"]] <- TRUE

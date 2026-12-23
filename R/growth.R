@@ -945,16 +945,17 @@ growth_declaration <- list(
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "reference_age_for_length_young", NA, "no", FALSE, FALSE, FALSE,
-    "reference_age_for_length_old", NA, "no", FALSE, FALSE, FALSE,
-    "log_sd_mean_length_young", NA, "no", FALSE, FALSE, FALSE,
-    "log_sd_mean_length_old", NA, "no", FALSE, FALSE, FALSE,
-    "log_sd_growth_coefficient", NA, "no", FALSE, FALSE, FALSE,
+    ~process_mean, ~process_structures,
+    "reference_age_for_length_young", NA, "no", FALSE, FALSE, FALSE, NA, NA,
+    "reference_age_for_length_old", NA, "no", FALSE, FALSE, FALSE, NA, NA,
+    "log_sd_mean_length_young", NA, "no", FALSE, FALSE, FALSE, NA, NA,
+    "log_sd_mean_length_old", NA, "no", FALSE, FALSE, FALSE, NA, NA,
+    "log_sd_growth_coefficient", NA, "no", FALSE, FALSE, FALSE, NA, NA,
     "mean_length_young_mean_length_old_logit_corr", NA, "no", FALSE, FALSE,
-    FALSE,
+    FALSE, NA, NA,
     "mean_length_young_growth_coefficient_logit_corr", NA, "no", FALSE,
-    FALSE, FALSE,
+    FALSE, FALSE, NA, NA,
     "mean_length_old_growth_coefficient_logit_corr", NA, "no", FALSE, FALSE,
-    FALSE
+    FALSE, NA, NA
   )
 )

@@ -287,7 +287,8 @@ retention_declaration <- list(
   required = FALSE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~schedule_only, ~is_input,
-    "logit_asymptote", NA, NA, FALSE, FALSE, FALSE,
-    "discard_mortality", "each_or_all", NA, FALSE, FALSE, FALSE
+    ~process_mean, ~process_structures,
+    "logit_asymptote", NA, NA, FALSE, FALSE, FALSE, NA, NA,
+    "discard_mortality", "each_or_all", NA, FALSE, FALSE, FALSE, NA, NA
   )
 )
