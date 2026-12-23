@@ -2712,6 +2712,25 @@ FIMSFrame <- function(data) {
     timings = years,
     types = data_types_with("layout", "year")
   )
+  # The checks of missing ages and lengths run within each set of axis
+  # levels, such as sex, so the rows of 1 level cannot hide the missing ages
+  # or lengths of another. As in fishing_cells(), an axis is a column FIMS
+  # does not read that has a level in the composition rows.
+  composition_rows <- dplyr::filter(
+    formatted_data,
+    .data$type %in% data_types_with("layout", c("year_age", "year_length"))
+  )
+  composition_axes <- Filter(function(column) {
+    any(!is.na(composition_rows[[column]]))
+  }, setdiff(names(formatted_data), c(data_columns, partition_reserved_names)))
+  # A column that is not an axis, such as notes with a value for each row,
+  # also splits the compositions, so the stop says to remove it.
+  axis_bullet <- if (length(composition_axes) > 0) {
+    c("i" = "FIMS checks the ages and lengths within each level of
+    {.val {composition_axes}}, as it treats every data column it does not use
+    as an axis. If 1 of these columns is not an axis, remove it from the
+    data.")
+  }
   if ("age" %in% colnames(formatted_data)) {
     missing_ages <- create_missing_data(
       data = formatted_data,
@@ -2720,19 +2739,31 @@ FIMSFrame <- function(data) {
       column = "age",
       types = data_types_with("layout", "year_age")
     )
-    summary_by_name <- dplyr::count(missing_ages, .data$fleet, .data$timing) |>
+    summary_by_name <- create_missing_data(
+      data = formatted_data,
+      bins = ages,
+      timings = years,
+      column = "age",
+      types = data_types_with("layout", "year_age"),
+      axes = composition_axes
+    ) |>
+      dplyr::count(dplyr::across(dplyr::all_of(
+        c("fleet", composition_axes, "timing")
+      ))) |>
       dplyr::filter(.data$n != n_ages) |>
       dplyr::summarize(
         timings = paste(.data$timing, collapse = ", "),
-        .by = dplyr::all_of("fleet")
+        .by = dplyr::all_of(c("fleet", composition_axes))
       )
     if (NROW(summary_by_name) > 0) {
-      cli::cli_abort(
+      fleet_labels <- fleet_with_levels(summary_by_name, composition_axes)
+      cli::cli_abort(c(
         "You cannot have missing age values for a given timing and fleet
         combination. Please check the age-composition data for missing
-        ages in the following fleets, {summary_by_name$fleet},
-        for the following timings, {summary_by_name$timings}, respectively."
-      )
+        ages in the following fleets, {fleet_labels},
+        for the following timings, {summary_by_name$timings}, respectively.",
+        axis_bullet
+      ))
     }
   } else {
     missing_ages <- missing_time_series[0, ]
@@ -2740,50 +2771,55 @@ FIMSFrame <- function(data) {
   if ("length" %in% colnames(formatted_data)) {
     fleet_length_bins <- resolve_fleet_length_bins(formatted_data)
 
-    missing_lengths <- purrr::imap_dfr(fleet_length_bins, \(bins, fleet_i) {
-      fleet_length_data <- formatted_data |>
-        dplyr::filter(
-          .data$fleet == fleet_i,
-          .data$type %in% data_types_with("layout", "year_length")
+    missing_length_rows <- function(axes) {
+      purrr::imap_dfr(fleet_length_bins, \(bins, fleet_i) {
+        fleet_length_data <- formatted_data |>
+          dplyr::filter(
+            .data$fleet == fleet_i,
+            .data$type %in% data_types_with("layout", "year_length")
+          )
+
+        if (length(bins) == 0 || NROW(fleet_length_data) == 0) {
+          return(formatted_data[0, ])
+        }
+
+        create_missing_data(
+          data = fleet_length_data,
+          bins = bins,
+          timings = years,
+          column = "length",
+          types = data_types_with("layout", "year_length"),
+          axes = axes
         )
-
-      if (length(bins) == 0 || NROW(fleet_length_data) == 0) {
-        return(formatted_data[0, ])
-      }
-
-      create_missing_data(
-        data = fleet_length_data,
-        bins = bins,
-        timings = years,
-        column = "length",
-        types = data_types_with("layout", "year_length")
-      )
-    })
+      })
+    }
+    missing_lengths <- missing_length_rows(character(0))
 
     expected_length_counts <- tibble::tibble(
       fleet = names(fleet_length_bins),
       expected_n = purrr::map_int(fleet_length_bins, length)
     )
 
-    summary_by_name <- dplyr::count(
-      missing_lengths,
-      .data$fleet,
-      .data$timing
-    ) |>
+    summary_by_name <- missing_length_rows(composition_axes) |>
+      dplyr::count(dplyr::across(dplyr::all_of(
+        c("fleet", composition_axes, "timing")
+      ))) |>
       dplyr::left_join(expected_length_counts, by = "fleet") |>
       dplyr::filter(.data$n != .data$expected_n) |>
       dplyr::summarize(
         timings = paste(.data$timing, collapse = ", "),
-        .by = dplyr::all_of("fleet")
+        .by = dplyr::all_of(c("fleet", composition_axes))
       )
 
     if (NROW(summary_by_name) > 0) {
-      cli::cli_abort(
+      fleet_labels <- fleet_with_levels(summary_by_name, composition_axes)
+      cli::cli_abort(c(
         "You cannot have missing length values for a given timing and fleet
         combination. Please check the length-composition data for missing
-        lengths in the following fleets, {summary_by_name$fleet},
-        for the following timings, {summary_by_name$timings}, respectively."
-      )
+        lengths in the following fleets, {fleet_labels},
+        for the following timings, {summary_by_name$timings}, respectively.",
+        axis_bullet
+      ))
     }
   } else {
     missing_lengths <- missing_time_series[0, ]
@@ -2834,18 +2870,22 @@ FIMSFrame <- function(data) {
 }
 
 # Unexported functions ----
+# `axes` are columns, such as sex, to fill within each level of. FIMSFrame()
+# fills over the axes, and checks within them.
 create_missing_data <- function(
   data,
   bins,
   timings,
   column,
-  types = c("catch", "index")
+  types = c("catch", "index"),
+  axes = character(0)
 ) {
   bin_column <- if (!missing(column)) {
     rlang::sym(column)
   }
+  groups <- c("type", "fleet", axes)
   use_this_data <- data |>
-    dplyr::group_by(.data$type, .data$fleet)
+    dplyr::group_by(dplyr::across(dplyr::all_of(groups)))
   out_data <- if (missing(bins)) {
     # This only pertains to annual data without bins
     use_this_data |>
@@ -2857,13 +2897,12 @@ create_missing_data <- function(
       dplyr::anti_join(
         y = dplyr::select(
           use_this_data,
-          dplyr::all_of(c("type", "fleet", "unit", "timing"))
+          dplyr::all_of(c(groups, "unit", "timing"))
         ),
-        by = c("type", "fleet", "unit", "timing")
+        by = c(groups, "unit", "timing")
       )
   } else {
     use_this_data |>
-      dplyr::group_by(.data$type, .data$fleet) |>
       dplyr::filter(.data$type %in% types) |>
       tidyr::expand(
         !!rlang::sym("unit"),
@@ -2874,10 +2913,10 @@ create_missing_data <- function(
         y = dplyr::select(
           use_this_data,
           dplyr::all_of(
-            c("type", "fleet", "unit", "timing", rlang::as_string(bin_column))
+            c(groups, "unit", "timing", rlang::as_string(bin_column))
           )
         ),
-        by = c("type", "fleet", "unit", "timing", rlang::as_string(bin_column))
+        by = c(groups, "unit", "timing", rlang::as_string(bin_column))
       )
   }
   out_data |>
@@ -2885,6 +2924,14 @@ create_missing_data <- function(
       observed = -999
     ) |>
     dplyr::ungroup()
+}
+
+# Fleet names with the axis levels of each row, such as "fleet1 (sex=male)".
+fleet_with_levels <- function(rows, axes) {
+  if (length(axes) == 0) {
+    return(rows[["fleet"]])
+  }
+  paste0(rows[["fleet"]], " (", axis_key(rows, axes), ")")
 }
 
 pretty_type <- function(x) {

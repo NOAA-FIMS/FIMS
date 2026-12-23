@@ -490,15 +490,16 @@ check_composition_sizes <- function(fleet_rows, fleet) {
 #' matrix, moving them to the wrong years and ages.
 #'
 #' @param values The composition values, by year then age or bin.
-#' @param n_years,n_columns The number of model years, and of ages or bins.
+#' @param years The model years.
+#' @param n_columns The number of ages or bins.
 #' @param data_type "age_comp" or "length_comp".
 #' @param fleet The fleet name.
 #' @param rows The data rows the values came from, to name the years with
 #'   too few or too many.
 #' @noRd
-check_comp_dimensions <- function(values, n_years, n_columns, data_type,
+check_comp_dimensions <- function(values, years, n_columns, data_type,
                                   fleet, rows) {
-  expected_length <- n_years * n_columns
+  expected_length <- length(years) * n_columns
   if (length(values) == expected_length) {
     return(invisible(values))
   }
@@ -506,13 +507,21 @@ check_comp_dimensions <- function(values, n_years, n_columns, data_type,
     dplyr::count(.data[["timing"]]) |>
     dplyr::filter(.data[["n"]] != n_columns) |>
     dplyr::pull(.data[["timing"]])
+  # FIMSFrame() fills a year with no rows. A year can be left out only of a
+  # fleet's rows with no axis levels, when other years are given by level.
+  years_without_rows <- setdiff(years, rows[["timing"]])
   cli::cli_abort(c(
     "x" = "The length of the {.val {data_type}} data for fleet
     {.val {fleet}} does not match the expected dimensions:
     {.val {length(values)}} values, {.val {sum(values == -999)}} of them
-    -999, in years {.val {bad_data_years}}.",
+    -999, in years {.val {sort(c(bad_data_years, years_without_rows))}}.",
     "i" = "The data need 1 value per year and age or length bin
     ({.val {expected_length}}). Use -999 for a missing value.",
+    if (length(years_without_rows) > 0) {
+      c("i" = "The compositions summed over sex or area have no rows in
+      {length(years_without_rows)} year{?s}. Give them by sex or area in
+      every year, or summed over sex or area in every year.")
+    },
     "i" = "Count the rows in each year with
     {.code dplyr::count(get_data(data), fleet, type, timing)}."
   ))

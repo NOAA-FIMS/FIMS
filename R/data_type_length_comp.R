@@ -23,7 +23,8 @@ read_length_comp <- function(data, fleet, data_type, fleet_data) {
     dplyr::arrange(.data[["timing"]], match(.data[["length"]], length_bins))
   counts <- composition_counts(rows)
   check_comp_dimensions(
-    counts, n_years, length(length_bins), data_type, fleet, rows
+    counts, get_start_year(data):get_end_year(data), length(length_bins),
+    data_type, fleet, rows
   )
   list(
     observed = matrix(

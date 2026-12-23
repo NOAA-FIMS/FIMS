@@ -429,4 +429,22 @@ test_that("observation_components() returns correct error messages", {
     object = initialize_fims(two_sex, female_on_male),
     regexp = "survey1_index_female.*survey1_index_male.*survey1_index_male.index_expected"
   )
+  # Survey age compositions summed over sex in years 1-10 and by sex in years
+  # 11-30. The compositions summed over sex have no rows in years 11-30.
+  pooled_then_by_sex <- dplyr::bind_rows(
+    dplyr::filter(
+      pooled_data,
+      type == "age_comp", fleet == "survey1", timing <= 10
+    ),
+    by_level(pooled_data, "age_comp", "survey1", 11:30)
+  ) |>
+    FIMSFrame()
+  #' @description Test that initialize_fims() names the years with no compositions summed over sex when the other years are given by sex.
+  expect_error(
+    object = initialize_fims(
+      uniform_partition(setup_default_parameters(pooled_then_by_sex)),
+      pooled_then_by_sex
+    ),
+    regexp = "in\\s+years\\s+11,\\s+12,.*have\\s+no\\s+rows\\s+in\\s+20\\s+years"
+  )
 })

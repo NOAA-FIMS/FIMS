@@ -17,7 +17,10 @@ read_age_comp <- function(data, fleet, data_type, fleet_data) {
   n_ages <- get_n_ages(data)
   rows <- data_type_rows(data, fleet, data_type)
   counts <- composition_counts(rows)
-  check_comp_dimensions(counts, n_years, n_ages, data_type, fleet, rows)
+  check_comp_dimensions(
+    counts, get_start_year(data):get_end_year(data), n_ages, data_type, fleet,
+    rows
+  )
   list(
     observed = matrix(missing_to_na(counts), n_years, n_ages, byrow = TRUE),
     rows = rows,

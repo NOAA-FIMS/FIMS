@@ -690,18 +690,18 @@ test_that("`FIMSFrame()` returns correct error messages", {
   )
 
   # A notes column with a value for each row splits each age composition into
-  # compositions of 1 row, which do not sum to 1. The bullets of each
-  # composition are messages.
-  #' @description Test that `FIMSFrame()` names a data column it does not use that splits a composition of proportions, and says to remove it if it is not an axis.
+  # compositions of 1 row, each missing the other ages.
+  #' @description Test that `FIMSFrame()` names a data column it does not use that splits a composition, and says to remove it if it is not an axis.
   expect_error(
-    suppressMessages(FIMSFrame(dplyr::mutate(
+    FIMSFrame(dplyr::mutate(
       data_big,
       notes = paste("row", dplyr::row_number())
-    ))),
+    )),
     regexp = paste0(
-      "found\\s+in\\s+your\\s+age_comp(.|\n)*differ\\s+in\\s+\"notes\"",
-      "(.|\n)*treats\\s+every\\s+data\\s+column\\s+it\\s+does\\s+not\\s+use\\s+",
-      "as\\s+an\\s+axis(.|\n)*not\\s+an\\s+axis,\\s+remove\\s+it\\s+from\\s+the\\s+data"
+      "missing\\s+ages(.|\n)*fleet1\\s+\\(notes=row\\s+[0-9]+\\)",
+      "(.|\n)*each\\s+level\\s+of\\s+\"notes\"(.|\n)*treats\\s+every\\s+",
+      "data\\s+column\\s+it\\s+does\\s+not\\s+use(.|\n)*not\\s+an\\s+axis,",
+      "\\s+remove\\s+it\\s+from\\s+the\\s+data"
     )
   )
 
@@ -977,6 +977,72 @@ test_that("`FIMSFrame()` returns correct error messages", {
   expect_error(
     FIMSFrame(dplyr::select(data_big, -length)),
     "is a required column"
+  )
+})
+
+test_that("`FIMSFrame()` checks missing ages and lengths within each sex", {
+  pooled_data <- data_with_axis()
+  # 1 fleet's compositions given for each sex, the same in both.
+  by_sex <- function(data_type, fleet_name) {
+    rows <- dplyr::filter(pooled_data, type == data_type, fleet == fleet_name)
+    dplyr::bind_rows(
+      dplyr::filter(pooled_data, !(type == data_type & fleet == fleet_name)),
+      dplyr::mutate(rows, sex = "female"),
+      dplyr::mutate(rows, sex = "male")
+    )
+  }
+  # Drops rows and makes each composition sum to 1 again, so the missing ages
+  # or lengths are all that is wrong with the data.
+  without_rows <- function(data, drop) {
+    dplyr::filter(data, !{{ drop }}) |>
+      dplyr::mutate(
+        observed = dplyr::if_else(
+          type %in% c("age_comp", "length_comp"),
+          observed / sum(observed),
+          observed
+        ),
+        .by = c(type, fleet, sex, timing)
+      )
+  }
+  lengths_by_sex <- by_sex("length_comp", "fleet1")
+  ages_by_sex <- by_sex("age_comp", "survey1")
+  #' @description Test that `FIMSFrame()` names the sex whose length compositions leave out lengths that the other sex gives.
+  expect_error(
+    FIMSFrame(without_rows(
+      lengths_by_sex,
+      type == "length_comp" & sex %in% "male" & length > 800
+    )),
+    regexp = "missing\\s+lengths\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(sex=male\\)"
+  )
+  #' @description Test that `FIMSFrame()` names the sex whose age compositions leave out ages that the other sex gives.
+  expect_error(
+    FIMSFrame(without_rows(
+      ages_by_sex,
+      type == "age_comp" & sex %in% "male" & age >= 10
+    )),
+    regexp = "missing\\s+ages\\s+in\\s+the\\s+following\\s+fleets,\\s+survey1\\s+\\(sex=male\\)"
+  )
+  #' @description Test that `FIMSFrame()` names the sex and year of 1 missing age.
+  expect_error(
+    FIMSFrame(without_rows(
+      ages_by_sex,
+      type == "age_comp" & sex %in% "male" & age == 3 & timing == 5
+    )),
+    regexp = "survey1\\s+\\(sex=male\\),\\s+for\\s+the\\s+following\\s+timings,\\s+5,"
+  )
+  # Length compositions summed over sex in 0-800 mm and by sex in 0-1100 mm,
+  # in the same years.
+  short_pooled_lengths <- without_rows(
+    pooled_data,
+    type == "length_comp" & fleet == "fleet1" & length > 800
+  )
+  #' @description Test that `FIMSFrame()` names the compositions summed over sex (sex=NA) when they leave out lengths given by sex.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      short_pooled_lengths,
+      dplyr::filter(lengths_by_sex, type == "length_comp", !is.na(sex))
+    )),
+    regexp = "missing\\s+lengths\\s+in\\s+the\\s+following\\s+fleets,\\s+fleet1\\s+\\(sex=NA\\)"
   )
 })
 
