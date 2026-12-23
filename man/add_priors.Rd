@@ -102,10 +102,19 @@ such as \code{c("log(M)", "log(growth_coefficient)")}. So a mean from FishLife,
 whose names differ, is renamed or given to \code{\link[=unname]{unname()}}.
 
 To correlate the values of 1 parameter by year, by age, or across the
-levels of an axis, such as q by area, use \code{\link[=add_process]{add_process()}}. Each target of
-a multivariate normal prior is 1 value, such as k shared by both sexes in
-a model with 2 sexes. A target with values by axis level, such as M by
-sex, is not supported yet, and \code{add_priors()} stops.
+levels of an axis, such as q by area, use \code{\link[=add_process]{add_process()}}.
+
+With axes (\code{\link[=add_partition]{add_partition()}}), the values each category reads, 1 of each
+target, are 1 draw from the prior, so M by sex gives 1 draw per sex.
+Values that share 1 estimate, through \code{NA} on an axis or \code{map_group}, are
+1 value. A value that several categories share, such as 1 k for both
+sexes, is scored once, and each M is scored given k. So with a
+correlation rho between log M and log k, the 2 sexes' log M have a prior
+correlation of rho^2, such as 0.25 for rho = 0.5.
+
+Each value of a target must go with 1 value of every target with as many
+values or fewer. M by sex and 1 k meet this. M by sex and q by area do
+not, and \code{\link[=initialize_fims]{initialize_fims()}} stops.
 
 The prior writes an \code{expected_mean} and a \code{log_sd} row for each target,
 with the distribution "Dmvnorm", and 1 \code{cholesky_correlation} row per
@@ -117,8 +126,9 @@ density. That value is not the correlation itself: with 2 targets, a
 value x is a correlation of x / sqrt(1 + x^2), so a correlation of 0.5 is
 stored as 0.577. \code{\link[=get_estimates]{get_estimates()}} reports the pair's correlation on a
 row labeled with the pair and \verb{_prior_correlation}. With
-\code{jacobian = TRUE}, \code{\link[=fit_fims]{fit_fims()}} adds the log Jacobian of each natural
-target, such as M in \code{cbind(M, growth_coefficient)}.
+\code{jacobian = TRUE}, \code{\link[=fit_fims]{fit_fims()}} adds the log Jacobian of every natural
+value the prior scores, such as M of each sex in
+\code{cbind(M, growth_coefficient)}.
 
 \code{add_priors()} also adds a penalty on a model quantity: a term in the
 objective that pulls the quantity toward the mean you give. Give

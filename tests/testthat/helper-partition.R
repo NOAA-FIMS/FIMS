@@ -57,25 +57,27 @@ split_population_rows <- function(parameters, label, axis, change,
     dplyr::bind_rows(split_rows)
 }
 
-#' A 2-level model that is the 1-level model split evenly
+#' A model that is the 1-level model split evenly across levels
 #'
-#' Each level gets half the recruits and half the initial numbers, the same
-#' biology and fleets, and the 1-level model's proportion female. Free
-#' initial numbers share 1 estimate per age across levels, so the model has
-#' the same parameters as the model with no axes. Equilibrium initial numbers
-#' are split with the recruits, by the unfished numbers of each level.
+#' Each level gets an equal share of the recruits and the initial numbers,
+#' the same biology and fleets, and the 1-level model's proportion female.
+#' Free initial numbers share 1 estimate per age across levels, so the model
+#' has the same parameters as the model with no axes. Equilibrium initial
+#' numbers are split with the recruits, by the unfished numbers of each
+#' level.
 #'
 #' @param parameters The parameter tibble with no partition.
-#' @param axis,levels The axis and its 2 levels.
+#' @param axis,levels The axis and its levels.
 uniform_partition <- function(parameters, axis = "sex",
                               levels = c("female", "male")) {
-  shares <- stats::setNames(c(0.5, 0.5), levels)
+  n_levels <- length(levels)
+  shares <- stats::setNames(rep(1 / n_levels, n_levels), levels)
   parameters |>
     FIMS:::add_process_columns() |>
     add_partition(!!axis := levels) |>
     add_recruitment_split(!!axis := shares) |>
     split_population_rows("init_naa", axis, \(value, level) {
-      value * 0.5
+      value / n_levels
     }, module_name = "InitialNumbers") |>
     dplyr::mutate(map_group = dplyr::if_else(
       label %in% "init_naa", as.integer(age), map_group

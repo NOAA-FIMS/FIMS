@@ -296,11 +296,13 @@ test_that("a data set can be compared with a population quantity", {
   )
 })
 
-test_that("a multivariate normal prior on 2 parameters from different modules fits and matches plain R", {
+test_that("a density added to the registry, a multivariate normal on 2 parameters from different modules, fits and matches plain R", {
   covariance <- matrix(c(0.25, 0.05, 0.05, 1), 2)
   prior_mean <- c(1.5, -14)
   targets <- c("Selectivity.fleet1.slope", "Catchability.survey1.log_q")
-  # A prior is written by name, as initialize_densities() writes priors from
+  # A mock density, dmvnorm_covariance, added to density_functions, checks
+  # that a new entry is scored. It is not the dmvnorm of add_priors(). Its
+  # prior is written by name, as initialize_densities() writes priors from
   # the parameter tibble. Its mean and covariance are constants.
   multivariate_prior <- list(
     distribution_type = "prior",
@@ -328,13 +330,13 @@ test_that("a multivariate normal prior on 2 parameters from different modules fi
   fit <- default_parameters |>
     initialize_fims(data = data_4_model) |>
     fit_fims(optimize = TRUE, get_sd = FALSE)
-  #' @description Test that a model with a multivariate normal prior on a selectivity parameter and a catchability fits.
+  #' @description Test that a model with a mock multivariate normal density, added to the registry, on a selectivity parameter and a catchability fits.
   expect_equal(object = get_opt(fit)[["convergence"]], expected = 0L)
   values <- fitted_values(fit)
   deviation <- c(values[[targets[1]]], values[[targets[2]]]) - prior_mean
   plain_r <- -log(2 * pi) - 0.5 * log(det(covariance)) -
     0.5 * drop(deviation %*% solve(covariance, deviation))
-  #' @description Test that a multivariate normal prior on parameters of 2 modules equals the plain-R multivariate normal log density at the fitted values.
+  #' @description Test that the mock density on parameters of 2 modules equals the plain-R multivariate normal log density at the fitted values.
   expect_equal(
     object = nll_components_of(fit)[["slope_and_log_q"]],
     expected = -plain_r

@@ -890,14 +890,14 @@ log_jacobian <- function(natural_value, jacobian) {
 #' Log Jacobian of the natural values a prior scores
 #'
 #' A prior on 1 target has a log density for each value, so it gets a log
-#' Jacobian for each value. A multivariate normal prior has 1 value per
-#' target and 1 log density, and its `jacobian` has 1 entry per target, NULL
-#' for a target on the scale the model estimates it. Its log Jacobian is the
-#' sum over its natural targets, which is the log determinant of the
-#' derivatives of the natural values by the working values. That matrix is
-#' triangular. Each natural value depends on its own working value, and an
-#' estimated L2 = L1 + exp(w) also depends on L1. So the determinant is the
-#' product of its diagonal.
+#' Jacobian for each value. A multivariate normal prior has 1 log density,
+#' and its `jacobian` has 1 entry per target, NULL for a target on the scale
+#' the model estimates it. Its log Jacobian is the sum over every value of
+#' its natural targets, which is the log determinant of the derivatives of
+#' the natural values by the working values. That matrix is triangular.
+#' Each natural value depends on its own working value, and an estimated
+#' L2 = L1 + exp(w) also depends on L1. So the determinant is the product of
+#' its diagonal.
 #'
 #' @param density The prior's density, from resolve_densities().
 #' @param natural_value The values it scores, joined target by target.
@@ -921,12 +921,17 @@ prior_log_jacobian <- function(density, natural_value, parameters) {
       natural_value, with_bounds(density[["jacobian"]], positions)
     ))
   }
+  # Each target's values are at its own positions (resolve_densities()).
+  target_positions <- lapply(density[["observed"]], `[[`, "positions")
+  target_of_value <- rep(seq_along(target_positions), lengths(target_positions))
   total <- 0
   for (index in seq_along(density[["jacobian"]])) {
     jacobian <- density[["jacobian"]][[index]]
     if (!is.null(jacobian)) {
-      total <- total +
-        log_jacobian(natural_value[index], with_bounds(jacobian, NULL))
+      total <- total + sum(log_jacobian(
+        natural_value[target_of_value == index],
+        with_bounds(jacobian, target_positions[[index]])
+      ))
     }
   }
   total

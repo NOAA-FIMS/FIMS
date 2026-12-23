@@ -423,8 +423,12 @@ test_that("every density has a tape that matches plain R", {
     # `osa_observed` is not a parameter of the density: it defaults to the
     # non-missing observations, and model_likelihood() passes them marked for
     # OSA residuals.
+    # The draws of a multivariate normal prior and the values each is given
+    # (multivariate_prior_draws()) are positions, constants that are not
+    # taped.
     hyperparameter_names <- setdiff(
-      names(formals(lpdf))[-(1:2)], c("osa_observed", if (has_steps) "steps")
+      names(formals(lpdf))[-(1:2)],
+      c("osa_observed", "draws", "given", if (has_steps) "steps")
     )
     #' @description Test that every parameter of each density has a test value here, and that a process density takes only the log_sd and rho values that process_densities() passes, or log_sd and cholesky_correlation on several targets, and steps when its entry has them.
     expect_equal(

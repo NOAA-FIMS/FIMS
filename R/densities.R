@@ -6,7 +6,8 @@
 #    what the density scores (`target`), its expected values (`expected`)
 #    and its own parameters (`hyperparameters`). A character value is a name
 #    and a number is a constant. A multivariate normal prior names several
-#    targets, with 1 `jacobian` per target.
+#    targets, with the positions of each in `target_positions` and 1
+#    `jacobian` per target.
 # 2. resolve_densities() looks up each name at setup, in the table from
 #    density_name_table(): a parameter, a population quantity, a fleet
 #    prediction or a data set, and the positions each density reads. So
@@ -24,8 +25,11 @@
 #' @param parameter_table The `parameter_table` from initialize_parameters().
 #' @param axes The axes of the partition.
 #' @param model_data The model data, for the model type, years and ages that
-#'   a penalty on a model quantity reads (quantity_prior_density()), or NULL
-#'   for a model with no penalty.
+#'   a penalty on a model quantity reads (quantity_prior_density()), and the
+#'   categories that a multivariate normal prior reads
+#'   (multivariate_prior_densities()), or NULL for a model with no penalty.
+#'   Without a schedule, as in the catch-at-age model, or with NULL, the
+#'   model has 1 category.
 #' @return A list of density specs, each with its type, nll_components label,
 #'   family, target, positions, number of values it scores, expected values
 #'   and hyperparameters, by flat name.
@@ -154,7 +158,13 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     check_prior_values(rows, target_rows, target, family)
     spec
   })
-  multivariate <- multivariate_prior_densities(parameter_table)
+  # The catch-at-age model has no schedule, and 1 category with no axes.
+  categories <- if (utils::hasName(model_data, "schedule")) {
+    model_data[["schedule"]][["categories"]]
+  } else {
+    tibble::tibble(.rows = 1)
+  }
+  multivariate <- multivariate_prior_densities(parameter_table, categories)
   # A parameter with 2 priors would be scored twice. add_priors() stops on
   # it, but rows written by hand can repeat a target.
   check_one_prior(
@@ -174,13 +184,16 @@ prior_densities <- function(parameter_table, model_data = NULL) {
 #' "NaturalMortality.log_M:Growth.log_growth_coefficient". The targets of a
 #' set of pairs are 1 prior, and each target is paired with every other
 #' target. Its density is dmvnorm, with the targets, means, sds and
-#' correlation free values in the order correlation_order() gives. Each
-#' target is 1 value, so the density scores 1 draw.
+#' correlation free values in the order correlation_order() gives. The
+#' values each category reads, 1 of each target, are 1 draw
+#' (multivariate_prior_draws()).
 #'
-#' @param parameter_table The parameter table from initialize_parameters().
+#' @param parameter_table The `parameter_table` from initialize_parameters().
+#' @param categories The category table of the model's schedule, or 1
+#'   category with no axes.
 #' @return A list of density specs, 1 per multivariate normal prior.
 #' @noRd
-multivariate_prior_densities <- function(parameter_table) {
+multivariate_prior_densities <- function(parameter_table, categories) {
   prior_rows <- dplyr::filter(
     parameter_table,
     .data[["distribution_type"]] %in% "prior",
@@ -223,7 +236,7 @@ multivariate_prior_densities <- function(parameter_table) {
     is_read <- is_read | is_in_prior
     densities[[length(densities) + 1]] <- multivariate_prior_density(
       parameter_table, correlation_rows[is_in_prior, ],
-      target_rows, row_target
+      target_rows, row_target, categories
     )
   }
   densities
@@ -236,9 +249,10 @@ multivariate_prior_densities <- function(parameter_table) {
 #' @param target_rows The expected_mean and log_sd rows of every
 #'   multivariate normal prior.
 #' @param row_target The flat name of the target of each of `target_rows`.
+#' @inheritParams multivariate_prior_densities
 #' @noRd
 multivariate_prior_density <- function(parameter_table, rows, target_rows,
-                                       row_target) {
+                                       row_target, categories) {
   pair_order <- correlation_order(rows[["target_label"]])
   targets <- pair_order[["targets"]]
   find_rows <- "Find the prior rows with {.code dplyr::filter(parameters,
@@ -269,41 +283,55 @@ multivariate_prior_density <- function(parameter_table, rows, target_rows,
     }
     name
   }
-  jacobian <- lapply(targets, function(target) {
+  # The value of each target that each category reads.
+  values_read <- lapply(targets, function(target) {
     values <- dplyr::filter(
       parameter_table,
       .data[["name"]] == target | .data[["natural_name"]] == target
     )
-    # Values by axis level, such as M by sex, would need 1 draw per
-    # category, which this prior does not have.
-    if (nrow(values) != 1) {
-      is_by_time <- any(!is.na(values[["timing"]]) | !is.na(values[["age"]]))
+    rows_read <- category_rows(values, categories, value_keys(values))[["rows"]]
+    if (any(lengths(rows_read) != 1)) {
       cli::cli_abort(c(
         "x" = "The multivariate normal prior on {.val {targets}} scores
-        {.val {target}}, which has {nrow(values)} values in the model, by
-        {if (is_by_time) 'year or age' else 'axis level'}.",
-        "i" = if (is_by_time) {
-          "Each target of a multivariate normal prior is 1 value."
-        } else {
-          "A multivariate normal prior on values by axis level, such as M by
-          sex, is not supported yet."
-        },
+        {.val {target}}, which has {max(lengths(rows_read))} values in a
+        category.",
+        "i" = "Each category reads 1 value of each target, so a target with
+        values by year or age cannot be in a multivariate normal prior.",
         "i" = find_rows
       ))
     }
-    # NULL for a target on the scale the model estimates it.
-    if (!target %in% parameter_table[["name"]]) {
-      prior_jacobian(parameter_table, target)
-    }
+    row <- unlist(rows_read)
+    # Values that share 1 estimate, through NA on an axis or map_group, are
+    # 1 value. Each constant row is a value of its own, as in
+    # prior_densities().
+    key <- dplyr::if_else(
+      values[["estimation_type"]] == "constant",
+      paste0("row_", seq_len(nrow(values))),
+      paste(values[["rtmb_name"]], values[["rtmb_level"]])
+    )[row]
+    position <- value_position(values, shape_parameter(values))[row]
+    list(
+      positions = position[!duplicated(key)],
+      index = match(key, unique(key)),
+      # NULL for a target on the scale the model estimates it.
+      jacobian = if (!target %in% parameter_table[["name"]]) {
+        prior_jacobian(parameter_table, target)
+      }
+    )
   })
+  draws <- multivariate_prior_draws(
+    do.call(cbind, lapply(values_read, `[[`, "index")), targets
+  )
   spec <- list(
     distribution_type = "prior",
     nll_label = paste(targets, collapse = ":"),
     family = "dmvnorm",
     target = targets,
     positions = NULL,
-    expected = vapply(
-      targets, own_row, character(1), "expected_mean",
+    # Each target is read at its own positions, and its 1 mean once for each
+    # of them (resolve_densities()).
+    target_positions = lapply(values_read, `[[`, "positions"),
+    expected = vapply(targets, own_row, character(1), "expected_mean",
       USE.NAMES = FALSE
     ),
     hyperparameters = list(
@@ -313,15 +341,97 @@ multivariate_prior_density <- function(parameter_table, rows, target_rows,
       ),
       cholesky_correlation = rows[["name"]][
         match(pair_order[["pairs"]], rows[["target_label"]])
-      ]
+      ],
+      draws = draws[["draws"]],
+      given = draws[["given"]]
     ),
     fleet = NA_character_
   )
+  jacobian <- lapply(values_read, `[[`, "jacobian")
   if (!all(vapply(jacobian, is.null, logical(1)))) {
     spec[["jacobian"]] <- jacobian
   }
   check_density_arguments(spec)
   spec
+}
+
+#' The draws of a multivariate normal prior, 1 per set of values a
+#' category reads
+#'
+#' Categories that read the same value of every target are 1 draw. A value
+#' that several draws share, such as 1 k for both sexes when M differs by
+#' sex, is scored once, so the number of categories does not change how much
+#' the prior says about it.
+#'
+#' The targets are taken from the one with the fewest values to the one with
+#' the most, and the values of each draw are scored given the values it
+#' shares with draws of fewer values: the log density of all of them less
+#' the log density of those it is given. With M by sex and 1 k, the prior is
+#' log MVN(M_female, k) + log MVN(M_male, k) - log N(k): k once, and each M
+#' given k. With no shared values, each draw is scored whole.
+#'
+#' This needs the values to nest: each value of a target goes with 1 value
+#' of every target with as many values or fewer. M by sex and q by area do
+#' not nest, as each M goes with both values of q.
+#'
+#' @param value_index A matrix with 1 row per category and 1 column per
+#'   target: which of the target's values the category reads, numbered from
+#'   1 in order of first use.
+#' @param targets The targets' flat names, for the error message.
+#' @return A list of 2 matrices with 1 row per scored draw and 1 column per
+#'   target: `draws`, the position of the draw's value of each target among
+#'   the targets' values joined target by target, or 0 for a target it
+#'   leaves out, and `given`, the same positions for the values it is given
+#'   and 0 elsewhere.
+#' @noRd
+multivariate_prior_draws <- function(value_index, targets) {
+  value_index <- unique(value_index)
+  # Values are numbered from 1, so the largest is the number of values.
+  n_values <- vapply(seq_along(targets), function(target) {
+    max(value_index[, target])
+  }, numeric(1))
+  for (target in seq_along(targets)) {
+    for (other in seq_along(targets)) {
+      if (target == other || n_values[other] > n_values[target]) {
+        next
+      }
+      partners <- tapply(
+        value_index[, other], value_index[, target], dplyr::n_distinct
+      )
+      if (any(partners > 1)) {
+        cli::cli_abort(c(
+          "x" = "The values of {.val {targets[target]}} and
+          {.val {targets[other]}} do not nest across the categories of the
+          multivariate normal prior on {.val {targets}}.",
+          "i" = "Each value of a target must go with 1 value of every target
+          with as many values or fewer. M by sex and 1 k nest, but M by sex
+          and q by area do not.",
+          "i" = "Give the targets values by the same axes and
+          {.var map_group}, or use 1 prior per target."
+        ))
+      }
+    }
+  }
+  first_position <- cumsum(c(0, n_values[-length(n_values)]))
+  position <- value_index + rep(first_position, each = nrow(value_index))
+  steps <- sort(unique(n_values))
+  step_rows <- lapply(seq_along(steps), function(step) {
+    is_in_draw <- n_values <= steps[step]
+    # Each step is given the values of every step before it.
+    is_given <- if (step == 1) {
+      rep(FALSE, length(targets))
+    } else {
+      n_values <= steps[step - 1]
+    }
+    step_draws <- unique(position[, is_in_draw, drop = FALSE])
+    draws <- matrix(0L, nrow(step_draws), length(targets))
+    draws[, is_in_draw] <- step_draws
+    list(draws = draws, given = draws * rep(is_given, each = nrow(draws)))
+  })
+  list(
+    draws = do.call(rbind, lapply(step_rows, `[[`, "draws")),
+    given = do.call(rbind, lapply(step_rows, `[[`, "given"))
+  )
 }
 
 #' Stop when a parameter has more than 1 prior
@@ -1496,11 +1606,12 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #' AR1 process. The positions of a prior or process are those of its 1
 #' target, and its mean and own parameters with 1 value per target value
 #' (`by_value`) are read at the same positions. Its mean with 1 value is
-#' read once for each value it scores (`n_values`). A density on several
-#' parameters, such as a correlated process, has no positions and reads each
-#' source whole. A data set with 1 value per year reads a population
-#' quantity by year (population_quantities_by_year) at the model years
-#' (`model_years`).
+#' read once for each value it scores (`n_values`). A correlated process on
+#' several parameters has no positions and reads each source whole. A
+#' multivariate normal prior reads each target at its `target_positions`,
+#' the values its categories read. A data set with 1 value per year reads a
+#' population quantity by year (population_quantities_by_year) at the model
+#' years (`model_years`).
 #'
 #' @param specs Density specs, from initialize_densities() and
 #'   data_density_specs().
@@ -1540,14 +1651,27 @@ resolve_densities <- function(specs, name_table) {
         density_source
       })
     }
+    observed <- resolve_sources(
+      spec[["target"]], "target", spec, name_table, spec[["positions"]]
+    )
+    # A multivariate normal prior reads each target at its own positions,
+    # and the target's 1 mean once for each of them.
+    if (!is.null(spec[["target_positions"]])) {
+      observed <- Map(function(density_source, positions) {
+        density_source[["positions"]] <- positions
+        density_source
+      }, observed, spec[["target_positions"]])
+      expected <- Map(function(density_source, positions) {
+        density_source[["positions"]] <- rep(1L, length(positions))
+        density_source
+      }, expected, spec[["target_positions"]])
+    }
     list(
       distribution_type = spec[["distribution_type"]],
       nll_label = spec[["nll_label"]],
       family = spec[["family"]],
       jacobian = spec[["jacobian"]],
-      observed = resolve_sources(
-        spec[["target"]], "target", spec, name_table, spec[["positions"]]
-      ),
+      observed = observed,
       expected = expected,
       hyperparameters = Map(
         function(value, name) {

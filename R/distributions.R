@@ -630,8 +630,13 @@ ar1_age_process_lpdf <- function(values, expected_mean, log_sd,
 #' value is not the correlation of 1 pair: the free values c(1, 1, 0) give
 #' the second and third targets a correlation of 0.5.
 #' With every free value 0, R is the identity, and this is an iid normal
-#' process on each target. A multivariate normal prior has 1 value per
-#' target, so it is 1 draw (multivariate_prior_densities()).
+#' process on each target.
+#'
+#' A multivariate normal prior gives `draws` and `given` instead
+#' (multivariate_prior_draws()). Each row of `draws` is 1 draw of some or all
+#' of the targets, scored given the values in the same row of `given`: its
+#' log density less the log density of the values it is given, which is the
+#' log density of the rest given those.
 #'
 #' @param values The values of the targets, joined target by target, each
 #'   with its values in the same order (density_inputs()).
@@ -640,25 +645,53 @@ ar1_age_process_lpdf <- function(values, expected_mean, log_sd,
 #' @param cholesky_correlation The n (n - 1) / 2 free values of R: the lower
 #'   triangle, by column, of the Cholesky factor of R with each row divided
 #'   by its diagonal value.
+#' @param draws,given NULL for a process. For a prior, matrices with 1 row
+#'   per draw and 1 column per target: the position in `values` of each
+#'   value of the draw and of each value it is given, 0 for none.
 #' @noRd
 multivariate_normal_process_lpdf <- function(values, expected_mean, log_sd,
-                                             cholesky_correlation) {
+                                             cholesky_correlation,
+                                             draws = NULL, given = NULL) {
   n_targets <- length(log_sd)
-  check_multivariate_normal_lengths(
-    length(values), n_targets, length(cholesky_correlation)
-  )
+  if (is.null(draws)) {
+    check_multivariate_normal_lengths(
+      length(values), n_targets, length(cholesky_correlation)
+    )
+  }
   check_process_lengths(length(values), expected_mean = expected_mean)
   deviation <- values - rep_len(as.vector(expected_mean), length(values))
   standard_deviation <- exp(log_sd)
   correlation <- RTMB::unstructured(n_targets)$corr(cholesky_correlation)
   # diag(sd) R diag(sd), element by element.
   covariance <- correlation * outer(standard_deviation, standard_deviation)
-  # RTMB::dmvnorm() takes 1 draw per row: 1 row per year, 1 column per target.
-  sum(RTMB::dmvnorm(
-    RTMB::matrix(deviation, length(deviation) / n_targets, n_targets),
-    0, covariance,
-    log = TRUE
-  ))
+  if (is.null(draws)) {
+    # RTMB::dmvnorm() takes 1 draw per row: 1 row per year, 1 column per
+    # target.
+    return(sum(RTMB::dmvnorm(
+      RTMB::matrix(deviation, length(deviation) / n_targets, n_targets),
+      0, covariance,
+      log = TRUE
+    )))
+  }
+  # The log density of the values at some positions, 1 per target in
+  # `is_in`, from those targets' covariance.
+  subset_log_density <- function(positions, is_in) {
+    RTMB::dmvnorm(
+      deviation[positions[is_in]], 0,
+      covariance[is_in, is_in, drop = FALSE],
+      log = TRUE
+    )
+  }
+  log_density <- 0
+  for (draw in seq_len(nrow(draws))) {
+    log_density <- log_density +
+      subset_log_density(draws[draw, ], draws[draw, ] > 0)
+    if (any(given[draw, ] > 0)) {
+      log_density <- log_density -
+        subset_log_density(given[draw, ], given[draw, ] > 0)
+    }
+  }
+  log_density
 }
 
 #' Stop unless a multivariate normal process has 1 sd per target, at least 2
@@ -753,8 +786,12 @@ ar1_age_process_draw <- function(values, expected_mean, log_sd,
   )
 }
 
+#' Only processes are redrawn (redraw_random_effects()), so `draws` and
+#' `given`, which a prior gives, are NULL here.
+#' @noRd
 multivariate_normal_process_draw <- function(values, expected_mean, log_sd,
-                                             cholesky_correlation) {
+                                             cholesky_correlation,
+                                             draws = NULL, given = NULL) {
   n_targets <- length(log_sd)
   standard_deviation <- exp(log_sd)
   correlation <- RTMB::unstructured(n_targets)$corr(cholesky_correlation)

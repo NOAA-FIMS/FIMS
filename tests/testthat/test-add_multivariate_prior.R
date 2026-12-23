@@ -72,6 +72,16 @@ two_sex <- setup_default_parameters(
   dplyr::mutate(estimation_type = dplyr::if_else(
     label == "M", "fixed_effects", estimation_type
   ))
+# The 2-sex model with M by sex: 0.2 for females and 0.3 for males.
+# Growth is shared by both sexes. The sexes are given in `levels` order.
+two_sex_parameters <- function(levels = c("female", "male")) {
+  setup_default_parameters(data_von_bertalanffy, initial_numbers = "Free") |>
+    uniform_partition(levels = levels) |>
+    add_process(log(M) ~ sex, module_name = "NaturalMortality") |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "M" & sex %in% "male", 0.3, value
+    ))
+}
 data_two_sex_von_bertalanffy <- FIMSFrame(
   dplyr::filter(data_with_axis(), type != "weight_at_age")
 )
@@ -523,6 +533,178 @@ test_that("a multivariate normal prior in a model with 2 sexes scores the values
   clear()
 })
 
+test_that("a multivariate normal prior scores the values of each sex, and a value both sexes share only once", {
+  withr::local_options(fims.core = "schedule")
+  m_by_sex <- two_sex_parameters()
+  # M by sex and 1 k for both sexes.
+  shared_k <- add_m_k_prior(m_by_sex)
+  log_m <- log(c(0.2, 0.3))
+  log_k <- log(0.18)
+  shared_k_objective <- start_objective(
+    shared_k,
+    data = data_two_sex_von_bertalanffy
+  )
+  #' @description Test that a prior on M by sex and 1 shared k is the multivariate normal log density of each sex's M and k, less the normal log density of k, so k is scored once.
+  expect_equal(
+    object = shared_k_objective[["nll_components"]][[1]],
+    expected = -(
+      mvn_log_density(c(log_m[1], log_k), prior_mean, prior_sigma) +
+        mvn_log_density(c(log_m[2], log_k), prior_mean, prior_sigma) -
+        stats::dnorm(log_k, prior_mean[2], sqrt(prior_sigma[2, 2]), log = TRUE)
+    )
+  )
+  reordered <- start_objective(
+    add_m_k_prior(two_sex_parameters(levels = c("male", "female"))),
+    data = data_two_sex_von_bertalanffy
+  )
+  #' @description Test that the 2-sex model with the sexes in the other order gives the same objective.
+  expect_equal(
+    object = reordered[["fn"]],
+    expected = shared_k_objective[["fn"]]
+  )
+
+  # M and the fishery's inflection point by sex, both scored in each sex.
+  inflection_points <- c(female = 2, male = 2.5)
+  by_sex <- m_by_sex |>
+    add_process(
+      inflection_point ~ sex,
+      module_name = "Selectivity", fleet = "fleet1"
+    ) |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "inflection_point" & fleet %in% "fleet1" & !is.na(sex),
+      inflection_points[sex], value
+    )) |>
+    add_priors(
+      cbind(log(M), inflection_point) ~
+        dmvnorm(mean = c(log(0.25), 2.2), sigma = prior_sigma),
+      module_name = c("NaturalMortality", "Selectivity"),
+      fleet = c(NA, "fleet1")
+    )
+  #' @description Test that a prior on 2 targets by sex is the sum of 1 multivariate normal log density per sex.
+  expect_equal(
+    object = start_objective(
+      by_sex,
+      data = data_two_sex_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -(
+      mvn_log_density(c(log_m[1], 2), c(log(0.25), 2.2), prior_sigma) +
+        mvn_log_density(c(log_m[2], 2.5), c(log(0.25), 2.2), prior_sigma)
+    )
+  )
+
+  # Both sexes share 1 estimate of M, through map_group.
+  shared_m <- shared_k |>
+    dplyr::mutate(
+      map_group = dplyr::if_else(label == "M", 1L, map_group),
+      value = dplyr::if_else(label == "M", 0.2, value)
+    )
+  #' @description Test that M by sex with 1 estimate shared through map_group is scored once, as 1 draw of M and k.
+  expect_equal(
+    object = start_objective(
+      shared_m,
+      data = data_two_sex_von_bertalanffy
+    )[["nll_components"]][[1]],
+    expected = -mvn_log_density(c(log(0.2), log_k), prior_mean, prior_sigma)
+  )
+
+  natural_prior <- add_priors(
+    m_by_sex,
+    cbind(M, growth_coefficient) ~
+      dmvnorm(mean = c(0.25, 0.22), sigma = prior_sigma * 0.01),
+    module_name = c("NaturalMortality", "Growth")
+  )
+  #' @description Test that the Jacobian of a prior on the natural M by sex and the natural k is the sum of the log of every value it scores, log M of each sex and log k once.
+  expect_equal(
+    object = start_objective(
+      natural_prior, data_two_sex_von_bertalanffy,
+      jacobian = TRUE
+    )[["fn"]] -
+      start_objective(
+        natural_prior, data_two_sex_von_bertalanffy,
+        jacobian = FALSE
+      )[["fn"]],
+    expected = -(sum(log_m) + log_k)
+  )
+  clear()
+})
+
+test_that("a multivariate normal prior on values at 3 levels scores each value given the values it shares", {
+  withr::local_options(fims.core = "schedule")
+  # 4 areas. q of survey1 is 1 value, M is 2 values, shared by north and
+  # east and by south and west through map_group, and the fishery's
+  # inflection point is 4 values, 1 per area.
+  areas <- c("north", "east", "south", "west")
+  m_group <- c(north = 1L, east = 1L, south = 2L, west = 2L)
+  log_m <- log(c(0.2, 0.3))
+  inflection_points <- c(north = 2, east = 2.5, south = 3, west = 3.5)
+  area_data <- FIMSFrame(data_with_axis(
+    axis = "area",
+    fecundity = list(north = 1, east = 1, south = 1, west = 1)
+  ))
+  level_mean <- c(0, log(0.25), 2.5)
+  level_sd <- c(0.3, 0.2, 0.5)
+  level_correlation <- matrix(
+    c(1, 0.3, -0.2, 0.3, 1, 0.5, -0.2, 0.5, 1), 3
+  )
+  level_sigma <- level_correlation * outer(level_sd, level_sd)
+  three_levels <- setup_default_parameters(
+    area_data,
+    initial_numbers = "Free"
+  ) |>
+    uniform_partition(axis = "area", levels = areas) |>
+    add_process(log(M) ~ area, module_name = "NaturalMortality") |>
+    add_process(
+      inflection_point ~ area,
+      module_name = "Selectivity", fleet = "fleet1"
+    ) |>
+    dplyr::mutate(
+      map_group = dplyr::if_else(
+        label == "M" & !is.na(area), unname(m_group[area]), map_group
+      ),
+      value = dplyr::case_when(
+        label == "M" & !is.na(area) ~ exp(log_m[m_group[area]]),
+        label == "inflection_point" & fleet %in% "fleet1" & !is.na(area) ~
+          unname(inflection_points[area]),
+        .default = value
+      )
+    ) |>
+    add_priors(
+      cbind(log(q), log(M), inflection_point) ~
+        dmvnorm(mean = level_mean, sigma = level_sigma),
+      module_name = c("Catchability", "NaturalMortality", "Selectivity"),
+      fleet = c("survey1", NA, "fleet1")
+    )
+  log_q <- log(three_levels[["value"]][
+    three_levels[["label"]] == "q" & three_levels[["fleet"]] %in% "survey1"
+  ])
+  # q alone, then each M given q, then each inflection point given q and
+  # its area's M.
+  log_q_density <- stats::dnorm(
+    log_q, level_mean[1], level_sd[1],
+    log = TRUE
+  )
+  q_and_m <- function(m) {
+    mvn_log_density(c(log_q, m), level_mean[1:2], level_sigma[1:2, 1:2])
+  }
+  hand <- log_q_density +
+    sum(vapply(log_m, q_and_m, numeric(1)) - log_q_density) +
+    sum(vapply(areas, function(area) {
+      m <- log_m[m_group[[area]]]
+      mvn_log_density(
+        c(log_q, m, inflection_points[[area]]), level_mean, level_sigma
+      ) - q_and_m(m)
+    }, numeric(1)))
+  #' @description Test that a prior on q, M in 2 groups of areas and the inflection point of each of 4 areas is the density of q, then of each M given q, then of each inflection point given q and its area's M.
+  expect_equal(
+    object = start_objective(
+      three_levels,
+      data = area_data
+    )[["nll_components"]][[1]],
+    expected = -hand
+  )
+  clear()
+})
+
 ## Edge handling ----
 test_that("`add_priors()` with cbind() reads names in the order of cbind()", {
   named_mean <- stats::setNames(
@@ -623,14 +805,6 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     ),
     regexp = "same\\s+parameter"
   )
-  m_by_sex <- parameters |>
-    uniform_partition() |>
-    add_process(log(M) ~ sex, module_name = "NaturalMortality")
-  #' @description Test that add_priors() errors for a target with values by sex, which a multivariate normal prior does not support yet.
-  expect_error(
-    object = add_m_k_prior(m_by_sex),
-    regexp = "log\\(M\\).*has\\s+values\\s+by.*sex.*not\\s+supported\\s+yet"
-  )
   #' @description Test that add_priors() errors for a target with values by year, such as Fmort.
   expect_error(
     object = add_priors(
@@ -730,6 +904,16 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
   )
 })
 
+test_that("`multivariate_prior_draws()` errors for values that do not nest", {
+  #' @description Test that multivariate_prior_draws() errors for 4 categories with 1 target by sex and 1 by area, whose values do not nest.
+  expect_error(
+    object = FIMS:::multivariate_prior_draws(
+      cbind(c(1, 1, 2, 2), c(1, 2, 1, 2)), c("M", "q")
+    ),
+    regexp = "do\\s+not\\s+nest"
+  )
+})
+
 test_that("`initialize_fims()` errors for multivariate normal prior rows edited by hand", {
   no_correlation <- dplyr::filter(m_k_prior, label != "cholesky_correlation")
   #' @description Test that initialize_fims() errors for multivariate normal prior rows with no correlation row.
@@ -785,15 +969,39 @@ test_that("`initialize_fims()` errors for multivariate normal prior rows edited 
   )
 })
 
-test_that("`initialize_fims()` errors for a multivariate normal prior on a target split by sex after `add_priors()`", {
+test_that("`initialize_fims()` errors for a multivariate normal prior on targets whose values do not nest", {
   withr::local_options(fims.core = "schedule")
-  m_by_sex_after <- split_population_rows(
-    add_m_k_prior(two_sex), "M", "sex", \(value, level) value,
-    module_name = "NaturalMortality"
-  )
-  #' @description Test that initialize_fims() errors for a target with values by sex, which a multivariate normal prior does not support yet.
+  # 3 areas. M is shared by north and middle, and the fishery's inflection
+  # point by middle and south, so the M that north and middle share goes
+  # with 2 values of the inflection point.
+  areas <- c("north", "middle", "south")
+  area_data <- FIMSFrame(data_with_axis(
+    axis = "area", fecundity = list(north = 1, middle = 1, south = 1)
+  ))
+  area_prior <- setup_default_parameters(
+    area_data,
+    initial_numbers = "Free"
+  ) |>
+    uniform_partition(axis = "area", levels = areas) |>
+    add_process(log(M) ~ area, module_name = "NaturalMortality") |>
+    add_process(
+      inflection_point ~ area,
+      module_name = "Selectivity", fleet = "fleet1"
+    ) |>
+    dplyr::mutate(map_group = dplyr::case_when(
+      label == "M" & area %in% c("north", "middle") ~ 1L,
+      label == "inflection_point" & area %in% c("middle", "south") ~ 1L,
+      .default = map_group
+    )) |>
+    add_priors(
+      cbind(log(M), inflection_point) ~
+        dmvnorm(mean = c(log(0.2), 2), sigma = prior_sigma),
+      module_name = c("NaturalMortality", "Selectivity"),
+      fleet = c(NA, "fleet1")
+    )
+  #' @description Test that initialize_fims() errors for a prior on M by area and the inflection point by area, grouped so that their values do not nest.
   expect_error(
-    object = initialize_fims(m_by_sex_after, data_two_sex_von_bertalanffy),
-    regexp = "NaturalMortality.log_M.*axis\\s+level.*not\\s+supported\\s+yet"
+    object = initialize_fims(area_prior, area_data),
+    regexp = "do\\s+not\\s+nest"
   )
 })

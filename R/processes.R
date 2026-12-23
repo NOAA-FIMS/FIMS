@@ -1415,10 +1415,19 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' whose names differ, is renamed or given to [unname()].
 #'
 #' To correlate the values of 1 parameter by year, by age, or across the
-#' levels of an axis, such as q by area, use [add_process()]. Each target of
-#' a multivariate normal prior is 1 value, such as k shared by both sexes in
-#' a model with 2 sexes. A target with values by axis level, such as M by
-#' sex, is not supported yet, and `add_priors()` stops.
+#' levels of an axis, such as q by area, use [add_process()].
+#'
+#' With axes ([add_partition()]), the values each category reads, 1 of each
+#' target, are 1 draw from the prior, so M by sex gives 1 draw per sex.
+#' Values that share 1 estimate, through `NA` on an axis or `map_group`, are
+#' 1 value. A value that several categories share, such as 1 k for both
+#' sexes, is scored once, and each M is scored given k. So with a
+#' correlation rho between log M and log k, the 2 sexes' log M have a prior
+#' correlation of rho^2, such as 0.25 for rho = 0.5.
+#'
+#' Each value of a target must go with 1 value of every target with as many
+#' values or fewer. M by sex and 1 k meet this. M by sex and q by area do
+#' not, and [initialize_fims()] stops.
 #'
 #' The prior writes an `expected_mean` and a `log_sd` row for each target,
 #' with the distribution "Dmvnorm", and 1 `cholesky_correlation` row per
@@ -1430,8 +1439,9 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' value x is a correlation of x / sqrt(1 + x^2), so a correlation of 0.5 is
 #' stored as 0.577. [get_estimates()] reports the pair's correlation on a
 #' row labeled with the pair and `_prior_correlation`. With
-#' `jacobian = TRUE`, [fit_fims()] adds the log Jacobian of each natural
-#' target, such as M in `cbind(M, growth_coefficient)`.
+#' `jacobian = TRUE`, [fit_fims()] adds the log Jacobian of every natural
+#' value the prior scores, such as M of each sex in
+#' `cbind(M, growth_coefficient)`.
 #'
 #' `add_priors()` also adds a penalty on a model quantity: a term in the
 #' objective that pulls the quantity toward the mean you give. Give
@@ -1918,14 +1928,27 @@ add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
       parameters, formula_target(target_terms[[index]], "prior"),
       module_name[index], fleet[index]
     )
-    check_multivariate_prior_target(parameters, target, terms[index])
+    # Each category reads 1 value of each target. A target with values by
+    # year or age has several values in a category, and the prior would
+    # score 1 of them. A constant target is scored, as in a prior on 1
+    # target.
+    rows <- dplyr::filter(parameters, target[["is_target"]])
+    if (any(!is.na(rows[["timing"]]) | !is.na(rows[["age"]]))) {
+      cli::cli_abort(c(
+        "x" = "{.code {terms[index]}} has values by year or age.",
+        "i" = "A multivariate normal prior scores 1 value of each target in
+        each category.",
+        "i" = "To link the values of 1 parameter by year, use
+        {.fn add_process}, such as {.code log(M) ~ 1 + (1 | year)}."
+      ))
+    }
     check_new_prior(parameters, target, module_name[index])
     target
   })
   # 1 parameter named twice, such as cbind(M, log(M)), would be scored as 2
-  # values.
+  # values. Its 2 terms find the same rows.
   target_row <- vapply(targets, function(target) {
-    which(target[["is_target"]])
+    which(target[["is_target"]])[1]
   }, integer(1))
   if (anyDuplicated(target_row) > 0) {
     cli::cli_abort(c(
@@ -1974,51 +1997,6 @@ add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
     )
   )
   dplyr::bind_rows(parameters, target_rows, correlations)
-}
-
-#' Stop unless a target of a multivariate normal prior is 1 value
-#'
-#' The prior scores 1 value of each target. A target with values by year or
-#' age has several values, and the prior would score 1 of them. A target
-#' with values by axis level, such as M by sex, needs 1 draw per category,
-#' which is not supported yet. A constant target is scored, as in a prior on
-#' 1 target.
-#'
-#' @param parameters The parameter tibble.
-#' @param target The output of prior_target().
-#' @param term The target as `cbind()` names it.
-#' @noRd
-check_multivariate_prior_target <- function(parameters, target, term) {
-  rows <- dplyr::filter(parameters, target[["is_target"]])
-  if (any(!is.na(rows[["timing"]]) | !is.na(rows[["age"]]))) {
-    cli::cli_abort(c(
-      "x" = "{.code {term}} has values by year or age.",
-      "i" = "A multivariate normal prior scores 1 value of each target.",
-      "i" = "To link the values of 1 parameter by year, use
-      {.fn add_process}, such as {.code log(M) ~ 1 + (1 | year)}."
-    ))
-  }
-  # Columns that are not reserved are axes, such as sex.
-  axes <- setdiff(names(rows), partition_reserved_names)
-  by_axis <- axes[vapply(axes, function(axis) {
-    any(!is.na(rows[[axis]]))
-  }, logical(1))]
-  if (length(by_axis) > 0) {
-    cli::cli_abort(c(
-      "x" = "{.code {term}} has values by {.val {by_axis}}.",
-      "i" = "A multivariate normal prior on values by axis level, such as M
-      by sex, is not supported yet.",
-      "i" = "Give the target 1 value shared by every category, or link its
-      values across levels with {.fn add_process}."
-    ))
-  }
-  if (nrow(rows) != 1) {
-    cli::cli_abort(c(
-      "x" = "{.code {term}} has {nrow(rows)} values.",
-      "i" = "A multivariate normal prior scores 1 value of each target."
-    ))
-  }
-  invisible(TRUE)
 }
 
 #' Read a multivariate normal prior's mean and covariance

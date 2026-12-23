@@ -79,8 +79,9 @@ as log(M) for M estimated on the log scale, so the sampler draws M from
 that prior. A prior on the scale the model estimates, such as
 \code{log(M) ~ normal(log(0.2), 0.2)}, needs none. A multivariate normal
 prior, such as \code{cbind(M, growth_coefficient) ~ dmvnorm(...)}, adds the
-log Jacobian of each natural target. With \code{FALSE}, the estimates
-maximize the likelihood times the prior on the natural value.}
+log Jacobian of every natural value it scores, such as M of each sex.
+With \code{FALSE}, the estimates maximize the likelihood times the prior on
+the natural value.}
 }
 \value{
 An object of class \code{FIMSFit} is returned, where the structure is the same

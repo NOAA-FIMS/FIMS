@@ -788,8 +788,9 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #'   that prior. A prior on the scale the model estimates, such as
 #'   `log(M) ~ normal(log(0.2), 0.2)`, needs none. A multivariate normal
 #'   prior, such as `cbind(M, growth_coefficient) ~ dmvnorm(...)`, adds the
-#'   log Jacobian of each natural target. With `FALSE`, the estimates
-#'   maximize the likelihood times the prior on the natural value.
+#'   log Jacobian of every natural value it scores, such as M of each sex.
+#'   With `FALSE`, the estimates maximize the likelihood times the prior on
+#'   the natural value.
 #' @return
 #' An object of class `FIMSFit` is returned, where the structure is the same
 #' regardless if `optimize = TRUE` or not. The `uncertainty` column of

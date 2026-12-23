@@ -348,6 +348,8 @@ add_process(
 
 `(1 | sex:area)` would give each of the 4 categories its own deviation. Levels have no order, so a random term by levels alone can only be iid.
 
+A prior scores the values of every category. A multivariate normal prior on log M and log k, `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)`, scores each sex's M and k as 1 draw from the prior when M differs by sex. Growth is the same in every category, so k is scored once and each sex's M is scored given k. The 2 sexes' log M are then correlated only through log k: with a correlation rho between log M and log k, their prior correlation is rho^2 (see `?add_priors`).
+
 ## What get_estimates() returns
 
 `get_estimates()` gains a `population` column and 1 column per axis after `fleet`. With transitions, `transition_name` and `to` follow.
