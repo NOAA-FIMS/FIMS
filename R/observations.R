@@ -528,18 +528,19 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
 #' every category, and are compared with the data rows that have NA on
 #' every axis. Rows with levels are read by their own component.
 #'
-#' FIMSFrame() fills a year with no rows of a fleet's data type with -999
-#' and NA on every axis. When the type is given only by level, such as catch
-#' by sex in some years, those -999 rows are all its rows with no levels.
-#' component_keys() leaves them out of every component. They are left out
-#' here too, so the fleet has no data of that type summed over categories,
-#' as when every year is given by level.
+#' FIMSFrame() fills a year with no rows of a fleet's data set type
+#' (data_set_type()) with -999 and NA on every axis. When the data set is
+#' given only by level, such as retained catch by sex in some years, those
+#' -999 rows are all its rows with no levels. component_keys() leaves them
+#' out of every component. They are left out here too, so the fleet has no
+#' data of that type summed over categories, as when every year is given by
+#' level.
 #'
 #' @param data A FIMSFrame.
 #' @param axes The axes of the partition.
 #' @return The FIMSFrame without the observation rows that have axis levels,
-#'   and without a fleet's rows of a data type given by level when its rows
-#'   with no levels are all -999.
+#'   and without a fleet's rows of a data set type given by level when its
+#'   rows with no levels are all -999.
 #' @noRd
 pooled_frame <- function(data, axes) {
   rows <- get_data(data)
@@ -549,8 +550,8 @@ pooled_frame <- function(data, axes) {
   has_level <- rowSums(!is.na(as.matrix(rows[intersect(axes, names(rows))]))) > 0
   is_observation <- rows[["type"]] %in% names(observation_types())
   is_fill_only <- dplyr::tibble(
-    fleet = rows[["fleet"]], type = rows[["type"]], has_level = has_level,
-    is_missing = rows[["observed"]] %in% -999
+    fleet = rows[["fleet"]], type = data_set_type(rows),
+    has_level = has_level, is_missing = rows[["observed"]] %in% -999
   ) |>
     dplyr::mutate(
       is_fill_only = any(.data[["has_level"]]) &

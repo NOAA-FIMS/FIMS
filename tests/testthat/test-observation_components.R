@@ -267,6 +267,33 @@ test_that("observation_components() reads data by sex in only some years", {
     ),
     expected = list(c("fleet1_catch_west", "fleet1_catch_east"), -999)
   )
+
+  # fleet1's total catch summed over sex in every year, and its retained
+  # catch by sex in years 11 to 30. catch_part() is in helper-data-types.R.
+  retained_rows <- catch_part("retained", 11:30, share = 0.25)
+  retained_by_sex <- FIMSFrame(dplyr::bind_rows(
+    pooled_data,
+    dplyr::mutate(retained_rows, sex = "female"),
+    dplyr::mutate(retained_rows, sex = "male")
+  ))
+  retained_input <- setup_default_parameters(retained_by_sex) |>
+    dplyr::bind_rows(setup_default_Retention(retained_by_sex, "fleet1")) |>
+    uniform_partition() |>
+    initialize_fims(retained_by_sex)
+  likelihoods <- retained_input[["model_data"]][["likelihoods"]]
+  catch_sets <- paste0(
+    "fleet1_catch", c("", "_retained", "_retained_female", "_retained_male")
+  )
+  female_rows <- likelihoods[["fleet1_catch_retained_female"]][["rows"]]
+  #' @description Test that retained catch by sex in only years 11 to 30, with total catch summed over sex in every year, gives 1 retained catch likelihood per sex, with -999 in years 1 to 10, and none summed over sex.
+  expect_equal(
+    object = list(
+      intersect(names(likelihoods), catch_sets), female_rows[["observed"]]
+    ),
+    expected = list(
+      catch_sets[-2], c(rep(-999, 10), retained_rows[["observed"]])
+    )
+  )
 })
 
 test_that("observation_components() keeps a fleet's bins and units by sex", {
