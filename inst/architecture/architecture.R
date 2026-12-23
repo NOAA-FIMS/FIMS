@@ -443,8 +443,7 @@ draw <- function() {
       file = "resolve_densities(), fill_process_means()",
       body = paste(
         "Each prior, process and data set finds its values by name, and the",
-        "positions it reads. NA log_r starts at the stock\u00adrecruit",
-        "curve."
+        "positions it reads. NA log_r and states start at their means."
       )
     )
   )
@@ -526,8 +525,9 @@ draw <- function() {
   used <- box(27.3, 66.7, 31.3, 53.1, "Schedule core",
     file = "R/events.R, R/step_year.R",
     body = paste(
-      "State: N[category, age], Z, and F and catch by fleet. step_year()",
-      "runs the events in order. Between events, N \u00d7 exp(-Z dt), and",
+      "It carries N[category, age], Z, and F and catch by fleet.",
+      "step_year() runs the events in order. Between events, N \u00d7",
+      "exp(-Z dt), and",
       "Baranov catch by fleet over dt. Example: get_schedule() for 2",
       "sexes and 2 areas with movement, years 2\u00ad30."
     ),
@@ -616,9 +616,9 @@ draw <- function() {
   )
   box(74.7, 97, 2.9, 12.6, "After the fit",
     body = paste(
-      "get_estimates(), simulate_fims(), run_fims_self_test() and",
-      "get_session_info(). One\u00adstep\u00adahead (OSA) residuals:",
-      "osa_residuals(), not exported."
+      "get_estimates(), simulate_fims(), run_fims_self_test(),",
+      "get_session_info() and update_parameters().",
+      "One\u00adstep\u00adahead (OSA) residuals: osa_residuals(), not exported."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
   )
@@ -1138,6 +1138,14 @@ structure_events <- list(
     )
   ),
   list(
+    title = "States, if any", at = "at 0",
+    text = paste(
+      "With states of numbers at age, each age above the youngest takes",
+      "exp(state). Each state is a random effect around the log of the",
+      "numbers predicted from the year before."
+    )
+  ),
+  list(
     title = "Mortality", at = "at 0",
     text = paste(
       "Z = M + the sum of removal F over fleets, constant within the year.",
@@ -1177,7 +1185,7 @@ box_row <- function(x0, x1, y0, y1, boxes, col, gap = 1) {
 # Returns the bottom of the last event.
 draw_events <- function(top, col) {
   row_h <- 2.8
-  row_gap <- 0.8
+  row_gap <- 0.6
   tops <- top - (seq_along(structure_events) - 1) * (row_h + row_gap)
   for (i in seq_along(structure_events)) {
     event <- structure_events[[i]]
@@ -1314,8 +1322,8 @@ draw_structure <- function() {
     list(
       title = "Priors and processes", file = "R/processes.R",
       body = paste(
-        "Priors, penalties on quantities, and processes: iid, AR1, 2D AR1",
-        "or random walk, by year, age or level. cbind() correlates yearly",
+        "Priors, penalties on quantities, and processes of values or states:",
+        "iid, AR1, 2D AR1 or random walk. cbind() correlates yearly",
         "deviations."
       )
     )
@@ -1334,10 +1342,10 @@ draw_structure <- function() {
       "declines by exp(-Z dt) and fleets take their catch",
       "(apply_mortality_and_catch())."
     ),
-    x = native(3), y = native(55.6), just = c("left", "center"),
+    x = native(3), y = native(56.0), just = c("left", "center"),
     gp = gpar(fontsize = 6.8, col = text_col)
   )
-  events_bottom <- draw_events(54.4, run)
+  events_bottom <- draw_events(54.8, run)
   box(3, 97, 26.1, events_bottom - 0.8,
     "After the last year: expected values",
     body = paste(
