@@ -270,7 +270,7 @@ test_that("`initialize_fims()` returns correct error messages for missing start 
   #' @description Test that the error's filter leaves out the estimated NA log_r rows, which start at the curve.
   expect_error(
     object = initialize_fims(constant_na, data_4_model),
-    regexp = "estimation_type != \"constant\" &\\s+label %in% \"log_r\""
+    regexp = "estimation_type != \"constant\" &\\s+label %in% [^)]*\"log_r\""
   )
   # log_r as fixed effects with its process rows removed.
   no_process <- log_r |>

@@ -62,12 +62,13 @@ model_functions <- list(
 # test-density-registry.R checks these names against what the model makes.
 model_quantities <- list(
   CatchAtAge = list(
-    # population_dynamics()
+    # population_dynamics(). log_predicted_numbers_at_age, the mean of the
+    # states of numbers at age, only with states.
     population = c(
       "numbers_at_age", "unfished_numbers_at_age", "expected_recruitment",
       "log_expected_recruitment", "spawning_biomass", "biomass",
       "unfished_biomass", "unfished_spawning_biomass",
-      "spawning_biomass_ratio"
+      "spawning_biomass_ratio", "log_predicted_numbers_at_age"
     ),
     # fleet_predictions()
     fleet = c(

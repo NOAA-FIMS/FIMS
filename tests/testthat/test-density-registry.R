@@ -363,7 +363,16 @@ test_that("the declared quantity names are the ones the model makes", {
       dplyr::filter(type != "weight_at_age") |>
       dplyr::bind_rows(caal_rows)
   )
-  # fleet1 with retention makes its retained and discarded catch.
+  # fleet1 with retention makes its retained and discarded catch. The states
+  # of numbers at age make their mean, log_predicted_numbers_at_age.
+  states <- default_parameters |>
+    add_process(log_r ~ (1 | year),
+      module_name = "Recruitment", data = data_4_model
+    ) |>
+    add_process(log_numbers_at_age ~ (1 | age:year),
+      module_name = "Population", data = data_4_model
+    ) |>
+    suppressMessages()
   models <- list(
     default = list(default_parameters, data_4_model),
     growth = list(setup_default_parameters(data = data_growth), data_growth),
@@ -372,20 +381,25 @@ test_that("the declared quantity names are the ones the model makes", {
         default_parameters, setup_default_Retention(data_4_model, "fleet1")
       ),
       data_4_model
-    )
+    ),
+    states = list(states, data_4_model)
   )
   declared <- FIMS:::model_quantities[["CatchAtAge"]]
+  made_population_names <- character(0)
   made_fleet_names <- character(0)
   for (model in names(models)) {
     input <- initialize_fims(models[[model]][[1]], data = models[[model]][[2]])
     predictions <- FIMS:::model_predictions(
       input[["parameters"]], input[["model_data"]]
     )
-    #' @description Test that the declared population quantities are the ones the model makes.
-    expect_setequal(
-      object = names(predictions[["population"]]),
-      expected = declared[["population"]]
+    population_names <- names(predictions[["population"]])
+    #' @description Test that every population quantity the model makes is declared.
+    expect_equal(
+      object = setdiff(population_names, declared[["population"]]),
+      expected = character(0),
+      label = paste(model, "population quantities that are not declared")
     )
+    made_population_names <- c(made_population_names, population_names)
     fleet_names <- unique(unlist(lapply(predictions[["fleets"]], names)))
     #' @description Test that every fleet prediction the model makes is declared.
     expect_equal(
@@ -395,6 +409,11 @@ test_that("the declared quantity names are the ones the model makes", {
     )
     made_fleet_names <- c(made_fleet_names, fleet_names)
   }
+  #' @description Test that the model makes every declared population quantity in at least 1 configuration.
+  expect_setequal(
+    object = unique(made_population_names),
+    expected = declared[["population"]]
+  )
   #' @description Test that the model makes every declared fleet prediction in at least 1 configuration.
   expect_setequal(
     object = unique(made_fleet_names),

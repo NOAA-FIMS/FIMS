@@ -58,6 +58,7 @@ initialize_fims <- function(parameters, data) {
   check_fleet_log_q_rows(parameters)
   check_population_module_rows(parameters)
   check_survival_deviation_rows(parameters)
+  check_log_numbers_at_age_rows(parameters)
   check_initial_numbers_rows(parameters, get_ages(data))
   check_maturity_rows(parameters)
   # The rules of a form's rows are found by its name (parameter_rules()), so
@@ -197,6 +198,36 @@ initialize_fims <- function(parameters, data) {
       rows <- which(parameter_table[["rtmb_name"]] == name)
       position <- value_position(parameter_table[rows, ], start[[name]])
       parameter_table[["value"]][rows] <- as.vector(start[[name]])[position]
+    }
+    # A mean that is not finite, such as the log of 0 numbers for a state of
+    # a category no fish reach, would make the objective not finite.
+    filled_value <- parameter_table[["value"]]
+    is_not_finite <- is_filled &
+      (is.infinite(filled_value) | is.nan(filled_value))
+    if (any(is_not_finite)) {
+      rows <- parameter_table[is_not_finite, ]
+      where <- paste0(
+        rows[["original_label"]],
+        dplyr::if_else(
+          is.na(rows[["axis_key"]]), "", paste0(" (", rows[["axis_key"]], ")")
+        ),
+        dplyr::if_else(
+          is.na(rows[["timing"]]), "", paste0(", year ", rows[["timing"]])
+        ),
+        dplyr::if_else(
+          is.na(rows[["age"]]), "", paste0(", age ", rows[["age"]])
+        )
+      )
+      cli::cli_abort(c(
+        "x" = "{.val {nrow(rows)}} estimated value{?s} given as NA start{?s/}
+        at a process mean that is not finite: {.val {utils::head(where, 3)}}.",
+        "i" = "An NA value starts at its process mean, such as the
+        stock-recruit curve for {.val log_r} or the log of the numbers
+        predicted from the year before for {.val log_numbers_at_age}.",
+        "i" = "The log of the numbers is not finite in a category that no
+        fish reach, such as one with a recruitment share of 0 and no fish
+        moving in. Give every category fish."
+      ))
     }
     # An expected_mean row makes the process mean a parameter, so
     # fill_process_means() leaves the value NA, and the objective would be NA.

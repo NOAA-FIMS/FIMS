@@ -1,12 +1,12 @@
 # Population
 #
 # The Population module type has no forms. Its parameters are the
-# proportion female, the share of recruits in each category, and the
-# survival deviations. The model reads them in
+# proportion female, the share of recruits in each category, the survival
+# deviations and the states of numbers at age. The model reads them in
 # population_biology() and population_dynamics() (R/catch_at_age.R), and
-# schedule_biology() (R/step_year.R). Natural mortality and the initial
-# numbers at age are modules of the population (R/natural_mortality.R and
-# R/initial_numbers.R).
+# schedule_biology() and event_states() (R/step_year.R, R/events.R).
+# Natural mortality and the initial numbers at age are modules of the
+# population (R/natural_mortality.R and R/initial_numbers.R).
 
 # The rules of the Population labels. The columns are described in "Module
 # declarations" in R/modules.R.
@@ -23,6 +23,11 @@
 #   mortality. It is iid by age and year ((1 | age:year)), an AR1 process
 #   across the ages of each year (ar1(0 + age | year)) or the 2D AR1
 #   (ar1(ar1(0 + age | year))).
+# - log_numbers_at_age: the states of numbers at age, the log numbers at each
+#   age above the youngest from the 2nd model year, 1 row per category
+#   (add_log_numbers_at_age_rows()). Their process scores each state around
+#   log_predicted_numbers_at_age, the log numbers the model predicts from the
+#   year before, with the structures of log_survival_devs.
 population_declaration <- list(
   forms = NULL,
   owner = NULL,
@@ -34,7 +39,9 @@ population_declaration <- list(
     "recruitment_proportion", NA, NA, TRUE, TRUE, FALSE, NA, NA,
     "spawning_fraction", NA, NA, FALSE, TRUE, TRUE, NA, NA,
     "log_survival_devs", "each_after_first", "after_first", FALSE, FALSE,
-    FALSE, "zero", c("iid", "ar1_age", "ar1_age_year")
+    FALSE, "zero", c("iid", "ar1_age", "ar1_age_year"),
+    "log_numbers_at_age", "each_after_first", "after_first", TRUE, FALSE,
+    FALSE, "log_predicted_numbers_at_age", c("iid", "ar1_age", "ar1_age_year")
   )
 )
 
@@ -108,6 +115,176 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
       estimation_type = "constant"
     )
   dplyr::bind_rows(parameters, deviation_rows)
+}
+
+#' Write the rows of the states of numbers at age for their process
+#'
+#' The states are the log numbers at each age above the youngest, as
+#' random effects, from the 2nd model year. Their process scores each state
+#' around the log of the numbers the model predicts from the year before,
+#' N(a - 1, y - 1) * exp(-Z(a - 1, y - 1)), with the plus group's own
+#' survivors added. The model then carries exp(state) forward in place of the
+#' prediction. The first year's numbers come from the initial numbers, and
+#' the youngest age from log_r. setup_default_parameters() writes no rows, so
+#' the first process on them writes 1 row per category, year from the 2nd
+#' and age above the youngest, plus group included. Each value is `NA`, so
+#' initialize_fims() starts it at its prediction (fill_process_means()).
+#' Rows already in the tibble are kept.
+#'
+#' The process is iid by age and year, an AR1 process across the ages of
+#' each year, or the 2D AR1 by age and year (its `process_structures` in
+#' population_declaration).
+#'
+#' @inheritParams add_process
+#' @param formula_terms The output of parse_process_formula().
+#' @return The parameter tibble with the rows added.
+#' @noRd
+add_log_numbers_at_age_rows <- function(parameters, formula_terms, data) {
+  random_term <- formula_terms[["random"]]
+  structures <- declared_rules() |>
+    dplyr::filter(
+      .data[["module_name"]] == "Population",
+      .data[["label"]] == "log_numbers_at_age"
+    ) |>
+    dplyr::pull("process_structures") |>
+    unlist()
+  is_by_age_and_year <- isTRUE(random_term[["structure"]] %in% structures) &&
+    setequal(formula_terms[["random_variables"]], c("age", "year"))
+  if (!is_by_age_and_year || !identical(formula_terms[["fixed"]], 1)) {
+    cli::cli_abort(c(
+      "x" = "The process on {.val log_numbers_at_age} is not
+      {.code (1 | age:year)}, {.code ar1(0 + age | year)} or
+      {.code ar1(ar1(0 + age | year))}.",
+      "i" = "The states of numbers at age are a process by age and year
+      around the numbers predicted from the year before, such as
+      {.code log_numbers_at_age ~ (1 | age:year)}."
+    ))
+  }
+  # Each category has its own states, and an AR1 across ages scores 1
+  # [year, age] matrix (check_age_year_grid()).
+  if (random_term[["structure"]] != "iid" &&
+    nrow(category_table(parameters)) > 1) {
+    cli::cli_abort(c(
+      "x" = "An AR1 on the states needs a model with 1 category.",
+      "i" = "With sexes or areas, use
+      {.code log_numbers_at_age ~ (1 | age:year)}."
+    ))
+  }
+  if (any(parameters[["module_name"]] %in% "Population" &
+    parameters[["label"]] %in% "log_numbers_at_age")) {
+    return(parameters)
+  }
+  if (is.null(data)) {
+    cli::cli_abort(c(
+      "x" = "There are no {.val log_numbers_at_age} rows, and {.arg data} is
+      not given.",
+      "i" = "Give the FIMSFrame as {.arg data}, so the process writes 1 row
+      per category, model year from the 2nd and age above the youngest."
+    ))
+  }
+  years <- get_start_year(data):get_end_year(data)
+  cells <- tidyr::expand_grid(
+    category_table(parameters),
+    timing = years[-1], age = get_ages(data)[-1]
+  )
+  state_rows <- setup_default_parameters_template(
+    n_parameters = nrow(cells)
+  ) |>
+    dplyr::mutate(
+      module_name = "Population",
+      label = "log_numbers_at_age",
+      timing = cells[["timing"]],
+      age = cells[["age"]],
+      value = NA_real_,
+      # As for survival deviations: the process makes every row of an
+      # all-constant target estimated (write_process()).
+      estimation_type = "constant"
+    )
+  for (axis in setdiff(names(cells), c("timing", "age"))) {
+    state_rows[[axis]] <- cells[[axis]]
+  }
+  dplyr::bind_rows(parameters, state_rows)
+}
+
+#' Stop on states of numbers at age that the model cannot fit
+#'
+#' The states replace the survival of each cohort from 1 year to the next,
+#' so survival deviations on the same numbers would be a 2nd process on 1
+#' change. Recruits from the stock-recruit curve times exp(log_devs) would
+#' make every state depend on the states of 2 years before, through
+#' spawning biomass, and the Laplace approximation would lose its sparsity.
+#' With log_r, recruitment is itself a random effect, and each state
+#' depends only on the year before. A saved or edited table with another
+#' `re_structure` or an expected_mean row would fit another process with no
+#' error.
+#'
+#' @param parameters The parameter tibble.
+#' @noRd
+check_log_numbers_at_age_rows <- function(parameters) {
+  parameters <- add_process_columns(parameters)
+  is_population <- parameters[["module_name"]] %in% "Population"
+  is_state <- is_population & parameters[["label"]] %in% "log_numbers_at_age"
+  if (!any(is_state)) {
+    return(invisible(TRUE))
+  }
+  find_rows <- "Find the rows with {.code dplyr::filter(parameters,
+    label == \"log_numbers_at_age\" | target_label ==
+    \"log_numbers_at_age\")}."
+  if (any(is_population & parameters[["label"]] %in% "log_survival_devs")) {
+    cli::cli_abort(c(
+      "x" = "The parameter tibble has both {.val log_numbers_at_age} and
+      {.val log_survival_devs} rows.",
+      "i" = "They are 2 ways to write 1 model: survival from 1 year to the
+      next with process error. Use 1 of them.",
+      "i" = find_rows
+    ))
+  }
+  if (any(parameters[["module_name"]] %in% "Recruitment" &
+    parameters[["label"]] %in% "log_devs")) {
+    cli::cli_abort(c(
+      "x" = "The states of numbers at age need {.val log_r}, but the
+      Recruitment rows have {.val log_devs}.",
+      "i" = "With {.val log_devs}, recruits come from spawning biomass, so
+      each state depends on the states of 2 years before, and the fit is
+      slow. With {.val log_r}, recruitment is itself a random effect, and
+      each state depends only on the year before.",
+      "i" = "Add {.code add_process(log_r ~ (1 | year), module_name =
+      \"Recruitment\", data = data)}. Or keep {.val log_devs} and use
+      {.code add_process(log_survival_devs ~ (1 | age:year), module_name =
+      \"Population\", data = data)} for the same model written as
+      deviations."
+    ))
+  }
+  structures <- setdiff(parameters[["re_structure"]][is_state], NA)
+  has_mean <- any(is_population &
+    parameters[["target_label"]] %in% "log_numbers_at_age" &
+    parameters[["label"]] %in% "expected_mean")
+  supported <- declared_rules() |>
+    dplyr::filter(
+      .data[["module_name"]] == "Population",
+      .data[["label"]] == "log_numbers_at_age"
+    ) |>
+    dplyr::pull("process_structures") |>
+    unlist()
+  is_supported <- structures %in% supported
+  if (all(is_supported) && !has_mean) {
+    return(invisible(TRUE))
+  }
+  found <- c(
+    if (!all(is_supported)) {
+      cli::format_inline("the {.var re_structure} {.val {structures}}")
+    },
+    if (has_mean) "an expected_mean row"
+  )
+  cli::cli_abort(c(
+    "x" = "The process on {.val log_numbers_at_age} has {found}.",
+    "i" = "The states of numbers at age are an iid or AR1 process by age and
+    year around the numbers predicted from the year before, with no
+    expected_mean row. Write it with
+    {.code add_process(log_numbers_at_age ~ (1 | age:year), module_name =
+    \"Population\", data = data)}.",
+    "i" = find_rows
+  ))
 }
 
 #' Stop on survival deviations with another process, a mean or a level

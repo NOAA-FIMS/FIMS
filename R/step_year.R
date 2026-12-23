@@ -122,6 +122,7 @@ new_state <- function(biology, schedule, unfished) {
   reads <- schedule[["survey_reads"]]
   read_labels <- survey_read_label(reads[["fleet"]], reads[["fraction"]])
   fleets <- names(biology[["fleets"]])
+  has_states <- !is.null(biology[["categories"]][[1]][["log_numbers_at_age"]])
   list(
     year = 1,
     unfished = unfished,
@@ -154,7 +155,14 @@ new_state <- function(biology, schedule, unfished) {
       catch_numbers_at_age = lapply(
         stats::setNames(fleets, fleets),
         function(fleet) by_category(n_years)
-      )
+      ),
+      # The mean of the states by category, [year, age] from the 2nd model
+      # year and the 2nd age (event_states()), with states only.
+      log_predicted_numbers_at_age = if (has_states) {
+        lapply(seq_len(n_categories), function(category) {
+          matrix(0, n_years - 1, n_ages - 1)
+        })
+      }
     ))
   )
 }
@@ -348,8 +356,8 @@ schedule_biology <- function(module_parameters, model_data) {
 #'   (the fleets that fish it), `sum_selectivity`, `proportion_mature_at_age`,
 #'   `weight_at_age`, `fecundity_at_age` (weight at age with no fecundity
 #'   data), `proportion_female`, `recruitment_proportion` (1 with no
-#'   recruitment split) and `log_survival_devs` (NULL with no survival
-#'   deviations).
+#'   recruitment split), `log_survival_devs` (NULL with no survival
+#'   deviations) and `log_numbers_at_age` (NULL with no states).
 #' @noRd
 category_biology <- function(module_parameters, schedule, by_set,
                              mortality_M, proportion_mature, weight_at_age,
@@ -362,6 +370,10 @@ category_biology <- function(module_parameters, schedule, by_set,
   }
   survival <- if (utils::hasName(population, "log_survival_devs")) {
     by_set(population["log_survival_devs"], "Population")
+  }
+  # Each category reads its own rows of the states (per_category).
+  states <- if (utils::hasName(population, "log_numbers_at_age")) {
+    by_set(population["log_numbers_at_age"], "Population")
   }
   has_retention <- any(vapply(fleets, function(fleet) {
     !is.null(fleet[["retention"]])
@@ -413,6 +425,10 @@ category_biology <- function(module_parameters, schedule, by_set,
       },
       log_survival_devs = if (!is.null(survival)) {
         survival[["by_category"]][[category]][["log_survival_devs"]]
+      },
+      # A [year, age] matrix from the 2nd model year and the 2nd age.
+      log_numbers_at_age = if (!is.null(states)) {
+        states[["by_category"]][[category]][["log_numbers_at_age"]]
       }
     )
   })
@@ -842,6 +858,8 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
 #'   groups).
 #' @noRd
 schedule_model <- function(module_parameters, model_data) {
+  # RTMB: lets c() keep AD values, for the mean of the states.
+  "c" <- RTMB::ADoverload("c")
   schedule <- model_data[["schedule"]]
   biology <- schedule_biology(module_parameters, model_data)
   fished <- apply_index_catchability(
@@ -879,6 +897,22 @@ schedule_model <- function(module_parameters, model_data) {
     spawning_biomass_ratio =
       fished[["spawning_biomass"]] / unfished[["spawning_biomass"]][1]
   )
+  # The mean of the states, in the order of their parameter values, so the
+  # process reads each state's mean at its position: the [year, age] matrix
+  # of the 1 category, or 1 vector with each category's values at its rows'
+  # positions (parameter_sets()).
+  predicted <- fished[["log_predicted_numbers_at_age"]]
+  if (!is.null(predicted)) {
+    sets <- schedule[["sets"]][["Population.log_numbers_at_age"]]
+    positions <- unlist(lapply(seq_along(predicted), function(category) {
+      sets[["positions"]][[sets[["set"]][category]]]
+    }))
+    population[["log_predicted_numbers_at_age"]] <- if (is.null(positions)) {
+      predicted[[1]]
+    } else {
+      do.call(c, lapply(predicted, flatten_by_year))[order(positions)]
+    }
+  }
   fleets <- schedule_fleet_predictions(model_data, biology, fished)
   # A data type's own expected values for a data set with no axis levels are
   # added to its fleet's predictions, before the data components copy them.

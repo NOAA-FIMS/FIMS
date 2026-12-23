@@ -23,6 +23,8 @@
 # - Ageing: event_ageing().
 # - Transitions between categories: event_transition(), from the forms in
 #   R/transitions.R.
+# - States of numbers at age: event_states(), from the Population
+#   log_numbers_at_age rows.
 
 #' Set the year's rates: Z, and F by fleet
 #'
@@ -231,6 +233,37 @@ event_transition <- function(state, event, biology) {
   state
 }
 
+#' The states of numbers at age replace the numbers above the youngest age
+#'
+#' The event runs at the end of year y, after ageing, transitions and
+#' recruitment, as the fish enter year y + 1. The log of each category's
+#' numbers at this point, the survivors of year y in their new ages and
+#' categories, is the mean of the states of year y + 1
+#' (log_predicted_numbers_at_age). The numbers then become exp(state). The
+#' youngest age keeps its recruits. The schedule has the event only in a
+#' model with states, and not at the end of the last model year, as the year
+#' after it has no state. The unfished history has no states.
+#' @noRd
+event_states <- function(state, event, biology) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  if (state[["unfished"]]) {
+    return(state)
+  }
+  entering <- state[["year"]] + 1
+  for (category in event[["categories"]]) {
+    state[["records"]][["log_predicted_numbers_at_age"]][[category]][
+      entering - 1,
+    ] <- log(state[["numbers"]][category, -1])
+    state[["numbers"]][category, -1] <- exp(
+      biology[["categories"]][[category]][["log_numbers_at_age"]][
+        entering - 1,
+      ]
+    )
+  }
+  state
+}
+
 # The function of each event, by the name in its `run`.
 event_functions <- list(
   mortality = event_mortality,
@@ -239,5 +272,6 @@ event_functions <- list(
   catch = event_catch,
   ageing = event_ageing,
   transition = event_transition,
-  recruitment = event_recruitment
+  recruitment = event_recruitment,
+  states = event_states
 )

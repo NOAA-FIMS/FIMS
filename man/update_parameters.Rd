@@ -55,15 +55,18 @@ first.
 \examples{
 \dontrun{
 data <- FIMSFrame(data_big)
-parameters <- setup_default_parameters(data)
-# Fit with recruitment deviations only
+parameters <- setup_default_parameters(data) |>
+  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+# Fit without survival process error
 fit <- parameters |>
   initialize_fims(data) |>
   fit_fims()
-# Add survival deviations, and start from the first fit
+# Add the states of numbers at age, and start from the first fit.
+# data_big has almost no survival process error, so the sd is held.
 parameters |>
-  add_process(log_survival_devs ~ (1 | age:year),
-    module_name = "Population", data = data
+  add_process(log_numbers_at_age ~ (1 | age:year),
+    module_name = "Population", data = data,
+    sd = list(value = 0.1, estimation_type = "constant")
   ) |>
   update_parameters(fit) |>
   initialize_fims(data) |>

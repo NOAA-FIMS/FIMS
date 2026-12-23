@@ -635,6 +635,78 @@ test_that("`add_process()` with `cbind()` names growth parameters by the scale t
   )
 })
 
+test_that("`add_process()` writes 1 state of numbers at age per row, by category", {
+  # uniform_partition() is in helper-partition.R.
+  log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
+    add_process(log_r ~ (1 | year),
+      module_name = "Recruitment", data = data_10_years
+    )
+  write_states <- function(parameters) {
+    add_process(parameters, log_numbers_at_age ~ (1 | age:year),
+      module_name = "Population", data = data_10_years,
+      sd = list(value = 0.2, estimation_type = "fixed_effects")
+    )
+  }
+  n_cells <- (get_n_years(data_10_years) - 1) *
+    (get_n_ages(data_10_years) - 1)
+  one_category <- write_states(log_r)
+  states <- dplyr::filter(one_category, label == "log_numbers_at_age")
+  #' @description Test that `add_process()` writes 1 state per year from the 2nd model year and age above the youngest, each NA and a random effect of an iid process.
+  expect_equal(
+    object = dplyr::distinct(states,
+      n = dplyr::n(), timing = min(timing), age = min(age),
+      value, estimation_type, re_structure
+    ),
+    expected = tibble::tibble(
+      n = n_cells, timing = 2, age = 2, value = NA_real_,
+      estimation_type = "random_effects", re_structure = "iid"
+    )
+  )
+  #' @description Test that `add_process()` writes 1 log_sd row for the states and no expected_mean, because their mean is their prediction.
+  expect_equal(
+    object = one_category |>
+      dplyr::filter(target_label %in% "log_numbers_at_age") |>
+      dplyr::select(label, value, estimation_type),
+    expected = tibble::tibble(
+      label = "log_sd", value = log(0.2), estimation_type = "fixed_effects"
+    )
+  )
+  # State rows written before the process, each at log(1000).
+  given <- states |>
+    dplyr::mutate(
+      value = log(1000), estimation_type = "constant",
+      distribution_type = NA_character_, distribution = NA_character_,
+      re_structure = NA_character_
+    )
+  #' @description Test that `add_process()` keeps the values of state rows already in the tibble.
+  expect_equal(
+    object = dplyr::bind_rows(log_r, given) |>
+      write_states() |>
+      dplyr::filter(label == "log_numbers_at_age") |>
+      dplyr::distinct(value, estimation_type),
+    expected = tibble::tibble(
+      value = log(1000), estimation_type = "random_effects"
+    )
+  )
+  two_sex <- write_states(uniform_partition(log_r))
+  states <- dplyr::filter(two_sex, label == "log_numbers_at_age")
+  #' @description Test that `add_process()` writes the states of each category as rows of their own, 1 value per row, with no shared deviation.
+  expect_equal(
+    object = dplyr::count(states, sex, estimation_type),
+    expected = tibble::tibble(
+      sex = c("female", "male"), estimation_type = "random_effects",
+      n = n_cells
+    )
+  )
+  #' @description Test that `add_process()` writes 1 log_sd row for the states of every category, with NA on the axis.
+  expect_equal(
+    object = two_sex |>
+      dplyr::filter(target_label %in% "log_numbers_at_age") |>
+      dplyr::select(label, sex),
+    expected = tibble::tibble(label = "log_sd", sex = NA_character_)
+  )
+})
+
 ## Edge handling ----
 test_that("`add_process()` returns correct outputs for edge cases", {
   log_init_naa_rows <- parameters_with_init_naa |>
@@ -1573,5 +1645,80 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
         cbind(inflection_point_desc, slope_desc) ~ 1 + (1 | year)
       ),
     regexp = "already\\s+has\\s+a\\s+correlated\\s+process"
+  )
+})
+
+test_that("`add_process()` and `initialize_fims()` stop on states of numbers at age they cannot fit", {
+  # uniform_partition() is in helper-partition.R.
+  log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
+    add_process(log_r ~ (1 | year),
+      module_name = "Recruitment", data = data_10_years
+    )
+  write_states <- function(parameters, formula, data = data_10_years) {
+    add_process(parameters, formula, module_name = "Population", data = data)
+  }
+  #' @description Test that `add_process()` errors for a process on the states that is not by age and year.
+  expect_error(
+    object = write_states(log_r, log_numbers_at_age ~ (1 | year)),
+    regexp = "is\\s+not\\s+`\\(1\\s+\\|\\s+age:year\\)`"
+  )
+  #' @description Test that `add_process()` errors for an AR1 process by year on the states.
+  expect_error(
+    object = write_states(log_r, log_numbers_at_age ~ ar1(1 | year)),
+    regexp = "is\\s+not\\s+`\\(1\\s+\\|\\s+age:year\\)`"
+  )
+  #' @description Test that `add_process()` errors for a correlation across categories, which `parse_random_term()` does not implement.
+  expect_error(
+    object = write_states(
+      uniform_partition(log_r), log_numbers_at_age ~ us(0 + sex | age:year)
+    ),
+    regexp = "is\\s+not\\s+implemented"
+  )
+  #' @description Test that `add_process()` errors for state rows with no data to give the years and ages.
+  expect_error(
+    object = write_states(log_r, log_numbers_at_age ~ (1 | age:year), NULL),
+    regexp = "no\\s+\"log_numbers_at_age\"\\s+rows"
+  )
+  #' @description Test that `add_process()` errors for an AR1 process across ages on the states of several categories.
+  expect_error(
+    object = write_states(
+      uniform_partition(log_r), log_numbers_at_age ~ ar1(0 + age | year)
+    ),
+    regexp = "needs\\s+a\\s+model\\s+with\\s+1\\s+category(.|\n)*\\(1\\s+\\|\\s+age:year\\)"
+  )
+  states <- write_states(log_r, log_numbers_at_age ~ (1 | age:year))
+  #' @description Test that `initialize_fims()` errors for states with survival deviations, 2 ways to write the same process.
+  expect_error(
+    object = states |>
+      add_process(log_survival_devs ~ (1 | age:year),
+        module_name = "Population", data = data_10_years
+      ) |>
+      initialize_fims(data_10_years),
+    regexp = "both\\s+\"log_numbers_at_age\"\\s+and\\s+\"log_survival_devs\""
+  )
+  log_devs_states <- setup_default_parameters(data_10_years) |>
+    write_states(log_numbers_at_age ~ (1 | age:year))
+  #' @description Test that `initialize_fims()` errors for states with recruitment log_devs, and points to log_r or to survival deviations.
+  expect_error(
+    object = initialize_fims(log_devs_states, data_10_years),
+    regexp = "need\\s+\"log_r\"(.|\n)*log_r\\s+~(.|\n)*log_survival_devs\\s+~"
+  )
+  is_state <- states[["label"]] %in% "log_numbers_at_age"
+  random_walk <- states
+  random_walk[["re_structure"]][is_state] <- "rw"
+  #' @description Test that `initialize_fims()` errors for states edited to a process structure that `add_process()` does not write.
+  expect_error(
+    object = initialize_fims(random_walk, data_10_years),
+    regexp = "re_structure`\\s+\"rw\""
+  )
+  with_mean <- states |>
+    dplyr::bind_rows(
+      dplyr::filter(states, target_label %in% "log_numbers_at_age") |>
+        dplyr::mutate(label = "expected_mean", value = 0)
+    )
+  #' @description Test that `initialize_fims()` errors for states with an expected_mean row, because their mean is their prediction.
+  expect_error(
+    object = initialize_fims(with_mean, data_10_years),
+    regexp = "an\\s+expected_mean\\s+row"
   )
 })

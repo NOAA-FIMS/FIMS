@@ -41,8 +41,9 @@ an AR1 process across ages starts from \code{rho}.}
 for the model ages when the formula uses age and the target has 1 row
 for all ages, such as the default \code{log_M}. Without it, the ages come from
 the rows of \code{parameters}. With Equilibrium initial numbers no row may
-have an age, and \code{add_process()} stops. \code{log_survival_devs} and \code{log_r}
-with no rows need it for the model years and ages.}
+have an age, and \code{add_process()} stops. \code{log_survival_devs},
+\code{log_numbers_at_age} and \code{log_r} with no rows need it for the model
+years and ages.}
 }
 \value{
 The parameter tibble with the target's rows replaced and the
@@ -322,6 +323,41 @@ structure. With \code{log_devs}, the same model holds those rows constant at
 0. To estimate the first-year numbers at age, use
 \code{setup_default_parameters(data, initial_numbers = "Free")}.
 
+\code{log_numbers_at_age ~ (1 | age:year)} with \code{module_name = "Population"}
+and \code{data} writes survival process error as the states of a state-space
+model, as in SAM and WHAM. The log numbers at each age above the
+youngest, from the 2nd model year, are random effects, the states. Each
+state is normal around the log of the numbers the model predicts from
+the year before, N(a - 1, y - 1) exp(-Z(a - 1, y - 1)), with the process
+sd. The prediction for the plus group adds its own survivors. The model
+then carries the states forward in place of the predictions.
+\code{ar1(0 + age | year)} and \code{ar1(ar1(0 + age | year))} correlate the
+differences between the states and their predictions, as for survival
+deviations.
+
+Without sexes or areas, a state is its prediction times exp(deviation),
+so the states and \code{log_survival_devs} are 2 ways to write 1 model, with
+the same sd. The states are much faster to fit, because each state
+depends only on the states and recruitment of the year before. That
+needs log recruitment itself as the random effects (\code{log_r}), in place
+of \code{log_devs}: add \code{log_r ~ (1 | year)} first. With \code{log_devs},
+recruitment would come from the spawning biomass of the year before, so
+each state would depend on the states of 2 years before, and
+\code{\link[=initialize_fims]{initialize_fims()}} stops. The states cannot be used with
+\code{log_survival_devs}.
+
+The tibble has no rows for the states, so \code{add_process()} writes 1 per
+category, year from the 2nd model year and age above the youngest, each
+\code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} starts each \code{NA} value at its prediction, so the
+start is the model with no process error. The youngest age comes from
+\code{log_r}. With axes, each category has its own states, and the prediction
+includes the fish that moved into the category. An AR1 needs a model with
+1 category.
+
+Fit the model without process error first, and start the states from its
+estimates with \code{\link[=update_parameters]{update_parameters()}}. From the default start values, fits
+to data simulated from \code{data_big} can reach a worse optimum.
+
 On \code{log_init_naa} the plus group is part of the process, so the step from
 the age before it into the plus group is penalized like any other step. A
 small SD pulls the numbers at those 2 ages toward each other.
@@ -375,6 +411,21 @@ parameters |>
     module_name = "Population", data = FIMSFrame(data_big),
     sd = list(value = 0.2, estimation_type = "constant")
   )
+# Survival process error as the states of numbers at age, with log
+# recruitment as the random effects, started from a fit without process
+# error. data_big has almost no survival process error, so the sd is held.
+data <- FIMSFrame(data_big)
+with_log_r <- parameters |>
+  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+fit <- with_log_r |>
+  initialize_fims(data) |>
+  fit_fims()
+with_log_r |>
+  add_process(log_numbers_at_age ~ (1 | age:year),
+    module_name = "Population", data = data,
+    sd = list(value = 0.1, estimation_type = "constant")
+  ) |>
+  update_parameters(fit)
 # Log recruitment as random effects around the stock-recruit curve, with
 # an AR1 process by year
 parameters |>

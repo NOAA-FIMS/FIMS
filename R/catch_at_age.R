@@ -215,6 +215,13 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   survival_devs <- if (has_survival_devs) {
     population_parameters[["log_survival_devs"]]
   }
+  # The states of numbers at age, a [year, age] matrix from the 2nd model
+  # year and the 2nd age, or NULL with no rows
+  # (add_log_numbers_at_age_rows()).
+  has_states <- utils::hasName(population_parameters, "log_numbers_at_age")
+  log_numbers_at_age <- if (has_states) {
+    population_parameters[["log_numbers_at_age"]]
+  }
   # Unfished spawning biomass per recruit, from first-year biology.
   phi_0 <- spawning_biomass_per_recruit(
     mortality_M[1, ], proportion_female,
@@ -230,6 +237,8 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   # realized number of recruits, including the deviation.
   expected_recruitment <- numeric(n_years + 1)
   log_expected_recruitment <- numeric(n_years - 1)
+  # The mean of each state: the log numbers predicted from the year before.
+  log_predicted_numbers_at_age <- matrix(0, n_years - 1, n_ages - 1)
 
   for (year in seq_len(n_years + 1)) {
     if (year == 1) {
@@ -278,6 +287,20 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         numbers_at_age[year, -1] <- numbers_at_age[year, -1] *
           exp(survival_devs[year - 1, ])
       }
+      # The states replace the predicted numbers above the youngest age. The
+      # prediction subtracts Z on the log scale, and the plus group is the
+      # log of the sum of its 2 sources (logspace_add()), so neither step
+      # leaves the log scale. The year after the last model year has no
+      # state, as for recruitment.
+      if (has_states && year <= n_years) {
+        log_survivors <- log(numbers_at_age[year - 1, ]) -
+          mortality_Z[year - 1, ]
+        log_predicted_numbers_at_age[year - 1, ] <- c(
+          log_survivors[seq_len(n_ages - 2)],
+          RTMB::logspace_add(log_survivors[n_ages - 1], log_survivors[n_ages])
+        )
+        numbers_at_age[year, -1] <- exp(log_numbers_at_age[year - 1, ])
+      }
 
       unfished_survivors <- unfished_numbers_at_age[year - 1, ] *
         exp(-mortality_M[year - 1, ])
@@ -297,7 +320,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
     )
   }
 
-  list(
+  population <- list(
     numbers_at_age = numbers_at_age,
     unfished_numbers_at_age = unfished_numbers_at_age,
     expected_recruitment = expected_recruitment,
@@ -309,6 +332,12 @@ population_dynamics <- function(module_parameters, model_data, population_data,
     # Depletion is relative to unfished spawning biomass in the first year.
     spawning_biomass_ratio = spawning_biomass / unfished_spawning_biomass[1]
   )
+  # Only a model with states has their mean, so other models record no more
+  # on the tape.
+  if (has_states) {
+    population[["log_predicted_numbers_at_age"]] <- log_predicted_numbers_at_age
+  }
+  population
 }
 
 # Fleet predictions ----------------------------------------------------------

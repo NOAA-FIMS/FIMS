@@ -282,6 +282,41 @@
 #' 0. To estimate the first-year numbers at age, use
 #' `setup_default_parameters(data, initial_numbers = "Free")`.
 #'
+#' `log_numbers_at_age ~ (1 | age:year)` with `module_name = "Population"`
+#' and `data` writes survival process error as the states of a state-space
+#' model, as in SAM and WHAM. The log numbers at each age above the
+#' youngest, from the 2nd model year, are random effects, the states. Each
+#' state is normal around the log of the numbers the model predicts from
+#' the year before, N(a - 1, y - 1) exp(-Z(a - 1, y - 1)), with the process
+#' sd. The prediction for the plus group adds its own survivors. The model
+#' then carries the states forward in place of the predictions.
+#' `ar1(0 + age | year)` and `ar1(ar1(0 + age | year))` correlate the
+#' differences between the states and their predictions, as for survival
+#' deviations.
+#'
+#' Without sexes or areas, a state is its prediction times exp(deviation),
+#' so the states and `log_survival_devs` are 2 ways to write 1 model, with
+#' the same sd. The states are much faster to fit, because each state
+#' depends only on the states and recruitment of the year before. That
+#' needs log recruitment itself as the random effects (`log_r`), in place
+#' of `log_devs`: add `log_r ~ (1 | year)` first. With `log_devs`,
+#' recruitment would come from the spawning biomass of the year before, so
+#' each state would depend on the states of 2 years before, and
+#' [initialize_fims()] stops. The states cannot be used with
+#' `log_survival_devs`.
+#'
+#' The tibble has no rows for the states, so `add_process()` writes 1 per
+#' category, year from the 2nd model year and age above the youngest, each
+#' `NA`. [initialize_fims()] starts each `NA` value at its prediction, so the
+#' start is the model with no process error. The youngest age comes from
+#' `log_r`. With axes, each category has its own states, and the prediction
+#' includes the fish that moved into the category. An AR1 needs a model with
+#' 1 category.
+#'
+#' Fit the model without process error first, and start the states from its
+#' estimates with [update_parameters()]. From the default start values, fits
+#' to data simulated from `data_big` can reach a worse optimum.
+#'
 #' On `log_init_naa` the plus group is part of the process, so the step from
 #' the age before it into the plus group is penalized like any other step. A
 #' small SD pulls the numbers at those 2 ages toward each other.
@@ -308,8 +343,9 @@
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `log_M`. Without it, the ages come from
 #'   the rows of `parameters`. With Equilibrium initial numbers no row may
-#'   have an age, and `add_process()` stops. `log_survival_devs` and `log_r`
-#'   with no rows need it for the model years and ages.
+#'   have an age, and `add_process()` stops. `log_survival_devs`,
+#'   `log_numbers_at_age` and `log_r` with no rows need it for the model
+#'   years and ages.
 #' @return The parameter tibble with the target's rows replaced and the
 #'   process's hyperparameter rows added.
 #' @keywords setup_default_parameters
@@ -358,6 +394,21 @@
 #'     module_name = "Population", data = FIMSFrame(data_big),
 #'     sd = list(value = 0.2, estimation_type = "constant")
 #'   )
+#' # Survival process error as the states of numbers at age, with log
+#' # recruitment as the random effects, started from a fit without process
+#' # error. data_big has almost no survival process error, so the sd is held.
+#' data <- FIMSFrame(data_big)
+#' with_log_r <- parameters |>
+#'   add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+#' fit <- with_log_r |>
+#'   initialize_fims(data) |>
+#'   fit_fims()
+#' with_log_r |>
+#'   add_process(log_numbers_at_age ~ (1 | age:year),
+#'     module_name = "Population", data = data,
+#'     sd = list(value = 0.1, estimation_type = "constant")
+#'   ) |>
+#'   update_parameters(fit)
 #' # Log recruitment as random effects around the stock-recruit curve, with
 #' # an AR1 process by year
 #' parameters |>
@@ -401,11 +452,18 @@ add_process <- function(parameters,
       estimation_type, sd, rho, data
     ))
   }
-  # Survival deviations have no default rows, and log_r replaces the default
-  # log_devs, so their processes write their rows.
+  # Survival deviations and the states of numbers at age have no default
+  # rows, and log_r replaces the default log_devs, so their processes write
+  # their rows.
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
+      parameters, parse_process_formula(formula), data
+    )
+  }
+  if (identical(module_name, "Population") && length(formula) == 3 &&
+    identical(formula[[2]], as.name("log_numbers_at_age"))) {
+    parameters <- add_log_numbers_at_age_rows(
       parameters, parse_process_formula(formula), data
     )
   }
@@ -610,18 +668,23 @@ check_process <- function(parameters, formula, module_name, fleet,
   # then group values more coarsely than the rows, so its deviations are rows
   # of their own. On M at age and year, (1 | year) gives 1 deviation per
   # year shared by every age, which scales M at every age by the same factor.
+  # A label whose process mean is a model quantity, such as the states of
+  # numbers at age, has 1 value per row, as the quantity has.
   has_levels <- length(used_axes) > 0 || is_transition ||
     any(!is.na(as.matrix(rows[intersect(key_columns, names(rows))])))
   shares_ages <- !"age" %in% formula_terms[["random_variables"]] &&
     all(!is.na(rows[["age"]]))
-  is_deviation <- !is.null(random_term) && (has_levels || shares_ages)
+  has_quantity_mean <- !parameter_rules(rows[1, ])[["process_mean"]] %in%
+    c(NA, "zero")
+  is_deviation <- !is.null(random_term) && !has_quantity_mean &&
+    (has_levels || shares_ages)
   # An AR1 process across ages scores the target as 1 [year, age] matrix
   # (check_age_year_grid()).
   is_across_ages <- isTRUE(
     random_term[["structure"]] %in% c("ar1_age", "ar1_age_year")
   )
-  if (is_across_ages && (is_deviation || has_mixed_rows)) {
-    problem <- if (is_deviation) {
+  if (is_across_ages && (has_levels || has_mixed_rows)) {
+    problem <- if (has_levels) {
       "rows by axis level"
     } else {
       "some constant values and some estimated"
@@ -631,7 +694,7 @@ check_process <- function(parameters, formula, module_name, fleet,
       "i" = "An AR1 process across ages, {.code ar1(0 + age | year)} or
       {.code ar1(ar1(0 + age | year))}, scores 1 estimated value per year and
       age, with {.code NA} on every axis.",
-      "i" = if (!is_deviation) count_by_estimation_type
+      "i" = if (!has_levels) count_by_estimation_type
     ))
   }
   if (is_deviation) {

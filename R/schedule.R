@@ -7,15 +7,19 @@
 # year's events in order. Between events, numbers decline by exp(-Z dt) and
 # fleets take their catch (apply_mortality_and_catch()).
 #
-# Ageing and recruitment happen at the year boundary. The code runs them as
-# the last events of the year before, and get_schedule() prints them at
-# fraction 0, the start of the year they begin.
+# Ageing, recruitment and the states of numbers at age happen at the year
+# boundary. The code runs them as the last events of the year before, and
+# get_schedule() prints them at fraction 0, the start of the year they begin.
 
 # Ties at 1 fraction follow this order of process phases, never the order
 # the user wrote things in. At the year boundary: ageing, transitions, then
-# recruitment, so new recruits do not move in their first year. Within the
-# year: rates, then observations. Change this 1 line to change the rule.
-event_phase_order <- c("ageing", "transition", "recruitment", "rates", "observe")
+# recruitment, so new recruits do not move in their first year, then the
+# states of numbers at age, whose mean is the numbers after the other 3.
+# Within the year: rates, then observations. Change this 1 line to change the
+# rule.
+event_phase_order <- c(
+  "ageing", "transition", "recruitment", "states", "rates", "observe"
+)
 
 #' Read the schedule inputs from the parameter tibble
 #'
@@ -593,11 +597,12 @@ recruitment_categories <- function(parameters, categories) {
 #' @param recruits_enter The categories recruits enter.
 #' @param n_categories The number of categories.
 #' @param transitions The transitions (transition_flows()).
+#' @param has_states TRUE when the model has states of numbers at age.
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
 build_schedule <- function(n_years, inputs, components, fleet_names, reach,
                            recruits_enter, n_categories,
-                           transitions = list()) {
+                           transitions = list(), has_states = FALSE) {
   all_categories <- seq_len(n_categories)
   reads <- survey_reads(components, fleet_names)
   # Every fleet that fishes a category takes catch. A fleet without catch
@@ -658,6 +663,13 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
         makes = "numbers", boundary = TRUE
       )
     ))
+    # The year after the last model year has no states.
+    if (has_states && year < n_years) {
+      events[[length(events) + 1]] <- schedule_event(
+        1, "change", "states", "states", "states", all_categories,
+        needs = "numbers", makes = "numbers", boundary = TRUE
+      )
+    }
     sort_events(events)
   })
 }
@@ -721,9 +733,10 @@ check_schedule <- function(schedule, components) {
 
 #' Print the categories and the order of events within the year
 #'
-#' Ageing and recruitment at the year boundary are printed at fraction 0, at
-#' the start of the year they begin. The code runs them as the last events
-#' of the year before. Years with the same schedule are printed once.
+#' Ageing, recruitment and the states of numbers at age at the year boundary
+#' are printed at fraction 0, at the start of the year they begin. The code
+#' runs them as the last events of the year before. Years with the same
+#' schedule are printed once.
 #'
 #' @param x A parameter tibble, with `data`, or the output of
 #'   [initialize_fims()].
@@ -867,9 +880,11 @@ schedule_build <- function(parameters, data) {
   check_f_finer_than_catch(parameters, components, categories, reach)
   recruits_enter <- recruitment_categories(parameters, categories)
   transitions <- transition_flows(parameters, categories)
+  has_states <- any(parameters[["module_name"]] %in% "Population" &
+    parameters[["label"]] %in% "log_numbers_at_age")
   events <- build_schedule(
     length(years), inputs, components, fleet_names, reach, recruits_enter,
-    nrow(categories), transitions
+    nrow(categories), transitions, has_states
   )
   check_schedule(events, components)
   list(
