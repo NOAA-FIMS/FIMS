@@ -315,6 +315,10 @@ test_that("`check_discard_data()` returns correct error messages", {
   catch_and_zero_retained <- with_catch_rows(
     catch_part(NA), catch_part("retained", share = 0)
   )
+  # The catch all retained, with a discarded catch of 0 in every year.
+  zero_discarded <- with_catch_rows(
+    catch_part(NA), catch_part("retained"), catch_part("discarded", share = 0)
+  )
   # The catch with a retained catch of NA in year 3.
   na_retained <- with_catch_rows(
     catch_part(NA),
@@ -362,6 +366,16 @@ test_that("`check_discard_data()` returns correct error messages", {
     object = FIMS:::check_discard_data(
       retention_parameters, catch_and_zero_retained
     )
+  )
+  #' @description Test that `check_discard_data()` gives the message for 1 part, and no discard mortality message, for catch all retained with a discarded catch of 0 in every year and discard_mortality 1, as a 0 is not fit.
+  expect_message(
+    object = expect_no_message(
+      object = FIMS:::check_discard_data(
+        with_retention(default_parameters, data_4_model), zero_discarded
+      ),
+      message = any_wrap("fits discarded catch")
+    ),
+    regexp = any_wrap("fits its total catch with its retained catch")
   )
   #' @description Test that `check_discard_data()` leaves a retained catch of NA out of the years it names, as it is not given.
   expect_message(

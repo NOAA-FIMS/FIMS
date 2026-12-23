@@ -418,7 +418,7 @@ check_retention_rows <- function(parameters,
 #' likelihood, as it is when the discards are the catch minus the retained
 #' catch. With catch and exactly 1 of its parts above 0 in a year, it gets a
 #' message instead: the part is in the catch, so the 2 are not independent. A
-#' fleet with discarded catch data and `discard_mortality` 1 in every row
+#' fleet with discarded catch above 0 and `discard_mortality` 1 in every row
 #' gets a message, as every discarded fish then dies.
 #'
 #' The stop for discards, the warning and the message for 1 part are by fleet
@@ -658,7 +658,9 @@ check_discard_data <- function(parameters, data) {
         retention_rows[["label"]] %in% "discard_mortality" &
         is.na(retention_rows[["target_label"]])
     ]
-    has_discard_values <- any(given_rows[["type"]] == "catch_discarded")
+    has_discard_values <- any(
+      given_rows[["type"]] == "catch_discarded" & given_rows[["observed"]] > 0
+    )
     if (has_discard_values && all(discard_mortality %in% 1)) {
       cli::cli_inform(c(
         "i" = "Fleet {.val {fleet}} fits discarded catch with
