@@ -8,13 +8,13 @@
 #
 # A data type is the `type` of the data rows the model fits, such as
 # "index". Each has its own file, R/data_type_<type>.R, with the function
-# that reads it and, below it, its entry, `<type>_data_type`. The entries
-# of its retained and discarded data sets, such as `age_comp_retained`, are
-# in the same file. The model reads the entry, not the type's name.
-# observation_types() lists the entries, and check_observation_types()
-# checks them. A new data type is 1 file and 1 line in observation_types().
-# Also add it to
-# data-raw/fims_input_types.R, the list of data types users see.
+# that reads it and, below that function, its entry, `<type>_data_type`.
+# The entries of its retained and discarded data sets, such as
+# `age_comp_retained`, are in the same file. The model reads the entry, not
+# the type's name. observation_types() lists the entries, and
+# check_observation_types() checks them. A new data type is 1 file and 1
+# line in observation_types(). Also add it to data-raw/fims_input_types.R,
+# the list of data types users see.
 #
 # Catch and composition rows can also give a `disposition`, the part of the
 # catch they measure: "retained", the catch kept, or "discarded", the catch
