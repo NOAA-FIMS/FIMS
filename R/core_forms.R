@@ -40,8 +40,9 @@
 #   the upper bound of Ricker steepness.
 #
 # R reads a package's files in alphabetical order when DESCRIPTION has no
-# Collate field. This file's name sorts before every R/module_<type>.R,
-# each of which builds its forms with fims_form() as the package loads.
+# Collate field. This file's name sorts before every R/module_<type>.R, so
+# fims_form() exists when a module type's table of forms calls it as the
+# package loads.
 
 # The values each rule column can take. The bounds are checked with the
 # transformation (labels_with_wrong_bounds()).

@@ -31,7 +31,7 @@ Page 4 shows the parts of a model in the order they run: the data, the parameter
 
 Each layer owns 1 job and leaves the others' jobs alone. "Checked by" names what stops a change that breaks the "Must not" column. "Review" means nothing checks it automatically.
 
-Each backend file in `R/` starts with a prefix for its layer: `setup`, `build` (the build and parameter assembly), `module`, `core`, `data_type`, `density` or `output`, except `R/core_forms.R`, whose `core` makes it load before every `R/module_<type>.R`. The files from C++ FIMS, such as `R/fimsframe.R`, and the test files keep their names.
+Each backend file in `R/` starts with a prefix for its layer: `setup`, `build` (the build and parameter assembly), `module`, `core`, `data_type`, `density` or `output`. There are 2 exceptions. `R/core_forms.R` is in the module layer, and its `core` makes it load before the `R/module_<type>.R` files whose tables of forms call `fims_form()` as the package loads. `R/module_sets.R` is in the build and parameter assembly. The files from C++ FIMS, such as `R/fimsframe.R`, the helpers `R/utils.R` and `R/clear.R`, and the test files keep their names.
 
 | Layer | Main files and functions | Owns | Must not | Checked by |
 |---|---|---|---|---|
