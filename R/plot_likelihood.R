@@ -139,8 +139,8 @@ plot_likelihood <- function(like_fit, group = "label") {
     dplyr::group_by(.data[[column_name]]) |>
     dplyr::distinct(.data$lpdf) |>
     dplyr::summarize(total_like = sum(.data$lpdf, na.rm = TRUE), .groups = "drop") |>
-    dplyr::mutate(label = "Total") |>
-    dplyr::select(.data[[column_name]], .data$label, .data$total_like)
+    dplyr::mutate(!!group := "Total") |>
+    dplyr::select(.data[[column_name]], .data[[group]], .data$total_like)
 
   # group the data type totals and the overall total and then
   # for each vector of sums, subtract the maximum across within that vector
