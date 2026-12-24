@@ -47,14 +47,20 @@ jobs:
           - integration-cpp-reference
           - integration-fims-bayesian
           - integration-fims-estimation-random-effects
+          - integration-partition
           - integration-projections
           - integration-proportion
+          - integration-tape-vs-r
           - integration-unfished-equilibrium
           - integration-vonb-growth-convergence
+          - add_log_r_rows
+          - add_priors
+          - add_survival_deviation_rows
           - fims_likelihood
           - fims_retrospective
           - fimsfit
           - run_modified_pars_fims
+          - simulate_fims
 
     name: ${{ matrix.os }} (${{ matrix.test_type }})
     runs-on: ${{ matrix.os }}
