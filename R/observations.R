@@ -8,10 +8,12 @@
 #
 # A data type is the `type` of the data rows the model fits, such as
 # "index". Each has its own file, R/data_type_<type>.R, with the function
-# that reads it and, at the bottom, its entry, `<type>_data_type`. The model
-# reads the entry, not the type's name. observation_types() lists the
-# entries, and check_observation_types() checks them. A new data type is 1
-# file and 1 line in observation_types(). Also add it to
+# that reads it and, below it, its entry, `<type>_data_type`. The entries
+# of its retained and discarded data sets, such as `age_comp_retained`, are
+# in the same file. The model reads the entry, not the type's name.
+# observation_types() lists the entries, and check_observation_types()
+# checks them. A new data type is 1 file and 1 line in observation_types().
+# Also add it to
 # data-raw/fims_input_types.R, the list of data types users see.
 #
 # Catch and composition rows can also give a `disposition`, the part of the
@@ -79,7 +81,7 @@
 
 #' The data types the model fits, by data type
 #'
-#' Each entry is at the bottom of its file, R/data_type_<type>.R. The order
+#' Each entry is in the file of its type, R/data_type_<type>.R. The order
 #' is the order of a fleet's data components in nll_components.
 #'
 #' @return A list of entries named by data type.

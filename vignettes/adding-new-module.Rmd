@@ -171,7 +171,7 @@ A test can add a density without editing the package, with `testthat::local_mock
 
 # Adding a data type
 
-A data type is the `type` of the data rows the model fits, such as `"index"` or `"age_comp"`. Each has its own file, `R/data_type_<type>.R`, with the function that reads its rows and, at the bottom, its entry: a list of the rules the model follows for it. "Data types" in `R/observations.R` describes each field. The model reads the entry, not the type's name, so a new data type needs no edits to the model code.
+A data type is the `type` of the data rows the model fits, such as `"index"` or `"age_comp"`. Each has its own file, `R/data_type_<type>.R`, with the function that reads its rows and, below it, its entry: a list of the rules the model follows for it. The entries of its retained and discarded data sets are in the same file. "Data types" in `R/observations.R` describes each field. The model reads the entry, not the type's name, so a new data type needs no edits to the model code.
 
 FIMS has 2 cores, the functions that turn parameters into predictions: `catch_at_age()` in `R/catch_at_age.R`, and the schedule core in `R/step_year.R`, which runs with `options(fims.core = "schedule")`. The schedule core can split the population into categories along an axis, such as `sex`. A data column named for the axis gives the level of each row, such as `"female"`, or `NA` for the whole population.
 
@@ -246,7 +246,7 @@ A new part of the catch, such as dead discards, is a new value of the `dispositi
 
 A part of the catch is the exception to the rule that a data type needs no edits to the model code. It needs these edits:
 
-- Add the value to `data_dispositions` in `R/observations.R`, and an entry named for its data set type to `observation_types()`, as `catch_discarded` has in `R/data_type_catch_discarded.R`.
+- Add the value to `data_dispositions` in `R/observations.R`, and an entry named for its data set type to `observation_types()`, as `catch_discarded` has in `R/data_type_catch.R`.
 - Add the data set type to `catch_amount_types` and `catch_amount_words` in `R/data_type_catch.R`.
 - Write the fleet's prediction, as `retained_and_discarded_expected()` in `R/retention.R` does.
 - Call it in the schedule core in `observation_predictions()` in `R/step_year.R`, and in the catch-at-age core in `catch_and_index_predictions()` in `R/catch_at_age.R`. Both cores read its units, which `initialize_fleet()` in `R/model_data.R` sets.
@@ -255,7 +255,7 @@ A part of the catch is the exception to the rule that a data type needs no edits
 
 Compositions of a part, such as `age_comp_retained`, also take the new value. For each of the 3 composition types:
 
-- Add the value to the type's `data_dispositions`, and an entry to `observation_types()`, as `length_comp_discarded` has in `R/data_type_length_comp_discarded.R`.
+- Add the value to the type's `data_dispositions`, and an entry to `observation_types()`, as `length_comp_discarded` has in `R/data_type_length_comp.R`.
 - Read the rows in `initialize_fleet()` in `R/model_data.R`, and add the part to `retained_and_discarded_compositions()` in `R/retention.R`, which both cores call.
 - Add the expected values to `model_quantities` in `R/model.R` and `quantity_dimensions` in `R/report.R`, and the expected counts to `estimate_row_for_link` and `is_count_without_data` in `R/output.R`.
 - Decide how the part enters `check_discard_compositions()` in `R/retention.R`. `check_composition_link()` in `R/compositions.R` reads the labels from `observation_types()`, so it needs no edit.

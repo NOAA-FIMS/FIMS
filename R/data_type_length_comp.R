@@ -49,3 +49,38 @@ length_comp_data_type <- list(
   expected = NULL,
   quantities = NULL
 )
+
+# Retained length composition data: length_comp rows with the disposition
+# "retained", by year and the fleet's length bins, compared with the expected
+# age composition of the catch a fleet keeps, moved to length by the fleet's
+# age-to-length key (retained_and_discarded_compositions()). Its data set type
+# is "length_comp_retained". See "Data types" in R/observations.R.
+length_comp_retained_data_type <- list(
+  label = "lengthcomp_retained",
+  source = "catch",
+  layout = "year_length",
+  composition = TRUE,
+  osa = FALSE,
+  keys = NULL,
+  read = read_length_comp,
+  expected = NULL,
+  quantities = NULL
+)
+
+# Discarded length composition data: length_comp rows with the disposition
+# "discarded", by year and the fleet's length bins, compared with the expected
+# age composition of the catch a fleet discards, alive or dead, moved to length
+# by the fleet's age-to-length key (retained_and_discarded_compositions()). Its
+# data set type is "length_comp_discarded". See "Data types" in
+# R/observations.R.
+length_comp_discarded_data_type <- list(
+  label = "lengthcomp_discarded",
+  source = "catch",
+  layout = "year_length",
+  composition = TRUE,
+  osa = FALSE,
+  keys = NULL,
+  read = read_length_comp,
+  expected = NULL,
+  quantities = NULL
+)
