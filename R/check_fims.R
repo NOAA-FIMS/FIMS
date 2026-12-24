@@ -20,26 +20,21 @@ run_r_integration_tests <- function() {
 #' run_r_unit_tests()
 #' }
 run_r_unit_tests <- function() {
-  # Exclude the files returned from the second set because we do not want
-  # integration tests which includes integration and parallel tests
-  unit_tests <- setdiff(
-    list.files(
-      path = testthat::test_path(),
-      pattern = "^test-.*\\.R$"
-    ),
-    list.files(
-      path = testthat::test_path(),
-      pattern = "^test-integration.*|^test-parallel.*"
-    )
+  # A unit test is a file that run_r_integration_tests() does not run. Its
+  # filters match anywhere in a name, so "parallel" also runs
+  # test-slow-parallel-caa-mle-wrappers.R.
+  test_files <- gsub(
+    "^test-|\\.R$", "",
+    list.files(path = testthat::test_path(), pattern = "^test-.*\\.R$")
   )
-  # Remove "test-" and ".R" from the file names
-  test_files <- gsub("^test-|\\.R$", "", unit_tests)
-  # Run unit tests
+  unit_tests <- test_files[!grepl("integration|parallel", test_files)]
+  # devtools::test() reads the filter as a regular expression, so each name is
+  # anchored: "get_estimates" alone also runs get_estimates_random_effects.
   # TODO: use purrr::pwalk() to run the tests in parallel.
   purrr::walk(
-    test_files,
+    unit_tests,
     \(x) {
-      devtools::test(filter = x)
+      devtools::test(filter = paste0("^", x, "$"))
     }
   )
 }
