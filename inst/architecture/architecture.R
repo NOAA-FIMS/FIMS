@@ -359,10 +359,7 @@ draw <- function() {
   # 1. User code: the Parameter table and Data layers.
   band(88.2, 99.6, "1  User code in R", user)
   box(3, 54, 88.9, 97.3, "Parameter table",
-    file = paste(
-      "R/setup_default_parameters.R, R/setup_partition.R, R/setup_processes.R,",
-      "R/setup_transitions.R"
-    ),
+    file = "R/setup_*.R",
     body = paste(
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
@@ -548,7 +545,7 @@ draw <- function() {
   arrow_path(c(68.1, 69.9), c(51, 51))
 
   box(70, 92, 44.4, 57.6, "Densities",
-    file = "R/density_functions.R, R/density_terms.R, R/core_model.R",
+    file = "R/density_*.R, R/core_model.R",
     body = paste(
       "model_likelihood() scores priors, processes, then data.",
       "density_inputs() reads each value at its positions from setup.",
@@ -705,7 +702,7 @@ adding_rows <- list(
     layer = "Module types and forms", band = "run",
     form = c(edit = paste(
       "R/module_<type>.R: the function and 1 fims_form() entry with its",
-      "default rows and each label's rules: by age, scale, bounds."
+      "default rows and rules: by age, scale, bounds."
     )),
     module_type = c(edit = paste(
       "R/module_<type>.R: its declaration and table of forms. 1 line in",
@@ -723,7 +720,7 @@ adding_rows <- list(
       "disposition is the exception."
     )),
     module_type = c(edit = paste(
-      "Code in each core that reads its parameters and calls its form:",
+      "Code in each core to read its parameters and call its form:",
       "R/core_schedule_step_year.R and R/core_catch_at_age.R."
     ))
   ),
@@ -748,7 +745,7 @@ adding_rows <- list(
       edit = "New process labels: parameter_rows() in R/output_estimates.R."
     ),
     module_type = c(edit = paste(
-      "Its new outputs, in model_quantities (R/core_model.R) and",
+      "Its outputs, in model_quantities (R/core_model.R) and",
       "quantity_dimensions (R/output_report.R)."
     ))
   ),
@@ -1025,16 +1022,16 @@ row_steps <- list(
   ),
   list(
     band = "run", layer = "Module types and forms",
-    file = "fleet_biology() in R/core_schedule_step_year.R",
+    file = "evaluate_by_year() in R/module_registry.R",
     table = c(
       "module_sets(): 2 sets of inflection_point and slope",
       "set 1, female: logistic_selectivity(age, 2, 1.5)",
       "set 2, male:   logistic_selectivity(age, 2, 1.0)"
     ),
     text = paste(
-      "evaluate_by_year() calls the Logistic form once per set, and each",
-      "category reads its set's selectivity at age. Shown at the starting",
-      "values."
+      "fleet_biology() runs the Logistic form once per set, through",
+      "evaluate_by_year(), and each category reads its set's selectivity at",
+      "age. Shown at the starting values."
     )
   ),
   list(
@@ -1316,10 +1313,7 @@ draw_structure <- function() {
     ),
     list(
       title = "Biology",
-      file = paste(
-        "R/module_natural_mortality.R, R/module_growth.R,",
-        "R/module_maturity.R"
-      ),
+      file = "R/module_<type>.R",
       body = paste(
         "M: AgeSpecific or WeightBased. Growth: EWAA or VonBertalanffySchnute.",
         "Maturity: Logistic or Empirical."
