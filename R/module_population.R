@@ -3,13 +3,14 @@
 # The Population module type has no forms. Its parameters are the
 # proportion female, the share of recruits in each category, the survival
 # deviations and the states of numbers at age. The model reads them in
-# population_biology() and population_dynamics() (R/catch_at_age.R), and
-# schedule_biology() and event_states() (R/step_year.R, R/events.R).
-# Natural mortality and the initial numbers at age are modules of the
-# population (R/natural_mortality.R and R/initial_numbers.R).
+# population_biology() and population_dynamics() (R/core_catch_at_age.R), and
+# schedule_biology() and event_states() (R/core_schedule_step_year.R,
+# R/core_schedule_events.R). Natural mortality and the initial numbers at age
+# are modules of the population (R/module_natural_mortality.R and
+# R/module_initial_numbers.R).
 
 # The rules of the Population labels. The columns are described in "Module
-# declarations" in R/modules.R.
+# declarations" in R/module_registry.R.
 # - proportion_female: read by age only, or 1 row with no age for every age.
 # - recruitment_proportion: the share of recruits in each category, written
 #   by add_recruitment_split().

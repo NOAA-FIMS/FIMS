@@ -29,9 +29,9 @@ partition_reserved_names <- c(
 )
 
 # The data columns FIMS reads. `disposition` is the part of the catch a
-# catch row measures (data_set_type() in R/observations.R), so it is never
+# catch row measures (data_set_type() in R/data_types.R), so it is never
 # an axis. A data type can also read columns of its own, its `keys`
-# (R/observations.R), such as a birth year. Any other data column that is
+# (R/data_types.R), such as a birth year. Any other data column that is
 # not an axis is ignored with a warning. check_fishing_columns() stops the
 # build instead when setup split the Fmort rows by it.
 data_columns <- c(

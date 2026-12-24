@@ -152,7 +152,7 @@ check_maturity_rows <- function(parameters) {
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
-# its default parameter rows and their rules (see R/forms.R).
+# its default parameter rows and their rules (see R/core_forms.R).
 # setup_default_Maturity() makes every maturity parameter constant.
 maturity_forms <- list(
   Logistic = fims_form(
@@ -193,7 +193,7 @@ maturity_forms <- list(
 )
 
 # The Maturity module type. Its labels are those of its forms, whose rules sit
-# with each form. See "Module declarations" in R/modules.R.
+# with each form. See "Module declarations" in R/module_registry.R.
 maturity_declaration <- list(
   forms = "maturity_forms",
   owner = "population",

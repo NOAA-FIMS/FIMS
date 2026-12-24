@@ -28,7 +28,7 @@
 # Population quantities cover the model years, some with 1 more year for the
 # start of the year after the last model year. Fleet quantities cover the
 # model years. A reported quantity left out of the table is listed in `skip`
-# in derived_quantity_rows() (R/output.R).
+# in derived_quantity_rows() (R/output_estimates.R).
 quantity_dimensions <- c(
   # Population quantities
   biomass = "year",
@@ -266,7 +266,7 @@ population_quantities <- function(model) {
     spawning_biomass_ratio = population[["spawning_biomass_ratio"]]
   )
   # mortality_F is removal F. With retention, capture F is reported beside
-  # it. With none, the 2 are equal (R/retention.R).
+  # it. With none, the 2 are equal (R/module_retention.R).
   if (utils::hasName(biology, "mortality_F_capture")) {
     capture <- flatten_by_year(biology[["mortality_F_capture"]])
     quantities <- append(

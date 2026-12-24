@@ -448,10 +448,10 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
       cli::cli_abort(c(
         "x" = "The reported quantity {.val {name}} has no dimensions.",
         "i" = "Every quantity in the get_estimates() table needs its
-        dimensions in {.var quantity_dimensions} (R/report.R), or in the
-        {.var quantities} of its data type (R/observations.R). A quantity
+        dimensions in {.var quantity_dimensions} (R/output_report.R), or in the
+        {.var quantities} of its data type (R/data_types.R). A quantity
         that is not in the table is listed in {.var skip} in
-        derived_quantity_rows() (R/output.R).",
+        derived_quantity_rows() (R/output_estimates.R).",
         "i" = "List the quantities that have dimensions with
         {.code names(FIMS:::quantity_dimensions)}."
       ))
@@ -618,8 +618,8 @@ maturity_at_age_rows <- function(input) {
 #' Year, age and length bin of each value of a reported quantity
 #'
 #' The dimension says how the values are laid out (see `quantity_dimensions`
-#' in R/report.R). Only the number of years comes from the number of values,
-#' and it must be the model years or 1 more.
+#' in R/output_report.R). Only the number of years comes from the number of
+#' values, and it must be the model years or 1 more.
 #'
 #' @param name The quantity's name, for the error message.
 #' @param dimension The quantity's dimension: "year", "year_age",

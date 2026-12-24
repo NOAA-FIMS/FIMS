@@ -217,8 +217,8 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
 #'
 #' @description
 #' Helper used by the `"Free"` form of initial numbers
-#' (`initial_numbers_forms` in R/initial_numbers.R) to compute `log_init_naa`
-#' from unfished recruitment and natural mortality.
+#' (`initial_numbers_forms` in R/module_initial_numbers.R) to compute
+#' `log_init_naa` from unfished recruitment and natural mortality.
 #' @param n_ages An integer specifying the number of ages in the population. Can be obtained from [get_n_ages()].
 #' @param log_rzero A scalar natural-log unfished recruitment value. Can be obtained from the recruitment defaults tibble.
 #' @param log_M A scalar natural-log mortality value or a vector of natural-log mortality values of length `n_ages`.
@@ -589,7 +589,7 @@ setup_default_Selectivity <- function(
   assert_presence_of_fleet(data, fleet)
 
   # The forms and their default rows are in selectivity_forms in
-  # R/selectivity.R.
+  # R/module_selectivity.R.
   module_type <- rlang::arg_match(module_type, names(selectivity_forms))
   default <- form_rows(selectivity_forms, module_type, data) |>
     dplyr::mutate(
@@ -647,7 +647,7 @@ setup_default_Catchability <- function(
   assert_presence_of_fleet(data, fleet)
 
   # The forms and their default rows are in catchability_forms in
-  # R/index_catchability.R.
+  # R/module_catchability.R.
   module_type <- rlang::arg_match(module_type, names(catchability_forms))
   default <- form_rows(catchability_forms, module_type, data) |>
     dplyr::mutate(
@@ -658,7 +658,7 @@ setup_default_Catchability <- function(
     dplyr::filter(.data$fleet == .env$fleet)
   fleet_types <- unique(fleet_rows[["type"]])
   # q scales the expected values of survey data, the data types with
-  # `source` "survey" (R/observations.R), such as an index.
+  # `source` "survey" (R/data_types.R), such as an index.
   if (any(fleet_types %in% data_types_with("source", "survey"))) {
     return(default)
   }
@@ -770,7 +770,7 @@ setup_default_Retention <- function(
   assert_presence_of_fleet(data, fleet)
 
   # The forms and their default rows are in selectivity_forms in
-  # R/selectivity.R. The Retention labels are in R/retention.R.
+  # R/module_selectivity.R. The Retention labels are in R/module_retention.R.
   module_type <- rlang::arg_match(module_type, names(selectivity_forms))
   retention_rows <- setup_default_parameters_template(
     n_parameters = length(retention_labels)
@@ -1061,7 +1061,7 @@ setup_default_NaturalMortality <- function(
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in natural_mortality_forms in
-  # R/natural_mortality.R.
+  # R/module_natural_mortality.R.
   module_type <- rlang::arg_match(module_type, names(natural_mortality_forms))
   form_rows(natural_mortality_forms, module_type, data) |>
     dplyr::mutate(module_name = "NaturalMortality")
@@ -1124,7 +1124,7 @@ setup_default_InitialNumbers <- function(
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in initial_numbers_forms in
-  # R/initial_numbers.R.
+  # R/module_initial_numbers.R.
   module_type <- rlang::arg_match(module_type, names(initial_numbers_forms))
   form_rows(initial_numbers_forms, module_type, data) |>
     dplyr::mutate(module_name = "InitialNumbers")
@@ -1160,7 +1160,8 @@ setup_default_Maturity <- function(
 ) {
   # Input checks
   is.FIMSFrame(data)
-  # The forms and their default rows are in maturity_forms in R/maturity.R.
+  # The forms and their default rows are in maturity_forms in
+  # R/module_maturity.R.
   module_type <- rlang::arg_match(module_type, names(maturity_forms))
   has_maturity_at_age <- any(
     get_data(data)[["type"]] == "maturity_at_age",
@@ -1338,7 +1339,7 @@ setup_default_Recruitment <- function(
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in recruitment_forms in
-  # R/recruitment.R.
+  # R/module_recruitment.R.
   module_type <- rlang::arg_match(module_type, names(recruitment_forms))
   distribution <- rlang::arg_match(distribution)
   initial_numbers <- rlang::arg_match(

@@ -1,8 +1,8 @@
 # Events: what happens at each point of the year
 #
-# The schedule (R/schedule.R) lists each year's events in order, and
-# step_year() (R/step_year.R) runs them. Each event is 1 function here,
-# found by the name in the event's `run`, and get_schedule() prints that
+# The schedule (R/build_schedule.R) lists each year's events in order, and
+# step_year() (R/core_schedule_step_year.R) runs them. Each event is 1 function
+# here, found by the name in the event's `run`, and get_schedule() prints that
 # name. Every event function takes the state of the population, the event
 # and the biology by category (schedule_biology()), and returns the state.
 #
@@ -11,18 +11,18 @@
 # records of each year by category, which the model reports and the
 # likelihood reads. An event acts on the rows of its categories, and reads
 # its by-age inputs as [category, age] matrices of the year
-# (year_step_inputs() in R/step_year.R).
+# (year_step_inputs() in R/core_schedule_step_year.R).
 #
 # Where to find each process:
 # - Natural and fishing mortality: event_mortality() sets the year's Z and F
 #   by category, made by schedule_biology() and fleet_biology() from the
-#   modules. apply_mortality_and_catch() in R/step_year.R applies them
-#   between events, and event_catch() records each fleet's catch.
+#   modules. apply_mortality_and_catch() in R/core_schedule_step_year.R applies
+#   them between events, and event_catch() records each fleet's catch.
 # - Recruitment: event_recruitment(), from the stock-recruit and recruitment
-#   process modules (R/recruitment.R).
+#   process modules (R/module_recruitment.R).
 # - Ageing: event_ageing().
 # - Transitions between categories: event_transition(), from the forms in
-#   R/transitions.R.
+#   R/setup_transitions.R.
 # - States of numbers at age: event_states(), from the Population
 #   log_numbers_at_age rows.
 
@@ -103,8 +103,8 @@ event_survey <- function(state, event, biology) {
 #' A fleet's catch numbers at age over the year
 #'
 #' The catch is taken over each interval between events
-#' (apply_mortality_and_catch() in R/step_year.R), so this event at the end
-#' of the year records it. The
+#' (apply_mortality_and_catch() in R/core_schedule_step_year.R), so this event
+#' at the end of the year records it. The
 #' catch has 1 row per category the fleet fishes (`reach`).
 #' @noRd
 event_catch <- function(state, event, biology) {
@@ -198,7 +198,7 @@ event_recruitment <- function(state, event, biology) {
 #' A transition at the year boundary: fish move along its flows
 #'
 #' Every flow takes its proportion of the numbers before any fish move, so
-#' the flows of 1 transition act at once (R/transitions.R). Numbers are
+#' the flows of 1 transition act at once (R/setup_transitions.R). Numbers are
 #' moved, not lost: the fish a flow takes from 1 category are added to
 #' another.
 #'

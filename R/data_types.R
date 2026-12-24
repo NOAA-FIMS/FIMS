@@ -54,10 +54,10 @@
 #   back as proportions of the simulated total. A composition has more than 1
 #   value per year, so its layout is not "year".
 # - `osa`: TRUE to mark its observations for OSA residuals (osa_observations()
-#   in R/model.R). OSA residuals are by year, so the layout must be "year".
+#   in R/core_model.R). OSA residuals are by year, so the layout must be "year".
 # - `keys`: NULL, or the names of data columns besides `data_columns`
-#   (R/partition.R) that its rows need, such as the birth year of a kin pair.
-#   FIMSFrame() stops when a row of the type has no value in one. A key is
+#   (R/setup_partition.R) that its rows need, such as the birth year of a kin
+#   pair. FIMSFrame() stops when a row of the type has no value in one. A key is
 #   never an axis, and rows of other types can hold NA in it. Only a "keyed"
 #   layout has keys, as the others have 1 value per year, age or length bin.
 # - `read`: the function that reads 1 fleet's data set. It takes `data` (a
@@ -74,10 +74,11 @@
 #   core (data_type_predictions()).
 # - `quantities`: NULL without `expected`. Otherwise the name and dimension
 #   of each quantity `expected` returns, as in quantity_dimensions
-#   (R/report.R). The dimension "observations" has 1 value per observation,
-#   labeled with the year, age and length of its row. A likelihood on the
-#   log scale reads `log_<name>`. Return `<name>` on the natural scale too,
-#   and get_estimates() puts the data on its rows, as it does for the index.
+#   (R/output_report.R). The dimension "observations" has 1 value per
+#   observation, labeled with the year, age and length of its row. A likelihood
+#   on the log scale reads `log_<name>`. Return `<name>` on the natural scale
+#   too, and get_estimates() puts the data on its rows, as it does for the
+#   index.
 
 #' The data types the model fits, by data type
 #'
@@ -357,7 +358,7 @@ check_observation_types <- function(types = observation_types()) {
   if (length(problems) > 0) {
     cli::cli_abort(c(
       stats::setNames(problems, rep("x", length(problems))),
-      "i" = "See \"Data types\" in {.file R/observations.R}."
+      "i" = "See \"Data types\" in {.file R/data_types.R}."
     ))
   }
   invisible(TRUE)

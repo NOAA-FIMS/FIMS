@@ -44,7 +44,7 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
-# its default parameter rows and their rules (see R/forms.R). Every row is
+# its default parameter rows and their rules (see R/core_forms.R). Every row is
 # constant, as M is in most assessments. Each form returns M at every age, so
 # both cores read a years-by-ages matrix of M (natural_mortality_at_age()).
 natural_mortality_forms <- list(
@@ -91,7 +91,7 @@ natural_mortality_forms <- list(
 )
 
 # The NaturalMortality module type. Its labels are those of its forms, whose
-# rules sit with each form. See "Module declarations" in R/modules.R.
+# rules sit with each form. See "Module declarations" in R/module_registry.R.
 natural_mortality_declaration <- list(
   forms = "natural_mortality_forms",
   owner = "population",

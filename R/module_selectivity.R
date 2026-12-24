@@ -63,8 +63,8 @@ age_specific_selectivity <- function(age, sel_at_age) {
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
-# its default parameter rows and their rules (see R/forms.R). To add a form,
-# write its function above and add 1 entry here.
+# its default parameter rows and their rules (see R/core_forms.R). To add a
+# form, write its function above and add 1 entry here.
 selectivity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_selectivity,
@@ -130,7 +130,7 @@ selectivity_forms <- list(
 )
 
 # The Selectivity module type. Its labels are those of its forms, whose rules
-# sit with each form. See "Module declarations" in R/modules.R.
+# sit with each form. See "Module declarations" in R/module_registry.R.
 selectivity_declaration <- list(
   forms = "selectivity_forms",
   owner = "fleet",

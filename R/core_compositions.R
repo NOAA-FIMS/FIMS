@@ -140,7 +140,7 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 
 # Checks ------------------------------------------------------------------------
 
-# The composition data set types (data_set_type() in R/observations.R), in
+# The composition data set types (data_set_type() in R/data_types.R), in
 # words, for messages, as `catch_amount_words` (R/data_type_catch.R) is for
 # catch.
 composition_words <- c(

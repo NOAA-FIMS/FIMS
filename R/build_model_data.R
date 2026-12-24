@@ -144,7 +144,7 @@ module_type <- function(parameters, module_name, fleet = NA) {
 #' The form of each module type of a fleet or of the population
 #'
 #' The module types are those the declarations give the owner (see "Module
-#' declarations" in R/modules.R).
+#' declarations" in R/module_registry.R).
 #'
 #' @param parameters The parameter tibble.
 #' @param owner "fleet" or "population".
@@ -317,7 +317,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
 
 #' 1 likelihood entry per data set of a fleet
 #'
-#' Data sets are in the order of observation_types() (R/observations.R):
+#' Data sets are in the order of observation_types() (R/data_types.R):
 #' index, catch, retained catch, discarded catch, age composition, length
 #' composition, then conditional age-at-length. A data set is the rows of 1
 #' data set type (data_set_type()), so a fleet's catch rows with no

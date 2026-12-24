@@ -1,4 +1,4 @@
-# Helpers for the tests of data types (R/observations.R) ----
+# Helpers for the tests of data types (R/data_types.R) ----
 # A data type that is not in FIMS, as a developer would add one: survey
 # biomass, the survey's index in weight summed over ages. The index of
 # data_big is in weight, so survey biomass data are the index under another

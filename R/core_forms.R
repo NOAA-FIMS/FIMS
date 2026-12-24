@@ -4,14 +4,14 @@
 # the `module_type` column of the parameter tibble. A form is a function, the
 # default parameter rows setup_default_parameters() writes for it, and the
 # rules of those rows. The forms of a module type are in a table at the bottom
-# of its file, such as selectivity_forms in R/selectivity.R, and each entry is
-# made by fims_form(). fims_form() checks the function's arguments and the
-# rules when the package is built, so an entry with the wrong arguments, or a
-# parameter with no rule, stops the build.
+# of its file, such as selectivity_forms in R/module_selectivity.R, and each
+# entry is made by fims_form(). fims_form() checks the function's arguments and
+# the rules when the package is built, so an entry with the wrong arguments, or
+# a parameter with no rule, stops the build.
 #
 # The rules say how the model reads the rows of each label, and
 # initialize_fims() checks the rows against them (parameter_rules() in
-# R/modules.R). A rules tibble has 1 row per label and these columns:
+# R/module_registry.R). A rules tibble has 1 row per label and these columns:
 # - label: a parameter of the form, or an input written as a row, such as the
 #   reference age of WeightBased natural mortality.
 # - by_age: "each" when the model reads 1 value per age, so each age needs a
@@ -40,8 +40,8 @@
 #   the upper bound of Ricker steepness.
 #
 # R reads a package's files in alphabetical order when DESCRIPTION has no
-# Collate field, so this file is read before the files whose tables call
-# fims_form().
+# Collate field. This file's name sorts before every R/module_<type>.R,
+# each of which builds its forms with fims_form() as the package loads.
 
 # The values each rule column can take. The bounds are checked with the
 # transformation (labels_with_wrong_bounds()).
@@ -122,7 +122,7 @@ fims_form <- function(evaluate, parameters, inputs = "age", rules) {
 #' @param function_name The name of the form's function, for the messages.
 #' @noRd
 check_form_rules <- function(rules, arguments, inputs, function_name) {
-  see_rules <- "The rules are described at the top of {.file R/forms.R}."
+  see_rules <- "The rules are described at the top of {.file R/core_forms.R}."
   columns <- rule_columns
   if (!is.data.frame(rules) || !identical(names(rules), columns)) {
     cli::cli_abort(c(
@@ -192,7 +192,7 @@ check_form_rules <- function(rules, arguments, inputs, function_name) {
 #' The labels whose bounds do not fit their transformation
 #'
 #' Each bound is 1 number, or, for a logit, the label of another row whose
-#' value is the bound (R/forms.R).
+#' value is the bound (R/core_forms.R).
 #'
 #' @param rules A rules tibble, of a form or of a module type's declaration.
 #' @param labels The labels a bound can name.

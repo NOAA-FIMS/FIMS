@@ -2,7 +2,7 @@
 #
 # simulate_fims() draws new data from the model's predictions at the fitted
 # values, in plain R. Each density has a matching draw function, or NULL if
-# it cannot be simulated (density_functions in R/distributions.R), and the
+# it cannot be simulated (density_functions in R/density_functions.R), and the
 # predictions come from model_predictions(), the same code the likelihood
 # uses. Random effects are either kept at their fitted values (simulation
 # conditional on them) or redrawn from their process densities first. The
@@ -208,7 +208,7 @@ density_draw <- function(density) {
       {.val {density[['nll_label']]}} uses {.val {density[['family']]}},
       which has no draw function, so it cannot be simulated.",
       "i" = "A density is simulated with the {.var draw} function of its
-      entry in {.var density_functions} (R/distributions.R).",
+      entry in {.var density_functions} (R/density_functions.R).",
       "i" = "Check it with {.code
       FIMS:::density_functions[[\"{density[['family']]}\"]][[\"draw\"]]}."
     ))
@@ -264,7 +264,7 @@ write_simulated_data <- function(input, simulated) {
         with no data row.",
         "i" = "The reader of {.val {data_set[['data_type']]}} data must give
         its data rows in {.var rows}, unchanged. See \"Data types\" in
-        {.file R/observations.R}."
+        {.file R/data_types.R}."
       ))
     }
     data[["observed"]][data_row[has_row]] <- dplyr::coalesce(

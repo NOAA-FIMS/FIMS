@@ -753,7 +753,7 @@ methods::setValidity(
     # Composition data are counts ("number") or proportions that are scaled by
     # the sample size ("proportion"), so any other unit would be read as one
     # of them without a message. The composition types are marked in their
-    # entries (R/observations.R).
+    # entries (R/data_types.R).
     composition_types <- data_types_with("composition")
     comp_units <- object@data |>
       dplyr::filter(.data$type %in% composition_types) |>
@@ -775,8 +775,8 @@ methods::setValidity(
     # Ensure composition data sum to 1.0 per group if units are proportions.
     # A composition is the rows that share fleet, timing, disposition and
     # every column FIMS does not read itself, such as an axis of a partition
-    # (R/partition.R), so a female and a male composition each sum to 1, and
-    # so do a retained and a discarded composition. Conditional
+    # (R/setup_partition.R), so a female and a male composition each sum to 1,
+    # and so do a retained and a discarded composition. Conditional
     # age-at-length proportions sum to 1 within each length bin, so they are
     # not checked here.
     composition_columns <- c(
@@ -857,7 +857,7 @@ validate_data_colnames <- function(data) {
 }
 
 # The uncertainty column is optional. For the rows of each data type the
-# model fits (observation_types() in R/observations.R) it must hold the
+# model fits (observation_types() in R/data_types.R) it must hold the
 # distribution formula that the data are fit to. A numeric column is easy to
 # create by accident and would otherwise only fail when the model is
 # initialized.
@@ -2323,7 +2323,7 @@ validate_observation_support <- function(data) {
   ))
 }
 
-# A data type can read columns of its own, its `keys` (R/observations.R),
+# A data type can read columns of its own, its `keys` (R/data_types.R),
 # such as the birth year of a kin pair. Every row of the type needs a value
 # in each. Rows of other types can hold NA in them.
 validate_data_type_keys <- function(data) {
@@ -2357,12 +2357,12 @@ validate_data_type_keys <- function(data) {
 
 # `disposition` is the part of the catch a catch or composition row
 # measures: NA for all of it, or a value in `data_dispositions`
-# (R/observations.R), such as "retained". Other data types take NA only. The
+# (R/data_types.R), such as "retained". Other data types take NA only. The
 # data set types, such as "catch_retained" or "catch_retained_proportion"
 # (data_set_type()), have entries in observation_types() but are not user
 # types: as a `type`, they would skip the checks of catch and compositions.
 # A fleet's compositions are of its catch only when it has catch rows
-# (new_component() in R/observations.R). Otherwise they are of its index,
+# (new_component() in R/data_types.R). Otherwise they are of its index,
 # which has no retained or discarded part, so a disposition there stops.
 validate_disposition <- function(data) {
   set_types <- purrr::imap(data_dispositions, \(values, type) {
@@ -2914,7 +2914,7 @@ FIMSFrame <- function(data) {
       .data$timing >= start_year | is.na(.data$timing)
     ) |>
     tibble::as_tibble()
-  # The fill follows the layout of each data type (R/observations.R).
+  # The fill follows the layout of each data type (R/data_types.R).
   missing_time_series <- create_missing_data(
     data = formatted_data,
     timings = years,

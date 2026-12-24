@@ -6,9 +6,6 @@
 # in weight. Each form returns the q that multiplies E in each year, so the
 # expected index is q * E. Every fleet has 1 Catchability module. A fleet
 # with no index data keeps its q constant.
-#
-# This file is named index_catchability.R, not catchability.R, so that R
-# reads it after R/forms.R, which defines fims_form().
 
 #' Linear catchability
 #'
@@ -40,7 +37,7 @@ power_catchability <- function(index_without_q, q, power) {
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
-# its default parameter rows and their rules (see R/forms.R).
+# its default parameter rows and their rules (see R/core_forms.R).
 # setup_default_Catchability() makes every row constant for a fleet with no
 # index data.
 catchability_forms <- list(
@@ -80,7 +77,7 @@ catchability_forms <- list(
 )
 
 # The Catchability module type. Its labels are those of its forms, whose rules
-# sit with each form. See "Module declarations" in R/modules.R.
+# sit with each form. See "Module declarations" in R/module_registry.R.
 catchability_declaration <- list(
   forms = "catchability_forms",
   owner = "fleet",

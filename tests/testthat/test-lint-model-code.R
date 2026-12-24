@@ -30,12 +30,14 @@
 source_directory <- testthat::test_path("..", "..", "R")
 # Each data type's file is read by pattern, so a new data type is checked.
 model_files <- c(
-  "model.R", "catch_at_age.R", "compositions.R", "selectivity.R",
-  "maturity.R", "recruitment.R", "growth.R", "distributions.R",
-  "age_to_length_conversion.R", "fims_math.R", "modules.R", "parameters.R",
-  "report.R", "utils.R", "step_year.R", "events.R", "module_sets.R",
-  "transitions.R", "natural_mortality.R", "initial_numbers.R",
-  "index_catchability.R", "retention.R", "observations.R", "partition.R",
+  "core_model.R", "core_catch_at_age.R", "core_compositions.R",
+  "module_selectivity.R", "module_maturity.R", "module_recruitment.R",
+  "module_growth.R", "density_functions.R", "core_age_to_length_keys.R",
+  "core_math.R", "module_registry.R", "build_parameters.R", "output_report.R",
+  "utils.R", "core_schedule_step_year.R", "core_schedule_events.R",
+  "module_sets.R", "setup_transitions.R", "module_natural_mortality.R",
+  "module_initial_numbers.R", "module_catchability.R", "module_retention.R",
+  "data_types.R", "setup_partition.R",
   list.files(source_directory, pattern = "^data_type_.*[.]R$")
 )
 watched_calls <- c(
@@ -162,25 +164,25 @@ test_that("each use of a watched function in the model code is known", {
   # value, and which.max() on the lengths of the names of catch quantities.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
-    "age_to_length_conversion.R", "rebin_weights", "pmax",
-    "age_to_length_conversion.R", "rebin_weights", "pmax",
-    "age_to_length_conversion.R", "rebin_weights", "pmin",
+    "core_age_to_length_keys.R", "rebin_weights", "pmax",
+    "core_age_to_length_keys.R", "rebin_weights", "pmax",
+    "core_age_to_length_keys.R", "rebin_weights", "pmin",
     "data_type_catch.R", "check_catch_link", "which.max",
-    "distributions.R", "multinomial_draw", "round",
-    "growth.R", "delta_method_length_sd", "pmax",
-    "growth.R", "von_bertalanffy_length_at_age", "pmax",
-    "growth.R", "von_bertalanffy_schnute_growth", "pmax",
-    "growth.R", "von_bertalanffy_schnute_growth", "pmin",
-    "parameters.R", "map_levels", "as.integer",
-    "parameters.R", "check_shared_values", "as.integer",
-    "parameters.R", "levels_from_map", "as.integer",
-    "partition.R", "category_rows", "sort",
-    "partition.R", "check_fishing_columns", "sort",
-    "retention.R", "check_discard_data", "sort",
-    "selectivity.R", "selectivity_forms", "pmin",
-    "transitions.R", "transition_positions", "sort",
-    "transitions.R", "transition_proportions", "sort",
-    "transitions.R", "add_transition", "median",
+    "density_functions.R", "multinomial_draw", "round",
+    "module_growth.R", "delta_method_length_sd", "pmax",
+    "module_growth.R", "von_bertalanffy_length_at_age", "pmax",
+    "module_growth.R", "von_bertalanffy_schnute_growth", "pmax",
+    "module_growth.R", "von_bertalanffy_schnute_growth", "pmin",
+    "build_parameters.R", "map_levels", "as.integer",
+    "build_parameters.R", "check_shared_values", "as.integer",
+    "build_parameters.R", "levels_from_map", "as.integer",
+    "setup_partition.R", "category_rows", "sort",
+    "setup_partition.R", "check_fishing_columns", "sort",
+    "module_retention.R", "check_discard_data", "sort",
+    "module_selectivity.R", "selectivity_forms", "pmin",
+    "setup_transitions.R", "transition_positions", "sort",
+    "setup_transitions.R", "transition_proportions", "sort",
+    "setup_transitions.R", "add_transition", "median",
     "utils.R", "assert_numeric_length", "ifelse",
     "utils.R", "assert_numeric_length", "ifelse"
   )
@@ -202,7 +204,7 @@ test_that("each use of a watched function in the model code is known", {
 
 test_that("the model code names no axis or level", {
   skip_if_not(dir.exists(source_directory), "The R files are not installed.")
-  files <- c(model_files, "schedule.R")
+  files <- c(model_files, "build_schedule.R")
   literals <- purrr::map(file.path(source_directory, files), axis_literals_in_file) |>
     unlist()
   #' @description Test that the model code, the schedule and the data components have no text constant that names an axis or a level, such as "sex" or "female".

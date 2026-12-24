@@ -10,7 +10,7 @@
 #'
 #' @inheritParams read_index
 #' @return A list with `observed` (a years by ages matrix), `rows` and
-#'   `positions`, as described in "Data types" in R/observations.R.
+#'   `positions`, as described in "Data types" in R/data_types.R.
 #' @noRd
 read_age_comp <- function(data, fleet, data_type, fleet_data) {
   n_years <- get_n_years(data)
@@ -28,7 +28,7 @@ read_age_comp <- function(data, fleet, data_type, fleet_data) {
   )
 }
 
-# The rules of age composition data. See "Data types" in R/observations.R.
+# The rules of age composition data. See "Data types" in R/data_types.R.
 age_comp_data_type <- list(
   label = "agecomp",
   source = "fleet",
@@ -44,7 +44,7 @@ age_comp_data_type <- list(
 # Retained age composition data: age_comp rows with the disposition "retained",
 # by year and age, compared with the expected age composition of the catch a
 # fleet keeps (retained_and_discarded_compositions()). Its data set type is
-# "age_comp_retained". See "Data types" in R/observations.R.
+# "age_comp_retained". See "Data types" in R/data_types.R.
 age_comp_retained_data_type <- list(
   label = "agecomp_retained",
   source = "catch",
@@ -61,7 +61,7 @@ age_comp_retained_data_type <- list(
 # "discarded", by year and age, compared with the expected age composition of
 # the catch a fleet discards, alive or dead
 # (retained_and_discarded_compositions()). Its data set type is
-# "age_comp_discarded". See "Data types" in R/observations.R.
+# "age_comp_discarded". See "Data types" in R/data_types.R.
 age_comp_discarded_data_type <- list(
   label = "agecomp_discarded",
   source = "catch",

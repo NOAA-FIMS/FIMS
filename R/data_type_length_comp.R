@@ -13,7 +13,7 @@
 #'
 #' @inheritParams read_index
 #' @return A list with `observed` (a years by length bins matrix), `rows`
-#'   and `positions`, as described in "Data types" in R/observations.R.
+#'   and `positions`, as described in "Data types" in R/data_types.R.
 #' @noRd
 read_length_comp <- function(data, fleet, data_type, fleet_data) {
   n_years <- get_n_years(data)
@@ -37,7 +37,7 @@ read_length_comp <- function(data, fleet, data_type, fleet_data) {
 }
 
 # The rules of length composition data. See "Data types" in
-# R/observations.R.
+# R/data_types.R.
 length_comp_data_type <- list(
   label = "lengthcomp",
   source = "fleet",
@@ -54,7 +54,7 @@ length_comp_data_type <- list(
 # "retained", by year and the fleet's length bins, compared with the expected
 # age composition of the catch a fleet keeps, moved to length by the fleet's
 # age-to-length key (retained_and_discarded_compositions()). Its data set type
-# is "length_comp_retained". See "Data types" in R/observations.R.
+# is "length_comp_retained". See "Data types" in R/data_types.R.
 length_comp_retained_data_type <- list(
   label = "lengthcomp_retained",
   source = "catch",
@@ -72,7 +72,7 @@ length_comp_retained_data_type <- list(
 # age composition of the catch a fleet discards, alive or dead, moved to length
 # by the fleet's age-to-length key (retained_and_discarded_compositions()). Its
 # data set type is "length_comp_discarded". See "Data types" in
-# R/observations.R.
+# R/data_types.R.
 length_comp_discarded_data_type <- list(
   label = "lengthcomp_discarded",
   source = "catch",

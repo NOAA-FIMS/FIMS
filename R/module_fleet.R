@@ -3,14 +3,14 @@
 # The Fleet module type has no forms. Its parameters are annual fishing
 # mortality (Fmort) and, in the schedule core, a fixed number from 0 to 1
 # that scales that F in each category (Fmort_multiplier). The model reads
-# them in population_biology() (R/catch_at_age.R) and fleet_biology()
-# (R/step_year.R). Catchability is a module of each fleet
-# (R/index_catchability.R). Fmort gives capture F, the rate at which the
+# them in population_biology() (R/core_catch_at_age.R) and fleet_biology()
+# (R/core_schedule_step_year.R). Catchability is a module of each fleet
+# (R/module_catchability.R). Fmort gives capture F, the rate at which the
 # fleet catches fish. A fleet with retention adds less to Z when some of its
-# discards survive (R/retention.R).
+# discards survive (R/module_retention.R).
 
 # The rules of the Fleet labels. The columns are described in "Module
-# declarations" in R/modules.R. Fmort has 1 value per catch cell
+# declarations" in R/module_registry.R. Fmort has 1 value per catch cell
 # (fishing_cells()), estimated on the log scale.
 fleet_declaration <- list(
   forms = NULL,

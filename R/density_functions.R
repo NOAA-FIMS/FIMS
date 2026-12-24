@@ -3,7 +3,7 @@
 # Every density is 1 entry of density_functions at the bottom of this file.
 # Its log density takes (observed, expected, ...): the values it scores, their
 # expected values, then its own parameters (e.g., log_sd) by name.
-# R/densities.R finds where each comes from, and model_likelihood() negates
+# R/density_terms.R finds where each comes from, and model_likelihood() negates
 # the sum.
 #
 # A density with a `formula` can score data. It can also score a prior whose

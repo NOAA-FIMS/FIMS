@@ -2,8 +2,8 @@
 #
 # catch_at_age() predicts everything the likelihood compares with data:
 # biology and mortality, then the population year by year, then each fleet's
-# catch, index and compositions. fims_model() (R/model.R) calls it, then adds
-# the likelihood and reports.
+# catch, index and compositions. fims_model() (R/core_model.R) calls it, then
+# adds the likelihood and reports.
 #
 # RTMB records the arithmetic the first time it runs (the "tape") and then
 # evaluates the tape and its derivatives in C++, so this R code runs only when
@@ -25,12 +25,12 @@
 #   row, the start of the year after the last model year.
 # - The index and spawning biomass are at the start of the year (index =
 #   q * S * N, with no mortality within the year). q comes from each fleet's
-#   Catchability form (R/index_catchability.R). Catch is over the whole year
+#   Catchability form (R/module_catchability.R). Catch is over the whole year
 #   (Baranov).
 # - Recruitment in year y comes from spawning biomass in year y - 1.
 # - Catch and index are computed for model years only.
 # - Annual F is the fully selected F only when selectivity reaches 1 (see
-#   R/selectivity.R).
+#   R/module_selectivity.R).
 
 #' Predictions of the catch-at-age model
 #'
@@ -120,7 +120,7 @@ population_biology <- function(module_parameters, model_data, population_data) {
 
   # Capture F at age = annual fishing mortality * selectivity at age, by
   # fleet. Every fleet adds its removal F to Z, which is capture F unless
-  # some of its discards survive (R/retention.R). A survey has Fmort
+  # some of its discards survive (R/module_retention.R). A survey has Fmort
   # fixed at -200, so its F is about 0.
   selectivity <- list()
   fishing_mortality_at_age <- list()

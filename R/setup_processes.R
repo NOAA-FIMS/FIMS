@@ -1607,7 +1607,7 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
 }
 
 # The model quantities a prior can name, with module_name "Population": the
-# population quantities by year, and by year and age (R/model.R).
+# population quantities by year, and by year and age (R/core_model.R).
 prior_quantities <- c(
   population_quantities_by_year, population_quantities_by_year_age
 )
@@ -2266,8 +2266,8 @@ target_transformation <- function(parameters, row) {
 # Helpers ----------------------------------------------------------------------
 
 # The rules of a process's own sd and rho rows (parameter_rules()), with the
-# columns described in R/forms.R. Each is 1 value for the process, and holds
-# a natural value, estimated on the log or logit scale.
+# columns described in R/core_forms.R. Each is 1 value for the process, and
+# holds a natural value, estimated on the log or logit scale.
 process_rules <- tibble::tribble(
   ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
   "sd", NA, NA, FALSE, "log", 0, Inf,

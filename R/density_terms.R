@@ -12,7 +12,7 @@
 #    density_name_table(): a parameter, a population quantity, a fleet
 #    prediction or a data set, and the positions each density reads. So
 #    fims_model() only reads values by name, at those positions
-#    (density_inputs() in R/model.R). Each density is linked to its values
+#    (density_inputs() in R/core_model.R). Each density is linked to its values
 #    once, when the model is set up.
 #
 # Densities are in the order of nll_components: priors, processes, then data
@@ -697,7 +697,7 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #' mean of the density is the expected_mean parameter if there is one.
 #' Otherwise it is the population quantity the label's `process_mean` names,
 #' such as log_expected_recruitment for log_r, or 0 (log_devs, other
-#' deviations, random walks). See "Module declarations" in R/modules.R.
+#' deviations, random walks). See "Module declarations" in R/module_registry.R.
 #'
 #' A process whose random effects are shared across rows (add_process())
 #' scores its `deviation` rows, with mean 0. Its expected_mean rows are not
@@ -1626,7 +1626,7 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
 #'
 #' Parameters by flat name ("Catchability.survey1.log_q"), the population
 #' quantities and fleet predictions the model type declares (model_quantities
-#' in R/model.R) with the data types' own (`quantities` in their entries),
+#' in R/core_model.R) with the data types' own (`quantities` in their entries),
 #' and the data sets by name ("fleet1_catch"). A fleet prediction is named
 #' "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
@@ -1948,9 +1948,9 @@ check_shared_expected_rows <- function(densities, components = NULL) {
       return(NULL)
     }
     # The rows are the fleet's, those of a data component with axis levels,
-    # or the population's, as in observation_report_group() in R/output.R.
-    # A fleet-level component's rows are its fleet's, so its data can share
-    # them with a data set that names the fleet's prediction.
+    # or the population's, as in observation_report_group() in
+    # R/output_estimates.R. A fleet-level component's rows are its fleet's, so
+    # its data can share them with a data set that names the fleet's prediction.
     owner <- switch(expected[["kind"]],
       fleet = expected[["fleet"]],
       observation = dplyr::if_else(
@@ -1963,7 +1963,7 @@ check_shared_expected_rows <- function(densities, components = NULL) {
       return(NULL)
     }
     # The rows of a log-scale or proportion quantity are those of its
-    # natural-scale values (estimate_row_label() in R/output.R).
+    # natural-scale values (estimate_row_label() in R/output_estimates.R).
     row_label <- estimate_row_label(expected[["name"]])
     stats::setNames(
       if (is.na(owner)) row_label else paste(owner, row_label, sep = "."),

@@ -2,17 +2,17 @@
 # after the last
 #
 # schedule_model() is the model function of the "Schedule" model type
-# (model_functions in R/model.R), which initialize_fims() builds when
+# (model_functions in R/core_model.R), which initialize_fims() builds when
 # options(fims.core = "schedule"). It makes the biology by category
 # (schedule_biology()), runs the history and the unfished history with the
 # same year step (step_year()), and returns the quantities the catch-at-age
 # model returns, by the same names, so the likelihood and the report read
 # them the same way.
 #
-# step_year() runs the year's events (R/events.R) in the order of the
-# schedule (R/schedule.R). Between 2 events, apply_mortality_and_catch()
-# applies M and F: numbers decline by exp(-Z * dt), and each fleet takes its
-# Baranov catch for the interval.
+# step_year() runs the year's events (R/core_schedule_events.R) in the order of
+# the schedule (R/build_schedule.R). Between 2 events,
+# apply_mortality_and_catch() applies M and F: numbers decline by exp(-Z * dt),
+# and each fleet takes its Baranov catch for the interval.
 #
 # The numbers at age of a population are 1 [category, age] matrix, with 1
 # row per row of the category table and dimnames `category` and `age`. Each
@@ -75,8 +75,9 @@ step_year <- function(populations, events, biology) {
 #' of the interval of `dt` years, F / Z * N * (1 - exp(-Z * dt)), with N at
 #' the start of the interval. With rates constant within the year, the
 #' catches of the intervals add up to the catch of the whole year. Z and F
-#' are the year's rates, which event_mortality() sets (R/events.R). A fleet's
-#' F and catch have 1 row per category it fishes (`reach`).
+#' are the year's rates, which event_mortality() sets
+#' (R/core_schedule_events.R). A fleet's F and catch have 1 row per category it
+#' fishes (`reach`).
 #'
 #' @param state The population state.
 #' @param dt The length of the interval, in years. 0 changes nothing.
@@ -342,7 +343,7 @@ schedule_biology <- function(module_parameters, model_data) {
 #' Z is M plus removal F, summed over the fleets that fish the category. A
 #' category no fleet fishes, such as females when only males are caught, has
 #' F of 0. Removal F is less than capture F when discards survive
-#' (R/retention.R).
+#' (R/module_retention.R).
 #'
 #' @inheritParams schedule_biology
 #' @param schedule The `schedule` element of the model data.
@@ -587,7 +588,7 @@ category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
 #' The by-age inputs of the year step, as [category, age] matrices by year
 #'
 #' Made once before the first year, so the year step only multiplies
-#' matrices of the shape of the numbers at age (R/step_year.R).
+#' matrices of the shape of the numbers at age (R/core_schedule_step_year.R).
 #'
 #' @param categories The biology by category (schedule_biology()).
 #' @param fleets The biology by fleet (fleet_biology()).
@@ -691,7 +692,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
 #' age, for the categories the fleet fishes (`reach`). With no
 #' Fmort_multiplier rows, the multiplier is 1. A fleet with retention has its
 #' retention by category (NULL with none). With no retention, removal F at
-#' age is capture F (R/retention.R). A catchability form that reads the
+#' age is capture F (R/module_retention.R). A catchability form that reads the
 #' expected index without q, such as Power, has q = 1 here, and its q is
 #' applied after the year loop (apply_index_catchability()).
 #' @noRd
@@ -738,7 +739,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     at_age
   })
   # Retention by category, from the category's set of Retention values, and
-  # removal F at age (R/retention.R).
+  # removal F at age (R/module_retention.R).
   retention_type <- fleet_data[["module_types"]][["retention"]]
   retention <- NULL
   removal_mortality <- fishing_mortality_at_age
@@ -985,7 +986,7 @@ schedule_reported_biology <- function(biology, by_category, categories,
     growth = biology[["growth"]][[1]]
   )
   # With retention, capture F beside mortality_F, which is removal F
-  # (R/retention.R).
+  # (R/module_retention.R).
   if (!is.null(biology[["categories"]][[1]][["mortality_F_capture"]])) {
     reported[["mortality_F_capture"]] <- pooled("mortality_F_capture")
   }
@@ -1035,7 +1036,7 @@ schedule_data_type_predictions <- function(predictions, component,
 #' Each population quantity of the report by category
 #'
 #' The same names, in the same order and layout, as population_quantities()
-#' in R/report.R, each a list with 1 value per category.
+#' in R/output_report.R, each a list with 1 value per category.
 #' @noRd
 population_by_category <- function(biology, by_category, records, model_data) {
   categories <- biology[["categories"]]
@@ -1333,7 +1334,7 @@ apply_index_catchability <- function(module_parameters, model_data, biology,
 #' A fleet's catch and index by year, in its data's units
 #'
 #' The same quantities, in the same order, as catch_and_index_predictions()
-#' in R/catch_at_age.R.
+#' in R/core_catch_at_age.R.
 #' @noRd
 fleet_totals <- function(catch_numbers_at_age, catch_weight_at_age,
                          index_numbers_at_age, index_weight_at_age,

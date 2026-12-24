@@ -83,7 +83,7 @@ proportion_mature_at_age <- maturity_by_year(
 )
 ```
 
-`maturity_forms` is the table of forms at the bottom of `R/maturity.R`. It maps each `module_type` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
+`maturity_forms` is the table of forms at the bottom of `R/module_maturity.R`. It maps each `module_type` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
 
 ```{r maturity-forms}
 names(FIMS:::maturity_forms)
@@ -115,15 +115,15 @@ get_estimates(fit) |>
 
 | Step | File |
 |---|---|
-| Default rows | `maturity_forms` in `R/maturity.R`, written by `setup_default_Maturity()` in `R/setup_default_parameters.R` |
-| Flat parameter names and `map` | `initialize_parameters()` in `R/parameters.R` |
-| Module types and data | `initialize_model_data()` in `R/model_data.R` |
-| The objective | `fims_model()` in `R/model.R` |
-| Biology, including maturity | `population_biology()` in `R/catch_at_age.R` |
-| The function and its table of forms | `R/maturity.R` |
-| Maturity by year, and data for Empirical maturity | `maturity_by_year()` and `maturity_inputs()` in `R/maturity.R` |
-| Calling a module by type | `evaluate_by_year()` in `R/modules.R` |
-| Reporting | `report_model()` in `R/report.R` |
+| Default rows | `maturity_forms` in `R/module_maturity.R`, written by `setup_default_Maturity()` in `R/setup_default_parameters.R` |
+| Flat parameter names and `map` | `initialize_parameters()` in `R/build_parameters.R` |
+| Module types and data | `initialize_model_data()` in `R/build_model_data.R` |
+| The objective | `fims_model()` in `R/core_model.R` |
+| Biology, including maturity | `population_biology()` in `R/core_catch_at_age.R` |
+| The function and its table of forms | `R/module_maturity.R` |
+| Maturity by year, and data for Empirical maturity | `maturity_by_year()` and `maturity_inputs()` in `R/module_maturity.R` |
+| Calling a module by type | `evaluate_by_year()` in `R/module_registry.R` |
+| Reporting | `report_model()` in `R/output_report.R` |
 | Tests | `tests/testthat/test-logistic_maturity.R` |
 
 To add a maturity type, see the vignette on [adding a new module](adding-new-module.html).

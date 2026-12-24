@@ -4,8 +4,8 @@
 # discarded, and `discard_mortality` is the share of discards that die. A
 # fleet with no Retention rows keeps every fish it catches.
 #
-# Retention has the selectivity forms (R/selectivity.R), so a retention curve
-# rises with age as a selectivity curve does, or is dome-shaped for a slot
+# Retention has the selectivity forms (R/module_selectivity.R), so a retention
+# curve rises with age as a selectivity curve does, or is dome-shaped for a slot
 # limit. Retention at age is
 #   R(a) = asymptote * form(a),
 # so asymptote, between 0 and 1, is the highest share kept, where the form is
@@ -144,8 +144,9 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' A fleet with no Retention rows keeps every fish, so its retained catch is its
 #' catch. check_discard_data() stops a fleet with no Retention rows that has
 #' discarded catch data, so a fleet with them has retention_quantities(). The
-#' schedule core calls this in observation_predictions() (R/step_year.R), and
-#' the catch-at-age core in catch_and_index_predictions().
+#' schedule core calls this in observation_predictions()
+#' (R/core_schedule_step_year.R), and the catch-at-age core in
+#' catch_and_index_predictions().
 #'
 #' The share retained or discarded, by weight or by numbers
 #' (`observed_catch_retained_proportion_units` and
@@ -203,15 +204,15 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' not change. The numbers at age of each part, R C for the retained catch
 #' and (1 - R) C for the discarded catch (retention_quantities()), become
 #' compositions as the catch numbers at age do in composition_predictions()
-#' and age_to_length_predictions() (R/catch_at_age.R): ageing error moves the
-#' age composition and conditional age-at-length to read ages, and the
+#' and age_to_length_predictions() (R/core_catch_at_age.R): ageing error moves
+#' the age composition and conditional age-at-length to read ages, and the
 #' age-to-length key moves the proportions at true age to length. A fleet
 #' with no Retention rows keeps every fish, so its retained numbers are its
 #' catch numbers. check_discard_compositions() stops a fleet with no
 #' Retention rows that has discarded compositions, so a fleet with them has
 #' retention_quantities(). The schedule core calls this in
-#' observation_predictions() (R/step_year.R), and the catch-at-age core in
-#' fleet_predictions().
+#' observation_predictions() (R/core_schedule_step_year.R), and the catch-at-age
+#' core in fleet_predictions().
 #'
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @param catch_and_index The fleet's catch quantities, with its
@@ -1106,10 +1107,10 @@ check_discard_compositions <- function(parameters, data) {
 }
 
 # The rules of the Retention labels that are not labels of a form. The
-# columns are described in "Module declarations" in R/modules.R. Retention is
-# not required, because a fleet with no Retention rows keeps every fish.
-# discard_mortality has 1 row for all ages or 1 per age, in every year or in
-# each year. asymptote has 1 value or 1 per year, between 0 and 1, which
+# columns are described in "Module declarations" in R/module_registry.R.
+# Retention is not required, because a fleet with no Retention rows keeps every
+# fish. discard_mortality has 1 row for all ages or 1 per age, in every year or
+# in each year. asymptote has 1 value or 1 per year, between 0 and 1, which
 # check_fleet_parameter_sizes() checks. The form's labels follow the rules of
 # the selectivity forms, such as 1 row per age for AgeSpecific.
 retention_declaration <- list(

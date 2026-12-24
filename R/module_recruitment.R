@@ -79,10 +79,10 @@ mean_recruitment <- function(spawning_biomass, phi_0, R0) {
 #'   n_A = n_(A-1) exp(-M_(A-1)) / (1 - exp(-M_A)).
 #' phi0 = sum over ages of n_a * proportion female * proportion mature * weight.
 #'
-#' Called by catch-at-age (population_dynamics() in R/catch_at_age.R), which
-#' spawns at the start of the year with weight as spawning output. The
-#' schedule core computes phi0 in recruitment_inputs() (R/step_year.R), from
-#' fecundity and survival to spawning.
+#' Called by catch-at-age (population_dynamics() in R/core_catch_at_age.R),
+#' which spawns at the start of the year with weight as spawning output. The
+#' schedule core computes phi0 in recruitment_inputs()
+#' (R/core_schedule_step_year.R), from fecundity and survival to spawning.
 #'
 #' @param mortality_M Natural mortality at age (first model year).
 #' @param proportion_female Proportion female at age, or 1 value for all ages.
@@ -152,7 +152,7 @@ log_r_recruitment_process <- function(log_expected_recruitment,
 }
 
 # Forms, by the `module_type` in the parameter tibble: each stock-recruit
-# function, its default parameter rows and their rules (see R/forms.R). The
+# function, its default parameter rows and their rules (see R/core_forms.R). The
 # inputs are spawning biomass and phi_0, not age, and each form returns 1
 # value. Every form has R0, because the unfished numbers at age start from
 # R0. The stock-recruit parameters are read as 1 value for all years.
@@ -223,7 +223,7 @@ recruitment_process_functions <- list(
 )
 
 # The rules of the Recruitment labels that are not labels of a form. The
-# columns are described in "Module declarations" in R/modules.R. The
+# columns are described in "Module declarations" in R/module_registry.R. The
 # stock-recruit forms' rules sit with each form.
 # - log_devs: log deviations from the stock-recruit curve, with mean 0 or
 #   the expected_mean rows add_process() writes. Their years follow the

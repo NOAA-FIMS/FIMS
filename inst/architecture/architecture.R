@@ -360,8 +360,8 @@ draw <- function() {
   band(88.2, 99.6, "1  User code in R", user)
   box(3, 54, 88.9, 97.3, "Parameter table",
     file = paste(
-      "R/setup_default_parameters.R, R/partition.R, R/processes.R,",
-      "R/transitions.R"
+      "R/setup_default_parameters.R, R/setup_partition.R, R/setup_processes.R,",
+      "R/setup_transitions.R"
     ),
     body = paste(
       "setup_default_parameters() writes 1 row per value, with its estimation",
@@ -387,8 +387,8 @@ draw <- function() {
   # with the checks before, between and after them.
   band(65.9, 86.3, "2  Build, once, before taping (plain R)", build,
     file = paste(
-      "R/initialize_fims.R, R/transitions.R, R/schedule.R, R/parameters.R,",
-      "R/module_sets.R, R/densities.R"
+      "R/build_initialize_fims.R, R/setup_transitions.R, R/build_schedule.R,",
+      "R/build_parameters.R, R/module_sets.R, R/density_terms.R"
     )
   )
   box(3, 97, 78.1, 82.6, "Checks",
@@ -496,7 +496,7 @@ draw <- function() {
   )
 
   box(3, 24, 44.4, 57.6, "Parameter assembly",
-    file = "R/parameters.R, R/module_sets.R",
+    file = "R/build_parameters.R, R/module_sets.R",
     body = paste(
       "assemble_split_parameters(), derive_parameters(),",
       "natural_parameters() and group_parameters() give each module its",
@@ -507,7 +507,7 @@ draw <- function() {
   )
   arrow_path(c(14, 14), c(44.3, 43.3))
   box(3, 24, 24.3, 43.2, "Module types and forms",
-    file = "R/modules.R, R/forms.R, R/<type>.R",
+    file = "R/module_registry.R, R/core_forms.R, R/module_<type>.R",
     body = paste(
       "Selectivity, Retention, Maturity and Growth run once per module",
       "set. NaturalMortality, Catchability and InitialNumbers run once per",
@@ -520,12 +520,12 @@ draw <- function() {
 
   # Cores, with the schedule core and the expected values inside it.
   box(26, 68, 24.3, 57.6, "Cores",
-    file = "R/model.R, R/step_year.R",
+    file = "R/core_model.R, R/core_schedule_step_year.R",
     body = "fims_model() runs schedule_model(), the schedule core.",
     col = run, body_size = 6.8
   )
   used <- box(27.3, 66.7, 31.3, 53.1, "Schedule core",
-    file = "R/events.R, R/step_year.R",
+    file = "R/core_schedule_events.R, R/core_schedule_step_year.R",
     body = paste(
       "It carries N[category, age], Z, and F and catch by fleet.",
       "step_year() runs the events in order. Between events, N \u00d7",
@@ -548,7 +548,7 @@ draw <- function() {
   arrow_path(c(68.1, 69.9), c(51, 51))
 
   box(70, 92, 44.4, 57.6, "Densities",
-    file = "R/distributions.R, R/densities.R, R/model.R",
+    file = "R/density_functions.R, R/density_terms.R, R/core_model.R",
     body = paste(
       "model_likelihood() scores priors, processes, then data.",
       "density_inputs() reads each value at its positions from setup.",
@@ -558,7 +558,7 @@ draw <- function() {
     col = run
   )
   box(70, 92, 24.3, 43.2, "Data types",
-    file = "R/observations.R, R/data_type_<type>.R",
+    file = "R/data_types.R, R/data_type_<type>.R",
     body = paste(
       "observation_types() has 1 entry per type, and per type and",
       "disposition and share of it, such as age_comp_retained and",
@@ -596,7 +596,7 @@ draw <- function() {
 
   # 4. Report and output: 1 layer, so the band is its box.
   band(2.4, 16.2, "4  Report and output, on plain numbers", report,
-    file = "R/report.R, R/output.R, R/fimsfit.R"
+    file = "R/output_report.R, R/output_estimates.R, R/fimsfit.R"
   )
   box(3, 25.4, 2.9, 12.6, "By category",
     body = "Numbers, biomass, catch and expected values, with axis columns.",
@@ -670,7 +670,7 @@ adding_rows <- list(
     ),
     density = c(edit = paste(
       "A process structure: is_random_term() and parse_random_term() in",
-      "R/processes.R, for add_process(). New labels join",
+      "R/setup_processes.R, for add_process(). New labels join",
       "prior_target_rows()."
     )),
     module_type = c(
@@ -685,7 +685,8 @@ adding_rows <- list(
     )),
     density = c(edit = paste(
       "No edit for a data density. A process density with new labels",
-      "joins the label lists in R/densities.R and R/initialize_fims.R."
+      "joins the label lists in R/density_terms.R and",
+      "R/build_initialize_fims.R."
     )),
     data_type = c(no_edit = paste(
       "No edit: the build reads the entry. A new disposition is the",
@@ -703,12 +704,12 @@ adding_rows <- list(
   list(
     layer = "Module types and forms", band = "run",
     form = c(edit = paste(
-      "R/<type>.R: the function and 1 fims_form() entry with its default",
-      "rows and each label's rules: by age, scale, bounds."
+      "R/module_<type>.R: the function and 1 fims_form() entry with its",
+      "default rows and each label's rules: by age, scale, bounds."
     )),
     module_type = c(edit = paste(
-      "R/<type>.R: its declaration and table of forms. 1 line in",
-      "module_declarations() in R/modules.R."
+      "R/module_<type>.R: its declaration and table of forms. 1 line in",
+      "module_declarations() in R/module_registry.R."
     ))
   ),
   list(
@@ -723,30 +724,32 @@ adding_rows <- list(
     )),
     module_type = c(edit = paste(
       "Code in each core that reads its parameters and calls its form:",
-      "R/step_year.R and R/catch_at_age.R."
+      "R/core_schedule_step_year.R and R/core_catch_at_age.R."
     ))
   ),
   list(
     layer = "Data types", band = "run",
     data_type = c(edit = paste(
       "R/data_type_<type>.R: its reader, expected values and entry. 1 line",
-      "in observation_types() in R/observations.R."
+      "in observation_types() in R/data_types.R."
     ))
   ),
   list(
     layer = "Densities", band = "run",
     density = c(edit = paste(
-      "R/distributions.R: <name>_lpdf(), <name>_draw() and 1",
+      "R/density_functions.R: <name>_lpdf(), <name>_draw() and 1",
       "fims_density() entry."
     )),
     data_type = c(edit = "A density, only if none in FIMS fits the data.")
   ),
   list(
     layer = "Report and output", band = "report",
-    density = c(edit = "New process labels: parameter_rows() in R/output.R."),
+    density = c(
+      edit = "New process labels: parameter_rows() in R/output_estimates.R."
+    ),
     module_type = c(edit = paste(
-      "Its new outputs, in model_quantities (R/model.R) and",
-      "quantity_dimensions (R/report.R)."
+      "Its new outputs, in model_quantities (R/core_model.R) and",
+      "quantity_dimensions (R/output_report.R)."
     ))
   ),
   list(
@@ -972,7 +975,7 @@ row_steps <- list(
   ),
   list(
     band = "build", layer = "Build",
-    file = "initialize_parameters() in R/parameters.R",
+    file = "initialize_parameters() in R/build_parameters.R",
     table = c(
       "name                     axis_key   parameter_id rtmb_level",
       "Selectivity.fleet1.slope sex=NA     2            1",
@@ -1004,7 +1007,7 @@ row_steps <- list(
   ),
   list(
     band = "run", layer = "Parameter assembly",
-    file = "model_predictions() in R/model.R",
+    file = "model_predictions() in R/core_model.R",
     table = c(
       "assemble_split_parameters() |> derive_parameters() |>",
       "  natural_parameters() |> group_parameters():",
@@ -1022,7 +1025,7 @@ row_steps <- list(
   ),
   list(
     band = "run", layer = "Module types and forms",
-    file = "fleet_biology() in R/step_year.R",
+    file = "fleet_biology() in R/core_schedule_step_year.R",
     table = c(
       "module_sets(): 2 sets of inflection_point and slope",
       "set 1, female: logistic_selectivity(age, 2, 1.5)",
@@ -1299,13 +1302,13 @@ draw_structure <- function() {
 
   band(62.4, 81.1, "Parameters", user,
     file = paste(
-      "R/setup_default_parameters.R, R/partition.R, R/transitions.R,",
-      "R/processes.R"
+      "R/setup_default_parameters.R, R/setup_partition.R,",
+      "R/setup_transitions.R, R/setup_processes.R"
     )
   )
   box_row(3, 97, 70.4, 77.3, list(
     list(
-      title = "Recruitment", file = "R/recruitment.R",
+      title = "Recruitment", file = "R/module_recruitment.R",
       body = paste(
         "R0 and steepness: BevertonHolt, Ricker or Mean. Deviations by",
         "year, as fixed or random effects."
@@ -1313,7 +1316,10 @@ draw_structure <- function() {
     ),
     list(
       title = "Biology",
-      file = "R/natural_mortality.R, R/growth.R, R/maturity.R",
+      file = paste(
+        "R/module_natural_mortality.R, R/module_growth.R,",
+        "R/module_maturity.R"
+      ),
       body = paste(
         "M: AgeSpecific or WeightBased. Growth: EWAA or VonBertalanffySchnute.",
         "Maturity: Logistic or Empirical."
@@ -1322,8 +1328,8 @@ draw_structure <- function() {
     list(
       title = "Fleets",
       file = paste(
-        "R/fleet.R, R/selectivity.R, R/index_catchability.R,",
-        "R/retention.R"
+        "R/module_fleet.R, R/module_selectivity.R, R/module_catchability.R,",
+        "R/module_retention.R"
       ),
       body = paste(
         "F by year. Selectivity: Logistic, DoubleLogistic or",
@@ -1333,7 +1339,7 @@ draw_structure <- function() {
   ), col = user)
   box_row(3, 97, 63, 69.8, list(
     list(
-      title = "Initial numbers", file = "R/initial_numbers.R",
+      title = "Initial numbers", file = "R/module_initial_numbers.R",
       body = paste(
         "Equilibrium, from R0 and first\u00adyear M, or free numbers at",
         "age. With log_r, Equilibrium starts at the unfished age structure."
@@ -1341,14 +1347,14 @@ draw_structure <- function() {
     ),
     list(
       title = "Partition and transitions",
-      file = "R/partition.R, R/transitions.R",
+      file = "R/setup_partition.R, R/setup_transitions.R",
       body = paste(
         "Axes such as sex, area or maturity, and flows between levels:",
         "Logistic or AdditiveLogistic."
       )
     ),
     list(
-      title = "Priors and processes", file = "R/processes.R",
+      title = "Priors and processes", file = "R/setup_processes.R",
       body = paste(
         "Priors, penalties on quantities, and processes of values or states:",
         "iid, AR1, 2D AR1 or random walk. cbind() correlates several",
@@ -1362,7 +1368,10 @@ draw_structure <- function() {
   )
 
   band(25.5, 60.2, "Each model year, in schedule order", run,
-    file = "step_year() in R/step_year.R, each event in R/events.R"
+    file = paste(
+      "step_year() in R/core_schedule_step_year.R, each event in",
+      "R/core_schedule_events.R"
+    )
   )
   grid.text(
     paste(
@@ -1381,7 +1390,7 @@ draw_structure <- function() {
       "year, through ageing error and the age\u00adto\u00adlength key.",
       "Retained and discarded catch, their comps and shares split the catch",
       "by retention at age. An unfished history runs beside the model, with",
-      "no fishing (run_history() in R/step_year.R)."
+      "no fishing (run_history() in R/core_schedule_step_year.R)."
     ),
     col = run, body_size = 6.8
   )
@@ -1389,8 +1398,9 @@ draw_structure <- function() {
   arrow_path(c(10, 10), c(25.3, 23.7))
   band(14.8, 23.5, "Objective function", run,
     file = paste(
-      "model_likelihood() in R/model.R, densities in R/distributions.R,",
-      "add_priors() and add_process() in R/processes.R"
+      "model_likelihood() in R/core_model.R, densities in",
+      "R/density_functions.R, add_priors() and add_process() in",
+      "R/setup_processes.R"
     )
   )
   box_row(3, 97, 15.4, 19.9, list(
@@ -1423,11 +1433,11 @@ draw_structure <- function() {
   )
   box_row(3, 97, 3, 9.6, list(
     list(
-      title = "Estimates", file = "R/fimsfit.R, R/output.R",
+      title = "Estimates", file = "R/fimsfit.R, R/output_estimates.R",
       body = "get_estimates(): values and standard errors"
     ),
     list(
-      title = "Simulation", file = "R/simulate_fims.R",
+      title = "Simulation", file = "R/output_simulate_fims.R",
       body = "simulate_fims() and run_fims_self_test()"
     ),
     list(

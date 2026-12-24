@@ -975,7 +975,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
         "i" = "It needs size {needed_size}. The model has {.val {n_ages}} ages
         and {.val {n_years}} years.",
         "i" = "Check what its {.code evaluate} or {.code by_year} function in
-        {.code growth_modules} in {.file R/growth.R} returns."
+        {.code growth_modules} in {.file R/module_growth.R} returns."
       ))
     }
   }
@@ -1033,11 +1033,12 @@ growth_modules <- list(
   )
 )
 
-# The rules of the Growth labels. See "Module declarations" in R/modules.R.
-# L1, L2, k, the length-weight parameters and the interpolation SDs may vary
-# by year (von_bertalanffy_schnute_growth_by_year()). The reference ages
-# place the switch from the line to the curve, which the model reads once,
-# and the delta-method SDs and correlations are 1 covariance matrix.
+# The rules of the Growth labels. See "Module declarations" in
+# R/module_registry.R. L1, L2, k, the length-weight parameters and the
+# interpolation SDs may vary by year (von_bertalanffy_schnute_growth_by_year()).
+# The reference ages place the switch from the line to the curve, which the
+# model reads once, and the delta-method SDs and correlations are 1 covariance
+# matrix.
 growth_declaration <- list(
   forms = NULL,
   owner = "population",

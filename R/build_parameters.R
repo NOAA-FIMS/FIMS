@@ -9,7 +9,7 @@
 # each name, set at the build, so module code reads
 # module_parameters$Selectivity$fleet1$slope.
 # The tibble gives natural values, such as M = 0.2. A label with a log or
-# logit transformation in its rules (R/forms.R) is estimated on that scale,
+# logit transformation in its rules (R/core_forms.R) is estimated on that scale,
 # under its working label, such as log_M (rules_to_working_scale()).
 # assemble_split_parameters() rejoins parameters that initialize_parameters()
 # split into random and fixed parts, derive_parameters() computes the

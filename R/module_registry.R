@@ -1,12 +1,12 @@
 # Calling modules
 #
 # Each module type keeps a lookup table at the bottom of its own file
-# (recruitment_process_functions in R/recruitment.R, and so on). A table maps
-# a name in the parameter tibble to the R function for it. Module types with
-# forms keep a table of forms instead (selectivity_forms in R/selectivity.R),
-# whose entries hold the function and its default rows (fims_form() in
-# R/forms.R). The function's arguments are named after the parameter labels,
-# so the model can call it with that module's parameters.
+# (recruitment_process_functions in R/module_recruitment.R, and so on). A table
+# maps a name in the parameter tibble to the R function for it. Module types
+# with forms keep a table of forms instead (selectivity_forms in
+# R/module_selectivity.R), whose entries hold the function and its default rows
+# (fims_form() in R/core_forms.R). The function's arguments are named after the
+# parameter labels, so the model can call it with that module's parameters.
 # The helpers here call a module, and evaluate an at-age form in every year.
 
 #' Call a module function with its parameters
@@ -62,7 +62,8 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
       "i" = "It needs 1 value per element of {.arg {first_input}}
       ({.val {n_needed}}).",
       "i" = "Check what its function returns in its module type's table of
-      forms, such as {.code selectivity_forms} in {.file R/selectivity.R}."
+      forms, such as {.code selectivity_forms} in
+      {.file R/module_selectivity.R}."
     ))
   }
   output
@@ -126,10 +127,10 @@ per_year <- function(value, n_years) {
 # Module declarations ---------------------------------------------------------
 #
 # Each module type declares itself in 1 list at the bottom of its own file,
-# such as selectivity_declaration in R/selectivity.R. The rules of a form's
-# labels sit with the form (fims_form() in R/forms.R), and the declaration
-# holds the rules of the labels that belong to the module type and no form.
-# Code that checks parameters reads the rules of each row with
+# such as selectivity_declaration in R/module_selectivity.R. The rules of a
+# form's labels sit with the form (fims_form() in R/core_forms.R), and the
+# declaration holds the rules of the labels that belong to the module type and
+# no form. Code that checks parameters reads the rules of each row with
 # parameter_rules(), rather than naming labels. A declaration has:
 # - forms: the name of the module type's table of forms, such as
 #   "selectivity_forms", or NULL when its forms are not fims_form() entries.
@@ -147,7 +148,7 @@ per_year <- function(value, n_years) {
 # - labels: 1 row for each label of the module type that is not a label of a
 #   form, such as Recruitment's recruitment_lag, or NULL. Growth, whose forms
 #   are not fims_form() entries, lists its labels here too. The columns are
-#   those of a form's rules (R/forms.R) and 4 more:
+#   those of a form's rules (R/core_forms.R) and 4 more:
 #   - schedule_only: TRUE when only the schedule core reads the label.
 #   - is_input: TRUE when the schedule reads the label when the model is
 #     built, to place events in the year. It is then an input, not an RTMB
@@ -201,7 +202,7 @@ declared_forms <- function() {
 #' The rules of every label of every module type and form
 #'
 #' A bound is a number, or the label of the row whose value is the bound
-#' (R/forms.R), so `lower` and `upper` are list columns.
+#' (R/core_forms.R), so `lower` and `upper` are list columns.
 #'
 #' @return A tibble with 1 row per rule: `module_name`, `module_type` (the
 #'   form, or NA for a label of the module type itself), `label`, `by_age`,
@@ -250,7 +251,7 @@ declared_rules <- function() {
 #' and `label`. So 2 module types, or 2 forms, can give 1 label different
 #' rules. A process's or prior's own row (with a `target_label`) is not a
 #' value of the module: a process's sd and rho take their rules in
-#' `process_rules` (R/processes.R). A row with no rule, such as a prior's
+#' `process_rules` (R/setup_processes.R). A row with no rule, such as a prior's
 #' own row or a Transition value, takes the defaults: 1 value for every age,
 #' may vary by year, not per category, estimated as given (identity, with no
 #' bounds), read by both cores, not an input, and NA for the process mean
@@ -447,7 +448,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
   if (length(problems) > 0) {
     cli::cli_abort(c(
       stats::setNames(problems, rep("x", length(problems))),
-      "i" = "See \"Module declarations\" in {.file R/modules.R}."
+      "i" = "See \"Module declarations\" in {.file R/module_registry.R}."
     ))
   }
   invisible(TRUE)

@@ -9,11 +9,11 @@
 
 # density_registry ----
 ## Setup ----
-# Every density is 1 entry of density_functions (R/distributions.R).
+# Every density is 1 entry of density_functions (R/density_functions.R).
 # initialize_fims() finds, by name, where each value a density reads comes
-# from (resolve_densities() in R/densities.R). These tests add densities only
-# with local_mocked_bindings(), so they show that 1 function and 1 entry are
-# enough, without editing the package. The beta test checks dbeta, a density
+# from (resolve_densities() in R/density_terms.R). These tests add densities
+# only with local_mocked_bindings(), so they show that 1 function and 1 entry
+# are enough, without editing the package. The beta test checks dbeta, a density
 # of the package, from its data to a refit.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)

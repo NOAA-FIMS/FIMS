@@ -12,7 +12,7 @@
 #'
 #' @inheritParams read_index
 #' @return A list with `observed` (rows by ages), `rows` and `positions`, as
-#'   described in "Data types" in R/observations.R, and the model `year` and
+#'   described in "Data types" in R/data_types.R, and the model `year` and
 #'   `length_bin` of each row of `observed`, which the cores read.
 #' @noRd
 read_conditional_age_at_length <- function(data, fleet, data_type,
@@ -90,7 +90,7 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
 }
 
 # The rules of conditional age-at-length data. See "Data types" in
-# R/observations.R.
+# R/data_types.R.
 conditional_age_at_length_data_type <- list(
   label = "conditional_age_at_length",
   source = "fleet",
@@ -107,7 +107,7 @@ conditional_age_at_length_data_type <- list(
 # the disposition "retained", the ages in 1 length bin of 1 year, compared with
 # the expected ages of the fish a fleet keeps in that bin
 # (retained_and_discarded_compositions()). Its data set type is
-# "conditional_age_at_length_retained". See "Data types" in R/observations.R.
+# "conditional_age_at_length_retained". See "Data types" in R/data_types.R.
 conditional_age_at_length_retained_data_type <- list(
   label = "conditional_age_at_length_retained",
   source = "catch",
@@ -124,7 +124,7 @@ conditional_age_at_length_retained_data_type <- list(
 # the disposition "discarded", the ages in 1 length bin of 1 year, compared
 # with the expected ages of the fish a fleet discards, alive or dead, in that
 # bin (retained_and_discarded_compositions()). Its data set type is
-# "conditional_age_at_length_discarded". See "Data types" in R/observations.R.
+# "conditional_age_at_length_discarded". See "Data types" in R/data_types.R.
 conditional_age_at_length_discarded_data_type <- list(
   label = "conditional_age_at_length_discarded",
   source = "catch",

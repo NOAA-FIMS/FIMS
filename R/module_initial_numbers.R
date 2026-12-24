@@ -61,8 +61,8 @@ cohort_log_devs <- function(initial_devs, n_ages) {
 }
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
-# its default parameter rows and their rules (see R/forms.R). The model reads
-# the initial numbers once, so no parameter varies by year.
+# its default parameter rows and their rules (see R/core_forms.R). The model
+# reads the initial numbers once, so no parameter varies by year.
 initial_numbers_forms <- list(
   # The unfished numbers at age, with no offset. The deviations are log_devs
   # rows of the recruitment module (setup_default_Recruitment()). The offset
@@ -116,7 +116,7 @@ initial_numbers_forms <- list(
 )
 
 # The InitialNumbers module type. Its labels are those of its forms, whose
-# rules sit with each form. See "Module declarations" in R/modules.R.
+# rules sit with each form. See "Module declarations" in R/module_registry.R.
 initial_numbers_declaration <- list(
   forms = "initial_numbers_forms",
   owner = "population",

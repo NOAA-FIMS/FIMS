@@ -48,9 +48,10 @@ model_predictions <- function(parameters, model_data) {
 }
 
 # Model types, by `model_type` in the model data. "Schedule" is the core
-# built from a schedule of events (R/step_year.R), which initialize_fims()
-# uses when options(fims.core = "schedule"). Its function is looked up when
-# called, as R/step_year.R is loaded after this file.
+# built from a schedule of events (R/core_schedule_step_year.R), which
+# initialize_fims() uses when options(fims.core = "schedule"). Its function is
+# looked up when called, as R/core_schedule_step_year.R is loaded after this
+# file.
 model_functions <- list(
   CatchAtAge = catch_at_age,
   Schedule = function(module_parameters, model_data) {

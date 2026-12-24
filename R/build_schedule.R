@@ -3,9 +3,10 @@
 # The build makes 1 list of events per model year before the model is
 # recorded, and get_schedule() prints it. Each event sets rates, changes
 # numbers or observes them, at a fraction of the year, and names its function
-# in `event_functions` (R/events.R). step_year() (R/step_year.R) runs a
-# year's events in order. Between events, numbers decline by exp(-Z dt) and
-# fleets take their catch (apply_mortality_and_catch()).
+# in `event_functions` (R/core_schedule_events.R). step_year()
+# (R/core_schedule_step_year.R) runs a year's events in order. Between events,
+# numbers decline by exp(-Z dt) and fleets take their catch
+# (apply_mortality_and_catch()).
 #
 # Ageing, recruitment and the states of numbers at age happen at the year
 # boundary. The code runs them as the last events of the year before, and

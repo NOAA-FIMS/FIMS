@@ -10,7 +10,7 @@
 #' @param data_type The data type of the rows to read.
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @return A list with `observed`, `rows` and `positions`, as described in
-#'   "Data types" in R/observations.R.
+#'   "Data types" in R/data_types.R.
 #' @noRd
 read_index <- function(data, fleet, data_type, fleet_data) {
   rows <- data_type_rows(data, fleet, data_type)
@@ -21,7 +21,7 @@ read_index <- function(data, fleet, data_type, fleet_data) {
   )
 }
 
-# The rules of index data. See "Data types" in R/observations.R.
+# The rules of index data. See "Data types" in R/data_types.R.
 index_data_type <- list(
   label = "index",
   source = "survey",

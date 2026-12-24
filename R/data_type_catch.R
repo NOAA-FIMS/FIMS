@@ -11,7 +11,7 @@
 #'
 #' @inheritParams read_index
 #' @return A list with `observed`, `rows` and `positions`, as described in
-#'   "Data types" in R/observations.R.
+#'   "Data types" in R/data_types.R.
 #' @noRd
 read_catch <- function(data, fleet, data_type, fleet_data) {
   catch <- read_index(
@@ -29,7 +29,7 @@ read_catch <- function(data, fleet, data_type, fleet_data) {
 #'
 #' @inheritParams read_index
 #' @return A list with `observed`, `rows` and `positions`, as described in
-#'   "Data types" in R/observations.R.
+#'   "Data types" in R/data_types.R.
 #' @noRd
 read_catch_share <- function(data, fleet, data_type, fleet_data) {
   read_index(
@@ -38,7 +38,7 @@ read_catch_share <- function(data, fleet, data_type, fleet_data) {
   )
 }
 
-# The data set types (data_set_type() in R/observations.R) that give an
+# The data set types (data_set_type() in R/data_types.R) that give an
 # amount of a fleet's catch: catch rows with no disposition, all of the
 # catch, and catch rows with the disposition "retained" or "discarded", the
 # part kept or discarded. setup_default_Fleet() says which of them F
@@ -54,7 +54,7 @@ catch_amount_words <- c(
 
 # The data set types that give a share of a fleet's catch: catch rows with
 # the disposition "retained" or "discarded" and a unit in `share_units`
-# (R/observations.R), the share of the catch kept or discarded. A share is
+# (R/data_types.R), the share of the catch kept or discarded. A share is
 # not an amount, so it sets no F and says nothing about whether the fleet
 # fished.
 catch_share_types <- c(
@@ -185,7 +185,7 @@ caught_nothing <- function(type, observed) {
     (is_given_zero("catch_retained") && is_given_zero("catch_discarded"))
 }
 
-# The rules of catch data. See "Data types" in R/observations.R.
+# The rules of catch data. See "Data types" in R/data_types.R.
 catch_data_type <- list(
   label = "catch",
   source = "catch",
@@ -201,7 +201,7 @@ catch_data_type <- list(
 # Retained catch data: catch rows with the disposition "retained", 1 value per
 # year, the catch a fleet keeps, compared with retention times the Baranov
 # catch (retained_and_discarded_expected()). Its data set type is
-# "catch_retained". See "Data types" in R/observations.R.
+# "catch_retained". See "Data types" in R/data_types.R.
 catch_retained_data_type <- list(
   label = "catch_retained",
   source = "catch",
@@ -217,7 +217,7 @@ catch_retained_data_type <- list(
 # Discarded catch data: catch rows with the disposition "discarded", 1 value
 # per year, the catch a fleet discards, alive or dead, compared with (1 -
 # retention) times the Baranov catch (retained_and_discarded_expected()). Its
-# data set type is "catch_discarded". See "Data types" in R/observations.R.
+# data set type is "catch_discarded". See "Data types" in R/data_types.R.
 catch_discarded_data_type <- list(
   label = "catch_discarded",
   source = "catch",
@@ -231,11 +231,11 @@ catch_discarded_data_type <- list(
 )
 
 # The share of a fleet's catch that it keeps: catch rows with the disposition
-# "retained" and a unit in `share_units` (R/observations.R), 1 value per year
+# "retained" and a unit in `share_units` (R/data_types.R), 1 value per year
 # from 0 to 1. By weight, it is compared with the sum over ages of retention
 # times the catch weight, over the catch weight, and by numbers the same in
 # numbers (retained_and_discarded_expected()). Its data set type is
-# "catch_retained_proportion". See "Data types" in R/observations.R. OSA
+# "catch_retained_proportion". See "Data types" in R/data_types.R. OSA
 # residuals are left out, as for the share discarded below.
 catch_retained_proportion_data_type <- list(
   label = "catch_retained_proportion",
@@ -250,11 +250,11 @@ catch_retained_proportion_data_type <- list(
 )
 
 # The share of a fleet's catch that it discards: catch rows with the
-# disposition "discarded" and a unit in `share_units` (R/observations.R), 1
+# disposition "discarded" and a unit in `share_units` (R/data_types.R), 1
 # value per year from 0 to 1. By weight, it is compared with the sum over ages
 # of (1 - retention) times the catch weight, over the catch weight, and by
 # numbers the same in numbers (retained_and_discarded_expected()). Its data set
-# type is "catch_discarded_proportion". See "Data types" in R/observations.R.
+# type is "catch_discarded_proportion". See "Data types" in R/data_types.R.
 # OSA residuals are left out, as osa_residuals() tells data sets apart by type
 # and disposition, and a share and an amount of 1 disposition have the same
 # type and disposition.

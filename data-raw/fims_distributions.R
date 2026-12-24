@@ -1,4 +1,4 @@
-# Built from the density table (density_functions in R/distributions.R), so
+# Built from the density table (density_functions in R/density_functions.R), so
 # it lists each density the uncertainty column and add_priors() can name.
 fims_distributions <- FIMS:::data_families() |>
   purrr::imap(\(entry, family) {
