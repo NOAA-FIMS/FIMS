@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{FIMS User Setup Guide}
   %\VignetteEngine{knitr::rmarkdown}
+  
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
 summary: "Set up a standardized FIMS environment using Google Workstations, Codespaces, WSL, or on your local machine"
@@ -164,6 +165,12 @@ cat("```r\n")
 cat(fims_demo_rscript, sep = "\n")
 cat("\n```")
 ```
+
+> **Troubleshooting:** If you encounter `Error: object ‘attr’ is not exported by 'namespace:xfun'`, this is caused by using a version of `knitr` older than `1.50` with `xfun` `0.56` or newer. Restart R, run:
+  > ```r
+  > install.packages(c("knitr", "xfun"))
+  > ```
+  > Restart R again, and re-run the `knitr::purl(...)` step.
 
 - To stop a workstation, close the workstation page and go to the `Overview` page of the workstations user interface to click the `■` (stop) button. Stopping a workstation does not delete it, ensuring that files and settings remain intact. 
 
