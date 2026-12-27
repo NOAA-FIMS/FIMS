@@ -155,9 +155,11 @@ order_like_cpp <- function(rtmb_keys, cpp_values) {
 #' Largest relative difference between 2 numeric vectors
 #'
 #' Each difference is relative to the larger of `abs(expected)` and `floor`.
-#' Where that is 0, the difference is absolute. Vectors of different lengths
-#' differ by `Inf`. This is the largest difference, so it is stricter than
-#' `all.equal()`, which checks the mean relative difference.
+#' Where that is 0, the difference is absolute. 2 values of `-Inf`, the log of
+#' a catch of 0, differ by 0. Any other value that is not finite gives `Inf` or
+#' `NaN`. Vectors of different lengths differ by `Inf`. This is the largest
+#' difference, so it is stricter than `all.equal()`, which checks the mean
+#' relative difference.
 #'
 #' @param object,expected Numeric vectors.
 #' @param floor The smallest scale a difference is relative to.
@@ -173,7 +175,38 @@ max_relative_difference <- function(object, expected, floor = 0) {
   }
   scale <- pmax(abs(expected), floor)
   scale[scale == 0] <- 1
-  max(abs(object - expected) / scale)
+  difference <- abs(object - expected)
+  difference[which(object == -Inf & expected == -Inf)] <- 0
+  max(difference / scale)
+}
+
+#' The C++ reference with no catch for fleets without catch data
+#'
+#' C++ FIMS gives a fleet without catch data, such as a survey, an F of
+#' exp(-200). Its catch is then below 1e-80 and the log of its expected catch
+#' below -180. The schedule core gives such a fleet no F (build_schedule()),
+#' so its catch is 0 and the log `-Inf`. This sets those C++ values to 0 and
+#' `-Inf`, so the schedule core can be compared with C++ FIMS report by
+#' report. Every catch of a fleet that fishes is above 1e-12 in the fixture,
+#' so a cutoff of 1e-50, a log of about -115, separates the 2.
+#'
+#' @param cpp A configuration from the C++ reference fixture.
+#' @return The configuration, with the catch reports at `start` and
+#'   `perturbed` changed.
+with_no_survey_catch <- function(cpp) {
+  cutoff <- 1e-50
+  for (point in c("start", "perturbed")) {
+    reports <- cpp[[point]][["reports"]]
+    for (name in grep("catch", names(reports), value = TRUE)) {
+      if (startsWith(name, "log_")) {
+        reports[[name]][reports[[name]] < log(cutoff)] <- -Inf
+      } else {
+        reports[[name]][abs(reports[[name]]) < cutoff] <- 0
+      }
+    }
+    cpp[[point]][["reports"]] <- reports
+  }
+  cpp
 }
 
 #' Differences between the RTMB model and C++ FIMS at the C++ parameter values
