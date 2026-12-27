@@ -10,8 +10,7 @@
 # integration_empirical_maturity ----
 ## Setup ----
 # Empirical maturity reads the proportion mature at age from maturity_at_age
-# rows in the data. Each test builds the model on both cores, catch at age
-# and the schedule core. data_with_axis() and uniform_partition() are in
+# rows in the data. data_with_axis() and uniform_partition() are in
 # helper-partition.R.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
@@ -20,7 +19,6 @@ n_ages <- length(ages)
 start_year <- get_start_year(data_4_model)
 end_year <- get_end_year(data_4_model)
 n_years <- get_n_years(data_4_model)
-cores <- c("catch_at_age", "schedule")
 
 maturity_rows <- function(observed, timing = NA_real_) {
   tibble::tibble(
@@ -45,13 +43,11 @@ empirical_parameters <- suppressMessages(
   setup_default_parameters(FIMSFrame(data_logistic_curve))
 )
 
-#' The RTMB objective of a model at its starting values on 1 core
+#' The RTMB objective of a model at its starting values
 #'
 #' @param parameters A parameter tibble.
 #' @param data A data frame for FIMSFrame().
-#' @param core "catch_at_age" or "schedule".
-build_obj <- function(parameters, data, core) {
-  withr::local_options(fims.core = core)
+build_obj <- function(parameters, data) {
   fit <- parameters |>
     initialize_fims(data = FIMSFrame(data)) |>
     fit_fims(optimize = FALSE, get_sd = FALSE)
@@ -59,53 +55,51 @@ build_obj <- function(parameters, data, core) {
 }
 
 ## IO correctness ----
-test_that("input maturity equal to the logistic curve gives the Logistic model on both cores", {
-  for (core in cores) {
-    logistic <- build_obj(logistic_parameters, data_big, core)
-    empirical <- build_obj(empirical_parameters, data_logistic_curve, core)
-    # Away from the starting values, so the comparison covers the gradient
-    # of every estimated value.
-    moved <- logistic[["par"]] + withr::with_seed(
-      1, stats::runif(length(logistic[["par"]]), -0.1, 0.1)
-    )
-    logistic_fn <- logistic[["fn"]](moved)
-    empirical_fn <- empirical[["fn"]](moved)
-    logistic_report <- logistic[["report"]](logistic[["env"]][["last.par"]])
-    empirical_report <- empirical[["report"]](empirical[["env"]][["last.par"]])
+test_that("input maturity equal to the logistic curve gives the Logistic model", {
+  logistic <- build_obj(logistic_parameters, data_big)
+  empirical <- build_obj(empirical_parameters, data_logistic_curve)
+  # Away from the starting values, so the comparison covers the gradient
+  # of every estimated value.
+  moved <- logistic[["par"]] + withr::with_seed(
+    1, stats::runif(length(logistic[["par"]]), -0.1, 0.1)
+  )
+  logistic_fn <- logistic[["fn"]](moved)
+  empirical_fn <- empirical[["fn"]](moved)
+  logistic_report <- logistic[["report"]](logistic[["env"]][["last.par"]])
+  empirical_report <- empirical[["report"]](empirical[["env"]][["last.par"]])
 
-    #' @description Test that Empirical maturity estimates the same values as Logistic maturity, whose parameters are constant.
+  #' @description Test that Empirical maturity estimates the same values as Logistic maturity, whose parameters are constant.
+  expect_equal(
+    object = names(empirical[["par"]]),
+    expected = names(logistic[["par"]]),
+    label = "estimated values"
+  )
+  #' @description Test that Empirical maturity equal to the logistic curve gives the objective of Logistic maturity.
+  expect_equal(
+    object = empirical_fn,
+    expected = logistic_fn,
+    label = "objective"
+  )
+  #' @description Test that Empirical maturity equal to the logistic curve gives the gradient of Logistic maturity.
+  expect_equal(
+    object = empirical[["gr"]](moved),
+    expected = logistic[["gr"]](moved),
+    label = "gradient"
+  )
+  #' @description Test that Empirical maturity equal to the logistic curve gives the spawning biomass and unfished spawning biomass of Logistic maturity.
+  for (quantity in c("spawning_biomass", "unfished_spawning_biomass")) {
     expect_equal(
-      object = names(empirical[["par"]]),
-      expected = names(logistic[["par"]]),
-      label = paste(core, "estimated values")
-    )
-    #' @description Test that Empirical maturity equal to the logistic curve gives the objective of Logistic maturity on each core.
-    expect_equal(
-      object = empirical_fn,
-      expected = logistic_fn,
-      label = paste(core, "objective")
-    )
-    #' @description Test that Empirical maturity equal to the logistic curve gives the gradient of Logistic maturity on each core.
-    expect_equal(
-      object = empirical[["gr"]](moved),
-      expected = logistic[["gr"]](moved),
-      label = paste(core, "gradient")
-    )
-    #' @description Test that Empirical maturity equal to the logistic curve gives the spawning biomass and unfished spawning biomass of Logistic maturity on each core.
-    for (quantity in c("spawning_biomass", "unfished_spawning_biomass")) {
-      expect_equal(
-        object = empirical_report[[quantity]],
-        expected = logistic_report[[quantity]],
-        label = paste(core, quantity)
-      )
-    }
-    #' @description Test that the proportion mature at age is the data in every model year and the year after the last.
-    expect_equal(
-      object = empirical_report[["proportion_mature_at_age"]][[1]],
-      expected = rep(logistic_curve, n_years + 1),
-      label = paste(core, "proportion_mature_at_age")
+      object = empirical_report[[quantity]],
+      expected = logistic_report[[quantity]],
+      label = quantity
     )
   }
+  #' @description Test that the proportion mature at age is the data in every model year and the year after the last.
+  expect_equal(
+    object = empirical_report[["proportion_mature_at_age"]][[1]],
+    expected = rep(logistic_curve, n_years + 1),
+    label = "proportion_mature_at_age"
+  )
 })
 
 test_that("maturity of 1 at every age gives spawning biomass equal to female biomass", {
@@ -113,17 +107,15 @@ test_that("maturity of 1 at every age gives spawning biomass equal to female bio
   proportion_female <- logistic_parameters[["value"]][
     logistic_parameters[["label"]] == "proportion_female"
   ]
-  for (core in cores) {
-    obj <- build_obj(empirical_parameters, data_all_mature, core)
-    report <- obj[["report"]]()
+  obj <- build_obj(empirical_parameters, data_all_mature)
+  report <- obj[["report"]]()
 
-    #' @description Test that spawning biomass is the proportion female times biomass in every year when every age is mature, on each core.
-    expect_equal(
-      object = report[["spawning_biomass"]][[1]],
-      expected = proportion_female * report[["biomass"]][[1]],
-      label = paste(core, "spawning_biomass")
-    )
-  }
+  #' @description Test that spawning biomass is the proportion female times biomass in every year when every age is mature.
+  expect_equal(
+    object = report[["spawning_biomass"]][[1]],
+    expected = proportion_female * report[["biomass"]][[1]],
+    label = "spawning_biomass"
+  )
 })
 
 test_that("maturity that changes by year changes spawning biomass only in those years", {
@@ -142,28 +134,26 @@ test_that("maturity that changes by year changes spawning biomass only in those 
   )
   ratio <- rep(1, n_years + 1)
   ratio[changed_years - start_year + 1] <- 0.5
-  for (core in cores) {
-    constant <- build_obj(mean_parameters, data_logistic_curve, core)
-    by_year <- build_obj(mean_parameters, data_by_year, core)
-    constant_report <- constant[["report"]]()
-    by_year_report <- by_year[["report"]]()
+  constant <- build_obj(mean_parameters, data_logistic_curve)
+  by_year <- build_obj(mean_parameters, data_by_year)
+  constant_report <- constant[["report"]]()
+  by_year_report <- by_year[["report"]]()
 
-    #' @description Test that halving maturity in 2 years halves spawning biomass and unfished spawning biomass in those years only, on each core.
-    for (quantity in c("spawning_biomass", "unfished_spawning_biomass")) {
-      expect_equal(
-        object = by_year_report[[quantity]][[1]] /
-          constant_report[[quantity]][[1]],
-        expected = ratio,
-        label = paste(core, quantity, "ratio")
-      )
-    }
-    #' @description Test that maturity in the year after the last model year and in a model year with Mean recruitment does not change the objective.
+  #' @description Test that halving maturity in 2 years halves spawning biomass and unfished spawning biomass in those years only.
+  for (quantity in c("spawning_biomass", "unfished_spawning_biomass")) {
     expect_equal(
-      object = by_year[["fn"]](),
-      expected = constant[["fn"]](),
-      label = paste(core, "objective")
+      object = by_year_report[[quantity]][[1]] /
+        constant_report[[quantity]][[1]],
+      expected = ratio,
+      label = paste(quantity, "ratio")
     )
   }
+  #' @description Test that maturity in the year after the last model year and in a model year with Mean recruitment does not change the objective.
+  expect_equal(
+    object = by_year[["fn"]](),
+    expected = constant[["fn"]](),
+    label = "objective"
+  )
 })
 
 test_that("maturity in the first year sets unfished spawning biomass per recruit", {
@@ -175,31 +165,29 @@ test_that("maturity in the first year sets unfished spawning biomass per recruit
     data_logistic_curve,
     maturity_rows(logistic_curve / 2, timing = start_year)
   )
-  for (core in cores) {
-    constant <- build_obj(empirical_parameters, data_logistic_curve, core)
-    first_year <- build_obj(empirical_parameters, data_first_year, core)
-    constant_report <- constant[["report"]]()
-    first_year_report <- first_year[["report"]]()
+  constant <- build_obj(empirical_parameters, data_logistic_curve)
+  first_year <- build_obj(empirical_parameters, data_first_year)
+  constant_report <- constant[["report"]]()
+  first_year_report <- first_year[["report"]]()
 
-    #' @description Test that halving maturity in the first year leaves spawning biomass in year 2 unchanged, on each core.
-    expect_equal(
-      object = first_year_report[["spawning_biomass"]][[1]][[2]],
-      expected = constant_report[["spawning_biomass"]][[1]][[2]],
-      label = paste(core, "spawning biomass in year 2")
-    )
-    #' @description Test that halving maturity in the first year changes expected recruitment in year 3 and the objective, through unfished spawning biomass per recruit, on each core.
-    expect_false(
-      object = isTRUE(all.equal(
-        first_year_report[["expected_recruitment"]][[1]][[3]],
-        constant_report[["expected_recruitment"]][[1]][[3]]
-      )),
-      label = paste(core, "expected recruitment in year 3 is unchanged")
-    )
-    expect_false(
-      object = isTRUE(all.equal(first_year[["fn"]](), constant[["fn"]]())),
-      label = paste(core, "objective is unchanged")
-    )
-  }
+  #' @description Test that halving maturity in the first year leaves spawning biomass in year 2 unchanged.
+  expect_equal(
+    object = first_year_report[["spawning_biomass"]][[1]][[2]],
+    expected = constant_report[["spawning_biomass"]][[1]][[2]],
+    label = "spawning biomass in year 2"
+  )
+  #' @description Test that halving maturity in the first year changes expected recruitment in year 3 and the objective, through unfished spawning biomass per recruit.
+  expect_false(
+    object = isTRUE(all.equal(
+      first_year_report[["expected_recruitment"]][[1]][[3]],
+      constant_report[["expected_recruitment"]][[1]][[3]]
+    )),
+    label = "expected recruitment in year 3 is unchanged"
+  )
+  expect_false(
+    object = isTRUE(all.equal(first_year[["fn"]](), constant[["fn"]]())),
+    label = "objective is unchanged"
+  )
 })
 
 test_that("`get_estimates()` lists the input maturity by year and age", {
@@ -242,16 +230,14 @@ test_that("`get_estimates()` lists the input maturity by year and age", {
 
 ## Edge handling ----
 test_that("input maturity is shared by every category of a partition", {
-  withr::local_options(fims.core = "schedule")
   # 2 sexes with the same biology and an even split.
   two_sexes <- build_obj(
     uniform_partition(empirical_parameters),
     data_with_axis(
       fecundity = list(female = 1, male = 1), data = data_logistic_curve
-    ),
-    "schedule"
+    )
   )
-  pooled <- build_obj(empirical_parameters, data_logistic_curve, "schedule")
+  pooled <- build_obj(empirical_parameters, data_logistic_curve)
 
   #' @description Test that 2 sexes split evenly, with maturity from the data, give the objective of the model with no axes.
   expect_equal(
@@ -269,14 +255,13 @@ test_that("input maturity returns correct error messages", {
     regexp = "no .*maturity_at_age.* rows"
   )
 
-  #' @description Test that the schedule core errors for maturity_at_age rows with an axis level, because maturity cannot differ by category.
+  #' @description Test that `initialize_fims()` errors for maturity_at_age rows with an axis level, because maturity cannot differ by category.
   data_by_sex <- data_with_axis(
     fecundity = list(female = 1, male = 1), data = data_logistic_curve
   ) |>
     dplyr::mutate(sex = dplyr::if_else(
       type == "maturity_at_age", "female", sex
     ))
-  withr::local_options(fims.core = "schedule")
   expect_error(
     object = initialize_fims(
       uniform_partition(empirical_parameters), FIMSFrame(data_by_sex)

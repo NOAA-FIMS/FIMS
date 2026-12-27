@@ -85,7 +85,6 @@ test_that("`osa_residuals()` gives the levels of each data set in a model with a
   # their residuals differ and swapped sex labels fail the last test. The
   # recruitment deviations are fixed effects, so each residual has the known
   # value (log(observed) - log_expected) / sd.
-  withr::local_options(fims.core = "schedule")
   pooled_data <- data_with_axis()
   survey_index <- dplyr::filter(pooled_data, type == "index", fleet == "survey1")
   data_by_sex <- dplyr::bind_rows(

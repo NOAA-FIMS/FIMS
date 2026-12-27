@@ -60,7 +60,7 @@ test_that("Equilibrium initial numbers are the unfished numbers at age with no d
   )
 })
 
-test_that("Equilibrium initial numbers use the first year's M, in each core", {
+test_that("Equilibrium initial numbers use the first year's M", {
   # M of 0.3 in the first year and 0.2 in later years, as 1 M row per
   # year. The tests above have the same M in every year, so they cannot tell
   # which year's M is read.
@@ -73,40 +73,34 @@ test_that("Equilibrium initial numbers use the first year's M, in each core", {
         value = dplyr::if_else(timing == start_year, 0.3, 0.2)
       )
   )
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    #' @description Test that the first-year numbers at age are the unfished numbers at the first year's M of 0.3, not the M of 0.2 of later years, in each core.
-    expect_equal(
-      object = first_year_numbers(
-        run_deterministic(first_year_m, data_4_model)
-      ),
-      expected = equilibrium_numbers_at_age(r0, rep(0.3, n_ages)),
-      label = paste(core, "first-year numbers at age")
-    )
-  }
+  #' @description Test that the first-year numbers at age are the unfished numbers at the first year's M of 0.3, not the M of 0.2 of later years.
+  expect_equal(
+    object = first_year_numbers(
+      run_deterministic(first_year_m, data_4_model)
+    ),
+    expected = equilibrium_numbers_at_age(r0, rep(0.3, n_ages)),
+    label = "first-year numbers at age"
+  )
 })
 
-test_that("each cohort's deviation and the offset scale the first-year numbers, in each core", {
+test_that("each cohort's deviation and the offset scale the first-year numbers", {
   # The age k years above the youngest is the cohort of k years before the
   # first year. The plus group has the offset only.
   age_from_0 <- seq_len(n_ages) - 1
   cohort_deviation <- c(deviation(start_year - age_from_0[-n_ages]), 0)
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    report <- run_deterministic(cohort_parameters, data_4_model)
-    #' @description Test that each first-year age is the unfished number times exp(offset + the deviation of its cohort), and the plus group times exp(offset), in each core.
-    expect_equal(
-      object = first_year_numbers(report),
-      expected = unfished_numbers * exp(offset + cohort_deviation),
-      label = paste(core, "first-year numbers at age")
-    )
-    #' @description Test that recruitment in year 2 reads the deviation of year 2, after the deviations of the first-year cohorts, in each core.
-    expect_equal(
-      object = pull_output(report, "numbers_at_age")[n_ages + 1],
-      expected = r0 * exp(0.3),
-      label = paste(core, "recruitment in year 2")
-    )
-  }
+  report <- run_deterministic(cohort_parameters, data_4_model)
+  #' @description Test that each first-year age is the unfished number times exp(offset + the deviation of its cohort), and the plus group times exp(offset).
+  expect_equal(
+    object = first_year_numbers(report),
+    expected = unfished_numbers * exp(offset + cohort_deviation),
+    label = "first-year numbers at age"
+  )
+  #' @description Test that recruitment in year 2 reads the deviation of year 2, after the deviations of the first-year cohorts.
+  expect_equal(
+    object = pull_output(report, "numbers_at_age")[n_ages + 1],
+    expected = r0 * exp(0.3),
+    label = "recruitment in year 2"
+  )
 })
 
 test_that("Equilibrium with no deviations matches Free initial numbers at the unfished numbers", {

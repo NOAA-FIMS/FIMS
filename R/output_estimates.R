@@ -68,16 +68,13 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
 
 #' The columns of the get_estimates() table
 #'
-#' The schedule core adds a `population` column, for the model's 1
-#' population, and 1 column per axis after `fleet`. A row with `NA` on an axis
+#' Adds a `population` column, for the model's 1 population, and 1 column
+#' per axis after `fleet`. A row with `NA` on an axis
 #' is summed over its levels. With transitions, `transition_name` and `to`
 #' follow the axes, so each flow's rows say which transition and flow they
 #' belong to, with the from level in the axis column.
 #' @noRd
 schedule_columns <- function(estimates, model_data) {
-  if (!utils::hasName(model_data, "schedule")) {
-    return(dplyr::select(estimates, dplyr::all_of(estimate_columns)))
-  }
   schedule <- model_data[["schedule"]]
   axes <- names(schedule[["categories"]])
   flow_columns <- if (length(schedule[["transitions"]]) > 0) {
@@ -507,27 +504,14 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
 
 #' The groups of the report's population and fleet quantities
 #'
-#' The catch-at-age model has 1 population group and 1 group per fleet. The
-#' schedule core's population quantities are pooled, then by category, and
-#' its fleet quantities are by fleet, then by data component with axis
-#' levels. Each group has its `report_group` id, its `fleet` and its axis
-#' levels (`NA` where summed).
+#' The population quantities are pooled, then by category, and the fleet
+#' quantities are by fleet, then by data component with axis levels. Each
+#' group has its `report_group` id, its `fleet` and its axis levels (`NA`
+#' where summed).
 #' @return A list with the `population` and `fleet` groups, 1 row per
 #'   element of a reported quantity, in order.
 #' @noRd
 report_groups <- function(model_data) {
-  fleets <- names(model_data[["fleets"]])
-  if (!utils::hasName(model_data, "schedule")) {
-    return(list(
-      population = tibble::tibble(
-        fleet = NA_character_, report_group = "population"
-      ),
-      fleet = tibble::tibble(
-        fleet = fleets, component = NA_character_,
-        report_group = paste0("fleet:", fleets)
-      )
-    ))
-  }
   schedule <- model_data[["schedule"]]
   categories <- schedule[["categories"]]
   population <- tibble::tibble(fleet = NA_character_, report_group = "population")
@@ -699,15 +683,12 @@ value_dimensions <- function(name, dimension, n_values, model_data,
 observation_dimensions <- function(name, n_values, model_data, fleet,
                                    component) {
   likelihoods <- model_data[["likelihoods"]]
-  components <- if (utils::hasName(model_data, "schedule")) {
-    model_data[["schedule"]][["components"]]
-  }
+  components <- model_data[["schedule"]][["components"]]
   data_set <- if (!is.na(component)) {
     likelihoods[[component]]
   } else {
     Filter(function(likelihood) {
-      is_fleet_level <- is.null(components) ||
-        components[[likelihood[["name"]]]][["is_fleet_level"]]
+      is_fleet_level <- components[[likelihood[["name"]]]][["is_fleet_level"]]
       likelihood[["fleet"]] == fleet && is_fleet_level && name %in% names(
         observation_types()[[likelihood[["data_type"]]]][["quantities"]]
       )

@@ -9,7 +9,7 @@
 
 # run_modified_data_fims ----
 ## Setup ----
-# A schedule-core model with 2 sexes. Its fecundity at age has rows for the
+# A model with 2 sexes. Its fecundity at age has rows for the
 # year after the last model year, as weight at age does. data_with_axis() and
 # uniform_partition() are in helper-partition.R.
 two_sex_data <- data_with_axis()
@@ -27,7 +27,6 @@ index_years <- function(fit) {
 
 ## IO correctness ----
 test_that("run_modified_data_fims() peels the last years of a model with fecundity at age", {
-  withr::local_options(fims.core = "schedule")
   # Each model is only evaluated at its starting values, which is enough to
   # show the data it reads.
   fit_at_start <- fit_fims

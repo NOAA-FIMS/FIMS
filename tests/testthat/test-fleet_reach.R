@@ -11,7 +11,6 @@
 ## Setup ----
 # Where each fleet fishes, and the checks of the F rows, in the schedule
 # core. data_with_axis() and uniform_partition() are in helper-partition.R.
-withr::local_options(fims.core = "schedule")
 two_sex_data <- data_with_axis()
 two_sex <- uniform_partition(setup_default_parameters(FIMSFrame(two_sex_data)))
 
@@ -256,18 +255,6 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
       year_5_expected[["estimated"]][!is.na(year_5_expected[["sex"]])]
     )
   )
-
-  catch_at_age_data <- FIMSFrame(data_big)
-  half_f <- setup_default_parameters(catch_at_age_data) |>
-    dplyr::mutate(value = dplyr::if_else(label == "Fmort_multiplier", 0.5, value))
-  #' @description Test that the catch-at-age model refuses a multiplier other than the default of 1, which it would leave out.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "catch_at_age"),
-      initialize_fims(half_f, catch_at_age_data)
-    ),
-    regexp = "Fmort_multiplier"
-  )
 })
 
 ## Error handling ----
@@ -331,13 +318,44 @@ test_that("fleet_reach() returns correct error messages", {
     object = get_schedule(survey_process, no_axes_data),
     regexp = "\"Fmort\"\\s+is\\s+estimated\\s+for\\s+\"survey1\""
   )
-  #' @description Test that the catch-at-age model still takes a process on the log(Fmort) of a survey, which it reads as the survey's F.
-  expect_no_error(
-    object = withr::with_options(
-      list(fims.core = "catch_at_age"),
-      initialize_fims(survey_process, no_axes_data)
+  survey_constant_f <- setup_default_parameters(no_axes_data) |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "Fmort" & fleet %in% "survey1", 0.1, value
+    ))
+  #' @description Test that the schedule core stops for a constant Fmort of a survey other than the exp(-200) that setup_default_parameters() writes, as the survey fishes no category and its F would be left out with no message.
+  expect_error(
+    object = get_schedule(survey_constant_f, no_axes_data),
+    regexp = paste0(
+      "\"Fmort\"\\s+of\\s+\"survey1\"\\s+is\\s+not\\s+the\\s+exp\\(-200\\)",
+      "(.|\n)*give\\s+it\\s+catch\\s+data"
     )
   )
+  tiny_f <- setup_default_parameters(no_axes_data) |>
+    dplyr::mutate(value = dplyr::if_else(
+      label == "Fmort" & fleet %in% "survey1", 1e-9, value
+    ))
+  #' @description Test that the schedule core stops for a constant Fmort of a survey of 1e-9, which is within the absolute tolerance of dplyr::near() of exp(-200) but not the value setup_default_parameters() writes.
+  expect_error(
+    object = get_schedule(tiny_f, no_axes_data),
+    regexp = paste0(
+      "\"Fmort\"\\s+of\\s+\"survey1\"\\s+is\\s+not\\s+the\\s+",
+      "exp\\(-200\\)"
+    )
+  )
+  survey_prior <- add_priors(
+    setup_default_parameters(no_axes_data),
+    Fmort ~ dlnorm(meanlog = -2, sdlog = 1),
+    module_name = "Fleet", fleet = "survey1"
+  )
+  #' @description Test that the schedule core stops for a prior on the Fmort of a survey, which would add to the objective though nothing reads that F.
+  expect_error(
+    object = get_schedule(survey_prior, no_axes_data),
+    regexp = "A\\s+prior\\s+is\\s+given\\s+on\\s+\"Fmort\"\\s+of\\s+\"survey1\""
+  )
+  #' @description Test that the schedule core builds a survey whose constant Fmort is the exp(-200) that setup_default_parameters() writes.
+  expect_no_error(utils::capture.output(
+    get_schedule(setup_default_parameters(no_axes_data), no_axes_data)
+  ))
 
   male_catch <- uniform_partition(
     setup_default_parameters(FIMSFrame(male_catch_data))

@@ -1,9 +1,8 @@
 # Fleet
 #
 # The Fleet module type has no forms. Its parameters are annual fishing
-# mortality (Fmort) and, in the schedule core, a fixed number from 0 to 1
-# that scales that F in each category (Fmort_multiplier). The model reads
-# them in population_biology() (R/core_catch_at_age.R) and fleet_biology()
+# mortality (Fmort) and a fixed number from 0 to 1 that scales that F in each
+# category (Fmort_multiplier). The model reads them in fleet_biology()
 # (R/core_schedule_step_year.R). Catchability is a module of each fleet
 # (R/module_catchability.R). Fmort gives capture F, the rate at which the
 # fleet catches fish. A fleet with retention adds less to Z when some of its
@@ -17,11 +16,10 @@ fleet_declaration <- list(
   owner = NULL,
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
-    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
-    "Fmort", NA, NA, FALSE, "log", 0, Inf, FALSE, FALSE, NA, NA,
-    "Fmort_multiplier", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, FALSE,
-    NA, NA
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+    ~is_input, ~process_mean, ~process_structures,
+    "Fmort", NA, NA, FALSE, "log", 0, Inf, FALSE, NA, NA,
+    "Fmort_multiplier", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, NA, NA
   )
 )
 

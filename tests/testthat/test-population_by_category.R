@@ -9,10 +9,9 @@
 
 # population_by_category ----
 ## Setup ----
-# A 2-sex model fit by the schedule core, with an even split and male M 1.2
-# times female M, so the sexes differ. data_with_axis(), uniform_partition()
-# and split_population_rows() are in helper-partition.R.
-withr::local_options(fims.core = "schedule")
+# A 2-sex model with an even split and male M 1.2 times female M, so the
+# sexes differ. data_with_axis(), uniform_partition() and
+# split_population_rows() are in helper-partition.R.
 data_4_model <- FIMSFrame(data_big)
 two_sex <- setup_default_parameters(data = data_4_model) |>
   uniform_partition() |>

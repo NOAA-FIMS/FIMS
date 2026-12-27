@@ -467,9 +467,7 @@ draw <- function() {
   )
 
   # 3. Run: 6 layers, and the fitting loop around them.
-  band(18.6, 63.8, "3  Run, every evaluation, on the RTMB tape", run,
-    note = "The schedule core, on with options(fims.core = \"schedule\")."
-  )
+  band(18.6, 63.8, "3  Run, every evaluation, on the RTMB tape", run)
   # The fitting loop: the negative log-likelihood and its gradient go to the
   # optimizer, and its next estimated values come back to the assembly.
   loop_y <- 58.75
@@ -720,8 +718,8 @@ adding_rows <- list(
       "disposition is the exception."
     )),
     module_type = c(edit = paste(
-      "Code in each core to read its parameters and call its form:",
-      "R/core_schedule_step_year.R and R/core_catch_at_age.R."
+      "Code in the schedule core to read its parameters and call its form:",
+      "R/core_schedule_step_year.R."
     ))
   ),
   list(
@@ -806,7 +804,7 @@ adding_rows <- list(
       "6 or 7 files, or 1 more for a type in a list. A new disposition",
       "(#2140, #2141): about 15 R files."
     )),
-    module_type = c(fact = "At least 7 files.")
+    module_type = c(fact = "At least 6 files.")
   ),
   list(
     layer = "Recent example", band = "tests",
@@ -942,8 +940,7 @@ draw_adding <- function() {
 
 # Page 3: the life of 1 parameter row, the female slope of fleet1's
 # selectivity. The model is the 2-sex model of vignette("fims-partition"),
-# two_sex and data_two_sex, on the schedule core, with 1 row added:
-#   options(fims.core = "schedule")
+# two_sex and data_two_sex, with 1 row added:
 #   female_slope <- two_sex |>
 #     dplyr::filter(
 #       module_name == "Selectivity", fleet == "fleet1", label == "slope"
@@ -1265,9 +1262,8 @@ draw_structure <- function() {
   )
   grid.text(
     paste(
-      "From the data and parameters, through each year of the schedule core",
-      "(options(fims.core = \"schedule\")), to the objective function and the",
-      "output."
+      "From the data and parameters, through each year of the schedule core,",
+      "to the objective function and the output."
     ),
     x = native(1.5), y = native(96.6), just = c("left", "center"),
     gp = gpar(fontsize = 7.5, col = text_col)

@@ -27,15 +27,12 @@ is_cohort_row <- equilibrium[["label"]] %in% "log_devs" &
 zero_cohorts <- equilibrium
 zero_cohorts[["value"]][is_cohort_row] <- 0
 zero_cohorts[["estimation_type"]][is_cohort_row] <- "constant"
-# The report at the start values on 1 core, with numbers at age as a
-# [year, age] matrix.
-report_on <- function(parameters, core) {
-  report <- withr::with_options(
-    list(fims.core = core),
-    initialize_fims(parameters, data_4_model) |>
-      fit_fims(optimize = FALSE) |>
-      get_report()
-  )
+# The report at the start values, with numbers at age as a [year, age]
+# matrix.
+report_on <- function(parameters) {
+  report <- initialize_fims(parameters, data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_report()
   report[["numbers_at_age"]] <- matrix(
     report[["numbers_at_age"]][[1]],
     nrow = n_years + 1, byrow = TRUE
@@ -50,8 +47,8 @@ report_on <- function(parameters, core) {
 # years 2 to 30, where log_devs and log_r give the same recruitment. With the
 # cohort rows constant, initialize_fims() warns that they do not inform the
 # estimated sd, which is the point of that model.
-with_log_r_values <- function(log_r_parameters, log_devs_parameters, core) {
-  log_devs_report <- suppressWarnings(report_on(log_devs_parameters, core))
+with_log_r_values <- function(log_r_parameters, log_devs_parameters) {
+  log_devs_report <- suppressWarnings(report_on(log_devs_parameters))
   is_deviation <- log_devs_parameters[["label"]] %in% "log_devs" &
     log_devs_parameters[["timing"]] > start_year
   is_log_r <- log_r_parameters[["label"]] %in% "log_r"
@@ -189,36 +186,31 @@ test_that("`add_process()` removes the cohort deviations of Equilibrium initial 
   )
 })
 
-test_that("Equilibrium under log_r is log_devs with the cohort rows constant at 0, on both cores", {
+test_that("Equilibrium under log_r is log_devs with the cohort rows constant at 0", {
   # With no `sd`, log_r keeps the recruitment sd of log_devs.
   log_r_parameters <- suppressMessages(switch_to_log_r(equilibrium))
   log_devs_parameters <- with_deviations(zero_cohorts)
-  for (core in c("catch_at_age", "schedule")) {
-    log_devs_report <- suppressWarnings(report_on(log_devs_parameters, core))
-    log_r_report <- log_r_parameters |>
-      with_log_r_values(log_devs_parameters, core) |>
-      report_on(core)
-    #' @description Test that Equilibrium under log_r starts the first year at the unfished numbers at age, on both cores.
-    expect_equal(
-      object = log_r_report[["numbers_at_age"]][1, ],
-      expected = log_r_report[["unfished_numbers_at_age"]][1, ],
-      label = core
-    )
-    #' @description Test that log_r at the curve plus the deviations gives the numbers at age of log_devs with the cohort rows constant at 0, on both cores.
-    expect_equal(
-      object = log_r_report[["numbers_at_age"]],
-      expected = log_devs_report[["numbers_at_age"]],
-      tolerance = 1e-12,
-      label = core
-    )
-    #' @description Test that log_r and log_devs give the same joint negative log-likelihood, on both cores.
-    expect_equal(
-      object = log_r_report[["jnll"]],
-      expected = log_devs_report[["jnll"]],
-      tolerance = 1e-12,
-      label = core
-    )
-  }
+  log_devs_report <- suppressWarnings(report_on(log_devs_parameters))
+  log_r_report <- log_r_parameters |>
+    with_log_r_values(log_devs_parameters) |>
+    report_on()
+  #' @description Test that Equilibrium under log_r starts the first year at the unfished numbers at age.
+  expect_equal(
+    object = log_r_report[["numbers_at_age"]][1, ],
+    expected = log_r_report[["unfished_numbers_at_age"]][1, ]
+  )
+  #' @description Test that log_r at the curve plus the deviations gives the numbers at age of log_devs with the cohort rows constant at 0.
+  expect_equal(
+    object = log_r_report[["numbers_at_age"]],
+    expected = log_devs_report[["numbers_at_age"]],
+    tolerance = 1e-12
+  )
+  #' @description Test that log_r and log_devs give the same joint negative log-likelihood.
+  expect_equal(
+    object = log_r_report[["jnll"]],
+    expected = log_devs_report[["jnll"]],
+    tolerance = 1e-12
+  )
 })
 
 test_that("`log_r ~ ar1(1 | year)` keeps the stock-recruit curve as its mean", {
@@ -234,8 +226,8 @@ test_that("`log_r ~ ar1(1 | year)` keeps the stock-recruit curve as its mean", {
     expected = c("sd", "rho")
   )
   report <- parameters |>
-    with_log_r_values(with_deviations(free), "catch_at_age") |>
-    report_on("catch_at_age")
+    with_log_r_values(with_deviations(free)) |>
+    report_on()
   # An AR1 deviation from the curve: the first from the stationary sd, and
   # each later one from rho times the one before, with the innovation sd.
   expected_nll <- -sum(
@@ -254,31 +246,25 @@ test_that("`log_r ~ ar1(1 | year)` keeps the stock-recruit curve as its mean", {
 test_that("a fitted Equilibrium model under log_r matches log_devs with the cohort rows constant at 0", {
   skip_if(Sys.getenv("RUN_SLOW_TESTS") != "true", "Skipping: RUN_SLOW_TESTS is not set to true.")
   log_r_parameters <- suppressMessages(switch_to_log_r(equilibrium))
-  for (core in c("catch_at_age", "schedule")) {
-    # initialize_fims() warns that constant cohort rows do not inform the
-    # sd, and fit_fims() may warn that the largest gradient is above 0.001.
-    objective_of <- function(parameters) {
-      suppressWarnings(withr::with_options(
-        list(fims.core = core),
-        initialize_fims(parameters, data_4_model) |>
-          fit_fims(optimize = TRUE, get_sd = FALSE) |>
-          get_opt()
-      ))[["objective"]]
-    }
-    log_devs_objective <- objective_of(zero_cohorts)
-    log_r_objective <- log_r_parameters |>
-      with_log_r_values(zero_cohorts, core) |>
-      objective_of()
-    # Each fit stops at the optimizer's tolerance, so they agree to 1e-8, not
-    # to the last digit.
-    #' @description Test that the fitted objective of Equilibrium under log_r is 3245.4455, as log_devs with the cohort rows constant at 0, on both cores.
-    expect_equal(
-      object = c(log_r_objective, log_devs_objective),
-      expected = c(3245.445548, 3245.445548),
-      tolerance = 1e-8,
-      label = core
-    )
+  # initialize_fims() warns that constant cohort rows do not inform the
+  # sd, and fit_fims() may warn that the largest gradient is above 0.001.
+  objective_of <- function(parameters) {
+    suppressWarnings(initialize_fims(parameters, data_4_model) |>
+      fit_fims(optimize = TRUE, get_sd = FALSE) |>
+      get_opt())[["objective"]]
   }
+  log_devs_objective <- objective_of(zero_cohorts)
+  log_r_objective <- log_r_parameters |>
+    with_log_r_values(zero_cohorts) |>
+    objective_of()
+  # Each fit stops at the optimizer's tolerance, so they agree to 1e-8, not
+  # to the last digit.
+  #' @description Test that the fitted objective of Equilibrium under log_r is 3245.4455, as log_devs with the cohort rows constant at 0.
+  expect_equal(
+    object = c(log_r_objective, log_devs_objective),
+    expected = c(3245.445548, 3245.445548),
+    tolerance = 1e-8
+  )
 })
 
 ## Edge handling ----
@@ -335,8 +321,8 @@ test_that("`initialize_fims()` reads an sd on log_r by year from the 2nd model y
   by_year <- dplyr::bind_rows(one_sd[!is_sd, ], sd_by_year)
   #' @description Test that an sd of 0.5 in each year from the 2nd model year gives the joint negative log-likelihood of 1 sd row of 0.5.
   expect_equal(
-    object = report_on(by_year, "schedule")[["jnll"]],
-    expected = report_on(one_sd, "schedule")[["jnll"]]
+    object = report_on(by_year)[["jnll"]],
+    expected = report_on(one_sd)[["jnll"]]
   )
 })
 

@@ -60,37 +60,33 @@ default_parameters <- setup_default_parameters(data = FIMSFrame(data_big))
 test_that("`validate_data_type_keys()` works with correct inputs", {
   #' @description Test that `validate_data_type_keys()` passes data whose cohort rows have a birth year and whose other rows hold NA in it.
   expect_true(FIMS:::validate_data_type_keys(with_cohorts))
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    base_input <- initialize_fims(default_parameters, FIMSFrame(data_big))
-    cohort_input <- initialize_fims(default_parameters, cohort_frame(with_cohorts))
-    base_obj <- get_obj(fit_fims(base_input, optimize = FALSE))
-    cohort_obj <- get_obj(fit_fims(cohort_input, optimize = FALSE))
-    base_labels <- FIMS:::label_nll_components(base_input[["model_data"]])
-    cohort_labels <- FIMS:::label_nll_components(cohort_input[["model_data"]])
-    point <- base_obj[["par"]] +
-      withr::with_seed(1, stats::runif(length(base_obj[["par"]]), -0.1, 0.1))
-    #' @description Test that catch, index and compositions fit the same with a key column of another data type, NA on their rows.
-    expect_equal(
-      object = cohort_obj[["report"]](point)[["nll_components"]][
-        cohort_labels %in% base_labels
-      ],
-      expected = base_obj[["report"]](point)[["nll_components"]],
-      tolerance = 1e-12,
-      label = core
-    )
-    #' @description Test that the data type with a key column has 1 likelihood for all its rows.
-    expect_equal(
-      object = setdiff(cohort_labels, base_labels),
-      expected = "survey1_cohort_index",
-      label = core
-    )
-  }
+  base_input <- initialize_fims(default_parameters, FIMSFrame(data_big))
+  cohort_input <- initialize_fims(
+    default_parameters, cohort_frame(with_cohorts)
+  )
+  base_obj <- get_obj(fit_fims(base_input, optimize = FALSE))
+  cohort_obj <- get_obj(fit_fims(cohort_input, optimize = FALSE))
+  base_labels <- FIMS:::label_nll_components(base_input[["model_data"]])
+  cohort_labels <- FIMS:::label_nll_components(cohort_input[["model_data"]])
+  point <- base_obj[["par"]] +
+    withr::with_seed(1, stats::runif(length(base_obj[["par"]]), -0.1, 0.1))
+  #' @description Test that catch, index and compositions fit the same with a key column of another data type, NA on their rows.
+  expect_equal(
+    object = cohort_obj[["report"]](point)[["nll_components"]][
+      cohort_labels %in% base_labels
+    ],
+    expected = base_obj[["report"]](point)[["nll_components"]],
+    tolerance = 1e-12
+  )
+  #' @description Test that the data type with a key column has 1 likelihood for all its rows.
+  expect_equal(
+    object = setdiff(cohort_labels, base_labels),
+    expected = "survey1_cohort_index"
+  )
 })
 
 ## Edge handling ----
 test_that("`validate_data_type_keys()` returns correct outputs for edge cases", {
-  withr::local_options(fims.core = "schedule")
   by_sex_data <- dplyr::bind_rows(data_with_axis(), cohort_rows)
   #' @description Test that a partition does not take a key column as an ignored column or an axis.
   expect_no_warning(

@@ -1,8 +1,7 @@
 # Saves the objective, gradient and report of every model in
-# core_configurations() (tests/testthat/helper-core-configurations.R), on
-# both cores (catch-at-age and schedule), so that compare.R can compare 2
-# source trees. A refactor gives the same values as the commit before it
-# (inst/architecture/README.md).
+# core_configurations() (tests/testthat/helper-core-configurations.R), so
+# that compare.R can compare 2 source trees. A refactor gives the same values
+# as the commit before it (inst/architecture/README.md).
 #
 # Usage, from the top folder of a FIMS source tree:
 #   Rscript tools/identity/identity.R <source tree> <output.rds> [full]
@@ -20,9 +19,11 @@ is_full <- identical(args[3], "full")
 # its models come from the tree being checked. An older tree may lack a
 # model, and compare.R then names it.
 suppressMessages(pkgload::load_all(source_tree, quiet = TRUE))
+# A tree from before the catch-at-age core was removed builds the schedule
+# core only with this option. Later trees do not read it.
+options(fims.core = "schedule")
 
-model_values <- function(parameters, data, core) {
-  withr::local_options(fims.core = core)
+model_values <- function(parameters, data) {
   frame <- suppressWarnings(FIMSFrame(data))
   input <- suppressWarnings(initialize_fims(parameters, frame))
   fit <- suppressWarnings(fit_fims(input, optimize = FALSE))
@@ -64,18 +65,15 @@ model_values <- function(parameters, data, core) {
 configurations <- core_configurations()
 result <- list()
 for (name in names(configurations)) {
-  for (core in c("catch_at_age", "schedule")) {
-    # Some models do not run on 1 of the cores. The error is saved, so the
-    # 2 trees can be compared on it too.
-    result[[paste(name, core)]] <- tryCatch(
-      model_values(
-        configurations[[name]][["parameters"]],
-        configurations[[name]][["data"]],
-        core
-      ),
-      error = function(condition) list(error = conditionMessage(condition))
-    )
-  }
+  # A model that does not run saves its error, so the 2 trees can be
+  # compared on it too.
+  result[[name]] <- tryCatch(
+    model_values(
+      configurations[[name]][["parameters"]],
+      configurations[[name]][["data"]]
+    ),
+    error = function(condition) list(error = conditionMessage(condition))
+  )
 }
 saveRDS(result, args[[2]])
 is_error <- vapply(result, function(values) !is.null(values[["error"]]), TRUE)

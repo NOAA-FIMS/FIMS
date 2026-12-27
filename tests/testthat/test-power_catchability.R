@@ -61,9 +61,7 @@ with_power_values <- function(parameters) {
 }
 # The objective of a model, with every value treated as fixed, so the
 # gradient is that of the joint negative log-likelihood.
-joint_objective <- function(parameters, data = data_4_model,
-                            core = "catch_at_age") {
-  withr::local_options(fims.core = core)
+joint_objective <- function(parameters, data = data_4_model) {
   input <- initialize_fims(parameters, data)
   input[["random"]] <- character(0)
   get_obj(fit_fims(input, optimize = FALSE))
@@ -82,7 +80,7 @@ test_that("`linear_catchability()` works with correct inputs", {
   )
 })
 
-test_that("a prior on Linear log(q) is scored in both cores", {
+test_that("a prior on Linear log(q) is scored", {
   parameters <- default_parameters |>
     dplyr::rows_update(
       tibble::tibble(
@@ -96,17 +94,15 @@ test_that("a prior on Linear log(q) is scored in both cores", {
     log(q) ~ normal(mean = -1, sd = 0.5),
     module_name = "Catchability", fleet = "survey1"
   )
-  for (core in c("catch_at_age", "schedule")) {
-    without <- joint_objective(parameters, core = core)
-    with <- joint_objective(with_prior, core = core)
-    #' @description Test that a normal prior on log(q) adds -dnorm(log(q), mean, sd, log = TRUE) to the objective at the starting values, in each core.
-    expect_equal(
-      object = with[["fn"]](with[["par"]]) - without[["fn"]](without[["par"]]),
-      expected = -stats::dnorm(-2, mean = -1, sd = 0.5, log = TRUE),
-      tolerance = 1e-10,
-      label = paste(core, "prior")
-    )
-  }
+  without <- joint_objective(parameters)
+  with <- joint_objective(with_prior)
+  #' @description Test that a normal prior on log(q) adds -dnorm(log(q), mean, sd, log = TRUE) to the objective at the starting values.
+  expect_equal(
+    object = with[["fn"]](with[["par"]]) - without[["fn"]](without[["par"]]),
+    expected = -stats::dnorm(-2, mean = -1, sd = 0.5, log = TRUE),
+    tolerance = 1e-10,
+    label = "prior"
+  )
 })
 
 test_that("Linear catchability gives 1 q per sex for an index by sex", {
@@ -125,7 +121,7 @@ test_that("Linear catchability gives 1 q per sex for an index by sex", {
     log(q) ~ normal(mean = -1.5, sd = 0.5),
     module_name = "Catchability", fleet = "survey1"
   )
-  obj <- joint_objective(by_sex, data_index_by_sex, core = "schedule")
+  obj <- joint_objective(by_sex, data_index_by_sex)
   is_log_q <- names(obj[["par"]]) == "Catchability.survey1.log_q"
   #' @description Test that log_q of survey1 by sex is 2 parameters, female then male.
   expect_equal(
@@ -135,7 +131,7 @@ test_that("Linear catchability gives 1 q per sex for an index by sex", {
   # The report's index groups are fleet1, survey1 pooled, then survey1 by
   # sex, female then male. q does not change the population, so E is the
   # expected index with both q at 1.
-  without_q <- joint_objective(same_q, data_index_by_sex, core = "schedule")
+  without_q <- joint_objective(same_q, data_index_by_sex)
   index_without_q <- without_q[["report"]]()[["index_expected"]]
   index_expected <- obj[["report"]]()[["index_expected"]]
   #' @description Test that the expected index of each sex is q of that sex * E.
@@ -146,7 +142,7 @@ test_that("Linear catchability gives 1 q per sex for an index by sex", {
     ),
     tolerance = 1e-12
   )
-  prior <- joint_objective(with_prior, data_index_by_sex, core = "schedule")
+  prior <- joint_objective(with_prior, data_index_by_sex)
   #' @description Test that 1 add_priors() call scores the log(q) of each sex.
   expect_equal(
     object = prior[["fn"]](prior[["par"]]) - obj[["fn"]](obj[["par"]]),
@@ -195,38 +191,42 @@ test_that("Linear catchability is Power catchability with power 0", {
     object = names(power[["par"]]),
     expected = names(linear[["par"]])
   )
-  #' @description Test that Power catchability with power 0 gives the objective of Linear catchability, exactly.
-  expect_identical(
+  # A Linear q scales the survey numbers inside the year step, and a Power q
+  # scales them after it, so the 2 models round differently in the last
+  # digits.
+  #' @description Test that Power catchability with power 0 gives the objective of Linear catchability.
+  expect_equal(
     object = power[["fn"]](moved),
-    expected = linear[["fn"]](moved)
+    expected = linear[["fn"]](moved),
+    tolerance = 1e-12
   )
-  #' @description Test that Power catchability with power 0 gives the gradient of Linear catchability, exactly.
-  expect_identical(
+  #' @description Test that Power catchability with power 0 gives the gradient of Linear catchability.
+  expect_equal(
     object = power[["gr"]](moved),
-    expected = linear[["gr"]](moved)
+    expected = linear[["gr"]](moved),
+    tolerance = 1e-12
   )
-  #' @description Test that Power catchability with power 0 gives the report of Linear catchability, exactly.
-  expect_identical(
+  #' @description Test that Power catchability with power 0 gives the report of Linear catchability.
+  expect_equal(
     object = power[["report"]](moved),
-    expected = linear[["report"]](moved)
+    expected = linear[["report"]](moved),
+    tolerance = 1e-12
   )
 })
 
-test_that("Power catchability gives q * E^(1 + power) in both cores", {
+test_that("Power catchability gives q * E^(1 + power)", {
   power_rows <- with_power_values(with_survey_q("Power"))
-  for (core in c("catch_at_age", "schedule")) {
-    # With q 1, Linear catchability gives E itself, and q does not
-    # change the population, so E is the same in the Power model.
-    index_without_q <- joint_objective(default_parameters, core = core) |>
-      survey_index()
-    #' @description Test that Power catchability with q exp(-1) and power 0.5 gives an expected index of exp(-1) * E^1.5, in each core.
-    expect_equal(
-      object = survey_index(joint_objective(power_rows, core = core)),
-      expected = exp(-1) * index_without_q^1.5,
-      tolerance = 1e-12,
-      label = paste(core, "expected index")
-    )
-  }
+  # With q 1, Linear catchability gives E itself, and q does not
+  # change the population, so E is the same in the Power model.
+  index_without_q <- joint_objective(default_parameters) |>
+    survey_index()
+  #' @description Test that Power catchability with q exp(-1) and power 0.5 gives an expected index of exp(-1) * E^1.5.
+  expect_equal(
+    object = survey_index(joint_objective(power_rows)),
+    expected = exp(-1) * index_without_q^1.5,
+    tolerance = 1e-12,
+    label = "expected index"
+  )
   # The gradient of an estimated power, against central differences.
   power_estimated <- dplyr::mutate(
     power_rows,
@@ -258,8 +258,8 @@ test_that("Power catchability works with compositions by sex in the schedule cor
     with_survey_q(module_type = "Power", data = data_age_comp_by_sex) |>
     with_power_values() |>
     uniform_partition()
-  linear <- joint_objective(linear_rows, data_age_comp_by_sex, "schedule")
-  power <- joint_objective(power_rows, data_age_comp_by_sex, "schedule")
+  linear <- joint_objective(linear_rows, data_age_comp_by_sex)
+  power <- joint_objective(power_rows, data_age_comp_by_sex)
   #' @description Test that Power catchability with q exp(-1) and power 0.5 gives an expected index of exp(-1) * E^1.5 with age compositions by sex.
   expect_equal(
     object = survey_index(power),
@@ -307,20 +307,14 @@ test_that("Power catchability returns correct error messages", {
   two_sex_power <- uniform_partition(with_survey_q("Power")) |>
     add_process(log(q) ~ sex, module_name = "Catchability", fleet = "survey1")
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(two_sex_power, data_age_comp_by_sex)
-    ),
+    object = initialize_fims(two_sex_power, data_age_comp_by_sex),
     regexp = "Catchability rows with axis levels"
   )
   #' @description Test that the schedule core stops for Power catchability with an index by axis level.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(
-        uniform_partition(with_survey_q("Power", data = data_index_by_sex)),
-        data_index_by_sex
-      )
+    object = initialize_fims(
+      uniform_partition(with_survey_q("Power", data = data_index_by_sex)),
+      data_index_by_sex
     ),
     regexp = "survey data set"
   )

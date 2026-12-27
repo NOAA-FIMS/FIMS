@@ -167,7 +167,6 @@ test_that("a category reads the more specific of 2 rows that cover it", {
 })
 
 test_that("add_process() shares random effects across levels", {
-  withr::local_options(fims.core = "schedule")
   n_deviations <- function(formula) {
     add_process(two_sex, formula, module_name = "Selectivity", fleet = "fleet1") |>
       dplyr::filter(label == "deviation") |>
@@ -236,7 +235,6 @@ test_that("add_process() shares random effects across levels", {
 })
 
 test_that("add_process() shares year deviations across pooled and by-area Fmort", {
-  withr::local_options(fims.core = "schedule")
   # fleet1's catch is summed over areas through year 10 and given by area
   # from year 11, so its Fmort rows are pooled, then by area.
   area_data <- data_with_axis(
@@ -293,7 +291,6 @@ test_that("add_process() shares year deviations across pooled and by-area Fmort"
 })
 
 test_that("add_process() shares a process by age across levels", {
-  withr::local_options(fims.core = "schedule")
   # Initial numbers by sex and age, each value estimated on its own.
   init_naa_by_sex <- dplyr::mutate(two_sex, map_group = dplyr::if_else(
     label %in% "init_naa", NA_integer_, map_group
@@ -328,7 +325,6 @@ test_that("add_process() shares a process by age across levels", {
 })
 
 test_that("add_process() gives each axis level its own iid deviation", {
-  withr::local_options(fims.core = "schedule")
   sd_constant <- list(value = 0.3, estimation_type = "constant")
   by_sex <- add_process(
     two_sex, log(M) ~ 1 + (1 | sex),
@@ -418,7 +414,6 @@ test_that("add_process() gives each axis level its own iid deviation", {
 })
 
 test_that("add_process() gives each category its own deviation with (1 | sex:area)", {
-  withr::local_options(fims.core = "schedule")
   # 2 sexes in 2 areas with the same biology. Only females spawn.
   sex_area <- default_parameters |>
     FIMS:::add_process_columns() |>
@@ -482,7 +477,6 @@ test_that("add_process() gives each category its own deviation with (1 | sex:are
 })
 
 test_that("a smaller process sd pulls the q of the 2 sexes together", {
-  withr::local_options(fims.core = "schedule")
   # Each year, 0.75 of the survey index is female and 0.25 male, and the 2
   # sexes have the same survey biomass, so the data put log(q) of females
   # log(3) above males. Every other parameter is constant, so the model is
@@ -557,7 +551,6 @@ test_that("a smaller process sd pulls the q of the 2 sexes together", {
 })
 
 test_that("add_process() keeps the ages of 1 sex's M rows when the other sex has 1 row", {
-  withr::local_options(fims.core = "schedule")
   m_default <- dplyr::filter(two_sex, label == "M")
   # Females have M at age and males 1 M for every age.
   mixed <- dplyr::bind_rows(
@@ -604,7 +597,6 @@ test_that("initialize_partition() takes recruitment shares written with no estim
 })
 
 test_that("initialize_fims() builds a mean and a deviation per level", {
-  withr::local_options(fims.core = "schedule")
   by_sex <- add_process(
     two_sex, log(q) ~ sex + (1 | sex),
     module_name = "Catchability", fleet = "survey1"
@@ -775,10 +767,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     dplyr::select(-is_held)
   #' @description Test that initialize_fims() stops for a row under a random term shared across levels that was edited to constant after add_process(), whose value the model would replace with its mean plus deviation, and names the parameter and the row.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(held, data_two_sex)
-    ),
+    object = initialize_fims(held, data_two_sex),
     regexp = paste0(
       "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
       "(.|\n)*\"constant\",\\s+not\\s+\"derived\":\\s+\"timing\\s+5,\\s+sex\\s+",
@@ -794,10 +783,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   ))
   #' @description Test that initialize_fims() stops when every row of a target with deviations shared across levels was set to another estimation type after add_process(), which would leave the deviations with nothing that reads them.
   error <- expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(all_estimated, data_two_sex)
-    ),
+    object = initialize_fims(all_estimated, data_two_sex),
     regexp = paste0(
       "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
       "(.|\n)*rows\\s+are\\s+\"fixed_effects\",\\s+not\\s+\"derived\""
@@ -819,10 +805,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     ))
   #' @description Test that the stop for a derived row edited after add_process() shows an estimation type of NA as NA, as it is in the tibble, not as the constant the model reads it as.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(no_type, data_two_sex)
-    ),
+    object = initialize_fims(no_type, data_two_sex),
     regexp = "a\\s+row\\s+is\\s+NA,\\s+not\\s+\"derived\":\\s+\"timing\\s+7,\\s+sex\\s+male\""
   )
   # The female inflection point of year 5 given a start value of 6, which the
@@ -835,10 +818,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     ))
   #' @description Test that initialize_fims() stops for a derived row with a number as its value, which the model would ignore, and names the parameter and the row.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(valued, data_two_sex)
-    ),
+    object = initialize_fims(valued, data_two_sex),
     regexp = paste0(
       "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
       "(.|\n)*1\\s+derived\\s+row\\s+has\\s+a\\s+number\\s+as\\s+its\\s+value:",
@@ -1116,9 +1096,8 @@ test_that("initialize_partition() returns correct error messages", {
   # Rows edited by hand: in year 16, a row with NA on the area, which east
   # reads, and a west row.
   edited_by_hand <- dplyr::select(split_by_source, -source)
-  hand_edited_warnings <- withr::with_options(
-    list(fims.core = "schedule"),
-    capture_warnings(initialize_fims(edited_by_hand, data_split_by_source))
+  hand_edited_warnings <- capture_warnings(
+    initialize_fims(edited_by_hand, data_split_by_source)
   )
   #' @description Test that initialize_fims() builds Fmort rows edited by hand to remove a column, and its only warning is that the data column is ignored.
   expect_match(

@@ -10,7 +10,7 @@
 # check_discard_compositions ----
 ## Setup ----
 # comp_part(), catch_part() and with_fleet1_rows() are in
-# helper-data-types.R, and cores and with_retention() in helper-retention.R.
+# helper-data-types.R, and with_retention() in helper-retention.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data_4_model)
 retention_parameters <- with_retention(
@@ -59,13 +59,10 @@ test_that("`check_discard_compositions()` works with correct inputs", {
       retention_parameters, retained_and_discarded
     )
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` passes a fleet with only retained compositions and no Retention rows, in each core.
-    expect_no_error(
-      object = initialize_fims(default_parameters, retained_only)
-    )
-  }
+  #' @description Test that `initialize_fims()` passes a fleet with only retained compositions and no Retention rows.
+  expect_no_error(
+    object = initialize_fims(default_parameters, retained_only)
+  )
 })
 
 ## Edge handling ----
@@ -141,14 +138,11 @@ test_that("`check_discard_compositions()` returns correct error messages", {
       any_wrap("length composition in years 1-30")
     )
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` stops for discarded compositions of a fleet with no Retention rows, in each core.
-    expect_error(
-      object = initialize_fims(default_parameters, retained_and_discarded),
-      regexp = "fleet1.* has data that imply discards"
-    )
-  }
+  #' @description Test that `initialize_fims()` stops for discarded compositions of a fleet with no Retention rows.
+  expect_error(
+    object = initialize_fims(default_parameters, retained_and_discarded),
+    regexp = "fleet1.* has data that imply discards"
+  )
   all_three <- with_fleet1_rows(
     comp_part("length_comp", NA),
     comp_part("length_comp", "retained"),

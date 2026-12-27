@@ -183,8 +183,8 @@ catch_name <- function(fleet, year) {
 #' The survey reads of each fleet: 1 per fraction its data need
 #'
 #' Every fleet has a read at its index's fraction (0 when it has none), as
-#' the catch-at-age model predicts an index for every fleet, and 1 at the
-#' fraction of each of its other survey data.
+#' the model predicts an index for every fleet, and 1 at the fraction of each
+#' of its other survey data.
 #'
 #' @param components The data components (observation_components()).
 #' @param fleet_names The fleets of the model.
@@ -336,10 +336,50 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     unused_f_fleets <- unique(unused_f_rows[["fleet"]])
     problems <- c(problems, cli::format_inline(
       "{.val Fmort} is estimated for {.val {unused_f_fleets}}, which
-      {?has/have} no catch data. A fleet without catch fishes no category, so
+      {?has/have} no catch data. A fleet without catch data takes no fish, so
       nothing reads its F. Keep
       {cli::qty(length(unused_f_fleets))}{?its/their} {.val Fmort} rows
       constant, as {.fn setup_default_parameters} writes them."
+    ))
+  }
+  # setup_default_parameters() writes exp(-200), which takes no fish. Any
+  # other constant F of a fleet without catch would be left out of Z with no
+  # message. The value is compared relative to exp(-200), as the tolerance
+  # of near() is absolute.
+  ignored_f_rows <- dplyr::filter(
+    parameters,
+    .data[["label"]] %in% "Fmort",
+    !.data[["fleet"]] %in% fishing_fleets,
+    .data[["estimation_type"]] %in% c("constant", NA),
+    !dplyr::near(.data[["value"]] / exp(-200), 1)
+  )
+  if (nrow(ignored_f_rows) > 0) {
+    ignored_f_fleets <- unique(ignored_f_rows[["fleet"]])
+    problems <- c(problems, cli::format_inline(
+      "{.val Fmort} of {.val {ignored_f_fleets}} is not the exp(-200) that
+      {.fn setup_default_parameters} writes, but
+      {cli::qty(length(ignored_f_fleets))}{?it has/they have} no catch data. A
+      fleet without catch data takes no fish, so nothing reads its F. To fish
+      with {?this fleet/these fleets}, give {?it/them} catch data."
+    ))
+  }
+  # A prior on the F of a fleet without catch would add to the objective,
+  # though nothing reads that F. A table with no priors has no target_label
+  # column.
+  f_prior_rows <- if (utils::hasName(parameters, "target_label")) {
+    dplyr::filter(
+      parameters,
+      .data[["distribution_type"]] %in% "prior",
+      .data[["target_label"]] %in% c("Fmort", "log_Fmort"),
+      !.data[["fleet"]] %in% fishing_fleets
+    )
+  }
+  f_prior_fleets <- unique(f_prior_rows[["fleet"]])
+  if (length(f_prior_fleets) > 0) {
+    problems <- c(problems, cli::format_inline(
+      "A prior is given on {.val Fmort} of {.val {f_prior_fleets}}, which
+      {?has/have} no catch data. A fleet without catch data takes no fish, so
+      nothing reads its F. Remove the prior."
     ))
   }
   # A row with no estimation_type is constant (initialize_parameters()).
@@ -614,8 +654,7 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
   all_categories <- seq_len(n_categories)
   reads <- survey_reads(components, fleet_names)
   # Every fleet that fishes a category takes catch. A fleet without catch
-  # data fishes none (fleet_reach()), where the catch-at-age model gives it a
-  # Fmort of exp(-200), an F too small to change Z.
+  # data fishes none (fleet_reach()), so its catch is 0.
   fishing_fleets <- names(Filter(length, reach))
   lag <- inputs[["recruitment_lag"]]
   lapply(seq_len(n_years), function(year) {

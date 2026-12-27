@@ -132,7 +132,7 @@ test_that("the 2D AR1 on log M by age and year scores the dense multivariate nor
   )
 })
 
-test_that("survival deviations with an AR1 process across ages have mean 0 on both cores", {
+test_that("survival deviations with an AR1 process across ages have mean 0", {
   parameters <- add_process(
     default_parameters, log_survival_devs ~ ar1(0 + age | year),
     module_name = "Population", data = data_4_model,
@@ -159,20 +159,14 @@ test_that("survival deviations with an AR1 process across ages have mean 0 on bo
     },
     numeric(1)
   ))
-  for (core in c("catch_at_age", "schedule")) {
-    report <- withr::with_options(
-      list(fims.core = core),
-      initialize_fims(parameters, data_4_model) |>
-        fit_fims(optimize = FALSE) |>
-        get_report()
-    )
-    #' @description Test that survival deviations with ar1(0 + age | year) are scored by the AR1 density across the ages of each year with mean 0, on both cores.
-    expect_equal(
-      object = report[["nll_components"]][["Population.log_survival_devs"]],
-      expected = -expected,
-      label = core
-    )
-  }
+  report <- initialize_fims(parameters, data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_report()
+  #' @description Test that survival deviations with ar1(0 + age | year) are scored by the AR1 density across the ages of each year with mean 0.
+  expect_equal(
+    object = report[["nll_components"]][["Population.log_survival_devs"]],
+    expected = -expected
+  )
 })
 
 test_that("`simulate_fims()` redraws survival deviations from the AR1 process across ages", {
@@ -332,9 +326,9 @@ test_that("`initialize_fims()` stops on an AR1 process across ages with rows by 
     )
   #' @description Test that `initialize_fims()` stops on an AR1 process across ages whose rows are not 1 per year and age, here M split by sex.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(m_by_sex, FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      m_by_sex,
+      FIMSFrame(data_with_axis())
     ),
     regexp = "not\\s+1\\s+per\\s+year\\s+and\\s+age"
   )

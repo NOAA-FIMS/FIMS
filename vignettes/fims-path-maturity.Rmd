@@ -74,11 +74,11 @@ input[["model_data"]][["populations"]][[1]][["module_types"]][["maturity"]]
 
 ## 3. The model
 
-`fit_fims()` passes `fims_model()` to `RTMB::MakeADFun()`. `fims_model()` puts the flat parameters back into module groups, so module code reads `module_parameters[["Maturity"]][["slope"]]`, and calls the model's predictions, `catch_at_age()`. The biology step of `catch_at_age()` evaluates maturity. `maturity_parameters` is `module_parameters[["Maturity"]]`, or an empty list for Empirical maturity, which has no parameters:
+`fit_fims()` passes `fims_model()` to `RTMB::MakeADFun()`. `fims_model()` puts the flat parameters back into module groups, so module code reads `module_parameters[["Maturity"]][["slope"]]`, and calls the model's predictions, `schedule_model()`. Its biology step, `schedule_biology()`, evaluates maturity once for each set of maturity values, 1 set in a model with 1 category. `values` is 1 set of `module_parameters[["Maturity"]]`, or an empty list for Empirical maturity, which has no parameters:
 
 ```r
-proportion_mature_at_age <- maturity_by_year(
-  module_types[["maturity"]], maturity_parameters, ages, n_years,
+maturity_by_year(
+  module_types[["maturity"]], values, ages, n_years,
   population_data[["maturity_inputs"]]
 )
 ```
@@ -119,7 +119,7 @@ get_estimates(fit) |>
 | Flat parameter names and `map` | `initialize_parameters()` in `R/build_parameters.R` |
 | Module types and data | `initialize_model_data()` in `R/build_model_data.R` |
 | The objective | `fims_model()` in `R/core_model.R` |
-| Biology, including maturity | `population_biology()` in `R/core_catch_at_age.R` |
+| Biology, including maturity | `schedule_biology()` in `R/core_schedule_step_year.R` |
 | The function and its table of forms | `R/module_maturity.R` |
 | Maturity by year, and data for Empirical maturity | `maturity_by_year()` and `maturity_inputs()` in `R/module_maturity.R` |
 | Calling a module by type | `evaluate_by_year()` in `R/module_registry.R` |

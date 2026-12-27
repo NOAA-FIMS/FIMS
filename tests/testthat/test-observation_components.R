@@ -11,7 +11,6 @@
 ## Setup ----
 # The schedule core reads data components. data_with_axis(),
 # uniform_partition() and split_population_rows() are in helper-partition.R.
-withr::local_options(fims.core = "schedule")
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
 

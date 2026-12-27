@@ -54,33 +54,30 @@ test_that("the Hessian of the random effects does not link the log(q) of 2 years
       log(q) ~ 1 + (1 | year),
       module_name = "Catchability", fleet = "survey1"
     )
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    obj <- initialize_fims(parameters, data = data_4_model) |>
-      fit_fims(optimize = FALSE, get_sd = FALSE) |>
-      get_obj()
-    hessian <- obj[["env"]][["spHess"]](obj[["env"]][["par"]], random = TRUE)
-    # The pattern of the Hessian is the row and column of each entry it
-    # stores, in compressed columns. It keeps entries that are 0 at these
-    # values, so it shows which random effects can be linked.
-    entry_row <- hessian@i + 1
-    entry_column <- rep(seq_len(ncol(hessian)), diff(hessian@p))
-    random_names <- names(obj[["env"]][["par"]])[obj[["env"]][["random"]]]
-    is_log_q <- random_names == "Catchability.survey1.log_q"
-    #' @description Test that the random effects have 1 log(q) of survey1 per model year on each core.
-    expect_equal(
-      object = sum(is_log_q),
-      expected = get_n_years(data_4_model)
-    )
-    #' @description Test that no entry of the Hessian of the random effects links the log(q) of 2 years of survey1 on each core.
-    expect_equal(
-      object = sum(
-        is_log_q[entry_row] & is_log_q[entry_column] &
-          entry_row != entry_column
-      ),
-      expected = 0
-    )
-  }
+  obj <- initialize_fims(parameters, data = data_4_model) |>
+    fit_fims(optimize = FALSE, get_sd = FALSE) |>
+    get_obj()
+  hessian <- obj[["env"]][["spHess"]](obj[["env"]][["par"]], random = TRUE)
+  # The pattern of the Hessian is the row and column of each entry it
+  # stores, in compressed columns. It keeps entries that are 0 at these
+  # values, so it shows which random effects can be linked.
+  entry_row <- hessian@i + 1
+  entry_column <- rep(seq_len(ncol(hessian)), diff(hessian@p))
+  random_names <- names(obj[["env"]][["par"]])[obj[["env"]][["random"]]]
+  is_log_q <- random_names == "Catchability.survey1.log_q"
+  #' @description Test that the random effects have 1 log(q) of survey1 per model year.
+  expect_equal(
+    object = sum(is_log_q),
+    expected = get_n_years(data_4_model)
+  )
+  #' @description Test that no entry of the Hessian of the random effects links the log(q) of 2 years of survey1.
+  expect_equal(
+    object = sum(
+      is_log_q[entry_row] & is_log_q[entry_column] &
+        entry_row != entry_column
+    ),
+    expected = 0
+  )
 })
 
 ## Edge handling ----

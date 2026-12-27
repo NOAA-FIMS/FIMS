@@ -119,7 +119,7 @@ test_that("`check_growth_output()` returns correct error messages", {
   )
 })
 
-test_that("the catch-at-age model stops when growth returns an output of the wrong size", {
+test_that("the model stops when growth returns an output of the wrong size", {
   # EWAA growth that returns weight at age for the first 6 of 12 ages only.
   # Without the check, the model recycles the 6 values with no error.
   short_ewaa <- FIMS:::growth_modules
@@ -128,7 +128,7 @@ test_that("the catch-at-age model stops when growth returns an output of the wro
   }
   local_mocked_bindings(growth_modules = short_ewaa)
   data_4_model <- FIMSFrame(data_big)
-  #' @description Test that the catch-at-age model calls `check_growth_output()`, so a growth module that returns too few ages of weight at age stops it.
+  #' @description Test that the model calls `check_growth_output()`, so a growth module that returns too few ages of weight at age stops it.
   expect_error(
     object = setup_default_parameters(data_4_model) |>
       initialize_fims(data = data_4_model) |>

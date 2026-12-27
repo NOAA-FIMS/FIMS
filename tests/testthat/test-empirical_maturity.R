@@ -10,7 +10,7 @@
 # empirical_maturity ----
 ## Setup ----
 # Empirical maturity reads the maturity_at_age rows of the data
-# (maturity_inputs()), and maturity_by_year() gives it to both cores for
+# (maturity_inputs()), and maturity_by_year() gives it to the model for
 # every model year and the year after the last.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)

@@ -542,7 +542,7 @@ test_that("the declared quantity names are the ones the model makes", {
       data_part_compositions
     )
   )
-  declared <- FIMS:::model_quantities[["CatchAtAge"]]
+  declared <- FIMS:::model_quantities[["Schedule"]]
   made_population_names <- character(0)
   made_fleet_names <- character(0)
   for (model in names(models)) {
@@ -580,36 +580,30 @@ test_that("the declared quantity names are the ones the model makes", {
 })
 
 test_that("the population quantities by year have the year after the last model year", {
-  for (core in c("catch_at_age", "schedule")) {
-    input <- withr::with_options(
-      list(fims.core = core),
-      initialize_fims(default_parameters, data = data_4_model)
+  input <- initialize_fims(default_parameters, data = data_4_model)
+  population <- FIMS:::model_predictions(
+    input[["parameters"]], input[["model_data"]]
+  )[["population"]]
+  is_next_year <- vapply(
+    population,
+    \(value) !is.matrix(value) && length(value) == n_years + 1,
+    logical(1)
+  )
+  #' @description Test that population_quantities_by_year lists every population quantity with 1 value per model year and the year after the last, and no other, so a data set by year reads their model years.
+  expect_setequal(
+    object = intersect(
+      FIMS:::population_quantities_by_year, names(population)
+    ),
+    expected = names(population)[is_next_year]
+  )
+  by_year_age <- population[FIMS:::population_quantities_by_year_age]
+  #' @description Test that each population quantity by year and age is a matrix with 1 row per model year and the year after the last, and 1 column per age, so a prior reads its value at a year and age.
+  expect_equal(
+    object = lapply(by_year_age, dim),
+    expected = lapply(
+      by_year_age, \(value) c(n_years + 1, length(get_ages(data_4_model)))
     )
-    population <- FIMS:::model_predictions(
-      input[["parameters"]], input[["model_data"]]
-    )[["population"]]
-    is_next_year <- vapply(
-      population,
-      \(value) !is.matrix(value) && length(value) == n_years + 1,
-      logical(1)
-    )
-    #' @description Test that population_quantities_by_year lists every population quantity with 1 value per model year and the year after the last, and no other, in both cores, so a data set by year reads their model years.
-    expect_setequal(
-      object = intersect(
-        FIMS:::population_quantities_by_year, names(population)
-      ),
-      expected = names(population)[is_next_year]
-    )
-    by_year_age <- population[FIMS:::population_quantities_by_year_age]
-    #' @description Test that each population quantity by year and age is a matrix with 1 row per model year and the year after the last, and 1 column per age, in both cores, so a prior reads its value at a year and age.
-    expect_equal(
-      object = lapply(by_year_age, dim),
-      expected = lapply(
-        by_year_age, \(value) c(n_years + 1, length(get_ages(data_4_model)))
-      ),
-      label = core
-    )
-  }
+  )
 })
 
 ## Edge handling ----
@@ -864,25 +858,12 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
     ),
     regexp = "fleet1_catch.*survey1_index.*spawning_biomass"
   )
-  #' @description Test that initialize_fims() stops when a survey is compared with fleet1's expected catch, which fleet1's catch data are also compared with.
+  #' @description Test that initialize_fims() stops when a survey is compared with fleet1's expected catch, which fleet1's catch data also read through their data component.
   expect_error(
     object = initialize_fims(
       default_parameters,
       data = with_formula(
         "index", "~ dlnorm(meanlog = fleet1.log_catch_expected, sdlog = 0.1)"
-      )
-    ),
-    regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
-  )
-  #' @description Test that initialize_fims() stops in the schedule core when a survey is compared with fleet1's expected catch, where fleet1's catch data read fleet1's rows through their data component.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(
-        default_parameters,
-        data = with_formula(
-          "index", "~ dlnorm(meanlog = fleet1.log_catch_expected, sdlog = 0.1)"
-        )
       )
     ),
     regexp = "fleet1_catch.*survey1_index.*fleet1.catch_expected"
@@ -909,7 +890,7 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
   )
 
   repeated_names <- FIMS:::density_name_table(
-    "Catchability.survey1.log_q", "CatchAtAge",
+    "Catchability.survey1.log_q", "Schedule",
     fleets = character(0), data_sets = c("survey.1_index", "survey.1_index")
   )
   data_spec <- list(

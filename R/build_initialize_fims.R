@@ -45,6 +45,16 @@ initialize_fims <- function(parameters, data) {
       "i" = "Check what was given with {.code class(parameters)}."
     ))
   }
+  # Every model runs on the schedule core. A script that asks for another
+  # core stops, rather than running the schedule core with no message.
+  core <- getOption("fims.core")
+  if (!is.null(core) && !identical(core, "schedule")) {
+    cli::cli_abort(c(
+      "x" = "{.var fims.core} is set to {.val {core}}, but FIMS has 1 core,
+      the schedule core. The catch-at-age core is removed.",
+      "i" = "Remove the option with {.code options(fims.core = NULL)}."
+    ))
+  }
   # dplyr steps such as slice() work within groups, so a grouped tibble is
   # ungrouped first.
   parameters <- dplyr::ungroup(parameters)
@@ -55,7 +65,17 @@ initialize_fims <- function(parameters, data) {
   # An old label holds a value on the working scale, so it stops before any
   # value is read.
   check_renamed_labels(parameters)
-  # Before the build, whose F checks read the estimation types.
+  # Checked before the build, as its F checks read the values and estimation
+  # types.
+  if (!is.numeric(parameters[["value"]])) {
+    cli::cli_abort(c(
+      "x" = "The {.var value} column of {.var parameters} is
+      {.cls {class(parameters[['value']])}}.",
+      "i" = "Parameter values must be numbers.",
+      "i" = "Convert it with {.code dplyr::mutate(parameters, value =
+      as.numeric(value))} and check the rows that become {.code NA}."
+    ))
+  }
   check_estimation_types(parameters)
   check_prior_rows(parameters)
   check_fleet_log_q_rows(parameters)
@@ -68,25 +88,12 @@ initialize_fims <- function(parameters, data) {
   # a form that is not in its table is named before any rule is read.
   check_form_names(parameters)
   check_values_not_by_age(parameters)
-  # The schedule core reads the partition and the schedule inputs, and
-  # leaves the parameters that modules read.
-  build <- NULL
-  axes <- character(0)
-  categories <- tibble::tibble(.rows = 1)
-  if (model_core() == "schedule") {
-    build <- schedule_build(parameters, data)
-    parameters <- build[["parameters"]]
-    axes <- build[["axes"]]
-    categories <- build[["categories"]]
-  } else {
-    check_catch_at_age_inputs(parameters, data)
-    check_missing_catch(parameters, data)
-    # The default Fmort_multiplier of 1 is F at its full value, as the
-    # catch-at-age model has it.
-    parameters <- dplyr::filter(
-      parameters, !.data[["label"]] %in% "Fmort_multiplier"
-    )
-  }
+  # schedule_build() reads the partition and the schedule inputs, and leaves
+  # the parameters that modules read.
+  build <- schedule_build(parameters, data)
+  parameters <- build[["parameters"]]
+  axes <- build[["axes"]]
+  categories <- build[["categories"]]
   check_initialize_inputs(parameters, data)
   check_catchability_rows(parameters, axes)
   check_retention_rows(parameters, categories, data)
@@ -114,12 +121,8 @@ initialize_fims <- function(parameters, data) {
   check_derived_rows(parameters, axes)
   model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
-  if (is.null(build)) {
-    model_data <- initialize_model_data(parameters, data)
-  } else {
-    model_data <- schedule_model_data(build, parameters, parameter_table, data)
-    check_index_catchability_components(model_data)
-  }
+  model_data <- schedule_model_data(build, parameters, parameter_table, data)
+  check_index_catchability_components(model_data)
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # The forms read natural values (natural_parameters()). A prior on a
   # natural value adds its Jacobian only for MCMC (fit_fims()).
@@ -207,7 +210,7 @@ initialize_fims <- function(parameters, data) {
     density_name_table(
       parameter_names, model_data[["model_type"]],
       names(model_data[["fleets"]]), names(model_data[["likelihoods"]]),
-      components = if (!is.null(build)) model_data[["schedule"]][["components"]]
+      components = model_data[["schedule"]][["components"]]
     )
   )
   check_shared_expected_rows(
@@ -295,123 +298,6 @@ initialize_fims <- function(parameters, data) {
     tibble = tibble,
     frame = data
   )
-}
-
-#' The model core initialize_fims() builds
-#'
-#' "catch_at_age" (the default) or "schedule", set with
-#' `options(fims.core = "schedule")`. The schedule core runs side by side
-#' with the catch-at-age model, and this option is internal.
-#' @noRd
-model_core <- function() {
-  core <- getOption("fims.core", "catch_at_age")
-  if (!identical(core, "catch_at_age") && !identical(core, "schedule")) {
-    cli::cli_abort(c(
-      "x" = "{.code options(fims.core)} is {.val {core}}.",
-      "i" = "It is {.val catch_at_age} or {.val schedule}."
-    ))
-  }
-  core
-}
-
-#' Stop when the inputs need the schedule core
-#'
-#' The catch-at-age model has no partition and no schedule, so it would
-#' leave these rows out with no error.
-#' @inheritParams initialize_fims
-#' @noRd
-check_catch_at_age_inputs <- function(parameters, data) {
-  # Found by label, whatever the module_name, since the catch-at-age model
-  # reads no row of these labels.
-  rules <- declared_rules()
-  schedule_labels <- unique(rules[["label"]][rules[["schedule_only"]]])
-  # setup_default_parameters() gives every fleet with catch a multiplier of
-  # 1, which the catch-at-age model has too.
-  is_default_multiplier <- parameters[["label"]] %in% "Fmort_multiplier" &
-    parameters[["value"]] %in% 1 &
-    parameters[["estimation_type"]] %in% "constant" &
-    is.na(parameters[["timing"]])
-  # setup_default_parameters() writes Fmort rows with the levels of each
-  # data column FIMS does not read itself, and a process or prior on Fmort
-  # copies them. With 1 catch row per fleet and year, the catch-at-age model
-  # reads these rows as they are. check_fleet_parameter_sizes() stops when a
-  # column gives a year more than 1 Fmort row, and
-  # check_catch_and_index_rows_by_year() stops when a year has more than 1
-  # catch row, such as a total and 1 row by the column.
-  has_partition <- any(parameters[["module_name"]] %in% "Partition")
-  axis_columns <- if (!has_partition) {
-    non_axis_columns(parameters, character(0), names(get_data(data)))
-  }
-  found <- c(
-    if (has_partition) "a partition",
-    if (length(axis_columns) > 0) paste("rows by", axis_columns),
-    intersect(schedule_labels, parameters[["label"]][!is_default_multiplier]),
-    if (any(get_data(data)[["type"]] %in% "fecundity_at_age")) {
-      "fecundity_at_age data"
-    },
-    if (any(!is.na(get_data(data)[["fraction"]]))) "a data fraction"
-  )
-  if (length(found) > 0) {
-    cli::cli_abort(c(
-      "x" = "The inputs have {.val {found}}, which the catch-at-age model
-      does not read.",
-      "i" = "The schedule core reads them. Build it with
-      {.code options(fims.core = \"schedule\")}.",
-      "i" = if (length(axis_columns) > 0) {
-        "Rows by {.val {axis_columns}} also need {?it/them} as {?an axis/axes}
-        of a partition ({.fn add_partition})."
-      }
-    ))
-  }
-  invisible(TRUE)
-}
-
-#' Stop when F is estimated for a fleet whose catch is -999 in every year
-#'
-#' The catch-at-age model fishes every fleet at its F in every year. With
-#' every catch -999, no catch data inform an estimated F, and a survey given
-#' catch rows of -999 would be fished as a fishery. A constant F,
-#' as in a model with no data that samples from the priors, is the user's
-#' choice. The schedule core stops for such a fleet whatever its F, as it
-#' fishes no category (check_fishing_rows()).
-#'
-#' @inheritParams initialize_fims
-#' @noRd
-check_missing_catch <- function(parameters, data) {
-  estimated_fleets <- parameters |>
-    dplyr::filter(
-      .data[["label"]] %in% "Fmort",
-      !.data[["estimation_type"]] %in% c("constant", NA)
-    ) |>
-    dplyr::pull("fleet")
-  # A share of the catch (catch_share_types) is not an amount, so it does
-  # not inform F.
-  data_rows <- get_data(data)
-  missing_catch <- data_rows |>
-    dplyr::filter(data_set_type(data_rows) %in% catch_amount_types) |>
-    dplyr::summarize(
-      is_missing = all(.data[["observed"]] == -999),
-      .by = "fleet"
-    ) |>
-    dplyr::filter(
-      .data[["is_missing"]], .data[["fleet"]] %in% estimated_fleets
-    ) |>
-    dplyr::pull("fleet")
-  if (length(missing_catch) == 0) {
-    return(invisible(TRUE))
-  }
-  # The hints are those of the schedule core (check_fishing_rows()).
-  cli::cli_abort(c(
-    "x" = "Every catch value of {cli::qty(length(missing_catch))}fleet{?s}
-    {.val {missing_catch}} is -999, and {?its/their} {.val Fmort} is
-    estimated with no catch data to inform it.",
-    "i" = "For a fishery, give known catch, or 0, in at least 1 year. If the
-    fleet does not fish, such as a survey, remove its catch rows and rerun
-    {.fn setup_default_parameters}.",
-    "i" = "Count the missing catch values of each fleet with
-    {.code dplyr::count(dplyr::filter(get_data(data), type == \"catch\"),
-    fleet, observed == -999)}."
-  ))
 }
 
 #' Hold a process's own parameters constant when no process uses them
@@ -515,8 +401,9 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
       ))
     }
     n_fmort <- count("Fmort")
-    # Every fleet reads its Fmort rows, in both cores. With axes,
-    # check_fishing_rows() checks the rows of the fleets with catch only.
+    # Every fleet needs Fmort rows, though only a fleet with catch reads
+    # them. check_fishing_rows() stops on the rows of a fleet without catch
+    # unless they are the constant rows setup_default_parameters() writes.
     if (sum(n_fmort) == 0) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has no Fmort rows.",
@@ -1335,15 +1222,6 @@ check_initialize_inputs <- function(parameters, data) {
     ))
   }
 
-  if (!is.numeric(parameters[["value"]])) {
-    cli::cli_abort(c(
-      "x" = "The {.var value} column of {.var parameters} is
-      {.cls {class(parameters[['value']])}}.",
-      "i" = "Parameter values must be numbers.",
-      "i" = "Convert it with {.code dplyr::mutate(parameters, value =
-      as.numeric(value))} and check the rows that become {.code NA}."
-    ))
-  }
   fleets <- stats::na.omit(unique(parameters[["fleet"]]))
   if (length(fleets) == 0) {
     cli::cli_abort(c(

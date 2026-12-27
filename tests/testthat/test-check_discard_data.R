@@ -108,13 +108,10 @@ test_that("`check_discard_data()` works with correct inputs", {
       with_retention(default_parameters, data_4_model), retained_only
     )
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` passes a fleet with only retained catch and no Retention rows, in each core.
-    expect_no_error(
-      object = initialize_fims(default_parameters, retained_only)
-    )
-  }
+  #' @description Test that `initialize_fims()` passes a fleet with only retained catch and no Retention rows.
+  expect_no_error(
+    object = initialize_fims(default_parameters, retained_only)
+  )
 })
 
 ## Edge handling ----
@@ -226,14 +223,11 @@ test_that("`check_discard_data()` returns correct error messages", {
     ),
     regexp = "catch and retained catch for\\s+year\\s+5\\."
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` stops for discarded catch for a fleet with no Retention rows, in each core.
-    expect_error(
-      object = initialize_fims(default_parameters, retained_and_discarded),
-      regexp = "fleet1.* has data that imply discards"
-    )
-  }
+  #' @description Test that `initialize_fims()` stops for discarded catch for a fleet with no Retention rows.
+  expect_error(
+    object = initialize_fims(default_parameters, retained_and_discarded),
+    regexp = "fleet1.* has data that imply discards"
+  )
   # The catch and its parts in a year, with some of them 0.
   contradiction <- function(...) {
     FIMS:::check_discard_data(retention_parameters, with_catch_rows(...))
@@ -480,20 +474,17 @@ test_that("`check_discard_data()` returns correct error messages", {
       "fits its total catch with its retained catch in years 1-30."
     )
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` stops a catch of NA with the check of finite values, which names the Fmort row, in each core.
-    expect_error(
-      object = initialize_fims(na_catch_parameters, na_catch),
-      regexp = "no finite value: .*Fleet.fleet1.Fmort"
+  #' @description Test that `initialize_fims()` stops a catch of NA with the check of finite values, which names the Fmort row.
+  expect_error(
+    object = initialize_fims(na_catch_parameters, na_catch),
+    regexp = "no finite value: .*Fleet.fleet1.Fmort"
+  )
+  #' @description Test that `initialize_fims()` builds a model with a retained catch of NA, which is missing.
+  expect_no_error(
+    object = suppressMessages(
+      initialize_fims(retention_parameters, na_retained)
     )
-    #' @description Test that `initialize_fims()` builds a model with a retained catch of NA, which is missing, in each core.
-    expect_no_error(
-      object = suppressMessages(
-        initialize_fims(retention_parameters, na_retained)
-      )
-    )
-  }
+  )
   # The catch with the share discarded, or with its retained catch in years
   # 11-20 and the share retained in every year, or with the share discarded
   # of males beside catch of females. Made before the expectations.

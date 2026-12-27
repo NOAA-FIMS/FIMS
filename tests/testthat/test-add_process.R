@@ -852,7 +852,7 @@ test_that("a hand-written process sd for each year is matched by year", {
   process <- FIMS:::resolve_densities(
     FIMS:::process_densities(initialized[["parameter_table"]]),
     FIMS:::density_name_table(
-      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      unique(initialized[["parameter_table"]][["name"]]), "Schedule",
       fleets = character(0), data_sets = character(0)
     )
   )[[1]]
@@ -920,7 +920,7 @@ test_that("a process sd for each year skips the sd of a constant year", {
   process <- FIMS:::resolve_densities(
     FIMS:::process_densities(initialized[["parameter_table"]]),
     FIMS:::density_name_table(
-      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      unique(initialized[["parameter_table"]][["name"]]), "Schedule",
       fleets = character(0), data_sets = character(0)
     )
   )[[1]]
@@ -965,7 +965,7 @@ test_that("a hand-written process mean of 1 row is read once for each year", {
   process <- FIMS:::resolve_densities(
     FIMS:::process_densities(initialized[["parameter_table"]]),
     FIMS:::density_name_table(
-      unique(initialized[["parameter_table"]][["name"]]), "CatchAtAge",
+      unique(initialized[["parameter_table"]][["name"]]), "Schedule",
       fleets = character(0), data_sets = character(0)
     )
   )[[1]]

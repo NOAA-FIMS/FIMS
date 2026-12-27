@@ -88,14 +88,11 @@ test_that("`check_maturity_rows()` returns correct error messages", {
     object = FIMS:::check_maturity_rows(both_forms),
     regexp = "2 forms:\\s+\"Empirical\"\\s+and\\s+\"Logistic\""
   )
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` stops on Maturity rows of 2 forms on each core, before the model fails with an error that does not name the rows.
-    expect_error(
-      object = initialize_fims(both_forms, data = data_with_maturity),
-      regexp = "uses 1 Maturity form"
-    )
-  }
+  #' @description Test that `initialize_fims()` stops on Maturity rows of 2 forms, before the model fails with an error that does not name the rows.
+  expect_error(
+    object = initialize_fims(both_forms, data = data_with_maturity),
+    regexp = "uses 1 Maturity form"
+  )
   #' @description Test that `initialize_fims()` stops on an extra inflection_point row for Empirical maturity, before the model fails with an error that does not name the rows.
   expect_error(
     object = empirical_parameters |>

@@ -1,7 +1,5 @@
-# Helpers for the tests of partitions and the schedule core ----
+# Helpers for the tests of partitions ----
 # data_big with an axis column, and parameter tibbles for models with axes.
-# The tests run the schedule core with
-# withr::local_options(fims.core = "schedule").
 
 #' Data with an axis column, all NA, and fecundity at age by category
 #'

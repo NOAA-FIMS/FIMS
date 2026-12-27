@@ -309,7 +309,7 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
     growth_module <- FIMS:::growth_modules[[unique(rows[["module_type"]])]]
     parameters <- parameters_by_label(rows)
     inputs <- growth_module[["inputs"]](data_4_model, rows, population_edges)
-    # population_biology() calls growth with do.call(), not call_module().
+    # evaluate_growth() calls growth with do.call(), not call_module().
     # von Bertalanffy growth has arguments for 2 forms each of L1, L2 and the
     # sd of length at age, and is given 1 of each. So every label must be an
     # argument, but not every argument has a label.

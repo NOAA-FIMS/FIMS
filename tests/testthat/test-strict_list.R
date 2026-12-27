@@ -100,18 +100,16 @@ test_that("`strict_list()` returns correct error messages", {
 
 test_that("`strict_list()` stops a fit when model code misspells a name", {
   input <- initialize_fims(default_parameters, data = data_4_model)
-  original_population_biology <- FIMS:::population_biology
+  original_category_biology <- FIMS:::category_biology
   # The mock reads "m" for "M". A plain list would give NULL, and
-  # exp(sum(NULL)) is 1, so the fit would run on with no error.
+  # exp(sum(NULL)) is 1, so the fit would run on with no error. The default
+  # model has 1 category.
   local_mocked_bindings(
-    population_biology = function(module_parameters, model_data,
-                                  population_data) {
-      biology <- original_population_biology(
-        module_parameters, model_data, population_data
-      )
-      biology[["mortality_M"]] <- biology[["mortality_M"]] *
+    category_biology = function(module_parameters, schedule, ...) {
+      categories <- original_category_biology(module_parameters, schedule, ...)
+      categories[[1]][["mortality_M"]] <- categories[[1]][["mortality_M"]] *
         exp(sum(module_parameters[["NaturalMortality"]][["m"]]))
-      biology
+      categories
     }
   )
   #' @description Test that `fit_fims()` stops with the strict-list error when model code reads a misspelled parameter name.

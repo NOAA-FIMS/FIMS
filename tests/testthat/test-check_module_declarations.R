@@ -17,9 +17,8 @@ example_declaration <- list(
   required = TRUE,
   labels = tibble::tribble(
     ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
-    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
-    "example_label", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, FALSE, NA,
-    NA
+    ~upper, ~is_input, ~process_mean, ~process_structures,
+    "example_label", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, NA, NA
   )
 )
 
@@ -221,7 +220,7 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
     expected = tibble::tibble(
       by_age = NA_character_, by_year = NA_character_, per_category = FALSE,
       transformation = "identity", lower = list(-Inf), upper = list(Inf),
-      schedule_only = FALSE, is_input = FALSE, process_mean = NA_character_,
+      is_input = FALSE, process_mean = NA_character_,
       process_structures = list(NULL)
     )
   )
@@ -307,20 +306,10 @@ test_that("`check_module_declarations()` returns correct error messages", {
   )
   misspelled_mean <- example_declaration
   misspelled_mean[["labels"]][["process_mean"]] <- "log_expected_recruitmnt"
-  #' @description Test that a process mean that is not 0 or a population quantity of both cores, here a misspelled one, returns an error.
+  #' @description Test that a process mean that is not 0 or a population quantity, here a misspelled one, returns an error.
   expect_error(
     object = FIMS:::check_module_declarations(
       list(Example = misspelled_mean)
-    ),
-    regexp = "\"example_label\" has a `process_mean`"
-  )
-  # The spawning output is a population quantity of the schedule core only.
-  one_core_mean <- example_declaration
-  one_core_mean[["labels"]][["process_mean"]] <- "spawning_output"
-  #' @description Test that a process mean that only 1 core makes returns an error.
-  expect_error(
-    object = FIMS:::check_module_declarations(
-      list(Example = one_core_mean)
     ),
     regexp = "\"example_label\" has a `process_mean`"
   )
@@ -332,15 +321,6 @@ test_that("`check_module_declarations()` returns correct error messages", {
       list(Example = unknown_structure)
     ),
     regexp = "\"example_label\" has `process_structures`"
-  )
-  input_in_both_cores <- example_declaration
-  input_in_both_cores[["labels"]][["is_input"]] <- TRUE
-  #' @description Test that an input that the catch-at-age core would read returns an error.
-  expect_error(
-    object = FIMS:::check_module_declarations(
-      list(Example = input_in_both_cores)
-    ),
-    regexp = "not `schedule_only`"
   )
   repeated <- example_declaration
   repeated[["labels"]] <- dplyr::bind_rows(

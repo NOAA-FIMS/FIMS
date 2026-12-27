@@ -90,9 +90,8 @@ removal_mortality_at_age <- function(fishing_mortality_at_age, retention) {
 
 #' Retained, discarded and dead discarded catch of 1 fleet
 #'
-#' The catch-at-age core has 1 category. The schedule core gives the catch
-#' and retention of each category the fleet fishes, since retention and
-#' discard mortality can differ by category.
+#' The model gives the catch and retention of each category the fleet
+#' fishes, since retention and discard mortality can differ by category.
 #'
 #' @param catch_numbers_at_age A list of the fleet's catch numbers at age,
 #'   years by ages, 1 per category.
@@ -145,8 +144,7 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' catch. check_discard_data() stops a fleet with no Retention rows that has
 #' discarded catch data, so a fleet with them has retention_quantities(). The
 #' schedule core calls this in observation_predictions()
-#' (R/core_schedule_step_year.R), and the catch-at-age core in
-#' catch_and_index_predictions().
+#' (R/core_schedule_step_year.R).
 #'
 #' The share retained or discarded, by weight or by numbers
 #' (`observed_catch_retained_proportion_units` and
@@ -204,15 +202,14 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' not change. The numbers at age of each part, R C for the retained catch
 #' and (1 - R) C for the discarded catch (retention_quantities()), become
 #' compositions as the catch numbers at age do in composition_predictions()
-#' and age_to_length_predictions() (R/core_catch_at_age.R): ageing error moves
+#' and age_to_length_predictions() (R/core_compositions.R): ageing error moves
 #' the age composition and conditional age-at-length to read ages, and the
 #' age-to-length key moves the proportions at true age to length. A fleet
 #' with no Retention rows keeps every fish, so its retained numbers are its
 #' catch numbers. check_discard_compositions() stops a fleet with no
 #' Retention rows that has discarded compositions, so a fleet with them has
 #' retention_quantities(). The schedule core calls this in
-#' observation_predictions() (R/core_schedule_step_year.R), and the catch-at-age
-#' core in fleet_predictions().
+#' observation_predictions() (R/core_schedule_step_year.R).
 #'
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @param catch_and_index The fleet's catch quantities, with its
@@ -1118,10 +1115,10 @@ retention_declaration <- list(
   owner = "fleet",
   required = FALSE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
-    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
-    "asymptote", NA, NA, FALSE, "logit", 0, 1, FALSE, FALSE, NA, NA,
-    "discard_mortality", "each_or_all", NA, FALSE, "identity", -Inf, Inf,
-    FALSE, FALSE, NA, NA
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+    ~is_input, ~process_mean, ~process_structures,
+    "asymptote", NA, NA, FALSE, "logit", 0, 1, FALSE, NA, NA,
+    "discard_mortality", "each_or_all", NA, FALSE, "identity", -Inf, Inf, FALSE,
+    NA, NA
   )
 )

@@ -97,18 +97,14 @@ test_that("initialize_fims() sets the path of each module parameter", {
 
 test_that("a fleet name with a \".\" gives the same objective", {
   # The prior reads the slope by flat name, and the module by its path.
-  for (core in c("catch_at_age", "schedule")) {
-    withr::with_options(list(fims.core = core), {
-      plain <- objective_at_moved_point(
-        input_with_slope_prior(data_big, "fleet1")
-      )
-      dotted <- objective_at_moved_point(
-        input_with_slope_prior(data_dotted_fleet, "fleet.1")
-      )
-    })
-    #' @description Test that a fleet named "fleet.1" gives the objective and gradient of the same model with the fleet named "fleet1", in both model cores.
-    expect_identical(object = dotted, expected = plain)
-  }
+  plain <- objective_at_moved_point(
+    input_with_slope_prior(data_big, "fleet1")
+  )
+  dotted <- objective_at_moved_point(
+    input_with_slope_prior(data_dotted_fleet, "fleet.1")
+  )
+  #' @description Test that a fleet named "fleet.1" gives the objective and gradient of the same model with the fleet named "fleet1".
+  expect_identical(object = dotted, expected = plain)
 })
 
 ## Edge handling ----

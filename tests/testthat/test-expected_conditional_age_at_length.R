@@ -121,8 +121,7 @@ test_that("conditional age-at-length gives a finite likelihood where an age cann
     ) |>
     dplyr::select(-"key")
   parameters <- setup_default_parameters(data = data_4_model)
-  get_model <- function(data, core) {
-    withr::local_options(fims.core = core)
+  get_model <- function(data) {
     frame <- FIMSFrame(data)
     get_obj(fit_fims(initialize_fims(parameters, frame), optimize = FALSE))
   }
@@ -133,37 +132,35 @@ test_that("conditional age-at-length gives a finite likelihood where an age cann
   n_ages <- length(get_ages(data_4_model))
   counts <- matrix(caal_rows[["observed"]], ncol = n_ages, byrow = TRUE)
 
-  for (core in c("catch_at_age", "schedule")) {
-    model_with_caal <- get_model(dplyr::bind_rows(data_big, caal_rows), core)
-    model_without_caal <- get_model(data_big, core)
-    # 1 row per year and length bin, in the order of caal_rows, with 1 column
-    # per age. `[[1]]` is fleet1.
-    expected <- matrix(
-      report(model_with_caal)[["conditional_age_at_length_proportion"]][[1]],
-      ncol = n_ages, byrow = TRUE
-    )
-    caal_nll <- -sum(vapply(seq_len(nrow(counts)), function(row) {
-      stats::dmultinom(counts[row, ], prob = expected[row, ], log = TRUE)
-    }, numeric(1)))
-    #' @description Test that some ages have 0 fish and an expected proportion of exactly 0, in each core.
-    expect_true(
-      object = any(expected == 0 & counts == 0),
-      label = paste(core, "ages with 0 fish and a proportion of 0")
-    )
-    #' @description Test that conditional age-at-length adds the `stats::dmultinom()` negative log-likelihood of its rows to the joint negative log-likelihood when some ages have an expected proportion of 0, in each core.
-    expect_equal(
-      object = report(model_with_caal)[["jnll"]] -
-        report(model_without_caal)[["jnll"]],
-      expected = caal_nll,
-      tolerance = 1e-8,
-      label = paste(core, "change in the joint negative log-likelihood")
-    )
-    #' @description Test that the gradient of a model with conditional age-at-length is finite when some ages have an expected proportion of 0, in each core.
-    expect_true(
-      object = all(is.finite(model_with_caal[["gr"]]())),
-      label = paste(core, "gradient is finite")
-    )
-  }
+  model_with_caal <- get_model(dplyr::bind_rows(data_big, caal_rows))
+  model_without_caal <- get_model(data_big)
+  # 1 row per year and length bin, in the order of caal_rows, with 1 column
+  # per age. `[[1]]` is fleet1.
+  expected <- matrix(
+    report(model_with_caal)[["conditional_age_at_length_proportion"]][[1]],
+    ncol = n_ages, byrow = TRUE
+  )
+  caal_nll <- -sum(vapply(seq_len(nrow(counts)), function(row) {
+    stats::dmultinom(counts[row, ], prob = expected[row, ], log = TRUE)
+  }, numeric(1)))
+  #' @description Test that some ages have 0 fish and an expected proportion of exactly 0.
+  expect_true(
+    object = any(expected == 0 & counts == 0),
+    label = "ages with 0 fish and a proportion of 0"
+  )
+  #' @description Test that conditional age-at-length adds the `stats::dmultinom()` negative log-likelihood of its rows to the joint negative log-likelihood when some ages have an expected proportion of 0.
+  expect_equal(
+    object = report(model_with_caal)[["jnll"]] -
+      report(model_without_caal)[["jnll"]],
+    expected = caal_nll,
+    tolerance = 1e-8,
+    label = "change in the joint negative log-likelihood"
+  )
+  #' @description Test that the gradient of a model with conditional age-at-length is finite when some ages have an expected proportion of 0.
+  expect_true(
+    object = all(is.finite(model_with_caal[["gr"]]())),
+    label = "gradient is finite"
+  )
 })
 
 ## Error handling ----

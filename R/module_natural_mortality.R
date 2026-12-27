@@ -46,7 +46,7 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
 # Forms, by the `module_type` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R). Every row is
 # constant, as M is in most assessments. Each form returns M at every age, so
-# both cores read a years-by-ages matrix of M (natural_mortality_at_age()).
+# the model reads a years-by-ages matrix of M (natural_mortality_at_age()).
 natural_mortality_forms <- list(
   # 1 M of 0.2 for every age and year. It varies by age or year only when
   # the user gives rows by age or year, or adds a process (add_process()).
