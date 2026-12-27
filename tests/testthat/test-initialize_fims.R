@@ -527,6 +527,29 @@ test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently o
   expect_equal(population[["growth_inputs"]][["reference_ages"]], c(4, 18))
 })
 
+test_that("`initialize_fims()` reads each fleet's age-to-length key at the fleet's own length bins", {
+  # The age-to-length keys of a model at its starting values.
+  get_keys <- function(frame) {
+    setup_vonb_parameters(frame) |>
+      initialize_fims(data = frame) |>
+      fit_fims(optimize = FALSE, report_age_to_length_conversion_derived = TRUE) |>
+      get_obj() |>
+      (\(obj) obj[["report"]]()[["age_to_length_conversion_derived"]])()
+  }
+  # Population bins 100 mm wide, so the fleet edges at 50, 150, ... mm fall
+  # inside them.
+  coarse_frame <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    population_length_bin_rows(seq(0, 1200, by = 100))
+  ))
+  #' @description Test that 100 mm population length bins, which the 50 mm fleet bins split, give each fleet the age-to-length key of the model with 1 mm population bins, as each key is read at its fleet's own bins.
+  expect_equal(
+    object = get_keys(coarse_frame),
+    expected = get_keys(data),
+    tolerance = 1e-12
+  )
+})
+
 test_that("`initialize_fims()` sets the population length bins from `length_bin` rows with `fleet = NA`", {
   bins_frame <- FIMSFrame(dplyr::bind_rows(
     data_big,
@@ -542,12 +565,10 @@ test_that("`initialize_fims()` sets the population length bins from `length_bin`
     population[["growth_inputs"]][["length_edges"]],
     seq(0, 1200, by = 50)
   )
-  # The fleet1 bins are the population bins up to 1100 mm, and its last bin
-  # holds all fish of 1100 mm or more.
-  #' @description Test that the fleet1 age-to-length key maps each population length bin to the fleet bin that holds it.
+  #' @description Test that `initialize_fims()` stores the fleet1 length bin edges, with the last bin as wide as the bin before it, for its age-to-length key from growth.
   expect_equal(
-    bins_input[["model_data"]][["fleets"]][["fleet1"]][["rebin_weights"]],
-    rbind(diag(23), c(rep(0, 22), 1))
+    bins_input[["model_data"]][["fleets"]][["fleet1"]][["derived_key_edges"]],
+    seq(0, 1150, by = 50)
   )
 
   #' @description Test that `initialize_fims()` builds 1-unit population length bins from the fleet length bins when there are no `length_bin` rows with `fleet = NA`.
@@ -2575,17 +2596,6 @@ test_that("`initialize_fims()` returns correct errors and warnings for populatio
       data = bins_frame
     ),
     "not\\s+used\\s+because\\s+growth\\s+is"
-  )
-  #' @description Test that `initialize_fims()` errors when a population length bin is wider than a fleet length bin it overlaps.
-  expect_error(
-    initialize_fims(
-      parameters = setup_vonb_parameters(data),
-      data = dplyr::bind_rows(
-        data_big,
-        population_length_bin_rows(seq(0, 1200, by = 100))
-      )
-    ),
-    "wider\\s+than\\s+a\\s+length\\s+bin"
   )
 })
 

@@ -35,7 +35,7 @@ test_that("`default_population_edges()` returns correct outputs for edge cases",
 
 ## Error handling ----
 test_that("`default_population_edges()` returns correct error messages", {
-  #' @description Test that `default_population_edges()` errors when a fleet has length bins narrower than the 1-unit population bins.
+  #' @description Test that `default_population_edges()` errors when a fleet has length bins narrower than the 1-unit population bins, which would give a coarse weight at age.
   expect_error(
     object = FIMS:::default_population_edges(
       list(fleet1 = seq(0, 10, by = 0.5))

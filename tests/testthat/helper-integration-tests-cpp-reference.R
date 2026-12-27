@@ -217,13 +217,15 @@ with_no_survey_catch <- function(cpp) {
 #'
 #' @param cpp A configuration from the C++ reference fixture, with `data`,
 #'   `parameters`, `values`, `start` and `perturbed`.
+#' @param relative_to_largest Names of the reports whose differences are
+#'   relative to the largest value of the report, not to each value.
 #' @return A list with the number of C++ values that have no RTMB value
 #'   (`n_unmatched`), the largest relative difference in the starting values
 #'   (`starting_values`), and for `start` and `perturbed` the largest relative
 #'   difference in `jnll`, `nll_components`, `gradient` and each C++ report
 #'   quantity (`reports`, named). A report C++ gives as empty and RTMB does not
 #'   give has a difference of 0.
-compare_with_cpp <- function(cpp) {
+compare_with_cpp <- function(cpp, relative_to_largest = character()) {
   rtmb <- rtmb_objective(cpp[["parameters"]], FIMSFrame(cpp[["data"]]))
   obj <- rtmb[["obj"]]
   rtmb_keys <- rtmb_parameter_keys(
@@ -254,9 +256,16 @@ compare_with_cpp <- function(cpp) {
       reports = purrr::map_dbl(
         purrr::set_names(names(expected[["reports"]])),
         \(name) {
+          cpp_report <- expected[["reports"]][[name]]
           max_relative_difference(
             unlist(report[[name]], use.names = FALSE),
-            expected[["reports"]][[name]]
+            cpp_report,
+            floor = if (name %in% relative_to_largest &&
+              length(cpp_report) > 0) {
+              max(abs(cpp_report[is.finite(cpp_report)]), 0)
+            } else {
+              0
+            }
           )
         }
       )

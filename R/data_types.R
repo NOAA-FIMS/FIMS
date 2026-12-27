@@ -666,9 +666,7 @@ read_components <- function(components, data, parameters, fleets) {
     fleet_data <- initialize_fleet(
       frame, parameters, fleet, fleet_level[["length_bins"]],
       edges = NULL,
-      rebin = if (utils::hasName(fleet_level, "rebin_weights")) {
-        fleet_level[["rebin_weights"]]
-      }
+      derived_key_edges = fleet_level[["derived_key_edges"]]
     )
     # The fleet's settings, not the component's: the component's data hold
     # 1 type only.

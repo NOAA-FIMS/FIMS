@@ -27,10 +27,12 @@ rows have an age outside them.}
 
 \item{length_bins}{The lower edges of the population length bins, such as
 \code{seq(10, 80, by = 5)}. The last bin is as wide as the bin before it.
-\code{NULL}, the default, takes them from the \code{length_bin} rows with
-\code{fleet = NA}, if the data have any. Given bins are added to the data as
-those rows, and stop \code{FIMSFrame()} if the data have such rows with other
-lengths.}
+These bins must span every fleet's length bins. When growth models
+length, they give weight at age, and each fleet's length data are read
+at that fleet's own bins. \code{NULL}, the default, takes them from the \code{length_bin}
+rows with \code{fleet = NA}, if the data have any. Given bins are added to the
+data as those rows, and stop \code{FIMSFrame()} if the data have such rows
+with other lengths.}
 
 \item{years}{The model years, whole numbers that each add 1 to the year
 before, such as \code{1990:2029}. \code{NULL}, the default, takes the years from

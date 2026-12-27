@@ -161,13 +161,6 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
         label = paste(case, output)
       )
     }
-    #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with a parameter constant by year gives the length distribution of `von_bertalanffy_schnute_growth()` in every year.
-    expect_equal(
-      object = constant[["length_probability"]],
-      expected = rep(list(curve[["length_probability"]]), n_years + 1),
-      tolerance = 1e-12,
-      label = paste(case, "length_probability")
-    )
   }
 
   # k is 0.3 in year 20 and 0.18 in the other years. Lengths in year 20 grew
@@ -279,6 +272,28 @@ test_that("a model with growth by year gives the known objective and lengths", {
     object = mean_length[20:22, ],
     expected = rbind(
       curve_length, year_21, grow_1_year(year_21, 0.18, linf(0.18))
+    ),
+    tolerance = 1e-12,
+    ignore_attr = TRUE
+  )
+  # Each year's key is that year's normal length at age, integrated over the
+  # fleet1 length bins (lower edges 0 to 1100 mm by 50 mm).
+  raised_report <- raised_obj[["report"]]()
+  sd_length <- matrix(
+    raised_report[["growth_sd_LAA"]][[1]], length(years),
+    byrow = TRUE
+  )
+  fleet1_edges <- seq(0, 1150, by = 50)
+  n_ages <- ncol(mean_length)
+  fleet1_key <- matrix(
+    raised_report[["age_to_length_conversion_derived"]][[1]],
+    ncol = length(fleet1_edges) - 1, byrow = TRUE
+  )
+  #' @description Test that a model with k raised in year 20 reads the year-21 age-to-length key of fleet1 from that year's mean and SD of length at age, at the fleet1 bin edges.
+  expect_equal(
+    object = fleet1_key[20 * n_ages + seq_len(n_ages), ],
+    expected = FIMS:::length_distribution(
+      mean_length[21, ], sd_length[21, ], fleet1_edges
     ),
     tolerance = 1e-12,
     ignore_attr = TRUE

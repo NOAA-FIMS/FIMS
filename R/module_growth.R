@@ -5,8 +5,8 @@
 # rows, including the start of the year after the last model year) when it is
 # data that change by year, or when growth parameters vary by year. Weight is
 # in the units of the weight-at-age data (mt per fish in data_big). Modules
-# that model length also return the distribution of length at age, which the
-# age-to-length key uses.
+# that model length also return the mean and SD of length at age, from which
+# each fleet's age-to-length key is read at the fleet's own length bins.
 #
 # Growth modules need inputs that are not parameters (weight data, ages, a
 # length grid), so each type also has an inputs function. Both are listed in
@@ -66,8 +66,9 @@ ewaa_growth <- function(weight_at_age) {
 #'   form at a1, and the switch cannot depend on an estimated value.
 #' @param length_edges Data: edges of the population length bins, or NULL
 #'   when neither the fleets nor the population have length bins.
-#' @return A list with weight at age, mean and SD of length at age, and, with
-#'   length bins, the probability of each population length bin at each age.
+#' @return A list with weight at age and the mean and SD of length at age.
+#'   With length bins, it also has the 2 length-weight parameters, for the
+#'   weight at the midpoint of each fleet length bin.
 #' @noRd
 von_bertalanffy_schnute_growth <- function(age,
                                            log_growth_coefficient,
@@ -209,8 +210,7 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
     length_weight_a = length_weight_a,
     length_weight_b = length_weight_b,
     mean_length_at_age = mean_length,
-    sd_length_at_age = sd_length,
-    length_probability = length_probability
+    sd_length_at_age = sd_length
   )
 }
 
@@ -273,9 +273,8 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #'   is a matrix with 1 row per model year.
 #' @param n_years Number of model years.
 #' @return The outputs of von_bertalanffy_schnute_growth(), with 1 row per
-#'   year (n_years + 1 rows) for weight, mean and SD of length at age, 1
-#'   value per year for length_weight_a and length_weight_b, and a list with
-#'   1 length_probability per year.
+#'   year (n_years + 1 rows) for weight, mean and SD of length at age, and 1
+#'   value per year for length_weight_a and length_weight_b.
 #' @noRd
 von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
                                                    n_years) {
@@ -299,7 +298,6 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
   sd_length <- matrix(0, n_rows, n_ages)
   length_weight_a <- numeric(n_rows)
   length_weight_b <- numeric(n_rows)
-  length_probability <- list()
   previous_year <- NULL
   for (year in seq_len(n_rows)) {
     values <- lapply(parameters, function(value) {
@@ -374,7 +372,6 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
       length_weight_b[year], inputs[["length_edges"]]
     )
     weight_at_age[year, ] <- at_length[["weight_at_age"]]
-    length_probability[[year]] <- at_length[["length_probability"]]
   }
 
   growth <- list(
@@ -382,8 +379,7 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
     length_weight_a = length_weight_a,
     length_weight_b = length_weight_b,
     mean_length_at_age = mean_length,
-    sd_length_at_age = sd_length,
-    length_probability = length_probability
+    sd_length_at_age = sd_length
   )
   # With no length bins there is no length distribution (growth_at_length()).
   if (is.null(inputs[["length_edges"]])) {
@@ -940,10 +936,7 @@ growth_natural_specs <- function(parameter_table) {
 check_growth_output <- function(growth, module_type, n_ages, n_years) {
   # Size of each output: its number of values, or its rows and columns for a
   # matrix. An output by year has n_years + 1 rows or values (see the top of
-  # this file), and length_probability by year is a list with 1 matrix per
-  # year. The columns of length_probability are the population length bins.
-  # They are not checked here, because the product with a fleet's rebin
-  # weights stops if they do not match.
+  # this file).
   by_age <- function(output) {
     if (is.matrix(growth[[output]])) c(n_years + 1, n_ages) else n_ages
   }
@@ -952,11 +945,6 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
     weight_at_age = by_age("weight_at_age"),
     mean_length_at_age = by_age("mean_length_at_age"),
     sd_length_at_age = by_age("sd_length_at_age"),
-    length_probability = if (is_by_year) {
-      n_years + 1
-    } else {
-      c(n_ages, NCOL(growth[["length_probability"]]))
-    },
     length_weight_a = if (is_by_year) n_years + 1 else 1,
     length_weight_b = if (is_by_year) n_years + 1 else 1
   )

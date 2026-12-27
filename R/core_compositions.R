@@ -141,9 +141,9 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 #' The age-to-length key and conditional age-at-length of 1 fleet
 #'
 #' The age-to-length key, P(length bin | age), is either a fixed key from the
-#' data (1, or 1 per year), or, when initialize_fims() stored rebin weights
-#' for the fleet, the growth length distribution moved onto the fleet's
-#' length bins, 1 per model year when growth varies by year.
+#' data (1, or 1 per year), or, when initialize_fims() stored the fleet's
+#' `derived_key_edges`, normal length at age from growth integrated over the
+#' fleet's own length bins, 1 per model year when growth varies by year.
 #'
 #' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
 #' @param biology A list with the population's `growth`.
@@ -163,9 +163,11 @@ age_to_length_predictions <- function(fleet_data, biology,
     fleet_data[["age_to_length_conversion"]]
   }
   derived <- list()
-  if (utils::hasName(fleet_data, "rebin_weights")) {
+  if (utils::hasName(fleet_data, "derived_key_edges")) {
     growth <- biology[["growth"]]
-    length_probability <- growth[["length_probability"]]
+    mean_length <- growth[["mean_length_at_age"]]
+    sd_length <- growth[["sd_length_at_age"]]
+    edges <- fleet_data[["derived_key_edges"]]
     # Mean weight at age implied by the fleet's key: weight at each bin's
     # midpoint, averaged over P(length bin | age). Reported only.
     weight_at_bin <- function(year) {
@@ -174,22 +176,19 @@ age_to_length_predictions <- function(fleet_data, biology,
         growth[["length_weight_a"]][year], growth[["length_weight_b"]][year]
       )
     }
-    if (is.matrix(length_probability)) {
-      key <- age_to_length_conversion_derived(
-        length_probability, fleet_data[["rebin_weights"]]
-      )
+    if (!is.matrix(mean_length)) {
+      key <- length_distribution(mean_length, sd_length, edges)
       mean_weight_at_age <- key %*% weight_at_bin(1)
       mean_weight_by_year <- RTMB::matrix(
         as.vector(mean_weight_at_age), n_years, length(mean_weight_at_age),
         byrow = TRUE
       )
     } else {
-      # Growth by year has 1 distribution per year, and 1 more for the year
-      # after the last model year, which has no fleet predictions.
-      key <- lapply(
-        length_probability[seq_len(n_years)], age_to_length_conversion_derived,
-        rebin_matrix = fleet_data[["rebin_weights"]]
-      )
+      # Growth by year has 1 row per year, and 1 more for the year after the
+      # last model year, which has no fleet predictions.
+      key <- lapply(seq_len(n_years), function(year) {
+        length_distribution(mean_length[year, ], sd_length[year, ], edges)
+      })
       mean_weight_by_year <- matrix(0, n_years, nrow(key[[1]]))
       for (year in seq_len(n_years)) {
         mean_weight_by_year[year, ] <- key[[year]] %*% weight_at_bin(year)

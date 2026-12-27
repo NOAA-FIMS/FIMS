@@ -799,9 +799,9 @@ length(report[["age_to_length_conversion"]][[1]])
 
 This branch changed more than "turning on growth estimation". The Growth module now prepares growth products, including mean length-at-age, standard deviation of length-at-age, and mean weight-at-age. But the larger change is that these products now move through the new size subsystem before they are used by fleets.
 
-The size subsystem separates population biology from fleet observation biology. Growth defines the biological size structure of the population. Those growth products are then used to build `ProbSize`, the probability that a fish of a given year and age falls into a particular population size bin. The growth-derived age-to-length pathway then maps those population size probabilities onto the fleet observation bins used by the length-composition data.
+The size subsystem separates population biology from fleet observation biology. Growth defines the biological size structure of the population, the mean and SD of length at each age. Each fleet's growth-derived age-to-length conversion is the probability that a fish of a given year and age falls into each of that fleet's length bins. It is read from the normal length distribution at the fleet's own bin edges, so each fleet's bins can differ.
 
-The biological size grid remains separate from fleet observation bins, and user-specified size grids are preserved when provided; FIMS only builds a default grid when needed. This grid is the population length bins. Users set it with `length_bin` rows that have `fleet = NA` and `timing = NA`, as described in `vignette("fims-input-data", package = "FIMS")`.
+The biological size grid is the population length bins, kept separate from the fleet observation bins. It gives weight at age, the weight at each bin's midpoint averaged over the length distribution at each age. FIMS keeps the grid users give and builds a default grid only when needed. Users set it with `length_bin` rows that have `fleet = NA` and `timing = NA`, as described in `vignette("fims-input-data", package = "FIMS")`.
 
 Conceptually, the path is:
 
@@ -810,15 +810,15 @@ estimated VonBertalanffySchnute Growth parameters
         |
         v
 mean length-at-age and SD length-at-age
-        |
-        v
-population size probabilities
-        |
-        v
-fleet observation-bin probabilities
-        |
-        v
-length-composition and catch calculations
+        |                                   |
+        v                                   v
+fleet observation-bin probabilities,      population length bins
+at each fleet's own bins                    |
+        |                                   v
+        v                                 weight at age
+length-composition and conditional          |
+age-at-length predictions                   v
+                                          catch and biomass
 ```
 
 ## Next Steps

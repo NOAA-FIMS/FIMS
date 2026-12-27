@@ -397,7 +397,7 @@ FIMS::data_big |>
 
 The length-composition data are similar to the age compositions, except with values in the `length` column and `age = NA`. The `length` column identifies the length bin for each observation by its lower edge. A bin holds lengths from its lower edge up to the next lower edge. For example, with `length` values of 0, 50, ..., 1100, the bin labeled `250` includes fish measuring at least 250 mm but less than 300 mm (250–299 mm for whole-number measurements). The next bin, labeled `300`, includes fish measuring at least 300 mm but less than 350 mm (`[300, 350)` in interval notation). When growth is estimated in FIMS, the first bin also holds all smaller fish and the last bin holds all larger fish. With fixed `age_to_length_conversion` rows, those rows set what each bin holds. The `observed` column contains either the number or the proportion of fish in each length bin. The `unit` column should be either "number" or "proportion". The `uncertainty` column holds a formula with the input sample size for the time step, for example `"~ dmultinom(prob = lengthcomp_proportion, size = 200)"`, repeated across all length bins in that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion. When it is set to a number, the sample size is ignored. The offsets work the same as for age compositions.
 
-When length compositions are included, FIMS needs a way to convert numbers at age into numbers at length. This can come from fixed `age_to_length_conversion` rows or from a growth-derived age-to-length conversion using the VonB-Schnute Growth module.
+When length compositions are included, FIMS needs a way to convert numbers at age into numbers at length. This can come from fixed `age_to_length_conversion` rows or from a growth-derived age-to-length conversion using the VonB-Schnute Growth module. A growth-derived conversion is read at each fleet's own length bins, so fleets can use different bins (see "Length bins" below).
 
 ```{r data_big-length_comp}
 # first three rows of the length composition data
@@ -429,13 +429,88 @@ For `length_bin` rows, the `length` column contains the lower edge of each lengt
 
 `length_bin` rows with `fleet = NA` and `timing = NA` set the population length bins. The `length_bins` argument of `FIMSFrame()` writes these rows from the lower edges you give it. These bins are for the whole population and do not set bins for any fleet. This differs from `age_to_length_conversion` rows, where `fleet = NA` means the conversion is shared by all fleets.
 
-Growth uses the population bins for the distribution of length at each age. FIMS then maps that distribution onto each fleet's bins to get the expected length composition for that fleet. The population bins must cover every fleet's bins, and no population bin can be wider than a fleet bin it overlaps.
+Growth gives the mean and SD of length at each age, and length at age is normal. Each fleet's age-to-length key, the share of fish of each age that fall in each length bin, reads that distribution at the fleet's own bins. For example, the share of age-5 fish in the bin from 250 to 300 mm is the normal probability of a length in that range.
 
-For example, suppose a fleet has bins of 0 to 50 mm and 50 to 100 mm. Population bins of 0 to 25, 25 to 50, 50 to 75, and 75 to 100 mm meet these rules, and the fleet edge at 50 mm is also a population edge. A different set of population bins with a bin of 40 to 60 mm would cross that edge. FIMS splits the fish in that bin between the 2 fleet bins by how much of the bin falls in each, as if fish were spread evenly within the bin. Here half go to each fleet bin. Making every fleet bin edge a population bin edge avoids this split.
+So each fleet can have its own bins, and they need not line up with the population bins or with another fleet's bins. The population bins give weight at age: the weight at each bin's midpoint, averaged over the length distribution at each age.
+
+The first and last population bins hold all smaller and all larger fish at the bin's midpoint weight. So give population bins that are narrow next to the spread of length at each age, and that run from below the smallest fish to above the largest. `FIMSFrame()` stops when they do not span every fleet's bins, but it cannot check that they reach the smallest and largest fish.
+
+Below, the length compositions of every fleet are summed into 100 mm bins, and the expected fleet1 compositions are compared. Both sets of bins read the same length distribution, so the expected share in each 100 mm bin is the sum of the 2 50 mm bins inside it, and the difference printed below is near 0.
+
+```{r length-bins-own-edges}
+# With growth estimated in FIMS, weight at age and the age-to-length
+# conversion come from growth, so those rows are removed.
+data_50_mm <- FIMS::data_big |>
+  dplyr::filter(!type %in% c("weight_at_age", "age_to_length_conversion"))
+# the same data with the length compositions summed into 100 mm bins
+data_100_mm <- data_50_mm |>
+  dplyr::mutate(length = dplyr::if_else(
+    type == "length_comp", floor(length / 100) * 100, length
+  )) |>
+  dplyr::summarize(observed = sum(observed), .by = -observed)
+# the expected fleet1 length composition of a model at its starting values
+expected_length_composition <- function(data) {
+  frame <- FIMSFrame(data)
+  setup_default_parameters(frame) |>
+    dplyr::filter(module_name != "Growth") |>
+    dplyr::bind_rows(
+      setup_default_Growth(frame, module_type = "VonBertalanffySchnute")
+    ) |>
+    initialize_fims(data = frame) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates() |>
+    dplyr::filter(label == "lengthcomp_proportion", fleet == "fleet1")
+}
+expected_by_width <- dplyr::bind_rows(
+  "50 mm" = expected_length_composition(data_50_mm),
+  "100 mm" = expected_length_composition(data_100_mm),
+  .id = "bin_width"
+)
+# the largest difference between a 100 mm bin and the sum of the 2 50 mm
+# bins inside it, over all years
+expected_by_width |>
+  dplyr::filter(bin_width == "50 mm") |>
+  dplyr::mutate(length = floor(length / 100) * 100) |>
+  dplyr::summarize(sum_of_50_mm_bins = sum(estimated), .by = c(year, length)) |>
+  dplyr::left_join(
+    dplyr::filter(expected_by_width, bin_width == "100 mm"),
+    by = c("year", "length")
+  ) |>
+  dplyr::summarize(
+    largest_difference = max(abs(sum_of_50_mm_bins - estimated))
+  )
+```
+
+```{r length-bins-own-edges-plot}
+#| fig.alt: >
+#|   Step lines of the expected fleet1 length composition in year 30, as the proportion per mm, for 50 mm and 100 mm bins. The 100 mm line is the average of each pair of 50 mm bins.
+# the proportion per mm, so bins of 2 widths can be compared
+expected_by_width |>
+  dplyr::filter(year == 30) |>
+  dplyr::mutate(
+    width = dplyr::if_else(bin_width == "50 mm", 50, 100),
+    proportion_per_mm = estimated / width,
+    bin_width = factor(bin_width, levels = c("50 mm", "100 mm"))
+  ) |>
+  ggplot2::ggplot(ggplot2::aes(
+    x = length, y = proportion_per_mm, color = bin_width
+  )) +
+  ggplot2::geom_step(direction = "hv") +
+  ggplot2::labs(
+    x = "Length (lower edge of the bin, mm)",
+    y = "Expected proportion per mm",
+    color = "Bin width",
+    title = "Expected fleet1 length composition in year 30"
+  )
+```
 
 The `length` values are the lower edges of the bins. The first bin also holds all fish shorter than the first lower edge. The last bin is open-ended and holds all fish at or above the last lower edge. FIMS gives the last bin the same width as the bin before it, which sets the length used for its weight. Set the last lower edge high enough that few fish fall in this bin.
 
-Without these rows, FIMS builds population bins only when a fleet has length bins. They are 1 unit wide (1 mm for `data_big`) from the smallest fleet lower edge to the largest fleet upper edge, plus 1 more bin. With no population bins, weight at age is the weight at mean length. Adding these rows can change weight at age, and so biomass, even without length compositions. This is because weight at age is then averaged over the length distribution at each age. Population length bins need a growth module that gives length at age, so they are not used with `EWAA` growth.
+Without these rows, FIMS builds population bins only when a fleet has length bins. They are 1 unit wide (1 mm for `data_big`) from the smallest fleet lower edge to the largest fleet upper edge, plus 1 more bin. Fish shorter than the smallest fleet lower edge get the weight of the first bin, so give `length_bins` from 0 when the fleet bins start well above the smallest fish.
+
+`initialize_fims()` stops on fleet bins narrower than 1 unit, because 1-unit bins would give a coarse weight at age. Give finer bins with `length_bins` instead.
+
+With no population bins, weight at age is the weight at mean length. Adding these rows can change weight at age, and so biomass, even without length compositions, because weight at age is then averaged over the length distribution at each age. Population length bins need a growth module that gives length at age, so they are not used with `EWAA` growth.
 
 ```{r data_big-population-length-bins}
 # population length bins 10 mm wide with lower edges from 0 to 1190 mm, which

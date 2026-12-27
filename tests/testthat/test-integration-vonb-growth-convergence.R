@@ -231,16 +231,16 @@ make_vonb_model_comparison_context <- function() {
   )
 }
 
-# A fleet's length bins and the weights that rebin the population length grid
-# to them, from the model data that initialize_fims() builds. The model maps
-# ages to the fleet's lengths through these weights, 1 column per fleet bin.
+# A fleet's length bins and the bin edges its age-to-length key is read at,
+# from the model data that initialize_fims() builds. The key has 1 column per
+# fleet bin.
 initialize_test_fleet <- function(parameters, data, fleet) {
   fleet_data <- FIMS::initialize_fims(parameters = parameters, data = data)[[
     "model_data"
   ]][["fleets"]][[fleet]]
   list(
     lengths = fleet_data[["length_bins"]],
-    rebin_weights = fleet_data[["rebin_weights"]]
+    key_edges = fleet_data[["derived_key_edges"]]
   )
 }
 
@@ -765,9 +765,9 @@ test_that("von bertalanffy uses fleet length-comp bins when fixed fleet age-to-l
 
   #' @description Test that fleet initialization falls back to the observed length-comp bins when fixed age-to-length conversion rows are absent.
   expect_equal(fleet_obj[["lengths"]], fleet1_lengthcomp_bins)
-  #' @description Test that the model maps ages to 1 column per observed length-comp bin of the fleet.
+  #' @description Test that the age-to-length key is read at 1 bin per observed length-comp bin of the fleet.
   expect_equal(
-    ncol(fleet_obj[["rebin_weights"]]),
+    length(fleet_obj[["key_edges"]]) - 1,
     length(fleet1_lengthcomp_bins)
   )
   #' @description Test that the expected length composition has 1 value per year and observed length-comp bin of the fleet.
@@ -804,9 +804,9 @@ test_that("von bertalanffy keeps explicit length_bin geometry when fixed age-to-
   #' @description Test that explicit `length_bin` rows are used even when fixed age-to-length rows are present.
   expect_equal(fleet_obj[["lengths"]], ctx$explicit_bins)
 
-  #' @description Test that the model maps ages to 1 column per explicit `length_bin` of survey1.
+  #' @description Test that the age-to-length key of survey1 is read at 1 bin per explicit `length_bin`.
   expect_equal(
-    ncol(fleet_obj[["rebin_weights"]]),
+    length(fleet_obj[["key_edges"]]) - 1,
     length(ctx[["explicit_bins"]])
   )
 
@@ -852,9 +852,9 @@ test_that("von bertalanffy can use explicit length_bin geometry without length c
 
   #' @description Test that explicit `length_bin` rows set the fleet's length bins when there are no length compositions.
   expect_equal(fleet_obj[["lengths"]], ctx[["explicit_bins"]])
-  #' @description Test that the model maps ages to 1 column per explicit `length_bin` when there are no length compositions.
+  #' @description Test that the age-to-length key is read at 1 bin per explicit `length_bin` when there are no length compositions.
   expect_equal(
-    ncol(fleet_obj[["rebin_weights"]]),
+    length(fleet_obj[["key_edges"]]) - 1,
     length(ctx[["explicit_bins"]])
   )
   #' @description Test that the expected length composition has 1 value per year and explicit `length_bin`, with no length compositions to fit.
@@ -963,11 +963,11 @@ test_that("fleet-specific length bins set the size of each fleet's age-to-length
   fleet1_lengths <- fleet1_obj[["lengths"]]
   fleet_short_lengths <- fleet_short_obj[["lengths"]]
 
-  #' @description Test that the model maps fleet1's ages to 1 column per fleet1 length bin.
-  expect_equal(ncol(fleet1_obj[["rebin_weights"]]), length(fleet1_lengths))
-  #' @description Test that the model maps survey1's ages to 1 column per survey1 length bin.
+  #' @description Test that the age-to-length key of fleet1 is read at 1 bin per fleet1 length bin.
+  expect_equal(length(fleet1_obj[["key_edges"]]) - 1, length(fleet1_lengths))
+  #' @description Test that the age-to-length key of survey1 is read at 1 bin per survey1 length bin.
   expect_equal(
-    ncol(fleet_short_obj[["rebin_weights"]]),
+    length(fleet_short_obj[["key_edges"]]) - 1,
     length(fleet_short_lengths)
   )
 
