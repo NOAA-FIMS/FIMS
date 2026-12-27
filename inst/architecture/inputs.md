@@ -14,8 +14,8 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 |---|---|---|
 | `type` | The data type, such as `catch` or `age_comp`. | An unknown type warns. |
 | `fleet` | The fleet or survey. `NA` is the population, for weight, maturity and fecundity at age. | Every fleet needs catch, index or composition rows. `initialize_fims()` stops on a fleet name with a `.`. |
-| `timing` | The year, a whole number on any scale, such as 1 to 30 or 1990 to 2019. | A fraction stops. The model years run from the first to the last timing of every row except the at-age, ageing-error and age-to-length rows. |
-| `age` | The age, a whole number. | The model ages run from the youngest to the oldest age of the `age_comp` and population `weight_at_age` rows. |
+| `timing` | The year, a whole number on any scale, such as 1 to 30 or 1990 to 2019. | A fraction stops. The model years run from the first to the last timing of every row except the at-age, ageing-error and age-to-length rows, unless `years` is given to `FIMSFrame()`. Those rows stop outside a given `years`. |
+| `age` | The age, a whole number. | The model ages run from the youngest to the oldest age of the `age_comp` and population `weight_at_age` rows, unless `ages` is given to `FIMSFrame()`. Those rows stop outside a given `ages`. |
 | `length` | The lower edge of a length bin. The bin runs to the next edge. | |
 | `observed` | The value. | See "Missing and special values" below. |
 | `unit` | The unit of `observed`. | Catch and index take `mt` or `number`, 1 unit per fleet for index, and per fleet and `disposition` for catch. A share of the catch retained or discarded takes `proportion_mt` (of the catch weight) or `proportion_number` (of the fish caught), 1 per fleet and `disposition`, which need not match the unit of its catch in `mt` or `number`. Compositions take `number` or `proportion`, and proportions sum to 1 within 1e-3. Maturity and ageing error take `proportion`. `FIMSFrame()` stops on other units. |
@@ -35,7 +35,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | `maturity_at_age` | The proportion mature, from 0 to 1, with `fleet = NA`. |
 | `fecundity_at_age` | The spawning output of 1 mature fish at age. |
 | `ageing_error` | The probability that the true age, in `uncertainty`, is read as `age`. |
-| `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins. |
+| `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins. `length_bins` in `FIMSFrame()` writes these rows, and stops if the data have them with other lengths. |
 | `age_to_length_conversion` | An age's share in each length bin. |
 
 ### Missing and special values
@@ -53,6 +53,10 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 - `fleet = NA` in ageing-error and age-to-length rows applies to every fleet. Each fleet and year reads the first match of: its fleet and year, its fleet with no timing, no fleet and its year, then no fleet and no timing.
 
 Any other column is read only as an axis. See "Axes" below.
+
+### Model dimensions
+
+`FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)` sets the model ages, population length bins and years. Each left `NULL` comes from the data, as the Columns table says. `ages` and `years` take whole numbers that each add 1 to the one before, and `length_bins` takes the lower edges of at least 2 bins from smallest to largest. A year with no data, such as a year to project, gets -999 rows for each data set. Printing the `FIMSFrame` object gives each dimension and where it came from.
 
 ## Parameter table
 

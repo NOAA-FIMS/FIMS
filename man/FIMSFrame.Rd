@@ -4,7 +4,7 @@
 \alias{FIMSFrame}
 \title{Class constructors for \code{FIMSFrame} and associated child classes}
 \usage{
-FIMSFrame(data)
+FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)
 }
 \arguments{
 \item{data}{A \code{data.frame} that contains the necessary columns to construct
@@ -17,6 +17,27 @@ An optional \code{disposition} column says which part of the catch a \code{catch
 \code{"proportion_mt"} or \code{"proportion_number"}, a \code{catch} row is the share
 of the catch retained or discarded, from 0 to 1 (see
 \code{vignette("fims-input-data", package = "FIMS")}).}
+
+\item{ages}{The model ages, whole numbers that each add 1 to the age
+before, such as \code{0:12}. The oldest age is the plus group, which holds
+the fish of that age and older. \code{NULL}, the default, takes the ages
+from the youngest to the oldest age of the \code{age_comp} rows and the
+population \code{weight_at_age} rows. Given ages stop \code{FIMSFrame()} if these
+rows have an age outside them.}
+
+\item{length_bins}{The lower edges of the population length bins, such as
+\code{seq(10, 80, by = 5)}. The last bin is as wide as the bin before it.
+\code{NULL}, the default, takes them from the \code{length_bin} rows with
+\code{fleet = NA}, if the data have any. Given bins are added to the data as
+those rows, and stop \code{FIMSFrame()} if the data have such rows with other
+lengths.}
+
+\item{years}{The model years, whole numbers that each add 1 to the year
+before, such as \code{1990:2029}. \code{NULL}, the default, takes the years from
+the first to the last \code{timing} of the catch, index and composition rows.
+Given years stop \code{FIMSFrame()} if these rows have a timing outside them.
+A year with no data, such as a year to project, gets -999 rows, as any
+missing year does.}
 }
 \value{
 An object of the S4 class \code{FIMSFrame} class, or one of its child classes, is
@@ -43,16 +64,22 @@ sex or area, so the schedule core checks that each has 1 row for each age
 in each year it gives.
 \subsection{Ages}{
 
-Currently, ages must be integers, i.e., FIMS cannot accommodate numeric ages
-like age 1.5 but we hope that this is something that we will be able to
-accommodate in the future. Additionally, the first age in your data set will
-be the age at which fish recruit to the population. So, if you do not have
-age-0 age compositions and age two is the first age you have in your
-composition data, then recruitment will happen at age two. Furthermore, you
-must have composition entries for every integer between your first and last
-age in the model. For example, you cannot bin fish into bins that span
-multiple years, you must have age-2, age-3, and age-4 not just age-2 and
-age-4 fish in your composition data.
+Ages must be whole numbers, so FIMS cannot model an age of 1.5. The
+youngest model age is the age at which fish recruit to the population. So,
+if \code{ages} is not given and age 2 is the youngest age of your age
+compositions and weight at age, recruitment happens at age 2. Each year
+of age compositions needs a row for every model age, so 1 bin cannot hold
+fish of several ages. You must have age-2, age-3 and age-4 rows, not just
+age-2 and age-4 rows.
+}
+
+\subsection{Model dimensions}{
+
+The model ages, years and population length bins come from the data unless
+they are given in \code{ages}, \code{years} and \code{length_bins}. Printing the
+\code{FIMSFrame} object shows each one and where it came from. Given dimensions
+do not move when the data change. For example, weight at older ages would
+otherwise move the plus group to an older age with no message.
 }
 
 \subsection{Uncertainty}{

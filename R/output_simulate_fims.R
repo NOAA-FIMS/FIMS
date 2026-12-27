@@ -311,7 +311,10 @@ run_fims_self_test <- function(fit, number_of_simulations = 10,
     simulation <- simulate_fims(fit, 1, random_effects)[[1]]
     truth <- simulation[["truth"]][["population"]]
     refit <- tryCatch(
-      suppressWarnings(FIMSFrame(simulation[["data"]])) |>
+      suppressWarnings(FIMSFrame(
+        simulation[["data"]],
+        ages = given_ages(input[["frame"]])
+      )) |>
         initialize_fims(parameters = input[["tibble"]]) |>
         fit_fims(get_sd = FALSE, number_of_loops = 1),
       error = function(e) e

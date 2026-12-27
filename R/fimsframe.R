@@ -59,7 +59,8 @@ methods::setClass(
     lengths = "numeric",
     n_lengths = "integer",
     start_year = "integer",
-    end_year = "integer"
+    end_year = "integer",
+    dimensions_given = "logical"
   )
 )
 
@@ -679,9 +680,14 @@ methods::setMethod(
   signature = "FIMSFrame",
   definition = function(object) {
     message("tbl_df of class '", class(object), "'")
+    message(paste(dimension_summary(object), collapse = "\n"))
     dat_types <- unique(object@data[[which(colnames(object@data) == "type")]])
     message("with the following 'types': ", paste0(dat_types, collapse = ", "))
-    snames <- slotNames(object)
+    # A FIMSFrame saved by an older version of FIMS can lack newer slots.
+    snames <- Filter(
+      function(name) methods::.hasSlot(object, name),
+      slotNames(object)
+    )
     ordinnames <- !snames %in% c(
       "data",
       ".S3Class",
@@ -1318,7 +1324,9 @@ validate_age_to_length_conversion <- function(data, ages, years,
         missing {NROW(missing_cells)} age and length combination{?s} in the
         fleet's length bins.",
         "i" = "Each table needs every model age and every length bin of the
-        fleets that use it."
+        fleets that use it. The model ages come from {.arg ages} in
+        {.fn FIMSFrame}, or else from the age compositions and the population
+        weight at age."
       ))
     }
   }
@@ -1721,9 +1729,10 @@ validate_conditional_age_at_length <- function(data, ages) {
     {cli::qty(length(outside_fleets))}fleet{?s} {.val {outside_fleets}} have
     ages that are missing or outside the model ages ({min(ages)}-{max(ages)}):
     {.val {outside_ages}}.",
-    "i" = "The model ages come from the age compositions ({.var age_comp})
-    and the weight at age ({.var weight_at_age}). Each conditional
-    age-at-length row needs a model age.",
+    "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or else
+    from the age compositions ({.var age_comp}) and the weight at age
+    ({.var weight_at_age}). Each conditional age-at-length row needs a model
+    age.",
     "i" = "Use {.code dplyr::filter(data, type == 'conditional_age_at_length',
     !age %in% {min(ages)}:{max(ages)})} to find the rows."
   ))
@@ -1965,8 +1974,8 @@ validate_at_age_input <- function(data, type, ages, years) {
       years and the year after the last model year.",
       "i" = "The invalid {type_label} data occurs in the following timings:
       {outside_timings}.",
-      "i" = "Remove these rows of {type_label} data, or extend the modeled
-      years by adding a catch row for each of these years.",
+      "i" = "Remove these rows of {type_label} data, or extend the model
+      years with the {.arg years} argument of {.fn FIMSFrame}.",
       "i" = "Only the model years and the year after the last model year are
       allowed."
     ))
@@ -2075,9 +2084,9 @@ validate_at_age_input <- function(data, type, ages, years) {
       "x" = "{.var {type}} rows do not match the model ages
       ({min(ages)}-{max(ages)}) for these timings:
       {.val {incomplete_timings}}.",
-      "i" = "The model ages come from the age compositions ({.var age_comp})
-      and the population weight at age ({.var weight_at_age} with
-      {.code fleet = NA}).",
+      "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or else
+      from the age compositions ({.var age_comp}) and the population weight
+      at age ({.var weight_at_age} with {.code fleet = NA}).",
       "i" = if (is_weight) {
         "Every timing that is used, for the population or a fleet, needs 1 row
         for each model age."
@@ -2198,8 +2207,8 @@ validate_fecundity_at_age <- function(data, ages, years) {
       years and the year after the last model year.",
       "i" = "The invalid fecundity-at-age data occurs in the following
       timings: {outside_timings}.",
-      "i" = "Remove these rows of fecundity-at-age data, or extend the modeled
-      years by adding a catch row for each of these years.",
+      "i" = "Remove these rows of fecundity-at-age data, or extend the model
+      years with the {.arg years} argument of {.fn FIMSFrame}.",
       "i" = "Only the model years and the year after the last model year are
       allowed."
     ))
@@ -2242,9 +2251,9 @@ validate_fecundity_at_age <- function(data, ages, years) {
     cli::cli_abort(c(
       "x" = "{.var fecundity_at_age} has rows for ages that are not model ages
       ({min(ages)}-{max(ages)}): {.val {other_ages}}.",
-      "i" = "The model ages come from the age compositions ({.var age_comp})
-      and the population weight at age ({.var weight_at_age} with
-      {.code fleet = NA}).",
+      "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or else
+      from the age compositions ({.var age_comp}) and the population weight
+      at age ({.var weight_at_age} with {.code fleet = NA}).",
       "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
       !age %in% {min(ages)}:{max(ages)})} to find the rows."
     ))
@@ -2637,6 +2646,84 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
   invisible(TRUE)
 }
 
+# Given ages and years are whole numbers that each add 1 to the one before,
+# as the model ages fish and steps through time 1 year at a time.
+validate_whole_steps <- function(values, argument, example) {
+  if (!is.numeric(values) || length(values) == 0 || anyNA(values) ||
+    any(!is.finite(values)) || any(values != round(values)) ||
+    any(diff(values) != 1)) {
+    cli::cli_abort(c(
+      "x" = "{.arg {argument}} is {.val {values}}.",
+      "i" = "{.arg {argument}} takes whole numbers that each add 1 to the one
+      before, such as {.code {example}}."
+    ))
+  }
+  as.integer(values)
+}
+
+# The age_comp and population weight_at_age rows set the ages when `ages` is
+# not given, so a given `ages` must hold all of their ages. A row outside it
+# would otherwise move the plus group or be dropped with no message.
+validate_ages_inside <- function(age_rows, ages) {
+  outside_rows <- dplyr::filter(
+    age_rows,
+    !is.na(.data[["age"]]),
+    !.data[["age"]] %in% ages
+  )
+  if (NROW(outside_rows) == 0) {
+    return(invisible(TRUE))
+  }
+  outside_ages <- sort(unique(outside_rows[["age"]]))
+  cli::cli_abort(c(
+    "x" = "{.val {unique(outside_rows[['type']])}} rows have ages
+    {.val {outside_ages}}, outside the model ages {ages[1]} to
+    {ages[length(ages)]} given in {.arg ages}.",
+    "i" = "The oldest model age is the plus group, which holds the fish of
+    that age and older. Widen {.arg ages} or remove the rows.",
+    "i" = "Use {.code dplyr::count(dplyr::filter(data, type %in% c('age_comp',
+    'weight_at_age'), age %in% c({paste(outside_ages, collapse = ', ')})),
+    type, fleet, age)} to find them."
+  ))
+}
+
+# Given population length bins become length_bin rows with fleet = NA, the
+# rows the data use for them. If the data have those rows too, the 2 must
+# agree, so the model has 1 set of population bins.
+add_population_length_bins <- function(data, length_bins) {
+  if (!is.numeric(length_bins) || length(length_bins) < 2 ||
+    any(!is.finite(length_bins)) || any(diff(length_bins) <= 0)) {
+    cli::cli_abort(c(
+      "x" = "{.arg length_bins} is {.val {length_bins}}.",
+      "i" = "{.arg length_bins} takes the lower edges of the population
+      length bins, at least 2 finite lengths from smallest to largest, such
+      as {.code seq(10, 80, by = 5)}. The last bin is as wide as the bin
+      before it."
+    ))
+  }
+  data_bins <- population_length_bins(data)
+  if (length(data_bins) == 0) {
+    return(dplyr::bind_rows(data, tibble::tibble(
+      type = "length_bin",
+      fleet = NA_character_,
+      timing = NA_real_,
+      length = length_bins,
+      observed = NA_real_,
+      unit = NA_character_
+    )))
+  }
+  if (length(data_bins) != length(length_bins) ||
+    !all(dplyr::near(data_bins, length_bins))) {
+    cli::cli_abort(c(
+      "x" = "{.arg length_bins} is {.val {length_bins}}, but the
+      {.code length_bin} rows with {.code fleet = NA} have the lengths
+      {.val {data_bins}}.",
+      "i" = "Both set the population length bins. Give 1 of them, or make
+      them the same."
+    ))
+  }
+  data
+}
+
 # Constructors ----
 
 # All constructors in this file are documented in 1 roxygen file via @rdname.
@@ -2659,16 +2746,19 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' sex or area, so the schedule core checks that each has 1 row for each age
 #' in each year it gives.
 #' ### Ages
-#' Currently, ages must be integers, i.e., FIMS cannot accommodate numeric ages
-#' like age 1.5 but we hope that this is something that we will be able to
-#' accommodate in the future. Additionally, the first age in your data set will
-#' be the age at which fish recruit to the population. So, if you do not have
-#' age-0 age compositions and age two is the first age you have in your
-#' composition data, then recruitment will happen at age two. Furthermore, you
-#' must have composition entries for every integer between your first and last
-#' age in the model. For example, you cannot bin fish into bins that span
-#' multiple years, you must have age-2, age-3, and age-4 not just age-2 and
-#' age-4 fish in your composition data.
+#' Ages must be whole numbers, so FIMS cannot model an age of 1.5. The
+#' youngest model age is the age at which fish recruit to the population. So,
+#' if `ages` is not given and age 2 is the youngest age of your age
+#' compositions and weight at age, recruitment happens at age 2. Each year
+#' of age compositions needs a row for every model age, so 1 bin cannot hold
+#' fish of several ages. You must have age-2, age-3 and age-4 rows, not just
+#' age-2 and age-4 rows.
+#' ### Model dimensions
+#' The model ages, years and population length bins come from the data unless
+#' they are given in `ages`, `years` and `length_bins`. Printing the
+#' `FIMSFrame` object shows each one and where it came from. Given dimensions
+#' do not move when the data change. For example, weight at older ages would
+#' otherwise move the plus group to an older age with no message.
 #' ### Uncertainty
 #' Uncertainty information for your data contains information for fitting the
 #' model and for creating bootstrapped data sets. Right-handed formulas are
@@ -2736,6 +2826,24 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #'   `"proportion_mt"` or `"proportion_number"`, a `catch` row is the share
 #'   of the catch retained or discarded, from 0 to 1 (see
 #'   `vignette("fims-input-data", package = "FIMS")`).
+#' @param ages The model ages, whole numbers that each add 1 to the age
+#'   before, such as `0:12`. The oldest age is the plus group, which holds
+#'   the fish of that age and older. `NULL`, the default, takes the ages
+#'   from the youngest to the oldest age of the `age_comp` rows and the
+#'   population `weight_at_age` rows. Given ages stop `FIMSFrame()` if these
+#'   rows have an age outside them.
+#' @param length_bins The lower edges of the population length bins, such as
+#'   `seq(10, 80, by = 5)`. The last bin is as wide as the bin before it.
+#'   `NULL`, the default, takes them from the `length_bin` rows with
+#'   `fleet = NA`, if the data have any. Given bins are added to the data as
+#'   those rows, and stop `FIMSFrame()` if the data have such rows with other
+#'   lengths.
+#' @param years The model years, whole numbers that each add 1 to the year
+#'   before, such as `1990:2029`. `NULL`, the default, takes the years from
+#'   the first to the last `timing` of the catch, index and composition rows.
+#'   Given years stop `FIMSFrame()` if these rows have a timing outside them.
+#'   A year with no data, such as a year to project, gets -999 rows, as any
+#'   missing year does.
 #'
 #' @return
 #' An object of the S4 class `FIMSFrame` class, or one of its child classes, is
@@ -2745,7 +2853,12 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' @seealso [plot,FIMSFrame,missing-method()] for plotting `FIMSFrame` objects.
 #' @export
 #' @keywords FIMSFrame
-FIMSFrame <- function(data) {
+FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
+  dimensions_given <- c(
+    ages = !is.null(ages),
+    length_bins = !is.null(length_bins),
+    years = !is.null(years)
+  )
   # Validate input data before starting to create object
   errors <- validate_data_colnames(data)
   if (length(errors) > 0) {
@@ -2769,6 +2882,11 @@ FIMSFrame <- function(data) {
   )) {
     cli::cli_abort("{.var timing} can only handle years right now.")
   }
+  # Given bins become length_bin rows, so every check reads them as it reads
+  # rows the user gives.
+  if (!is.null(length_bins)) {
+    data <- add_population_length_bins(data, length_bins)
+  }
 
   # Get the earliest and latest year formatted as integers
   data_to_use_4_timing <- dplyr::filter(
@@ -2779,10 +2897,28 @@ FIMSFrame <- function(data) {
     )
   ) |>
     dplyr::pull(.data$timing)
-  start_year <- as.integer(floor(min(data_to_use_4_timing, na.rm = TRUE)))
-  end_year <- as.integer(floor(max(data_to_use_4_timing, na.rm = TRUE)))
-  n_years <- as.integer(end_year - start_year + 1)
-  years <- start_year:end_year
+  if (is.null(years)) {
+    start_year <- as.integer(floor(min(data_to_use_4_timing, na.rm = TRUE)))
+    end_year <- as.integer(floor(max(data_to_use_4_timing, na.rm = TRUE)))
+    years <- start_year:end_year
+  } else {
+    years <- validate_whole_steps(years, "years", "1990:2029")
+    outside_timings <- setdiff(stats::na.omit(data_to_use_4_timing), years)
+    if (length(outside_timings) > 0) {
+      cli::cli_abort(c(
+        "x" = "The data have catch, index or composition rows in
+        {.val {sort(outside_timings)}}, outside the model years
+        {years[1]} to {years[length(years)]} given in {.arg years}.",
+        "i" = "Widen {.arg years} or remove the rows.",
+        "i" = "Use {.code dplyr::count(dplyr::filter(data, timing %in%
+        c({paste(sort(outside_timings), collapse = ', ')})), type)} to find
+        them."
+      ))
+    }
+    start_year <- years[1]
+    end_year <- years[length(years)]
+  }
+  n_years <- length(years)
 
   validate_fleets_have_observations(data)
   validate_disposition(data)
@@ -2793,12 +2929,13 @@ FIMSFrame <- function(data) {
   validate_observation_support(data)
 
   if ("age" %in% colnames(data)) {
-    if (all(is.na(data[["age"]]))) {
+    if (!dimensions_given[["ages"]] && all(is.na(data[["age"]]))) {
       cli::cli_abort(c(
         "x" = "The {.var age} column exists in {.var data} but they are all
         {.code NA}.",
         "i" = "FIMS takes the model ages from the {.code age_comp} and
-        {.code weight_at_age} rows, so give those rows an {.var age}.",
+        {.code weight_at_age} rows, so give those rows an {.var age}, or give
+        {.arg ages} in {.fn FIMSFrame}.",
         "i" = "Without age-composition data, {.code weight_at_age} rows are
         the only source of model ages."
       ))
@@ -2823,24 +2960,37 @@ FIMSFrame <- function(data) {
           dplyr::filter(data, .data$type == "weight_at_age")
         )
       )
-      if (all(is.na(data_for_age_calculations[["age"]]))) {
+      if (!dimensions_given[["ages"]] &&
+        all(is.na(data_for_age_calculations[["age"]]))) {
         cli::cli_abort(c(
           "x" = "{.var data} has no {.code age_comp} or population
           {.code weight_at_age} rows with an {.var age}, so FIMS cannot set
           the model ages.",
           "i" = "FIMS takes the model ages from the age compositions or the
-          weight at age, so the data need at least 1 of them.",
+          weight at age, so the data need at least 1 of them, or give
+          {.arg ages} in {.fn FIMSFrame}.",
           "i" = "Use {.code dplyr::count(data, type)} to see the data types."
         ))
       }
-      ages <- min(
-        data_for_age_calculations[["age"]],
-        na.rm = TRUE
-      ):max(
-        data_for_age_calculations[["age"]],
-        na.rm = TRUE
-      )
+      if (!dimensions_given[["ages"]]) {
+        ages <- min(
+          data_for_age_calculations[["age"]],
+          na.rm = TRUE
+        ):max(
+          data_for_age_calculations[["age"]],
+          na.rm = TRUE
+        )
+      } else {
+        ages <- validate_whole_steps(ages, "ages", "0:12")
+        validate_ages_inside(data_for_age_calculations, ages)
+      }
     }
+  } else if (dimensions_given[["ages"]]) {
+    cli::cli_abort(c(
+      "x" = "{.arg ages} is given, but {.var data} has no {.var age} column.",
+      "i" = "Add an {.var age} column, with {.code NA} in the rows that have
+      no age."
+    ))
   } else {
     ages <- integer()
   }
@@ -2970,7 +3120,9 @@ FIMSFrame <- function(data) {
         combination. Please check the age-composition data for missing
         ages in the following fleets, {fleet_labels},
         for the following timings, {summary_by_name$timings}, respectively.",
-        axis_bullet
+        axis_bullet,
+        "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or else
+        from the age compositions and the population weight at age."
       ))
     }
   } else {
@@ -3072,7 +3224,8 @@ FIMSFrame <- function(data) {
     ages = ages,
     n_ages = n_ages,
     lengths = lengths,
-    n_lengths = n_lengths
+    n_lengths = n_lengths,
+    dimensions_given = dimensions_given
   )
 }
 
@@ -3159,4 +3312,80 @@ fleet_with_levels <- function(rows, axes) {
 pretty_type <- function(x) {
   gsub("comp", "composition", x) |>
     gsub(pattern = "_", replacement = " ")
+}
+
+# The ages given to FIMSFrame(), or NULL when they came from the data or x is
+# a data frame. Code that builds a FIMSFrame again from the data of another,
+# such as a retrospective peel or a refit to simulated data, passes them on,
+# because data with no age rows cannot give the ages again.
+given_ages <- function(x) {
+  is_given <- methods::is(x, "FIMSFrame") &&
+    methods::.hasSlot(x, "dimensions_given") &&
+    isTRUE(x@dimensions_given[["ages"]])
+  if (is_given) get_ages(x) else NULL
+}
+
+# Lines that give each model dimension and where it came from, for show().
+dimension_summary <- function(x) {
+  # A FIMSFrame saved by an older version of FIMS has no dimensions_given
+  # slot, and its dimensions came from the data.
+  given <- if (methods::.hasSlot(x, "dimensions_given")) {
+    x@dimensions_given
+  } else {
+    logical(0)
+  }
+  source_of <- function(dimension, rows) {
+    if (isTRUE(given[dimension])) {
+      paste0("given in `", dimension, "`")
+    } else {
+      paste("from", rows)
+    }
+  }
+  ages <- x@ages
+  population_bins <- population_length_bins(x@data)
+  observed_years <- x@data |>
+    dplyr::filter(
+      .data[["type"]] %in% names(observation_types()),
+      !.data[["observed"]] %in% c(-999, NA)
+    ) |>
+    dplyr::pull(.data[["timing"]])
+  years_without_data <- setdiff(x@start_year:x@end_year, observed_years)
+  c(
+    if (length(ages) > 0) {
+      paste0(
+        "Ages ", ages[1], " to ", ages[length(ages)], ", ",
+        source_of("ages", "the age_comp and weight_at_age rows"), "."
+      )
+    },
+    paste0(
+      "Years ", x@start_year, " to ", x@end_year, ", ",
+      source_of("years", "the catch, index and composition rows"), "."
+    ),
+    if (length(years_without_data) > 0) {
+      paste0(
+        "No data in ", paste(year_runs(years_without_data), collapse = ", "),
+        "."
+      )
+    },
+    if (length(population_bins) > 0) {
+      paste0(
+        "Population length bins with lower edges ", population_bins[1],
+        " to ", population_bins[length(population_bins)], ", ",
+        length(population_bins), " bins, ",
+        source_of("length_bins", "the length_bin rows with fleet = NA"), "."
+      )
+    }
+  )
+}
+
+# Consecutive years written as ranges, such as c("1972 to 1976", "2025").
+year_runs <- function(years) {
+  runs <- split(years, cumsum(c(1, diff(years) != 1)))
+  vapply(runs, function(run) {
+    if (length(run) == 1) {
+      as.character(run)
+    } else {
+      paste(run[1], "to", run[length(run)])
+    }
+  }, character(1), USE.NAMES = FALSE)
 }
