@@ -18,7 +18,7 @@ fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 # Define the expected column names for the estimates tibble
 expected_colnames <- c(
   "module_name", "module_id", "module_type", "label", "type", "type_id",
-  "parameter_id", "fleet", "year", "age", "length",
+  "parameter_id", "fleet", "population", "year", "age", "length",
   "input", "estimated", "expected", "observed",
   "estimation_type", "uncertainty",
   "distribution", "fitted_uncertainty", "input_type",
