@@ -70,7 +70,7 @@
 #'
 
 # The C++ FIMS commit the reference values come from.
-cpp_sha <- "4cf3258367b04c58496c015cfba0fdba30d90c00"
+cpp_sha <- "e735003c9cb98806eb794a54c89b778bb561a091"
 
 ###############################################################################
 # Load the C++ build
