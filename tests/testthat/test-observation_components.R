@@ -358,18 +358,20 @@ test_that("observation_components() keeps a fleet's bins and units by sex", {
   )
 
   # von Bertalanffy growth gives the key, so the fleet's bins come only from
-  # its compositions. The pooled rows are all -999.
+  # its compositions. The pooled rows are all -999. Growth also gives the
+  # weight at age, so the rows it does not read are left out.
+  growth_data <- without_growth_rows(pooled_data)
   fleet1_length <- dplyr::filter(
-    pooled_data,
+    growth_data,
     type == "length_comp", fleet == "fleet1"
   )
-  pooled <- pooled_data |>
+  pooled <- growth_data |>
     dplyr::filter(
       !(type == "length_comp" & fleet == "fleet1" & timing <= 10)
     ) |>
     FIMSFrame() |>
     log_likelihoods("VonBertalanffySchnute")
-  by_sex <- by_level(pooled_data, "length_comp", "fleet1", 11:30) |>
+  by_sex <- by_level(growth_data, "length_comp", "fleet1", 11:30) |>
     dplyr::bind_rows(dplyr::mutate(fleet1_length, observed = -999)) |>
     FIMSFrame() |>
     log_likelihoods("VonBertalanffySchnute")

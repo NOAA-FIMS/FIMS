@@ -121,7 +121,7 @@ FIMSFrame(custom_data)
 
 `FIMSFrame()` must be used to create a data object that can be passed to a FIMS model. This function returns an object that has the `FIMSFrame` class. This class contains a data slot that stores the input data frame and several other slots that store summary information about the object, e.g., the fleet names, the number of age bins, etc. All of this information can be accessed using `get_*()` functions, e.g., `get_n_years()`, `get_fleets()`. Every fleet named in the data must have catch, index, or composition data. `FIMSFrame()` returns an error otherwise, so a misspelled fleet name in other rows does not add a fleet to the model.
 
-When you execute `FIMSFrame()` on a long data frame, such as `data_big`, the function executes several error checks to help ensure that your data is ready for a FIMS model. For example, `FIMSFrame()` will error if an `uncertainty` value is a number rather than a distribution formula. `FIMSFrame()` needs weight-at-age data only when the data have no age compositions and `ages` is not given, because it takes the model ages from these 2 data types. Without weight at age, `setup_default_parameters()` uses the `VonBertalanffySchnute` growth module if the data have length compositions, and errors otherwise.
+When you execute `FIMSFrame()` on a long data frame, such as `data_big`, the function executes several error checks to help ensure that your data is ready for a FIMS model. For example, `FIMSFrame()` will error if an `uncertainty` value is a number rather than a distribution formula. `FIMSFrame()` needs population weight-at-age data (rows with `fleet = NA`) only when the data have no age compositions and `ages` is not given, because it takes the model ages from these 2 data types. Without population weight at age (rows with `fleet = NA`), `setup_default_parameters()` uses the `VonBertalanffySchnute` growth module if the data have length compositions, and errors otherwise.
 
 The output of `FIMSFrame()` also contains summary information about your data and has an internal plotting function. See the [FIMS overview vignette](https://noaa-fims.github.io/FIMS/articles/fims-demo.html) for more information.
 
@@ -522,9 +522,13 @@ FIMSFrame(FIMS::data_big, length_bins = seq(0, 1190, by = 10))
 
 The weight-at-age data are not currently included in the likelihood and are just used for converting from numbers to biomass in the population dynamics. The `unit` column should be `mt` and the uncertainty should be `NA`.
 
-The population weight at age has `fleet = NA`. It is used for biomass and spawning biomass, and for the catch and index weight of any fleet without its own weight at age. Rows with a fleet name are that fleet's weight at age for its catch and index weight, for example from port samples or survey samples. For each year, a fleet uses its own rows for that year, then its own `timing = NA` rows, then the population weight at age, so a fleet only needs rows for the years that differ. If there are no `fleet = NA` rows and only 1 fleet has weight rows, those rows are used as the population weight at age, with a warning.
+The population weight at age has `fleet = NA`. It is used for biomass and spawning biomass, and for the catch and index weight of any fleet without its own weight at age.
 
-Rows with `timing = NA` are the default for every year, and rows with a `timing` replace that default for that year only. Timings outside the model years and the year after the last are an error. Every timing that is used needs 1 row for each model age, and rows are never averaged. Without `timing = NA` rows, every model year needs its own rows, plus the year after the last model year, because FIMS reports spawning biomass at the beginning of the year for every year, including the year after the last catches are removed from the population.
+Rows with a fleet name, for example from port or survey samples, give only that fleet's catch and index weight, with any growth module, never the population's. For each year, a fleet uses its own rows for that year, then its own `timing = NA` rows, then the population weight at age. So a fleet only needs rows for the years that differ.
+
+A growth module that models length, such as `VonBertalanffySchnute`, gives the population weight at age. The data then need no `fleet = NA` weight rows or `age_to_length_conversion` rows, and `initialize_fims()` warns that any they have are not used.
+
+Rows with `timing = NA` are the default for every year, and rows with a `timing` replace that default for that year only. Timings outside the model years and the year after the last are an error. Every timing that is used needs 1 row for each model age, and rows are never averaged. Without `timing = NA` rows, the population weight at age needs rows for every model year, plus the year after the last model year, because FIMS reports spawning biomass at the beginning of the year for every year, including the year after the last catches are removed from the population.
 
 The weight-at-age observations for the `data_big` are identical across time steps and are provided for timing = 1 to 31 with `fleet = NA`. The same weights could be given as 1 set of rows with `timing = NA`.
 
@@ -560,6 +564,29 @@ FIMS::data_big |>
   ggplot2::scale_x_continuous(breaks = get_ages(data_4_model)) +
   geom_hline(yintercept = 0) +
   ggtitle("Weight-at-age by time step in data_big example data set")
+```
+
+In the example below, port samples give `fleet1` weights 10% above the `data_big` weights. Without the population weight-at-age rows, the default growth is `VonBertalanffySchnute`, which does not read the fixed conversion rows, so the example removes them too. `survey1` has no rows, so its index weight uses the weight at age from growth.
+
+```{r fleet-weight-at-age}
+fleet1_weight <- FIMS::data_big |>
+  dplyr::filter(type == "weight_at_age", timing == 1) |>
+  dplyr::mutate(fleet = "fleet1", timing = NA, observed = 1.1 * observed)
+data_fleet_weight <- FIMS::data_big |>
+  dplyr::filter(!type %in% c("weight_at_age", "age_to_length_conversion")) |>
+  dplyr::bind_rows(fleet1_weight) |>
+  FIMSFrame()
+report_fleet_weight <- setup_default_parameters(data_fleet_weight) |>
+  initialize_fims(data = data_fleet_weight) |>
+  fit_fims(optimize = FALSE) |>
+  get_report()
+# fleet1's catch weight over its catch numbers, in each year and age, is its
+# own weight at age
+all.equal(
+  report_fleet_weight[["catch_weight_at_age"]][[1]] /
+    report_fleet_weight[["catch_numbers_at_age"]][[1]],
+  rep(fleet1_weight[["observed"]], get_n_years(data_fleet_weight))
+)
 ```
 
 ## Maturity-at-age data (`type == "maturity_at_age"`)

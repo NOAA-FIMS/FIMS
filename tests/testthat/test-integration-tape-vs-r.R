@@ -18,8 +18,7 @@
 # checked.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-data_von_bertalanffy <- data_big |>
-  dplyr::filter(type != "weight_at_age") |>
+data_von_bertalanffy <- data_big_growth |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
 # log_r and a process on log(init_naa) need Free initial numbers.
@@ -310,8 +309,7 @@ test_that("the conditional age-at-length tape matches plain R", {
       )
     )
   data_caal_growth <- FIMSFrame(
-    data_big |>
-      dplyr::filter(type != "weight_at_age") |>
+    data_big_growth |>
       dplyr::bind_rows(caal_rows)
   )
   data_caal_key_from_data <- FIMSFrame(

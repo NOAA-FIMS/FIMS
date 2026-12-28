@@ -20,7 +20,7 @@ core_configurations <- function() {
   default_parameters <- setup_default_parameters(data = data_4_model)
 
   # Data ----
-  data_von_bertalanffy <- dplyr::filter(data_big, type != "weight_at_age")
+  data_von_bertalanffy <- data_big_growth
   # The survey index and age composition with normal likelihoods, the
   # composition in numbers.
   data_normal <- data_big |>

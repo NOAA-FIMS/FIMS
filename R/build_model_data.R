@@ -72,6 +72,37 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
       \"VonBertalanffySchnute\")}."
     ))
   }
+  # Growth that models length gives the population weight at age and each
+  # fleet's age-to-length conversion, so the fleet = NA weight-at-age rows and
+  # the fixed conversion rows are not read. A fleet's own weight-at-age rows
+  # give its catch and index weight.
+  if (growth_models_length) {
+    data_rows <- get_data(data)
+    has_population_weight <- any(
+      data_rows[["type"]] == "weight_at_age" & is.na(data_rows[["fleet"]])
+    )
+    has_conversion <- any(data_rows[["type"]] == "age_to_length_conversion")
+    if (has_population_weight || has_conversion) {
+      cli::cli_warn(c(
+        "!" = if (has_population_weight) {
+          "The population weight-at-age rows ({.var weight_at_age} with
+          {.code fleet = NA}) are not used because growth is
+          {.val {growth_type}}, which gives weight at age."
+        },
+        "!" = if (has_conversion) {
+          "The {.var age_to_length_conversion} rows are not used because
+          growth is {.val {growth_type}}, which gives each fleet's
+          age-to-length conversion."
+        },
+        "i" = if (has_population_weight) {
+          "To read them, use EWAA growth:
+          {.code setup_default_Growth(data, module_type = \"EWAA\")}."
+        },
+        "i" = "Use {.code dplyr::count(get_data(data), type, fleet)} to find
+        the rows."
+      ))
+    }
+  }
   recruitment_labels <- parameters |>
     dplyr::filter(.data[["module_name"]] == "Recruitment") |>
     dplyr::pull(.data[["label"]])
@@ -96,10 +127,9 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
   ))
   observations <- pooled_frame(data, axes)
   fleets <- lapply(stats::setNames(fleet_names, fleet_names), function(fleet) {
-    edges <- fleet_edges[[fleet]]
     initialize_fleet(
-      data, parameters, fleet, length_bins[[fleet]], edges,
-      derived_key_edges = if (growth_models_length) edges,
+      data, parameters, fleet, length_bins[[fleet]],
+      derived_key_edges = if (growth_models_length) fleet_edges[[fleet]],
       observations = observations
     )
   })
@@ -183,8 +213,6 @@ recruitment_process_type <- function(recruitment_labels) {
 #' @param parameters The parameter tibble.
 #' @param fleet The fleet name.
 #' @param length_bins The fleet's length bins (lower edges), or NULL.
-#' @param edges The fleet's length bin edges from edges_from_lower_edges(), or
-#'   NULL when it has no length bins.
 #' @param derived_key_edges The fleet's length bin edges when its key comes
 #'   from growth, otherwise NULL.
 #' @param observations The FIMSFrame the fleet's observations are read from.
@@ -192,10 +220,8 @@ recruitment_process_type <- function(recruitment_labels) {
 #'   `data`.
 #' @return A list of the fleet's module types, units, observations and key.
 #' @noRd
-initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
+initialize_fleet <- function(data, parameters, fleet, length_bins,
                              derived_key_edges, observations = data) {
-  n_years <- get_n_years(data)
-  n_ages <- get_n_ages(data)
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
   data_types <- unique(data_set_type(fleet_rows))
   observed_rows <- dplyr::filter(
@@ -218,21 +244,9 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
     units_name <- paste0("observed_", data_type, "_units")
     fleet_data[[units_name]] <- fleet_units(fleet_rows, data_type)
   }
-  if (!is.null(edges)) {
-    fleet_data[["length_bin_midpoints"]] <- (edges[-1] + edges[-length(edges)]) / 2
-  }
   if ("weight_at_age" %in% data_types) {
-    weight_at_age <- model_weight_at_age(data, fleet = fleet)
-    check_weight_at_age_dimensions(
-      weight_at_age, c(n_years, n_years + 1), n_ages, fleet
-    )
-    # Fleet predictions are for the model years only, so a row for the year
-    # after the last model year is not used.
-    fleet_data[["weight_at_age"]] <- matrix(
-      weight_at_age,
-      ncol = n_ages,
-      byrow = TRUE
-    )[seq_len(n_years), ]
+    fleet_data[c("weight_at_age", "has_weight_at_age")] <-
+      read_fleet_weight_at_age(data, fleet)
   }
   # The cores scale the expected compositions to the observed total of each
   # year, and predict conditional age-at-length for the years and length
@@ -540,31 +554,64 @@ check_comp_dimensions <- function(values, years, n_columns, data_type,
   ))
 }
 
+#' A fleet's own weight at age, for its catch and index weight
+#'
+#' Rows with a `timing` give that year, and rows with `timing = NA` give the
+#' other model years. A year with neither uses the population weight at age
+#' (fleet_weight_at_age()), from rows with `fleet = NA` or from growth. The
+#' year after the last model year has no fleet predictions, so it is not read.
+#' validate_at_age_input() has checked that each set of rows has 1 row per
+#' model age.
+#'
+#' @param data A FIMSFrame.
+#' @param fleet The fleet name.
+#' @return A list of `weight_at_age`, a years by ages matrix that is 0 in the
+#'   years without the fleet's rows, and `has_weight_at_age`, 1 in the years
+#'   with them and 0 in the others.
+#' @noRd
+read_fleet_weight_at_age <- function(data, fleet) {
+  fleet_rows <- get_data(data) |>
+    dplyr::filter(
+      .data[["type"]] == "weight_at_age",
+      .data[["fleet"]] %in% .env[["fleet"]]
+    ) |>
+    dplyr::arrange(.data[["age"]])
+  weight_in_year <- function(year) {
+    year_rows <- dplyr::filter(fleet_rows, .data[["timing"]] %in% year)
+    if (NROW(year_rows) == 0) {
+      year_rows <- dplyr::filter(fleet_rows, is.na(.data[["timing"]]))
+    }
+    year_rows[["observed"]]
+  }
+  weight_by_year <- lapply(
+    get_start_year(data):get_end_year(data), weight_in_year
+  )
+  has_rows <- lengths(weight_by_year) > 0
+  weight_at_age <- matrix(0, length(weight_by_year), get_n_ages(data))
+  weight_at_age[has_rows, ] <- do.call(rbind, weight_by_year[has_rows])
+  list(
+    weight_at_age = weight_at_age,
+    has_weight_at_age = as.numeric(has_rows)
+  )
+}
+
 #' Stop when weight at age does not have 1 value per year and age
 #'
 #' Without this check, R would recycle the values to fill the years-by-ages
 #' matrix.
 #'
-#' @param values Weight at age, by year then age.
-#' @param n_years The numbers of years allowed: the model years, with or
-#'   without 1 more, for a fleet, and the model years and 1 more for the
-#'   population.
+#' @param values The population weight at age, by year then age.
+#' @param n_years The number of years: the model years and the year after the
+#'   last model year.
 #' @param n_ages The number of ages.
-#' @param fleet The fleet name, or NA for the population.
 #' @noRd
-check_weight_at_age_dimensions <- function(values, n_years, n_ages,
-                                           fleet = NA) {
-  if (length(values) %in% (n_years * n_ages)) {
+check_weight_at_age_dimensions <- function(values, n_years, n_ages) {
+  if (length(values) == n_years * n_ages) {
     return(invisible(values))
   }
-  owner <- if (is.na(fleet)) {
-    "the population"
-  } else {
-    cli::format_inline("fleet {.val {fleet}}")
-  }
   cli::cli_abort(c(
-    "x" = "Weight at age for {owner} has {.val {length(values)}} values,
-    which is not 1 per year and age.",
+    "x" = "Weight at age for the population has {.val {length(values)}}
+    values, which is not 1 per year and age.",
     "i" = "Give 1 weight for each of the {.val {n_ages}} ages in each year.",
     "i" = "Count the weight-at-age rows in each year with
     {.code dplyr::count(get_data(data), type, fleet, timing)}."

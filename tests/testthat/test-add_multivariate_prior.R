@@ -13,7 +13,7 @@
 # M = 0.2, k = 0.18, L1 = 275 and L2 = 725 at the start. L1 and L2 are both
 # estimated, so L1 is on the log scale and L2 is estimated as log(L2 - L1).
 data_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_big, type != "weight_at_age")
+  data_big_growth
 )
 parameters <- setup_default_parameters(data = data_von_bertalanffy) |>
   dplyr::mutate(estimation_type = dplyr::if_else(
@@ -82,12 +82,10 @@ two_sex_parameters <- function(levels = c("female", "male")) {
       label == "M" & sex %in% "male", 0.3, value
     ))
 }
-data_two_sex_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_with_axis(), type != "weight_at_age")
-)
+data_two_sex_von_bertalanffy <- FIMSFrame(without_growth_rows(data_with_axis()))
 # 10 years of the same data keep the fits fast, as data_10_years does.
 data_10_years_von_bertalanffy <- FIMSFrame(dplyr::filter(
-  data_big, type != "weight_at_age", is.na(timing) | timing <= 10
+  data_big_growth, is.na(timing) | timing <= 10
 ))
 # The derivative of each natural value by each working value, 1 column per
 # working value (finite_difference()).

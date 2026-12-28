@@ -59,11 +59,10 @@ grow_1_year <- function(length, growth_coefficient, linf) {
   c(275, length[-12] + (length[-12] - linf) * (exp(-growth_coefficient) - 1))
 }
 
-# A model of data_big with no weight at age, so growth is von Bertalanffy,
-# with every growth parameter but the reference ages estimated.
-data_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_big, type != "weight_at_age")
-)
+# A model of data_big without the rows growth does not read (data_big_growth,
+# in helper-data-growth.R), so growth is von Bertalanffy, with every growth
+# parameter but the reference ages estimated.
+data_von_bertalanffy <- FIMSFrame(data_big_growth)
 years <- get_start_year(data_von_bertalanffy):
 get_end_year(data_von_bertalanffy)
 von_bertalanffy_parameters <- setup_default_parameters(
@@ -245,7 +244,7 @@ test_that("a model with growth by year gives the known objective and lengths", {
   fixed_report <- fixed_obj[["report"]]()
   for (quantity in c(
     "growth_mean_LAA", "growth_sd_LAA", "growth_mean_WAA",
-    "growth_derived_mean_WAA", "age_to_length_conversion_derived"
+    "age_to_length_conversion_derived"
   )) {
     #' @description Test that 2 blocks of k at the fixed value report the growth and the age-to-length keys of the model with 1 k, in the same order.
     expect_equal(
@@ -345,9 +344,7 @@ test_that("a model with growth by year gives each year's expected conditional ag
         "size = 50)"
       )
     )
-  caal_data <- FIMSFrame(dplyr::bind_rows(
-    dplyr::filter(data_big, type != "weight_at_age"), caal_rows
-  ))
+  caal_data <- FIMSFrame(dplyr::bind_rows(data_big_growth, caal_rows))
   # The expected proportions at age at the starting values, 1 row per year
   # and length bin. The recruitment deviations are random effects, so the
   # report reads the full parameter vector.

@@ -13,7 +13,7 @@
 # with every growth parameter but the reference ages estimated: L1 = 275 and
 # L2 = 725 mm and k = 0.18 at reference ages 1 and 12.
 data_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_big, type != "weight_at_age")
+  data_big_growth
 )
 n_years <- length(
   get_start_year(data_von_bertalanffy):get_end_year(data_von_bertalanffy)

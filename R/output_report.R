@@ -186,9 +186,6 @@ report_model <- function(model_data, model, likelihood) {
       as.numeric(utils::hasName(fleet, "derived_key_edges"))
     })
   )
-  if (is.null(fleet_quantities[["growth_derived_mean_WAA"]])) {
-    key_quantities[["growth_derived_mean_WAA"]] <- lapply(fleet_data, function(x) numeric(0))
-  }
   fleet_quantities[names(key_quantities)] <- key_quantities
 
   population_report <- lapply(c(population_values, growth_quantities), list)
@@ -219,14 +216,11 @@ report_model <- function(model_data, model, likelihood) {
   ))
   if (model_data[["adreport"]]) {
     # Standard errors for the population and fleet quantities. The growth
-    # quantities, the age-to-length keys and growth_derived_mean_WAA are
-    # reported without them.
+    # quantities and the age-to-length keys are reported without them.
     report_list(population_values, reporter = "ADREPORT")
     report_list(
       lapply(
-        fleet_quantities[setdiff(names(fleet_quantities), c(
-          names(key_quantities), "growth_derived_mean_WAA"
-        ))],
+        fleet_quantities[setdiff(names(fleet_quantities), names(key_quantities))],
         function(by_fleet) do.call(c, by_fleet)
       ),
       reporter = "ADREPORT"

@@ -23,8 +23,7 @@
 # check nothing.
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
-data_von_bertalanffy <- data_big |>
-  dplyr::filter(type != "weight_at_age") |>
+data_von_bertalanffy <- data_big_growth |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
 # log_r and a process on init_naa need Free initial numbers.
@@ -526,8 +525,7 @@ test_that("the conditional age-at-length tape is valid away from the start", {
   # With von Bertalanffy-Schnute growth, the key comes from growth, so the
   # growth parameters pass through the expected proportions.
   data_caal_growth <- FIMSFrame(
-    data_big |>
-      dplyr::filter(type != "weight_at_age") |>
+    data_big_growth |>
       dplyr::bind_rows(caal_rows)
   )
   # With the key from the data, the selectivity passes through the expected

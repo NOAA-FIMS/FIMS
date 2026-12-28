@@ -997,7 +997,7 @@ test_that("initialize_partition() returns correct error messages", {
     regexp = "\"Fmort\"\\s+has\\s+2\\s+rows\\s+for\\s+the\\s+category\\s+\"female\""
   )
   growth_by_sex <- setup_default_parameters(
-    data = FIMSFrame(dplyr::filter(data_big, type != "weight_at_age"))
+    data = FIMSFrame(data_big_growth)
   ) |>
     uniform_partition() |>
     dplyr::mutate(sex = dplyr::if_else(module_name == "Growth", "female", sex))

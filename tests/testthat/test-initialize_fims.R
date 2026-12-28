@@ -62,11 +62,24 @@ get_population_edges <- function(frame, parameters) {
   population[["growth_inputs"]][["length_edges"]]
 }
 
-# data_big without length data, so no fleet has length bins.
-no_length_data <- dplyr::filter(
-  data_big,
-  !type %in% c("length_comp", "age_to_length_conversion")
+# data_big without the rows that von Bertalanffy growth does not read
+# (data_big_growth, in helper-data-growth.R).
+growth_frame <- FIMSFrame(data_big_growth)
+growth_default_parameters <- setup_default_parameters(
+  data = growth_frame,
+  initial_numbers = "Free"
 )
+
+# data_big_growth without length data, so no fleet has length bins.
+no_length_data <- dplyr::filter(data_big_growth, type != "length_comp")
+# setup_default_parameters() chooses the growth form from population
+# weight-at-age or length data, and no_length_data has neither. So its von
+# Bertalanffy parameters come from the same data with the population weight
+# at age, which have the same fleets, ages and years.
+no_length_parameters <- data_big |>
+  dplyr::filter(!type %in% c("length_comp", "age_to_length_conversion")) |>
+  FIMSFrame() |>
+  setup_vonb_parameters()
 
 ## IO correctness ----
 test_that("`initialize_fims()` works with correct inputs", {
@@ -495,7 +508,7 @@ test_that("`initialize_fims()` uses a fleet's own age-to-length conversion rows"
 
 test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently of row order", {
   growth <- setup_default_Growth(
-    data = data,
+    data = growth_frame,
     module_type = "VonBertalanffySchnute"
   ) |>
     dplyr::mutate(
@@ -508,13 +521,13 @@ test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently o
       )
     ) |>
     dplyr::slice(dplyr::n():1)
-  parameters <- default_parameters |>
+  parameters <- growth_default_parameters |>
     dplyr::filter(module_name != "Growth") |>
     dplyr::bind_rows(growth)
 
   #' @description Test that named SD inputs initialize without warnings after changing reference ages and reversing row order.
   expect_no_warning(
-    result <- initialize_fims(parameters = parameters, data = data)
+    result <- initialize_fims(parameters = parameters, data = growth_frame)
   )
 
   # The SDs are passed on the log scale, as FIMS estimates them.
@@ -539,20 +552,100 @@ test_that("`initialize_fims()` reads each fleet's age-to-length key at the fleet
   # Population bins 100 mm wide, so the fleet edges at 50, 150, ... mm fall
   # inside them.
   coarse_frame <- FIMSFrame(dplyr::bind_rows(
-    data_big,
+    data_big_growth,
     population_length_bin_rows(seq(0, 1200, by = 100))
   ))
   #' @description Test that 100 mm population length bins, which the 50 mm fleet bins split, give each fleet the age-to-length key of the model with 1 mm population bins, as each key is read at its fleet's own bins.
   expect_equal(
     object = get_keys(coarse_frame),
-    expected = get_keys(data),
+    expected = get_keys(growth_frame),
+    tolerance = 1e-12
+  )
+})
+
+test_that("`initialize_fims()` gives a fleet's catch and index weight from its own weight-at-age rows with growth", {
+  vonb_parameters <- setup_vonb_parameters(growth_frame)
+  report_with <- function(rows) {
+    frame <- FIMSFrame(dplyr::bind_rows(data_big_growth, rows))
+    get_population_report(frame, vonb_parameters)
+  }
+  n_ages <- get_n_ages(growth_frame)
+  # Twice the data_big weight at age, in the model years only, as a fleet's
+  # rows are not read in the year after the last model year.
+  fleet_weight <- data_big |>
+    dplyr::filter(
+      type == "weight_at_age", timing <= get_end_year(growth_frame)
+    ) |>
+    dplyr::mutate(observed = 2 * observed) |>
+    dplyr::arrange(timing, age)
+  base_report <- get_population_report(growth_frame, vonb_parameters)
+  report <- report_with(dplyr::mutate(fleet_weight, fleet = "fleet1"))
+  #' @description Test that, with growth, a fleet's weight-at-age rows give its catch weight at age, the catch numbers at age times those rows.
+  expect_equal(
+    object = report[["catch_weight_at_age"]][[1]],
+    expected = report[["catch_numbers_at_age"]][[1]] * fleet_weight[["observed"]],
+    tolerance = 1e-12
+  )
+  #' @description Test that a fleet's weight-at-age rows leave biomass and spawning biomass, which come from growth, unchanged.
+  expect_equal(
+    object = report[c("biomass", "spawning_biomass")],
+    expected = base_report[c("biomass", "spawning_biomass")],
+    tolerance = 1e-12
+  )
+
+  survey_report <- report_with(dplyr::mutate(fleet_weight, fleet = "survey1"))
+  #' @description Test that, with growth, a survey's weight-at-age rows give its index weight at age, the index numbers at age times those rows.
+  expect_equal(
+    object = survey_report[["index_weight_at_age"]][[2]],
+    expected = survey_report[["index_numbers_at_age"]][[2]] *
+      fleet_weight[["observed"]],
+    tolerance = 1e-12
+  )
+
+  year_5 <- dplyr::filter(fleet_weight, timing == 5)
+  year_5_report <- report_with(dplyr::mutate(year_5, fleet = "fleet1"))
+  in_year_5 <- (5 - get_start_year(growth_frame)) * n_ages + seq_len(n_ages)
+  catch_numbers <- year_5_report[["catch_numbers_at_age"]][[1]]
+  catch_weight <- year_5_report[["catch_weight_at_age"]][[1]]
+  #' @description Test that a fleet with weight-at-age rows for 1 year uses them in that year.
+  expect_equal(
+    object = catch_weight[in_year_5],
+    expected = catch_numbers[in_year_5] * year_5[["observed"]],
+    tolerance = 1e-12
+  )
+  #' @description Test that a fleet with weight-at-age rows for 1 year uses the population weight at age from growth in the other years.
+  expect_equal(
+    object = catch_weight[-in_year_5],
+    expected = (catch_numbers * year_5_report[["growth_mean_WAA"]][[1]])[
+      -in_year_5
+    ],
+    tolerance = 1e-12
+  )
+
+  # survey1 gets 3 times the data_big weights, so the 2 fleets differ.
+  two_fleet_report <- report_with(dplyr::bind_rows(
+    dplyr::mutate(fleet_weight, fleet = "fleet1"),
+    dplyr::mutate(fleet_weight, fleet = "survey1", observed = 1.5 * observed)
+  ))
+  #' @description Test that, with growth, weight-at-age rows for 2 fleets and none for the population give each fleet's catch and index weight from its own rows.
+  expect_equal(
+    object = list(
+      two_fleet_report[["catch_weight_at_age"]][[1]],
+      two_fleet_report[["index_weight_at_age"]][[2]]
+    ),
+    expected = list(
+      two_fleet_report[["catch_numbers_at_age"]][[1]] *
+        fleet_weight[["observed"]],
+      two_fleet_report[["index_numbers_at_age"]][[2]] *
+        1.5 * fleet_weight[["observed"]]
+    ),
     tolerance = 1e-12
   )
 })
 
 test_that("`initialize_fims()` sets the population length bins from `length_bin` rows with `fleet = NA`", {
   bins_frame <- FIMSFrame(dplyr::bind_rows(
-    data_big,
+    data_big_growth,
     population_length_bin_rows(seq(0, 1150, by = 50))
   ))
   bins_input <- initialize_fims(
@@ -572,7 +665,10 @@ test_that("`initialize_fims()` sets the population length bins from `length_bin`
   )
 
   #' @description Test that `initialize_fims()` builds 1-unit population length bins from the fleet length bins when there are no `length_bin` rows with `fleet = NA`.
-  expect_equal(get_population_edges(data, setup_vonb_parameters(data)), 0:1151)
+  expect_equal(
+    get_population_edges(growth_frame, setup_vonb_parameters(growth_frame)),
+    0:1151
+  )
 
   no_length_frame <- FIMSFrame(dplyr::bind_rows(
     no_length_data,
@@ -580,7 +676,7 @@ test_that("`initialize_fims()` sets the population length bins from `length_bin`
   ))
   #' @description Test that `initialize_fims()` uses population length bins when no fleet has length bins.
   expect_equal(
-    get_population_edges(no_length_frame, setup_vonb_parameters(no_length_frame)),
+    get_population_edges(no_length_frame, no_length_parameters),
     c(0, 10, 20, 30, 40)
   )
 })
@@ -589,10 +685,10 @@ test_that("`initialize_fims()` builds the length distribution at age on the popu
   # The data_big fleet length bins are 0-1100 by 50, so they span 0-1150. The
   # bins FIMS builds by default are 1 unit wide from 0 to 1150, plus 1 more.
   default_population_lengths <- seq(0, 1150, by = 1)
-  vonb_parameters <- setup_vonb_parameters(data)
-  base_report <- get_population_report(data, vonb_parameters)
+  vonb_parameters <- setup_vonb_parameters(growth_frame)
+  base_report <- get_population_report(growth_frame, vonb_parameters)
   default_bins_frame <- FIMSFrame(dplyr::bind_rows(
-    data_big,
+    data_big_growth,
     population_length_bin_rows(default_population_lengths)
   ))
   default_bins_report <- get_population_report(
@@ -605,7 +701,7 @@ test_that("`initialize_fims()` builds the length distribution at age on the popu
   ))
   no_length_bins_report <- get_population_report(
     no_length_bins_frame,
-    setup_vonb_parameters(no_length_bins_frame)
+    no_length_parameters
   )
   #' @description Test that population length bins equal to the bins FIMS builds by default give the same model as no population length bins.
   expect_equal(default_bins_report[["jnll"]], base_report[["jnll"]])
@@ -622,9 +718,8 @@ test_that("`initialize_fims()` builds the length distribution at age on the popu
     no_length_data,
     population_length_bin_rows(c(0, 2000))
   ))
-  one_bin_parameters <- setup_vonb_parameters(one_bin_frame)
-  one_bin_report <- get_population_report(one_bin_frame, one_bin_parameters)
-  growth_rows <- dplyr::filter(one_bin_parameters, module_name == "Growth")
+  one_bin_report <- get_population_report(one_bin_frame, no_length_parameters)
+  growth_rows <- dplyr::filter(no_length_parameters, module_name == "Growth")
   length_weight_a <- growth_rows[["value"]][growth_rows[["label"]] == "length_weight_a"]
   length_weight_b <- growth_rows[["value"]][growth_rows[["label"]] == "length_weight_b"]
   #' @description Test that, when 1 population length bin holds every fish, weight at age is the weight at the bin midpoint, 1000 mm.
@@ -641,7 +736,7 @@ test_that("`initialize_fims()` gives the weight at mean length when there are no
   # No fleet or population length bins, so there is no length distribution
   # at age and no age-to-length key.
   no_length_frame <- FIMSFrame(no_length_data)
-  vonb_parameters <- setup_vonb_parameters(no_length_frame)
+  vonb_parameters <- no_length_parameters
   report <- get_population_report(no_length_frame, vonb_parameters)
   growth_rows <- dplyr::filter(vonb_parameters, module_name == "Growth")
   growth_value <- function(label) {
@@ -678,11 +773,6 @@ test_that("`initialize_fims()` gives the weight at mean length when there are no
   expect_equal(
     object = report[["age_to_length_conversion_derived_used"]],
     expected = list(0, 0)
-  )
-  #' @description Test that, with no length bins, no fleet reports a mean weight at age from an age-to-length key.
-  expect_equal(
-    object = lengths(report[["growth_derived_mean_WAA"]]),
-    expected = c(0, 0)
   )
 
   # Growth is constant, because no length data inform it.
@@ -2599,9 +2689,50 @@ test_that("`initialize_fims()` returns correct errors and warnings for populatio
   )
 })
 
+test_that("`initialize_fims()` warns on rows that growth does not read and stops without population weight for EWAA", {
+  vonb_parameters <- setup_vonb_parameters(growth_frame)
+  base_jnll <- get_population_report(growth_frame, vonb_parameters)[["jnll"]]
+  frame_with <- function(data_type) {
+    FIMSFrame(dplyr::bind_rows(
+      data_big_growth,
+      dplyr::filter(data_big, type == data_type)
+    ))
+  }
+  #' @description Test that `initialize_fims()` warns that population weight-at-age rows are not used with von Bertalanffy growth.
+  expect_warning(
+    weight_report <- get_population_report(
+      frame_with("weight_at_age"), vonb_parameters
+    ),
+    regexp = "population\\s+weight-at-age\\s+rows.*not\\s+used"
+  )
+  #' @description Test that `initialize_fims()` warns that fixed age-to-length conversion rows are not used with von Bertalanffy growth.
+  expect_warning(
+    conversion_report <- get_population_report(
+      frame_with("age_to_length_conversion"), vonb_parameters
+    ),
+    regexp = "age_to_length_conversion`\\s+rows\\s+are\\s+not\\s+used"
+  )
+  #' @description Test that the rows growth does not read leave the objective unchanged.
+  expect_equal(
+    object = c(weight_report[["jnll"]], conversion_report[["jnll"]]),
+    expected = c(base_jnll, base_jnll)
+  )
+
+  fleet_only_frame <- data_big |>
+    dplyr::mutate(
+      fleet = dplyr::if_else(type == "weight_at_age", "fleet1", fleet)
+    ) |>
+    FIMSFrame()
+  #' @description Test that `initialize_fims()` stops for EWAA growth when the only weight-at-age rows are a fleet's, as a fleet's rows are not the population weight at age.
+  expect_error(
+    initialize_fims(parameters = default_parameters, data = fleet_only_frame),
+    regexp = "rows\\s+with\\s+`fleet = NA`"
+  )
+})
+
 test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs", {
   growth <- setup_default_Growth(
-    data = data,
+    data = growth_frame,
     module_type = "VonBertalanffySchnute"
   )
   young <- which(growth[["label"]] == "length_at_age_sd_young")
@@ -2618,11 +2749,11 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
 
   #' @description Test that interpolation requires rows of both SDs.
   for (case in names(cases)) {
-    parameters <- default_parameters |>
+    parameters <- growth_default_parameters |>
       dplyr::filter(module_name != "Growth") |>
       dplyr::bind_rows(cases[[case]])
     expect_error(
-      initialize_fims(parameters = parameters, data = data),
+      initialize_fims(parameters = parameters, data = growth_frame),
       regexp = "interpolation-based variability inputs are malformed",
       info = case
     )
@@ -2738,7 +2869,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
 
 test_that("`initialize_fims()` rejects growth correlations that are not a correlation matrix", {
   growth <- setup_default_Growth(
-    data = data,
+    data = growth_frame,
     module_type = "VonBertalanffySchnute"
   )
   interpolation_rows <- growth[["label"]] %in%
@@ -2760,17 +2891,21 @@ test_that("`initialize_fims()` rejects growth correlations that are not a correl
       )
   }
   parameters_with <- function(correlations) {
-    default_parameters |>
+    growth_default_parameters |>
       dplyr::filter(module_name != "Growth") |>
       dplyr::bind_rows(growth[!interpolation_rows, ], delta_rows(correlations))
   }
   #' @description Test that `initialize_fims()` accepts growth correlations that form a valid correlation matrix.
   expect_no_error(
-    initialize_fims(parameters = parameters_with(c(0.5, 0.2, 0.1)), data = data)
+    initialize_fims(
+      parameters = parameters_with(c(0.5, 0.2, 0.1)), data = growth_frame
+    )
   )
   #' @description Test that `initialize_fims()` errors for correlations of 0.9, 0.9 and -0.9, whose correlation matrix has a negative determinant.
   expect_error(
-    initialize_fims(parameters = parameters_with(c(0.9, 0.9, -0.9)), data = data),
+    initialize_fims(
+      parameters = parameters_with(c(0.9, 0.9, -0.9)), data = growth_frame
+    ),
     regexp = "positive\\s+semi-definite"
   )
 })

@@ -27,9 +27,11 @@ make_vonb_parameters <- function(fims_frame) {
     )
 }
 
+# Each context leaves out the rows that von Bertalanffy growth does not read
+# (without_growth_rows(), in helper-data-growth.R), unless its test is about
+# them.
 make_vonb_convergence_context <- function() {
-  data("data_big", package = "FIMS")
-  fims_frame <- FIMS::FIMSFrame(data_big)
+  fims_frame <- FIMS::FIMSFrame(data_big_growth)
 
   parameters <- make_vonb_parameters(fims_frame)
 
@@ -40,10 +42,7 @@ make_vonb_convergence_context <- function() {
 }
 
 make_vonb_no_age_to_length_conversion_fixed_context <- function() {
-  data("data_big", package = "FIMS")
-  no_age_to_length_conversion_fixed_data <- data_big |>
-    dplyr::filter(type != "age_to_length_conversion")
-  fims_frame <- FIMS::FIMSFrame(no_age_to_length_conversion_fixed_data)
+  fims_frame <- FIMS::FIMSFrame(data_big_growth)
 
   parameters <- make_vonb_parameters(fims_frame)
 
@@ -67,7 +66,9 @@ make_vonb_explicit_length_bin_context <- function() {
     uncertainty = NA_character_
   )
 
+  # The fixed age-to-length conversion rows stay, as the test is about them.
   custom_data <- data_big |>
+    dplyr::filter(!(type == "weight_at_age" & is.na(fleet))) |>
     dplyr::filter(
       !(
         .data[["fleet"]] == "survey1" &
@@ -111,13 +112,7 @@ make_two_fleet_length_context <- function() {
     uncertainty = NA_character_
   )
 
-  custom_data <- data_big |>
-    dplyr::filter(
-      !(
-        .data[["fleet"]] == "survey1" &
-          .data[["type"]] == "age_to_length_conversion"
-      )
-    ) |>
+  custom_data <- data_big_growth |>
     dplyr::filter(
       !(
         .data[["fleet"]] == "survey1" &
@@ -188,19 +183,20 @@ make_vonb_length_bin_only_context <- function() {
     ) |>
     dplyr::bind_rows(fleet1_length_bins)
 
-  fims_frame <- FIMS::FIMSFrame(custom_data)
-  parameters <- make_vonb_parameters(fims_frame)
+  # setup_default_parameters() needs the population weight at age to choose
+  # a growth form when there are no length compositions. Growth gives the
+  # weight at age, so the model data leave these rows out.
+  parameters <- make_vonb_parameters(FIMS::FIMSFrame(custom_data))
 
   list(
-    data = fims_frame,
+    data = FIMS::FIMSFrame(without_growth_rows(custom_data)),
     parameters = parameters,
     explicit_bins = fleet1_bins
   )
 }
 
 make_vonb_model_comparison_context <- function() {
-  data("data_big", package = "FIMS")
-  fims_frame <- FIMS::FIMSFrame(data_big)
+  fims_frame <- FIMS::FIMSFrame(data_big_growth)
 
   # Keep the Model Comparison parameters for non-recruitment, non-growth,
   # non-population structural parameters only. Drop old Data rows because
@@ -491,17 +487,10 @@ test_that("von bertalanffy growth converges when L1 L2 and K are estimable", {
   #' report a fixed age_to_length_conversion matrix.
   expect_equal(length(report[["age_to_length_conversion"]][[1]]), 0)
 
-  #' @description Test that both biological and fleet-mapped mean WAA remain finite on the dynamic von Bertalanffy--Schnute path.
+  #' @description Test that the population mean WAA remains finite on the dynamic von Bertalanffy--Schnute path.
   expect_true(all(is.finite(
     report[["growth_mean_WAA"]][[1]]
   )))
-  expect_true(all(is.finite(
-    report[["growth_derived_mean_WAA"]][[1]]
-  )))
-  expect_equal(
-    length(report[["growth_mean_WAA"]][[1]]),
-    length(report[["growth_derived_mean_WAA"]][[1]])
-  )
 
   #' @description Test that objective-side index weight_at_age uses the biological population mean WAA on the refactored von Bertalanffy--Schnute path.
   fleet_index_numbers_at_age <- report[["index_numbers_at_age"]][[1]]
@@ -719,9 +708,6 @@ test_that("von bertalanffy report defaults to lightweight derived age-to-length 
   #' @description Test that the derived von Bertalanffy--Schnute path is still selected in reports by default.
   expect_equal(report[["age_to_length_conversion_derived_used"]][[1]][1], 1)
 
-  #' @description Test that default reporting keeps fleet growth-derived mean WAA available.
-  expect_gt(length(report[["growth_derived_mean_WAA"]][[1]]), 0)
-
   #' @description Test that default reporting does not materialize the full derived age-to-length conversion tensor.
   expect_equal(length(report[["age_to_length_conversion_derived"]][[1]]), 0)
 })
@@ -775,9 +761,6 @@ test_that("von bertalanffy uses fleet length-comp bins when fixed fleet age-to-l
     report[["lengthcomp_proportion"]][[1]],
     FIMS::get_n_years(ctx$data) * length(fleet1_lengthcomp_bins)
   )
-
-  #' @description Test that growth-derived mean WAA is still reported when the fleet relies on the length-comp bin fallback.
-  expect_gt(length(report[["growth_derived_mean_WAA"]][[1]]), 0)
 })
 
 test_that("von bertalanffy keeps explicit length_bin geometry when fixed age-to-length conversion rows are also present", {
@@ -790,15 +773,16 @@ test_that("von bertalanffy keeps explicit length_bin geometry when fixed age-to-
     add = TRUE
   )
 
-  fit <- ctx$parameters |>
-    FIMS::initialize_fims(data = ctx$data) |>
-    FIMS::fit_fims(optimize = FALSE)
-
-  report <- FIMS::get_report(fit)
-  fleet_obj <- initialize_test_fleet(
-    parameters = ctx$parameters,
-    data = ctx$data,
-    fleet = "survey1"
+  #' @description Test that `initialize_fims()` warns that the fixed age-to-length conversion rows are not used with von Bertalanffy growth.
+  expect_warning(
+    input <- FIMS::initialize_fims(ctx$parameters, data = ctx$data),
+    regexp = "age_to_length_conversion`\\s+rows\\s+are\\s+not\\s+used"
+  )
+  report <- FIMS::get_report(FIMS::fit_fims(input, optimize = FALSE))
+  survey1 <- input[["model_data"]][["fleets"]][["survey1"]]
+  fleet_obj <- list(
+    lengths = survey1[["length_bins"]],
+    key_edges = survey1[["derived_key_edges"]]
   )
 
   #' @description Test that explicit `length_bin` rows are used even when fixed age-to-length rows are present.

@@ -322,18 +322,15 @@ NULL
 #' = NA`, the function returns the population weight at age from `fleet = NA`
 #' rows, including the year after the last modeled year. For the population,
 #' this additional year is needed to calculate biomass after all fishing for
-#' the terminal year has occurred. When users specify `fleet = NA` but no
-#' population-level information exists and information is only supplied for a
-#' single fleet, then this fleet-level information will be used for both the
-#' population and the fleet. The function will error though if population-level
-#' information is absent and information for more than one fleet exists. When a
-#' fleet name is specified, the function returns that fleet's weight at age for
-#' the model years if available. For years without fleet- and year-specific
-#' information, then the fleet-specific information without any timing attached
-#' to it is returned. If no fleet-specific information is available for the
-#' missing years, then the population's rows for that year will be returned;
-#' and, finally population-level information with `timing = NA` rows is
-#' returned for all other missing rows.
+#' the terminal year has occurred. Rows with a fleet name are that fleet's
+#' weight at age and are never used for the population. For the population,
+#' the function stops when there are no `fleet = NA` rows. For a fleet, the
+#' function returns weight at age for the model years only. Each model year
+#' uses the fleet's rows for that year, then its `timing = NA` rows, then the
+#' population rows for that year, then the population `timing = NA` rows. The
+#' function stops when a model year has none of these. It reads the data only:
+#' with a growth form that models length, the model takes a fleet's years
+#' without its own rows from growth, not from the population rows.
 #'
 #' ## `model_age_to_length_conversion()`
 #' Returns a numeric vector of age-to-length conversion observations for 1
@@ -514,16 +511,6 @@ methods::setMethod(
       .data = as.data.frame(x@data),
       .data[["type"]] == "weight_at_age"
     ) |>
-      dplyr::mutate( # Change a unique fleet to NA for population info
-        fleet = if (
-          is_population && dplyr::n_distinct(.data[["fleet"]]) == 1L &
-            !anyNA(.data[["fleet"]])
-        ) {
-          NA_character_
-        } else {
-          .data[["fleet"]]
-        }
-      ) |>
       dplyr::filter(.data[["fleet"]] %in% c(NA_character_, .env[["fleet"]])) |>
       dplyr::mutate(
         source_priority = dplyr::case_when(
@@ -537,10 +524,20 @@ methods::setMethod(
       )
     if (NROW(weight_data) == 0) {
       cli::cli_abort(c(
-        "x" = "The data have no {.code type = \"weight_at_age\"} rows.",
+        "x" = if (is_population) {
+          "The data have no {.code type = \"weight_at_age\"} rows with
+          {.code fleet = NA}."
+        } else {
+          "The data have no {.code type = \"weight_at_age\"} rows for fleet
+          {.val {fleet}} or with {.code fleet = NA}."
+        },
+        "i" = "Rows with {.code fleet = NA} are the population weight at age,
+        which gives biomass and spawning biomass. Rows with a fleet name are
+        that fleet's, for its catch and index weight.",
         "i" = "Add weight at age for each model age, either 1 set for all
         years or 1 set per year plus the year after the last model year.",
-        "i" = "Types in the data: {.val {unique(x@data[['type']])}}."
+        "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+        'weight_at_age'), fleet)} to see the rows for each fleet."
       ))
     }
     # Check if looking for non-time-varying population and return early
@@ -567,7 +564,7 @@ methods::setMethod(
       get_start_year(x):get_end_year(x)
     }
 
-    dplyr::bind_rows(
+    weight_by_year <- dplyr::bind_rows(
       dplyr::filter(weight_data, !is.na(.data[["timing"]])),
       weight_data |>
         dplyr::filter(is.na(.data[["timing"]])) |>
@@ -584,8 +581,24 @@ methods::setMethod(
         .data[["timing"]],
         .data[["age"]],
         .keep_all = TRUE
-      ) |>
-      dplyr::pull(.data[["observed"]])
+      )
+    # FIMSFrame() accepts a fleet's rows that leave out years when there are
+    # no population rows, as the model takes those years from growth. This
+    # function has no weight to return for them.
+    missing_years <- setdiff(years, weight_by_year[["timing"]])
+    if (length(missing_years) > 0) {
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has no weight at age in
+        {length(missing_years)} model year{?s}
+        ({year_runs(missing_years)}), and the data have no
+        {.code fleet = NA} rows.",
+        "i" = "Growth gives the population weight at age in those years. See
+        {.code growth_mean_WAA} in {.fn get_report}.",
+        "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+        'weight_at_age'), fleet, timing)} to see the rows for each fleet."
+      ))
+    }
+    dplyr::pull(weight_by_year, .data[["observed"]])
   }
 )
 #' @rdname model_
@@ -1936,16 +1949,6 @@ validate_observation_duplicates <- function(data) {
   invisible(TRUE)
 }
 
-# Population weight at age comes from fleet = NA rows. Without them, the rows
-# for 1 fleet are used so data with weights under a fleet still run.
-population_weight_at_age_rows <- function(weight_data) {
-  if (any(is.na(weight_data[["fleet"]]))) {
-    dplyr::filter(weight_data, is.na(.data[["fleet"]]))
-  } else {
-    weight_data
-  }
-}
-
 # Weight and maturity at age are not fit to data, so a missing age or year
 # would change biomass or spawning biomass instead of adding a -999
 # observation. Rows with timing = NA are the default for every year, and rows
@@ -2043,25 +2046,6 @@ validate_at_age_input <- function(data, type, ages, years) {
       !is.na(fleet))} to find the rows."
     ))
   }
-  if (is_weight && !any(is.na(input_rows[["fleet"]]))) {
-    if (length(input_fleets) > 1) {
-      cli::cli_abort(c(
-        "x" = "{.var weight_at_age} has rows for more than 1 fleet,
-        {.val {input_fleets}}, and no rows with {.code fleet = NA}.",
-        "i" = "The population weight at age, which is used for biomass, comes
-        from rows with {.code fleet = NA}.",
-        "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
-        'weight_at_age'), fleet)} to see the rows for each fleet."
-      ))
-    }
-    cli::cli_warn(c(
-      "!" = "{.var weight_at_age} rows for fleet {.val {input_fleets}} are
-      used as the population weight at age because there are no rows with
-      {.code fleet = NA}.",
-      "i" = "Set {.code fleet = NA} for population weight at age."
-    ))
-  }
-
   # Fleet rows are checked too, because a fleet uses its own weight at age for
   # its catch and index weight
   incomplete_timings <- input_rows |>
@@ -2125,13 +2109,10 @@ validate_at_age_input <- function(data, type, ages, years) {
   }
 
   # Only the population needs every year, because a fleet without rows for a
-  # year uses the population weight for that year
-  population_rows <- if (is_weight) {
-    population_weight_at_age_rows(input_rows)
-  } else {
-    input_rows
-  }
-  if (!any(is.na(population_rows[["timing"]]))) {
+  # year uses the population weight for that year. Without population rows,
+  # growth gives the population weight, or initialize_fims() stops.
+  population_rows <- dplyr::filter(input_rows, is.na(.data[["fleet"]]))
+  if (NROW(population_rows) > 0 && !any(is.na(population_rows[["timing"]]))) {
     missing_years <- setdiff(years, population_rows[["timing"]])
     if (length(missing_years) > 0) {
       cli::cli_abort(c(
@@ -2929,11 +2910,12 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
           following row{?s}: {which_ages_are_not_integers}."
         )
       }
-      # Weight rows that are not used, e.g., for a fleet, do not set ages
+      # Only age compositions and the population weight at age set the ages.
+      # A fleet's weight rows are checked against them.
       data_for_age_calculations <- dplyr::bind_rows(
         dplyr::filter(data, .data$type == "age_comp"),
-        population_weight_at_age_rows(
-          dplyr::filter(data, .data$type == "weight_at_age")
+        dplyr::filter(
+          data, .data[["type"]] == "weight_at_age", is.na(.data[["fleet"]])
         )
       )
       if (!dimensions_given[["ages"]] &&

@@ -157,8 +157,6 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 #' @noRd
 age_to_length_predictions <- function(fleet_data, biology,
                                       numbers_for_composition, n_years) {
-  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
-  "[<-" <- RTMB::ADoverload("[<-")
   key <- if (utils::hasName(fleet_data, "age_to_length_conversion")) {
     fleet_data[["age_to_length_conversion"]]
   }
@@ -168,36 +166,16 @@ age_to_length_predictions <- function(fleet_data, biology,
     mean_length <- growth[["mean_length_at_age"]]
     sd_length <- growth[["sd_length_at_age"]]
     edges <- fleet_data[["derived_key_edges"]]
-    # Mean weight at age implied by the fleet's key: weight at each bin's
-    # midpoint, averaged over P(length bin | age). Reported only.
-    weight_at_bin <- function(year) {
-      weight_at_length(
-        fleet_data[["length_bin_midpoints"]],
-        growth[["length_weight_a"]][year], growth[["length_weight_b"]][year]
-      )
-    }
-    if (!is.matrix(mean_length)) {
-      key <- length_distribution(mean_length, sd_length, edges)
-      mean_weight_at_age <- key %*% weight_at_bin(1)
-      mean_weight_by_year <- RTMB::matrix(
-        as.vector(mean_weight_at_age), n_years, length(mean_weight_at_age),
-        byrow = TRUE
-      )
+    key <- if (!is.matrix(mean_length)) {
+      length_distribution(mean_length, sd_length, edges)
     } else {
       # Growth by year has 1 row per year, and 1 more for the year after the
       # last model year, which has no fleet predictions.
-      key <- lapply(seq_len(n_years), function(year) {
+      lapply(seq_len(n_years), function(year) {
         length_distribution(mean_length[year, ], sd_length[year, ], edges)
       })
-      mean_weight_by_year <- matrix(0, n_years, nrow(key[[1]]))
-      for (year in seq_len(n_years)) {
-        mean_weight_by_year[year, ] <- key[[year]] %*% weight_at_bin(year)
-      }
     }
-    derived <- list(
-      age_to_length_conversion_derived = key,
-      growth_derived_mean_WAA = mean_weight_by_year
-    )
+    derived <- list(age_to_length_conversion_derived = key)
   }
 
   conditional_age_at_length <- list()

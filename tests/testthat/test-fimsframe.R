@@ -551,6 +551,41 @@ test_that("`show()` prints the model dimensions and where each came from", {
   )
 })
 
+test_that("`FIMSFrame()` keeps a fleet's weight-at-age rows for that fleet", {
+  weight_rows <- dplyr::filter(data_big, type == "weight_at_age")
+  fleet_only_data <- dplyr::bind_rows(
+    dplyr::filter(data_big, type != "weight_at_age"),
+    dplyr::mutate(weight_rows, fleet = "fleet1")
+  )
+  #' @description Test that `FIMSFrame()` accepts weight-at-age rows for 1 fleet and no `fleet = NA` rows, with no warning.
+  expect_no_warning(fleet_only_frame <- FIMSFrame(fleet_only_data))
+  n_values <- get_n_years(fims_frame) * get_n_ages(fims_frame)
+  #' @description Test that weight-at-age rows for 1 fleet give that fleet's weight at age in the model years.
+  expect_equal(
+    object = model_weight_at_age(fleet_only_frame, fleet = "fleet1"),
+    expected = model_weight_at_age(fims_frame)[seq_len(n_values)]
+  )
+  #' @description Test that `FIMSFrame()` accepts weight-at-age rows for 2 fleets and no `fleet = NA` rows, as growth can give the population weight at age.
+  expect_s4_class(
+    object = FIMSFrame(dplyr::bind_rows(
+      fleet_only_data,
+      dplyr::mutate(weight_rows, fleet = "survey1")
+    )),
+    class = "FIMSFrame"
+  )
+  #' @description Test that fleet weight-at-age rows for the model years only, with no row for the year after the last model year, are accepted.
+  expect_s4_class(
+    object = FIMSFrame(dplyr::bind_rows(
+      dplyr::filter(data_big, type != "weight_at_age"),
+      dplyr::mutate(
+        dplyr::filter(weight_rows, timing <= get_end_year(fims_frame)),
+        fleet = "fleet1"
+      )
+    )),
+    class = "FIMSFrame"
+  )
+})
+
 ## Edge handling ----
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   # Catch by area, as a partition with an area axis reads it.
@@ -820,19 +855,6 @@ test_that("`FIMSFrame()` keeps compositions of each disposition apart", {
 })
 
 ## Error handling ----
-test_that("`FIMSFrame()` warns about weight-at-age rows for a fleet", {
-  legacy_data <- dplyr::mutate(
-    data_big,
-    fleet = dplyr::if_else(type == "weight_at_age", "fleet1", fleet)
-  )
-  #' @description Test that `FIMSFrame()` warns and uses fleet rows as the population weight when there are no `fleet = NA` rows.
-  expect_warning(
-    legacy_frame <- FIMSFrame(legacy_data),
-    regexp = "used as the population weight at\\s+age"
-  )
-  expect_equal(model_weight_at_age(legacy_frame), model_weight_at_age(fims_frame))
-})
-
 test_that("`FIMSFrame()` returns correct error messages", {
   bad_input <- data.frame(test = 1, test2 = 2)
 
@@ -1244,17 +1266,6 @@ test_that("`FIMSFrame()` returns correct error messages", {
       )
     )),
     regexp = "Length 100 is all 0\\."
-  )
-
-  weight_rows <- dplyr::filter(data_big, type == "weight_at_age")
-  #' @description Test that `FIMSFrame()` returns an error when weight-at-age data are for more than 1 fleet and there are no `fleet = NA` rows.
-  expect_error(
-    FIMSFrame(dplyr::bind_rows(
-      dplyr::filter(data_big, type != "weight_at_age"),
-      dplyr::mutate(weight_rows, fleet = "fleet1"),
-      dplyr::mutate(weight_rows, fleet = "survey1")
-    )),
-    regexp = "more than 1 fleet,\\s+\"fleet1\"\\s+and\\s+\"survey1\""
   )
 
   #' @description Test that `FIMSFrame()` returns an error when weight-at-age data have a timing before the first model year.
@@ -1757,14 +1768,35 @@ test_that("`model_*()` returns correct error messages", {
     regexp = "single non-missing character string"
   )
 
-  #' @description Test that `model_weight_at_age()` says what to add and lists the types when there is no weight-at-age data.
+  #' @description Test that `model_weight_at_age()` says what to add and how to see each fleet's rows when there are no population weight-at-age rows.
   expect_error(
     model_weight_at_age(
       FIMSFrame(dplyr::filter(data_big, type != "weight_at_age"))
     ),
-    regexp = "no `type = \"weight_at_age\"` rows.*Types in the data"
+    regexp = "no `type = \"weight_at_age\"` rows with.*Add weight at age.*dplyr::count"
   )
 
+  weight_rows <- dplyr::filter(data_big, type == "weight_at_age")
+  fleet_only_frame <- FIMSFrame(dplyr::bind_rows(
+    dplyr::filter(data_big, type != "weight_at_age"),
+    dplyr::mutate(weight_rows, fleet = "fleet1")
+  ))
+  #' @description Test that weight-at-age rows for 1 fleet are not the population weight at age, so `model_weight_at_age()` stops for the population.
+  expect_error(
+    object = model_weight_at_age(fleet_only_frame),
+    regexp = "rows with\\s+`fleet = NA`"
+  )
+  #' @description Test that `model_weight_at_age()` stops for a fleet with rows for some years when there are no `fleet = NA` rows, as growth gives the other years.
+  expect_error(
+    object = model_weight_at_age(
+      FIMSFrame(dplyr::bind_rows(
+        dplyr::filter(data_big, type != "weight_at_age"),
+        dplyr::mutate(dplyr::filter(weight_rows, timing <= 3), fleet = "fleet1")
+      )),
+      fleet = "fleet1"
+    ),
+    regexp = "no\\s+weight\\s+at\\s+age\\s+in\\s+27\\s+model\\s+years\\s+\\(4\\s+to\\s+30\\)"
+  )
   #' @description Test that the `model_catch()` returns an error when a fleet is not supplied.
   expect_error(
     model_catch(fims_frame),

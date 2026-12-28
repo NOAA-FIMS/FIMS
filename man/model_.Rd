@@ -117,18 +117,15 @@ by year and then age. Rows with \code{timing = NA} apply to every year and rows
 with a \code{timing} replace that default for that year. With the default \code{fleet = NA}, the function returns the population weight at age from \code{fleet = NA}
 rows, including the year after the last modeled year. For the population,
 this additional year is needed to calculate biomass after all fishing for
-the terminal year has occurred. When users specify \code{fleet = NA} but no
-population-level information exists and information is only supplied for a
-single fleet, then this fleet-level information will be used for both the
-population and the fleet. The function will error though if population-level
-information is absent and information for more than one fleet exists. When a
-fleet name is specified, the function returns that fleet's weight at age for
-the model years if available. For years without fleet- and year-specific
-information, then the fleet-specific information without any timing attached
-to it is returned. If no fleet-specific information is available for the
-missing years, then the population's rows for that year will be returned;
-and, finally population-level information with \code{timing = NA} rows is
-returned for all other missing rows.
+the terminal year has occurred. Rows with a fleet name are that fleet's
+weight at age and are never used for the population. For the population,
+the function stops when there are no \code{fleet = NA} rows. For a fleet, the
+function returns weight at age for the model years only. Each model year
+uses the fleet's rows for that year, then its \code{timing = NA} rows, then the
+population rows for that year, then the population \code{timing = NA} rows. The
+function stops when a model year has none of these. It reads the data only:
+with a growth form that models length, the model takes a fleet's years
+without its own rows from growth, not from the population rows.
 }
 
 \subsection{\code{model_age_to_length_conversion()}}{

@@ -19,7 +19,7 @@ estimated_m <- setup_default_parameters(data = data_4_model) |>
 # L2 = 725 and k = 0.18 are estimated, so L1 is on the log scale and L2 is
 # estimated as log(L2 - L1).
 data_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_big, type != "weight_at_age")
+  data_big_growth
 )
 von_bertalanffy_parameters <- setup_default_parameters(
   data = data_von_bertalanffy

@@ -75,9 +75,13 @@ components, then combines those defaults into one tibble.
 You can modify the returned tibble before fitting a model (for example,
 updating maturity and selectivity parameter values).
 
-Growth defaults are chosen from the data. Models with empirical weight-at-age
-data default to \code{"EWAA"}. Models without empirical weight-at-age data but with
-length-composition data default to \code{"VonBertalanffySchnute"}.
+Growth defaults are chosen from the data. Models with population
+weight-at-age data (rows with \code{fleet = NA}) default to \code{"EWAA"}. Models
+without them but with length-composition data default to
+\code{"VonBertalanffySchnute"}. The function warns when such data have
+weight-at-age rows only under a fleet name and fixed age-to-length
+conversion rows, as data written for EWAA do. With either default, a
+fleet's own weight-at-age rows give its catch and index weight.
 
 Maturity defaults are also chosen from the data. Models with
 \code{maturity_at_age} data default to \code{"Empirical"} maturity, and all other

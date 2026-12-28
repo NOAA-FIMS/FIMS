@@ -67,6 +67,8 @@ These warn and do not stop the build:
 - An estimated Retention parameter that no data inform (`check_retention_rows()`).
 - A multinomial observed offset above 0 that differs from the expected offset (`multinomial_values()`).
 - Population length bins when growth gives no lengths (`initialize_model_data()`).
+- Population weight-at-age or `age_to_length_conversion` rows, which are not used when growth models length (`initialize_model_data()`).
+- Weight-at-age rows only under a fleet name with fixed `age_to_length_conversion` rows, as in data written for EWAA, when growth defaults to `VonBertalanffySchnute` (`setup_default_parameters()`).
 - Length rows outside a fleet's length bins, which are ignored (`warn_length_rows_outside_bins()`).
 - Both `log_devs` and `log_r` rows in Recruitment. The model uses `log_devs` (`recruitment_process_type()`).
 
