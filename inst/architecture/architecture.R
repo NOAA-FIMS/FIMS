@@ -919,7 +919,7 @@ draw_adding <- function() {
         draw_cell_text(text, x0, x1, top, kind, fontsize)
       }
     }
-    top <- top - height - 0.7
+    top <- top - height - 0.5
   }
 
   if (top < 2.4) {
