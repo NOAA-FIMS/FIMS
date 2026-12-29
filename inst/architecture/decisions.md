@@ -77,7 +77,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 ## Open
 
-E1 to E20 are the decision points Eric Ward raised in a review of the backend on 2026-12-17, with Eric's preferred option under "Proposed" and timing under "When". O1 to O33 are the other open questions.
+E1 to E20 are the decision points Eric Ward raised in a review of the backend on 2026-12-17, with Eric's preferred option under "Proposed" and timing under "When". O1 to O34 are the other open questions.
 
 ### Eric's review
 
@@ -141,3 +141,4 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 | O31 | The defaults of the AR1 process across ages | `rho_age` and `rho_year` both start from `rho`. Every year and age needs 1 estimated value, so a constant value stops, where `ar1(1 \| year)` steps across it. Rows by axis level, and a correlation along cohorts, are not included. The sd was decided 2026-12-19 (see Decided). |
 | O32 | The defaults of `log_r` | Under Equilibrium initial numbers, every cohort deviation is 0, with no rows. `rw(1 \| year)` stops. `NA` start values are filled at the stock-recruit curve. Open: should the cohort deviations get their own label, read with `log_devs` and with `log_r`, so they can be estimated under `log_r`? |
 | O33 | The defaults of the states of numbers at age | 1 sd for every category and age, with `NA` on every axis. Each state starts at its prediction, so the start is the model with no process error. No bias correction. The plus group's prediction is the sum of the survivors of the 2 oldest ages. The year after the last model year has no states, so its numbers are the survivors. |
+| O34 | Whether `setup_default_parameters()` takes an `initial_numbers` argument | It does, and passes it to `setup_default_Recruitment()` so the `log_devs` years match the form. Kelli asked for no argument, with the function keeping the behavior believed best, such as a rule that uses equilibrium numbers at age when the data cover a given number of years ([comment on #1942](https://github.com/NOAA-FIMS/FIMS/pull/1942#issuecomment-8198669935)). The function already picks the maturity form from `maturity_at_age` rows and the growth form from `weight_at_age` rows and length compositions. Without the argument, Free initial numbers means replacing the InitialNumbers rows and the Recruitment `log_devs` rows. Related: E10. |
