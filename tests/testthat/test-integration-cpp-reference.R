@@ -33,6 +33,18 @@ configurations <- c(
 )
 points <- c(start = "starting values", perturbed = "perturbed point")
 
+# Both cores are compared with C++ FIMS. The schedule core gives a fleet
+# without catch data no catch, where C++ FIMS gives it a catch below 1e-80, so
+# those C++ values are read as 0 (with_no_survey_catch()).
+cores <- c("catch_at_age", "schedule")
+reference_for <- function(configuration, core) {
+  cpp <- cpp_reference[[configuration]]
+  if (core == "schedule") {
+    cpp <- with_no_survey_catch(cpp)
+  }
+  cpp
+}
+
 # At the same parameter values the 2 models differ by at most about 5e-13
 # relative, from the order of floating-point operations. 1e-10 leaves room for
 # other platforms, and a change to the model's equations moves values by far
@@ -97,128 +109,145 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
 })
 
 test_that("each form and likelihood family matches C++ FIMS", {
-  for (configuration in configurations) {
-    differences <- compare_with_cpp(cpp_reference[[configuration]])
-    #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model, in each configuration.
-    expect_equal(
-      object = differences[["n_unmatched"]],
-      expected = 0,
-      label = configuration
-    )
-    if (differences[["n_unmatched"]] > 0) {
-      next
-    }
-    # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007, and
-    # the RTMB model starts from the log of each natural value, exp() of the
-    # C++ value, so the starting values agree to 1e-14, not exactly.
-    #' @description Test that the RTMB model starts from the C++ FIMS starting values, in each configuration.
-    expect_lt(
-      object = differences[["starting_values"]],
-      expected = 1e-14,
-      label = configuration
-    )
-    for (point in names(points)) {
-      at_point <- differences[[point]]
-      label <- paste(configuration, "at the", points[[point]])
-      #' @description Test that the joint negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point, in each configuration.
-      expect_lt(
-        object = at_point[["jnll"]],
-        expected = tolerance,
-        label = label
-      )
-      #' @description Test that each negative log-likelihood component equals C++ FIMS at both points, in each configuration.
-      expect_lt(
-        object = at_point[["nll_components"]],
-        expected = tolerance,
-        label = label
-      )
-      #' @description Test that the gradient over fixed and random effects equals C++ FIMS at both points, in each configuration.
-      expect_lt(
-        object = at_point[["gradient"]],
-        expected = tolerance,
-        label = label
-      )
-      # Written as "not less than" so that a NaN difference is listed too.
-      #' @description Test that every C++ FIMS report, such as numbers at age, F at age and expected compositions, equals the RTMB report of the same name at both points, in each configuration.
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    for (configuration in configurations) {
+      differences <- compare_with_cpp(reference_for(configuration, core))
+      model <- paste(configuration, "on the", core, "core")
+      #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model, in each configuration on both cores.
       expect_equal(
-        object = names(which(!(at_point[["reports"]] < tolerance))),
-        expected = character(0),
-        label = label
+        object = differences[["n_unmatched"]],
+        expected = 0,
+        label = model
       )
+      if (differences[["n_unmatched"]] > 0) {
+        next
+      }
+      # C++ FIMS holds the recruitment log_sd of 0.1 as 0.10000000000000007,
+      # and the RTMB model starts from the log of each natural value, exp() of
+      # the C++ value, so the starting values agree to 1e-14, not exactly.
+      #' @description Test that the RTMB model starts from the C++ FIMS starting values, in each configuration on both cores.
+      expect_lt(
+        object = differences[["starting_values"]],
+        expected = 1e-14,
+        label = model
+      )
+      for (point in names(points)) {
+        at_point <- differences[[point]]
+        label <- paste(model, "at the", points[[point]])
+        #' @description Test that the joint negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point, in each configuration on both cores.
+        expect_lt(
+          object = at_point[["jnll"]],
+          expected = tolerance,
+          label = label
+        )
+        #' @description Test that each negative log-likelihood component equals C++ FIMS at both points, in each configuration on both cores.
+        expect_lt(
+          object = at_point[["nll_components"]],
+          expected = tolerance,
+          label = label
+        )
+        #' @description Test that the gradient over fixed and random effects equals C++ FIMS at both points, in each configuration on both cores.
+        expect_lt(
+          object = at_point[["gradient"]],
+          expected = tolerance,
+          label = label
+        )
+        # A NaN difference, such as a finite value against -Inf, is listed
+        # too.
+        #' @description Test that every C++ FIMS report, such as numbers at age, F at age and expected compositions, equals the RTMB report of the same name at both points, in each configuration on both cores.
+        expect_equal(
+          object = names(which(
+            is.na(at_point[["reports"]]) | at_point[["reports"]] >= tolerance
+          )),
+          expected = character(0),
+          label = label
+        )
+      }
     }
   }
 })
 
 test_that("the Laplace approximation matches C++ FIMS", {
-  for (configuration in c("default", "log_r")) {
-    differences <- compare_laplace_with_cpp(cpp_reference[[configuration]])
-    #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model, with recruitment deviations or log recruitment as random effects.
-    expect_equal(
-      object = differences[["n_unmatched"]],
-      expected = 0,
-      label = configuration
-    )
-    if (differences[["n_unmatched"]] > 0) {
-      next
-    }
-    for (point in names(points)) {
-      at_point <- differences[[point]]
-      label <- paste(configuration, "at the", points[[point]])
-      #' @description Test that the Laplace approximation of the marginal negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point.
-      expect_lt(
-        object = at_point[["objective"]],
-        expected = tolerance,
-        label = label
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    for (configuration in c("default", "log_r")) {
+      differences <- compare_laplace_with_cpp(cpp_reference[[configuration]])
+      model <- paste(configuration, "on the", core, "core")
+      #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model, with recruitment deviations or log recruitment as random effects, on both cores.
+      expect_equal(
+        object = differences[["n_unmatched"]],
+        expected = 0,
+        label = model
       )
-      #' @description Test that the gradient of the Laplace approximation equals C++ FIMS at both points.
-      expect_lt(
-        object = at_point[["gradient"]],
-        expected = tolerance,
-        label = label
-      )
+      if (differences[["n_unmatched"]] > 0) {
+        next
+      }
+      for (point in names(points)) {
+        at_point <- differences[[point]]
+        label <- paste(model, "at the", points[[point]])
+        #' @description Test that the Laplace approximation of the marginal negative log-likelihood equals C++ FIMS at the starting values and at a perturbed point, on both cores.
+        expect_lt(
+          object = at_point[["objective"]],
+          expected = tolerance,
+          label = label
+        )
+        #' @description Test that the gradient of the Laplace approximation equals C++ FIMS at both points, on both cores.
+        expect_lt(
+          object = at_point[["gradient"]],
+          expected = tolerance,
+          label = label
+        )
+      }
     }
   }
 })
 
 test_that("the fixed-effect model matches C++ FIMS at the C++ estimates", {
   cpp <- cpp_reference[["fixed_effects_fit"]]
-  rtmb <- rtmb_objective(
-    cpp[["parameters"]], FIMSFrame(cpp[["data"]])
-  )
-  obj <- rtmb[["obj"]]
-  cpp_order <- order_like_cpp(
-    rtmb_parameter_keys(
-      names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
-    ),
-    cpp[["values"]]
-  )
-  #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model.
-  expect_equal(
-    object = sort(cpp_order),
-    expected = seq_along(obj[["par"]])
-  )
-  cpp_estimates <- numeric(length(cpp_order))
-  cpp_estimates[cpp_order] <- cpp[["values"]][["estimate"]]
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    rtmb <- rtmb_objective(
+      cpp[["parameters"]], FIMSFrame(cpp[["data"]])
+    )
+    obj <- rtmb[["obj"]]
+    cpp_order <- order_like_cpp(
+      rtmb_parameter_keys(
+        names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]
+      ),
+      cpp[["values"]]
+    )
+    #' @description Test that every C++ FIMS fixed effect has 1 fixed effect in the RTMB model, on both cores.
+    expect_equal(
+      object = sort(cpp_order),
+      expected = seq_along(obj[["par"]]),
+      label = core
+    )
+    cpp_estimates <- numeric(length(cpp_order))
+    cpp_estimates[cpp_order] <- cpp[["values"]][["estimate"]]
 
-  #' @description Test that the negative log-likelihood at the C++ FIMS estimates equals the C++ FIMS objective.
-  expect_lt(
-    object = max_relative_difference(
-      obj[["fn"]](cpp_estimates), cpp[["objective"]]
-    ),
-    expected = tolerance
-  )
-  # The RTMB and C++ fits stop at slightly different points, so standard
-  # errors are compared at the C++ estimates. This tests the model rather than
-  # the optimizer.
-  sdreport <- RTMB::sdreport(obj, par.fixed = cpp_estimates)
-  #' @description Test that fixed-effect standard errors at the C++ FIMS estimates equal C++ FIMS.
-  expect_lt(
-    object = max_relative_difference(
-      sqrt(diag(sdreport[["cov.fixed"]]))[cpp_order],
-      cpp[["values"]][["standard_error"]]
-    ),
-    expected = tolerance
-  )
+    #' @description Test that the negative log-likelihood at the C++ FIMS estimates equals the C++ FIMS objective, on both cores.
+    expect_lt(
+      object = max_relative_difference(
+        obj[["fn"]](cpp_estimates), cpp[["objective"]]
+      ),
+      expected = tolerance,
+      label = core
+    )
+    # The RTMB and C++ fits stop at slightly different points, so standard
+    # errors are compared at the C++ estimates. This tests the model rather
+    # than the optimizer.
+    sdreport <- RTMB::sdreport(obj, par.fixed = cpp_estimates)
+    #' @description Test that fixed-effect standard errors at the C++ FIMS estimates equal C++ FIMS, on both cores.
+    expect_lt(
+      object = max_relative_difference(
+        sqrt(diag(sdreport[["cov.fixed"]]))[cpp_order],
+        cpp[["values"]][["standard_error"]]
+      ),
+      expected = tolerance,
+      label = core
+    )
+  }
 })
 
 test_that("a fixed-effect fit reaches the C++ FIMS estimates", {
@@ -227,65 +256,72 @@ test_that("a fixed-effect fit reaches the C++ FIMS estimates", {
     "Skipping: RUN_SLOW_TESTS is not set to true."
   )
   cpp <- cpp_reference[["fixed_effects_fit"]]
-  input <- initialize_fims(
-    cpp[["parameters"]],
-    data = FIMSFrame(cpp[["data"]])
-  )
-  fit <- fit_fims(input, optimize = TRUE)
-  opt <- get_opt(fit)
-  cpp_order <- order_like_cpp(
-    rtmb_parameter_keys(names(opt[["par"]]), input[["parameter_table"]]),
-    cpp[["values"]]
-  )
+  for (core in cores) {
+    withr::local_options(fims.core = core)
+    input <- initialize_fims(
+      cpp[["parameters"]],
+      data = FIMSFrame(cpp[["data"]])
+    )
+    fit <- fit_fims(input, optimize = TRUE)
+    opt <- get_opt(fit)
+    cpp_order <- order_like_cpp(
+      rtmb_parameter_keys(names(opt[["par"]]), input[["parameter_table"]]),
+      cpp[["values"]]
+    )
 
-  #' @description Test that the objective at the RTMB estimates equals the C++ FIMS objective.
-  expect_lt(
-    object = max_relative_difference(opt[["objective"]], cpp[["objective"]]),
-    expected = 1e-8
-  )
-  # Relative to at least 1, because estimates near 0, such as recruitment
-  # deviations, have no useful relative difference. The largest difference is
-  # about 1e-5, or 7e-5 standard errors, depending on where nlminb stops.
-  #' @description Test that the RTMB estimates equal the C++ FIMS estimates.
-  expect_lt(
-    object = max_relative_difference(
-      opt[["par"]][cpp_order], cpp[["values"]][["estimate"]],
-      floor = 1
-    ),
-    expected = 1e-4
-  )
+    #' @description Test that the objective at the RTMB estimates equals the C++ FIMS objective, on both cores.
+    expect_lt(
+      object = max_relative_difference(opt[["objective"]], cpp[["objective"]]),
+      expected = 1e-8,
+      label = core
+    )
+    # Relative to at least 1, because estimates near 0, such as recruitment
+    # deviations, have no useful relative difference. The largest difference
+    # is about 1e-5, or 7e-5 standard errors, depending on where nlminb stops.
+    #' @description Test that the RTMB estimates equal the C++ FIMS estimates, on both cores.
+    expect_lt(
+      object = max_relative_difference(
+        opt[["par"]][cpp_order], cpp[["values"]][["estimate"]],
+        floor = 1
+      ),
+      expected = 1e-4,
+      label = core
+    )
 
-  # Standard errors of derived quantities need every ADREPORT, so they are
-  # checked in this slow test.
-  obj <- get_obj(fit)
-  cpp_estimates <- numeric(length(cpp_order))
-  cpp_estimates[cpp_order] <- cpp[["values"]][["estimate"]]
-  sdreport <- RTMB::sdreport(obj, par.fixed = cpp_estimates)
-  derived <- tibble::tibble(
-    name = names(sdreport[["value"]]),
-    value = unname(sdreport[["value"]]),
-    standard_error = unname(sdreport[["sd"]])
-  ) |>
-    dplyr::filter(name %in% cpp[["derived"]][["name"]]) |>
-    dplyr::mutate(position = dplyr::row_number(), .by = "name")
-  derived <- dplyr::left_join(
-    cpp[["derived"]], derived,
-    by = c("name", "position"), suffix = c("_cpp", "_rtmb")
-  )
-  #' @description Test that derived quantities at the C++ FIMS estimates, such as spawning biomass, equal C++ FIMS.
-  expect_lt(
-    object = max_relative_difference(
-      derived[["value_rtmb"]], derived[["value_cpp"]]
-    ),
-    expected = tolerance
-  )
-  #' @description Test that standard errors of derived quantities at the C++ FIMS estimates equal C++ FIMS.
-  expect_lt(
-    object = max_relative_difference(
-      derived[["standard_error_rtmb"]], derived[["standard_error_cpp"]]
-    ),
-    expected = tolerance
-  )
+    # Standard errors of derived quantities need every ADREPORT, so they are
+    # checked in this slow test.
+    obj <- get_obj(fit)
+    cpp_estimates <- numeric(length(cpp_order))
+    cpp_estimates[cpp_order] <- cpp[["values"]][["estimate"]]
+    sdreport <- RTMB::sdreport(obj, par.fixed = cpp_estimates)
+    derived <- tibble::tibble(
+      name = names(sdreport[["value"]]),
+      value = unname(sdreport[["value"]]),
+      standard_error = unname(sdreport[["sd"]])
+    ) |>
+      dplyr::filter(name %in% cpp[["derived"]][["name"]]) |>
+      dplyr::mutate(position = dplyr::row_number(), .by = "name")
+    derived <- dplyr::left_join(
+      cpp[["derived"]], derived,
+      by = c("name", "position"), suffix = c("_cpp", "_rtmb")
+    )
+    #' @description Test that derived quantities at the C++ FIMS estimates, such as spawning biomass, equal C++ FIMS, on both cores.
+    expect_lt(
+      object = max_relative_difference(
+        derived[["value_rtmb"]], derived[["value_cpp"]]
+      ),
+      expected = tolerance,
+      label = core
+    )
+    #' @description Test that standard errors of derived quantities at the C++ FIMS estimates equal C++ FIMS, on both cores.
+    expect_lt(
+      object = max_relative_difference(
+        derived[["standard_error_rtmb"]], derived[["standard_error_cpp"]]
+      ),
+      expected = tolerance,
+      label = core
+    )
+  }
 })
 
 ## Edge handling ----
