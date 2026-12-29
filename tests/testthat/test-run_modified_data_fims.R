@@ -190,3 +190,75 @@ test_that("run_modified_data_fims() removes a share of the catch with only missi
     expected = tibble::tibble(unit = "mt", n = last_year - 1L)
   )
 })
+
+test_that("run_modified_data_fims() peels from the last year with data when years without data follow it", {
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  # data_big has data to year 30. Years 31 to 35 are added with no data, as
+  # years to project, with the weight at age of year 31.
+  weight_year_31 <- dplyr::filter(
+    data_big,
+    type == "weight_at_age",
+    timing == 31
+  )
+  data_with_weight <- dplyr::bind_rows(
+    data_big,
+    tidyr::crossing(dplyr::select(weight_year_31, -timing), timing = 32:36)
+  )
+  frame <- FIMSFrame(data_big)
+  frame_with_added_years <- FIMSFrame(data_with_weight, years = 1:35)
+  run_peel <- function(years_to_remove, data) {
+    suppressMessages(run_modified_data_fims(
+      years_to_remove = years_to_remove,
+      data = data,
+      parameters = setup_default_parameters(data)
+    ))
+  }
+  peel_frame <- function(fit) get_input(fit)[["frame"]]
+  added_years_peel_1 <- run_peel(1, frame_with_added_years)
+  observed_years <- get_data(peel_frame(added_years_peel_1)) |>
+    dplyr::filter(
+      type %in% c("catch", "index", "age_comp", "length_comp"),
+      observed != -999
+    ) |>
+    dplyr::pull(timing)
+  #' @description Test that a 1-year peel of a model with years without data after year 30, its last year with data, has data to year 29.
+  expect_equal(object = max(observed_years), expected = 29)
+  #' @description Test that a 1-year peel of a model with years without data after its last year with data ends 1 year before that year.
+  expect_identical(
+    object = get_end_year(peel_frame(added_years_peel_1)),
+    expected = 29L
+  )
+  #' @description Test that a 1-year peel of a model with years without data after its last year with data reads the same data as a 1-year peel of the model without those years.
+  expect_identical(
+    object = get_data(peel_frame(added_years_peel_1)),
+    expected = get_data(peel_frame(run_peel(1, frame)))
+  )
+  #' @description Test that the run with 0 years removed ends in the last year with data, so each peel is compared with the reference in a year with data.
+  expect_identical(
+    object = get_end_year(peel_frame(run_peel(0, frame_with_added_years))),
+    expected = get_end_year(frame)
+  )
+  # The added years given a catch of 0, which the likelihood leaves out, in
+  # place of -999.
+  frame_with_zero_catch <- get_data(frame_with_added_years) |>
+    dplyr::mutate(observed = dplyr::if_else(
+      type == "catch" & timing > 30, 0, observed
+    )) |>
+    FIMSFrame(years = 1:35)
+  #' @description Test that a 1-year peel counts back from year 30 when the years after it have a catch of 0, which is not data, so it ends in year 29.
+  expect_identical(
+    object = get_end_year(peel_frame(run_peel(1, frame_with_zero_catch))),
+    expected = 29L
+  )
+  #' @description Test that years_with_data() leaves out a catch of 0, which the likelihood leaves out, and keeps a share of the catch of 0, which it reads.
+  expect_identical(
+    object = years_with_data(tibble::tibble(
+      type = "catch", observed = c(5, 0, 0), timing = c(1, 2, 3),
+      unit = c("mt", "mt", "proportion_mt")
+    )),
+    expected = c(1, 3)
+  )
+})

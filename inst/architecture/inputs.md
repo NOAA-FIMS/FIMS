@@ -56,7 +56,7 @@ Any other column is read only as an axis. See "Axes" below.
 
 ### Model dimensions
 
-`FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)` sets the model ages, population length bins and years. Each left `NULL` comes from the data, as the Columns table says. `ages` and `years` take whole numbers that each add 1 to the one before, and `length_bins` takes the lower edges of at least 2 bins from smallest to largest. A year with no data, such as a year to project, gets -999 rows for each data set. Printing the `FIMSFrame` object gives each dimension and where it came from.
+`FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)` sets the model ages, population length bins and years. Each left `NULL` comes from the data, as the Columns table says. `ages` and `years` take whole numbers that each add 1 to the one before, and `length_bins` takes the lower edges of at least 2 bins from smallest to largest. A year with no data, such as a year to project, gets -999 rows for each data set. A catch of 0 is not data either, as the likelihood leaves it out. `initialize_fims()` warns on a fixed effect estimated after the last year with data that no process, prior or shared `map_group` informs. Retrospective peels count back from the last year with data, and every run leaves out the years after it. Printing the `FIMSFrame` object gives each dimension and where it came from.
 
 ## Parameter table
 

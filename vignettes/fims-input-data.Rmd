@@ -174,7 +174,9 @@ You can give any of them with the `ages`, `years` and `length_bins` arguments of
 FIMSFrame(data_big, ages = 1:10)
 ```
 
-Years with no data, such as years to project the population, can be added with `years`. Each data set gets a row of `-999` in each added year, as for any missing year. Weight at age by year must cover every model year and the year after the last, so give rows for the added years too, unless the weights use `timing = NA`. No data inform the parameters of years after the last data, such as fishing mortality, so set them as constants (`estimation_type = "constant"`) before a fit.
+Years with no data, such as years to project the population, can be added with `years`. Each data set gets a row of `-999` in each added year, as for any missing year. Weight at age by year must cover every model year and the year after the last, so give rows for the added years too, unless the weights use `timing = NA`.
+
+No data inform parameters in the added years, such as fishing mortality. Set them as constants (`estimation_type = "constant"`) before `initialize_fims()`, which warns about fixed effects estimated there. A retrospective analysis (`run_fims_retrospective()`) leaves out the added years in every run, so peel 1 of the model below ends in year 29.
 
 ```{r model-dimensions-years}
 # data_big has weight at age for years 1 to 31. Use the weights of year 31 for
@@ -190,6 +192,21 @@ frame_with_added_years <- FIMSFrame(data_with_weight, years = 1:35)
 get_end_year(frame_with_added_years)
 get_data(frame_with_added_years) |>
   dplyr::filter(type == "catch", timing > 30)
+# Fmort of fleet1 is estimated in every year by default. Hold it constant in
+# the added years, where no catch informs it.
+parameters_with_added_years <- setup_default_parameters(
+  frame_with_added_years
+) |>
+  dplyr::mutate(
+    estimation_type = dplyr::if_else(
+      timing %in% 31:35 & estimation_type == "fixed_effects",
+      "constant", estimation_type
+    )
+  )
+input_with_added_years <- initialize_fims(
+  parameters_with_added_years,
+  data = frame_with_added_years
+)
 ```
 
 ## Catch (`type == "catch"`)

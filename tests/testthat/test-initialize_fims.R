@@ -2403,6 +2403,119 @@ test_that("`initialize_fims()` warns about constant process values only when the
   )
 })
 
+test_that("`initialize_fims()` warns on fixed effects in years after the last year with data", {
+  # data_big has data to year 30. Years 31 to 35 are added with no data, as
+  # years to project, with the weight at age of year 31.
+  weight_year_31 <- dplyr::filter(
+    data_big,
+    type == "weight_at_age",
+    timing == 31
+  )
+  frame_with_added_years <- dplyr::bind_rows(
+    data_big,
+    tidyr::crossing(dplyr::select(weight_year_31, -timing), timing = 32:36)
+  ) |>
+    FIMSFrame(years = 1:35)
+  # Fmort of fleet1 is estimated in every year by default, and the
+  # recruitment deviations are random effects.
+  parameters_with_added_years <- setup_default_parameters(
+    frame_with_added_years
+  )
+  #' @description Test that `initialize_fims()` warns when Fmort is estimated in years after the last year with data, and names the label, fleet and years.
+  expect_warning(
+    initialize_fims(parameters_with_added_years, data = frame_with_added_years),
+    regexp = "after\\s+year\\s+30.*Fmort\\s+of\\s+fleet1\\s+in\\s+years\\s+31\\s+to\\s+35"
+  )
+  fmort_constant_after_data <- parameters_with_added_years |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        label == "Fmort" & timing %in% 31:35, "constant", estimation_type
+      )
+    )
+  #' @description Test that `initialize_fims()` does not warn for recruitment deviations as fixed effects in years after the last year with data when their process scores them, as a penalty.
+  expect_no_warning(
+    fmort_constant_after_data |>
+      dplyr::mutate(
+        estimation_type = dplyr::case_when(
+          label == "log_devs" ~ "fixed_effects",
+          module_name == "Recruitment" & label == "sd" ~ "constant",
+          .default = estimation_type
+        )
+      ) |>
+      initialize_fims(data = frame_with_added_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn for Fmort in years after the last year with data that shares 1 estimate (`map_group`) with Fmort in year 30, which the data inform.
+  expect_no_warning(
+    parameters_with_added_years |>
+      dplyr::mutate(
+        map_group = dplyr::if_else(
+          label == "Fmort" & timing %in% 30:35, 1L, NA_integer_
+        )
+      ) |>
+      initialize_fims(data = frame_with_added_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn for Fmort in years after the last year with data when a prior scores every year of it.
+  expect_no_warning(
+    parameters_with_added_years |>
+      add_priors(
+        log(Fmort) ~ normal(mean = log(0.2), sd = 0.5),
+        module_name = "Fleet",
+        fleet = "fleet1"
+      ) |>
+      initialize_fims(data = frame_with_added_years)
+  )
+  #' @description Test that `initialize_fims()` does not warn when the fixed effects of the years after the last data are constant, with the recruitment deviations of those years still random effects, as their process scores them.
+  expect_no_warning(
+    parameters_with_added_years |>
+      dplyr::mutate(
+        estimation_type = dplyr::if_else(
+          timing %in% 31:35 & estimation_type == "fixed_effects",
+          "constant", estimation_type
+        )
+      ) |>
+      initialize_fims(data = frame_with_added_years)
+  )
+  #' @description Test that `initialize_fims()` warns for the mean of a time block of Fmort that covers only the years after the last year with data, as no data inform it.
+  expect_warning(
+    parameters_with_added_years |>
+      add_process(
+        log(Fmort) ~ cut(year, c(-Inf, 30, Inf)) + (1 | year),
+        module_name = "Fleet",
+        fleet = "fleet1"
+      ) |>
+      initialize_fims(data = frame_with_added_years),
+    regexp = "expected_mean\\s+of\\s+fleet1\\s+in\\s+years\\s+31\\s+to\\s+35"
+  )
+  # Growth by year as fixed effects, with von Bertalanffy growth
+  # (helper-data-growth.R).
+  growth_frame <- FIMSFrame(data_big_growth, years = 1:35)
+  growth_by_year <- setup_default_parameters(growth_frame) |>
+    dplyr::mutate(
+      estimation_type = dplyr::if_else(
+        label == "Fmort" & timing %in% 31:35, "constant", estimation_type
+      )
+    ) |>
+    add_process(log(growth_coefficient) ~ factor(year), module_name = "Growth")
+  #' @description Test that `initialize_fims()` warns for a population module's value by year after the last year with data, and names it by its module.
+  expect_warning(
+    initialize_fims(growth_by_year, data = growth_frame),
+    regexp = "growth_coefficient\\s+of\\s+Growth\\s+in\\s+years\\s+31\\s+to\\s+35"
+  )
+  #' @description Test that `initialize_fims()` does not warn for growth by year after the last year with data when a prior on its estimation scale, log_growth_coefficient, scores it.
+  expect_no_warning(
+    growth_by_year |>
+      add_priors(
+        log(growth_coefficient) ~ normal(mean = log(0.2), sd = 0.5),
+        module_name = "Growth"
+      ) |>
+      initialize_fims(data = growth_frame)
+  )
+  #' @description Test that `initialize_fims()` does not warn for the default model of data_big, which has data in its last year.
+  expect_no_warning(
+    initialize_fims(setup_default_parameters(data), data = data)
+  )
+})
+
 test_that("`initialize_fims()` errors for a catch unit it cannot map", {
   #' @description Test that `initialize_fims()` errors rather than fitting a catch unit with no mapping, e.g., one added to FIMSFrame() but not to initialize_fleet().
   frame <- FIMSFrame(data_big)

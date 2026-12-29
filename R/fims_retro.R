@@ -16,7 +16,10 @@
 #' parallel for computational efficiency.
 #'
 #' Each peel removes all data after its last year, including catch, and ends
-#' in that year. See [run_modified_data_fims()] for what is kept.
+#' in that year. Peels count back from the last year with data, and every
+#' run, the reference included, leaves out the years with no data after the
+#' last year with data, such as years added to project. See
+#' [run_modified_data_fims()] for what is kept.
 #'
 #' The first element of `years_to_remove` should typically be 0 to represent
 #' the reference model with no data removed. This allows for direct comparison
