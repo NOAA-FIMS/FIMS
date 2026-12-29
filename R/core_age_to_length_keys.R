@@ -2,10 +2,10 @@
 #
 # An age-to-length key gives P(length bin | age), with 1 row per age that
 # sums to 1. A fleet's key is either data (a fixed key in the FIMSFrame) or is
-# derived from growth: the population length distribution at age is
-# calculated on the population length bins, then mapped onto the fleet's
-# length bins. The population length bins come from length_bin rows with
-# fleet = NA, or else from default_population_edges().
+# derived from growth: normal length at age integrated over the fleet's own
+# length bins, so no fleet's key depends on another set of bins. The
+# population length bins, from length_bin rows with fleet = NA or else from
+# default_population_edges(), give weight at age.
 
 #' Distribution of length at age over length bins
 #'
@@ -44,43 +44,6 @@ length_distribution <- function(mean_length, sd_length, edges) {
   probability / RTMB::rowSums(probability)
 }
 
-#' Weights that move probability from 1 set of length bins to another
-#'
-#' Each source bin's probability is shared among destination bins in
-#' proportion to how much of the source bin they cover. These depend only on
-#' the bin edges, so they are data.
-#'
-#' @return Matrix, source bins by destination bins.
-#' @noRd
-rebin_weights <- function(source_edges, destination_edges) {
-  # Widen the outer destination edges to cover the whole source range, so the
-  # fleet's first and last bins act as minus and plus groups.
-  destination_edges[1] <- min(destination_edges[1], source_edges[1])
-  last <- length(destination_edges)
-  destination_edges[last] <- max(
-    destination_edges[last], source_edges[length(source_edges)]
-  )
-  n_source <- length(source_edges) - 1
-  n_destination <- length(destination_edges) - 1
-  rebin_matrix <- matrix(0, n_source, n_destination)
-  for (j in seq_len(n_destination)) {
-    overlap <- pmin(source_edges[-1], destination_edges[j + 1]) -
-      pmax(source_edges[-(n_source + 1)], destination_edges[j])
-    rebin_matrix[, j] <- pmax(overlap, 0) / diff(source_edges)
-  }
-  rebin_matrix
-}
-
-#' A fleet's age-to-length key from the population length distribution
-#'
-#' @param length_probability Population P(length bin | age), ages by bins.
-#' @param rebin_matrix Output of rebin_weights() for this fleet.
-#' @noRd
-age_to_length_conversion_derived <- function(length_probability, rebin_matrix) {
-  key <- length_probability %*% rebin_matrix + 1e-12
-  key / RTMB::rowSums(key)
-}
-
 #' Fleet bin edges from the lower edges in the data
 #'
 #' The last bin is given the same width as the one before it. The lower edges
@@ -110,16 +73,16 @@ edges_from_lower_edges <- function(lower_edges, fleet) {
 
 #' The default population length grid
 #'
-#' Used when the data have no population length bins (length_bin rows with
-#' fleet = NA). Bins 1 length unit wide (the units of the length data, mm in
-#' data_big) from the smallest fleet lower edge up to the largest fleet upper
-#' edge, plus 1 more bin at the top. A relative tolerance of 1e-12 means a
-#' fleet upper edge that is a whole number plus rounding error does not add a
-#' bin.
+#' Used for weight at age when the data have no population length bins
+#' (length_bin rows with fleet = NA). Bins 1 length unit wide (the units of
+#' the length data, mm in data_big) from the smallest fleet lower edge up to
+#' the largest fleet upper edge, plus 1 more bin at the top. A relative
+#' tolerance of 1e-12 means a fleet upper edge that is a whole number plus
+#' rounding error does not add a bin.
 #'
-#' A population bin wider than a fleet bin would spread its probability
-#' evenly over the fleet bins it covers, which flattens the predicted length
-#' composition. So every fleet bin must be at least 1 length unit wide.
+#' Fleet bins narrower than 1 length unit mean the unit is large for these
+#' data, such as lengths in m with bins 0.05 m wide. Bins 1 unit wide would
+#' then give a coarse weight at age, so FIMS stops on them.
 #'
 #' With no fleet length bins there is no grid, and growth gives weight at age
 #' as the weight at mean length (von_bertalanffy_schnute_growth()).
@@ -142,11 +105,10 @@ default_population_edges <- function(fleet_edges) {
       narrower than 1 length unit.",
       "i" = "The narrowest fleet bin is {.val {min(narrowest_bin)}} length
       units wide.",
-      "i" = "The default population length grid has bins 1 length unit wide.
-      A population bin wider than a fleet bin would flatten the predicted
-      length composition. Use fleet length bins at least 1 unit wide, or set
-      narrower population length bins with {.val length_bin} rows with
-      {.code fleet = NA}."
+      "i" = "Without population length bins, FIMS gives weight at age from
+      bins 1 length unit wide, which are coarser than these data. Give
+      narrower population length bins with the {.arg length_bins} argument
+      of {.fn FIMSFrame}."
     ))
   }
   lower <- min(vapply(fleet_edges, min, numeric(1)))

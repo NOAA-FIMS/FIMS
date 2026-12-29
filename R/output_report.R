@@ -183,7 +183,7 @@ report_model <- function(model_data, model, likelihood) {
       }
     }),
     age_to_length_conversion_derived_used = lapply(fleet_data, function(fleet) {
-      as.numeric(utils::hasName(fleet, "rebin_weights"))
+      as.numeric(utils::hasName(fleet, "derived_key_edges"))
     })
   )
   if (is.null(fleet_quantities[["growth_derived_mean_WAA"]])) {

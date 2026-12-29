@@ -1289,7 +1289,10 @@ draw_structure <- function() {
     list(title = "Age comp", body = "Proportions at age, through ageing error"),
     list(
       title = "Length comp",
-      body = "Proportions at length, through an age\u00adto\u00adlength key"
+      body = paste(
+        "Proportions at length, through an age\u00adto\u00adlength key at",
+        "the fleet's bins"
+      )
     ),
     list(title = "Age at length", body = "Ages in each length bin")
   ), col = user)

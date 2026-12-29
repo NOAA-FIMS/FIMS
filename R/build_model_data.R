@@ -7,8 +7,8 @@
 # - `populations`: module types, and the growth, natural mortality and
 #   maturity inputs. The model has 1 population.
 # - `fleets`: per fleet, its selectivity type, data units, observed
-#   compositions, length bins, age-to-length key or rebin weights, and ageing
-#   error.
+#   compositions, length bins, age-to-length key or the edges a key from
+#   growth is read at, and ageing error.
 # - `likelihoods`: 1 entry per data set, by name, in the order of the data
 #   components of nll_components, added by schedule_model_data().
 
@@ -52,10 +52,9 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     edges_from_lower_edges, fleets_with_bins, names(fleets_with_bins)
   )
   # length_bin rows with fleet = NA set the population length bins, in place
-  # of the default grid. FIMSFrame() checked that they cover every fleet's
-  # bins and that none is wider than a fleet bin it overlaps. With neither,
-  # there are no population length bins (NULL), and growth gives the weight
-  # at mean length.
+  # of the default grid. They give weight at age only, as each fleet's key is
+  # read at its own bins. With neither, there are no population length bins
+  # (NULL), and growth gives the weight at mean length.
   population_lengths <- population_length_bins(get_data(data))
   population_edges <- if (!growth_models_length) {
     NULL
@@ -100,9 +99,7 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     edges <- fleet_edges[[fleet]]
     initialize_fleet(
       data, parameters, fleet, length_bins[[fleet]], edges,
-      rebin = if (growth_models_length && !is.null(edges)) {
-        rebin_weights(population_edges, edges)
-      },
+      derived_key_edges = if (growth_models_length) edges,
       observations = observations
     )
   })
@@ -188,15 +185,15 @@ recruitment_process_type <- function(recruitment_labels) {
 #' @param length_bins The fleet's length bins (lower edges), or NULL.
 #' @param edges The fleet's length bin edges from edges_from_lower_edges(), or
 #'   NULL when it has no length bins.
-#' @param rebin Rebin weights from the population length grid to the fleet's
-#'   bins when its key comes from growth, otherwise NULL.
+#' @param derived_key_edges The fleet's length bin edges when its key comes
+#'   from growth, otherwise NULL.
 #' @param observations The FIMSFrame the fleet's observations are read from.
 #'   Its settings, such as its units and key, come from all its rows in
 #'   `data`.
 #' @return A list of the fleet's module types, units, observations and key.
 #' @noRd
 initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
-                             rebin, observations = data) {
+                             derived_key_edges, observations = data) {
   n_years <- get_n_years(data)
   n_ages <- get_n_ages(data)
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
@@ -280,15 +277,15 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
   }
   # A fleet with length compositions or length_bin rows needs an
   # age-to-length key, and so does conditional age-at-length. The key comes
-  # from growth when growth models length, otherwise from the fixed key in
-  # the data.
+  # from growth when growth models length, read at the fleet's own edges,
+  # otherwise from the fixed key in the data.
   has_length_bins <- any(
     c(data_types_with("layout", "year_length"), "length_bin") %in% data_types
   )
   has_fixed_key <- any(get_data(data)[["type"]] == "age_to_length_conversion")
   needs_key <- has_length_bins || "conditional_age_at_length" %in% row_types
-  if (needs_key && !is.null(rebin)) {
-    fleet_data[["rebin_weights"]] <- rebin
+  if (needs_key && !is.null(derived_key_edges)) {
+    fleet_data[["derived_key_edges"]] <- derived_key_edges
   } else if (needs_key && has_fixed_key) {
     fleet_data[["age_to_length_conversion"]] <- age_to_length_conversion_fixed(
       data, fleet, length_bins

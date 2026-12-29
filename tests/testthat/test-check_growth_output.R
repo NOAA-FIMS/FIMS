@@ -63,7 +63,7 @@ test_that("`check_growth_output()` works with correct inputs", {
 test_that("`check_growth_output()` returns correct outputs for edge cases", {
   #' @description Test that `check_growth_output()` accepts weight at age as 1 value per age, the same in every year.
   expect_true(check(list(weight_at_age = rep(1, length(ages))), "EWAA"))
-  #' @description Test that `check_growth_output()` accepts von Bertalanffy growth without length bins, which has no length_probability.
+  #' @description Test that `check_growth_output()` accepts von Bertalanffy growth without length bins, which has no length-weight parameters.
   expect_true(check(vonb_growth[c(
     "weight_at_age", "mean_length_at_age", "sd_length_at_age"
   )]))
@@ -87,14 +87,6 @@ test_that("`check_growth_output()` returns correct error messages", {
     ),
     regexp = "of size 30 x 21.*needs size 31 x 21"
   )
-  length_probability <- vonb_growth[["length_probability"]]
-  wrong_rows <- vonb_growth
-  wrong_rows[["length_probability"]] <- length_probability[-1, ]
-  #' @description Test that `check_growth_output()` stops when P(length | age) does not have 1 row per age.
-  expect_error(
-    object = check(wrong_rows),
-    regexp = "length_probability.*of size 20 x 150"
-  )
   two_values <- vonb_growth
   two_values[["length_weight_a"]] <- rep(vonb_growth[["length_weight_a"]], 2)
   #' @description Test that `check_growth_output()` stops when the length-weight alpha has more than 1 value.
@@ -103,12 +95,12 @@ test_that("`check_growth_output()` returns correct error messages", {
     regexp = "length_weight_a.*of size 2"
   )
   short_by_year <- vonb_by_year
-  short_by_year[["length_probability"]] <-
-    vonb_by_year[["length_probability"]][seq_len(n_years)]
-  #' @description Test that `check_growth_output()` stops when growth by year has no length distribution for the year after the last model year.
+  short_by_year[["sd_length_at_age"]] <-
+    vonb_by_year[["sd_length_at_age"]][seq_len(n_years), ]
+  #' @description Test that `check_growth_output()` stops when growth by year has no SD of length at age for the year after the last model year.
   expect_error(
     object = check(short_by_year),
-    regexp = "length_probability.*of size 30.*needs size 31"
+    regexp = "sd_length_at_age.*of size 30 x 21.*needs size 31 x 21"
   )
   one_value <- vonb_by_year
   one_value[["length_weight_b"]] <- vonb_by_year[["length_weight_b"]][1]

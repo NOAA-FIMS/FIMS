@@ -14,6 +14,13 @@ fine_edges <- seq(0, 500, 25)
 length_probability <- FIMS:::length_distribution(
   c(100, 300), c(10, 30), fine_edges
 )
+# 100-unit fleet bins whose edges are also edges of the 25-unit bins above.
+coarse_edges <- seq(0, 500, 100)
+coarse_probability <- FIMS:::length_distribution(
+  c(100, 300), c(10, 30), coarse_edges
+)
+# Sums each run of 4 25-unit bins into 1 100-unit bin.
+sum_4_bins <- kronecker(diag(5), matrix(1, 4, 1))
 
 ## IO correctness ----
 test_that("`length_distribution()` works with correct inputs", {
@@ -32,6 +39,20 @@ test_that("`length_distribution()` works with correct inputs", {
     object = unname(length_probability[2, 11]),
     expected = stats::pnorm(275, 300, 30) - stats::pnorm(250, 300, 30)
   )
+  #' @description Test that `length_distribution()` at 100-unit bins equals the sum of the 25-unit bins inside each one, so a fleet key read at its own bins matches the population bins when every fleet edge is a population edge.
+  expect_equal(
+    object = unname(coarse_probability),
+    expected = unname(length_probability %*% sum_4_bins),
+    tolerance = 1e-10
+  )
+  #' @description Test that `length_distribution()` at 2 bins split at 110, which is inside the 25-unit bin from 100 to 125, gives the normal probability below and above 110, not a share of that bin by overlap.
+  expect_equal(
+    object = as.vector(FIMS:::length_distribution(100, 10, c(0, 110, 500))),
+    expected = c(
+      stats::pnorm(110, 100, 10),
+      stats::pnorm(110, 100, 10, lower.tail = FALSE)
+    )
+  )
 })
 
 ## Edge handling ----
@@ -46,46 +67,6 @@ test_that("`length_distribution()` returns correct outputs for edge cases", {
   #' @description Test that `length_distribution()` gives every bin a probability above 0, even far in the tails.
   expect_true(all(length_probability > 0))
 })
-
-## Error handling ----
-# No built-in errors to test.
-
-# age_to_length_conversion_derived ----
-## Setup ----
-# 1 age on 4 1-unit length bins from 0 to 4.
-fine_probability <- matrix(c(0.1, 0.2, 0.3, 0.4), nrow = 1)
-
-## IO correctness ----
-test_that("`age_to_length_conversion_derived()` works with correct inputs", {
-  #' @description Test that rebinning 1-unit bins to 2-unit bins with `rebin_weights()` sums the probabilities of the bins each new bin covers.
-  expect_equal(
-    object = as.vector(FIMS:::age_to_length_conversion_derived(
-      fine_probability,
-      FIMS:::rebin_weights(0:4, c(0, 2, 4))
-    )),
-    expected = c(0.3, 0.7)
-  )
-  #' @description Test that `rebin_weights()` splits a bin that straddles a new edge in proportion to its overlap, so half of the bin from 1 to 2 goes to each new bin.
-  expect_equal(
-    object = as.vector(FIMS:::age_to_length_conversion_derived(
-      fine_probability,
-      FIMS:::rebin_weights(0:4, c(0, 1.5, 4))
-    )),
-    expected = c(0.1 + 0.2 / 2, 0.2 / 2 + 0.3 + 0.4)
-  )
-  coarse_probability <- FIMS:::age_to_length_conversion_derived(
-    length_probability,
-    FIMS:::rebin_weights(fine_edges, seq(0, 500, 100))
-  )
-  #' @description Test that rebinning to coarser bins with `rebin_weights()` keeps each row of the age-to-length key summing to 1.
-  expect_equal(
-    object = rowSums(coarse_probability),
-    expected = c(1, 1)
-  )
-})
-
-## Edge handling ----
-# No edge cases to test.
 
 ## Error handling ----
 # No built-in errors to test.

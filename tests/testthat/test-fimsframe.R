@@ -340,7 +340,7 @@ test_that("`model_weight_at_age()` returns a fleet's own weight at age with the 
   )
 })
 
-test_that("`FIMSFrame()` accepts population length bins that cover the fleet length bins", {
+test_that("`FIMSFrame()` accepts population length bins that do not line up with the fleet length bins", {
   #' @description Test that population length bins that cover the fleet length bins are accepted and do not change the fleet lengths.
   covering_frame <- FIMSFrame(with_population_bins(seq(0, 1150, by = 25)))
   expect_equal(get_lengths(covering_frame), get_lengths(fims_frame))
@@ -354,6 +354,13 @@ test_that("`FIMSFrame()` accepts population length bins that cover the fleet len
     population_length_bin_rows(seq(0.1, 1.15, by = 0.05)),
     list(fleet1 = seq(0.1, 1.1, by = 0.1))
   ))
+  # Each fleet's key is read at its own bins, so the population bins, which
+  # give weight at age, need not line up with the fleet bins.
+  #' @description Test that population length bins wider than the fleet length bins, with edges between the fleet edges, are accepted.
+  expect_s4_class(
+    FIMSFrame(with_population_bins(seq(0, 1125, by = 75))),
+    "FIMSFrame"
+  )
 })
 
 test_that("`FIMSFrame()` accepts conditional age-at-length rows without a warning", {
@@ -1470,15 +1477,6 @@ test_that("`FIMSFrame()` returns errors for invalid population length bins", {
   expect_error(
     FIMSFrame(with_population_bins(c(seq(0, 1150, by = 50), Inf))),
     "no\\s+missing\\s+or\\s+infinite\\s+lengths"
-  )
-  #' @description Test that `validate_population_length_bins()` errors when a population length bin is wider than a fleet length bin it overlaps.
-  expect_error(
-    validate_population_length_bins(
-      population_length_bin_rows(seq(0, 1150, by = 50)),
-      list(fleet1 = seq(0, 1100, by = 50), survey1 = seq(200, 800, by = 10))
-    ),
-    "(?s)wider than a length bin.*fleet\\s+\"survey1\"\\.",
-    perl = TRUE
   )
 })
 

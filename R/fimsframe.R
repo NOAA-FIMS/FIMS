@@ -2542,11 +2542,14 @@ length_bin_edges <- function(lower_edges) {
   )
 }
 
-# Fish reach a fleet bin only through its overlap with the population length
-# bins. A fleet bin outside them gets an expected proportion near 0, so
-# observed fish there give a very large likelihood penalty. A population bin
-# that is wider than a fleet bin it overlaps would spread its fish evenly, by
-# length, across the fleet bins inside it, so this check rejects it too.
+# The population length bins give weight at age: the weight at each bin's
+# midpoint, averaged over the length distribution at each age. The first and
+# last bins hold all fish beyond them at their midpoint weights, so bins that
+# stop inside the fleet length bins, where fish are caught, give those fish
+# the wrong weight. Each fleet's first and last bins are open too, so this
+# check cannot tell whether the bins reach the smallest and largest fish.
+# Each fleet's age-to-length key is read at the fleet's own bins, so the
+# population bins need not line up with them.
 validate_population_length_bins <- function(data, fleet_length_bins) {
   population_rows <- dplyr::filter(
     data,
@@ -2591,11 +2594,9 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
   # Upper edges are computed, so a population edge can miss a fleet edge by
   # rounding. Coverage is checked with a tolerance for this reason.
   tolerance <- 1e-8 * max(1, last_edge - first_edge)
-  fleet_edges <- fleet_length_bins |>
+  uncovered_fleets <- fleet_length_bins |>
     purrr::keep(\(bins) length(bins) >= 2) |>
-    purrr::map(length_bin_edges)
-
-  uncovered_fleets <- fleet_edges |>
+    purrr::map(length_bin_edges) |>
     purrr::keep(\(edges) {
       first_edge > edges[1] + tolerance ||
         last_edge < edges[length(edges)] - tolerance
@@ -2607,37 +2608,10 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
       {.val {last_edge}}. This does not cover the length bins of
       {cli::qty(length(uncovered_fleets))}fleet{?s}
       {.val {uncovered_fleets}}.",
-      "i" = "The population length bins must span every fleet's length bins.
-      The last bin of each set is as wide as the bin before it.",
-      "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type %in%
-      c('length_bin', 'length_comp')), fleet, length)} to compare the
-      population and fleet lengths."
-    ))
-  }
-
-  # The tolerance, 1e-12 times the bin width and at least 1e-12, allows for
-  # rounding error in the edges. The check also runs with EWAA growth, which
-  # does not use these bins, so invalid bins stop the setup instead of
-  # passing unnoticed.
-  population_widths <- diff(population_edges)
-  width_tolerance <- 1e-12 * pmax(population_widths, 1)
-  coarser_fleets <- fleet_edges |>
-    purrr::keep(\(edges) {
-      n_population <- length(population_edges)
-      n_fleet <- length(edges)
-      overlap <- outer(population_edges[-1], edges[-1], pmin) -
-        outer(population_edges[-n_population], edges[-n_fleet], pmax)
-      wider <- outer(population_widths, diff(edges), "-")
-      any(overlap > 0 & wider > width_tolerance)
-    }) |>
-    names()
-  if (length(coarser_fleets) > 0) {
-    cli::cli_abort(c(
-      "x" = "Some population length bins are wider than a length bin they
-      overlap for {cli::qty(length(coarser_fleets))}fleet{?s}
-      {.val {coarser_fleets}}.",
-      "i" = "Each population length bin must be no wider than any fleet length
-      bin it overlaps.",
+      "i" = "The population length bins give weight at age. Their first and
+      last bins hold all fish beyond them at the weight of the bin's
+      midpoint, so they must span every fleet's length bins. The last bin of
+      each set is as wide as the bin before it.",
       "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type %in%
       c('length_bin', 'length_comp')), fleet, length)} to compare the
       population and fleet lengths."
@@ -2834,10 +2808,12 @@ add_population_length_bins <- function(data, length_bins) {
 #'   rows have an age outside them.
 #' @param length_bins The lower edges of the population length bins, such as
 #'   `seq(10, 80, by = 5)`. The last bin is as wide as the bin before it.
-#'   `NULL`, the default, takes them from the `length_bin` rows with
-#'   `fleet = NA`, if the data have any. Given bins are added to the data as
-#'   those rows, and stop `FIMSFrame()` if the data have such rows with other
-#'   lengths.
+#'   These bins must span every fleet's length bins. When growth models
+#'   length, they give weight at age, and each fleet's length data are read
+#'   at that fleet's own bins. `NULL`, the default, takes them from the `length_bin`
+#'   rows with `fleet = NA`, if the data have any. Given bins are added to the
+#'   data as those rows, and stop `FIMSFrame()` if the data have such rows
+#'   with other lengths.
 #' @param years The model years, whole numbers that each add 1 to the year
 #'   before, such as `1990:2029`. `NULL`, the default, takes the years from
 #'   the first to the last `timing` of the catch, index and composition rows.
