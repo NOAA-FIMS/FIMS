@@ -668,6 +668,8 @@ methods::setMethod(
   f = "plot",
   signature = c(x = "FIMSFrame", y = "missing"),
   definition = function(x, y, ...) {
+    # The plot is by fleet, and a covariate is not a fleet.
+    x@data <- dplyr::filter(x@data, !.data[["type"]] %in% "covariate")
     stockplotr::plot_data_availability(x)
   }
 )
@@ -990,8 +992,9 @@ validate_fleets_have_observations <- function(data) {
   observed_fleets <- data |>
     dplyr::filter(.data[["type"]] %in% names(observation_types())) |>
     dplyr::pull(.data[["fleet"]])
+  # A covariate's name is in the fleet column, but it is not a fleet.
   fleets_without_observations <- setdiff(
-    stats::na.omit(data[["fleet"]]),
+    stats::na.omit(data[["fleet"]][!data[["type"]] %in% "covariate"]),
     observed_fleets
   )
   if (length(fleets_without_observations) > 0) {
@@ -2323,6 +2326,81 @@ validate_observation_support <- function(data) {
   ))
 }
 
+# A covariate, such as sea surface temperature, is 1 value per year that a
+# process formula names (add_process()). Its name is in `fleet`, and the
+# formula names it as a variable, so it is a name a formula can hold and not
+# a fleet. Its values are exact: a missing year is -999, NA or no row, and
+# a measurement SD is not read.
+validate_covariate_data <- function(data) {
+  rows <- dplyr::filter(data, .data[["type"]] %in% "covariate")
+  if (NROW(rows) == 0) {
+    return(invisible(TRUE))
+  }
+  find_rows <- "Find the rows with {.code dplyr::filter(data, type ==
+    \"covariate\")}."
+  names <- unique(rows[["fleet"]])
+  # A "." would split the flat name of the covariate's coefficient, such as
+  # Catchability.survey1.log_q_SST.
+  is_valid_name <- !is.na(names) & grepl("^[A-Za-z][A-Za-z0-9_]*$", names)
+  if (!all(is_valid_name)) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(sum(!is_valid_name))}The covariate name{?s}
+      {.val {names[!is_valid_name]}} {?is/are} not valid.",
+      "i" = "A covariate's name is in {.var fleet}. It starts with a letter
+      and has only letters, numbers and {.val _}, as a process formula names
+      it, such as {.code log(q) ~ 1 + SST + (1 | year)}.",
+      "i" = find_rows
+    ))
+  }
+  fleets <- unique(stats::na.omit(
+    data[["fleet"]][!data[["type"]] %in% "covariate"]
+  ))
+  shared <- intersect(names, fleets)
+  if (length(shared) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {shared}} {?is/are} both a fleet and a covariate.",
+      "i" = "Give the covariate a name no fleet has.",
+      "i" = "Count the rows with {.code dplyr::count(data, fleet, type)}."
+    ))
+  }
+  # 1 value per year: no age, length or measurement SD.
+  given <- c(
+    age = "age" %in% names(rows) && any(!is.na(rows[["age"]])),
+    length = "length" %in% names(rows) && any(!is.na(rows[["length"]])),
+    uncertainty = "uncertainty" %in% names(rows) &&
+      any(!is.na(rows[["uncertainty"]]))
+  )
+  if (any(given)) {
+    cli::cli_abort(c(
+      "x" = "Covariate rows have {.var {names(given)[given]}}.",
+      "i" = "A covariate has 1 exact value per year, so its rows have
+      {.code NA} in {.var age}, {.var length} and {.var uncertainty}.",
+      "i" = find_rows
+    ))
+  }
+  if (anyNA(rows[["timing"]])) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(sum(is.na(rows[['timing']])))}{?A/Some} covariate
+      row{?s} {?has/have} no year in {.var timing}.",
+      "i" = "Give each covariate row its year in {.var timing}.",
+      "i" = find_rows
+    ))
+  }
+  repeated <- rows[duplicated(rows[c("fleet", "timing")]), ]
+  if (NROW(repeated) > 0) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(length(unique(repeated[['fleet']])))}Covariate{?s}
+      {.val {unique(repeated[['fleet']])}} {?has/have} more than 1 row in
+      {cli::qty(length(unique(repeated[['timing']])))}year{?s}
+      {.val {unique(repeated[['timing']])}}.",
+      "i" = "Give each covariate 1 row per year.",
+      "i" = "Count the rows with {.code dplyr::count(dplyr::filter(data,
+      type == \"covariate\"), fleet, timing)}."
+    ))
+  }
+  invisible(TRUE)
+}
+
 # A data type can read columns of its own, its `keys` (R/data_types.R),
 # such as the birth year of a kin pair. Every row of the type needs a value
 # in each. Rows of other types can hold NA in them.
@@ -2669,6 +2747,17 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
 #' age in the model. For example, you cannot bin fish into bins that span
 #' multiple years, you must have age-2, age-3, and age-4 not just age-2 and
 #' age-4 fish in your composition data.
+#' ### Covariates
+#' A covariate, such as sea surface temperature, has 1 row per year with
+#' `type = "covariate"`, its name in `fleet`, the year in `timing` and the
+#' value in `observed`. It is not a fleet, so it is not in [get_fleets()], and
+#' it does not set the model years. Its rows may start before the first
+#' model year, for the recruitment deviations of the cohorts in the first
+#' year's numbers at age. A process formula names the covariate, as in
+#' `log(q) ~ 1 + SST + (1 | year)` ([add_process()]). The values are exact,
+#' so `age`, `length` and `uncertainty` are `NA`. A missing year is `-999`,
+#' `NA` or has no row, and [initialize_fims()] stops when a process needs it.
+#' FIMS uses the values as given, so standardize them first if needed.
 #' ### Uncertainty
 #' Uncertainty information for your data contains information for fitting the
 #' model and for creating bootstrapped data sets. Right-handed formulas are
@@ -2770,12 +2859,13 @@ FIMSFrame <- function(data) {
     cli::cli_abort("{.var timing} can only handle years right now.")
   }
 
-  # Get the earliest and latest year formatted as integers
+  # Get the earliest and latest year formatted as integers. Covariates are
+  # read in the years a process needs them, so they do not set the years.
   data_to_use_4_timing <- dplyr::filter(
     data,
     !.data$type %in% c(
       "age_to_length_conversion", "weight_at_age", "ageing_error",
-      "fecundity_at_age", "maturity_at_age"
+      "fecundity_at_age", "maturity_at_age", "covariate"
     )
   ) |>
     dplyr::pull(.data$timing)
@@ -2791,6 +2881,7 @@ FIMSFrame <- function(data) {
   validate_data_type_keys(data)
   validate_uncertainty(data)
   validate_observation_support(data)
+  validate_covariate_data(data)
 
   if ("age" %in% colnames(data)) {
     if (all(is.na(data[["age"]]))) {
@@ -2909,9 +3000,12 @@ FIMSFrame <- function(data) {
 
   # Work on filling in missing data with -999 and arrange in the correct
   # order so that getting information out with model_*() are correct.
+  # Covariate rows before the first year are kept, as recruitment deviations
+  # of the cohorts in the first year's numbers at age can read them.
   formatted_data <- data |>
     dplyr::filter(
-      .data$timing >= start_year | is.na(.data$timing)
+      .data$timing >= start_year | is.na(.data$timing) |
+        .data$type %in% "covariate"
     ) |>
     tibble::as_tibble()
   # The fill follows the layout of each data type (R/data_types.R).
@@ -3059,8 +3153,11 @@ FIMSFrame <- function(data) {
   ) |>
     dplyr::arrange(!!!rlang::parse_exprs(sort_order))
 
-  # Get the fleets represented in the sorted data
-  fleets <- unique(na.omit(complete_data[["fleet"]]))
+  # Get the fleets represented in the sorted data. A covariate's name is in
+  # the fleet column, but a covariate is not a fleet.
+  fleets <- unique(na.omit(
+    complete_data[["fleet"]][!complete_data[["type"]] %in% "covariate"]
+  ))
 
   # Fill the empty data frames with data extracted from the data file
   methods::new("FIMSFrame",

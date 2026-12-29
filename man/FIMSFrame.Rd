@@ -55,6 +55,20 @@ multiple years, you must have age-2, age-3, and age-4 not just age-2 and
 age-4 fish in your composition data.
 }
 
+\subsection{Covariates}{
+
+A covariate, such as sea surface temperature, has 1 row per year with
+\code{type = "covariate"}, its name in \code{fleet}, the year in \code{timing} and the
+value in \code{observed}. It is not a fleet, so it is not in \code{\link[=get_fleets]{get_fleets()}}, and
+it does not set the model years. Its rows may start before the first
+model year, for the recruitment deviations of the cohorts in the first
+year's numbers at age. A process formula names the covariate, as in
+\code{log(q) ~ 1 + SST + (1 | year)} (\code{\link[=add_process]{add_process()}}). The values are exact,
+so \code{age}, \code{length} and \code{uncertainty} are \code{NA}. A missing year is \code{-999},
+\code{NA} or has no row, and \code{\link[=initialize_fims]{initialize_fims()}} stops when a process needs it.
+FIMS uses the values as given, so standardize them first if needed.
+}
+
 \subsection{Uncertainty}{
 
 Uncertainty information for your data contains information for fitting the

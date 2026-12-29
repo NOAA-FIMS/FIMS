@@ -381,6 +381,32 @@ test_that("`FIMSFrame()` accepts conditional age-at-length rows without a warnin
   )))
 })
 
+test_that("`FIMSFrame()` keeps covariate rows, which are not fleets and do not set the years", {
+  # data_big has years 1 to 30. The covariate starts 10 years earlier, for
+  # the recruitment deviations of the cohorts in the first year.
+  sst_rows <- tibble::tibble(
+    type = "covariate", fleet = "SST", timing = -9:30,
+    observed = seq(-1, 1, length.out = 40)
+  )
+  covariate_frame <- FIMSFrame(dplyr::bind_rows(data_big, sst_rows))
+  #' @description Test that `FIMSFrame()` lists covariate rows among its input types, so it gives no warning for them.
+  expect_no_warning(FIMSFrame(dplyr::bind_rows(data_big, sst_rows)))
+  #' @description Test that a covariate is not a fleet.
+  expect_equal(get_fleets(covariate_frame), get_fleets(fims_frame))
+  #' @description Test that covariate rows before the first model year do not change the model years.
+  expect_equal(
+    object = c(get_start_year(covariate_frame), get_end_year(covariate_frame)),
+    expected = c(get_start_year(fims_frame), get_end_year(fims_frame))
+  )
+  #' @description Test that `FIMSFrame()` keeps every covariate row, those before the first model year included.
+  expect_equal(
+    object = get_data(covariate_frame) |>
+      dplyr::filter(type == "covariate") |>
+      dplyr::pull(timing),
+    expected = -9:30
+  )
+})
+
 ## Edge handling ----
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   # Catch by area, as a partition with an area axis reads it.
@@ -1316,6 +1342,58 @@ test_that("`FIMSFrame()` returns errors for invalid population length bins", {
     ),
     "(?s)wider than a length bin.*fleet\\s+\"survey1\"\\.",
     perl = TRUE
+  )
+})
+
+test_that("`FIMSFrame()` returns errors for invalid covariate rows", {
+  with_covariate <- function(...) {
+    dplyr::bind_rows(data_big, tibble::tibble(
+      type = "covariate", fleet = "SST", timing = 1:30, observed = 0, ...
+    ))
+  }
+  #' @description Test that `FIMSFrame()` errors for a covariate name with a ".", which would split the flat name of its coefficient.
+  expect_error(
+    FIMSFrame(dplyr::mutate(
+      with_covariate(),
+      fleet = dplyr::if_else(type == "covariate", "sea.temperature", fleet)
+    )),
+    "covariate\\s+name\\s+\"sea.temperature\"\\s+is\\s+not\\s+valid"
+  )
+  #' @description Test that `FIMSFrame()` errors for a covariate with the name of a fleet.
+  expect_error(
+    FIMSFrame(dplyr::mutate(
+      with_covariate(),
+      fleet = dplyr::if_else(type == "covariate", "survey1", fleet)
+    )),
+    "\"survey1\"\\s+is\\s+both\\s+a\\s+fleet\\s+and\\s+a\\s+covariate"
+  )
+  #' @description Test that `FIMSFrame()` errors for a covariate with a measurement SD, as covariates are exact.
+  expect_error(
+    FIMSFrame(with_covariate(uncertainty = "~ dnorm(mean = SST, sd = 0.1)")),
+    "Covariate\\s+rows\\s+have\\s+`uncertainty`"
+  )
+  #' @description Test that `FIMSFrame()` errors for a covariate by age, as a covariate has 1 value per year.
+  expect_error(
+    FIMSFrame(with_covariate(age = 1)),
+    "Covariate\\s+rows\\s+have\\s+`age`"
+  )
+  #' @description Test that `FIMSFrame()` errors for a covariate row with no year.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      with_covariate(),
+      tibble::tibble(type = "covariate", fleet = "SST", observed = 0)
+    )),
+    "A\\s+covariate\\s+row\\s+has\\s+no\\s+year"
+  )
+  #' @description Test that `FIMSFrame()` errors for a covariate with 2 rows in a year.
+  expect_error(
+    FIMSFrame(dplyr::bind_rows(
+      with_covariate(),
+      tibble::tibble(
+        type = "covariate", fleet = "SST", timing = 5, observed = 1
+      )
+    )),
+    "\"SST\"\\s+has\\s+more\\s+than\\s+1\\s+row\\s+in\\s+year\\s+5"
   )
 })
 

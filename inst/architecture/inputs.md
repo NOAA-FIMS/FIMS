@@ -13,8 +13,8 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | Column | Meaning | Rules |
 |---|---|---|
 | `type` | The data type, such as `catch` or `age_comp`. | An unknown type warns. |
-| `fleet` | The fleet or survey. `NA` is the population, for weight, maturity and fecundity at age. | Every fleet needs catch, index or composition rows. `initialize_fims()` stops on a fleet name with a `.`. |
-| `timing` | The year, a whole number on any scale, such as 1 to 30 or 1990 to 2019. | A fraction stops. The model years run from the first to the last timing of every row except the at-age, ageing-error and age-to-length rows. |
+| `fleet` | The fleet or survey. `NA` is the population, for weight, maturity and fecundity at age. For `covariate` rows, the covariate's name. | Every fleet needs catch, index or composition rows. `initialize_fims()` stops on a fleet name with a `.`. A covariate's name starts with a letter and has only letters, numbers and `_`, and no fleet can have it, or `FIMSFrame()` stops. |
+| `timing` | The year, a whole number on any scale, such as 1 to 30 or 1990 to 2019. | A fraction stops. The model years run from the first to the last timing of every row except the at-age, ageing-error, age-to-length and covariate rows. |
 | `age` | The age, a whole number. | The model ages run from the youngest to the oldest age of the `age_comp` and population `weight_at_age` rows. |
 | `length` | The lower edge of a length bin. The bin runs to the next edge. | |
 | `observed` | The value. | See "Missing and special values" below. |
@@ -37,6 +37,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | `ageing_error` | The probability that the true age, in `uncertainty`, is read as `age`. |
 | `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins. |
 | `age_to_length_conversion` | An age's share in each length bin. |
+| `covariate` | 1 exact value of a covariate in a year, such as sea surface temperature, with no age, length or uncertainty. A process formula reads it, as `log(q) ~ 1 + SST`. It is not in the likelihood. 1 row per name and year, or `FIMSFrame()` stops. |
 
 ### Missing and special values
 
@@ -45,6 +46,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 - In `age_comp` and `length_comp` rows, a year with some bin rows absent stops. In counts, a -999 or `NA` bin drops that whole year from the likelihood. In proportions, the other bins then usually no longer sum to 1, so `FIMSFrame()` stops. If they still do, the year is dropped, as for counts. Set every bin of the year to -999 to leave it out.
 - `conditional_age_at_length` rows in proportions sum to 1 within each length bin, and `FIMSFrame()` does not check this. Counts (`number`) need not. It does not add -999 rows for their missing years. An absent age row is a count of 0, and a -999 or `NA` drops that length bin in that year.
 - Weight, maturity, fecundity, ageing-error and age-to-length rows cannot be -999. `FIMSFrame()` stops on them.
+- A covariate value of -999 or `NA`, or a year with no row, is missing. `initialize_fims()` stops when a process reads the covariate in that year.
 - A catch of 0 means no fishing that year, and it is left out of the likelihood. A retained or discarded catch of 0 is left out too. `initialize_fims()` stops when a fleet's catch and its retained and discarded catch disagree in a year, such as a catch of 0 with retained catch above 0.
 - A share of the catch retained or discarded is from 0 to 1, or -999, and `FIMSFrame()` warns on other values. Fit with `dbeta`, it stops on a share at or outside 0 and 1, so shares that reach 0 or 1 take `dnorm`. A share of 0 is data and stays in the likelihood. A share is not an amount, so the rules for a catch of 0 and for parts that contradict the catch do not read it. The warning for catch, retained catch and discarded catch in 1 year counts a share as its part, and so does the message for the catch with only 1 of its parts. A fleet with shares needs catch, retained catch or discarded catch in `mt` or `number`, or `FIMSFrame()` stops.
 - A data set with no `uncertainty` formula stops in `initialize_fims()`, with an R error that does not say what is wrong.
