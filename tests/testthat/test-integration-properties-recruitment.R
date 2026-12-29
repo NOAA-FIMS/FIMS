@@ -51,7 +51,7 @@ test_that("maturity in one year is used in that year only", {
   )
   earlier_years <- seq_len(changed_year - 1)
 
-  #' @description Test that spawning biomass before the changed maturity year is the same as with constant maturity.
+  #' @description Test that spawning biomass before the changed maturity year is the same as with fixed maturity.
   expect_equal(
     object = spawning_biomass[earlier_years],
     expected = default_spawning_biomass[earlier_years]

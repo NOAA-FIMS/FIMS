@@ -177,7 +177,7 @@ initialize_data_distribution <- function(
     new_module$log_sd[] <- log(
       unlist(uncertainty_split[[ancillary_parameter]], use.names = FALSE)
     )
-    new_module$log_sd$set_estimation_types("constant")
+    new_module$log_sd$set_estimation_types("not_estimated")
   }
   if ("offset_expected" %in% names(new_module)) {
     # Rows without a formula hold placeholder values, so only rows with a
@@ -275,8 +275,8 @@ initialize_data_distribution <- function(
 #'   stores the initial values (scalar or vector) for the relevant standard
 #'   deviations. The default is `value = 1`. The second entry is named
 #'  `"estimation_type"` and it stores a vector of booleans (default =
-#'   "constant") is a string indicating whether or not standard deviation is
-#'   estimated as a fixed effect or held constant. If `"value"` is a vector and
+#'   "not_estimated") is a string indicating whether or not standard deviation is
+#'   estimated as a fixed effect. If `"value"` is a vector and
 #'   `"estimation_type"` is a scalar, the single value specified
 #'   `"estimation_type"` value will be repeated to match the length of `value`.
 #'   Otherwise, the dimensions of the two must match.
@@ -302,7 +302,7 @@ initialize_data_distribution <- function(
 #'   module = recruitment,
 #'   par = "log_devs",
 #'   family = gaussian(),
-#'   sd = list(value = 0.4, estimation_type = "constant")
+#'   sd = list(value = 0.4, estimation_type = "not_estimated")
 #' )
 #' }
 initialize_process_distribution <- function(
@@ -341,7 +341,7 @@ initialize_process_distribution <- function(
 
   new_module$log_sd[] <- log(sd[["value"]])
   estimation_type <- sd[["estimation_type"]]
-  estimation_type[is.na(estimation_type)] <- "constant"
+  estimation_type[is.na(estimation_type)] <- "not_estimated"
   new_module$log_sd$set_estimation_types(estimation_type)
 
   n_dim <- length(module$field(par))

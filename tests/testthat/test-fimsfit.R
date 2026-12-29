@@ -394,7 +394,7 @@ test_that("fit_fims() errors when optimization fails to converge", {
       tibble::tibble(
         module_name = "Recruitment",
         label = "log_sd",
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       ),
       by = c("module_name", "label")
     )

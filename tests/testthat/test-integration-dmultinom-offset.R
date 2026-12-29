@@ -41,7 +41,7 @@ run_zero_youngest <- function(data) {
   ) |>
     dplyr::mutate(
       value = dplyr::if_else(age == youngest_age, -1000, 20),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   fit <- setup_default_parameters(data = data_4_model) |>
     dplyr::filter(!(fleet == "survey1" & module_name == "Selectivity")) |>
