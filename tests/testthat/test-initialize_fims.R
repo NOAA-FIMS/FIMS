@@ -2958,3 +2958,65 @@ test_that("`initialize_fims()` errors for a Population init_naa row, or a proces
     regexp = "setup_default_InitialNumbers"
   )
 })
+
+test_that("`initialize_fims()` errors for a covariate the data do not have, a year it misses, or an edited row of its target", {
+  # data_10_years has the years 1 to 10 (helper-data-10-years.R).
+  with_sst <- function(years, observed = seq_along(years) / 10) {
+    FIMS::data_big |>
+      dplyr::filter(
+        is.na(timing) |
+          timing <= dplyr::if_else(type == "weight_at_age", 11, 10)
+      ) |>
+      dplyr::bind_rows(tibble::tibble(
+        type = "covariate", fleet = "SST", timing = years, observed = observed
+      )) |>
+      FIMSFrame()
+  }
+  q_parameters <- setup_default_parameters(data_10_years) |>
+    add_process(
+      log(q) ~ 1 + SST,
+      module_name = "Catchability",
+      fleet = "survey1"
+    )
+  #' @description Test that `initialize_fims()` errors for a formula that names a covariate the data do not have.
+  expect_error(
+    object = initialize_fims(q_parameters, data = data_10_years),
+    regexp = "names\\s+the\\s+covariate\\s+\"SST\",\\s+which\\s+the\\s+data\\s+do\\s+not\\s+have"
+  )
+  #' @description Test that `initialize_fims()` errors for a covariate with no row in a year of the parameter its formula is on.
+  expect_error(
+    object = initialize_fims(q_parameters, data = with_sst(1:9)),
+    regexp = "\"SST\"\\s+has\\s+no\\s+value\\s+in\\s+year\\s+10"
+  )
+  #' @description Test that `initialize_fims()` reads a covariate value of -999 as missing.
+  expect_error(
+    object = initialize_fims(
+      q_parameters,
+      data = with_sst(1:10, observed = replace(1:10 / 10, 4, -999))
+    ),
+    regexp = "\"SST\"\\s+has\\s+no\\s+value\\s+in\\s+year\\s+4"
+  )
+  held <- dplyr::mutate(q_parameters, estimation_type = dplyr::if_else(
+    module_name == "Catchability" & fleet %in% "survey1" & label == "q" &
+      timing %in% 3,
+    "constant", estimation_type
+  ))
+  #' @description Test that `initialize_fims()` errors for a row of a parameter with a covariate and no random term that was set to constant after `add_process()`, as the model would replace its value with its mean plus the covariate's effect.
+  expect_error(
+    object = initialize_fims(held, data = with_sst(1:10)),
+    regexp = paste0(
+      "\"Catchability.survey1.q\"\\s+has\\s+derived\\s+values(.|\n)*",
+      "\"constant\",\\s+not\\s+\"derived\":\\s+\"timing\\s+3\""
+    )
+  )
+  #' @description Test that `initialize_fims()` errors for a covariate on recruitment deviations with no values before the first model year, and says those are the years of the cohorts in the first year.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_process(
+        log_devs ~ 0 + SST + (1 | year),
+        module_name = "Recruitment"
+      ) |>
+      initialize_fims(data = with_sst(1:10)),
+    regexp = "no\\s+value\\s+in\\s+years(.|\n)*before\\s+the\\s+first\\s+model\\s+year"
+  )
+})

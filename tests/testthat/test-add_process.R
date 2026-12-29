@@ -83,6 +83,19 @@ test_that("`add_process()` writes 1 row per year with a map_group for time block
       dplyr::pull(map_group),
     expected = q_rows[["map_group"]]
   )
+  block_of_year <- c(1, 1, 2, 2, 3, 3)
+  #' @description Test that `add_process()` takes a fixed term that looks up each year in a vector where the formula was written, as it is a function of each row's year.
+  expect_equal(
+    object = small_parameters |>
+      add_process(
+        log(q) ~ block_of_year[year],
+        module_name = "Catchability",
+        fleet = "survey1"
+      ) |>
+      dplyr::filter(label == "q") |>
+      dplyr::pull(map_group),
+    expected = q_rows[["map_group"]]
+  )
 })
 
 test_that("`add_process()` on log(q) keeps q natural and writes its mean on the log scale", {
@@ -779,6 +792,174 @@ test_that("`add_process()` writes 1 state of numbers at age per row, by category
       dplyr::filter(target_label %in% "log_numbers_at_age") |>
       dplyr::select(label, sex),
     expected = tibble::tibble(label = "sd", sex = NA_character_)
+  )
+})
+
+test_that("`add_process()` with a covariate writes 1 coefficient row and derives the target in each year", {
+  q_rows <- small_parameters |>
+    add_process(
+      log(q) ~ 1 + SST + ar1(1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::filter(module_name == "Catchability")
+  coefficient_row <- dplyr::filter(q_rows, label == "SST")
+  #' @description Test that `add_process()` writes 1 coefficient row per covariate, labeled by its name, on the scale of the target and starting at 0.
+  expect_equal(
+    object = coefficient_row[
+      c("target_label", "timing", "value", "estimation_type")
+    ],
+    expected = tibble::tibble(
+      target_label = "log_q", timing = NA_real_, value = 0,
+      estimation_type = "fixed_effects"
+    )
+  )
+  #' @description Test that `add_process()` leaves the coefficient out of the process, as it has no density.
+  expect_true(is.na(coefficient_row[["distribution_type"]]))
+  #' @description Test that `add_process()` with a covariate expands q, which has 1 row, to 1 derived row per year with value NA.
+  expect_equal(
+    object = dplyr::filter(q_rows, label == "q")[
+      c("timing", "value", "estimation_type")
+    ],
+    expected = tibble::tibble(
+      timing = 1:6, value = NA_real_, estimation_type = "derived"
+    )
+  )
+  #' @description Test that `add_process()` with `1 + SST` gives every year 1 shared expected_mean, starting from the log of q.
+  expect_equal(
+    object = dplyr::filter(q_rows, label == "expected_mean") |>
+      dplyr::distinct(value, map_group),
+    expected = tibble::tibble(value = -2, map_group = 1L)
+  )
+  #' @description Test that `add_process()` with a covariate writes 1 random deviation per year, for the variation the covariate does not explain.
+  expect_equal(
+    object = dplyr::filter(q_rows, label == "deviation")[
+      c("timing", "estimation_type")
+    ],
+    expected = tibble::tibble(timing = 1:6, estimation_type = "random_effects")
+  )
+
+  two_covariates <- small_parameters |>
+    add_process(
+      log(q) ~ 0 + SST + NAO + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::filter(module_name == "Catchability")
+  #' @description Test that `add_process()` writes 1 coefficient row for each covariate, in the order of the formula.
+  expect_equal(
+    object = dplyr::filter(two_covariates, label %in% c("SST", "NAO"))[[
+      "label"
+    ]],
+    expected = c("SST", "NAO")
+  )
+  #' @description Test that `add_process()` with `0` and covariates holds the expected_mean constant at 0.
+  expect_equal(
+    object = dplyr::filter(two_covariates, label == "expected_mean") |>
+      dplyr::distinct(value, estimation_type),
+    expected = tibble::tibble(value = 0, estimation_type = "constant")
+  )
+
+  no_random_term <- small_parameters |>
+    add_process(
+      log(q) ~ 1 + SST,
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::filter(module_name == "Catchability")
+  #' @description Test that `add_process()` with a covariate and no random term writes no deviation, sd or rho rows.
+  expect_setequal(
+    object = unique(no_random_term[["label"]]),
+    expected = c("q", "expected_mean", "SST")
+  )
+  #' @description Test that `add_process()` with a covariate and no random term scores no row as a process.
+  expect_true(all(is.na(no_random_term[["distribution_type"]])))
+})
+
+test_that("`add_process()` with a covariate on log_devs replaces the default recruitment process", {
+  default_parameters <- setup_default_parameters(data_10_years)
+  default_sd <- dplyr::filter(
+    default_parameters,
+    module_name == "Recruitment", label == "sd"
+  )
+  recruitment_rows <- default_parameters |>
+    add_process(
+      log_devs ~ 0 + SST + (1 | year),
+      module_name = "Recruitment"
+    ) |>
+    dplyr::filter(module_name == "Recruitment")
+  #' @description Test that `add_process()` on log_devs makes each recruitment deviation derived, in the years of the default rows, which start before the first model year.
+  expect_equal(
+    object = dplyr::filter(recruitment_rows, label == "log_devs")[
+      c("timing", "estimation_type")
+    ],
+    expected = default_parameters |>
+      dplyr::filter(label == "log_devs") |>
+      dplyr::transmute(timing, estimation_type = "derived")
+  )
+  #' @description Test that `add_process()` on log_devs removes the default recruitment sd row and writes 1 sd row of its own, with the value and estimation type of the default.
+  expect_equal(
+    object = dplyr::filter(recruitment_rows, label == "sd")[
+      c("target_label", "value", "estimation_type")
+    ],
+    expected = tibble::tibble(
+      target_label = "log_devs", value = default_sd[["value"]],
+      estimation_type = default_sd[["estimation_type"]]
+    )
+  )
+  #' @description Test that `add_process()` on log_devs takes the sd from `sd` when it is given.
+  expect_equal(
+    object = default_parameters |>
+      add_process(
+        log_devs ~ 0 + SST + (1 | year),
+        module_name = "Recruitment",
+        sd = list(value = 0.5, estimation_type = "constant")
+      ) |>
+      dplyr::filter(module_name == "Recruitment", label == "sd") |>
+      dplyr::select("value", "estimation_type"),
+    expected = tibble::tibble(value = 0.5, estimation_type = "constant")
+  )
+  ar1_rows <- default_parameters |>
+    add_process(log_devs ~ 0 + ar1(1 | year), module_name = "Recruitment") |>
+    dplyr::filter(module_name == "Recruitment")
+  #' @description Test that `add_process()` replaces the default recruitment process with a process with no covariate, such as AR1 deviations.
+  expect_equal(
+    object = dplyr::count(
+      dplyr::filter(ar1_rows, label %in% c("log_devs", "sd", "rho")),
+      label, target_label
+    ),
+    expected = tibble::tibble(
+      label = c("log_devs", "rho", "sd"),
+      target_label = c(NA, "log_devs", "log_devs"),
+      n = c(nrow(dplyr::filter(default_parameters, label == "log_devs")), 1, 1)
+    )
+  )
+  #' @description Test that `add_process()` on log_devs with a covariate and no random term writes no sd row, as each recruitment deviation is the covariate's effect alone.
+  expect_equal(
+    object = default_parameters |>
+      add_process(log_devs ~ 0 + SST, module_name = "Recruitment") |>
+      dplyr::filter(module_name == "Recruitment", label == "sd") |>
+      nrow(),
+    expected = 0
+  )
+  withr::local_options(rlib_message_verbosity = "default")
+  #' @description Test that `add_process()` says it replaced the default recruitment process and kept its sd.
+  expect_message(
+    object = add_process(
+      default_parameters,
+      log_devs ~ 0 + SST + (1 | year),
+      module_name = "Recruitment"
+    ),
+    regexp = "Replaced\\s+the\\s+default(.|\n)*keeps\\s+the\\s+sd"
+  )
+  #' @description Test that `add_process()` says the default recruitment sd row is removed for a process on log_devs with no random term, not that the process keeps it.
+  expect_message(
+    object = add_process(
+      default_parameters,
+      log_devs ~ 0 + SST,
+      module_name = "Recruitment"
+    ),
+    regexp = "no\\s+random\\s+term(.|\n)*row\\s+is\\s+removed"
   )
 })
 
@@ -1802,6 +1983,166 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
         cbind(inflection_point_desc, slope_desc) ~ 1 + (1 | year)
       ),
     regexp = "already\\s+has\\s+a\\s+correlated\\s+process"
+  )
+})
+
+test_that("`add_process()` returns correct error messages for covariates", {
+  add_q_process <- function(parameters, formula) {
+    add_process(
+      parameters, formula,
+      module_name = "Catchability", fleet = "survey1"
+    )
+  }
+  #' @description Test that `add_process()` errors for a covariate named like a process's own row, as its coefficient row is labeled by its name.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ 1 + sd + (1 | year)),
+    regexp = "\"sd\"\\s+is\\s+a\\s+name\\s+FIMS\\s+reserves"
+  )
+  #' @description Test that `add_process()` errors for a covariate named twice.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ 1 + SST + SST),
+    regexp = "\"SST\"\\s+more\\s+than\\s+once"
+  )
+  #' @description Test that `add_process()` errors for a covariate with a random walk, which has no mean for the covariate to add to.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ 1 + SST + rw(1 | year)),
+    regexp = "covariate\\s+and\\s+a\\s+random\\s+walk"
+  )
+  #' @description Test that `add_process()` errors for a covariate on a target with some constant values, as each value is derived.
+  expect_error(
+    object = small_parameters |>
+      dplyr::mutate(estimation_type = dplyr::if_else(
+        label == "Fmort" & timing == 1, "constant", estimation_type
+      )) |>
+      add_process(
+        log(Fmort) ~ 1 + SST,
+        module_name = "Fleet",
+        fleet = "fleet1"
+      ),
+    regexp = "some\\s+constant\\s+values(.|\n)*has\\s+a\\s+covariate"
+  )
+  #' @description Test that `add_process()` errors for a covariate on log_r, whose mean is the stock-recruit curve, and points to log_devs.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_process(
+        log_r ~ 1 + SST + (1 | year),
+        module_name = "Recruitment",
+        data = data_10_years
+      ),
+    regexp = "but\\s+the\\s+model\\s+sets\\s+its\\s+mean(.|\n)*log_devs ~ 0 \\+ SST"
+  )
+  #' @description Test that `add_process()` errors for a covariate on survival deviations, whose mean is 0, and points to M.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_process(
+        log_survival_devs ~ SST + (1 | age:year),
+        module_name = "Population",
+        data = data_10_years
+      ),
+    regexp = "but\\s+the\\s+model\\s+sets\\s+its\\s+mean(.|\n)*covariate\\s+on\\s+M"
+  )
+  #' @description Test that `add_process()` errors for a covariate on the states of numbers at age, whose mean is the numbers predicted from the year before.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_process(
+        log_r ~ (1 | year),
+        module_name = "Recruitment",
+        data = data_10_years
+      ) |>
+      add_process(
+        log_numbers_at_age ~ SST + (1 | age:year),
+        module_name = "Population",
+        data = data_10_years
+      ),
+    regexp = "\"log_numbers_at_age\"\\s+has\\s+the\\s+covariate\\s+\"SST\""
+  )
+  #' @description Test that `add_process()` errors for a covariate in `cbind()`.
+  expect_error(
+    object = add_process(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, slope_asc) ~ 1 + SST + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1"
+    ),
+    regexp = "correlated\\s+process\\s+with\\s+the\\s+covariate\\s+\"SST\""
+  )
+  #' @description Test that `add_process()` errors for a covariate in a call, such as scale(SST), and says a covariate is a bare name.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ scale(SST) + (1 | year)),
+    regexp = "scale\\(SST\\)(.|\n)*bare\\s+name"
+  )
+  #' @description Test that `add_process()` errors for a transformed covariate beside a mean, such as 1 + log(SST), and says a covariate is a bare name.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ 1 + log(SST)),
+    regexp = "Additive\\s+fixed\\s+terms(.|\n)*bare\\s+name"
+  )
+  # Vectors where the formula is written, not columns of the rows.
+  block_id <- c(1, 1, 1, 2, 2, 2)
+  sst <- seq(-1, 1, length.out = 6)
+  #' @description Test that `add_process()` errors for a fixed term that reads a vector where the formula was written, such as factor(block_id), as its blocks have no tie to the years of the rows.
+  expect_error(
+    object = add_q_process(
+      small_parameters, log(q) ~ factor(block_id) + (1 | year)
+    ),
+    regexp = paste0(
+      "factor\\(block_id\\)(.|\n)*not\\s+the\\s+year,\\s+age\\s+or\\s+",
+      "levels"
+    )
+  )
+  palindrome_block_id <- c(1, 2, 3, 3, 2, 1)
+  #' @description Test that `add_process()` errors for a block vector where the formula was written that reads the same in reverse, and points to a 0/1 covariate.
+  expect_error(
+    object = add_q_process(
+      small_parameters, log(q) ~ factor(palindrome_block_id) + (1 | year)
+    ),
+    regexp = paste0(
+      "factor\\(palindrome_block_id\\)(.|\n)*not\\s+the\\s+year,\\s+age\\s+",
+      "or\\s+levels(.|\n)*0/1\\s+covariate"
+    )
+  )
+  # In even years the term reads this vector by row position. It is the same
+  # in rows 1 and 2, 3 and 4, and 5 and 6, so shifting the rows by 1 does not
+  # change the groups, but reversing them does.
+  masked_block_id <- c(TRUE, TRUE, FALSE, FALSE, FALSE, FALSE)
+  #' @description Test that `add_process()` errors for a block vector where the formula was written that the year hides in some rows.
+  expect_error(
+    object = add_q_process(
+      small_parameters,
+      log(q) ~ I(year %% 2 == 0 & masked_block_id) + (1 | year)
+    ),
+    regexp = "masked_block_id(.|\n)*not\\s+the\\s+year,\\s+age\\s+or\\s+levels"
+  )
+  short_block_id <- c(1, 2, 1)
+  #' @description Test that `add_process()` errors for a fixed term that gives fewer values than the target has rows.
+  expect_error(
+    object = add_q_process(
+      small_parameters, log(q) ~ factor(short_block_id) + (1 | year)
+    ),
+    regexp = "gives\\s+3\\s+values\\s+for\\s+6\\s+parameter\\s+rows"
+  )
+  #' @description Test that `add_process()` errors for a covariate that is not the first argument of a call, such as year * sst, which would read an R vector of that name.
+  expect_error(
+    object = add_q_process(small_parameters, log(q) ~ year * sst),
+    regexp = "year \\* sst(.|\n)*bare\\s+name"
+  )
+  #' @description Test that `add_process()` errors for a covariate on a growth parameter, whose process starts its mean from the target's values.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      log(growth_coefficient) ~ 1 + SST + (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = "covariate\\s+on\\s+a\\s+growth\\s+parameter\\s+is\\s+not\\s+implemented"
+  )
+  #' @description Test that `add_process()` errors for a prior on the default recruitment sd, which the process on log_devs removes.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_priors(
+        log(sd) ~ normal(mean = 0, sd = 1),
+        module_name = "Recruitment"
+      ) |>
+      add_process(log_devs ~ 0 + SST + (1 | year), module_name = "Recruitment"),
+    regexp = "prior\\s+on\\s+the\\s+default\\s+recruitment\\s+\"sd\""
   )
 })
 
