@@ -111,8 +111,8 @@ be used in the model. The argument takes a family class, e.g.,
 stores the initial values (scalar or vector) for the relevant standard
 deviations. The default is <code>value = 1</code>. The second entry is named
 <code>"estimation_type"</code> and it stores a vector of booleans (default =
-"constant") is a string indicating whether or not standard deviation is
-estimated as a fixed effect or held constant. If <code>"value"</code> is a vector and
+"not_estimated") is a string indicating whether or not standard deviation is
+estimated as a fixed effect. If <code>"value"</code> is a vector and
 <code>"estimation_type"</code> is a scalar, the single value specified
 <code>"estimation_type"</code> value will be repeated to match the length of <code>value</code>.
 Otherwise, the dimensions of the two must match.</p></dd>
@@ -143,7 +143,7 @@ Rcpp class fields, methods, and documentation.</p>
 <span class="r-in"><span>  module <span class="op">=</span> <span class="va">recruitment</span>,</span></span>
 <span class="r-in"><span>  par <span class="op">=</span> <span class="st">"log_devs"</span>,</span></span>
 <span class="r-in"><span>  family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">0.4</span>, estimation_type <span class="op">=</span> <span class="st">"constant"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">0.4</span>, estimation_type <span class="op">=</span> <span class="st">"not_estimated"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>

@@ -45,9 +45,9 @@ initialize_process_structure(module, par)
   the initial values (scalar or vector) for the relevant standard
   deviations. The default is `value = 1`. The second entry is named
   `"estimation_type"` and it stores a vector of booleans (default =
-  "constant") is a string indicating whether or not standard deviation
-  is estimated as a fixed effect or held constant. If `"value"` is a
-  vector and `"estimation_type"` is a scalar, the single value specified
+  "not_estimated") is a string indicating whether or not standard
+  deviation is estimated as a fixed effect. If `"value"` is a vector and
+  `"estimation_type"` is a scalar, the single value specified
   `"estimation_type"` value will be repeated to match the length of
   `value`. Otherwise, the dimensions of the two must match.
 
@@ -75,7 +75,7 @@ recruitment_distribution <- initialize_process_distribution(
   module = recruitment,
   par = "log_devs",
   family = gaussian(),
-  sd = list(value = 0.4, estimation_type = "constant")
+  sd = list(value = 0.4, estimation_type = "not_estimated")
 )
 } # }
 ```

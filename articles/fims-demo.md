@@ -260,7 +260,7 @@ default_parameters
 ##  2 Selectivity flee… Logistic    slope    NA     NA     NA     1 fixed_effects  
 ##  3 Selectivity surv… Logistic    infl…    NA     NA     NA     2 fixed_effects  
 ##  4 Selectivity surv… Logistic    slope    NA     NA     NA     1 fixed_effects  
-##  5 Fleet       flee… <NA>        log_q    NA     NA     NA     0 constant       
+##  5 Fleet       flee… <NA>        log_q    NA     NA     NA     0 not_estimated  
 ##  6 Fleet       flee… <NA>        log_…    NA     NA      1    -3 fixed_effects  
 ##  7 Fleet       flee… <NA>        log_…    NA     NA      2    -3 fixed_effects  
 ##  8 Fleet       flee… <NA>        log_…    NA     NA      3    -3 fixed_effects  
@@ -273,9 +273,9 @@ default_parameters
 ### Update parameters
 
 The default parameters created above include a mix of parameters that
-are fixed at their starting values, i.e., “constant”; estimated as fixed
-effects, i.e., “fixed_effects”; and estimated as random effects, i.e.,
-“random_effects”. Additionally, the parameter table can include
+are fixed at their starting values, i.e., “not_estimated”; estimated as
+fixed effects, i.e., “fixed_effects”; and estimated as random effects,
+i.e., “random_effects”. Additionally, the parameter table can include
 specifications for empirical relationships that actually are not
 parameters at all, such as empirical weight at age. These empirical
 relationships will have an “estimation_type” of `NA`. Below is a summary
@@ -289,8 +289,8 @@ dplyr::count(default_parameters, estimation_type)
     ## # A tibble: 4 × 2
     ##   estimation_type     n
     ##   <chr>           <int>
-    ## 1 constant          395
-    ## 2 fixed_effects      49
+    ## 1 fixed_effects      49
+    ## 2 not_estimated     395
     ## 3 random_effects     29
     ## 4 <NA>                1
 
@@ -328,17 +328,17 @@ dplyr::count(default_parameters, module_name, label)
     ## 14 Selectivity slope                 2
 
 The most important parameters to update will typically be those which
-are constant rather than estimated because, at this point, the default
-values are generic and not tailored to the species being modeled. For
-example, maturity parameters are assumed to follow a logistic
-relationship with a slope of 1.0 and an inflection point of 2.0. In the
-future, species-specific defaults may be available thanks to the
-[`{fishprior}` project](https://github.com/NOAA-FIMS/fishprior).
+are not_estimated rather than estimated because, at this point, the
+default values are generic and not tailored to the species being
+modeled. For example, maturity parameters are assumed to follow a
+logistic relationship with a slope of 1.0 and an inflection point of
+2.0. In the future, species-specific defaults may be available thanks to
+the [`{fishprior}` project](https://github.com/NOAA-FIMS/fishprior).
 
-Counting the constant parameters by `module_name`, `fleet`, `label`, and
-`value` helps identify which parameters to focus on first. Knowing how
-many years and ages are in your data will help you make sense of the
-parameter counts.
+Counting the not_estimated parameters by `module_name`, `fleet`,
+`label`, and `value` helps identify which parameters to focus on first.
+Knowing how many years and ages are in your data will help you make
+sense of the parameter counts.
 
 ``` r
 
@@ -357,7 +357,7 @@ parameter counts.
 ``` r
 
 default_parameters |>
-  dplyr::filter(estimation_type == "constant") |>
+  dplyr::filter(estimation_type == "not_estimated") |>
   dplyr::count(module_name, fleet, label, value)
 ```
 
@@ -372,13 +372,13 @@ default_parameters |>
     ## 6 Population  <NA>    proportion_female    0.5       1
     ## 7 Recruitment <NA>    logit_steep          0.788     1
 
-Here we can see that the defaults for the constant parameters include
-`log_M` values (by age and time step, so for the 12 ages and 30 years we
-get n = 360) which are all equal to `log(0.2) =` -1.61, maturity
-intercept and slope values with values of 2.0 and 1.0, respectively, and
-the stock-recruit parameter `logit_steepness = 0.788`. These are all
-parameters which would be good to update to species- or stock-specific
-values in a real-world application.
+Here we can see that the defaults for the not_estimated parameters
+include `log_M` values (by age and time step, so for the 12 ages and 30
+years we get n = 360) which are all equal to `log(0.2) =` -1.61,
+maturity intercept and slope values with values of 2.0 and 1.0,
+respectively, and the stock-recruit parameter `logit_steepness = 0.788`.
+These are all parameters which would be good to update to species- or
+stock-specific values in a real-world application.
 
 There are helper functions in FIMS to do the logit
 (`FIMS::logit(0.2, 1.0, 0.75)`, i.e.,
@@ -388,17 +388,17 @@ transformation (`FIMS::inv_logit(0.2, 1.0, 0.788)`, i.e.,
 second arguments of both functions are the lower and upper bounds of the
 transformation, which for steepness are 0.2 and 1.0, respectively.
 
-Other constant parameters will likely be fine at the default values for
-most models, including in this case the `log_Fmort = -200` parameters
-for the `survey1` fleet which has no associated catch for all of 30
-years in the model, where a tiny value is used to effectively set the
-fishing mortality to zero. Likewise `log_q = 0` parameter for the
+Other not_estimated parameters will likely be fine at the default values
+for most models, including in this case the `log_Fmort = -200`
+parameters for the `survey1` fleet which has no associated catch for all
+of 30 years in the model, where a tiny value is used to effectively set
+the fishing mortality to zero. Likewise `log_q = 0` parameter for the
 `fleet1` fishing fleet, which does not have an index of abundance, is
 also fine as a default. And for many stocks, a default of
 `proportion_female = 0.5` will be fine.
 
 Users can modify any of the default parameters as needed, including the
-initial values and the choice of which parameters are constant or
+initial values and the choice of which parameters are not_estimated or
 estimated. Functions (e.g., `rows_*()`) from
 [dplyr](https://dplyr.tidyverse.org) can be used to make these updates.
 
@@ -512,7 +512,7 @@ year instead of using a single value for all years. Give 1 row per year,
 with the year in `timing`. FIMS sorts the rows by `timing`, so their
 order in the tibble does not matter. Years without index data for that
 fleet do not inform `log_q`, so set those rows to
-`estimation_type = "constant"`. The value does not change the fit,
+`estimation_type = "not_estimated"`. The value does not change the fit,
 because `log_q` in a year without index data is not included in the
 likelihood. It only affects the expected index for that year. Estimating
 them would make the Hessian singular, and then no parameter gets a
@@ -534,7 +534,7 @@ log_q_by_year <- parameters_4_model |>
   dplyr::mutate(
     timing = years,
     estimation_type = dplyr::if_else(
-      timing %in% index_years, "fixed_effects", "constant"
+      timing %in% index_years, "fixed_effects", "not_estimated"
     )
   ) |>
   dplyr::arrange(timing)
@@ -549,7 +549,7 @@ parameters_time_varying_q |>
     ## # A tibble: 2 × 3
     ##   fleet   estimation_type     n
     ##   <chr>   <chr>           <int>
-    ## 1 fleet1  constant            1
+    ## 1 fleet1  not_estimated       1
     ## 2 survey1 fixed_effects      30
 
 In `data_big` the survey has index data in every year, so every `log_q`
@@ -715,7 +715,7 @@ get_convergence(fit)
     ##   check                 severity       value  threshold parameter        message
     ##   <chr>                 <chr>          <dbl>      <dbl> <chr>            <chr>  
     ## 1 optimizer             OK          0             0     <NA>             relati…
-    ## 2 max_gradient          OK          0.000332      0.001 Fleet.1.log_Fmo… Maximu…
+    ## 2 max_gradient          OK          0.000541      0.001 Fleet.1.log_Fmo… Maximu…
     ## 3 nll                   OK       3237.           NA     <NA>             Negati…
     ## 4 hessian               OK         NA            NA     <NA>             Hessia…
     ## 5 standard_errors       OK          0             0     <NA>             No sta…
@@ -809,7 +809,7 @@ unconverged_fit <- parameters_4_model |>
     ## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use
     ##   `sanity_fims(fit)` to see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 1.34551 seconds
+    ## ℹ Total run time was 1.34876 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 19.68806
     ## ℹ Negative log likelihood (NLL):
@@ -1016,7 +1016,7 @@ high_slope_fit <- parameters_high_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 22.98876 seconds
+    ## ℹ Total run time was 23.62648 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00036
     ## ℹ Negative log likelihood (NLL):
@@ -1040,7 +1040,7 @@ low_slope_fit <- parameters_low_slope |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 22.96437 seconds
+    ## ℹ Total run time was 23.41399 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00032
     ## ℹ Negative log likelihood (NLL):
@@ -1085,7 +1085,7 @@ age_specific_selectivity_default
     ##  9 Selectivity surv… AgeSpecific logi…     9     NA     NA  7.00 fixed_effects  
     ## 10 Selectivity surv… AgeSpecific logi…    10     NA     NA  8.00 fixed_effects  
     ## 11 Selectivity surv… AgeSpecific logi…    11     NA     NA  9.00 fixed_effects  
-    ## 12 Selectivity surv… AgeSpecific logi…    12     NA     NA 10.0  constant       
+    ## 12 Selectivity surv… AgeSpecific logi…    12     NA     NA 10.0  not_estimated  
     ## # ℹ 2 more variables: distribution_type <chr>, distribution <chr>
 
 ``` r
@@ -1114,7 +1114,7 @@ parameters_age_specific_selectivity |>
     ##  9 AgeSpecific survey1 logit_sel_at_age     9  7.00 fixed_effects  
     ## 10 AgeSpecific survey1 logit_sel_at_age    10  8.00 fixed_effects  
     ## 11 AgeSpecific survey1 logit_sel_at_age    11  9.00 fixed_effects  
-    ## 12 AgeSpecific survey1 logit_sel_at_age    12 10.0  constant
+    ## 12 AgeSpecific survey1 logit_sel_at_age    12 10.0  not_estimated
 
 ``` r
 
@@ -1133,7 +1133,7 @@ parameters_age_specific_selectivity <- parameters_age_specific_selectivity |>
         8.999956, 11.000085, 12.982599, 15.019483, 18.420681,
         18.420681, 18.420681
       ),
-      estimation_type = c(rep("fixed_effects", 2), rep("constant", 10))
+      estimation_type = c(rep("fixed_effects", 2), rep("not_estimated", 10))
     ),
     by = c("fleet", "label", "age")
   )
@@ -1152,7 +1152,7 @@ age_specific_selectivity_fit <- parameters_age_specific_selectivity |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 22.20578 seconds
+    ## ℹ Total run time was 23.04583 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00068
     ## ℹ Negative log likelihood (NLL):
@@ -1212,7 +1212,7 @@ age_only_fit <- parameters_4_model |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 5.19827 seconds
+    ## ℹ Total run time was 5.03052 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00045
     ## ℹ Negative log likelihood (NLL):
@@ -1253,7 +1253,7 @@ length_only_fit <- parameters_4_model |>
     ## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to
     ##   see each check.
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 26.45457 seconds
+    ## ℹ Total run time was 27.05328 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78
     ## ℹ Maximum gradient= 0.00027
     ## ℹ Negative log likelihood (NLL):

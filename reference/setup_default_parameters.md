@@ -72,7 +72,7 @@ model. Key columns are listed below:
 
 - `estimation_type`::
 
-  The estimation type (e.g., "constant", "fixed_effects",
+  The estimation type (e.g., "not_estimated", "fixed_effects",
   "random_effects").
 
 - `distribution_type`::

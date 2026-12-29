@@ -513,14 +513,14 @@ parameters |>
 #>   label                            age   value estimation_type
 #>   <chr>                          <dbl>   <dbl> <chr>          
 #> 1 growth_coefficient                NA 2.2e- 1 fixed_effects  
-#> 2 length_at_age_sd_old              NA 7.3e+ 1 constant       
-#> 3 length_at_age_sd_young            NA 3  e+ 1 constant       
-#> 4 length_weight_a                   NA 2.5e-11 constant       
-#> 5 length_weight_b                   NA 3  e+ 0 constant       
+#> 2 length_at_age_sd_old              NA 7.3e+ 1 not_estimated  
+#> 3 length_at_age_sd_young            NA 3  e+ 1 not_estimated  
+#> 4 length_weight_a                   NA 2.5e-11 not_estimated  
+#> 5 length_weight_b                   NA 3  e+ 0 not_estimated  
 #> 6 mean_length_old                   NA 8  e+ 2 fixed_effects  
 #> 7 mean_length_young                 NA 1.5e+ 2 fixed_effects  
-#> 8 reference_age_for_length_old      NA 1.2e+ 1 constant       
-#> 9 reference_age_for_length_young    NA 1  e+ 0 constant
+#> 8 reference_age_for_length_old      NA 1.2e+ 1 not_estimated  
+#> 9 reference_age_for_length_young    NA 1  e+ 0 not_estimated
 ```
 
 You can change the three starting values and rerun the fit to examine
@@ -558,7 +558,7 @@ fit <- FIMS::fit_fims(
 #> ℹ Convergence: "NOTE" from "sdreport". Use `sanity_fims(fit)` to see each
 #>   check.
 #> ℹ FIMS model version: 0.11.0.9000
-#> ℹ Total run time was 2.31447 seconds
+#> ℹ Total run time was 2.197 seconds
 #> ℹ Number of parameters: fixed_effects=39, random_effects=1, and total=40
 #> ℹ Maximum gradient= 9e-05
 #> ℹ Negative log likelihood (NLL):

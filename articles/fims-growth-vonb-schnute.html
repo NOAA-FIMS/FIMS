@@ -626,14 +626,14 @@ data.</p>
 <span><span class="co">#&gt;   label                            age   value estimation_type</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> growth_coefficient                <span style="color: #BB0000;">NA</span> 2.2<span style="color: #949494;">e</span><span style="color: #BB0000;">- 1</span> fixed_effects  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> length_at_age_sd_old              <span style="color: #BB0000;">NA</span> 7.3<span style="color: #949494;">e</span>+ 1 constant       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> length_at_age_sd_young            <span style="color: #BB0000;">NA</span> 3  <span style="color: #949494;">e</span>+ 1 constant       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> length_weight_a                   <span style="color: #BB0000;">NA</span> 2.5<span style="color: #949494;">e</span><span style="color: #BB0000;">-11</span> constant       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> length_weight_b                   <span style="color: #BB0000;">NA</span> 3  <span style="color: #949494;">e</span>+ 0 constant       </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> length_at_age_sd_old              <span style="color: #BB0000;">NA</span> 7.3<span style="color: #949494;">e</span>+ 1 not_estimated  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> length_at_age_sd_young            <span style="color: #BB0000;">NA</span> 3  <span style="color: #949494;">e</span>+ 1 not_estimated  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> length_weight_a                   <span style="color: #BB0000;">NA</span> 2.5<span style="color: #949494;">e</span><span style="color: #BB0000;">-11</span> not_estimated  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> length_weight_b                   <span style="color: #BB0000;">NA</span> 3  <span style="color: #949494;">e</span>+ 0 not_estimated  </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> mean_length_old                   <span style="color: #BB0000;">NA</span> 8  <span style="color: #949494;">e</span>+ 2 fixed_effects  </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> mean_length_young                 <span style="color: #BB0000;">NA</span> 1.5<span style="color: #949494;">e</span>+ 2 fixed_effects  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> reference_age_for_length_old      <span style="color: #BB0000;">NA</span> 1.2<span style="color: #949494;">e</span>+ 1 constant       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">9</span> reference_age_for_length_young    <span style="color: #BB0000;">NA</span> 1  <span style="color: #949494;">e</span>+ 0 constant</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> reference_age_for_length_old      <span style="color: #BB0000;">NA</span> 1.2<span style="color: #949494;">e</span>+ 1 not_estimated  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">9</span> reference_age_for_length_young    <span style="color: #BB0000;">NA</span> 1  <span style="color: #949494;">e</span>+ 0 not_estimated</span></span></code></pre></div>
 <p>You can change the three starting values and rerun the fit to examine
 whether the model reaches the same solution. The two SD-anchor values
 can also be changed to explore how assumed variability in length-at-age
@@ -668,7 +668,7 @@ probabilities in standard output.</p>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Convergence: <span style="color: #0000BB;">"NOTE"</span> from <span style="color: #0000BB;">"sdreport"</span>. Use `sanity_fims(fit)` to see each</span></span>
 <span><span class="co">#&gt;   check.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> FIMS model version: <span style="color: #0000BB;">0.11.0.9000</span></span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">2.31447</span> seconds</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Total run time was <span style="color: #0000BB;">2.197</span> seconds</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Number of parameters: fixed_effects=39, random_effects=1, and total=40</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Maximum gradient= <span style="color: #0000BB;">9e-05</span></span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Negative log likelihood (NLL):</span></span>

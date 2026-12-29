@@ -53,8 +53,8 @@ show(default_parameters)
 #> # A tibble: 2 × 11
 #>   module_name fleet module_type label    age length timing value estimation_type
 #>   <chr>       <chr> <chr>       <chr>  <dbl>  <dbl>  <int> <dbl> <chr>          
-#> 1 Maturity    NA    Logistic    infle…    NA     NA     NA     2 constant       
-#> 2 Maturity    NA    Logistic    slope     NA     NA     NA     1 constant       
+#> 1 Maturity    NA    Logistic    infle…    NA     NA     NA     2 not_estimated  
+#> 2 Maturity    NA    Logistic    slope     NA     NA     NA     1 not_estimated  
 #> # ℹ 2 more variables: distribution_type <chr>, distribution <chr>
 
 # The default maturity parameters can be updated
@@ -72,8 +72,8 @@ show(parameters)
 #> # A tibble: 2 × 11
 #>   module_name fleet module_type label    age length timing value estimation_type
 #>   <chr>       <chr> <chr>       <chr>  <dbl>  <dbl>  <int> <dbl> <chr>          
-#> 1 Maturity    NA    Logistic    infle…    NA     NA     NA  2.25 constant       
-#> 2 Maturity    NA    Logistic    slope     NA     NA     NA  3    constant       
+#> 1 Maturity    NA    Logistic    infle…    NA     NA     NA  2.25 not_estimated  
+#> 2 Maturity    NA    Logistic    slope     NA     NA     NA  3    not_estimated  
 #> # ℹ 2 more variables: distribution_type <chr>, distribution <chr>
 
 # Initialize maturity module based on the list of parameters
@@ -95,9 +95,9 @@ library(FIMS)
 maturity <- methods::new(LogisticMaturity)
 # Populate the maturity module with parameter values.
 maturity$inflection_point[1]$value <- 10
-maturity$inflection_point[1]$estimation_type$set("constant")
+maturity$inflection_point[1]$estimation_type$set("not_estimated")
 maturity$slope[1]$value <- 0.2
-maturity$slope[1]$estimation_type$set("constant")
+maturity$slope[1]$estimation_type$set("not_estimated")
 ```
 
 To run a FIMS model, more modules than just a maturity module need to be

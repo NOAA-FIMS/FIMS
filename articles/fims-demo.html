@@ -319,7 +319,7 @@ growth, and maturity modules can be created. For example,</p>
 <span id="cb17-5"><a href="#cb17-5"></a>##  2 Selectivity flee… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
 <span id="cb17-6"><a href="#cb17-6"></a>##  3 Selectivity surv… Logistic    infl…    NA     NA     NA     2 fixed_effects  </span>
 <span id="cb17-7"><a href="#cb17-7"></a>##  4 Selectivity surv… Logistic    slope    NA     NA     NA     1 fixed_effects  </span>
-<span id="cb17-8"><a href="#cb17-8"></a>##  5 Fleet       flee… &lt;NA&gt;        log_q    NA     NA     NA     0 constant       </span>
+<span id="cb17-8"><a href="#cb17-8"></a>##  5 Fleet       flee… &lt;NA&gt;        log_q    NA     NA     NA     0 not_estimated  </span>
 <span id="cb17-9"><a href="#cb17-9"></a>##  6 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      1    -3 fixed_effects  </span>
 <span id="cb17-10"><a href="#cb17-10"></a>##  7 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      2    -3 fixed_effects  </span>
 <span id="cb17-11"><a href="#cb17-11"></a>##  8 Fleet       flee… &lt;NA&gt;        log_…    NA     NA      3    -3 fixed_effects  </span>
@@ -332,9 +332,9 @@ growth, and maturity modules can be created. For example,</p>
 <h3 id="update-parameters">Update parameters<a class="anchor" aria-label="anchor" href="#update-parameters"></a>
 </h3>
 <p>The default parameters created above include a mix of parameters that
-are fixed at their starting values, i.e., “constant”; estimated as fixed
-effects, i.e., “fixed_effects”; and estimated as random effects, i.e.,
-“random_effects”. Additionally, the parameter table can include
+are fixed at their starting values, i.e., “not_estimated”; estimated as
+fixed effects, i.e., “fixed_effects”; and estimated as random effects,
+i.e., “random_effects”. Additionally, the parameter table can include
 specifications for empirical relationships that actually are not
 parameters at all, such as empirical weight at age. These empirical
 relationships will have an “estimation_type” of <code>NA</code>. Below
@@ -344,8 +344,8 @@ is a summary of how many fall into each category.</p>
 <pre><code><span><span class="co">## # A tibble: 4 × 2</span></span>
 <span><span class="co">##   estimation_type     n</span></span>
 <span><span class="co">##   &lt;chr&gt;           &lt;int&gt;</span></span>
-<span><span class="co">## 1 constant          395</span></span>
-<span><span class="co">## 2 fixed_effects      49</span></span>
+<span><span class="co">## 1 fixed_effects      49</span></span>
+<span><span class="co">## 2 not_estimated     395</span></span>
 <span><span class="co">## 3 random_effects     29</span></span>
 <span><span class="co">## 4 &lt;NA&gt;                1</span></span></code></pre>
 <p>Using <code><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">dplyr::count()</a></code> to summarize parameter labels by
@@ -375,13 +375,14 @@ example of how to estimate growth internally.</p>
 <span><span class="co">## 13 Selectivity inflection_point      2</span></span>
 <span><span class="co">## 14 Selectivity slope                 2</span></span></code></pre>
 <p>The most important parameters to update will typically be those which
-are constant rather than estimated because, at this point, the default
-values are generic and not tailored to the species being modeled. For
-example, maturity parameters are assumed to follow a logistic
-relationship with a slope of 1.0 and an inflection point of 2.0. In the
-future, species-specific defaults may be available thanks to the <a href="https://github.com/NOAA-FIMS/fishprior" class="external-link"><code>{fishprior}</code>
+are not_estimated rather than estimated because, at this point, the
+default values are generic and not tailored to the species being
+modeled. For example, maturity parameters are assumed to follow a
+logistic relationship with a slope of 1.0 and an inflection point of
+2.0. In the future, species-specific defaults may be available thanks to
+the <a href="https://github.com/NOAA-FIMS/fishprior" class="external-link"><code>{fishprior}</code>
 project</a>.</p>
-<p>Counting the constant parameters by <code>module_name</code>,
+<p>Counting the not_estimated parameters by <code>module_name</code>,
 <code>fleet</code>, <code>label</code>, and <code>value</code> helps
 identify which parameters to focus on first. Knowing how many years and
 ages are in your data will help you make sense of the parameter
@@ -394,7 +395,7 @@ counts.</p>
 <pre><code><span><span class="co">## [1] 12</span></span></code></pre>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">default_parameters</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">estimation_type</span> <span class="op">==</span> <span class="st">"constant"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">estimation_type</span> <span class="op">==</span> <span class="st">"not_estimated"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/count.html" class="external-link">count</a></span><span class="op">(</span><span class="va">module_name</span>, <span class="va">fleet</span>, <span class="va">label</span>, <span class="va">value</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## # A tibble: 7 × 5</span></span>
 <span><span class="co">##   module_name fleet   label                value     n</span></span>
@@ -406,11 +407,11 @@ counts.</p>
 <span><span class="co">## 5 Population  &lt;NA&gt;    log_M               -1.61    360</span></span>
 <span><span class="co">## 6 Population  &lt;NA&gt;    proportion_female    0.5       1</span></span>
 <span><span class="co">## 7 Recruitment &lt;NA&gt;    logit_steep          0.788     1</span></span></code></pre>
-<p>Here we can see that the defaults for the constant parameters include
-<code>log_M</code> values (by age and time step, so for the 12 ages and
-30 years we get n = 360) which are all equal to <code>log(0.2) =</code>
--1.61, maturity intercept and slope values with values of 2.0 and 1.0,
-respectively, and the stock-recruit parameter
+<p>Here we can see that the defaults for the not_estimated parameters
+include <code>log_M</code> values (by age and time step, so for the 12
+ages and 30 years we get n = 360) which are all equal to
+<code>log(0.2) =</code> -1.61, maturity intercept and slope values with
+values of 2.0 and 1.0, respectively, and the stock-recruit parameter
 <code>logit_steepness = 0.788</code>. These are all parameters which
 would be good to update to species- or stock-specific values in a
 real-world application.</p>
@@ -423,8 +424,8 @@ inverse-logit transformation
 first and second arguments of both functions are the lower and upper
 bounds of the transformation, which for steepness are 0.2 and 1.0,
 respectively.</p>
-<p>Other constant parameters will likely be fine at the default values
-for most models, including in this case the
+<p>Other not_estimated parameters will likely be fine at the default
+values for most models, including in this case the
 <code>log_Fmort = -200</code> parameters for the <code>survey1</code>
 fleet which has no associated catch for all of 30 years in the model,
 where a tiny value is used to effectively set the fishing mortality to
@@ -433,8 +434,8 @@ zero. Likewise <code>log_q = 0</code> parameter for the
 abundance, is also fine as a default. And for many stocks, a default of
 <code>proportion_female = 0.5</code> will be fine.</p>
 <p>Users can modify any of the default parameters as needed, including
-the initial values and the choice of which parameters are constant or
-estimated. Functions (e.g., <code>rows_*()</code>) from
+the initial values and the choice of which parameters are not_estimated
+or estimated. Functions (e.g., <code>rows_*()</code>) from
 <a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a> can be used to make these updates.</p>
 <p>In the code below, <code>rows_update()</code> is used to adjust the
 fishing mortality, selectivity, maturity, and population parameters from
@@ -540,11 +541,11 @@ Give 1 row per year, with the year in <code>timing</code>. FIMS sorts
 the rows by <code>timing</code>, so their order in the tibble does not
 matter. Years without index data for that fleet do not inform
 <code>log_q</code>, so set those rows to
-<code>estimation_type = "constant"</code>. The value does not change the
-fit, because <code>log_q</code> in a year without index data is not
-included in the likelihood. It only affects the expected index for that
-year. Estimating them would make the Hessian singular, and then no
-parameter gets a standard error. In the output from
+<code>estimation_type = "not_estimated"</code>. The value does not
+change the fit, because <code>log_q</code> in a year without index data
+is not included in the likelihood. It only affects the expected index
+for that year. Estimating them would make the Hessian singular, and then
+no parameter gets a standard error. In the output from
 <code><a href="../reference/get_FIMSFit.html">get_estimates()</a></code>, each <code>log_q</code> value is labeled
 with its year. A TMB parameter map can share 1 estimated value across a
 block of years, as described below.</p>
@@ -560,7 +561,7 @@ block of years, as described below.</p>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    timing <span class="op">=</span> <span class="va">years</span>,</span>
 <span>    estimation_type <span class="op">=</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/if_else.html" class="external-link">if_else</a></span><span class="op">(</span></span>
-<span>      <span class="va">timing</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">index_years</span>, <span class="st">"fixed_effects"</span>, <span class="st">"constant"</span></span>
+<span>      <span class="va">timing</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">index_years</span>, <span class="st">"fixed_effects"</span>, <span class="st">"not_estimated"</span></span>
 <span>    <span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">timing</span><span class="op">)</span></span>
@@ -573,7 +574,7 @@ block of years, as described below.</p>
 <pre><code><span><span class="co">## # A tibble: 2 × 3</span></span>
 <span><span class="co">##   fleet   estimation_type     n</span></span>
 <span><span class="co">##   &lt;chr&gt;   &lt;chr&gt;           &lt;int&gt;</span></span>
-<span><span class="co">## 1 fleet1  constant            1</span></span>
+<span><span class="co">## 1 fleet1  not_estimated       1</span></span>
 <span><span class="co">## 2 survey1 fixed_effects      30</span></span></code></pre>
 <p>In <code>data_big</code> the survey has index data in every year, so
 every <code>log_q</code> for <code>survey1</code> is estimated.</p>
@@ -722,7 +723,7 @@ collected across many fits, e.g., in a simulation.</p>
 <span><span class="co">##   check                 severity       value  threshold parameter        message</span></span>
 <span><span class="co">##   &lt;chr&gt;                 &lt;chr&gt;          &lt;dbl&gt;      &lt;dbl&gt; &lt;chr&gt;            &lt;chr&gt;  </span></span>
 <span><span class="co">## 1 optimizer             OK          0             0     &lt;NA&gt;             relati…</span></span>
-<span><span class="co">## 2 max_gradient          OK          0.000332      0.001 Fleet.1.log_Fmo… Maximu…</span></span>
+<span><span class="co">## 2 max_gradient          OK          0.000541      0.001 Fleet.1.log_Fmo… Maximu…</span></span>
 <span><span class="co">## 3 nll                   OK       3237.           NA     &lt;NA&gt;             Negati…</span></span>
 <span><span class="co">## 4 hessian               OK         NA            NA     &lt;NA&gt;             Hessia…</span></span>
 <span><span class="co">## 5 standard_errors       OK          0             0     &lt;NA&gt;             No sta…</span></span>
@@ -802,7 +803,7 @@ errors are not calculated.</p>
 <pre><code><span><span class="co">## ✖ Convergence: "FAIL" from "optimizer", "max_gradient", and "sdreport". Use</span></span>
 <span><span class="co">##   `sanity_fims(fit)` to see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 1.34551 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 1.34876 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 19.68806</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -954,7 +955,7 @@ changes due to changes to the initial value.</p>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 22.98876 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 23.62648 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00036</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -974,7 +975,7 @@ changes due to changes to the initial value.</p>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 22.96437 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 23.41399 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00032</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -1013,7 +1014,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">##  9 Selectivity surv… AgeSpecific logi…     9     NA     NA  7.00 fixed_effects  </span></span>
 <span><span class="co">## 10 Selectivity surv… AgeSpecific logi…    10     NA     NA  8.00 fixed_effects  </span></span>
 <span><span class="co">## 11 Selectivity surv… AgeSpecific logi…    11     NA     NA  9.00 fixed_effects  </span></span>
-<span><span class="co">## 12 Selectivity surv… AgeSpecific logi…    12     NA     NA 10.0  constant       </span></span>
+<span><span class="co">## 12 Selectivity surv… AgeSpecific logi…    12     NA     NA 10.0  not_estimated  </span></span>
 <span><span class="co">## # ℹ 2 more variables: distribution_type &lt;chr&gt;, distribution &lt;chr&gt;</span></span></code></pre>
 <div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters_age_specific_selectivity</span> <span class="op">&lt;-</span> <span class="va">parameters_4_model</span> <span class="op">|&gt;</span></span>
@@ -1038,7 +1039,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">##  9 AgeSpecific survey1 logit_sel_at_age     9  7.00 fixed_effects  </span></span>
 <span><span class="co">## 10 AgeSpecific survey1 logit_sel_at_age    10  8.00 fixed_effects  </span></span>
 <span><span class="co">## 11 AgeSpecific survey1 logit_sel_at_age    11  9.00 fixed_effects  </span></span>
-<span><span class="co">## 12 AgeSpecific survey1 logit_sel_at_age    12 10.0  constant</span></span></code></pre>
+<span><span class="co">## 12 AgeSpecific survey1 logit_sel_at_age    12 10.0  not_estimated</span></span></code></pre>
 <div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Update the age-specific selectivity parameterization to facilitate estimation</span></span>
 <span><span class="co"># Values for first two ages are set to generic initial values and estimated</span></span>
@@ -1055,7 +1056,7 @@ estimate a small number of age-specific parameter values.</p>
 <span>        <span class="fl">8.999956</span>, <span class="fl">11.000085</span>, <span class="fl">12.982599</span>, <span class="fl">15.019483</span>, <span class="fl">18.420681</span>,</span>
 <span>        <span class="fl">18.420681</span>, <span class="fl">18.420681</span></span>
 <span>      <span class="op">)</span>,</span>
-<span>      estimation_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"fixed_effects"</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"constant"</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
+<span>      estimation_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"fixed_effects"</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"not_estimated"</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
 <span>    <span class="op">)</span>,</span>
 <span>    by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fleet"</span>, <span class="st">"label"</span>, <span class="st">"age"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
@@ -1072,7 +1073,7 @@ estimate a small number of age-specific parameter values.</p>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 22.20578 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 23.04583 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00068</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -1122,7 +1123,7 @@ length-composition configurations.</p>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 5.19827 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 5.03052 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00045</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>
@@ -1155,7 +1156,7 @@ age-composition configurations.</p>
 <pre><code><span><span class="co">## ! Convergence: "WARN" from "large_standard_errors". Use `sanity_fims(fit)` to</span></span>
 <span><span class="co">##   see each check.</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 26.45457 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 27.05328 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=29, and total=78</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00027</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>

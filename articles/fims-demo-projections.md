@@ -195,13 +195,13 @@ parameters_projection <- setup_default_parameters(data = data_4_projections) |>
     ),
     by = c("fleet", "label", "timing")
   ) |>
-  # Fix the projection period log_Fmort to constant
+  # Fix the projection period log_Fmort to not_estimated
   dplyr::rows_update(
     tibble::tibble(
       label = "log_Fmort",
       timing = (get_end_year(data_4_projections) - years_of_projection + 1):
       get_end_year(data_4_projections),
-      estimation_type = rep("constant", years_of_projection)
+      estimation_type = rep("not_estimated", years_of_projection)
     ),
     by = c("label", "timing")
   ) |>
@@ -278,7 +278,7 @@ mortality, i.e., `F_mort` that allows the total fishing mortality for
 the population to be adjusted while keeping relative fleet effort
 constant by fixing `log_Fmort`. This approach allows the annual
 `log_f_multiplier` to be estimated while ensuring that total fishing
-mortality is held constant during the projection period and achieves the
+mortality is held fixed during the projection period and achieves the
 spawning biomass target. A prior on `spawning_biomass_ratio` would also
 move the projection recruitment deviations toward the target because
 they are random effects.
@@ -311,7 +311,7 @@ projection_fit <- parameters_projection |>
     ## ✔ Finished sdreport
     ## ✔ Convergence: "OK"
     ## ℹ FIMS model version: 0.11.0.9000
-    ## ℹ Total run time was 6.24377 seconds
+    ## ℹ Total run time was 5.79793 seconds
     ## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88
     ## ℹ Maximum gradient= 0.00028
     ## ℹ Negative log likelihood (NLL):

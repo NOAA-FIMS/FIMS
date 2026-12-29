@@ -277,13 +277,13 @@ deviations fixed at zero would bias <code>log_sd</code> low.</p>
 <span>    <span class="op">)</span>,</span>
 <span>    by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fleet"</span>, <span class="st">"label"</span>, <span class="st">"timing"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="co"># Fix the projection period log_Fmort to constant</span></span>
+<span>  <span class="co"># Fix the projection period log_Fmort to not_estimated</span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/rows.html" class="external-link">rows_update</a></span><span class="op">(</span></span>
 <span>    <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
 <span>      label <span class="op">=</span> <span class="st">"log_Fmort"</span>,</span>
 <span>      timing <span class="op">=</span> <span class="op">(</span><span class="fu"><a href="../reference/get_FIMSFrame.html">get_end_year</a></span><span class="op">(</span><span class="va">data_4_projections</span><span class="op">)</span> <span class="op">-</span> <span class="va">years_of_projection</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span><span class="op">:</span></span>
 <span>      <span class="fu"><a href="../reference/get_FIMSFrame.html">get_end_year</a></span><span class="op">(</span><span class="va">data_4_projections</span><span class="op">)</span>,</span>
-<span>      estimation_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"constant"</span>, <span class="va">years_of_projection</span><span class="op">)</span></span>
+<span>      estimation_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"not_estimated"</span>, <span class="va">years_of_projection</span><span class="op">)</span></span>
 <span>    <span class="op">)</span>,</span>
 <span>    by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"label"</span>, <span class="st">"timing"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -357,7 +357,7 @@ multiplier of fishing mortality, i.e., <code>F_mort</code> that allows
 the total fishing mortality for the population to be adjusted while
 keeping relative fleet effort constant by fixing <code>log_Fmort</code>.
 This approach allows the annual <code>log_f_multiplier</code> to be
-estimated while ensuring that total fishing mortality is held constant
+estimated while ensuring that total fishing mortality is held fixed
 during the projection period and achieves the spawning biomass target. A
 prior on <code>spawning_biomass_ratio</code> would also move the
 projection recruitment deviations toward the target because they are
@@ -386,7 +386,7 @@ output will be in the same format that users are used to.</p>
 <span><span class="co">## ✔ Finished sdreport</span></span>
 <span><span class="co">## ✔ Convergence: "OK"</span></span>
 <span><span class="co">## ℹ FIMS model version: 0.11.0.9000</span></span>
-<span><span class="co">## ℹ Total run time was 6.24377 seconds</span></span>
+<span><span class="co">## ℹ Total run time was 5.79793 seconds</span></span>
 <span><span class="co">## ℹ Number of parameters: fixed_effects=49, random_effects=39, and total=88</span></span>
 <span><span class="co">## ℹ Maximum gradient= 0.00028</span></span>
 <span><span class="co">## ℹ Negative log likelihood (NLL):</span></span>

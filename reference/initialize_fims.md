@@ -52,9 +52,9 @@ A named list with exactly two top-level elements:
   These vectors follow the initialized C++ parameter order, not
   necessarily the row order of the input `parameters` tibble. They
   contain values on the model's estimation scale (for example, log scale
-  for log parameters). Parameters with `estimation_type = "constant"`
-  are stored in the modules, not in these vectors. This nested list is
-  not the input tibble.
+  for log parameters). Parameters with
+  `estimation_type = "not_estimated"` are stored in the modules, not in
+  these vectors. This nested list is not the input tibble.
 
 - `model`: The instantiated C++ model module. Currently this is the
   catch-at-age model created with `methods::new(CatchAtAge)`.
