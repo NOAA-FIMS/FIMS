@@ -373,7 +373,8 @@ draw <- function() {
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
       "key and disposition columns, timing and a survey's fraction of the",
-      "year, and inputs such as weight, maturity and fecundity at age."
+      "year, inputs such as weight, maturity and fecundity at age, and the",
+      "model ages, years and length bins."
     ),
     col = user
   )

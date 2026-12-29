@@ -381,6 +381,169 @@ test_that("`FIMSFrame()` accepts conditional age-at-length rows without a warnin
   )))
 })
 
+test_that("`FIMSFrame()` takes the model dimensions from `ages`, `years` and `length_bins`", {
+  data_years <- get_start_year(fims_frame):get_end_year(fims_frame)
+  given_frame <- FIMSFrame(
+    data_big,
+    ages = get_ages(fims_frame),
+    years = data_years
+  )
+  #' @description Test that `FIMSFrame()` given the ages and years of the data gives the same data as `FIMSFrame()` without them.
+  expect_identical(get_data(given_frame), get_data(fims_frame))
+  #' @description Test that `FIMSFrame()` given the ages of the data gives the same ages as `FIMSFrame()` without them.
+  expect_identical(get_ages(given_frame), get_ages(fims_frame))
+  #' @description Test that `FIMSFrame()` given the years of the data gives the same number of years as `FIMSFrame()` without them.
+  expect_identical(get_n_years(given_frame), get_n_years(fims_frame))
+
+  # Weight at age for the 5 years added and the year after them, from the
+  # weights of year 1.
+  first_year_weight <- dplyr::filter(
+    data_big,
+    type == "weight_at_age",
+    timing == 1
+  )
+  data_with_weight <- dplyr::bind_rows(
+    data_big,
+    tidyr::crossing(dplyr::select(first_year_weight, -timing), timing = 32:36)
+  )
+  projection_frame <- FIMSFrame(data_with_weight, years = 1:35)
+  #' @description Test that `years` past the last year with data sets the last model year.
+  expect_identical(get_end_year(projection_frame), 35L)
+  #' @description Test that `years` past the last year with data adds model years.
+  expect_identical(get_n_years(projection_frame), 35L)
+  observation_types <- c("catch", "index", "age_comp", "length_comp")
+  added_rows <- dplyr::filter(
+    get_data(projection_frame),
+    type %in% observation_types,
+    timing %in% 31:35
+  )
+  last_year_rows <- dplyr::filter(
+    get_data(fims_frame),
+    type %in% observation_types,
+    timing == 30
+  )
+  #' @description Test that every row of an added year is -999, as in a missing year.
+  expect_true(all(added_rows[["observed"]] == -999))
+  #' @description Test that each data set gets 1 row for each bin in each added year, as a missing year does.
+  expect_identical(
+    dplyr::count(added_rows, type, fleet, timing)[["n"]],
+    rep(dplyr::count(last_year_rows, type, fleet)[["n"]], each = 5)
+  )
+  # 1 catch row of -999 in the last year also adds the years before it.
+  placeholder_frame <- data_with_weight |>
+    dplyr::add_row(
+      type = "catch",
+      timing = 35,
+      fleet = "fleet1",
+      observed = -999,
+      unit = "mt"
+    ) |>
+    FIMSFrame()
+  #' @description Test that `years` gives the same data as a catch row of -999 in the last year.
+  expect_identical(get_data(projection_frame), get_data(placeholder_frame))
+
+  data_with_early_weight <- dplyr::bind_rows(
+    data_big,
+    tidyr::crossing(dplyr::select(first_year_weight, -timing), timing = -1:0)
+  )
+  early_frame <- FIMSFrame(data_with_early_weight, years = -1:30)
+  early_rows <- dplyr::filter(
+    get_data(early_frame),
+    type %in% observation_types,
+    timing %in% -1:0
+  )
+  #' @description Test that `years` before the first year with data adds model years at the start.
+  expect_identical(get_start_year(early_frame), -1L)
+  #' @description Test that the rows of years added at the start are -999.
+  expect_true(all(early_rows[["observed"]] == -999))
+
+  #' @description Test that `length_bins` gives the same data as the `length_bin` rows with `fleet = NA` that set the same population length bins.
+  expect_equal(
+    get_data(FIMSFrame(data_big, length_bins = seq(0, 1150, by = 50))),
+    get_data(FIMSFrame(with_population_bins(seq(0, 1150, by = 50))))
+  )
+  #' @description Test that `length_bins` equal to the data's population length bins adds no rows.
+  expect_equal(
+    get_data(FIMSFrame(
+      with_population_bins(seq(0, 1150, by = 50)),
+      length_bins = seq(0, 1150, by = 50)
+    )),
+    get_data(FIMSFrame(with_population_bins(seq(0, 1150, by = 50))))
+  )
+
+  no_age_rows <- dplyr::filter(
+    data_big,
+    !type %in% c("age_comp", "weight_at_age")
+  )
+  #' @description Test that `ages` sets the model ages of data with no age-composition or weight-at-age rows, which otherwise cannot give them.
+  expect_identical(get_ages(FIMSFrame(no_age_rows, ages = 1:12)), 1:12)
+  age_0_frame <- FIMSFrame(
+    dplyr::filter(no_age_rows, type != "age_to_length_conversion"),
+    ages = 0:12
+  )
+  #' @description Test that `ages` may start at age 0.
+  expect_identical(get_ages(age_0_frame), 0:12)
+  #' @description Test that `given_ages()` passes the given ages on, so a `FIMSFrame` built again from the data of another, as in a retrospective peel or a refit to simulated data, keeps them.
+  expect_identical(
+    get_ages(FIMSFrame(get_data(age_0_frame), ages = given_ages(age_0_frame))),
+    0:12
+  )
+  #' @description Test that `given_ages()` gives `NULL` for ages that come from the data.
+  expect_null(given_ages(fims_frame))
+  #' @description Test that `given_ages()` gives `NULL` for a data frame, which has no given ages.
+  expect_null(given_ages(data_big))
+})
+
+test_that("`show()` prints the model dimensions and where each came from", {
+  shown <- function(frame) {
+    paste(testthat::capture_messages(utils::capture.output(show(frame))),
+      collapse = ""
+    )
+  }
+  #' @description Test that `show()` says the ages of a `FIMSFrame` come from the data when they are not given.
+  expect_match(
+    shown(fims_frame),
+    "Ages 1 to 12, from the age_comp and weight_at_age rows."
+  )
+  #' @description Test that `show()` says the years of a `FIMSFrame` come from the data when they are not given.
+  expect_match(
+    shown(fims_frame),
+    "Years 1 to 30, from the catch, index and composition rows."
+  )
+  #' @description Test that `show()` gives no line for years without data or for population length bins when there are none.
+  expect_no_match(shown(fims_frame), "No data in|Population length bins")
+  first_year_weight <- dplyr::filter(
+    data_big,
+    type == "weight_at_age",
+    timing == 1
+  )
+  data_with_weight <- dplyr::bind_rows(
+    data_big,
+    tidyr::crossing(dplyr::select(first_year_weight, -timing), timing = 32:36)
+  )
+  given_frame <- FIMSFrame(
+    data_with_weight,
+    years = 1:35,
+    length_bins = seq(0, 1150, by = 50)
+  )
+  old_frame <- fims_frame
+  attr(old_frame, "dimensions_given") <- NULL
+  #' @description Test that `show()` prints a `FIMSFrame` saved by an older version of FIMS, which has no `dimensions_given` slot, with its dimensions from the data.
+  expect_match(
+    shown(old_frame),
+    "Years 1 to 30, from the catch, index and composition rows."
+  )
+  #' @description Test that `show()` says the years were given.
+  expect_match(shown(given_frame), "Years 1 to 35, given in `years`.")
+  #' @description Test that `show()` lists the years without data.
+  expect_match(shown(given_frame), "No data in 31 to 35.")
+  #' @description Test that `show()` says the population length bins were given.
+  expect_match(
+    shown(given_frame),
+    "lower edges 0 to 1150, 24 bins, given in `length_bins`."
+  )
+})
+
 ## Edge handling ----
 test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   # Catch by area, as a partition with an area axis reads it.
@@ -1316,6 +1479,57 @@ test_that("`FIMSFrame()` returns errors for invalid population length bins", {
     ),
     "(?s)wider than a length bin.*fleet\\s+\"survey1\"\\.",
     perl = TRUE
+  )
+})
+
+test_that("`FIMSFrame()` returns errors for model dimensions that do not fit the data", {
+  #' @description Test that `FIMSFrame()` errors when the age compositions or weight at age have ages outside the given `ages`, which would otherwise move the plus group.
+  expect_error(
+    FIMSFrame(data_big, ages = 1:10),
+    paste0(
+      "\"age_comp\"\\s+and\\s+\"weight_at_age\"\\s+rows\\s+have\\s+ages\\s+",
+      "11\\s+and\\s+12,\\s+outside\\s+the\\s+model\\s+ages\\s+1\\s+to\\s+10"
+    )
+  )
+  #' @description Test that `FIMSFrame()` errors when catch, index or composition rows have a timing outside the given `years`.
+  expect_error(
+    FIMSFrame(data_big, years = 5:30),
+    paste0(
+      "rows\\s+in\\s+1,\\s+2,\\s+3,\\s+and\\s+4,\\s+outside\\s+the\\s+",
+      "model\\s+years\\s+5\\s+to\\s+30"
+    )
+  )
+  #' @description Test that `FIMSFrame()` errors when `ages` are not whole numbers that each add 1 to the one before.
+  for (bad_ages in list(c(1, 3), c(1.5, 2.5), c(2, 1), c(1, NA), "1")) {
+    expect_error(
+      FIMSFrame(data_big, ages = bad_ages),
+      "`ages`\\s+takes\\s+whole\\s+numbers\\s+that\\s+each\\s+add\\s+1"
+    )
+  }
+  #' @description Test that `FIMSFrame()` errors when `years` are not whole numbers that each add 1 to the one before.
+  expect_error(
+    FIMSFrame(data_big, years = c(1, 30)),
+    "`years`\\s+takes\\s+whole\\s+numbers\\s+that\\s+each\\s+add\\s+1"
+  )
+  #' @description Test that `FIMSFrame()` errors when `ages` is given for data with no age column.
+  expect_error(
+    FIMSFrame(dplyr::select(data_big, -age), ages = 1:12),
+    "`ages`\\s+is\\s+given,\\s+but\\s+`data`\\s+has\\s+no\\s+`age`\\s+column"
+  )
+  #' @description Test that `FIMSFrame()` errors when `length_bins` are not at least 2 finite lengths from smallest to largest.
+  for (bad_bins in list(c(10, 5), 10, c(0, Inf), c(0, 0, 50))) {
+    expect_error(
+      FIMSFrame(data_big, length_bins = bad_bins),
+      "`length_bins`\\s+takes\\s+the\\s+lower\\s+edges"
+    )
+  }
+  #' @description Test that `FIMSFrame()` errors when `length_bins` differ from the data's `length_bin` rows with `fleet = NA`, as both set the population length bins.
+  expect_error(
+    FIMSFrame(
+      with_population_bins(seq(0, 1150, by = 50)),
+      length_bins = seq(0, 1150, by = 25)
+    ),
+    "Both\\s+set\\s+the\\s+population\\s+length\\s+bins"
   )
 })
 

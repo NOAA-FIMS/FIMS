@@ -121,7 +121,7 @@ FIMSFrame(custom_data)
 
 `FIMSFrame()` must be used to create a data object that can be passed to a FIMS model. This function returns an object that has the `FIMSFrame` class. This class contains a data slot that stores the input data frame and several other slots that store summary information about the object, e.g., the fleet names, the number of age bins, etc. All of this information can be accessed using `get_*()` functions, e.g., `get_n_years()`, `get_fleets()`. Every fleet named in the data must have catch, index, or composition data. `FIMSFrame()` returns an error otherwise, so a misspelled fleet name in other rows does not add a fleet to the model.
 
-When you execute `FIMSFrame()` on a long data frame, such as `data_big`, the function executes several error checks to help ensure that your data is ready for a FIMS model. For example, `FIMSFrame()` will error if an `uncertainty` value is a number rather than a distribution formula. `FIMSFrame()` needs weight-at-age data only when the data have no age compositions, because it takes the model ages from these 2 data types. Without weight at age, `setup_default_parameters()` uses the `VonBertalanffySchnute` growth module if the data have length compositions, and errors otherwise.
+When you execute `FIMSFrame()` on a long data frame, such as `data_big`, the function executes several error checks to help ensure that your data is ready for a FIMS model. For example, `FIMSFrame()` will error if an `uncertainty` value is a number rather than a distribution formula. `FIMSFrame()` needs weight-at-age data only when the data have no age compositions and `ages` is not given, because it takes the model ages from these 2 data types. Without weight at age, `setup_default_parameters()` uses the `VonBertalanffySchnute` growth module if the data have length compositions, and errors otherwise.
 
 The output of `FIMSFrame()` also contains summary information about your data and has an internal plotting function. See the [FIMS overview vignette](https://noaa-fims.github.io/FIMS/articles/fims-demo.html) for more information.
 
@@ -158,6 +158,39 @@ get_data(frame_missing_index) |>
 ```
 
 The input has 1 fewer row than `data_big`. The stored data have that row restored with `observed = -999`. Missing catch is not the same as zero catch: it does not indicate that fishing mortality was zero. Weight-at-age, age-to-length conversion, and ageing-error inputs are not observations fitted by a likelihood, so do not use `-999` for them. Their requirements and rules for sharing values across years and fleets are described in their sections below.
+
+### Model dimensions
+
+The model dimensions are the ages, years and population length bins the population is modeled on. By default, `FIMSFrame()` takes them from the data.
+
+The ages run from the youngest to the oldest age of the age compositions and the population weight at age. The years run from the first to the last timing of the catch, index and composition rows. The population length bins come from the `length_bin` rows with `fleet = NA`, described below.
+
+Printing the `FIMSFrame` object, as above, gives each dimension and where it came from.
+
+You can give any of them with the `ages`, `years` and `length_bins` arguments of `FIMSFrame()`. A dimension you give does not move when the data change. The oldest model age is the plus group, which holds the fish of that age and older. If a new weight-at-age table goes to an older age, `FIMSFrame()` stops rather than moving the plus group:
+
+```{r model-dimensions-ages, error = TRUE}
+# The age compositions and weight at age of data_big go to age 12
+FIMSFrame(data_big, ages = 1:10)
+```
+
+Years with no data, such as years to project the population, can be added with `years`. Each data set gets a row of `-999` in each added year, as for any missing year. Weight at age by year must cover every model year and the year after the last, so give rows for the added years too, unless the weights use `timing = NA`. No data inform the parameters of years after the last data, such as fishing mortality, so set them as constants (`estimation_type = "constant"`) before a fit.
+
+```{r model-dimensions-years}
+# data_big has weight at age for years 1 to 31. Use the weights of year 31 for
+# the added years 32 to 36.
+weight_year_31 <- data_big |>
+  dplyr::filter(type == "weight_at_age", timing == 31) |>
+  dplyr::select(-timing)
+data_with_weight <- dplyr::bind_rows(
+  data_big,
+  tidyr::crossing(weight_year_31, timing = 32:36)
+)
+frame_with_added_years <- FIMSFrame(data_with_weight, years = 1:35)
+get_end_year(frame_with_added_years)
+get_data(frame_with_added_years) |>
+  dplyr::filter(type == "catch", timing > 30)
+```
 
 ## Catch (`type == "catch"`)
 
@@ -329,7 +362,7 @@ FIMS::data_big |>
 
 ## Age compositions (`type == "age_comp"`)
 
-The age-composition data type contains the age distribution of a fleet for a time step. The `age` column contains integer ages defining the age bins. The model ages run from the youngest to the oldest age in the age-composition rows and the population weight-at-age rows (`fleet = NA`, or every weight-at-age row if none has `fleet = NA`). The `data_big` example uses ages 1 to 12, so recruits enter the model as age-1 fish. The `observed` column contains either the number or the proportion of the catch or survey in each age bin. The `unit` column should be either "number" or "proportion". If "proportion" is used, the observations are checked at a later step to confirm that they sum to 1.0. The `uncertainty` column holds a formula with the input sample size for the time step, for example `"~ dmultinom(prob = agecomp_proportion, size = 200)"`, with the same sample size for all ages within that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion. When it is set to a number, the sample size is ignored.
+The age-composition data type contains the age distribution of a fleet for a time step. The `age` column contains integer ages defining the age bins. Unless `ages` is given to `FIMSFrame()`, the model ages run from the youngest to the oldest age in the age-composition rows and the population weight-at-age rows (`fleet = NA`, or every weight-at-age row if none has `fleet = NA`). The `data_big` example uses ages 1 to 12, so recruits enter the model as age-1 fish. The `observed` column contains either the number or the proportion of the catch or survey in each age bin. The `unit` column should be either "number" or "proportion". If "proportion" is used, the observations are checked at a later step to confirm that they sum to 1.0. The `uncertainty` column holds a formula with the input sample size for the time step, for example `"~ dmultinom(prob = agecomp_proportion, size = 200)"`, with the same sample size for all ages within that time step. When the unit is set to a proportion, the sample size is multiplied by the proportion. When it is set to a number, the sample size is ignored.
 
 The formula can also give 2 offsets, small constants added to the proportions before they are compared, for example `"~ dmultinom(prob = agecomp_proportion, size = 200, offset_expected = 0.001, offset_observed = 0.001)"`. FIMS adds `offset_expected` to each expected proportion and `offset_observed` to each observed proportion, then rescales each time step to sum to 1: for an offset c and K bins, a proportion p becomes (p + c) / (1 + K c). An `offset_expected` above 0 keeps the likelihood finite where an expected proportion is 0, for example at an age with a selectivity of 0.
 
@@ -394,7 +427,7 @@ The `length_bin` data type defines length bins without providing length-composit
 
 For `length_bin` rows, the `length` column contains the lower edge of each length bin, the same as for length compositions. The `observed`, `age`, and `uncertainty` columns should usually be `NA`. The `fleet` column identifies which fleet or survey the length bins apply to. A fleet has 1 set of length bins for every year, made from all of its `length_bin` rows whatever their `timing`, so `timing` should be `NA`.
 
-`length_bin` rows with `fleet = NA` and `timing = NA` set the population length bins. These bins are for the whole population and do not set bins for any fleet. This differs from `age_to_length_conversion` rows, where `fleet = NA` means the conversion is shared by all fleets.
+`length_bin` rows with `fleet = NA` and `timing = NA` set the population length bins. The `length_bins` argument of `FIMSFrame()` writes these rows from the lower edges you give it. These bins are for the whole population and do not set bins for any fleet. This differs from `age_to_length_conversion` rows, where `fleet = NA` means the conversion is shared by all fleets.
 
 Growth uses the population bins for the distribution of length at each age. FIMS then maps that distribution onto each fleet's bins to get the expected length composition for that fleet. The population bins must cover every fleet's bins, and no population bin can be wider than a fleet bin it overlaps.
 
@@ -407,21 +440,7 @@ Without these rows, FIMS builds population bins only when a fleet has length bin
 ```{r data_big-population-length-bins}
 # population length bins 10 mm wide with lower edges from 0 to 1190 mm, which
 # span the data_big fleet length bins (0 to 1150 mm)
-population_length_bins <- tibble::tibble(
-  type = "length_bin",
-  fleet = NA_character_,
-  age = NA_integer_,
-  length = seq(0, 1190, by = 10),
-  timing = NA_real_,
-  observed = NA_real_,
-  unit = NA_character_,
-  uncertainty = NA_character_
-)
-data_with_population_bins <- dplyr::bind_rows(
-  FIMS::data_big,
-  population_length_bins
-)
-FIMSFrame(data_with_population_bins)
+FIMSFrame(FIMS::data_big, length_bins = seq(0, 1190, by = 10))
 ```
 
 ## Weight-at-age data (`type == "weight_at_age"`)
