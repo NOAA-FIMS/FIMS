@@ -14,10 +14,12 @@
 # (year_step_inputs() in R/core_schedule_step_year.R).
 #
 # Where to find each process:
-# - Natural and fishing mortality: event_mortality() sets the year's Z and F
-#   by category, made by schedule_biology() and fleet_biology() from the
-#   modules. apply_mortality_and_catch() in R/core_schedule_step_year.R applies
-#   them between events, and event_catch() records each fleet's catch.
+# - Natural and fishing mortality: event_mortality() sets Z and F by
+#   category at each edge of a fishing window, from the rates that
+#   schedule_biology() and fleet_biology() make from the modules.
+#   apply_mortality_and_catch() in R/core_schedule_step_year.R applies them
+#   between events, event_pulse() takes the catch of a window of length 0,
+#   and event_catch() records each fleet's catch at the end of its window.
 # - Recruitment: event_recruitment(), from the stock-recruit and recruitment
 #   process modules (R/module_recruitment.R).
 # - Ageing: event_ageing().
@@ -26,11 +28,14 @@
 # - States of numbers at age: event_states(), from the Population
 #   log_numbers_at_age rows.
 
-#' Set the year's rates: Z, and F by fleet
+#' Set the rates until the next rates event: Z, and F by fleet
 #'
-#' Rates are constant within the year. The year after the last model year
-#' uses the last year's rates. With no fishing (the unfished history), Z is
-#' M. The schedule sets the rates of every category at once
+#' The fleets of the event's `fishing` fish until the next rates event. Each
+#' has F at age divided by the length of its fishing window, so its F over
+#' the window is the F of the year, and its window takes the year's catch.
+#' Z is M plus the removal F of those fleets. The year after the last model
+#' year uses the last year's rates. With no fishing (the unfished history),
+#' Z is M. The schedule sets the rates of every category at once
 #' (build_schedule()), so Z is the whole [category, age] matrix, and each
 #' fleet's F has 1 row per category it fishes.
 #' @noRd
@@ -40,10 +45,67 @@ event_mortality <- function(state, event, biology) {
     state[["Z"]] <- rates[["mortality_M"]]
     return(state)
   }
-  state[["Z"]] <- rates[["mortality_Z"]]
-  state[["F"]] <- rates[["fishing_mortality_at_age"]]
-  # Each fleet's catch of the year, which apply_mortality_and_catch() adds to.
-  state[["catch"]] <- lapply(state[["F"]], function(mortality_F) 0)
+  removal <- fishing_removal(event[["fishing"]], rates, biology)
+  state[["Z"]] <- rates[["mortality_M"]] + removal
+  state[["F"]] <- list()
+  for (fleet in names(event[["fishing"]])) {
+    state[["F"]][[fleet]] <- rates[["fishing_mortality_at_age"]][[fleet]] /
+      event[["fishing"]][[fleet]]
+  }
+  state
+}
+
+#' The removal F of some fleets, summed into a [category, age] matrix
+#'
+#' Each fleet's removal F at age of the year is divided by its value in
+#' `lengths`. Fleets are summed in the order of the biology, as
+#' category_biology() sums them, so a fleet fishing the whole year gives
+#' the same Z.
+#'
+#' @param lengths Numbers to divide by, named by fleet, such as the lengths
+#'   of their fishing windows.
+#' @param rates The rates of the year (year_step_inputs()).
+#' @param biology The biology of the population (schedule_biology()).
+#' @noRd
+fishing_removal <- function(lengths, rates, biology) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  mortality_M <- rates[["mortality_M"]]
+  removal <- array(0, dim(mortality_M), dimnames(mortality_M))
+  fleets <- names(rates[["removal_mortality_at_age"]])
+  for (fleet in fleets[fleets %in% names(lengths)]) {
+    rows <- biology[["fleets"]][[fleet]][["reach"]]
+    removal[rows, ] <- removal[rows, , drop = FALSE] +
+      rates[["removal_mortality_at_age"]][[fleet]] / lengths[[fleet]]
+  }
+  removal
+}
+
+#' A pulse: fleets that take their catch at 1 time
+#'
+#' A fishing window of length 0, the limit of a short window with the same F.
+#' M has no time to act, so the fleets of the event's `fishing` share the
+#' fish by F alone. Numbers decline by exp(-R), where R is the sum of their
+#' removal F, and each fleet catches F / R * N * (1 - exp(-R)) of its
+#' categories, with F its capture F.
+#' @noRd
+event_pulse <- function(state, event, biology) {
+  rates <- biology[["by_year"]][[state[["year"]]]]
+  fleets <- names(event[["fishing"]])
+  removal <- fishing_removal(
+    stats::setNames(rep(1, length(fleets)), fleets), rates, biology
+  )
+  # (1 - exp(-R)) / R. expm1() keeps it exact for small R, and 1e-200
+  # keeps it at 1, not 0 / 0, where no fleet removes fish.
+  caught <- -expm1(-(removal + 1e-200)) / (removal + 1e-200)
+  for (fleet in fleets) {
+    rows <- biology[["fleets"]][[fleet]][["reach"]]
+    state[["catch"]][[fleet]] <- state[["catch"]][[fleet]] +
+      rates[["fishing_mortality_at_age"]][[fleet]] *
+        state[["numbers"]][rows, , drop = FALSE] *
+        caught[rows, , drop = FALSE]
+  }
+  state[["numbers"]] <- state[["numbers"]] * exp(-removal)
   state
 }
 
@@ -80,7 +142,9 @@ event_spawning_output <- function(state, event, biology) {
 #' A survey's numbers at age at the event's fraction of the year
 #'
 #' q * selectivity * numbers, by category, at the time of the survey. The
-#' numbers have declined by exp(-Z * fraction) since the start of the year.
+#' numbers are those after the mortality and catch since the start of the
+#' year. The record is that of the event's `read`, which has 1 time each
+#' year.
 #' @noRd
 event_survey <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -89,7 +153,7 @@ event_survey <- function(state, event, biology) {
   fleet <- event[["fleet"]]
   rows <- event[["categories"]]
   at_age <- biology[["by_year"]][[year]]
-  read <- survey_read_label(fleet, event[["fraction"]])
+  read <- event[["read"]]
   surveyed <- at_age[["catchability"]][[fleet]][rows, , drop = FALSE] *
     at_age[["selectivity"]][[fleet]][rows, , drop = FALSE] *
     state[["numbers"]][rows, , drop = FALSE]
@@ -100,12 +164,12 @@ event_survey <- function(state, event, biology) {
   state
 }
 
-#' A fleet's catch numbers at age over the year
+#' A fleet's catch numbers at age over its fishing window
 #'
 #' The catch is taken over each interval between events
-#' (apply_mortality_and_catch() in R/core_schedule_step_year.R), so this event
-#' at the end of the year records it. The
-#' catch has 1 row per category the fleet fishes (`reach`).
+#' (apply_mortality_and_catch() in R/core_schedule_step_year.R), and in a
+#' pulse (event_pulse()), so this event at the end of the fleet's window
+#' records it. The catch has 1 row per category the fleet fishes (`reach`).
 #' @noRd
 event_catch <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -267,6 +331,7 @@ event_states <- function(state, event, biology) {
 # The function of each event, by the name in its `run`.
 event_functions <- list(
   mortality = event_mortality,
+  pulse = event_pulse,
   spawning_output = event_spawning_output,
   survey = event_survey,
   catch = event_catch,

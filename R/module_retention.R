@@ -334,8 +334,13 @@ check_retention_rows <- function(parameters,
   # disposition. An amount of 0 is left out of the likelihood (read_catch()),
   # so it informs nothing, and a composition with no count above 0 adds
   # nothing that depends on retention. A share of 0 is data, so it informs. A
-  # missing value, NA, informs nothing either.
-  fit_rows <- if (is.null(data)) tibble::tibble() else get_data(data)
+  # missing value, NA, informs nothing either. Retention rows are by year, so
+  # the data rows are read by their year, not their time within it.
+  fit_rows <- if (is.null(data)) {
+    tibble::tibble()
+  } else {
+    dplyr::mutate(get_data(data), timing = .data[["year"]])
+  }
   fit_data_sets <- data_set_type(fit_rows)
   fit_rows <- fit_rows[which(
     fit_data_sets != fit_rows[["type"]] &
@@ -574,7 +579,9 @@ check_retention_rows <- function(parameters,
 check_discard_data <- function(parameters, data) {
   parameters <- add_process_columns(parameters)
   retention_rows <- parameters[parameters[["module_name"]] %in% "Retention", ]
-  data_rows <- get_data(data)
+  # The rows of a year are compared with each other and with the Retention
+  # rows by year, so each is read by its year, not its time within it.
+  data_rows <- dplyr::mutate(get_data(data), timing = .data[["year"]])
   # Below, `type` is the data set type, such as "catch", "catch_retained" or
   # "catch_discarded_proportion".
   catch_rows <- with_data_set_types(
@@ -927,7 +934,8 @@ check_discard_data <- function(parameters, data) {
 #' @param data A FIMSFrame.
 #' @noRd
 check_discard_compositions <- function(parameters, data) {
-  data_rows <- get_data(data)
+  # The rows of a year are compared by year, not their time within it.
+  data_rows <- dplyr::mutate(get_data(data), timing = .data[["year"]])
   if (!"disposition" %in% names(data_rows)) {
     return(invisible(TRUE))
   }

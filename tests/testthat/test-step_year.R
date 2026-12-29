@@ -27,13 +27,38 @@ model_objective <- function(parameters, data) {
 #' Survey data read at a fraction of the year
 #'
 #' @param fraction The fraction of the year of the survey's index and
-#'   compositions.
+#'   compositions, added to their timing.
 survey_at <- function(fraction) {
   data_big |>
-    dplyr::mutate(fraction = dplyr::if_else(
+    dplyr::mutate(timing = dplyr::if_else(
       fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
-      fraction, NA_real_
+      timing + fraction, timing
     ))
+}
+
+#' Data with fleets' catch rows in a fishing window of every year
+#'
+#' @param data A data frame that FIMSFrame() accepts.
+#' @param windows A tibble with `fleet`, and `start` and `end` as fractions
+#'   of the year. `end` equal to `start` is a pulse.
+in_windows <- function(data, windows) {
+  row <- match(data[["fleet"]], windows[["fleet"]])
+  is_window <- data[["type"]] %in% "catch" & !is.na(row)
+  data[["timing_end"]] <- dplyr::if_else(
+    is_window, data[["timing"]] + windows[["end"]][row], NA_real_
+  )
+  data[["timing"]] <- dplyr::if_else(
+    is_window, data[["timing"]] + windows[["start"]][row], data[["timing"]]
+  )
+  data
+}
+
+#' fleet1's catch in 1 fishing window of every year
+#'
+#' @param data A data frame that FIMSFrame() accepts.
+#' @param start,end The window, as fractions of the year.
+fleet1_window <- function(data, start, end) {
+  in_windows(data, tibble::tibble(fleet = "fleet1", start = start, end = end))
 }
 
 default_model <- model_objective(default_parameters, data_4_model)
@@ -106,6 +131,197 @@ test_that("step_year() takes each category's catch from its own numbers", {
   )
 })
 
+test_that("step_year() fishes each fleet in its fishing window", {
+  whole_year <- model_objective(
+    default_parameters, fleet1_window(data_big, 0, 1)
+  )
+  #' @description Test that catch rows with a fishing window of the whole year give the model of catch rows with a bare year.
+  expect_identical(
+    object = whole_year[["report"]],
+    expected = default_model[["report"]]
+  )
+
+  # 3 fisheries, each with its own season: fleet1 fishes from 0.1 to 0.4 of
+  # the year, fleet2 from 0.3 to 0.7 and fleet3 from 0.6 to 0.9. The year
+  # has 8 time points, and 2 of its intervals have 2 fleets fishing.
+  seasons <- tibble::tibble(
+    fleet = c("fleet1", "fleet2", "fleet3"),
+    start = c(0.1, 0.3, 0.6), end = c(0.4, 0.7, 0.9),
+    Fmort = c(0.2, 0.3, 0.1), inflection_point = c(2, 2, 4)
+  )
+  fleet1_rows <- dplyr::filter(
+    data_big, fleet %in% "fleet1", type %in% c("catch", "age_comp")
+  )
+  three_data <- data_big |>
+    dplyr::filter(!fleet %in% "fleet1") |>
+    dplyr::bind_rows(purrr::map(seasons[["fleet"]], function(fleet) {
+      dplyr::mutate(fleet1_rows, fleet = .env[["fleet"]])
+    })) |>
+    in_windows(seasons) |>
+    FIMSFrame()
+  three_parameters <- setup_default_parameters(three_data)
+  season <- match(three_parameters[["fleet"]], seasons[["fleet"]])
+  three_parameters <- dplyr::mutate(three_parameters, value = dplyr::case_when(
+    label == "Fmort" & !is.na(season) ~ seasons[["Fmort"]][season],
+    label == "inflection_point" & !is.na(season) ~
+      seasons[["inflection_point"]][season],
+    .default = value
+  ))
+  three <- model_objective(three_parameters, three_data)
+  report <- three[["report"]]
+  ages <- get_ages(three_data)
+  in_year_1 <- function(values) values[seq_along(ages)]
+  # Capture F at age of each fleet over its whole window.
+  fishing <- stats::setNames(
+    Map(function(fmort, inflection_point) {
+      fmort * FIMS:::logistic(inflection_point, 1, ages)
+    }, seasons[["Fmort"]], seasons[["inflection_point"]]),
+    seasons[["fleet"]]
+  )
+  #' @description Test that the F of a year with fishing windows is the sum of each fleet's F for the year.
+  expect_equal(
+    object = in_year_1(report[["mortality_F"]][[1]]),
+    expected = Reduce(`+`, fishing),
+    tolerance = 1e-12
+  )
+  # The catch by hand: between 2 edges, each fleet whose window is open
+  # fishes at its F divided by its window length, and Z is M plus those
+  # rates.
+  numbers <- in_year_1(report[["numbers_at_age"]][[1]])
+  mortality_M <- in_year_1(report[["mortality_M"]][[1]])
+  catch <- lapply(fishing, function(at_age) 0)
+  edges <- sort(unique(c(0, seasons[["start"]], seasons[["end"]], 1)))
+  for (i in seq_len(length(edges) - 1)) {
+    is_open <- seasons[["start"]] <= edges[i] & seasons[["end"]] > edges[i]
+    rates <- Map(
+      function(at_age, length) at_age / length,
+      fishing[is_open], (seasons[["end"]] - seasons[["start"]])[is_open]
+    )
+    mortality_Z <- mortality_M + Reduce(`+`, rates, 0)
+    dt <- edges[i + 1] - edges[i]
+    for (fleet in names(rates)) {
+      catch[[fleet]] <- catch[[fleet]] + rates[[fleet]] / mortality_Z *
+        numbers * (1 - exp(-mortality_Z * dt))
+    }
+    numbers <- numbers * exp(-mortality_Z * dt)
+  }
+  # fleet2 catches nothing from 0.3 to 0.6, so its F is fixed at about 0,
+  # and its window splits fleet1's year into 3 intervals.
+  split_data <- data_big |>
+    dplyr::bind_rows(
+      dplyr::filter(data_big, fleet %in% "fleet1", type == "catch") |>
+        dplyr::mutate(fleet = "fleet2", observed = 0)
+    ) |>
+    in_windows(tibble::tibble(fleet = "fleet2", start = 0.3, end = 0.6)) |>
+    FIMSFrame()
+  split <- model_objective(setup_default_parameters(split_data), split_data)
+  #' @description Test that a window of another fleet that splits a fleet's year into 3 intervals leaves its catch as it is.
+  expect_equal(
+    object = split[["report"]][["catch_numbers_at_age"]][[1]],
+    expected = default_model[["report"]][["catch_numbers_at_age"]][[1]],
+    tolerance = 1e-12
+  )
+  fleets <- names(three[["input"]][["model_data"]][["fleets"]])
+  for (fleet in seasons[["fleet"]]) {
+    #' @description Test that 3 fleets with overlapping fishing windows each take the catch at age of a hand calculation, interval by interval.
+    expect_equal(
+      object = in_year_1(
+        report[["catch_numbers_at_age"]][[match(fleet, fleets)]]
+      ),
+      expected = catch[[fleet]],
+      tolerance = 1e-12,
+      label = fleet
+    )
+  }
+
+  # With M of about 0, nothing but fishing removes fish, so a fleet alone
+  # takes N * (1 - exp(-F)) in its window, whatever its length.
+  no_m <- dplyr::mutate(
+    default_parameters,
+    value = dplyr::if_else(label %in% "M", 1e-12, value)
+  )
+  catch_alone <- function(start, end) {
+    model_objective(no_m, fleet1_window(data_big, start, end))[["report"]][[
+      "catch_numbers_at_age"
+    ]][[1]]
+  }
+  in_whole_year <- catch_alone(0, 1)
+  half_year <- model_objective(no_m, fleet1_window(data_big, 0.25, 0.75))
+  #' @description Test that with M of about 0 a fleet takes the same catch in a window of half a year as in the whole year.
+  expect_equal(
+    object = half_year[["report"]][["catch_numbers_at_age"]][[1]],
+    expected = in_whole_year,
+    tolerance = 1e-9
+  )
+  # Fish of every age but the youngest at the start of a year survived the
+  # year before, as the plus group keeps its survivors.
+  by_year <- function(values) matrix(values, ncol = n_ages, byrow = TRUE)
+  numbers <- by_year(half_year[["report"]][["numbers_at_age"]][[1]])
+  caught <- by_year(half_year[["report"]][["catch_numbers_at_age"]][[1]])
+  n_years <- nrow(caught)
+  #' @description Test that with M of about 0 the fish at the start of a year are those of the year before less its catch in a fishing window, plus the recruits.
+  expect_equal(
+    object = rowSums(numbers[2:n_years, -1]),
+    expected = rowSums(numbers[seq_len(n_years - 1), ]) -
+      rowSums(caught[seq_len(n_years - 1), ]),
+    tolerance = 1e-9
+  )
+  #' @description Test that with M of about 0 a fleet takes the same catch in a pulse as in the whole year.
+  expect_equal(
+    object = catch_alone(0.5, 0.5),
+    expected = in_whole_year,
+    tolerance = 1e-9
+  )
+
+  pulse <- model_objective(
+    default_parameters, fleet1_window(data_big, 0.5, 0.5)
+  )
+  short <- model_objective(
+    default_parameters, fleet1_window(data_big, 0.5, 0.5 + 1e-6)
+  )
+  #' @description Test that a pulse takes the catch of a fishing window whose length goes to 0.
+  expect_equal(
+    object = short[["report"]][["catch_numbers_at_age"]],
+    expected = pulse[["report"]][["catch_numbers_at_age"]],
+    tolerance = 1e-6
+  )
+  index_in_year_1 <- function(model) {
+    model[["report"]][["index_numbers_at_age"]][[2]][seq_len(n_ages)]
+  }
+  #' @description Test that a survey at the time of a pulse counts the fish before the pulse.
+  expect_equal(
+    object = index_in_year_1(model_objective(
+      default_parameters, fleet1_window(survey_at(0.5), 0.5, 0.5)
+    )),
+    expected = index_in_year_1(model_objective(
+      default_parameters, fleet1_window(survey_at(0.5), 0.75, 0.75)
+    )),
+    tolerance = 1e-12
+  )
+
+  # The survey at 0.25 of the year in years 1 to 15, and at 0.75 after.
+  by_year <- data_big |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
+      timing + dplyr::if_else(timing <= 15, 0.25, 0.75), timing
+    ))
+  survey_index <- function(data) {
+    model_objective(default_parameters, data)[["report"]][[
+      "index_numbers_at_age"
+    ]][[2]]
+  }
+  early <- seq_len(15 * n_ages)
+  #' @description Test that a survey whose time differs by year is read at its time in each year.
+  expect_equal(
+    object = survey_index(by_year),
+    expected = c(
+      survey_index(survey_at(0.25))[early],
+      survey_index(survey_at(0.75))[-early]
+    ),
+    tolerance = 1e-12
+  )
+})
+
 ## Edge handling ----
 test_that("step_year() returns correct outputs for edge cases", {
   #' @description Test that a survey read in the middle of a fished interval leaves the numbers, spawning biomass and catch as they are without it.
@@ -132,6 +348,53 @@ test_that("step_year() returns correct outputs for edge cases", {
   expect_equal(
     object = comparison[["gradient_failures"]],
     expected = character(0)
+  )
+  comparison <- compare_tape_with_plain_r(
+    default_parameters, FIMSFrame(fleet1_window(data_big, 0.25, 0.25)),
+    n_points = 3, n_gradient_points = 1
+  )
+  #' @description Test that the tape of a model with a pulse gives the objective and gradient of the same code in plain R.
+  expect_equal(
+    object = c(
+      comparison[["value_failures"]], comparison[["gradient_failures"]]
+    ),
+    expected = character(0)
+  )
+
+  # 2 fleets in 1 pulse share the fish by F alone. fleetA keeps half of
+  # what it catches, and the rest survives, so its removal F is half its
+  # capture F. No fleet fishes age 2.
+  capture <- list(fleetA = matrix(c(0.2, 0), 1), fleetB = matrix(c(0.1, 0), 1))
+  biology <- list(
+    by_year = list(list(
+      mortality_M = matrix(0.2, 1, 2),
+      fishing_mortality_at_age = capture,
+      removal_mortality_at_age = list(
+        fleetA = capture[["fleetA"]] / 2, fleetB = capture[["fleetB"]]
+      )
+    )),
+    fleets = list(fleetA = list(reach = 1), fleetB = list(reach = 1))
+  )
+  state <- list(
+    year = 1, numbers = matrix(c(100, 50), 1),
+    catch = list(fleetA = 0, fleetB = 0)
+  )
+  event <- FIMS:::schedule_event(0.5, "change", "pulse", "pulse", "pulse", 1,
+    fishing = c(fleetA = 0, fleetB = 0)
+  )
+  pulsed <- FIMS:::event_pulse(state, event, biology)
+  removal <- 0.1 + 0.1
+  #' @description Test that a fleet in a pulse catches its capture F divided by the pulse's removal F, times the fish removed, and none at an age no fleet fishes.
+  expect_equal(
+    object = pulsed[["catch"]][["fleetA"]],
+    expected = matrix(c(0.2 / removal * 100 * (1 - exp(-removal)), 0), 1),
+    tolerance = 1e-12
+  )
+  #' @description Test that a pulse removes the fish of its removal F, exp(-R), and leaves an age no fleet fishes as it is.
+  expect_equal(
+    object = pulsed[["numbers"]],
+    expected = matrix(c(100 * exp(-removal), 50), 1),
+    tolerance = 1e-12
   )
 })
 

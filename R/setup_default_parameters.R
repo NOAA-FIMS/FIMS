@@ -930,8 +930,11 @@ setup_default_Fleet <- function(
   # share of the catch is not an amount, so it sets no cell. FIMSFrame()
   # stops a fleet with shares and no amounts.
   cells <- if (has_catch) {
+    # F is by year, so a catch row's cell is its year, not the start of its
+    # fishing window.
     amount_rows <- fleet_rows |>
       dplyr::filter(.data[["type"]] == "catch") |>
+      dplyr::mutate(timing = .data[["year"]]) |>
       with_data_set_types() |>
       dplyr::filter(.data[["type"]] %in% catch_amount_types)
     cell_rows <- if ("catch" %in% amount_rows[["type"]]) {

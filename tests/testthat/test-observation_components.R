@@ -167,6 +167,365 @@ test_that("observation_components() returns correct outputs for edge cases", {
   )
 })
 
+test_that("observation_components() reads a survey's missing compositions with its index", {
+  # survey1 is read at 0.25 of the year in years 1 to 15 and at 0.75 after,
+  # and its age compositions are missing in years 11 to 19.
+  survey_by_year <- data_big |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
+      timing + dplyr::if_else(timing <= 15, 0.25, 0.75), timing
+    )) |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type == "age_comp" & floor(timing) %in% 11:19)
+    )
+  #' @description Test that initialize_fims() reads a survey's compositions with missing years at the times of its index, when its time differs by year.
+  expect_no_error(
+    initialize_fims(default_parameters, FIMSFrame(survey_by_year))
+  )
+})
+
+test_that("observation_components() reads a survey data set in a year with no rows at its index's time", {
+  survey_types <- c(
+    "index", "age_comp", "length_comp", "conditional_age_at_length"
+  )
+  # survey1 is read at year / 100 of each year, and has conditional age at
+  # length only in years 15 and 20, which FIMSFrame() does not fill.
+  survey_caal <- caal_part(NA) |>
+    dplyr::mutate(
+      fleet = "survey1",
+      uncertainty = paste(
+        "~ dmultinom(prob = conditional_age_at_length_proportion,",
+        "size = 50)"
+      )
+    )
+  data <- dplyr::bind_rows(data_big, survey_caal) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% survey_types,
+      timing + timing / 100, timing
+    )) |>
+    FIMSFrame()
+  input <- initialize_fims(setup_default_parameters(data), data)
+  reads <- input[["model_data"]][["schedule"]][["survey_reads"]]
+  #' @description Test that a survey's conditional age at length in 2 years is read in every year at the time of the survey's index.
+  expect_equal(
+    object = reads[["fractions"]][reads[["fleet"]] == "survey1"],
+    expected = list((1:30) / 100)
+  )
+})
+
+test_that("observation_components() reads a survey's data with no levels at its fleet's time in every year", {
+  survey_types <- c("index", "age_comp", "length_comp")
+  compositions <- c("age_comp", "length_comp")
+  primary_read <- function(frame, parameters, fleet = "survey1") {
+    input <- initialize_fims(parameters, frame)
+    reads <- input[["model_data"]][["schedule"]][["survey_reads"]]
+    reads[["fractions"]][reads[["fleet"]] == fleet & reads[["primary"]]]
+  }
+  timed_survey <- data_big |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% survey_types, timing + 0.5, timing
+    ))
+
+  # survey1's index is given only by sex, at 0.4 + year / 100 of each year,
+  # and its pooled compositions are missing in years 5 and 6.
+  index_by_sex_dated <- dplyr::bind_rows(
+    dplyr::filter(pooled_data, !(type == "index" & fleet == "survey1")),
+    dplyr::mutate(survey_index, sex = "female", observed = observed / 2),
+    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+  ) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% survey_types,
+      timing + 0.4 + timing / 100, timing
+    )) |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type %in% compositions & floor(timing) %in% 5:6)
+    ) |>
+    FIMSFrame()
+  fill_rows <- dplyr::filter(
+    get_data(index_by_sex_dated),
+    fleet == "survey1", type %in% compositions, year == 5
+  )
+  #' @description Test that FIMSFrame() gives a survey's -999 rows the time of its index by sex in their year.
+  expect_equal(object = unique(fill_rows[["timing"]]), expected = 5.45)
+  #' @description Test that a survey's compositions with no levels are read at the time of its index given only by sex, also in years they have no data.
+  expect_equal(
+    object = primary_read(
+      index_by_sex_dated,
+      uniform_partition(setup_default_parameters(index_by_sex_dated))
+    ),
+    expected = list(0.4 + (1:30) / 100)
+  )
+
+  # survey1's index is given only by sex, females at 0.6 of the year and
+  # males at 0.5, and its pooled compositions are at 0.5.
+  sexes_apart_rows <- dplyr::bind_rows(
+    dplyr::filter(pooled_data, !(type == "index" & fleet == "survey1")),
+    dplyr::mutate(survey_index, sex = "female", observed = observed / 2),
+    dplyr::mutate(survey_index, sex = "male", observed = observed / 2)
+  ) |>
+    dplyr::mutate(timing = dplyr::case_when(
+      fleet %in% "survey1" & sex %in% "female" ~ timing + 0.6,
+      fleet %in% "survey1" & type %in% survey_types ~ timing + 0.5,
+      .default = timing
+    ))
+  sexes_apart <- FIMSFrame(sexes_apart_rows)
+  input <- initialize_fims(
+    uniform_partition(setup_default_parameters(sexes_apart)), sexes_apart
+  )
+  reads <- input[["model_data"]][["schedule"]][["survey_reads"]]
+  #' @description Test that a survey's pooled compositions set its time when its index is given only by sex at 2 times, and each sex keeps its own time.
+  expect_equal(
+    object = reads[["fractions"]][reads[["fleet"]] == "survey1"],
+    expected = list(rep(0.5, 30), rep(0.6, 30))
+  )
+  # The same survey with no compositions in year 30, and a column that is
+  # not an axis. The -999 rows FIMSFrame() adds that year do not show the
+  # survey's time.
+  sexes_apart_notes <- sexes_apart_rows |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type %in% compositions & floor(timing) == 30)
+    ) |>
+    dplyr::mutate(notes = "from the last assessment") |>
+    FIMSFrame()
+  #' @description Test that a survey with no pooled data in a year is read at the time of the first sex of its index that year, whatever the time of the -999 rows FIMSFrame() adds.
+  expect_equal(
+    # check_data_axes() warns that the notes column is ignored.
+    object = suppressWarnings(primary_read(
+      sexes_apart_notes,
+      uniform_partition(setup_default_parameters(sexes_apart_notes))
+    )),
+    expected = list(c(rep(0.5, 29), 0.6))
+  )
+  # The same survey with only its index by sex, and the female index in year
+  # 30 a -999 row at 30.8.
+  female_missing <- sexes_apart_rows |>
+    dplyr::filter(!(fleet %in% "survey1" & type %in% compositions)) |>
+    dplyr::mutate(
+      is_late = fleet %in% "survey1" & sex %in% "female" &
+        floor(timing) == 30,
+      observed = dplyr::if_else(is_late, -999, observed),
+      timing = dplyr::if_else(is_late, 30.8, timing)
+    ) |>
+    dplyr::select(-"is_late") |>
+    FIMSFrame()
+  input <- initialize_fims(
+    uniform_partition(setup_default_parameters(female_missing)),
+    female_missing
+  )
+  components <- input[["model_data"]][["schedule"]][["components"]]
+  #' @description Test that a -999 row of the first sex of a survey's index keeps its own time in a year when the other sex has data.
+  expect_equal(
+    object = components[["survey1_index_female"]][["fractions"]][30],
+    expected = 0.8
+  )
+
+  # survey1 moved from 0.5 to 0.6 of the year in year 11. Its index is
+  # pooled in years 1 to 10 and by sex after, and its pooled compositions
+  # are at the survey's time in every year.
+  moved_rows <- dplyr::bind_rows(
+    by_level(pooled_data, "index", "survey1", 11:30),
+    dplyr::filter(
+      pooled_data,
+      fleet == "survey1", type == "index", timing <= 10
+    )
+  ) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% survey_types,
+      timing + dplyr::if_else(timing <= 10, 0.5, 0.6), timing
+    ))
+  moved <- FIMSFrame(moved_rows)
+  #' @description Test that a pooled index in the years it has no data is read at the time of the fleet's other data with no levels.
+  expect_equal(
+    object = primary_read(
+      moved, uniform_partition(setup_default_parameters(moved))
+    ),
+    expected = list(rep(c(0.5, 0.6), c(10, 20)))
+  )
+  # The same survey with no compositions, so it has no data with no levels
+  # after year 10.
+  moved_index_only <- moved_rows |>
+    dplyr::filter(!(fleet %in% "survey1" & type %in% compositions)) |>
+    FIMSFrame()
+  #' @description Test that a survey with no pooled data in a year is read at the time of its index by sex that year.
+  expect_equal(
+    object = primary_read(
+      moved_index_only,
+      uniform_partition(setup_default_parameters(moved_index_only))
+    ),
+    expected = list(rep(c(0.5, 0.6), c(10, 20)))
+  )
+
+  # A column FIMS does not read, which is not an axis, and survey1 at 0.5 of
+  # the year with its index missing in year 30.
+  with_notes <- data_big |>
+    dplyr::mutate(
+      notes = "from the last assessment",
+      timing = dplyr::if_else(
+        fleet %in% "survey1" & type %in% survey_types, timing + 0.5, timing
+      )
+    ) |>
+    dplyr::filter(!(fleet %in% "survey1" & type == "index" & timing > 30)) |>
+    FIMSFrame()
+  missing_index <- dplyr::filter(
+    get_data(with_notes),
+    fleet == "survey1", type == "index", year == 30
+  )
+  #' @description Test that a column that is not an axis does not change the time of a survey's -999 rows.
+  expect_equal(object = missing_index[["timing"]], expected = 30.5)
+  #' @description Test that a column that is not an axis does not change when a survey is read.
+  expect_equal(
+    # check_data_axes() warns that the notes column is ignored.
+    object = suppressWarnings(primary_read(with_notes, default_parameters)),
+    expected = list(rep(0.5, 30))
+  )
+
+  # survey1's index in year 30 is a -999 row at 30.7, and survey1 has no
+  # other data that year.
+  late_missing <- timed_survey |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type %in% compositions & floor(timing) == 30)
+    ) |>
+    dplyr::mutate(
+      is_late = fleet %in% "survey1" & type == "index" & floor(timing) == 30,
+      observed = dplyr::if_else(is_late, -999, observed),
+      timing = dplyr::if_else(is_late, 30.7, timing)
+    ) |>
+    dplyr::select(-"is_late") |>
+    FIMSFrame()
+  #' @description Test that a survey's -999 row with a time sets the survey's time in a year with no data.
+  expect_equal(
+    object = primary_read(late_missing, default_parameters),
+    expected = list(c(rep(0.5, 29), 0.7))
+  )
+  # The same survey in a 2-sex model, with an index by sex at 30.6 in year
+  # 30.
+  late_index <- dplyr::filter(
+    pooled_data,
+    fleet == "survey1", type == "index", timing == 30
+  )
+  late_by_sex <- pooled_data |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type %in% compositions & timing == 30)
+    ) |>
+    dplyr::mutate(
+      is_late = fleet %in% "survey1" & type == "index" & timing == 30,
+      observed = dplyr::if_else(is_late, -999, observed),
+      timing = dplyr::case_when(
+        is_late ~ 30.7,
+        fleet %in% "survey1" & type %in% survey_types ~ timing + 0.5,
+        .default = timing
+      )
+    ) |>
+    dplyr::select(-"is_late") |>
+    dplyr::bind_rows(purrr::map(c("female", "male"), function(level) {
+      dplyr::mutate(
+        late_index,
+        sex = level, observed = observed / 2, timing = 30.6
+      )
+    })) |>
+    FIMSFrame()
+  late_fill <- dplyr::filter(
+    get_data(late_by_sex),
+    fleet == "survey1", type %in% compositions, year == 30
+  )
+  #' @description Test that FIMSFrame() gives the -999 rows it adds to a survey the time of its index by sex, not of its pooled -999 index row.
+  expect_equal(object = unique(late_fill[["timing"]]), expected = 30.6)
+  #' @description Test that a survey's index by sex sets its time ahead of a pooled -999 row in a year with no pooled data.
+  expect_equal(
+    object = primary_read(
+      late_by_sex, uniform_partition(setup_default_parameters(late_by_sex))
+    ),
+    expected = list(c(rep(0.5, 29), 0.6))
+  )
+
+  # survey2 is kept for its expected index only: its index is all -999 at
+  # 0.5 of each year.
+  expected_only <- dplyr::bind_rows(
+    timed_survey,
+    dplyr::filter(timed_survey, fleet == "survey1", type == "index") |>
+      dplyr::mutate(fleet = "survey2", observed = -999)
+  ) |>
+    FIMSFrame()
+  #' @description Test that a survey with only -999 rows is read at the time they give.
+  expect_equal(
+    object = primary_read(
+      expected_only, setup_default_parameters(expected_only), "survey2"
+    ),
+    expected = list(rep(0.5, 30))
+  )
+
+  # survey1 has no index, age compositions only by sex at 0.3 of the year,
+  # and pooled length compositions at 0.5.
+  no_index <- pooled_data |>
+    dplyr::filter(!(fleet == "survey1" & type == "index")) |>
+    by_level("age_comp", "survey1", 1:30) |>
+    dplyr::mutate(timing = dplyr::case_when(
+      fleet %in% "survey1" & type == "age_comp" ~ timing + 0.3,
+      fleet %in% "survey1" & type == "length_comp" ~ timing + 0.5,
+      .default = timing
+    )) |>
+    FIMSFrame()
+  #' @description Test that a survey with no index is read at the time of its data with no levels, not of its data by sex.
+  expect_equal(
+    object = primary_read(
+      no_index, uniform_partition(setup_default_parameters(no_index))
+    ),
+    expected = list(rep(0.5, 30))
+  )
+
+  # Missing rows at 10.7 in year 10, where survey1's compositions have data
+  # at 10.5.
+  missing_in_10 <- function(data, value) {
+    dplyr::mutate(
+      data,
+      is_10 = fleet %in% "survey1" & type == "index" & floor(timing) == 10,
+      observed = dplyr::if_else(.data[["is_10"]], value, observed),
+      timing = dplyr::if_else(.data[["is_10"]], 10.7, timing)
+    ) |>
+      dplyr::select(-"is_10")
+  }
+  pooled_timed <- pooled_data |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% survey_types, timing + 0.5, timing
+    ))
+  timed_index <- dplyr::filter(
+    pooled_timed,
+    fleet == "survey1", type == "index"
+  )
+  sex_missing <- dplyr::bind_rows(
+    dplyr::filter(pooled_timed, !(fleet == "survey1" & type == "index")),
+    dplyr::mutate(timed_index, sex = "female", observed = observed / 2),
+    dplyr::mutate(timed_index, sex = "male", observed = observed / 2)
+  ) |>
+    missing_in_10(-999) |>
+    FIMSFrame()
+  #' @description Test that missing index rows by sex do not set a survey's time in a year when its compositions have data.
+  expect_equal(
+    object = primary_read(
+      sex_missing, uniform_partition(setup_default_parameters(sex_missing))
+    ),
+    expected = list(rep(0.5, 30))
+  )
+  na_index <- FIMSFrame(missing_in_10(timed_survey, NA_real_))
+  #' @description Test that an NA index row does not set a survey's time in a year when its compositions have data.
+  expect_equal(
+    object = primary_read(na_index, default_parameters),
+    expected = list(rep(0.5, 30))
+  )
+  no_length_in_10 <- timed_survey |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type == "length_comp" & floor(timing) == 10)
+    ) |>
+    missing_in_10(-999) |>
+    FIMSFrame()
+  length_fill <- dplyr::filter(
+    get_data(no_length_in_10),
+    fleet == "survey1", type == "length_comp", year == 10
+  )
+  #' @description Test that FIMSFrame() gives a survey's -999 rows the time of its data in their year, not of a missing index row.
+  expect_equal(object = unique(length_fill[["timing"]]), expected = 10.5)
+})
+
 test_that("observation_components() reads data by sex in only some years", {
   every_year <- FIMSFrame(by_level(pooled_data, "catch", "fleet1", 1:30))
   later_years <- FIMSFrame(by_level(pooled_data, "catch", "fleet1", 11:30))
@@ -387,35 +746,26 @@ test_that("observation_components() keeps a fleet's bins and units by sex", {
 test_that("observation_components() returns correct error messages", {
   at_fraction <- function(types, fraction) {
     data_big |>
-      dplyr::mutate(fraction = dplyr::if_else(
-        fleet == "survey1" & type %in% types, fraction, NA_real_
+      dplyr::mutate(timing = dplyr::if_else(
+        fleet == "survey1" & type %in% types, timing + fraction, timing
       )) |>
       FIMSFrame()
   }
-  two_fractions <- data_big |>
-    dplyr::mutate(fraction = dplyr::case_when(
-      fleet == "survey1" & type == "index" & timing == 1 ~ 0.25,
-      fleet == "survey1" & type == "index" ~ 0.5,
-      .default = NA_real_
-    )) |>
-    FIMSFrame()
-  #' @description Test that observation_components() refuses a data set read at 2 fractions of the year.
-  expect_error(
-    object = initialize_fims(default_parameters, two_fractions),
-    regexp = "have the fractions"
-  )
-  catch_fraction <- data_big |>
-    dplyr::mutate(fraction = dplyr::if_else(type == "catch", 0.5, NA_real_)) |>
-    FIMSFrame()
-  #' @description Test that observation_components() refuses a fraction of the year on catch data, which are over the whole year.
-  expect_error(
-    object = initialize_fims(default_parameters, catch_fraction),
-    regexp = "Catch and compositions of\\s+catch are over the whole year"
-  )
-  #' @description Test that the schedule core refuses data with no axis levels read at a fraction other than the fleet's index fraction.
+  #' @description Test that the schedule core refuses data with no axis levels read at a time other than the fleet's index time.
   expect_error(
     object = initialize_fims(default_parameters, at_fraction("age_comp", 0.5)),
-    regexp = "is read at fraction 0.5, while its fleet's"
+    regexp = paste0(
+      "read at 0.5 of the year in\\s+1,\\s+while\\s+the\\s+fleet's\\s+time",
+      "\\s+that\\s+year\\s+is\\s+0\\."
+    )
+  )
+  #' @description Test that the schedule core's stop names the data set whose time the fleet's data with no axis levels share.
+  expect_error(
+    object = initialize_fims(default_parameters, at_fraction("age_comp", 0.5)),
+    regexp = paste0(
+      "time\\s+of\\s+\"survey1_index\"\\s+in\\s+a\\s+year\\s+it\\s+has",
+      "\\s+data"
+    )
   )
   # The survey index by area "1" and by pattern "1": both data sets would be
   # named survey1_index_1.

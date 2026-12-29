@@ -257,7 +257,7 @@ test_that("run_modified_data_fims() peels from the last year with data when year
   expect_identical(
     object = years_with_data(tibble::tibble(
       type = "catch", observed = c(5, 0, 0), timing = c(1, 2, 3),
-      unit = c("mt", "mt", "proportion_mt")
+      year = c(1, 2, 3), unit = c("mt", "mt", "proportion_mt")
     )),
     expected = c(1, 3)
   )

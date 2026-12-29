@@ -8,18 +8,27 @@
 # numbers decline by exp(-Z dt) and fleets take their catch
 # (apply_mortality_and_catch()).
 #
+# Each fleet fishes in 1 window a year, from its catch rows (catch_windows()
+# in R/data_types.R), the whole year by default. Rates are set at each edge
+# of a window, so they are constant between 2 edges. A window of length 0 is
+# a pulse, an event that takes its catch at once. Each fleet's catch is
+# recorded at the end of its window.
+#
 # Ageing, recruitment and the states of numbers at age happen at the year
 # boundary. The code runs them as the last events of the year before, and
 # get_schedule() prints them at fraction 0, the start of the year they begin.
 
-# Ties at 1 fraction follow this order of process phases, never the order
+# Events at the same time follow this order of process phases, never the order
 # the user wrote things in. At the year boundary: ageing, transitions, then
 # recruitment, so new recruits do not move in their first year, then the
 # states of numbers at age, whose mean is the numbers after the other 3.
-# Within the year: rates, then observations. Change this 1 line to change the
-# rule.
+# Within the year: rates, then observations of numbers, then pulses, then the
+# record of each fleet's catch. So a survey at the time of a pulse counts the
+# fish before it, and a fleet's catch includes its pulse. Change this 1 line
+# to change the rule.
 event_phase_order <- c(
-  "ageing", "transition", "recruitment", "states", "rates", "observe"
+  "rates", "observe", "pulse", "catch", "ageing", "transition", "recruitment",
+  "states"
 )
 
 #' Read the schedule inputs from the parameter tibble
@@ -139,15 +148,22 @@ read_schedule_inputs <- function(parameters, years) {
 #' @param fleet The fleet of a survey or catch event.
 #' @param boundary TRUE for an event at the year boundary.
 #' @param flows The printed flows of a transition, such as "west -> east".
+#' @param fishing For a rates event, the length of the fishing window of
+#'   each fleet that fishes until the next rates event, named by fleet. For a
+#'   pulse, 0 for each fleet that takes its catch.
+#' @param read For a survey event, the label of its read
+#'   (survey_read_label()).
 #' @noRd
 schedule_event <- function(fraction, kind, name, run, phase, categories,
                            needs = character(0), makes = character(0),
                            fleet = NA_character_, boundary = FALSE,
-                           flows = character(0)) {
+                           flows = character(0), fishing = numeric(0),
+                           read = NA_character_) {
   list(
     fraction = fraction, order = NA_integer_, kind = kind, name = name,
     run = run, phase = phase, categories = categories, needs = needs,
-    makes = makes, fleet = fleet, boundary = boundary, flows = flows
+    makes = makes, fleet = fleet, boundary = boundary, flows = flows,
+    fishing = fishing, read = read
   )
 }
 
@@ -171,8 +187,8 @@ sort_events <- function(events) {
 
 #' The name a survey read or a fleet's catch makes in 1 year
 #' @noRd
-survey_read_name <- function(fleet, fraction, year) {
-  paste0("survey:", fleet, "@", fraction, "[", year, "]")
+survey_read_name <- function(read, year) {
+  paste0("survey:", read, "[", year, "]")
 }
 #' @rdname survey_read_name
 #' @noRd
@@ -180,29 +196,48 @@ catch_name <- function(fleet, year) {
   paste0("catch:", fleet, "[", year, "]")
 }
 
-#' The survey reads of each fleet: 1 per fraction its data need
+#' The survey reads of each fleet: 1 per set of times its data need
 #'
-#' Every fleet has a read at its index's fraction (0 when it has none), as
-#' the model predicts an index for every fleet, and 1 at the fraction of each
-#' of its other survey data.
+#' A read has 1 time in each model year. Every fleet has a primary read, as
+#' the model predicts an index for every fleet. It is at the times of the
+#' first of these the fleet has: its index with no axis levels, its other
+#' data sets with no levels, its index by level, or its other data sets. A
+#' fleet with no survey data is read at 0 in every year. Each fleet has 1
+#' more read for each other set of times its survey data have.
 #'
 #' @param components The data components (observation_components()).
 #' @param fleet_names The fleets of the model.
-#' @return A tibble with 1 row per read: `fleet`, `fraction` and whether it
-#'   is the fleet's `primary` read, which its reported index uses.
+#' @param n_years The number of model years.
+#' @return A tibble with 1 row per read: `fleet`, its label `read`
+#'   (survey_read_label()), `fractions` (a list column with its time in each
+#'   model year) and whether it is the fleet's `primary` read, which its
+#'   reported index uses.
 #' @noRd
-survey_reads <- function(components, fleet_names) {
+survey_reads <- function(components, fleet_names, n_years) {
   reads <- purrr::map(fleet_names, function(fleet) {
     fleet_components <- Filter(function(component) {
       component[["fleet"]] == fleet && component[["source"]] == "survey"
     }, components)
-    fractions <- vapply(fleet_components, `[[`, numeric(1), "fraction")
+    times <- lapply(fleet_components, `[[`, "fractions")
     types <- vapply(fleet_components, `[[`, character(1), "data_type")
-    primary <- c(fractions[types == "index"], fractions, 0)[1]
+    has_levels <- vapply(fleet_components, function(component) {
+      any(!is.na(unlist(component[["key"]])))
+    }, logical(1))
+    # Data with no levels are the fleet's own, so they set the fleet's
+    # primary read even when its index is given only by axis level, such as
+    # sex (time_years_without_rows()).
+    primary <- c(
+      times[types == "index" & !has_levels], times[!has_levels],
+      times[types == "index"], times, list(rep(0, n_years))
+    )[[1]]
+    times <- unique(c(list(primary), unname(times)))
     tibble::tibble(
       fleet = fleet,
-      fraction = unique(c(primary, fractions)),
-      primary = c(TRUE, rep(FALSE, length(unique(c(primary, fractions))) - 1))
+      read = vapply(times, function(fractions) {
+        survey_read_label(fleet, fractions)
+      }, character(1)),
+      fractions = times,
+      primary = seq_along(times) == 1
     )
   })
   dplyr::bind_rows(reads)
@@ -644,47 +679,94 @@ recruitment_categories <- function(parameters, categories) {
 #' @param reach The categories each fleet fishes (fleet_reach()).
 #' @param recruits_enter The categories recruits enter.
 #' @param n_categories The number of categories.
+#' @param windows The fishing window of each fleet and model year: a tibble
+#'   with `fleet`, `year` (1 to `n_years`), and `start` and `end` as
+#'   fractions of the year (catch_windows()). A fishing fleet with no row in
+#'   a year fishes the whole year.
 #' @param transitions The transitions (transition_flows()).
 #' @param has_states TRUE when the model has states of numbers at age.
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
 build_schedule <- function(n_years, inputs, components, fleet_names, reach,
-                           recruits_enter, n_categories,
+                           recruits_enter, n_categories, windows,
                            transitions = list(), has_states = FALSE) {
   all_categories <- seq_len(n_categories)
-  reads <- survey_reads(components, fleet_names)
+  reads <- survey_reads(components, fleet_names, n_years)
   # Every fleet that fishes a category takes catch. A fleet without catch
   # data fishes none (fleet_reach()), so its catch is 0.
   fishing_fleets <- names(Filter(length, reach))
   lag <- inputs[["recruitment_lag"]]
   lapply(seq_len(n_years), function(year) {
-    events <- list(
-      schedule_event(0, "rates", "mortality", "mortality", "rates",
+    rates <- paste0("rates[", year, "]")
+    in_year <- windows[windows[["year"]] == year, ]
+    row <- match(fishing_fleets, in_year[["fleet"]])
+    window <- tibble::tibble(
+      fleet = fishing_fleets,
+      start = dplyr::coalesce(in_year[["start"]][row], 0),
+      end = dplyr::coalesce(in_year[["end"]][row], 1)
+    )
+    is_pulse <- window[["start"]] == window[["end"]]
+    fished <- window[!is_pulse, ]
+    # Rates change at each edge of a window. Between 2 edges, each fleet
+    # whose window covers the interval fishes at its F divided by the window
+    # length (event_mortality()).
+    edges <- sort(unique(c(
+      0, fished[["start"]], fished[["end"]][fished[["end"]] < 1]
+    )))
+    events <- lapply(edges, function(edge) {
+      active <- fished[fished[["start"]] <= edge & fished[["end"]] > edge, ]
+      name <- if (nrow(active) == length(fishing_fleets)) {
+        "mortality"
+      } else if (nrow(active) == 0) {
+        "mortality (no fishing)"
+      } else {
+        paste0(
+          "mortality (", paste(active[["fleet"]], collapse = ", "),
+          " fishing)"
+        )
+      }
+      schedule_event(edge, "rates", name, "mortality", "rates",
         all_categories,
-        needs = c("M", "F", "numbers"), makes = paste0("rates[", year, "]")
-      ),
-      schedule_event(inputs[["spawning_fraction"]][year], "observe",
-        "spawning_output", "spawning_output", "observe", all_categories,
-        needs = c("numbers", paste0("rates[", year, "]")),
-        makes = paste0("spawning_output[", year, "]")
+        needs = c("M", "F", "numbers"), makes = rates,
+        fishing = stats::setNames(
+          active[["end"]] - active[["start"]], active[["fleet"]]
+        )
       )
+    })
+    events[[length(events) + 1]] <- schedule_event(
+      inputs[["spawning_fraction"]][year], "observe",
+      "spawning_output", "spawning_output", "observe", all_categories,
+      needs = c("numbers", rates),
+      makes = paste0("spawning_output[", year, "]")
     )
     for (read in seq_len(nrow(reads))) {
       fleet <- reads[["fleet"]][read]
       events[[length(events) + 1]] <- schedule_event(
-        reads[["fraction"]][read], "observe", fleet, "survey", "observe",
-        all_categories,
-        needs = c("numbers", paste0("rates[", year, "]")),
-        makes = survey_read_name(fleet, reads[["fraction"]][read], year),
-        fleet = fleet
+        reads[["fractions"]][[read]][year], "observe", fleet, "survey",
+        "observe", all_categories,
+        needs = c("numbers", rates),
+        makes = survey_read_name(reads[["read"]][read], year),
+        fleet = fleet, read = reads[["read"]][read]
       )
     }
-    for (fleet in fishing_fleets) {
+    # Fleets with a pulse at the same time take their catch in 1 event, so
+    # they share the fish as 2 short windows would.
+    pulses <- window[is_pulse, ]
+    for (time in unique(pulses[["start"]])) {
+      fleets <- pulses[["fleet"]][pulses[["start"]] == time]
       events[[length(events) + 1]] <- schedule_event(
-        1, "observe", fleet, "catch", "observe",
+        time, "change", paste0("pulse (", paste(fleets, collapse = ", "), ")"),
+        "pulse", "pulse", sort(unique(unlist(reach[fleets]))),
+        needs = c("numbers", rates), makes = "numbers",
+        fishing = stats::setNames(rep(0, length(fleets)), fleets)
+      )
+    }
+    for (row in seq_len(nrow(window))) {
+      fleet <- window[["fleet"]][row]
+      events[[length(events) + 1]] <- schedule_event(
+        window[["end"]][row], "observe", fleet, "catch", "catch",
         reach[[fleet]],
-        needs = paste0("rates[", year, "]"), makes = catch_name(fleet, year),
-        fleet = fleet
+        needs = rates, makes = catch_name(fleet, year), fleet = fleet
       )
     }
     # Each transition is 1 event. transition_flows() refuses 2 on a shared
@@ -753,7 +835,7 @@ check_schedule <- function(schedule, components) {
       if (component[["source"]] == "catch") {
         catch_name(component[["fleet"]], year)
       } else {
-        survey_read_name(component[["fleet"]], component[["fraction"]], year)
+        survey_read_name(component[["read"]], year)
       }
     }, character(1))
     missing <- setdiff(needs, made)
@@ -783,7 +865,9 @@ check_schedule <- function(schedule, components) {
 #' Ageing, recruitment and the states of numbers at age at the year boundary
 #' are printed at fraction 0, at the start of the year they begin. The code
 #' runs them as the last events of the year before. Years with the same
-#' schedule are printed once.
+#' schedule are printed once, with the time points of their events. The
+#' model steps from each time point to the next, so more time points take
+#' longer to run.
 #'
 #' @param x A parameter tibble, with `data`, or the output of
 #'   [initialize_fims()].
@@ -834,9 +918,14 @@ get_schedule <- function(x, data = NULL) {
   }, character(1))
   for (signature in unique(signatures)) {
     years <- as.integer(names(signatures)[signatures == signature])
+    rows <- by_year[[which(signatures == signature)[1]]]
     cat("Schedule, years ", year_ranges(years), "\n", sep = "")
-    print(as.data.frame(by_year[[which(signatures == signature)[1]]]),
-      row.names = FALSE
+    print(as.data.frame(rows), row.names = FALSE)
+    # The year runs to 1, where the events at the year boundary run.
+    times <- sort(unique(c(rows[["fraction"]], 1)))
+    cat(length(times), " time points in the year: ",
+      paste(times, collapse = ", "), "\n",
+      sep = ""
     )
   }
   invisible(table)
@@ -929,9 +1018,11 @@ schedule_build <- function(parameters, data) {
   transitions <- transition_flows(parameters, categories)
   has_states <- any(parameters[["module_name"]] %in% "Population" &
     parameters[["label"]] %in% "log_numbers_at_age")
+  windows <- catch_windows(get_data(data)) |>
+    dplyr::mutate(year = .data[["year"]] - years[1] + 1)
   events <- build_schedule(
     length(years), inputs, components, fleet_names, reach, recruits_enter,
-    nrow(categories), transitions, has_states
+    nrow(categories), windows, transitions, has_states
   )
   check_schedule(events, components)
   list(
@@ -993,21 +1084,32 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     ))
   }
   fleet_names <- names(build[["reach"]])
-  reads <- survey_reads(build[["components"]], fleet_names)
+  reads <- survey_reads(
+    build[["components"]], fleet_names, length(build[["years"]])
+  )
   components <- lapply(build[["components"]], function(component) {
-    primary <- reads[["fraction"]][reads[["fleet"]] == component[["fleet"]] &
-      reads[["primary"]]]
+    primary <- reads[reads[["fleet"]] == component[["fleet"]] &
+      reads[["primary"]], ]
     has_levels <- any(!is.na(unlist(component[["key"]])))
     component[["is_fleet_level"]] <- !has_levels &&
       (component[["source"]] == "catch" ||
-        identical(component[["fraction"]], primary))
+        identical(component[["read"]], primary[["read"]]))
     if (!has_levels && !component[["is_fleet_level"]]) {
+      fleet_fractions <- primary[["fractions"]][[1]]
+      first <- which(component[["fractions"]] != fleet_fractions)[1]
+      fleet_set <- Filter(function(other) {
+        other[["fleet"]] == component[["fleet"]] &&
+          all(is.na(unlist(other[["key"]]))) &&
+          identical(other[["read"]], primary[["read"]])
+      }, build[["components"]])[[1]][["name"]]
       cli::cli_abort(c(
         "x" = "The data set {.val {component[['name']]}} has no axis levels
-        and is read at fraction {component[['fraction']]}, while its fleet's
-        index is read at {primary}.",
-        "i" = "The data of a fleet with no axis levels are read at 1 fraction
-        of the year, so their rows in {.fn get_estimates} are the fleet's own."
+        and is read at {component[['fractions']][first]} of the year in
+        {build[['years']][first]}, while the fleet's time that year is
+        {fleet_fractions[first]}.",
+        "i" = "A survey's data not split by sex, area, or another axis must
+        share 1 time each year, here the time of {.val {fleet_set}} in a year
+        it has data. Give them 1 {.var timing} in each year."
       ))
     }
     component

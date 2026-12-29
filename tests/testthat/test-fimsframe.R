@@ -849,6 +849,171 @@ test_that("`FIMSFrame()` keeps compositions of each disposition apart", {
   )
 })
 
+test_that("`FIMSFrame()` reads `timing` into a year and a fishing window", {
+  # fleet1 fishes from 0.25 to 0.75 of each year, and survey1 is read at
+  # 0.5. Year 5 has no catch and no survey1 data.
+  timed <- data_big |>
+    dplyr::mutate(
+      is_catch = fleet %in% "fleet1" & type == "catch",
+      is_survey = fleet %in% "survey1" &
+        type %in% c("index", "age_comp", "length_comp"),
+      timing_end = dplyr::if_else(is_catch, timing + 0.75, NA_real_),
+      timing = dplyr::case_when(
+        is_catch ~ timing + 0.25,
+        is_survey ~ timing + 0.5,
+        .default = timing
+      )
+    ) |>
+    dplyr::filter(!(is_catch | is_survey) | timing < 5 | timing >= 6) |>
+    dplyr::select(-"is_catch", -"is_survey")
+  frame <- FIMSFrame(timed)
+  rows <- get_data(frame)
+  #' @description Test that `FIMSFrame()` adds the year of each `timing`.
+  expect_equal(object = rows[["year"]], expected = floor(rows[["timing"]]))
+  #' @description Test that `FIMSFrame()` adds `timing_end` as `NA` to data with none.
+  expect_true(all(is.na(get_data(FIMSFrame(data_big))[["timing_end"]])))
+  in_year_5 <- dplyr::filter(rows, year == 5, type %in% c("catch", "index"))
+  #' @description Test that `FIMSFrame()` reads a missing survey year at the survey's time in the year before, and gives a missing catch a bare year.
+  expect_equal(
+    object = in_year_5[c("type", "timing", "timing_end", "observed")],
+    expected = tibble::tibble(
+      type = c("catch", "index"), timing = c(5, 5.5),
+      timing_end = NA_real_, observed = -999
+    ),
+    ignore_attr = TRUE
+  )
+  window_in <- function(rows, year) {
+    windows <- FIMS:::catch_windows(rows)
+    unlist(windows[windows[["year"]] == year, c("start", "end")])
+  }
+  season <- c(start = 0.25, end = 0.75)
+  #' @description Test that a year with only -999 catch takes the fishing window of the year before.
+  expect_equal(object = window_in(rows, 5), expected = season)
+  # Weight at age of year 1 in every year, so the model can run to year 35.
+  one_weight <- timed |>
+    dplyr::filter(type != "weight_at_age" | timing == 1) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      type == "weight_at_age", NA_real_, timing
+    ))
+  #' @description Test that a year added with `years` to project takes the fleet's fishing window of the last year.
+  expect_equal(
+    object = window_in(get_data(FIMSFrame(one_weight, years = 1:35)), 33),
+    expected = season
+  )
+  late_catch <- dplyr::filter(timed, !(type == "catch" & timing < 3))
+  #' @description Test that a gap in the first years takes the fishing window of the fleet's first year with one.
+  expect_equal(
+    object = window_in(get_data(FIMSFrame(late_catch)), 1),
+    expected = season
+  )
+  # In year 7, a -999 catch row gives its own window, and a -999 retained
+  # catch with a bare year sits beside the catch in year 8.
+  with_missing <- timed |>
+    dplyr::mutate(
+      is_year_7 = type == "catch" & floor(timing) == 7,
+      observed = dplyr::if_else(is_year_7, -999, observed),
+      timing_end = dplyr::if_else(is_year_7, 7.6, timing_end),
+      timing = dplyr::if_else(is_year_7, 7.5, timing)
+    ) |>
+    dplyr::select(-"is_year_7") |>
+    dplyr::bind_rows(catch_part("retained", years = 8, values = -999))
+  missing_rows <- get_data(FIMSFrame(with_missing))
+  #' @description Test that a -999 catch row with a time gives the fishing window of its year.
+  expect_equal(
+    object = window_in(missing_rows, 7),
+    expected = c(start = 0.5, end = 0.6)
+  )
+  #' @description Test that a -999 catch row with a bare year beside a catch row with a window adds no 2nd window.
+  expect_equal(object = window_in(missing_rows, 8), expected = season)
+  # survey1 is read at 0.25 of the year in years 1 to 15 and at 0.75 after,
+  # and its age compositions are missing in years 11 to 19.
+  survey_by_year <- data_big |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
+      timing + dplyr::if_else(timing <= 15, 0.25, 0.75), timing
+    )) |>
+    dplyr::filter(
+      !(fleet %in% "survey1" & type == "age_comp" & floor(timing) %in% 11:19)
+    )
+  filled_comps <- get_data(FIMSFrame(survey_by_year)) |>
+    dplyr::filter(fleet %in% "survey1", type == "age_comp", year %in% 11:19) |>
+    dplyr::distinct(year, timing)
+  #' @description Test that a missing survey composition is read at the time of its index in that year.
+  expect_equal(
+    object = filled_comps[["timing"]],
+    expected = 11:19 + rep(c(0.25, 0.75), c(5, 4))
+  )
+  # survey1 is read at 0.75 in year 12, which has no index row.
+  survey_late_12 <- data_big |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
+      timing + dplyr::if_else(timing == 12, 0.75, 0.25), timing
+    )) |>
+    dplyr::filter(!(fleet %in% "survey1" & type == "index" & timing == 12.75))
+  filled_index <- get_data(FIMSFrame(survey_late_12)) |>
+    dplyr::filter(fleet %in% "survey1", type == "index", year == 12)
+  #' @description Test that a missing survey index is read at the time of its compositions in that year.
+  expect_equal(object = filled_index[["timing"]], expected = 12.75)
+  # survey1 has no index and is read at year / 100 of each year. Its age
+  # compositions are missing in years 5 and 6, and its length compositions
+  # in year 6.
+  no_index <- data_big |>
+    dplyr::filter(!(fleet %in% "survey1" & type == "index")) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("age_comp", "length_comp"),
+      timing + timing / 100, timing
+    )) |>
+    dplyr::filter(!(fleet %in% "survey1" & (
+      (type == "age_comp" & floor(timing) %in% 5:6) |
+        (type == "length_comp" & floor(timing) == 6))))
+  no_index_times <- get_data(FIMSFrame(no_index)) |>
+    dplyr::filter(fleet %in% "survey1", year %in% 5:6) |>
+    dplyr::distinct(year, timing)
+  #' @description Test that a survey's missing data sets in a year with no survey rows share the survey's time in the year before.
+  expect_equal(object = no_index_times[["timing"]], expected = c(5.05, 6.05))
+  # survey1's index and length compositions are read at 0.3 and missing in
+  # year 5, and its age compositions are given by sex at 0.8.
+  by_sex <- data_with_axis("sex")
+  ages_by_sex <- dplyr::filter(by_sex, fleet %in% "survey1", type == "age_comp")
+  ages_by_sex <- dplyr::bind_rows(
+    dplyr::mutate(ages_by_sex, sex = "female"),
+    dplyr::mutate(ages_by_sex, sex = "male")
+  ) |>
+    dplyr::mutate(timing = timing + 0.8)
+  pooled_gap <- by_sex |>
+    dplyr::filter(!(fleet %in% "survey1" & type == "age_comp")) |>
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet %in% "survey1" & type %in% c("index", "length_comp"),
+      timing + 0.3, timing
+    )) |>
+    dplyr::filter(!(fleet %in% "survey1" &
+      type %in% c("index", "length_comp") & floor(timing) == 5)) |>
+    dplyr::bind_rows(ages_by_sex)
+  pooled_fill <- get_data(FIMSFrame(pooled_gap)) |>
+    dplyr::filter(fleet %in% "survey1", year == 5, is.na(sex)) |>
+    dplyr::distinct(timing)
+  #' @description Test that a survey's rows by sex do not change the time of its missing rows with no sex.
+  expect_equal(object = pooled_fill[["timing"]], expected = 5.3)
+  #' @description Test that a composition of a fleet's catch can give the fishing window of a year with no catch row, which takes the window of the year before.
+  expect_no_error(FIMSFrame(dplyr::mutate(
+    timed,
+    is_year_5 = fleet %in% "fleet1" & type == "age_comp" & timing == 5,
+    timing_end = dplyr::if_else(is_year_5, 5.75, timing_end),
+    timing = dplyr::if_else(is_year_5, 5.25, timing)
+  ) |>
+    dplyr::select(-"is_year_5")))
+  #' @description Test that the data of a FIMSFrame, with its `year` and fill rows, make the same FIMSFrame again.
+  expect_equal(
+    object = get_data(FIMSFrame(rows)),
+    expected = rows
+  )
+  #' @description Test that a catch row with `timing_end` equal to `timing`, a pulse, is accepted.
+  expect_no_error(FIMSFrame(dplyr::mutate(
+    timed,
+    timing_end = dplyr::if_else(!is.na(timing_end), timing, timing_end)
+  )))
+})
+
 ## Error handling ----
 test_that("`FIMSFrame()` returns correct error messages", {
   bad_input <- data.frame(test = 1, test2 = 2)
@@ -866,10 +1031,10 @@ test_that("`FIMSFrame()` returns correct error messages", {
     regexp = "`timing` must be in numeric"
   )
 
-  #' @description Test that `FIMSFrame()` returns an error when timing is composed of non-integer values.
+  #' @description Test that `FIMSFrame()` returns an error when rows that are by year, such as weight at age, have a time within a year.
   expect_error(
     FIMSFrame(dplyr::mutate(data_big, timing = 1.1)),
-    regexp = "`timing` can only handle years right now"
+    regexp = "rows have a time\\s+within a year"
   )
 
   #' @description Test that `FIMSFrame()` can be created without empirical weight-at-age data.
@@ -1357,6 +1522,84 @@ test_that("`FIMSFrame()` returns correct error messages", {
   expect_error(
     FIMSFrame(dplyr::select(data_big, -length)),
     "is a required column"
+  )
+})
+
+test_that("`FIMSFrame()` returns errors for `timing` and `timing_end` that break the rules", {
+  is_catch <- data_big[["fleet"]] %in% "fleet1" & data_big[["type"]] == "catch"
+  windowed <- dplyr::mutate(
+    data_big,
+    timing_end = dplyr::if_else(is_catch, timing + 0.75, NA_real_),
+    timing = dplyr::if_else(is_catch, timing + 0.25, timing)
+  )
+  #' @description Test that `FIMSFrame()` refuses a `fraction` column and says to add it to `timing`.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(data_big, fraction = NA_real_)),
+    regexp = "Add\\s+each fraction to its `timing`"
+  )
+  #' @description Test that `FIMSFrame()` refuses a `year` column that is not the year of `timing`.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(data_big, year = timing + 1)),
+    regexp = "is not the year of"
+  )
+  #' @description Test that `FIMSFrame()` refuses a `timing_end` on rows that are by year, such as weight at age.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      data_big,
+      timing_end = dplyr::if_else(type == "weight_at_age", timing + 0.5, NA)
+    )),
+    regexp = "within a year or a\\s+`timing_end`"
+  )
+  #' @description Test that `FIMSFrame()` refuses a catch row with a `timing_end` and no `timing`.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      windowed,
+      timing = dplyr::if_else(is_catch & timing == 3.25, NA_real_, timing)
+    )),
+    regexp = "before its `timing`\\s+or after the end"
+  )
+  #' @description Test that `FIMSFrame()` refuses a fishing window that ends before it starts.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      windowed,
+      timing_end = timing_end - 0.75
+    )),
+    regexp = "before\\s+their `timing` or after the end"
+  )
+  #' @description Test that `FIMSFrame()` refuses a fishing window that crosses into the next year, and says to give 1 catch row in each year.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      windowed,
+      timing_end = timing_end + 0.5
+    )),
+    regexp = "1 catch row in each year"
+  )
+  #' @description Test that `FIMSFrame()` refuses a `timing_end` on an index, which is read at 1 time.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      data_big,
+      timing_end = dplyr::if_else(type == "index", timing + 0.5, NA_real_)
+    )),
+    regexp = "so it takes no `timing_end`"
+  )
+  spring <- dplyr::filter(windowed, fleet %in% "fleet1", type == "catch") |>
+    dplyr::mutate(
+      timing = floor(timing) + 0.1, timing_end = floor(timing) + 0.2
+    )
+  #' @description Test that `FIMSFrame()` refuses 2 fishing windows of 1 fleet in a year and says to give each its own fleet.
+  expect_error(
+    object = FIMSFrame(dplyr::bind_rows(windowed, spring)),
+    regexp = "has 2 fishing\\s+windows in 1"
+  )
+  #' @description Test that `FIMSFrame()` refuses a composition of a fleet's catch with a time that is not the fleet's fishing window.
+  expect_error(
+    object = FIMSFrame(dplyr::mutate(
+      windowed,
+      timing = dplyr::if_else(
+        fleet %in% "fleet1" & type == "age_comp", timing + 0.5, timing
+      )
+    )),
+    regexp = "not the fishing window of its catch"
   )
 })
 

@@ -19,7 +19,7 @@ sample_size <- 200
 # The observed proportion in 1 year and length bin of data_big.
 observed_proportion <- function(year, length_bin) {
   fleet1_length_comp |>
-    dplyr::filter(timing == year, length == length_bin) |>
+    dplyr::filter(year == .env[["year"]], length == length_bin) |>
     dplyr::pull(observed)
 }
 
