@@ -270,7 +270,7 @@ recruitment_declaration <- list(
 #' @param keeps_sd TRUE when the process takes the sd of the default
 #'   recruitment sd row, for the message.
 #' @param has_random TRUE when the formula has a random term, so the process
-#'   has an sd, for the message.
+#'   has an sd, for the messages.
 #' @return The parameter tibble with the default process removed.
 #' @noRd
 replace_default_log_devs_process <- function(parameters, keeps_sd,
@@ -302,9 +302,15 @@ replace_default_log_devs_process <- function(parameters, keeps_sd,
       "x" = "The prior on the default recruitment {.val sd} would have no
       target, as the process on {.val log_devs} replaces the default
       process.",
-      "i" = "Remove the prior, and add it after {.fn add_process}, on the sd
-      of the process, as {.code add_priors(log(log_devs_sd) ~ normal(...),
-      module_name = \"Recruitment\")}."
+      "i" = if (has_random) {
+        "Remove the prior, and add it after {.fn add_process}, on the sd
+        of the process, as {.code add_priors(log(log_devs_sd) ~ normal(...),
+        module_name = \"Recruitment\")}."
+      } else {
+        "The process has no random term, so it has no sd to put a prior on.
+        Remove the prior, or add a random term, such as {.code (1 | year)},
+        and add the prior on the new sd after {.fn add_process}."
+      }
     ))
   }
   parameters[["distribution_type"]][is_log_devs] <- NA_character_

@@ -35,7 +35,10 @@ constant.}
 
 \item{sd, rho}{Starting value and estimation type of the process SD (on the
 natural scale, > 0) and AR1 correlation (above -1 and below 1). Each
-rho of an AR1 process across ages starts from \code{rho}.}
+rho of an AR1 process across ages starts from \code{rho}. Both describe the
+values of a random term, so \code{add_process()} stops when either is given
+and the formula has no random term, as in \code{log(M) ~ 1} or
+\code{log(q) ~ 1 + SST}.}
 
 \item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
 for the model ages when the formula uses age and the target has 1 row
@@ -246,10 +249,10 @@ A process on \code{log_devs} with \code{module_name = "Recruitment"}, such as
 replaces the default recruitment process, with a message. The default is
 an iid process with mean 0 and the default recruitment \code{sd} row. As for
 \code{log_r}, the new process keeps the value and estimation type of that row
-unless \code{sd} is given. With no random term, as \code{log_devs ~ 0 + SST}, the
-process has no sd: the row is removed, and each deviation is the
-covariate's effect alone. A prior on that row stops. Add it after
-\code{add_process()}, as \code{add_priors(log(log_devs_sd) ~ normal(...), module_name = "Recruitment")}.
+unless \code{sd} is given. A prior on that row stops. Add it after
+\code{add_process()}, as \code{add_priors(log(log_devs_sd) ~ normal(...), module_name = "Recruitment")}. With no random term, as
+\code{log_devs ~ 0 + SST}, the process has no sd, so the row is removed, and
+giving \code{sd} stops. Each deviation is then the covariate's effect alone.
 
 \code{cbind()} on the left puts 1 process on several parameters of 1 module
 and fleet, whose deviations in each year are correlated:

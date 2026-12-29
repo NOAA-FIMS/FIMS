@@ -1806,15 +1806,52 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
       rho = list(value = 1, estimation_type = "fixed_effects")
     )
   )
-  #' @description Test that `add_process()` does not check an sd that time blocks without a process do not use.
-  expect_no_error(
+  #' @description Test that `add_process()` errors for an sd given with time blocks, which have no random term whose values the sd describes.
+  expect_error(
     object = add_process(
       small_parameters,
       log(q) ~ cut(year, c(-Inf, 3, Inf)),
       module_name = "Catchability",
       fleet = "survey1",
-      sd = list(value = 0, estimation_type = "fixed_effects")
+      sd = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = "`sd`\\s+is\\s+given,\\s+but\\s+the\\s+formula(.|\n)*has\\s+no\\s+random\\s+term"
+  )
+  #' @description Test that `add_process()` errors for a rho given with 1 q shared by every year, which has no AR1 process for rho to correlate, and names an AR1 term.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log(q) ~ 1,
+      module_name = "Catchability",
+      fleet = "survey1",
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = paste0(
+      "`rho`\\s+is\\s+given,\\s+but\\s+the\\s+formula(.|\n)*has\\s+no\\s+",
+      "random\\s+term(.|\n)*ar1\\(1\\s+\\|\\s+year\\)"
     )
+  )
+  #' @description Test that `add_process()` errors for an sd and rho given with a covariate and no random term, where each value is its mean plus the covariate's effect, with no deviations.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log(q) ~ 1 + SST,
+      module_name = "Catchability",
+      fleet = "survey1",
+      sd = list(value = 0.5, estimation_type = "fixed_effects"),
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = "`sd`\\s+and\\s+`rho`\\s+are\\s+given(.|\n)*Remove\\s+`sd`\\s+and\\s+`rho`"
+  )
+  #' @description Test that `add_process()` errors for an sd given with log_devs and no random term, where each deviation is the covariate's effect alone, so there is no recruitment sd to set.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_process(
+        log_devs ~ 0 + SST,
+        module_name = "Recruitment",
+        sd = list(value = 0.5, estimation_type = "constant")
+      ),
+    regexp = "`sd`\\s+is\\s+given,\\s+but\\s+the\\s+formula(.|\n)*has\\s+no\\s+random\\s+term"
   )
 })
 
@@ -2056,15 +2093,36 @@ test_that("`add_process()` returns correct error messages for covariates", {
       ),
     regexp = "\"log_numbers_at_age\"\\s+has\\s+the\\s+covariate\\s+\"SST\""
   )
-  #' @description Test that `add_process()` errors for a covariate in `cbind()`.
-  expect_error(
-    object = add_process(
+  #' @description Test that `add_process()` errors for a covariate in `cbind()` on selectivity parameters, and points to 1 call per target with no word on growth.
+  error_text <- tryCatch(
+    add_process(
       parameters_with_selectivity,
       cbind(inflection_point_asc, slope_asc) ~ 1 + SST + (1 | year),
       module_name = "Selectivity",
       fleet = "fleet1"
     ),
-    regexp = "correlated\\s+process\\s+with\\s+the\\s+covariate\\s+\"SST\""
+    error = conditionMessage
+  )
+  expect_match(
+    error_text,
+    paste0(
+      "correlated\\s+process\\s+with\\s+the\\s+covariate\\s+\"SST\"(.|\n)*",
+      "Give\\s+each\\s+target\\s+its\\s+own\\s+call"
+    )
+  )
+  expect_no_match(error_text, "growth", fixed = TRUE)
+  #' @description Test that `add_process()` errors for a covariate in `cbind()` on growth parameters, and says a covariate on a growth parameter is not implemented in place of 1 call per target, which stops too.
+  expect_error(
+    object = add_process(
+      von_bertalanffy_parameters,
+      cbind(log(mean_length_young), log(growth_coefficient)) ~
+        1 + SST + (1 | year),
+      module_name = "Growth"
+    ),
+    regexp = paste0(
+      "covariate\\s+\"SST\"(.|\n)*covariate\\s+on\\s+a\\s+growth\\s+",
+      "parameter\\s+is\\s+not\\s+implemented"
+    )
   )
   #' @description Test that `add_process()` errors for a covariate in a call, such as scale(SST), and says a covariate is a bare name.
   expect_error(
@@ -2134,7 +2192,7 @@ test_that("`add_process()` returns correct error messages for covariates", {
     ),
     regexp = "covariate\\s+on\\s+a\\s+growth\\s+parameter\\s+is\\s+not\\s+implemented"
   )
-  #' @description Test that `add_process()` errors for a prior on the default recruitment sd, which the process on log_devs removes.
+  #' @description Test that `add_process()` errors for a prior on the default recruitment sd, which the process on log_devs removes, and points to the sd of the new process.
   expect_error(
     object = setup_default_parameters(data_10_years) |>
       add_priors(
@@ -2142,7 +2200,17 @@ test_that("`add_process()` returns correct error messages for covariates", {
         module_name = "Recruitment"
       ) |>
       add_process(log_devs ~ 0 + SST + (1 | year), module_name = "Recruitment"),
-    regexp = "prior\\s+on\\s+the\\s+default\\s+recruitment\\s+\"sd\""
+    regexp = "prior\\s+on\\s+the\\s+default\\s+recruitment\\s+\"sd\"(.|\n)*log_devs_sd"
+  )
+  #' @description Test that `add_process()` errors for a prior on the default recruitment sd when the process on log_devs has no random term, and says that process has no sd for the prior.
+  expect_error(
+    object = setup_default_parameters(data_10_years) |>
+      add_priors(
+        log(sd) ~ normal(mean = 0, sd = 1),
+        module_name = "Recruitment"
+      ) |>
+      add_process(log_devs ~ 0 + SST, module_name = "Recruitment"),
+    regexp = "no\\s+random\\s+term,\\s+so\\s+it\\s+has\\s+no\\s+sd\\s+to\\s+put\\s+a\\s+prior\\s+on"
   )
 })
 
