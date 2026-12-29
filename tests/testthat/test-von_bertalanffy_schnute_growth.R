@@ -21,7 +21,6 @@ vonb_growth <- function(...) {
     log_length_weight_a = log(2.5e-11),
     log_length_weight_b = log(3),
     reference_ages = c(4, 18),
-    length_edges = seq(0, 1500, 10),
     log_difference_mean_length_old = log(725 - 275),
     log_mean_length_young = log(275),
     log_length_at_age_sd_young = log(28),

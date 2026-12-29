@@ -37,8 +37,7 @@ get_fleet_report <- function(data) {
     get_report()
 }
 
-# Default parameters with von Bertalanffy growth, which gives length at age
-# and so uses the population length bins.
+# Default parameters with von Bertalanffy growth, which gives length at age.
 setup_vonb_parameters <- function(frame) {
   setup_default_parameters(frame) |>
     dplyr::filter(module_name != "Growth") |>
@@ -53,13 +52,6 @@ get_population_report <- function(frame, parameters) {
     initialize_fims(data = frame) |>
     fit_fims(optimize = FALSE) |>
     get_report()
-}
-
-# The population length bin edges the model uses.
-get_population_edges <- function(frame, parameters) {
-  input <- initialize_fims(parameters = parameters, data = frame)
-  population <- input[["model_data"]][["populations"]][["population"]]
-  population[["growth_inputs"]][["length_edges"]]
 }
 
 # data_big without the rows that von Bertalanffy growth does not read
@@ -540,26 +532,41 @@ test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently o
   expect_equal(population[["growth_inputs"]][["reference_ages"]], c(4, 18))
 })
 
-test_that("`initialize_fims()` reads each fleet's age-to-length key at the fleet's own length bins", {
-  # The age-to-length keys of a model at its starting values.
-  get_keys <- function(frame) {
-    setup_vonb_parameters(frame) |>
-      initialize_fims(data = frame) |>
+test_that("`initialize_fims()` does not read population length bins", {
+  # The objective, weight at age and age-to-length keys of a model at its
+  # starting values.
+  get_values <- function(input) {
+    input |>
       fit_fims(optimize = FALSE, report_age_to_length_conversion_derived = TRUE) |>
       get_obj() |>
-      (\(obj) obj[["report"]]()[["age_to_length_conversion_derived"]])()
+      (\(obj) obj[["report"]]())() |>
+      (\(report) report[c(
+        "jnll", "growth_mean_WAA", "age_to_length_conversion_derived"
+      )])()
   }
+  vonb_parameters <- setup_vonb_parameters(growth_frame)
   # Population bins 100 mm wide, so the fleet edges at 50, 150, ... mm fall
   # inside them.
-  coarse_frame <- FIMSFrame(dplyr::bind_rows(
+  bins_frame <- FIMSFrame(dplyr::bind_rows(
     data_big_growth,
     population_length_bin_rows(seq(0, 1200, by = 100))
   ))
-  #' @description Test that 100 mm population length bins, which the 50 mm fleet bins split, give each fleet the age-to-length key of the model with 1 mm population bins, as each key is read at its fleet's own bins.
+  #' @description Test that `initialize_fims()` warns that population length bins are not used with von Bertalanffy growth.
+  expect_warning(
+    bins_input <- initialize_fims(parameters = vonb_parameters, data = bins_frame),
+    regexp = "population\\s+length\\s+bins.*are\\s+not\\s+used"
+  )
+  #' @description Test that population length bins, which the model does not read, leave the objective, weight at age and each fleet's age-to-length key unchanged.
+  expect_identical(
+    object = get_values(bins_input),
+    expected = get_values(
+      initialize_fims(parameters = vonb_parameters, data = growth_frame)
+    )
+  )
+  #' @description Test that `initialize_fims()` stores the fleet1 length bin edges, with the last bin as wide as the bin before it, for its age-to-length key from growth.
   expect_equal(
-    object = get_keys(coarse_frame),
-    expected = get_keys(growth_frame),
-    tolerance = 1e-12
+    bins_input[["model_data"]][["fleets"]][["fleet1"]][["derived_key_edges"]],
+    seq(0, 1150, by = 50)
   )
 })
 
@@ -643,98 +650,47 @@ test_that("`initialize_fims()` gives a fleet's catch and index weight from its o
   )
 })
 
-test_that("`initialize_fims()` sets the population length bins from `length_bin` rows with `fleet = NA`", {
-  bins_frame <- FIMSFrame(dplyr::bind_rows(
-    data_big_growth,
-    population_length_bin_rows(seq(0, 1150, by = 50))
-  ))
-  bins_input <- initialize_fims(
-    parameters = setup_vonb_parameters(bins_frame),
-    data = bins_frame
+test_that("`initialize_fims()` gives weight at age as the mean weight over the normal length at age", {
+  report <- get_population_report(
+    growth_frame, setup_vonb_parameters(growth_frame)
   )
-  population <- bins_input[["model_data"]][["populations"]][["population"]]
-  #' @description Test that `initialize_fims()` uses the lower edges from `length_bin` rows with `fleet = NA` as the population length bins, with the last bin as wide as the bin before it.
-  expect_equal(
-    population[["growth_inputs"]][["length_edges"]],
-    seq(0, 1200, by = 50)
+  growth_rows <- dplyr::filter(
+    setup_vonb_parameters(growth_frame), module_name == "Growth"
   )
-  #' @description Test that `initialize_fims()` stores the fleet1 length bin edges, with the last bin as wide as the bin before it, for its age-to-length key from growth.
-  expect_equal(
-    bins_input[["model_data"]][["fleets"]][["fleet1"]][["derived_key_edges"]],
-    seq(0, 1150, by = 50)
-  )
-
-  #' @description Test that `initialize_fims()` builds 1-unit population length bins from the fleet length bins when there are no `length_bin` rows with `fleet = NA`.
-  expect_equal(
-    get_population_edges(growth_frame, setup_vonb_parameters(growth_frame)),
-    0:1151
-  )
-
-  no_length_frame <- FIMSFrame(dplyr::bind_rows(
-    no_length_data,
-    population_length_bin_rows(c(0, 10, 20, 30))
-  ))
-  #' @description Test that `initialize_fims()` uses population length bins when no fleet has length bins.
-  expect_equal(
-    get_population_edges(no_length_frame, no_length_parameters),
-    c(0, 10, 20, 30, 40)
-  )
-})
-
-test_that("`initialize_fims()` builds the length distribution at age on the population length bins", {
-  # The data_big fleet length bins are 0-1100 by 50, so they span 0-1150. The
-  # bins FIMS builds by default are 1 unit wide from 0 to 1150, plus 1 more.
-  default_population_lengths <- seq(0, 1150, by = 1)
-  vonb_parameters <- setup_vonb_parameters(growth_frame)
-  base_report <- get_population_report(growth_frame, vonb_parameters)
-  default_bins_frame <- FIMSFrame(dplyr::bind_rows(
-    data_big_growth,
-    population_length_bin_rows(default_population_lengths)
-  ))
-  default_bins_report <- get_population_report(
-    default_bins_frame,
-    vonb_parameters
-  )
-  no_length_bins_frame <- FIMSFrame(dplyr::bind_rows(
-    no_length_data,
-    population_length_bin_rows(default_population_lengths)
-  ))
-  no_length_bins_report <- get_population_report(
-    no_length_bins_frame,
-    no_length_parameters
-  )
-  #' @description Test that population length bins equal to the bins FIMS builds by default give the same model as no population length bins.
-  expect_equal(default_bins_report[["jnll"]], base_report[["jnll"]])
-  expect_equal(default_bins_report[["biomass"]], base_report[["biomass"]])
-  #' @description Test that, with the same population length bins, biomass is the same with and without length compositions.
-  expect_equal(
-    no_length_bins_report[["biomass"]],
-    default_bins_report[["biomass"]]
-  )
-
-  # 1 population bin from 0 to 2000 mm holds every fish, because mean length
-  # at age is at most 725 mm with an SD of at most 73 mm.
-  one_bin_frame <- FIMSFrame(dplyr::bind_rows(
-    no_length_data,
-    population_length_bin_rows(c(0, 2000))
-  ))
-  one_bin_report <- get_population_report(one_bin_frame, no_length_parameters)
-  growth_rows <- dplyr::filter(no_length_parameters, module_name == "Growth")
   length_weight_a <- growth_rows[["value"]][growth_rows[["label"]] == "length_weight_a"]
-  length_weight_b <- growth_rows[["value"]][growth_rows[["label"]] == "length_weight_b"]
-  #' @description Test that, when 1 population length bin holds every fish, weight at age is the weight at the bin midpoint, 1000 mm.
+  #' @description Test that the default length-weight exponent is 3, for which the mean weight at age has a closed form.
   expect_equal(
-    one_bin_report[["growth_mean_WAA"]][[1]],
-    rep(
-      length_weight_a * 1000^length_weight_b,
-      get_n_years(one_bin_frame) * get_n_ages(one_bin_frame)
-    )
+    growth_rows[["value"]][growth_rows[["label"]] == "length_weight_b"], 3
+  )
+  mean_length <- report[["growth_mean_LAA"]][[1]]
+  sd_length <- report[["growth_sd_LAA"]][[1]]
+  # E[a L^3] for normal L with mean mu and SD sigma is a (mu^3 + 3 mu
+  # sigma^2). The smooth positive part of length (growth_at_length()) moves
+  # it by less than 1e-9 at these CVs of about 0.1.
+  #' @description Test that, with beta = 3, weight at age is the mean of a L^3 over the normal length at age, a (mu^3 + 3 mu sigma^2), within 1e-9.
+  expect_equal(
+    object = report[["growth_mean_WAA"]][[1]],
+    expected = length_weight_a * (mean_length^3 + 3 * mean_length * sd_length^2),
+    tolerance = 1e-9
+  )
+  #' @description Test that the mean weight at age is above the weight at mean length, as weight is convex in length.
+  expect_true(all(
+    report[["growth_mean_WAA"]][[1]] > length_weight_a * mean_length^3
+  ))
+  no_length_report <- get_population_report(
+    FIMSFrame(no_length_data), no_length_parameters
+  )
+  #' @description Test that weight at age and biomass are the same with and without length compositions, as weight at age reads no length bins.
+  expect_equal(
+    object = no_length_report[c("growth_mean_WAA", "biomass")],
+    expected = report[c("growth_mean_WAA", "biomass")],
+    tolerance = 1e-12
   )
 })
 
-test_that("`initialize_fims()` gives the weight at mean length when there are no length bins", {
-  # No fleet or population length bins, so there is no length distribution
-  # at age and no age-to-length key.
+test_that("`initialize_fims()` gives length and weight at age when there are no length bins", {
+  # No fleet or population length bins, so there is no age-to-length key.
+  # Weight at age is still the mean weight over the length at age.
   no_length_frame <- FIMSFrame(no_length_data)
   vonb_parameters <- no_length_parameters
   report <- get_population_report(no_length_frame, vonb_parameters)
@@ -760,14 +716,15 @@ test_that("`initialize_fims()` gives the weight at mean length when there are no
     object = report[["growth_mean_LAA"]][[1]],
     expected = rep(mean_length, n_years)
   )
-  #' @description Test that, with no length bins, weight at age is the weight at mean length, a L^b.
+  #' @description Test that, with no length bins, weight at age is the mean of a L^3 over the normal length at age, a (mu^3 + 3 mu sigma^2), within 1e-9.
   expect_equal(
     object = report[["growth_mean_WAA"]][[1]],
     expected = rep(
-      growth_value("length_weight_a") *
-        mean_length^growth_value("length_weight_b"),
+      growth_value("length_weight_a") * (mean_length^3 +
+        3 * mean_length * report[["growth_sd_LAA"]][[1]][seq_along(ages)]^2),
       n_years
-    )
+    ),
+    tolerance = 1e-9
   )
   #' @description Test that, with no length bins, no fleet uses an age-to-length key derived from growth.
   expect_equal(
@@ -2685,7 +2642,7 @@ test_that("`initialize_fims()` returns correct errors and warnings for populatio
       parameters = setup_default_parameters(bins_frame),
       data = bins_frame
     ),
-    "not\\s+used\\s+because\\s+growth\\s+is"
+    "population\\s+length\\s+bins.*are\\s+not\\s+used"
   )
 })
 

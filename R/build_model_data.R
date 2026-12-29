@@ -45,31 +45,24 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     get_data(data),
     allow_global_conversion_fallback = !growth_models_length
   )
-  # Only fleets with length bins set the range of the default population
-  # length grid.
+  # The edges of each fleet's length bins, where its key from growth is read.
   fleets_with_bins <- Filter(function(bins) length(bins) > 0, length_bins)
   fleet_edges <- Map(
     edges_from_lower_edges, fleets_with_bins, names(fleets_with_bins)
   )
-  # length_bin rows with fleet = NA set the population length bins, in place
-  # of the default grid. They give weight at age only, as each fleet's key is
-  # read at its own bins. With neither, there are no population length bins
-  # (NULL), and growth gives the weight at mean length.
-  population_lengths <- population_length_bins(get_data(data))
-  population_edges <- if (!growth_models_length) {
-    NULL
-  } else if (length(population_lengths) > 0) {
-    length_bin_edges(population_lengths)
-  } else {
-    default_population_edges(fleet_edges)
-  }
-  if (!growth_models_length && length(population_lengths) > 0) {
+  # No part of the model reads the population length bins. Weight at age
+  # from growth reads no bins (growth_at_length()), and each fleet's
+  # age-to-length key is read at its own bins.
+  if (length(population_length_bins(get_data(data))) > 0) {
     cli::cli_warn(c(
-      "!" = "The population length bins ({.var length_bin} rows with
-      {.code fleet = NA}) are not used because growth is {.val {growth_type}}.",
-      "i" = "Population length bins need a growth module that gives length at
-      age, such as {.code setup_default_Growth(module_type =
-      \"VonBertalanffySchnute\")}."
+      "!" = "The population length bins, the {.var length_bin} rows with
+      {.code fleet = NA}, are not used.",
+      "i" = "Weight at age from growth reads no length bins. Each fleet's
+      age-to-length conversion is read at that fleet's own bins.",
+      "i" = "Remove the rows, or leave {.arg length_bins} in {.fn FIMSFrame}
+      as {.code NULL}.",
+      "i" = "Use {.code dplyr::filter(get_data(data), type == 'length_bin',
+      is.na(fleet))} to find the rows."
     ))
   }
   # Growth that models length gives the population weight at age and each
@@ -107,9 +100,7 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     dplyr::filter(.data[["module_name"]] == "Recruitment") |>
     dplyr::pull(.data[["label"]])
 
-  growth_inputs <- growth_modules[[growth_type]][["inputs"]](
-    data, parameters, population_edges
-  )
+  growth_inputs <- growth_modules[[growth_type]][["inputs"]](data, parameters)
   populations <- list(population = list(
     # The recruitment process is a choice of Recruitment, not a module type.
     module_types = c(

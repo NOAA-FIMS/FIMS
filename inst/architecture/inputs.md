@@ -35,7 +35,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | `maturity_at_age` | The proportion mature, from 0 to 1, with `fleet = NA`. |
 | `fecundity_at_age` | The spawning output of 1 mature fish at age. |
 | `ageing_error` | The probability that the true age, in `uncertainty`, is read as `age`. |
-| `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins, which give weight at age when growth models length and must span every fleet's bins. `length_bins` in `FIMSFrame()` writes these rows, and stops if the data have them with other lengths. |
+| `length_bin` | The lower edge of a bin. `fleet = NA` and `timing = NA` set the population bins. The model does not read them, and `initialize_fims()` warns that they are not used. `length_bins` in `FIMSFrame()` writes these rows, and stops if the data have them with other lengths. |
 | `age_to_length_conversion` | An age's share in each length bin. With a growth module that models length, growth gives each fleet's shares instead, the normal length at age integrated over that fleet's own bins, and these rows are not used. |
 
 ### Missing and special values

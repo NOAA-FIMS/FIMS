@@ -72,3 +72,29 @@ ad_fabs <- function(x, C = 1e-5) {
 ad_max <- function(a, b, C = 1e-5) {
   (a + b + ad_fabs(a - b, C)) * 0.5
 }
+
+#' Gauss-Hermite nodes and weights for a standard normal
+#'
+#' The sum over k of weight_k g(node_k) approximates E[g(Z)] for Z ~ N(0, 1),
+#' and is exact when g is a polynomial of degree below 2 n_nodes. The nodes
+#' are the eigenvalues of the symmetric tridiagonal matrix of the Hermite
+#' recurrence, with sqrt(1), ..., sqrt(n_nodes - 1) next to the diagonal, and
+#' each weight is the squared first element of its eigenvector (Golub and
+#' Welsch 1969). The values are plain numbers, not AD values.
+#'
+#' @param n_nodes Number of nodes.
+#' @return A list with `node` and `weight`, each of length n_nodes. The
+#'   weights sum to 1.
+#' @noRd
+normal_quadrature <- function(n_nodes) {
+  recurrence <- matrix(0, n_nodes, n_nodes)
+  next_to_diagonal <- cbind(seq_len(n_nodes - 1), seq_len(n_nodes - 1) + 1)
+  recurrence[next_to_diagonal] <- sqrt(seq_len(n_nodes - 1))
+  recurrence[next_to_diagonal[, 2:1, drop = FALSE]] <-
+    sqrt(seq_len(n_nodes - 1))
+  decomposition <- eigen(recurrence, symmetric = TRUE)
+  list(
+    node = decomposition[["values"]],
+    weight = decomposition[["vectors"]][1, ]^2
+  )
+}

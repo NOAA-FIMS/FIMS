@@ -303,12 +303,11 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
     expected = c("logit_mean_length_young", "log_sd_growth_coefficient")
   )
 
-  population_edges <- FIMS:::length_bin_edges(get_lengths(data_4_model))
   for (growth_case in names(growth_cases)) {
     rows <- growth_cases[[growth_case]]
     growth_module <- FIMS:::growth_modules[[unique(rows[["module_type"]])]]
     parameters <- parameters_by_label(rows)
-    inputs <- growth_module[["inputs"]](data_4_model, rows, population_edges)
+    inputs <- growth_module[["inputs"]](data_4_model, rows)
     # evaluate_growth() calls growth with do.call(), not call_module().
     # von Bertalanffy growth has arguments for 2 forms each of L1, L2 and the
     # sd of length at age, and is given 1 of each. So every label must be an
