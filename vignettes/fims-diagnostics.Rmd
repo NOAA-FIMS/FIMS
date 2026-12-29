@@ -90,7 +90,7 @@ A retrospective analysis is a common model diagnostic used to assess the stabili
 
 $$\rho = \frac{1}{n} \sum_{i=1}^{n} \frac{x_{p,y} - x_{base,y}}{x_{base,y}}$$
 
-where $n$ is the number of retrospective peels, $x_{p, y}$ is the estimated value (e.g., spawning biomass, fishing mortality, etc.) from peel $p$ at its terminal year $y$, and $x_{base,y}$ is the value from the reference model, $base$, at that same year $y$. The terminal year of a peel is its last model year, which is the last year of catch, index, and composition data it keeps.
+where $n$ is the number of retrospective peels, $x_{p, y}$ is the estimated value (e.g., spawning biomass, fishing mortality, etc.) from peel $p$ at its terminal year $y$, and $x_{base,y}$ is the value from the reference model, $base$, at that same year $y$. The terminal year of a peel is its last model year, which is the last year of catch, index, and composition data it keeps. Peels count back from the last year with data. Years added after the data to project, with the `years` argument of `FIMSFrame()`, are left out of every run, including the reference model.
 
 Some things to note about `run_fims_retrospective()` is that you can provide data that is already a `FIMSFrame` object or you can give it one that is not. In the example below, we are using the `FIMSFrame` data object (`data_4_model`) created above. Additionally, it expects a vector of positive values of `years_to_remove` from the base model, starting from 0. If you are running many peels, it may be more efficient to use multiple cores, which can be specified with the `n_cores` argument. 
 

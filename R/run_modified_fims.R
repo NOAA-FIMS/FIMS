@@ -113,12 +113,15 @@ run_modified_pars_fims <- function(
 #' Function to remove a given number of years of data and run FIMS model.
 #' This function is called by run_fims_retrospective()
 #'
-#' The new end year is the end year of `data`, from [get_end_year()], minus
-#' `years_to_remove`. All data after the new end year, including catch, are
-#' removed. Weight at age for the year after the new end year is kept, because
-#' biomass is also calculated at the start of that year. Fecundity at age for
-#' that year is kept the same way. A data stream that started after the new
-#' end year is removed.
+#' The new end year is the last year with data minus `years_to_remove`. A
+#' year with data has at least 1 catch, index or composition observation that
+#' is not -999, and a catch of 0 does not count. All data after the new end
+#' year, including catch, are removed. So with `years_to_remove = 0`, the run
+#' ends in the last year with data and leaves out years added with the
+#' `years` argument of [FIMSFrame()] to project. Weight at age for the year
+#' after the new end year is kept, because biomass is also calculated at the
+#' start of that year. Fecundity at age for that year is kept the same way. A
+#' data stream that started after the new end year is removed.
 #'
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
@@ -149,14 +152,16 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
   # year of the peel has rows even if nothing was observed in it.
   data_to_use <- FIMS::get_data(data)
 
+  # Peels count back from the last year with data, so peel 1 removes
+  # observations even when years added to project follow the data.
+  last_year <- max(years_with_data(data_to_use)) - years_to_remove
   # Remove all data after the last year of the peel, including catch, so the
   # peel is not fit to data from the years it removes. FIMSFrame() sets the
   # model years from the data, so the peel also ends in that year.
-  if (years_to_remove == 0) {
+  if (last_year == FIMS::get_end_year(data)) {
     data_mod <- data_to_use
     parameters_mod <- parameters
   } else {
-    last_year <- FIMS::get_end_year(data) - years_to_remove
     # Rows without a timing, e.g., length_bin rows, apply to every year.
     # Biomass is also calculated at the start of the year after the last year,
     # which needs the weight at age in that year. Maturity and fecundity at

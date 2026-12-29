@@ -60,6 +60,7 @@ These warn and do not stop the build:
 - A data column FIMS does not read, which is ignored (`check_data_axes()`).
 - A fleet whose F is finer than its catch (`check_f_finer_than_catch()`).
 - An estimated `Fmort` in a year with a catch of 0, with retained and discarded catch both 0, or with only a retained or discarded catch of 0 (`check_initialize_inputs()`).
+- An estimated fixed effect in a year after the last year with data, such as `Fmort` in a year added to project, that no process, prior or shared `map_group` informs (`check_values_after_data()`).
 - Catch, retained catch and discarded catch all above 0 for 1 fleet with Retention rows in 1 year, or a share in place of a part, at overlapping axis levels, which may count the catch twice (`check_discard_data()`). Compositions of all 3 parts of 1 type in 1 year, at overlapping axis levels, warn the same way (`check_discard_compositions()`).
 - A process that leaves out constant values while its mean, sd or rho is estimated (`check_estimated_process()`).
 - A process with 1 estimated value, or an estimated mean for each estimated value, as in `log(q) ~ sex + (1 | sex)`, that estimates its sd or rho with no prior on them. The values then give little or no information about the sd or rho (`check_estimated_process()`, which points to `sanity_fims()`).

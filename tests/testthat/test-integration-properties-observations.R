@@ -202,13 +202,17 @@ test_that("projection years leave the hindcast unchanged", {
   # The projection F is larger than any hindcast F. Deviations after the last
   # data year are 0, so recruitment in the first projection year equals the
   # hindcast run's recruitment in the year after its last year, which has no
-  # deviation.
+  # deviation. No data inform the projection F, so it is a constant.
   projection_parameters <- setup_default_parameters(data = projection_frame) |>
     set_shared_inputs() |>
     dplyr::mutate(
       value = dplyr::case_when(
         label == "Fmort" & fleet == "fleet1" & timing > n_years ~ 0.8,
         .default = value
+      ),
+      estimation_type = dplyr::case_when(
+        label == "Fmort" & fleet == "fleet1" & timing > n_years ~ "constant",
+        .default = estimation_type
       )
     )
   projection_report <- run_deterministic(

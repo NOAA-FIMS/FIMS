@@ -3237,6 +3237,23 @@ given_ages <- function(x) {
   if (is_given) get_ages(x) else NULL
 }
 
+# The years with at least 1 observation the model fits: a row of a type in
+# observation_types() with a value that is not -999 or NA. A catch of 0 is
+# left out of the likelihood (read_catch()), so it is not data either. A
+# share of the catch of 0 is read (share_units). A year with only -999 rows,
+# such as a year added with `years` to project, has no data.
+years_with_data <- function(data) {
+  data |>
+    dplyr::filter(
+      .data[["type"]] %in% names(observation_types()),
+      !.data[["observed"]] %in% c(-999, NA),
+      !(.data[["type"]] == "catch" & .data[["observed"]] == 0 &
+        !.data[["unit"]] %in% share_units)
+    ) |>
+    dplyr::pull(.data[["timing"]]) |>
+    unique()
+}
+
 # Lines that give each model dimension and where it came from, for show().
 dimension_summary <- function(x) {
   # A FIMSFrame saved by an older version of FIMS has no dimensions_given
@@ -3255,13 +3272,9 @@ dimension_summary <- function(x) {
   }
   ages <- x@ages
   population_bins <- population_length_bins(x@data)
-  observed_years <- x@data |>
-    dplyr::filter(
-      .data[["type"]] %in% names(observation_types()),
-      !.data[["observed"]] %in% c(-999, NA)
-    ) |>
-    dplyr::pull(.data[["timing"]])
-  years_without_data <- setdiff(x@start_year:x@end_year, observed_years)
+  years_without_data <- setdiff(
+    x@start_year:x@end_year, years_with_data(x@data)
+  )
   c(
     if (length(ages) > 0) {
       paste0(

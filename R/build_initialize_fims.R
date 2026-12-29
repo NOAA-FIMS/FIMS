@@ -115,6 +115,8 @@ initialize_fims <- function(parameters, data) {
   if (length(axes) == 0) {
     check_parameter_ages(parameters, get_ages(data))
   }
+  # The rows as given, so the warning names them as the user wrote them.
+  check_values_after_data(tibble, data)
   # The tibble keeps the estimation types as given, where the parameter table
   # reads NA as constant. A row edited from derived still holds NA, so this
   # runs before the finite-value check of initialize_parameters().
@@ -1008,6 +1010,92 @@ check_parameter_years <- function(parameters, years, ages,
       ))
     }
   }
+  invisible(TRUE)
+}
+
+#' Warn when a value is estimated in a year after the last data
+#'
+#' No data inform a value in a year after the last year with data
+#' (years_with_data()), such as Fmort in a year added with the `years`
+#' argument of FIMSFrame() to project. A fixed effect there has a flat
+#' likelihood and makes the Hessian singular. Values that something else
+#' scores give no warning, as check_retention_rows() treats them: a random
+#' effect (check_random_effect_densities()), a value of a process, a target
+#' of a prior, and a row that shares 1 estimate (`map_group`) with a row in
+#' a year with data. A process's own rows, such as the mean of a time block
+#' after the data, are checked like any other row. Rows with a timing of NA
+#' are not by year.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_values_after_data <- function(parameters, data) {
+  parameters <- add_process_columns(parameters)
+  data_years <- years_with_data(get_data(data))
+  if (length(data_years) == 0) {
+    return(invisible(TRUE))
+  }
+  last_data_year <- max(data_years)
+  is_fixed <- parameters[["estimation_type"]] %in% "fixed_effects"
+  is_after <- is_fixed & !is.na(parameters[["timing"]]) &
+    parameters[["timing"]] > last_data_year
+  if (!any(is_after)) {
+    return(invisible(TRUE))
+  }
+  owner <- paste(parameters[["module_name"]], parameter_owner(parameters))
+  estimate <- paste(
+    owner, parameters[["label"]],
+    map_levels(is_fixed, parameters[["map_group"]])
+  )
+  is_shared <- estimate %in% estimate[is_fixed & !is_after]
+  # A prior names its target by the natural label, such as Fmort, or by the
+  # label on the scale it is estimated on, such as log_Fmort or
+  # log_growth_coefficient, so its link is removed as in
+  # check_old_growth_label().
+  is_prior <- parameters[["distribution_type"]] %in% "prior"
+  target_labels <- parameters[["target_label"]][is_prior]
+  prior_targets <- paste(owner[is_prior], c(
+    target_labels, sub("^(log_difference|logit|log)_", "", target_labels)
+  ))
+  candidates <- parameters[is_after & !is_shared, ]
+  candidate_owner <- owner[is_after & !is_shared]
+  # A process's values have no target_label. Its own rows name the target.
+  is_process_value <- candidates[["distribution_type"]] %in% "process" &
+    is.na(candidates[["target_label"]])
+  has_density <- is_process_value |
+    paste(candidate_owner, candidates[["label"]]) %in% prior_targets
+  after_data <- candidates[!has_density, ]
+  if (nrow(after_data) == 0) {
+    return(invisible(TRUE))
+  }
+  # "Fmort of fleet1 in years 31 to 35"
+  values <- after_data |>
+    dplyr::summarize(
+      n_years = dplyr::n_distinct(.data[["timing"]]),
+      years = paste(year_runs(sort(unique(.data[["timing"]]))),
+        collapse = ", "
+      ),
+      .by = c("module_name", "label", "fleet")
+    ) |>
+    dplyr::mutate(value = paste0(
+      .data[["label"]], " of ",
+      dplyr::if_else(
+        is.na(.data[["fleet"]]), .data[["module_name"]], .data[["fleet"]]
+      ),
+      dplyr::if_else(.data[["n_years"]] == 1, " in year ", " in years "),
+      .data[["years"]]
+    )) |>
+    dplyr::pull(.data[["value"]])
+  cli::cli_warn(c(
+    "!" = "Fixed effects are estimated after year {last_data_year}, the last
+    year with data: {values}.",
+    "i" = "No data, process or prior inform these values, so their likelihood
+    is flat and the Hessian is singular.",
+    "i" = "Set their {.var estimation_type} to {.val constant} before
+    {.fn initialize_fims}, as the Model dimensions section of
+    {.code vignette(\"fims-input-data\", package = \"FIMS\")} does.",
+    "i" = "Find the rows with {.code dplyr::filter(parameters,
+    estimation_type == \"fixed_effects\", timing > {last_data_year})}."
+  ))
   invisible(TRUE)
 }
 
