@@ -126,12 +126,10 @@ test_that("run_fims_retrospective() works with correct inputs", {
 })
 
 test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
-  # The fleet1 length_bin rows are the only length data. They set the population
-  # length bins that mean weight at age is averaged over, so the jnll changes if
-  # they are dropped. Von Bertalanffy growth gives length at age, so the
-  # age_to_length_conversion rows are not needed. The 3 bins cover a narrow
-  # range to keep the fits fast. Their observed value is -999, the code for
-  # missing, which the peel must not read as a data type with no data left.
+  # The fleet1 length_bin rows are the only length data. Von Bertalanffy
+  # growth gives length at age, so the age_to_length_conversion rows are not
+  # needed. Their observed value is -999, the code for missing, which the peel
+  # must not read as a data type with no data left.
   bins_data <- dplyr::bind_rows(
     dplyr::filter(
       data_big,
@@ -192,6 +190,14 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
   expect_equal(
     object = get_report(retrospective_fit)[["jnll"]],
     expected = get_report(peeled_fit)[["jnll"]]
+  )
+  #' @description Test that run_modified_data_fims() keeps the 3 fleet1 length_bin rows, which have no timing.
+  expect_equal(
+    object = get_input(retrospective_fit)[["frame"]] |>
+      get_data() |>
+      dplyr::filter(type == "length_bin") |>
+      dplyr::pull(length),
+    expected = c(500, 550, 600)
   )
 })
 

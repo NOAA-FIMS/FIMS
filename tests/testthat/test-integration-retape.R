@@ -392,9 +392,9 @@ test_that("each growth option's tape is valid away from the start", {
     delta_method[["label"]], von_bertalanffy_parameters[["label"]]
   )
   # With no length data and no age-to-length conversion data, there are no
-  # length bins, so weight at age is the weight at mean length. The sd of
-  # length at age is not used, so its 2 parameters do not change the
-  # objective.
+  # length bins. Weight at age is still the mean weight over the normal
+  # length at age, so the 2 sd parameters of length at age change the
+  # objective through weight.
   data_no_length <- data_big |>
     dplyr::filter(
       !type %in% c("weight_at_age", "length_comp", "age_to_length_conversion")
@@ -446,7 +446,7 @@ test_that("each growth option's tape is valid away from the start", {
     no_length_bins = list(
       parameters = von_bertalanffy_parameters,
       data = data_no_length,
-      nonzero_gradient = setdiff(von_bertalanffy_names, sd_names)
+      nonzero_gradient = von_bertalanffy_names
     ),
     growth_by_year = list(
       parameters = growth_by_year,

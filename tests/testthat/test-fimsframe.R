@@ -21,8 +21,8 @@ save_png <- function(code, width = 1000, height = 1000) {
   dev.off()
 }
 
-# data_big with population length bins. The data_big fleet length bins are
-# 0-1100 by 50, so they span 0-1150.
+# data_big with population length bins. The data_big fleet length bins have
+# lower edges 0 to 1100 by 50.
 with_population_bins <- function(lengths, timing = NA_real_) {
   dplyr::bind_rows(data_big, population_length_bin_rows(lengths, timing))
 }
@@ -344,18 +344,13 @@ test_that("`FIMSFrame()` accepts population length bins that do not line up with
   #' @description Test that population length bins that cover the fleet length bins are accepted and do not change the fleet lengths.
   covering_frame <- FIMSFrame(with_population_bins(seq(0, 1150, by = 25)))
   expect_equal(get_lengths(covering_frame), get_lengths(fims_frame))
-  #' @description Test that population length bins whose last bin only reaches the upper edge of the last fleet bin are accepted.
+  # The model does not read the population bins, so they need not span or
+  # line up with the fleet bins.
+  #' @description Test that population length bins that start above and end below the fleet length bins are accepted.
   expect_s4_class(
-    FIMSFrame(with_population_bins(seq(0, 1100, by = 50))),
+    FIMSFrame(with_population_bins(seq(100, 1050, by = 50))),
     "FIMSFrame"
   )
-  #' @description Test that `validate_population_length_bins()` accepts 0.05-wide population length bins that end at the last fleet edge despite rounding.
-  expect_no_error(validate_population_length_bins(
-    population_length_bin_rows(seq(0.1, 1.15, by = 0.05)),
-    list(fleet1 = seq(0.1, 1.1, by = 0.1))
-  ))
-  # Each fleet's key is read at its own bins, so the population bins, which
-  # give weight at age, need not line up with the fleet bins.
   #' @description Test that population length bins wider than the fleet length bins, with edges between the fleet edges, are accepted.
   expect_s4_class(
     FIMSFrame(with_population_bins(seq(0, 1125, by = 75))),
@@ -1448,16 +1443,6 @@ test_that("`FIMSFrame()` checks missing ages and lengths within each sex", {
 })
 
 test_that("`FIMSFrame()` returns errors for invalid population length bins", {
-  #' @description Test that `FIMSFrame()` errors when population length bins start above the fleet length bins.
-  expect_error(
-    FIMSFrame(with_population_bins(seq(100, 1150, by = 50))),
-    "does\\s+not\\s+cover the length bins"
-  )
-  #' @description Test that `FIMSFrame()` errors when population length bins end below the upper edge of the fleet length bins.
-  expect_error(
-    FIMSFrame(with_population_bins(seq(0, 1050, by = 50))),
-    "does\\s+not\\s+cover the length bins"
-  )
   #' @description Test that `FIMSFrame()` errors when population length bins have a timing.
   expect_error(
     FIMSFrame(with_population_bins(seq(0, 1150, by = 50), timing = 1)),

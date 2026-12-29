@@ -36,11 +36,8 @@ growth_by_year <- function(inputs, ...) {
 }
 
 # Ages 1 to 12 with reference ages 1 and 12, as in data_big, so every age
-# after the first grows along its cohort. With no length bins, weight at age
-# is the weight at mean length.
-cohort_inputs <- list(
-  age = 1:12, reference_ages = c(1, 12), length_edges = NULL
-)
+# after the first grows along its cohort.
+cohort_inputs <- list(age = 1:12, reference_ages = c(1, 12))
 # Linf is the length a year's curve approaches, L1 + (L2 - L1) /
 # (1 - exp(-k (a2 - a1))): 797.1 mm for k = 0.18 and 742.2 mm for k = 0.3.
 linf <- function(growth_coefficient, mean_length_old = 725) {
@@ -108,13 +105,11 @@ growth_obj <- function(parameters) {
 
 ## IO correctness ----
 test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs", {
-  # Ages 0 to 20 with reference ages 4 and 18 and length bins, as in
+  # Ages 0 to 20 with reference ages 4 and 18, as in
   # test-von_bertalanffy_schnute_growth.R, so ages 0 to 3 are on the line
   # from 0 to L1 and the SD is held below a1 and from a2 on. Each case holds
   # 1 parameter, for 1 form of L1, L2 or the SD, constant by year.
-  curve_inputs <- list(
-    age = 0:20, reference_ages = c(4, 18), length_edges = seq(0, 1500, 10)
-  )
+  curve_inputs <- list(age = 0:20, reference_ages = c(4, 18))
   delta_method <- list(
     log_length_at_age_sd_young = NULL,
     log_length_at_age_sd_old = NULL,
@@ -179,12 +174,16 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
     tolerance = 1e-12,
     ignore_attr = TRUE
   )
-  # The default tolerance allows the smooth floors of length and the SD at
-  # 1e-8 (ad_max()).
-  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with k raised in year 20 gives the weight at each cohort's length, with no length bins.
+  # For beta = 3 the mean weight over the normal length at age is
+  # alpha (mu^3 + 3 mu sigma^2), here within 1e-9 for the smooth positive
+  # part of length (growth_at_length()).
+  cohort_length <- rbind(year_21, year_22)
+  cohort_sd <- raised[["sd_length_at_age"]][21:22, ]
+  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with k raised in year 20 gives the mean weight over each cohort's normal length, alpha (mu^3 + 3 mu sigma^2).
   expect_equal(
     object = raised[["weight_at_age"]][21:22, ],
-    expected = 2.5e-11 * rbind(year_21, year_22)^3,
+    expected = 2.5e-11 * (cohort_length^3 + 3 * cohort_length * cohort_sd^2),
+    tolerance = 1e-9,
     ignore_attr = TRUE
   )
   #' @description Test that `von_bertalanffy_schnute_growth_by_year()` gives an SD of length at age that is linear in each cohort's length, from sd1 at L1 toward sd2 at L2, and sd2 at the old reference age.
@@ -435,9 +434,7 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` returns correct outputs fo
   # only, age 2 is 275 + 450 (1 - exp(-0.3 * 0.5)) / (1 - exp(-0.3 * 10.5))
   # = 340.5 mm in year 20, not 320.6 mm. Age 1 is on the line from 0 to L1,
   # and the older ages grew in year 19 with k = 0.18.
-  between_inputs <- list(
-    age = 1:12, reference_ages = c(1.5, 12), length_edges = NULL
-  )
+  between_inputs <- list(age = 1:12, reference_ages = c(1.5, 12))
   between_curve <- function(growth_coefficient) {
     c(
       275 / 1.5,

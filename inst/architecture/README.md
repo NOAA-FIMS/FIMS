@@ -66,7 +66,7 @@ These warn and do not stop the build:
 - An estimated correlation with no prior, between parameters whose yearly deviations are fixed effects (`correlated_processes()`).
 - An estimated Retention parameter that no data inform (`check_retention_rows()`).
 - A multinomial observed offset above 0 that differs from the expected offset (`multinomial_values()`).
-- Population length bins when growth gives no lengths (`initialize_model_data()`).
+- Population length bins, which the model does not read (`initialize_model_data()`).
 - Population weight-at-age or `age_to_length_conversion` rows, which are not used when growth models length (`initialize_model_data()`).
 - Weight-at-age rows only under a fleet name with fixed `age_to_length_conversion` rows, as in data written for EWAA, when growth defaults to `VonBertalanffySchnute` (`setup_default_parameters()`).
 - Length rows outside a fleet's length bins, which are ignored (`warn_length_rows_outside_bins()`).
@@ -98,7 +98,7 @@ These warn and do not stop the build:
 - **Tidyverse style.** Code uses `|>` and `[[ ]]` for fields, with no `%>%`. Most `$` uses are in R code kept from C++ FIMS or are dplyr's `.data$` and `.env$`. Names are descriptive, with symbols only in equations.
 - **Errors teach.** Most `cli::cli_abort()` calls give an "x" line with the problem and an "i" line with what to do or where to look.
 - **Tests use known values.** New test files come from `FIMS:::use_testthat_template()`. Tests check values a reader can verify, such as 0.5 at the inflection point.
-- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 for each C++ form and likelihood family, at the starting values and at 1 perturbed point. It matches the fitted objective to 1e-8. The von Bertalanffy model is the exception. C++ FIMS floors the far-tail bins of its age-to-length key differently, so the gradient, likelihood components and reports built from the key are matched to 1e-7, and the objective to 1e-10.
+- **Tests cover every entry.** `test-call_module.R` and `test-fims_density.R` loop over the tables of forms, growth forms, recruitment processes and densities, so a new entry is tested. The C++ reference test matches saved C++ FIMS results to 1e-10 for each C++ form and likelihood family, at the starting values and at 1 perturbed point. It matches the fitted objective to 1e-8. The von Bertalanffy model is the exception. Its weight at age is the mean weight over length at age by quadrature, where C++ FIMS averages over 1 mm bins, so its objective, likelihood components and reports are matched to 1e-5 and its gradient to 1e-4. C++ FIMS also floors the far-tail bins of its age-to-length key differently, so the reports built from the key are compared relative to their largest value.
 - **Identity checks for refactors.** A refactor, a change that rewrites code without changing what it computes, gives the same objective, gradient and report as the commit before it, over the models of `core_configurations()`. The scripts in `tools/identity/` save these values for 2 source trees and compare them.
 - **No new dependencies without the team's agreement.**
 

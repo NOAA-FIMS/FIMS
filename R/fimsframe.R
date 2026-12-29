@@ -2501,8 +2501,7 @@ resolve_fleet_length_bins <- function(
   out
 }
 
-# An empty vector means FIMS builds the population length bins from the fleet
-# bins.
+# An empty vector means the data have no population length bins.
 population_length_bins <- function(data) {
   if (!all(c("fleet", "type", "length") %in% colnames(data))) {
     return(numeric())
@@ -2513,25 +2512,10 @@ population_length_bins <- function(data) {
     sort()
 }
 
-# Adds the upper edge of the last bin to a vector of lower edges. The last bin
-# is as wide as the bin before it.
-length_bin_edges <- function(lower_edges) {
-  n_bins <- length(lower_edges)
-  c(
-    lower_edges,
-    lower_edges[n_bins] + (lower_edges[n_bins] - lower_edges[n_bins - 1])
-  )
-}
-
-# The population length bins give weight at age: the weight at each bin's
-# midpoint, averaged over the length distribution at each age. The first and
-# last bins hold all fish beyond them at their midpoint weights, so bins that
-# stop inside the fleet length bins, where fish are caught, give those fish
-# the wrong weight. Each fleet's first and last bins are open too, so this
-# check cannot tell whether the bins reach the smallest and largest fish.
-# Each fleet's age-to-length key is read at the fleet's own bins, so the
-# population bins need not line up with them.
-validate_population_length_bins <- function(data, fleet_length_bins) {
+# The population length bins are the same in every year, and each row gives
+# the lower edge of 1 bin. The model does not read them, and
+# initialize_fims() warns that they are not used.
+validate_population_length_bins <- function(data) {
   population_rows <- dplyr::filter(
     data,
     .data[["type"]] == "length_bin",
@@ -2569,35 +2553,6 @@ validate_population_length_bins <- function(data, fleet_length_bins) {
     ))
   }
 
-  population_edges <- length_bin_edges(sort(lengths))
-  first_edge <- population_edges[1]
-  last_edge <- population_edges[length(population_edges)]
-  # Upper edges are computed, so a population edge can miss a fleet edge by
-  # rounding. Coverage is checked with a tolerance for this reason.
-  tolerance <- 1e-8 * max(1, last_edge - first_edge)
-  uncovered_fleets <- fleet_length_bins |>
-    purrr::keep(\(bins) length(bins) >= 2) |>
-    purrr::map(length_bin_edges) |>
-    purrr::keep(\(edges) {
-      first_edge > edges[1] + tolerance ||
-        last_edge < edges[length(edges)] - tolerance
-    }) |>
-    names()
-  if (length(uncovered_fleets) > 0) {
-    cli::cli_abort(c(
-      "x" = "The population length bins span {.val {first_edge}} to
-      {.val {last_edge}}. This does not cover the length bins of
-      {cli::qty(length(uncovered_fleets))}fleet{?s}
-      {.val {uncovered_fleets}}.",
-      "i" = "The population length bins give weight at age. Their first and
-      last bins hold all fish beyond them at the weight of the bin's
-      midpoint, so they must span every fleet's length bins. The last bin of
-      each set is as wide as the bin before it.",
-      "i" = "Use {.code dplyr::distinct(dplyr::filter(data, type %in%
-      c('length_bin', 'length_comp')), fleet, length)} to compare the
-      population and fleet lengths."
-    ))
-  }
   invisible(TRUE)
 }
 
@@ -2789,12 +2744,11 @@ add_population_length_bins <- function(data, length_bins) {
 #'   rows have an age outside them.
 #' @param length_bins The lower edges of the population length bins, such as
 #'   `seq(10, 80, by = 5)`. The last bin is as wide as the bin before it.
-#'   These bins must span every fleet's length bins. When growth models
-#'   length, they give weight at age, and each fleet's length data are read
-#'   at that fleet's own bins. `NULL`, the default, takes them from the `length_bin`
-#'   rows with `fleet = NA`, if the data have any. Given bins are added to the
-#'   data as those rows, and stop `FIMSFrame()` if the data have such rows
-#'   with other lengths.
+#'   The model does not use them, and `initialize_fims()` warns when they are
+#'   given. `NULL`, the default, takes them from the
+#'   `length_bin` rows with `fleet = NA`, if the data have any. Given bins are
+#'   added to the data as those rows, and stop `FIMSFrame()` if the data have
+#'   such rows with other lengths.
 #' @param years The model years, whole numbers that each add 1 to the year
 #'   before, such as `1990:2029`. `NULL`, the default, takes the years from
 #'   the first to the last `timing` of the catch, index and composition rows.
@@ -2961,7 +2915,7 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
     resolved_fleet_length_bins <- resolve_fleet_length_bins(data)
     # Check before the all-missing test. Otherwise population length bins with
     # only missing lengths are dropped without a message.
-    validate_population_length_bins(data, resolved_fleet_length_bins)
+    validate_population_length_bins(data)
 
     if (all(is.na(data[["length"]]))) {
       lengths <- numeric()

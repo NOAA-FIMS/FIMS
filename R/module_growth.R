@@ -8,8 +8,8 @@
 # that model length also return the mean and SD of length at age, from which
 # each fleet's age-to-length key is read at the fleet's own length bins.
 #
-# Growth modules need inputs that are not parameters (weight data, ages, a
-# length grid), so each type also has an inputs function. Both are listed in
+# Growth modules need inputs that are not parameters (weight data, ages,
+# reference ages), so each type also has an inputs function. Both are listed in
 # growth_modules at the bottom of this file.
 
 #' Empirical weight at age (EWAA)
@@ -35,8 +35,7 @@ ewaa_growth <- function(weight_at_age) {
 #'   comes from a covariance matrix of log L1, log L2 and log k
 #'   (delta_method_length_sd()).
 #' Weight at length is W = alpha L^beta. Weight at age is W averaged over
-#' the length distribution on the population length bins, or, with no length
-#' bins, W at the mean length.
+#' the normal length at age (growth_at_length()).
 #'
 #' These parameters are estimated on a log, logit or log-difference scale,
 #' which keeps each in its valid range and L2 above L1, while the parameter
@@ -64,8 +63,6 @@ ewaa_growth <- function(weight_at_age) {
 #'   and 1.
 #' @param reference_ages Data: c(a1, a2). Fixed because the formula switches
 #'   form at a1, and the switch cannot depend on an estimated value.
-#' @param length_edges Data: edges of the population length bins, or NULL
-#'   when neither the fleets nor the population have length bins.
 #' @return A list with weight at age and the mean and SD of length at age.
 #' @noRd
 von_bertalanffy_schnute_growth <- function(age,
@@ -73,7 +70,6 @@ von_bertalanffy_schnute_growth <- function(age,
                                            log_length_weight_a,
                                            log_length_weight_b,
                                            reference_ages,
-                                           length_edges,
                                            log_mean_length_old = NULL,
                                            log_difference_mean_length_old = NULL,
                                            log_mean_length_young = NULL,
@@ -131,9 +127,7 @@ von_bertalanffy_schnute_growth <- function(age,
     )
   }
 
-  growth_at_length(
-    mean_length, sd_length, length_weight_a, length_weight_b, length_edges
-  )
+  growth_at_length(mean_length, sd_length, length_weight_a, length_weight_b)
 }
 
 #' L1 and L2 from the scales they are estimated on
@@ -163,46 +157,46 @@ von_bertalanffy_reference_lengths <- function(log_mean_length_old,
   list(young = mean_length_young, old = mean_length_old)
 }
 
-#' Weight at age and the length distribution, from length at age
+#' Weight at age from the normal length at age
 #'
-#' With no length bins there is no length distribution, so weight at age is
-#' the weight at mean length. Otherwise it is the weight at each population
-#' length bin's midpoint, averaged over P(length bin | age). Whether there
-#' are bins is data, so the `if` is safe on the tape.
+#' Weight at age is the mean weight of the fish of each age,
+#'   E[W | a] = integral of alpha L^beta f(L | a) dL,
+#' where f(L | a) is the normal density of length at age, with mean mu_a and
+#' SD sigma_a. W is convex in L for beta above 1, so this is above the weight
+#' at mean length. For beta = 3 it is alpha mu_a^3 (1 + 3 CV_a^2), 3% above it
+#' at a CV of 0.1. Gauss-Hermite quadrature computes it as the sum over 10
+#' nodes z_k, with weights w_k, of
+#'   w_k alpha (mu_a + sigma_a z_k)^beta,
+#' which is exact for whole-number beta up to 19 when every node is above 0
+#' length. Weight at age reads no
+#' length bins, so a fleet's length bins do not change it.
+#'
+#' At a CV above about 0.2, the lowest nodes are below 0 length. They count
+#' as length 0, by the smooth positive part (L + sqrt(L^2 + (1e-4 sigma)^2))
+#' / 2. It is scaled to the SD, so it does not depend on the length unit, and
+#' it has derivatives everywhere, unlike max(L, 0). It moves a length of 1
+#' SD or more by less than 3e-9 SD.
 #'
 #' @param mean_length,sd_length Mean and SD of length at each age.
 #' @param length_weight_a,length_weight_b alpha and beta of W = alpha L^beta,
 #'   on the natural scale.
-#' @param length_edges Edges of the population length bins, or NULL.
 #' @return The growth outputs that von_bertalanffy_schnute_growth()
 #'   describes.
 #' @noRd
 growth_at_length <- function(mean_length, sd_length, length_weight_a,
-                             length_weight_b, length_edges) {
-  if (is.null(length_edges)) {
-    return(list(
-      weight_at_age = weight_at_length(
-        mean_length, length_weight_a, length_weight_b
-      ),
-      mean_length_at_age = mean_length,
-      sd_length_at_age = sd_length
-    ))
+                             length_weight_b) {
+  quadrature <- normal_quadrature(10)
+  weight_at_age <- 0
+  for (k in seq_along(quadrature[["node"]])) {
+    node_length <- mean_length + sd_length * quadrature[["node"]][k]
+    positive_length <- (node_length +
+      sqrt(node_length^2 + (1e-4 * sd_length)^2)) / 2
+    weight_at_age <- weight_at_age + quadrature[["weight"]][k] *
+      length_weight_a * positive_length^length_weight_b
   }
 
-  # Probability of each population length bin at each age, and mean weight
-  # at age averaged over that distribution.
-  length_probability <- length_distribution(
-    mean_length, sd_length, length_edges
-  )
-  length_bin_midpoints <- (length_edges[-1] +
-    length_edges[-length(length_edges)]) / 2
-  weight_at_bin <- weight_at_length(
-    length_bin_midpoints, length_weight_a, length_weight_b
-  )
-  mean_weight <- as.vector(length_probability %*% weight_at_bin)
-
   list(
-    weight_at_age = mean_weight,
+    weight_at_age = weight_at_age,
     mean_length_at_age = mean_length,
     sd_length_at_age = sd_length
   )
@@ -359,7 +353,7 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
     at_length <- growth_at_length(
       mean_length[year, ], sd_length[year, ],
       exp(values[["log_length_weight_a"]]),
-      exp(values[["log_length_weight_b"]]), inputs[["length_edges"]]
+      exp(values[["log_length_weight_b"]])
     )
     weight_at_age[year, ] <- at_length[["weight_at_age"]]
   }
@@ -491,26 +485,14 @@ delta_method_length_sd <- function(age, mean_length, mean_length_young,
   ad_max(mean_length * sqrt(ad_max(variance_log_length, 0)), 1e-8)
 }
 
-#' Weight at length, W = alpha L^beta
-#'
-#' @param fish_length Lengths, in the units of the length data.
-#' @param length_weight_a,length_weight_b alpha and beta, on the natural
-#'   scale.
-#' @return Weight at each length.
-#' @noRd
-weight_at_length <- function(fish_length, length_weight_a, length_weight_b) {
-  length_weight_a * ad_max(fish_length, 1e-8)^length_weight_b
-}
-
 # Inputs ----------------------------------------------------------------------
 #
-# Each takes the FIMSFrame, the parameter tibble and the population length
-# bin edges (NULL unless growth models length) and returns the module's
+# Each takes the FIMSFrame and the parameter tibble and returns the module's
 # arguments that are not parameters.
 
 #' Weight at age from the data, years (n_years + 1) by ages
 #' @noRd
-ewaa_growth_inputs <- function(data, parameters, population_edges) {
+ewaa_growth_inputs <- function(data, parameters) {
   # The model years and the year after the last model year.
   n_rows <- get_n_years(data) + 1
   weight_at_age <- model_weight_at_age(data)
@@ -521,10 +503,9 @@ ewaa_growth_inputs <- function(data, parameters, population_edges) {
   ))
 }
 
-#' Ages, the 2 reference ages and the population length grid
+#' Ages and the 2 reference ages
 #' @noRd
-von_bertalanffy_schnute_growth_inputs <- function(data, parameters,
-                                                  population_edges) {
+von_bertalanffy_schnute_growth_inputs <- function(data, parameters) {
   reference_rows <- parameters |>
     dplyr::filter(
       .data[["module_name"]] == "Growth",
@@ -552,8 +533,7 @@ von_bertalanffy_schnute_growth_inputs <- function(data, parameters,
     reference_ages = c(
       reference_age("reference_age_for_length_young"),
       reference_age("reference_age_for_length_old")
-    ),
-    length_edges = population_edges
+    )
   )
 }
 
