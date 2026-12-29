@@ -38,6 +38,17 @@ test_that("`setup_default_Growth()` requires empirical weight-at-age data for EW
     regexp = "requires empirical weight-at-age data"
   )
 
+  fleet_only_frame <- data_big |>
+    dplyr::mutate(
+      fleet = dplyr::if_else(type == "weight_at_age", "fleet1", fleet)
+    ) |>
+    FIMSFrame()
+  #' @description Test that explicit EWAA setup errors when the only weight-at-age rows have a fleet name, as they are not the population weight at age.
+  expect_error(
+    setup_default_Growth(data = fleet_only_frame, module_type = "EWAA"),
+    regexp = "rows\\s+with\\s+`fleet = NA`"
+  )
+
   clear()
 })
 

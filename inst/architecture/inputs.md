@@ -31,7 +31,7 @@ Each row is 1 value. `FIMSFrame()` stops if the data lack `type`, `fleet`, `timi
 | `index` | A survey value in a year, compared with q times selectivity times numbers. |
 | `age_comp`, `length_comp` | A count or proportion in 1 bin, for 1 fleet and year. It comes from the fleet's catch if the fleet has catch data, and from its survey otherwise. A retained or discarded composition comes from retention at age times the catch, or the rest. A fleet with no Retention rows stops in `initialize_fims()` on discarded compositions, or on compositions of all of its catch and of its retained catch in 1 year. |
 | `conditional_age_at_length` | A count or proportion at 1 age, within 1 length bin and year, of all of the catch or the part its `disposition` names. |
-| `weight_at_age` | Weight at age. `fleet = NA` is the population, used for biomass. A fleet name gives that fleet's weight. |
+| `weight_at_age` | Weight at age. `fleet = NA` is the population, used for biomass with EWAA growth. A growth form that models length gives the population weight instead, and `initialize_fims()` warns that these rows are not used. Rows with a fleet name give that fleet's catch and index weight in the years they cover, with any growth form, and are never the population's. |
 | `maturity_at_age` | The proportion mature, from 0 to 1, with `fleet = NA`. |
 | `fecundity_at_age` | The spawning output of 1 mature fish at age. |
 | `ageing_error` | The probability that the true age, in `uncertainty`, is read as `age`. |

@@ -70,7 +70,6 @@ The helper below creates one population, one fleet, and two model years. Two yea
 The generated data include:
 - age-composition proportions
 - length-composition proportions
-- weight-at-age values
 - catches
 - explicit fleet length-bin rows
 - the true mean length-at-age and standard deviation of length-at-age
@@ -143,8 +142,6 @@ make_vonb_demo_data <- function(
   growth_coefficient = 0.18,
   reference_age_for_length_young = 1,
   reference_age_for_length_old = 12,
-  length_weight_a = 2.5e-11,
-  length_weight_b = 3,
   sd_at_reference_ages = c(30, 73)
 ) {
   # Calculate the "true" growth products used to generate the example.
@@ -164,11 +161,7 @@ make_vonb_demo_data <- function(
       xout = true_mean_length,
       rule = 2
     )[["y"]]
-  ) |>
-    dplyr::mutate(
-      true_weight_at_age =
-        length_weight_a * true_mean_length^length_weight_b
-    )
+  )
 
   # Derive the implied Linf from the known two-reference-age growth parameters.
   # Linf is not estimated directly here; it is used only as a truth reference.
@@ -274,23 +267,6 @@ make_vonb_demo_data <- function(
       uncertainty
     )
 
-  # Use the known growth curve to create weight-at-age inputs.
-  # These values give the generated example a truth-based weight-at-age source
-  # that can be compared with the growth-derived WAA reported after fitting.
-  # Population weight at age (fleet = NA) with timing = NA is used in every
-  # year.
-  weight_at_age_rows <- true_curve |>
-    dplyr::transmute(
-      type = "weight_at_age",
-      fleet = NA_character_,
-      age = age,
-      length = NA_real_,
-      timing = NA_real_,
-      observed = true_weight_at_age,
-      unit = "mt",
-      uncertainty = NA_character_
-    )
-
   # Add simple catch observations for each modeled year.
   # These keep the generated model connected to a fleet-level catch component.
   catch_rows <- tibble::tibble(
@@ -317,13 +293,13 @@ make_vonb_demo_data <- function(
   )
 
   # Combine all generated row types into one long FIMS input table.
-  # The resulting table contains the fleet observations, weight-at-age inputs,
-  # and length-bin geometry used to build the example FIMSFrame.
+  # The resulting table contains the fleet observations and the length-bin
+  # geometry used to build the example FIMSFrame. Growth gives the weight at
+  # age, so there are no population weight-at-age rows.
   raw_data <- dplyr::bind_rows(
     catch_rows,
     age_comp_rows,
     length_comp_rows,
-    weight_at_age_rows,
     length_bin_rows
   )
 
@@ -390,7 +366,7 @@ The explicit `length_bin` rows make the fleet observation geometry easy to locat
 
 ### Configure the VonBertalanffySchnute Model
 
-The generated data use the standard parameter workflow. Because the generated data include empirical `weight_at_age` rows, `setup_default_parameters()` defaults to `EWAA`. To use the model-derived Growth pathway, start from the default parameter table and then replace only the Growth rows with `VonBertalanffySchnute` defaults from `setup_default_Growth()`.
+The generated data have length compositions and no population weight at age, so `setup_default_parameters()` chooses `VonBertalanffySchnute` and growth gives the weight at age. With population weight at age, the default is `EWAA`. The code below shows how to swap in Growth rows from `setup_default_Growth()` for that case.
 
 By default, the reference ages are set from the minimum and maximum ages in the `FIMSFrame`. This example overrides the second reference age to 12 so that the modeled ages beyond age 12 show the fitted curve approaching its implied asymptote.
 

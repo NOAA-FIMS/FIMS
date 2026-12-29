@@ -1046,11 +1046,10 @@ population_by_category <- function(biology, by_category, records, model_data) {
       if (category %in% biology[["fleets"]][[fleet]][["reach"]]) {
         fleet_data <- model_data[["fleets"]][[fleet]]
         numbers <- records[["catch_numbers_at_age"]][[fleet]][[category]]
-        weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
-          fleet_data[["weight_at_age"]]
-        } else {
+        weight <- fleet_weight_at_age(
+          fleet_data,
           categories[[category]][["weight_at_age"]][seq_len(n_years), ]
-        }
+        )
         list(numbers = numbers, weight = numbers * weight)
       }
     }))
@@ -1248,8 +1247,8 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
 
 #' Numbers at age by category, in weight, summed over the categories
 #'
-#' Each category's numbers times the fleet's own weight at age if it has
-#' one, otherwise the category's.
+#' Each category's numbers times the fleet's weight at age
+#' (fleet_weight_at_age()).
 #'
 #' @param numbers_by_category A list of year by age matrices, 1 per category
 #'   in `category_rows`.
@@ -1262,13 +1261,33 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
 in_fleet_weight <- function(numbers_by_category, category_rows, fleet_data,
                             by_category, n_years) {
   Reduce(`+`, Map(function(numbers, category) {
-    weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
-      fleet_data[["weight_at_age"]]
-    } else {
-      by_category[[category]][["weight_at_age"]][seq_len(n_years), ]
-    }
+    weight <- fleet_weight_at_age(
+      fleet_data, by_category[[category]][["weight_at_age"]][seq_len(n_years), ]
+    )
     numbers * weight
   }, numbers_by_category, category_rows))
+}
+
+#' A fleet's weight at age: its own rows, else the population's
+#'
+#' In the years with the fleet's weight-at-age rows, its catch and index
+#' weight use them. In the other years they use the population weight at age,
+#' from rows with `fleet = NA` or from growth. The years with rows are data
+#' (read_fleet_weight_at_age()), so the weight is a sum, not a branch on the
+#' tape.
+#'
+#' @param fleet_data The fleet's data and settings (initialize_fleet()).
+#' @param population_weight The population weight at age of 1 category, a
+#'   year by age matrix of the model years.
+#' @return A year by age matrix.
+#' @noRd
+fleet_weight_at_age <- function(fleet_data, population_weight) {
+  if (!utils::hasName(fleet_data, "weight_at_age")) {
+    return(population_weight)
+  }
+  # has_weight_at_age has 1 value per year, so it is recycled down each age.
+  fleet_data[["weight_at_age"]] +
+    (1 - fleet_data[["has_weight_at_age"]]) * population_weight
 }
 
 #' Apply q to the surveys of the fleets whose q reads their expected index

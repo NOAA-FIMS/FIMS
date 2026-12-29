@@ -665,15 +665,12 @@ read_components <- function(components, data, parameters, fleets) {
     frame <- component_frame(data, component, fleet_level[["length_bins"]])
     fleet_data <- initialize_fleet(
       frame, parameters, fleet, fleet_level[["length_bins"]],
-      edges = NULL,
       derived_key_edges = fleet_level[["derived_key_edges"]]
     )
-    # The fleet's settings, not the component's: the component's data hold
+    # The fleet's setting, not the component's: the component's data hold
     # 1 type only.
-    for (setting in c("has_catch", "length_bin_midpoints")) {
-      if (utils::hasName(fleet_level, setting)) {
-        fleet_data[[setting]] <- fleet_level[[setting]]
-      }
+    if (utils::hasName(fleet_level, "has_catch")) {
+      fleet_data[["has_catch"]] <- fleet_level[["has_catch"]]
     }
     likelihood <- initialize_likelihoods(frame, fleet, fleet_data)[[1]]
     likelihood[["name"]] <- component[["name"]]

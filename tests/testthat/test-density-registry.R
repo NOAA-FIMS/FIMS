@@ -494,8 +494,7 @@ test_that("the declared quantity names are the ones the model makes", {
       )
     )
   data_growth <- FIMSFrame(
-    data_big |>
-      dplyr::filter(type != "weight_at_age") |>
+    data_big_growth |>
       dplyr::bind_rows(caal_rows)
   )
   # fleet1 with retention makes its retained and discarded catch, and with

@@ -95,7 +95,7 @@ model_quantities <- list(
       "catch_discarded_proportion_expected",
       "agecomp_expected",
       "agecomp_proportion", "age_to_length_conversion_derived",
-      "growth_derived_mean_WAA", "lengthcomp_expected",
+      "lengthcomp_expected",
       "lengthcomp_proportion", "catch_numbers_at_length",
       "index_numbers_at_length", "conditional_age_at_length_proportion",
       # retained_and_discarded_compositions(), for a fleet with compositions

@@ -38,7 +38,7 @@ parameters_with_selectivity <- small_parameters |>
 # A von Bertalanffy model of data_big with no weight at age. L1, L2 and k
 # are estimated by default, each with 1 row.
 data_von_bertalanffy <- FIMSFrame(
-  dplyr::filter(data_big, type != "weight_at_age")
+  data_big_growth
 )
 von_bertalanffy_parameters <- setup_default_parameters(
   data = data_von_bertalanffy

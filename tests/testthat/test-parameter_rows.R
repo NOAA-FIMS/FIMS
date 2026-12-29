@@ -14,8 +14,7 @@
 # Hessian there is positive definite and the sdreport at the start gives
 # standard errors without a fit.
 data("data_big")
-data_von_bertalanffy <- data_big |>
-  dplyr::filter(type != "weight_at_age") |>
+data_von_bertalanffy <- data_big_growth |>
   FIMSFrame()
 growth_parameters <- setup_default_parameters(data = data_von_bertalanffy) |>
   dplyr::mutate(

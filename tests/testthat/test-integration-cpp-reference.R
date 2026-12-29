@@ -33,6 +33,17 @@ configurations <- c(
 )
 points <- c(start = "starting values", perturbed = "perturbed point")
 
+# C++ FIMS reports the mean weight at age implied by each fleet's
+# age-to-length key. Catch weight does not read it, so the RTMB model does not
+# report it and it is not compared.
+for (configuration in configurations) {
+  for (point in names(points)) {
+    cpp_reference[[configuration]][[point]][["reports"]][[
+      "growth_derived_mean_WAA"
+    ]] <- NULL
+  }
+}
+
 # The model gives a fleet without catch data no catch, where C++ FIMS gives
 # it a catch below 1e-80, so those C++ values are read as 0
 # (with_no_survey_catch()).
@@ -54,9 +65,15 @@ tolerance <- 1e-10
 # most 1.9e-9 and its gradient by 1.7e-8, so these are compared at 1e-7. Its
 # joint negative log-likelihood and its other reports keep the 1e-10 limit.
 key_from_growth <- "von_bertalanffy"
+# C++ FIMS was given fixed age-to-length conversion rows with this growth,
+# which gives its own key. The RTMB model warns that it does not use them, so
+# they are left out (without_growth_rows()). They change no value.
+cpp_reference[[key_from_growth]][["data"]] <- without_growth_rows(
+  cpp_reference[[key_from_growth]][["data"]]
+)
 key_reports <- c(
   "lengthcomp_expected", "lengthcomp_proportion", "catch_numbers_at_length",
-  "index_numbers_at_length", "growth_derived_mean_WAA", "nll_components"
+  "index_numbers_at_length", "nll_components"
 )
 key_tolerance <- 1e-7
 

@@ -330,8 +330,7 @@ test_that("`weight_based_natural_mortality()` returns correct outputs for edge c
   )
   # With no weight-at-age data, von Bertalanffy growth gives weight at age,
   # which depends on the growth parameters.
-  data_von_bertalanffy <- data_big |>
-    dplyr::filter(type != "weight_at_age") |>
+  data_von_bertalanffy <- data_big_growth |>
     FIMSFrame()
   von_bertalanffy <- with_natural_mortality(
     "WeightBased",

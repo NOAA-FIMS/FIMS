@@ -1273,8 +1273,9 @@ draw_structure <- function() {
   band(82.3, 95.3, "Observed data, by fleet and year", user,
     file = "FIMSFrame() in R/fimsframe.R, and 1 R/data_type_<type>.R per type",
     note = paste(
-      "Inputs read as data: weight, maturity and fecundity at age, ageing",
-      "error, length bins and the age\u00adto\u00adlength conversion."
+      "Inputs read as data: weight at age of the population or of a fleet,",
+      "maturity and fecundity at age, ageing error, length bins and the",
+      "age\u00adto\u00adlength conversion."
     )
   )
   box_row(3, 97, 82.9, 89.8, list(

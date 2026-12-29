@@ -42,13 +42,14 @@ A module type, such as Selectivity, has forms, such as Logistic. In the paramete
 
 Model code reads parameters by module, fleet and label, as in `module_parameters[["Selectivity"]][["fleet1"]][["slope"]]`, and data by name, as in `model_data[["fleets"]][["fleet1"]][["has_catch"]]`. A plain R list returns `NULL` for a misspelled name, and the model would carry the empty value forward. These lists are strict lists, from `strict_list()` in `R/utils.R`. `[[` and `$` on a strict list stop with an error that names the missing name instead. Use `[[`.
 
-A name every model has is always set when the model data are built, in `initialize_model_data()` or `initialize_fims()`, even when empty. Otherwise check it with `utils::hasName()` before reading it, as for a fleet's own weight at age:
+A name every model has is always set when the model data are built, in `initialize_model_data()` or `initialize_fims()`, even when empty. Otherwise check it with `utils::hasName()` before reading it, as `fleet_weight_at_age()` in `R/core_schedule_step_year.R` does for a fleet's own weight at age. The fleet's matrix is 0 in the years without its rows, and `has_weight_at_age` is 1 in the years with them:
 
 ```{r, eval = FALSE}
 fleet_weight <- if (utils::hasName(fleet_data, "weight_at_age")) {
-  fleet_data[["weight_at_age"]]
+  fleet_data[["weight_at_age"]] +
+    (1 - fleet_data[["has_weight_at_age"]]) * population_weight
 } else {
-  biology[["weight_at_age"]][seq_len(n_years), ]
+  population_weight
 }
 ```
 
@@ -266,7 +267,7 @@ A share of a part, such as the share discarded, is a catch row of that dispositi
 
 Growth needs inputs that are not parameters (weight data, ages, a length grid), so a growth type is 1 entry in `growth_modules` at the bottom of `R/module_growth.R`:
 
-- `evaluate`: the module function. It returns a list with `weight_at_age` (1 value per age, or a matrix with 1 row per year plus the year after the last model year). A type that models length also returns `mean_length_at_age` and `sd_length_at_age`, and with a length grid, `length_weight_a` and `length_weight_b`. Each fleet's age-to-length key is read from the mean and SD of length at age at that fleet's own bins. `check_growth_output()` stops the model if an output has the wrong size.
+- `evaluate`: the module function. It returns a list with `weight_at_age` (1 value per age, or a matrix with 1 row per year plus the year after the last model year). A type that models length also returns `mean_length_at_age` and `sd_length_at_age`. Each fleet's age-to-length key is read from the mean and SD of length at age at that fleet's own bins. `check_growth_output()` stops the model if an output has the wrong size.
 - `by_year`: the function the model calls instead of `evaluate` when a growth parameter has 1 value per year, or `NULL` for a type with no parameters. It takes the inputs, the parameters (a matrix with 1 row per model year for a parameter that varies) and the number of years. It returns the same outputs with 1 row or value per year plus the year after the last model year.
 - `inputs`: a function of the FIMSFrame, the parameter tibble and the population length grid that returns the module's other arguments.
 - `models_length`: `TRUE` if it gives length at age, so fleets' age-to-length keys come from growth.

@@ -172,14 +172,17 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
       module_type = "VonBertalanffySchnute"
     ))
 
+  # setup_default_parameters() needs the population weight at age to choose
+  # a growth form when there are no length compositions. Growth gives the
+  # weight at age, so the models leave these rows out.
   retrospective_fit <- run_modified_data_fims(
     years_to_remove = 1,
-    data = bins_data,
+    data = without_growth_rows(bins_data),
     parameters = growth_parameters
   )
   clear()
   peeled_fit <- peeled_parameters |>
-    initialize_fims(data = peeled_frame) |>
+    initialize_fims(data = FIMSFrame(without_growth_rows(peeled_data))) |>
     fit_fims(optimize = TRUE)
   clear()
 

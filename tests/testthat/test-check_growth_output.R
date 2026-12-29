@@ -87,13 +87,6 @@ test_that("`check_growth_output()` returns correct error messages", {
     ),
     regexp = "of size 30 x 21.*needs size 31 x 21"
   )
-  two_values <- vonb_growth
-  two_values[["length_weight_a"]] <- rep(vonb_growth[["length_weight_a"]], 2)
-  #' @description Test that `check_growth_output()` stops when the length-weight alpha has more than 1 value.
-  expect_error(
-    object = check(two_values),
-    regexp = "length_weight_a.*of size 2"
-  )
   short_by_year <- vonb_by_year
   short_by_year[["sd_length_at_age"]] <-
     vonb_by_year[["sd_length_at_age"]][seq_len(n_years), ]
@@ -101,13 +94,6 @@ test_that("`check_growth_output()` returns correct error messages", {
   expect_error(
     object = check(short_by_year),
     regexp = "sd_length_at_age.*of size 30 x 21.*needs size 31 x 21"
-  )
-  one_value <- vonb_by_year
-  one_value[["length_weight_b"]] <- vonb_by_year[["length_weight_b"]][1]
-  #' @description Test that `check_growth_output()` stops when growth by year has 1 length-weight beta, not 1 per year.
-  expect_error(
-    object = check(one_value),
-    regexp = "length_weight_b.*of size 1.*needs size 31"
   )
 })
 

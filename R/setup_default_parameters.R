@@ -24,9 +24,13 @@
 #' You can modify the returned tibble before fitting a model (for example,
 #' updating maturity and selectivity parameter values).
 #'
-#' Growth defaults are chosen from the data. Models with empirical weight-at-age
-#' data default to `"EWAA"`. Models without empirical weight-at-age data but with
-#' length-composition data default to `"VonBertalanffySchnute"`.
+#' Growth defaults are chosen from the data. Models with population
+#' weight-at-age data (rows with `fleet = NA`) default to `"EWAA"`. Models
+#' without them but with length-composition data default to
+#' `"VonBertalanffySchnute"`. The function warns when such data have
+#' weight-at-age rows only under a fleet name and fixed age-to-length
+#' conversion rows, as data written for EWAA do. With either default, a
+#' fleet's own weight-at-age rows give its catch and index weight.
 #'
 #' Maturity defaults are also chosen from the data. Models with
 #' `maturity_at_age` data default to `"Empirical"` maturity, and all other
@@ -297,26 +301,51 @@ setup_default_parameters_template <- function(n_parameters = 1) {
 }
 
 # Choose the default Growth module type from the user input data.
-# Empirical weight-at-age triggers EWAA. If empirical weight-at-age is absent,
-# length compositions trigger model-derived Growth.
+# Population weight-at-age rows trigger EWAA. A fleet's rows are its catch and
+# index weight only. Without population rows, length compositions trigger
+# model-derived Growth.
 choose_default_Growth_module_type <- function(data) {
   is.FIMSFrame(data)
 
-  has_weight_at_age <- any(data@data$type == "weight_at_age", na.rm = TRUE)
+  is_weight_row <- data@data[["type"]] %in% "weight_at_age"
+  has_weight_at_age <- any(is_weight_row & is.na(data@data[["fleet"]]))
+  weight_fleets <- unique(data@data[["fleet"]][is_weight_row])
+  # Weights only under a fleet name are not the population's.
+  fleet_weight_note <- c(
+    "i" = "The {.var weight_at_age} rows all have a fleet name
+    ({.val {weight_fleets}}), so they give only each fleet's catch and index
+    weight, not the population weight at age.",
+    "i" = "For EWAA growth, which reads the population weight at age from the
+    data, give the population rows {.code fleet = NA}.",
+    "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
+    'weight_at_age'), fleet)} to see the rows for each fleet."
+  )
+  has_fleet_weight_only <- any(is_weight_row) && !has_weight_at_age
   has_length_comp <- any(data@data$type == "length_comp", na.rm = TRUE)
   has_fixed_age_length_conversion <- any(data@data$type == "age_to_length_conversion", na.rm = TRUE)
 
   if (has_weight_at_age) {
     cli::cli_inform(
-      "Empirical weight-at-age rows found. Growth defaults to {.val EWAA}."
+      "Population weight-at-age rows ({.code fleet = NA}) found. Growth
+      defaults to {.val EWAA}."
     )
 
     return("EWAA")
   }
 
   if (has_length_comp && has_fixed_age_length_conversion) {
+    # Fixed conversion rows are read only by EWAA, so with weights only under
+    # a fleet name these are likely data meant for EWAA. Growth at its default
+    # values would give the population weight at age, not those rows.
+    if (has_fleet_weight_only) {
+      cli::cli_warn(c(
+        "!" = "Growth defaults to {.val VonBertalanffySchnute}, which does not
+        read the fixed age-to-length conversion rows.",
+        fleet_weight_note
+      ))
+    }
     cli::cli_inform(c(
-      "Length compositions and fixed age-to-length conversion rows found, but empirical weight-at-age rows are absent.",
+      "Length compositions and fixed age-to-length conversion rows found, but population weight-at-age rows ({.code fleet = NA}) are absent.",
       "i" = "Growth defaults to {.val VonBertalanffySchnute}; length compositions will use the Growth-derived age-to-length conversion, not the supplied fixed conversion.",
       "i" = "Use {.fn setup_default_Growth} to choose a different Growth module explicitly."
     ))
@@ -326,7 +355,7 @@ choose_default_Growth_module_type <- function(data) {
 
   if (has_length_comp) {
     cli::cli_inform(c(
-      "Length compositions found and empirical weight-at-age rows are absent.",
+      "Length compositions found and population weight-at-age rows ({.code fleet = NA}) are absent.",
       "i" = "Growth defaults to {.val VonBertalanffySchnute}. Review Growth and length-weight parameter values before fitting.",
       "i" = "Use {.fn setup_default_Growth} to choose a different Growth module explicitly."
     ))
@@ -335,11 +364,12 @@ choose_default_Growth_module_type <- function(data) {
   }
 
   cli::cli_abort(c(
-    "Empirical weight-at-age rows are absent and length compositions are absent.",
+    "Population weight-at-age rows ({.code fleet = NA}) are absent and length compositions are absent.",
     "x" = "FIMS cannot choose a default Growth module from the available data.",
+    if (has_fleet_weight_only) fleet_weight_note,
     "i" = paste(
       "Use {.fn setup_default_Growth} to choose a Growth module explicitly,",
-      "or provide empirical weight-at-age data for the default {.val EWAA}",
+      "or provide population weight-at-age data for the default {.val EWAA}",
       "path or length-composition data for the default {.val VonBertalanffySchnute} path."
     )
   ))
@@ -398,11 +428,16 @@ setup_default_Growth <- function(
     if (!is.null(data)) {
       is.FIMSFrame(data)
 
-      has_weight_at_age <- any(data@data$type == "weight_at_age", na.rm = TRUE)
+      has_weight_at_age <- any(
+        data@data[["type"]] %in% "weight_at_age" & is.na(data@data[["fleet"]])
+      )
 
       if (!has_weight_at_age) {
         cli::cli_abort(c(
-          "{.val EWAA} Growth requires empirical weight-at-age data.",
+          "{.val EWAA} Growth requires empirical weight-at-age data for the
+          population, rows with {.code fleet = NA}.",
+          "i" = "Rows with a fleet name give only that fleet's catch and index
+          weight.",
           "i" = "Provide {.val weight_at_age} rows or use {.fn setup_default_Growth} with {.code module_type = \"VonBertalanffySchnute\"}."
         ))
       }

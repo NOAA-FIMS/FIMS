@@ -115,6 +115,43 @@ test_that("`setup_default_parameters()` defaults to VonBertalanffySchnute when w
   clear()
 })
 
+test_that("`setup_default_parameters()` warns when the only weight-at-age rows have a fleet name and fixed conversion rows are present", {
+  fleet_only_data <- data_big |>
+    dplyr::mutate(
+      fleet = dplyr::if_else(type == "weight_at_age", "fleet1", fleet)
+    )
+  fleet_only_frame <- FIMSFrame(fleet_only_data)
+
+  #' @description Test that weight-at-age rows only under a fleet name, with fixed age-to-length conversion rows as in data written for EWAA, do not choose EWAA, and that `setup_default_parameters()` warns that they are not the population weight at age.
+  expect_warning(
+    result <- setup_default_parameters(data = fleet_only_frame),
+    regexp = "all\\s+have\\s+a\\s+fleet\\s+name"
+  )
+  growth_type <- result |>
+    dplyr::filter(.data[["module_name"]] == "Growth") |>
+    dplyr::pull(.data[["module_type"]]) |>
+    unique()
+  #' @description Test that weight-at-age rows only under a fleet name, with length compositions, give the default VonBertalanffySchnute growth.
+  expect_equal(growth_type, "VonBertalanffySchnute")
+
+  #' @description Test that weight-at-age rows only under a fleet name, with no fixed conversion rows, give VonBertalanffySchnute growth with no warning, as growth then reads nothing it ignores.
+  expect_no_warning(suppressMessages(setup_default_parameters(
+    data = FIMSFrame(
+      dplyr::filter(fleet_only_data, type != "age_to_length_conversion")
+    )
+  )))
+
+  #' @description Test that, without length compositions, the stop for weight-at-age rows only under a fleet name names the fleet and says to give the population rows `fleet = NA`.
+  expect_error(
+    setup_default_parameters(
+      data = FIMSFrame(dplyr::filter(fleet_only_data, type != "length_comp"))
+    ),
+    regexp = "fleet\\s+name\\s+\\(\"fleet1\"\\).*`fleet = NA`"
+  )
+
+  clear()
+})
+
 test_that("`setup_default_parameters()` errors when neither weight-at-age nor length compositions are present", {
   data_without_growth_information <- FIMS::FIMSFrame(
     dplyr::filter(

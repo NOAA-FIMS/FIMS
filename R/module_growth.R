@@ -67,8 +67,6 @@ ewaa_growth <- function(weight_at_age) {
 #' @param length_edges Data: edges of the population length bins, or NULL
 #'   when neither the fleets nor the population have length bins.
 #' @return A list with weight at age and the mean and SD of length at age.
-#'   With length bins, it also has the 2 length-weight parameters, for the
-#'   weight at the midpoint of each fleet length bin.
 #' @noRd
 von_bertalanffy_schnute_growth <- function(age,
                                            log_growth_coefficient,
@@ -205,10 +203,6 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 
   list(
     weight_at_age = mean_weight,
-    # For the weight at the midpoint of each fleet length bin, reported as
-    # growth_derived_mean_WAA.
-    length_weight_a = length_weight_a,
-    length_weight_b = length_weight_b,
     mean_length_at_age = mean_length,
     sd_length_at_age = sd_length
   )
@@ -273,8 +267,7 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #'   is a matrix with 1 row per model year.
 #' @param n_years Number of model years.
 #' @return The outputs of von_bertalanffy_schnute_growth(), with 1 row per
-#'   year (n_years + 1 rows) for weight, mean and SD of length at age, and 1
-#'   value per year for length_weight_a and length_weight_b.
+#'   year (n_years + 1 rows) for weight, mean and SD of length at age.
 #' @noRd
 von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
                                                    n_years) {
@@ -296,8 +289,6 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
   weight_at_age <- matrix(0, n_rows, n_ages)
   mean_length <- matrix(0, n_rows, n_ages)
   sd_length <- matrix(0, n_rows, n_ages)
-  length_weight_a <- numeric(n_rows)
-  length_weight_b <- numeric(n_rows)
   previous_year <- NULL
   for (year in seq_len(n_rows)) {
     values <- lapply(parameters, function(value) {
@@ -365,29 +356,19 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
       )
     }
 
-    length_weight_a[year] <- exp(values[["log_length_weight_a"]])
-    length_weight_b[year] <- exp(values[["log_length_weight_b"]])
     at_length <- growth_at_length(
-      mean_length[year, ], sd_length[year, ], length_weight_a[year],
-      length_weight_b[year], inputs[["length_edges"]]
+      mean_length[year, ], sd_length[year, ],
+      exp(values[["log_length_weight_a"]]),
+      exp(values[["log_length_weight_b"]]), inputs[["length_edges"]]
     )
     weight_at_age[year, ] <- at_length[["weight_at_age"]]
   }
 
-  growth <- list(
+  list(
     weight_at_age = weight_at_age,
-    length_weight_a = length_weight_a,
-    length_weight_b = length_weight_b,
     mean_length_at_age = mean_length,
     sd_length_at_age = sd_length
   )
-  # With no length bins there is no length distribution (growth_at_length()).
-  if (is.null(inputs[["length_edges"]])) {
-    growth <- growth[
-      c("weight_at_age", "mean_length_at_age", "sd_length_at_age")
-    ]
-  }
-  growth
 }
 
 #' Mean length at age, von Bertalanffy with Schnute reference lengths
@@ -940,13 +921,10 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
   by_age <- function(output) {
     if (is.matrix(growth[[output]])) c(n_years + 1, n_ages) else n_ages
   }
-  is_by_year <- is.matrix(growth[["mean_length_at_age"]])
   needed <- list(
     weight_at_age = by_age("weight_at_age"),
     mean_length_at_age = by_age("mean_length_at_age"),
-    sd_length_at_age = by_age("sd_length_at_age"),
-    length_weight_a = if (is_by_year) n_years + 1 else 1,
-    length_weight_b = if (is_by_year) n_years + 1 else 1
+    sd_length_at_age = by_age("sd_length_at_age")
   )
   for (output in intersect(names(needed), names(growth))) {
     found <- if (is.matrix(growth[[output]])) {
