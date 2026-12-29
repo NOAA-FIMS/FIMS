@@ -8,6 +8,13 @@
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 116 rows and 11 columns.
 }
 \source{
+Li, B., Shertzer, K.W., Lynch, P.D., Ianelli, J.N., Legault, C.M.,
+Williams, E.H., Methot, R.D. Jr., Brooks, E.N., Deroba, J.J., Berger, A.M.,
+Sagarese, S.R., Brodziak, J.K.T., Taylor, I.G., Karp, M.A., Wetzel, C.R.,
+and Supernaw, M. 2021. A comparison of 4 primary age-structured stock
+assessment models used in the United States. Fishery Bulletin 119(2-3):
+149-167. \doi{10.7755/FB.119.2-3.5}
+
 \url{https://github.com/NOAA-FIMS/Age_Structured_Stock_Assessment_Model_Comparison}
 }
 \usage{

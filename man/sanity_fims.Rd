@@ -15,8 +15,8 @@ Invisibly, a list with \code{all_ok}, which is \code{TRUE} when every check is
 }
 \description{
 Prints the result of each convergence check that \code{\link[=fit_fims]{fit_fims()}} stored on
-the fit, similar to \code{sdmTMB::sanity()}. The checks and thresholds are the
-ones \code{\link[=fit_fims]{fit_fims()}} warns with:
+the fit, similar to \code{sdmTMB::sanity()} (Anderson et al. 2025). The checks
+and thresholds are the ones \code{\link[=fit_fims]{fit_fims()}} warns with:
 \itemize{
 \item \code{optimizer}: the nlminb convergence code is 0.
 \item \code{max_gradient}: the maximum absolute gradient is below 0.001. It fails
@@ -41,5 +41,12 @@ fit <- setup_default_parameters(data = data_4_model) |>
 sanity <- sanity_fims(fit)
 sanity[["all_ok"]]
 }
+}
+\references{
+Anderson, S.C., Ward, E.J., English, P.A., Barnett, L.A.K., and Thorson,
+J.T. 2025. sdmTMB: an R package for fast, flexible, and user-friendly
+generalized linear mixed effects models with spatial and spatiotemporal
+random fields. Journal of Statistical Software 115(2): 1-46.
+\doi{10.18637/jss.v115.i02}
 }
 \keyword{fit_fims}

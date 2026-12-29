@@ -382,6 +382,9 @@ choose_default_Growth_module_type <- function(data) {
 #' Modeling System (FIMS) model. It generates a tibble with fields for
 #' module name, module type, label, value, and estimation type.
 #' @details
+#' `"VonBertalanffySchnute"` is von Bertalanffy growth through the mean
+#' lengths at 2 reference ages (Schnute 1981).
+#'
 #' `"VonBertalanffySchnute"` parameters can vary by year, except the
 #' reference ages and the delta-method SDs and correlations. Give 1 row per
 #' model year, with the year in `timing`. Length is then carried along each
@@ -408,6 +411,10 @@ choose_default_Growth_module_type <- function(data) {
 #' @return
 #' A tibble containing default growth parameters. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
+#' @references
+#' Schnute, J. 1981. A versatile growth model with statistically stable
+#' parameters. Canadian Journal of Fisheries and Aquatic Sciences 38(9):
+#' 1128-1140. \doi{10.1139/f81-153}
 #' @export
 #' @keywords setup_default_parameters
 #' @seealso
@@ -644,7 +651,8 @@ setup_default_Selectivity <- function(
 #'   and can vary by year or by axis level, for example with [add_process()],
 #'   and can have a prior ([add_priors()]).
 #' * `"Power"`: the expected index is `q * E^(1 + power)`, the power
-#'   link of Stock Synthesis. `power < 0` means the index changes more slowly
+#'   link of Stock Synthesis (Methot and Wetzel 2013). `power < 0` means the
+#'   index changes more slowly
 #'   than the population (hyperstability), and `power > 0` faster
 #'   (hyperdepletion). `power` starts at 0 and is constant, so the form
 #'   starts as `"Linear"`. Set its `estimation_type` to `"fixed_effects"` to
@@ -660,6 +668,10 @@ setup_default_Selectivity <- function(
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default catchability parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
+#' @references
+#' Methot, R.D. and Wetzel, C.R. 2013. Stock synthesis: a biological and
+#' statistical framework for fish stock assessment and fishery management.
+#' Fisheries Research 142: 86-99. \doi{10.1016/j.fishres.2012.10.012}
 #' @export
 #' @seealso
 #' * [setup_default_parameters()]
@@ -732,6 +744,10 @@ setup_default_Catchability <- function(
 #' discards that die: capture F * (d + (1 - d) * R), with R the retention at
 #' age and d the `discard_mortality`. Total mortality Z adds removal F. With
 #' `discard_mortality` 1, removal F is capture F.
+#'
+#' Retention and removal F follow the FIMS discards design by Christopher M.
+#' Legault, Ian G. Taylor, Kyle W. Shertzer, Jon K. T. Brodziak, Nathan R.
+#' Vaughan and Matthew Supernaw.
 #'
 #' Every row starts constant. With `discard_mortality` 1, total catch data
 #' say nothing about retention. Below 1 they inform it only through Z.
@@ -1077,7 +1093,8 @@ fishing_cells <- function(cell_rows, amount_rows) {
 #' @references
 #' Lorenzen, K. 1996. The relationship between body weight and natural
 #' mortality in juvenile and adult fish: a comparison of natural ecosystems
-#' and aquaculture. Journal of Fish Biology 49: 627-647.
+#' and aquaculture. Journal of Fish Biology 49(4): 627-642.
+#' \doi{10.1111/j.1095-8649.1996.tb00060.x}
 #' @export
 #' @seealso
 #' * [setup_default_parameters()]
@@ -1317,7 +1334,8 @@ setup_default_DlnormDistribution <- function(
 #' This function sets up default parameters for the recruitment module of the
 #' population: a stock-recruit form, named in `module_type`, and the
 #' recruitment process. The forms are:
-#' * `"BevertonHolt"`, the default: the Beverton-Holt curve with steepness,
+#' * `"BevertonHolt"`, the default: the Beverton-Holt curve with steepness
+#'   (Francis 1992),
 #'   `R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))`. `R0`, unfished
 #'   recruitment, starts at 1e6 and is estimated on the log scale.
 #'   `steepness`, between 0.2 and 1 and estimated on the logit scale with
@@ -1325,10 +1343,11 @@ setup_default_DlnormDistribution <- function(
 #' * `"Mean"`: recruitment of R0 in every year, with no stock-recruit
 #'   relationship. `R0`, whose log is the mean of log recruitment, starts at
 #'   1e6 and is estimated on the log scale.
-#' * `"Ricker"`: the Ricker curve with steepness,
+#' * `"Ricker"`: the Ricker (1954) curve with steepness,
 #'   `R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))`, with `S0 = phi0 R0`. This is
 #'   `R = alpha S exp(-beta S)` with `alpha = (5 h)^1.25 / phi0` and
-#'   `beta = 1.25 log(5 h) / S0`, as in WHAM. `R0` starts at 1e6 and is
+#'   `beta = 1.25 log(5 h) / S0`, as in WHAM (Stock and Miller 2021).
+#'   `R0` starts at 1e6 and is
 #'   estimated on the log scale. Ricker steepness can be above 1, so it runs
 #'   from 0.2 to `steep_max`, a constant that starts at 5, and is estimated
 #'   on the logit scale with those bounds. `steepness` starts at 0.75 and is
@@ -1353,6 +1372,20 @@ setup_default_DlnormDistribution <- function(
 #' @return
 #' A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
+#' @references
+#' Francis, R.I.C.C. 1992. Use of risk analysis to assess fishery management
+#' strategies: a case study using orange roughy (*Hoplostethus atlanticus*) on
+#' the Chatham Rise, New Zealand. Canadian Journal of Fisheries and Aquatic
+#' Sciences 49(5): 922-930. \doi{10.1139/f92-102}
+#'
+#' Ricker, W.E. 1954. Stock and recruitment. Journal of the Fisheries
+#' Research Board of Canada 11(5): 559-623. \doi{10.1139/f54-039}
+#'
+#' Stock, B.C. and Miller, T.J. 2021. The Woods Hole Assessment Model
+#' (WHAM): a general state-space assessment framework that incorporates
+#' time- and age-varying processes via random effects and links to
+#' environmental covariates. Fisheries Research 240: 105967.
+#' \doi{10.1016/j.fishres.2021.105967}
 #' @export
 #' @keywords setup_default_parameters
 #' @seealso

@@ -91,7 +91,7 @@ or logit of a length.
 
 A multivariate normal prior scores 2 or more targets together, such as M
 and the von Bertalanffy growth coefficient k, with a mean and covariance
-from FishLife:
+from FishLife (Thorson et al. 2017):
 \code{cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)}, with \code{module_name = c("NaturalMortality", "Growth")}. Each target is named as above, and \code{mean} and \code{sigma} are on
 the scales \code{cbind()} names. Their values are in the order of \code{cbind()}.
 
@@ -210,5 +210,10 @@ setup_default_parameters(data_von_bertalanffy) |>
     module_name = c("NaturalMortality", "Growth")
   )
 }
+}
+\references{
+Thorson, J.T., Munch, S.B., Cope, J.M., and Gao, J. 2017. Predicting life
+history parameters for all fishes worldwide. Ecological Applications
+27(8): 2262-2276. \doi{10.1002/eap.1606}
 }
 \keyword{setup_default_parameters}
