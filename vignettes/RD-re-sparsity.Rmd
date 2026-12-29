@@ -67,7 +67,7 @@ nll <- nll - sum(dnorm(lambda[-1], phi * lambda[-length(lambda)], sd, log = TRUE
 nll <- nll - sum(dnorm(y, lambda, sdo, TRUE))
 ```
 
-Under this formulation, the process approach results in a sparse Hessian which is a function of the inverted covariance matrix, while the deviations approach results in a dense Hessian (Fig 1). Models were evaluated with RTMB (Kristensen, 2019) using the TMB package (Kristensen et al., 2016) in R (R Core Team, 2024). TMB relies on the Laplace approximation to integrate out random effects during an inner optimization step, and afterwards, the joint negative log likelihood is minimized with respect to the fixed effects. The Laplace approximation requires up to the second-order partial derivatives of the joint negative log likelihood with respect to the random effects to be evaluated at each inner optimization step. The computation cost of the Laplace approximation is primarily determined by the cost of inverting the Hessian, which is $O(N^3)$ for N-dimensional parameter space. As the number of random effects increases, the computational cost of inverting the dense Hessian from the deviations approach increases rapidly. Sparsity reduces this computational cost to $O(N)$ for an AR1 model, resulting in a slower increase in computational cost with increasing $N$.
+Under this formulation, the process approach results in a sparse Hessian which is a function of the inverted covariance matrix, while the deviations approach results in a dense Hessian (Fig 1). Models were evaluated with RTMB (Kristensen et al., 2026) using the TMB package (Kristensen et al., 2016) in R (R Core Team, 2024). TMB relies on the Laplace approximation to integrate out random effects during an inner optimization step, and afterwards, the joint negative log likelihood is minimized with respect to the fixed effects. The Laplace approximation requires up to the second-order partial derivatives of the joint negative log likelihood with respect to the random effects to be evaluated at each inner optimization step. The computation cost of the Laplace approximation is primarily determined by the cost of inverting the Hessian, which is $O(N^3)$ for N-dimensional parameter space. As the number of random effects increases, the computational cost of inverting the dense Hessian from the deviations approach increases rapidly. Sparsity reduces this computational cost to $O(N)$ for an AR1 model, resulting in a slower increase in computational cost with increasing $N$.
 
 ```{r ar1-hessian-figures, echo = FALSE, out.width = '49%', fig.show = 'hold', fig.alt = c('Six hundred by six hundred hessian matrices, showing a dense Hessian matrix for an AR1 model under the deviations parameterization and a sparse Hessian matrix for an AR1 model under the process parameterization.')}
 knitr::include_graphics(c(
@@ -171,3 +171,11 @@ knitr::include_graphics(c(
 ```
 
 **Figure 2.** Hessian matrix for random effects model with a first-order autoregressive (AR1) process on recruitment in a catch-at-age model using deviations approach (left) and process approach (right).
+
+## References
+
+Kristensen, K., Nielsen, A., Berg, C.W., Skaug, H., and Bell, B.M. 2016. TMB: automatic differentiation and Laplace approximation. Journal of Statistical Software 70(5): 1-21. [doi:10.18637/jss.v070.i05](https://doi.org/10.18637/jss.v070.i05)
+
+Kristensen, K., Nielsen, A., Albertsen, C.M., Berg, C.W., and Trijoulet, V. 2026. RTMB: an R package for fitting latent variable models with Template Model Builder. Ecology and Evolution 16(11): e74572. [doi:10.1002/ece3.74572](https://doi.org/10.1002/ece3.74572)
+
+R Core Team. 2024. R: a language and environment for statistical computing. R Foundation for Statistical Computing, Vienna, Austria. <https://www.R-project.org/>

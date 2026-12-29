@@ -39,7 +39,7 @@ code span.co{
 
 This vignette walks through the `VonBertalanffySchnute` growth pathway in FIMS fitting to simulated data with known growth parameters. The example shows how to create data, set up model-derived growth output, fit the model, compare estimated growth parameters to true parameters, and inspect the Growth outputs that feed length-based fleet calculations.
 
-The `VonBertalanffySchnute` growth module uses two reference ages to estimate the specific lengths on the growth curve instead of the standard $t_0$ and $L_{\infinity}$. Thus, the growth curve is defined by length at two reference ages, young and old, and the growth coefficient, $K$. In this example, the following three Growth parameters are estimated:
+The `VonBertalanffySchnute` growth module uses two reference ages (Schnute 1981) to estimate the specific lengths on the growth curve instead of the standard $t_0$ and $L_{\infinity}$. Thus, the growth curve is defined by length at two reference ages, young and old, and the growth coefficient, $K$. In this example, the following three Growth parameters are estimated:
 - `mean_length_young`
 - `mean_length_old`
 - `growth_coefficient`
@@ -66,7 +66,7 @@ where:
 - $\bar{W}_a$ is the mean weight at age $a$, in the units that $\alpha$ gives.
 - $\alpha$ and $\beta$ are `length_weight_a` and `length_weight_b`.
 - $f(L \mid a)$ is the normal density of length at age $a$, with mean $\mu_a$, the mean length at age, and SD $\sigma_a$, the SD of length at age.
-- $z_k$ and $w_k$ are the 10 Gauss-Hermite nodes and weights for a standard normal. The sum is exact for whole-number $\beta$ up to 19 when every node is above length 0.
+- $z_k$ and $w_k$ are the 10 Gauss-Hermite nodes and weights for a standard normal, computed by the method of Golub and Welsch (1969). The sum is exact for whole-number $\beta$ up to 19 when every node is above length 0.
 - $(x)_{+}$ counts lengths below 0 as 0. These occur only at CVs above about 0.2.
 
 Weight is convex in length, so the mean weight of an age is above the weight at its mean length. For $\beta = 3$ it is $\alpha \mu_a^3 (1 + 3\,CV_a^2)$, which is 3% above the weight at mean length at a CV of 0.1. Weight at age reads no length bins, so adding a fleet's length data or changing its bins does not change it.
@@ -815,3 +815,9 @@ age-at-length predictions
 ## Next Steps
 
 This vignette shows the baseline `VonBertalanffySchnute` growth-derived pathway. Small changes can be made to the generated example to see how Growth starting values, fleet length bins, length-at-age variability, reference ages, report settings, and downstream model outputs respond.
+
+## References
+
+Golub, G.H. and Welsch, J.H. 1969. Calculation of Gauss quadrature rules. Mathematics of Computation 23(106): 221-230. [doi:10.1090/S0025-5718-69-99647-1](https://doi.org/10.1090/S0025-5718-69-99647-1)
+
+Schnute, J. 1981. A versatile growth model with statistically stable parameters. Canadian Journal of Fisheries and Aquatic Sciences 38(9): 1128-1140. [doi:10.1139/f81-153](https://doi.org/10.1139/f81-153)

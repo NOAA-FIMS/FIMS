@@ -135,7 +135,8 @@ age, the 1 mean starts from the mean of the values given.
 \item \code{log(M) ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)}: an iid process by
 age and year.
 \item \code{log(M) ~ 1 + ar1(0 + age | year)}: an AR1 process across the ages of
-each year, with the years independent, as the term is in glmmTMB.
+each year, with the years independent, as the term is in glmmTMB
+(Brooks et al. 2017).
 \item \code{log(M) ~ 1 + ar1(ar1(0 + age | year))}: the 2D AR1 by age and year. The
 outer \code{ar1()} links the years with an AR1 process too.
 \item \code{log(M) ~ factor(age) + (1 | year)} on M given by age: 1 mean per age, and
@@ -337,7 +338,8 @@ structure. With \code{log_devs}, the same model holds those rows constant at
 
 \code{log_numbers_at_age ~ (1 | age:year)} with \code{module_name = "Population"}
 and \code{data} writes survival process error as the states of a state-space
-model, as in SAM and WHAM. The log numbers at each age above the
+model, as in SAM (Nielsen and Berg 2014) and WHAM (Stock and Miller
+2021). The log numbers at each age above the
 youngest, from the 2nd model year, are random effects, the states. Each
 state is normal around the log of the numbers the model predicts from
 the year before, N(a - 1, y - 1) exp(-Z(a - 1, y - 1)), with the process
@@ -452,5 +454,20 @@ parameters |>
     module_name = "Selectivity", fleet = "fleet1"
   )
 }
+}
+\references{
+Brooks, M.E., et al. 2017. glmmTMB balances speed and flexibility among
+packages for zero-inflated generalized linear mixed modeling. The R
+Journal 9(2): 378-400. \doi{10.32614/RJ-2017-066}
+
+Nielsen, A. and Berg, C.W. 2014. Estimation of time-varying selectivity
+in stock assessments using state-space models. Fisheries Research 158:
+96-101. \doi{10.1016/j.fishres.2014.01.014}
+
+Stock, B.C. and Miller, T.J. 2021. The Woods Hole Assessment Model
+(WHAM): a general state-space assessment framework that incorporates
+time- and age-varying processes via random effects and links to
+environmental covariates. Fisheries Research 240: 105967.
+\doi{10.1016/j.fishres.2021.105967}
 }
 \keyword{setup_default_parameters}

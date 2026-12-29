@@ -41,7 +41,8 @@ This function sets up default parameters for the recruitment module of the
 population: a stock-recruit form, named in \code{module_type}, and the
 recruitment process. The forms are:
 \itemize{
-\item \code{"BevertonHolt"}, the default: the Beverton-Holt curve with steepness,
+\item \code{"BevertonHolt"}, the default: the Beverton-Holt curve with steepness
+(Francis 1992),
 \verb{R = 0.8 R0 h S / (0.2 phi0 R0 (1 - h) + S (h - 0.2))}. \code{R0}, unfished
 recruitment, starts at 1e6 and is estimated on the log scale.
 \code{steepness}, between 0.2 and 1 and estimated on the logit scale with
@@ -49,10 +50,11 @@ those bounds, starts at 0.75 and is constant.
 \item \code{"Mean"}: recruitment of R0 in every year, with no stock-recruit
 relationship. \code{R0}, whose log is the mean of log recruitment, starts at
 1e6 and is estimated on the log scale.
-\item \code{"Ricker"}: the Ricker curve with steepness,
+\item \code{"Ricker"}: the Ricker (1954) curve with steepness,
 \verb{R = R0 (S / S0) (5 h)^(1.25 (1 - S / S0))}, with \verb{S0 = phi0 R0}. This is
 \verb{R = alpha S exp(-beta S)} with \verb{alpha = (5 h)^1.25 / phi0} and
-\verb{beta = 1.25 log(5 h) / S0}, as in WHAM. \code{R0} starts at 1e6 and is
+\verb{beta = 1.25 log(5 h) / S0}, as in WHAM (Stock and Miller 2021).
+\code{R0} starts at 1e6 and is
 estimated on the log scale. Ricker steepness can be above 1, so it runs
 from 0.2 to \code{steep_max}, a constant that starts at 5, and is estimated
 on the logit scale with those bounds. \code{steepness} starts at 0.75 and is
@@ -102,6 +104,21 @@ default_recruitment_parameters <- setup_default_Recruitment(
   distribution = "Dnorm"
 )
 }
+}
+\references{
+Francis, R.I.C.C. 1992. Use of risk analysis to assess fishery management
+strategies: a case study using orange roughy (\emph{Hoplostethus atlanticus}) on
+the Chatham Rise, New Zealand. Canadian Journal of Fisheries and Aquatic
+Sciences 49(5): 922-930. \doi{10.1139/f92-102}
+
+Ricker, W.E. 1954. Stock and recruitment. Journal of the Fisheries
+Research Board of Canada 11(5): 559-623. \doi{10.1139/f54-039}
+
+Stock, B.C. and Miller, T.J. 2021. The Woods Hole Assessment Model
+(WHAM): a general state-space assessment framework that incorporates
+time- and age-varying processes via random effects and links to
+environmental covariates. Fisheries Research 240: 105967.
+\doi{10.1016/j.fishres.2021.105967}
 }
 \seealso{
 \itemize{

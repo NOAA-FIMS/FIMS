@@ -11,6 +11,12 @@
 # Growth modules need inputs that are not parameters (weight data, ages,
 # reference ages), so each type also has an inputs function. Both are listed in
 # growth_modules at the bottom of this file.
+#
+# The von Bertalanffy-Schnute form and its interpolation and delta-method SDs
+# of length at age re-implement the C++ FIMS growth code of Adrianne Wilson,
+# with Elizabeth Perl on the SDs. See
+# https://github.com/NOAA-FIMS/FIMS/pull/1697 and
+# https://github.com/NOAA-FIMS/FIMS/pull/1898.
 
 #' Empirical weight at age (EWAA)
 #'

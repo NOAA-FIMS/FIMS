@@ -26,6 +26,9 @@ Modeling System (FIMS) model. It generates a tibble with fields for
 module name, module type, label, value, and estimation type.
 }
 \details{
+\code{"VonBertalanffySchnute"} is von Bertalanffy growth through the mean
+lengths at 2 reference ages (Schnute 1981).
+
 \code{"VonBertalanffySchnute"} parameters can vary by year, except the
 reference ages and the delta-method SDs and correlations. Give 1 row per
 model year, with the year in \code{timing}. Length is then carried along each
@@ -51,6 +54,11 @@ when no fish shrink.
 # Set up default growth parameters
 default_growth_parameters <- setup_default_Growth()
 }
+}
+\references{
+Schnute, J. 1981. A versatile growth model with statistically stable
+parameters. Canadian Journal of Fisheries and Aquatic Sciences 38(9):
+1128-1140. \doi{10.1139/f81-153}
 }
 \seealso{
 \itemize{

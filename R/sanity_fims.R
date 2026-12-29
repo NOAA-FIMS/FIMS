@@ -2,8 +2,8 @@
 #'
 #' @description
 #' Prints the result of each convergence check that [fit_fims()] stored on
-#' the fit, similar to `sdmTMB::sanity()`. The checks and thresholds are the
-#' ones [fit_fims()] warns with:
+#' the fit, similar to `sdmTMB::sanity()` (Anderson et al. 2025). The checks
+#' and thresholds are the ones [fit_fims()] warns with:
 #' * `optimizer`: the nlminb convergence code is 0.
 #' * `max_gradient`: the maximum absolute gradient is below 0.001. It fails
 #'   above 0.01, and then sdreport is skipped.
@@ -20,6 +20,12 @@
 #' @return
 #' Invisibly, a list with `all_ok`, which is `TRUE` when every check is
 #' `"OK"`, and `checks`, the tibble returned by [get_convergence()].
+#' @references
+#' Anderson, S.C., Ward, E.J., English, P.A., Barnett, L.A.K., and Thorson,
+#' J.T. 2025. sdmTMB: an R package for fast, flexible, and user-friendly
+#' generalized linear mixed effects models with spatial and spatiotemporal
+#' random fields. Journal of Statistical Software 115(2): 1-46.
+#' \doi{10.18637/jss.v115.i02}
 #' @export
 #' @keywords fit_fims
 #' @examples

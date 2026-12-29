@@ -82,7 +82,8 @@ default_natural_mortality_parameters <- setup_default_NaturalMortality(
 \references{
 Lorenzen, K. 1996. The relationship between body weight and natural
 mortality in juvenile and adult fish: a comparison of natural ecosystems
-and aquaculture. Journal of Fish Biology 49: 627-647.
+and aquaculture. Journal of Fish Biology 49(4): 627-642.
+\doi{10.1111/j.1095-8649.1996.tb00060.x}
 }
 \seealso{
 \itemize{

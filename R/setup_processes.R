@@ -97,7 +97,8 @@
 #' - `log(M) ~ cut(age, c(-Inf, 1, Inf)) + (1 | age:year)`: an iid process by
 #'   age and year.
 #' - `log(M) ~ 1 + ar1(0 + age | year)`: an AR1 process across the ages of
-#'   each year, with the years independent, as the term is in glmmTMB.
+#'   each year, with the years independent, as the term is in glmmTMB
+#'   (Brooks et al. 2017).
 #' - `log(M) ~ 1 + ar1(ar1(0 + age | year))`: the 2D AR1 by age and year. The
 #'   outer `ar1()` links the years with an AR1 process too.
 #' - `log(M) ~ factor(age) + (1 | year)` on M given by age: 1 mean per age, and
@@ -296,7 +297,8 @@
 #'
 #' `log_numbers_at_age ~ (1 | age:year)` with `module_name = "Population"`
 #' and `data` writes survival process error as the states of a state-space
-#' model, as in SAM and WHAM. The log numbers at each age above the
+#' model, as in SAM (Nielsen and Berg 2014) and WHAM (Stock and Miller
+#' 2021). The log numbers at each age above the
 #' youngest, from the 2nd model year, are random effects, the states. Each
 #' state is normal around the log of the numbers the model predicts from
 #' the year before, N(a - 1, y - 1) exp(-Z(a - 1, y - 1)), with the process
@@ -360,6 +362,20 @@
 #'   years and ages.
 #' @return The parameter tibble with the target's rows replaced and the
 #'   process's hyperparameter rows added.
+#' @references
+#' Brooks, M.E., et al. 2017. glmmTMB balances speed and flexibility among
+#' packages for zero-inflated generalized linear mixed modeling. The R
+#' Journal 9(2): 378-400. \doi{10.32614/RJ-2017-066}
+#'
+#' Nielsen, A. and Berg, C.W. 2014. Estimation of time-varying selectivity
+#' in stock assessments using state-space models. Fisheries Research 158:
+#' 96-101. \doi{10.1016/j.fishres.2014.01.014}
+#'
+#' Stock, B.C. and Miller, T.J. 2021. The Woods Hole Assessment Model
+#' (WHAM): a general state-space assessment framework that incorporates
+#' time- and age-varying processes via random effects and links to
+#' environmental covariates. Fisheries Research 240: 105967.
+#' \doi{10.1016/j.fishres.2021.105967}
 #' @keywords setup_default_parameters
 #' @export
 #' @examples
@@ -1408,7 +1424,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'
 #' A multivariate normal prior scores 2 or more targets together, such as M
 #' and the von Bertalanffy growth coefficient k, with a mean and covariance
-#' from FishLife:
+#' from FishLife (Thorson et al. 2017):
 #' `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean,
 #' sigma = prior_sigma)`, with `module_name = c("NaturalMortality",
 #' "Growth")`. Each target is named as above, and `mean` and `sigma` are on
@@ -1500,6 +1516,10 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   by age, the ages. A prior on a parameter scores each of its values and
 #'   takes neither.
 #' @return The parameter tibble with the prior's rows added.
+#' @references
+#' Thorson, J.T., Munch, S.B., Cope, J.M., and Gao, J. 2017. Predicting life
+#' history parameters for all fishes worldwide. Ecological Applications
+#' 27(8): 2262-2276. \doi{10.1002/eap.1606}
 #' @keywords setup_default_parameters
 #' @export
 #' @examples

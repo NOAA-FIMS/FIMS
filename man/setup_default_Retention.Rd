@@ -54,6 +54,10 @@ discards that die: capture F * (d + (1 - d) * R), with R the retention at
 age and d the \code{discard_mortality}. Total mortality Z adds removal F. With
 \code{discard_mortality} 1, removal F is capture F.
 
+Retention and removal F follow the FIMS discards design by Christopher M.
+Legault, Ian G. Taylor, Kyle W. Shertzer, Jon K. T. Brodziak, Nathan R.
+Vaughan and Matthew Supernaw.
+
 Every row starts constant. With \code{discard_mortality} 1, total catch data
 say nothing about retention. Below 1 they inform it only through Z.
 \code{\link[=initialize_fims]{initialize_fims()}} warns when a fleet estimates retention with

@@ -30,7 +30,8 @@ forms are:
 and can vary by year or by axis level, for example with \code{\link[=add_process]{add_process()}},
 and can have a prior (\code{\link[=add_priors]{add_priors()}}).
 \item \code{"Power"}: the expected index is \code{q * E^(1 + power)}, the power
-link of Stock Synthesis. \code{power < 0} means the index changes more slowly
+link of Stock Synthesis (Methot and Wetzel 2013). \code{power < 0} means the
+index changes more slowly
 than the population (hyperstability), and \code{power > 0} faster
 (hyperdepletion). \code{power} starts at 0 and is constant, so the form
 starts as \code{"Linear"}. Set its \code{estimation_type} to \code{"fixed_effects"} to
@@ -75,6 +76,11 @@ default_catchability_parameters <- setup_default_Catchability(
   module_type = "Power"
 )
 }
+}
+\references{
+Methot, R.D. and Wetzel, C.R. 2013. Stock synthesis: a biological and
+statistical framework for fish stock assessment and fishery management.
+Fisheries Research 142: 86-99. \doi{10.1016/j.fishres.2012.10.012}
 }
 \seealso{
 \itemize{
