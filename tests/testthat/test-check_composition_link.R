@@ -40,8 +40,8 @@ composition_sets <- tibble::tibble(
   )
 )
 # fleet1's age compositions of its retained catch compared with `link`.
-# comp_part() and with_fleet1_rows() are in helper-data-types.R, and cores
-# and with_retention() are in helper-retention.R.
+# comp_part() and with_fleet1_rows() are in helper-data-types.R, and
+# with_retention() is in helper-retention.R.
 retained_compared_with <- function(link) {
   comp_part("age_comp", "retained") |>
     dplyr::mutate(
@@ -65,14 +65,11 @@ test_that("`check_composition_link()` works with correct inputs", {
   expect_true(FIMS:::check_composition_link(
     composition_likelihood("age_comp_retained", "agecomp_retained_expected")
   ))
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` sets up retained age compositions compared with agecomp_retained_proportion, in each core.
-    expect_no_error(initialize_fims(
-      retention_parameters,
-      retained_compared_with("agecomp_retained_proportion")
-    ))
-  }
+  #' @description Test that `initialize_fims()` sets up retained age compositions compared with agecomp_retained_proportion.
+  expect_no_error(initialize_fims(
+    retention_parameters,
+    retained_compared_with("agecomp_retained_proportion")
+  ))
 })
 
 ## Edge handling ----
@@ -139,14 +136,11 @@ test_that("`check_composition_link()` returns correct error messages", {
     )),
     regexp = "fleet1.* has retained age composition data compared with more"
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` errors for retained age compositions compared with agecomp_proportion, in each core.
-    expect_error(
-      object = initialize_fims(
-        retention_parameters, retained_compared_with("agecomp_proportion")
-      ),
-      regexp = "retained age composition data compared with"
-    )
-  }
+  #' @description Test that `initialize_fims()` errors for retained age compositions compared with agecomp_proportion.
+  expect_error(
+    object = initialize_fims(
+      retention_parameters, retained_compared_with("agecomp_proportion")
+    ),
+    regexp = "retained age composition data compared with"
+  )
 })

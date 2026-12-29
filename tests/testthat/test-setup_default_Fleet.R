@@ -186,7 +186,6 @@ test_that("`setup_default_Fleet()` writes no Fmort from shares of the catch", {
 })
 
 test_that("`setup_default_Fleet()` writes Fmort from the catch rows when the fleet gives them", {
-  withr::local_options(fims.core = "schedule")
   # Catch for both sexes (sex NA) in every year, as for a crab fishery, and
   # retained catch by sex. data_with_axis() and uniform_partition() are in
   # helper-partition.R, and with_retention() in helper-retention.R.
@@ -327,7 +326,6 @@ test_that("`setup_default_Fleet()` returns correct error messages", {
     object = setup_default_Fleet(data = data, fleet = "not_a_fleet"),
     regexp = "Available fleet names"
   )
-  withr::local_options(fims.core = "schedule")
   # Catch in area a and retained catch in area b. Fmort follows the
   # catch rows, so the fleet has no Fmort row for area b, where its
   # retained catch says it fishes.

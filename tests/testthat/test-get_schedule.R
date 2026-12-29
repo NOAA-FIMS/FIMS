@@ -34,9 +34,9 @@ two_sex_data <- data_with_axis() |>
 test_that("get_schedule() works with correct inputs", {
   schedule <- get_schedule(default_parameters, data_4_model) |>
     expect_output()
-  # Only a fleet with catch data takes catch. The catch-at-age model gives a
-  # survey an F of exp(-200), too small to change Z.
-  #' @description Test that get_schedule() gives the catch-at-age model's order with no schedule inputs: rates, then spawning and the index at the start of the year, then the catch.
+  # Only a fleet with catch data takes catch, so survey1 has its index event
+  # but no catch event.
+  #' @description Test that get_schedule() gives the default order with no schedule inputs: rates, then spawning and the index at the start of the year, then the catch.
   expect_equal(
     object = dplyr::filter(schedule, year == 1)[["name"]],
     expected = c(
@@ -87,8 +87,8 @@ test_that("get_schedule() works with correct inputs", {
 test_that("get_schedule() returns correct outputs for edge cases", {
   schedule <- get_schedule(two_sex, two_sex_data) |>
     expect_output()
-  # Fleets are in the order of their first parameter row, as in the
-  # catch-at-age model, so the parameter rows are reversed within each fleet.
+  # Fleets are in the order of their first parameter row. So the fleets keep
+  # their order, and only the parameter rows within each fleet are reversed.
   reversed <- two_sex |>
     dplyr::mutate(row = dplyr::row_number()) |>
     dplyr::arrange(match(fleet, unique(fleet)), dplyr::desc(row)) |>

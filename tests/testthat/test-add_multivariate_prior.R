@@ -521,7 +521,6 @@ test_that("a multivariate normal prior on a constant M acts on k as its density 
 })
 
 test_that("a multivariate normal prior in a model with 2 sexes scores the values they share as 1 draw", {
-  withr::local_options(fims.core = "schedule")
   #' @description Test that a prior on M and k, each 1 value shared by both sexes, is 1 multivariate normal density of log M and log k.
   expect_equal(
     object = start_objective(
@@ -534,7 +533,6 @@ test_that("a multivariate normal prior in a model with 2 sexes scores the values
 })
 
 test_that("a multivariate normal prior scores the values of each sex, and a value both sexes share only once", {
-  withr::local_options(fims.core = "schedule")
   m_by_sex <- two_sex_parameters()
   # M by sex and 1 k for both sexes.
   shared_k <- add_m_k_prior(m_by_sex)
@@ -629,7 +627,6 @@ test_that("a multivariate normal prior scores the values of each sex, and a valu
 })
 
 test_that("a multivariate normal prior on values at 3 levels scores each value given the values it shares", {
-  withr::local_options(fims.core = "schedule")
   # 4 areas. q of survey1 is 1 value, M is 2 values, shared by north and
   # east and by south and west through map_group, and the fishery's
   # inflection point is 4 values, 1 per area.
@@ -985,7 +982,6 @@ test_that("`initialize_fims()` errors for a multivariate normal prior mean outsi
 })
 
 test_that("`initialize_fims()` errors for a multivariate normal prior on targets whose values do not nest", {
-  withr::local_options(fims.core = "schedule")
   # 3 areas. M is shared by north and middle, and the fishery's inflection
   # point by middle and south, so the M that north and middle share goes
   # with 2 values of the inflection point.

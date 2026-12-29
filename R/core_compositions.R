@@ -138,6 +138,137 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
   list(proportion = proportion, expected = proportion * sample_size)
 }
 
+#' The age-to-length key and conditional age-at-length of 1 fleet
+#'
+#' The age-to-length key, P(length bin | age), is either a fixed key from the
+#' data (1, or 1 per year), or, when initialize_fims() stored rebin weights
+#' for the fleet, the growth length distribution moved onto the fleet's
+#' length bins, 1 per model year when growth varies by year.
+#'
+#' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
+#' @param biology A list with the population's `growth`.
+#' @param numbers_for_composition The numbers at age the compositions come
+#'   from, years by ages.
+#' @param n_years The number of model years.
+#' @return A list with the `key` (NULL when the fleet has no length data),
+#'   the `derived` key quantities that are reported, and
+#'   `conditional_age_at_length`. The last 2 are empty lists when the fleet
+#'   has none.
+#' @noRd
+age_to_length_predictions <- function(fleet_data, biology,
+                                      numbers_for_composition, n_years) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  key <- if (utils::hasName(fleet_data, "age_to_length_conversion")) {
+    fleet_data[["age_to_length_conversion"]]
+  }
+  derived <- list()
+  if (utils::hasName(fleet_data, "rebin_weights")) {
+    growth <- biology[["growth"]]
+    length_probability <- growth[["length_probability"]]
+    # Mean weight at age implied by the fleet's key: weight at each bin's
+    # midpoint, averaged over P(length bin | age). Reported only.
+    weight_at_bin <- function(year) {
+      weight_at_length(
+        fleet_data[["length_bin_midpoints"]],
+        growth[["length_weight_a"]][year], growth[["length_weight_b"]][year]
+      )
+    }
+    if (is.matrix(length_probability)) {
+      key <- age_to_length_conversion_derived(
+        length_probability, fleet_data[["rebin_weights"]]
+      )
+      mean_weight_at_age <- key %*% weight_at_bin(1)
+      mean_weight_by_year <- RTMB::matrix(
+        as.vector(mean_weight_at_age), n_years, length(mean_weight_at_age),
+        byrow = TRUE
+      )
+    } else {
+      # Growth by year has 1 distribution per year, and 1 more for the year
+      # after the last model year, which has no fleet predictions.
+      key <- lapply(
+        length_probability[seq_len(n_years)], age_to_length_conversion_derived,
+        rebin_matrix = fleet_data[["rebin_weights"]]
+      )
+      mean_weight_by_year <- matrix(0, n_years, nrow(key[[1]]))
+      for (year in seq_len(n_years)) {
+        mean_weight_by_year[year, ] <- key[[year]] %*% weight_at_bin(year)
+      }
+    }
+    derived <- list(
+      age_to_length_conversion_derived = key,
+      growth_derived_mean_WAA = mean_weight_by_year
+    )
+  }
+
+  conditional_age_at_length <- list()
+  if (utils::hasName(fleet_data, "conditional_age_at_length")) {
+    observed <- fleet_data[["conditional_age_at_length"]]
+    conditional_age_at_length[["conditional_age_at_length_proportion"]] <-
+      expected_conditional_age_at_length(
+        numbers_for_composition, key,
+        observed[["year"]], observed[["length_bin"]],
+        ageing_error = if (utils::hasName(fleet_data, "ageing_error")) {
+          fleet_data[["ageing_error"]]
+        }
+      )
+  }
+  list(
+    key = key, derived = derived,
+    conditional_age_at_length = conditional_age_at_length
+  )
+}
+
+#' Expected age and length compositions of 1 fleet
+#'
+#' @inheritParams age_to_length_predictions
+#' @param age_to_length The fleet's age-to-length key, or NULL.
+#' @param catch_and_index The fleet's catch and index (fleet_totals()).
+#' @return A list with the `age` composition quantities and the `length`
+#'   composition quantities (an empty list when the fleet has no key).
+#' @noRd
+composition_predictions <- function(fleet_data, numbers_for_composition,
+                                    age_to_length, catch_and_index) {
+  has_age_comp <- utils::hasName(fleet_data, "age_comp")
+  age_composition <- evaluate_age_comp(
+    numbers_for_composition, if (has_age_comp) fleet_data[["age_comp"]]
+  )
+  age_quantities <- list(
+    agecomp_expected = age_composition[["expected"]],
+    agecomp_proportion = age_composition[["proportion"]]
+  )
+  # Ageing error moves the expected age composition from true to read ages.
+  # The length composition below uses true ages.
+  if (has_age_comp && utils::hasName(fleet_data, "ageing_error")) {
+    ageing_error <- fleet_data[["ageing_error"]]
+    age_quantities[["agecomp_expected"]] <- apply_ageing_error(
+      age_quantities[["agecomp_expected"]], ageing_error
+    )
+    age_quantities[["agecomp_proportion"]] <- apply_ageing_error(
+      age_quantities[["agecomp_proportion"]], ageing_error
+    )
+  }
+
+  length_quantities <- list()
+  if (!is.null(age_to_length)) {
+    length_composition <- evaluate_length_comp(
+      age_composition[["proportion"]], age_to_length,
+      if (utils::hasName(fleet_data, "length_comp")) fleet_data[["length_comp"]]
+    )
+    length_quantities <- list(
+      lengthcomp_expected = length_composition[["expected"]],
+      lengthcomp_proportion = length_composition[["proportion"]],
+      catch_numbers_at_length = apply_age_to_length_conversion(
+        catch_and_index[["catch_numbers_at_age"]], age_to_length
+      ),
+      index_numbers_at_length = apply_age_to_length_conversion(
+        catch_and_index[["index_numbers_at_age"]], age_to_length
+      )
+    )
+  }
+  list(age = age_quantities, length = length_quantities)
+}
+
 # Checks ------------------------------------------------------------------------
 
 # The composition data set types (data_set_type() in R/data_types.R), in

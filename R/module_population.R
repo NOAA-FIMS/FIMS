@@ -3,7 +3,6 @@
 # The Population module type has no forms. Its parameters are the
 # proportion female, the share of recruits in each category, the survival
 # deviations and the states of numbers at age. The model reads them in
-# population_biology() and population_dynamics() (R/core_catch_at_age.R), and
 # schedule_biology() and event_states() (R/core_schedule_step_year.R,
 # R/core_schedule_events.R). Natural mortality and the initial numbers at age
 # are modules of the population (R/module_natural_mortality.R and
@@ -15,8 +14,7 @@
 # - recruitment_proportion: the share of recruits in each category, written
 #   by add_recruitment_split().
 # - spawning_fraction: the fraction of the year at which spawning output is
-#   read, 1 value or 1 per year. 0 when not given, as in the catch-at-age
-#   model.
+#   read, 1 value or 1 per year. 0 when not given.
 # - log_survival_devs: the log deviation of survival into each age above the
 #   youngest, from the 2nd model year (add_survival_deviation_rows()). Their
 #   process has mean 0 and no expected_mean row, as recruitment log_devs
@@ -34,19 +32,17 @@ population_declaration <- list(
   owner = NULL,
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
-    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+    ~is_input, ~process_mean, ~process_structures,
     "proportion_female", "each_or_all", "no", TRUE, "identity", -Inf, Inf,
-    FALSE, FALSE, NA, NA,
-    "recruitment_proportion", NA, NA, TRUE, "identity", -Inf, Inf, TRUE,
     FALSE, NA, NA,
-    "spawning_fraction", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, TRUE,
-    NA, NA,
-    "log_survival_devs", "each_after_first", "after_first", FALSE,
-    "identity", -Inf, Inf, FALSE, FALSE, "zero",
-    c("iid", "ar1_age", "ar1_age_year"),
-    "log_numbers_at_age", "each_after_first", "after_first", TRUE,
-    "identity", -Inf, Inf, FALSE, FALSE, "log_predicted_numbers_at_age",
+    "recruitment_proportion", NA, NA, TRUE, "identity", -Inf, Inf, FALSE, NA,
+    NA,
+    "spawning_fraction", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, NA, NA,
+    "log_survival_devs", "each_after_first", "after_first", FALSE, "identity",
+    -Inf, Inf, FALSE, "zero", c("iid", "ar1_age", "ar1_age_year"),
+    "log_numbers_at_age", "each_after_first", "after_first", TRUE, "identity",
+    -Inf, Inf, FALSE, "log_predicted_numbers_at_age",
     c("iid", "ar1_age", "ar1_age_year")
   )
 )

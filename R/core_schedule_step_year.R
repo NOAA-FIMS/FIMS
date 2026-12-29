@@ -2,12 +2,10 @@
 # after the last
 #
 # schedule_model() is the model function of the "Schedule" model type
-# (model_functions in R/core_model.R), which initialize_fims() builds when
-# options(fims.core = "schedule"). It makes the biology by category
+# (model_functions in R/core_model.R). It makes the biology by category
 # (schedule_biology()), runs the history and the unfished history with the
-# same year step (step_year()), and returns the quantities the catch-at-age
-# model returns, by the same names, so the likelihood and the report read
-# them the same way.
+# same year step (step_year()), and returns the quantities the likelihood and
+# the report read, by name (model_quantities in R/core_model.R).
 #
 # step_year() runs the year's events (R/core_schedule_events.R) in the order of
 # the schedule (R/build_schedule.R). Between 2 events,
@@ -23,7 +21,7 @@
 # would still be right. Every row or column taken from the numbers keeps
 # `drop = FALSE`, so 1 category stays a matrix.
 #
-# Conventions, as in the catch-at-age model:
+# Conventions:
 # - Rows of the records are model years 1 to n_years. Numbers at age and
 #   the spawning quantities have 1 more row, the start of the year after the
 #   last model year, which uses the last year's rates.
@@ -846,7 +844,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
 #' Predictions of the schedule core
 #'
 #' The model has 1 population. Its quantities are kept by category. The
-#' catch-at-age model's names hold the pooled values: sums over categories
+#' names of model_quantities hold the pooled values: sums over categories
 #' for numbers, biomass and catch, and means weighted by numbers at age for
 #' rates and proportions at age.
 #'
@@ -950,7 +948,7 @@ schedule_model <- function(module_parameters, model_data) {
 }
 
 #' The rates, proportions and weights at age of some categories, by the
-#' catch-at-age model's names
+#' names of model_quantities
 #'
 #' With 1 category these are its values. With more, each is the mean over
 #' the categories weighted by numbers at age at the start of the year. The
@@ -1109,8 +1107,8 @@ population_by_category <- function(biology, by_category, records, model_data) {
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param biology The output of schedule_biology().
 #' @param records The records of the history.
-#' @return A list by fleet of predicted quantities, named and ordered as in
-#'   the catch-at-age model.
+#' @return A list by fleet of predicted quantities, named as in
+#'   model_quantities.
 #' @noRd
 schedule_fleet_predictions <- function(model_data, biology, records) {
   reads <- model_data[["schedule"]][["survey_reads"]]
@@ -1174,8 +1172,7 @@ component_predictions <- function(model_data, biology, records, fleets,
 #' @param biology The output of schedule_biology().
 #' @param records The records of the history.
 #' @param n_years The number of model years.
-#' @return A list of predicted quantities, named and ordered as in the
-#'   catch-at-age model.
+#' @return A list of predicted quantities, named as in model_quantities.
 #' @noRd
 observation_predictions <- function(fleet_data, fleet, categories, read,
                                     biology, records, n_years) {
@@ -1281,7 +1278,7 @@ in_fleet_weight <- function(numbers_by_category, category_rows, fleet_data,
 #' until the year loop has made E. So the year step records these fleets with
 #' q = 1 (fleet_biology()), and their q is applied here, after the year loop.
 #' E sums the categories of the fleet's primary read, in the units of its
-#' index data, as in the catch-at-age model. check_catchability_rows() and
+#' index data. check_catchability_rows() and
 #' check_index_catchability_components() have checked that the fleet's rows
 #' and index data have no axis levels, so q is the same in every category.
 #' q scales every survey read of the fleet. It is the same in every age and
@@ -1333,8 +1330,8 @@ apply_index_catchability <- function(module_parameters, model_data, biology,
 
 #' A fleet's catch and index by year, in its data's units
 #'
-#' The same quantities, in the same order, as catch_and_index_predictions()
-#' in R/core_catch_at_age.R.
+#' The catch and index quantities of model_quantities, in the order the
+#' report gives them.
 #' @noRd
 fleet_totals <- function(catch_numbers_at_age, catch_weight_at_age,
                          index_numbers_at_age, index_weight_at_age,

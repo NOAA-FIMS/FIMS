@@ -9,15 +9,11 @@
 
 # add_transition ----
 ## Setup ----
-# The transitions run in the schedule core. data_with_axis(),
-# uniform_partition() and split_population_rows() are in helper-partition.R.
-withr::local_options(fims.core = "schedule")
+# data_with_axis(), uniform_partition() and split_population_rows() are in
+# helper-partition.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
-one_area_input <- withr::with_options(
-  list(fims.core = "catch_at_age"),
-  initialize_fims(default_parameters, data_4_model)
-)
+one_area_input <- initialize_fims(default_parameters, data_4_model)
 one_area_obj <- get_obj(fit_fims(one_area_input, optimize = FALSE))
 ages <- get_ages(data_4_model)
 

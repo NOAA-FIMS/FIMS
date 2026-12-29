@@ -68,9 +68,7 @@ osa_residuals <- function(fit, method = "fullGaussian") {
   # With axes, 1 fleet can have several index or catch data sets, such as an
   # index by sex. Each data set's levels tell its rows apart, as in
   # get_estimates().
-  components <- if (utils::hasName(model_data, "schedule")) {
-    model_data[["schedule"]][["components"]]
-  }
+  components <- model_data[["schedule"]][["components"]]
   # Index and catch observations have 1 value per model year.
   observation_rows <- lapply(seq_along(likelihoods), function(i) {
     if (is.null(osa[["positions"]][[i]])) {
@@ -79,10 +77,8 @@ osa_residuals <- function(fit, method = "fullGaussian") {
     component <- likelihoods[[i]]
     is_observed <- !is.na(component[["observed"]])
     n_observed <- sum(is_observed)
-    axis_levels <- if (!is.null(components)) {
-      key <- components[[names(likelihoods)[i]]][["key"]]
-      key[rep(1, n_observed), , drop = FALSE]
-    }
+    key <- components[[names(likelihoods)[i]]][["key"]]
+    axis_levels <- key[rep(1, n_observed), , drop = FALSE]
     # The type and disposition of its rows, such as "catch" and "retained",
     # not its data set type, "catch_retained" (data_set_type()).
     data_set <- dplyr::select(

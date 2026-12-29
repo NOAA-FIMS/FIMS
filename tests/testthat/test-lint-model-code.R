@@ -30,7 +30,7 @@
 source_directory <- testthat::test_path("..", "..", "R")
 # Each data type's file is read by pattern, so a new data type is checked.
 model_files <- c(
-  "core_model.R", "core_catch_at_age.R", "core_compositions.R",
+  "core_model.R", "core_compositions.R",
   "module_selectivity.R", "module_maturity.R", "module_recruitment.R",
   "module_growth.R", "density_functions.R", "core_age_to_length_keys.R",
   "core_math.R", "module_registry.R", "build_parameters.R", "output_report.R",

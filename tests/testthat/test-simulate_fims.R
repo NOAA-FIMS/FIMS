@@ -164,11 +164,10 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
 })
 
 test_that("`simulate_fims()` puts an index by sex, and a pooled index, on their own rows", {
-  # The survey index by sex and pooled over sexes on the schedule core, with
-  # a tiny sd, so each simulated value is its data set's expected index to
-  # about 1e-6. Males have the higher M, so the 2 sexes have different
-  # expected indices. data_with_axis() is in helper-partition.R.
-  withr::local_options(fims.core = "schedule")
+  # The survey index by sex and pooled over sexes, with a tiny sd, so each
+  # simulated value is its data set's expected index to about 1e-6. Males
+  # have the higher M, so the 2 sexes have different expected indices.
+  # data_with_axis() is in helper-partition.R.
   pooled <- data_with_axis()
   survey_index <- dplyr::filter(pooled, type == "index", fleet == "survey1") |>
     dplyr::mutate(
@@ -214,10 +213,9 @@ test_that("`simulate_fims()` puts an index by sex, and a pooled index, on their 
 })
 
 test_that("`simulate_fims()` puts conditional age-at-length by sex on its own rows", {
-  # fleet1's conditional age-at-length by sex on the schedule core, with a
-  # tiny sd, so each simulated value is its sex's expected proportion. Each
-  # data set by sex has its own conditional age-at-length rows.
-  withr::local_options(fims.core = "schedule")
+  # fleet1's conditional age-at-length by sex, with a tiny sd, so each
+  # simulated value is its sex's expected proportion. Each data set by sex
+  # has its own conditional age-at-length rows.
   data_4_model <- FIMSFrame(data_big)
   ages <- get_ages(data_4_model)
   caal_rows <- tidyr::expand_grid(
@@ -506,7 +504,7 @@ test_that("`redraw_random_effects()` redraws a correlated process with its corre
   clear()
 })
 
-test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve plus residuals from its process, on both cores", {
+test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve plus residuals from its process", {
   # log_r around the curve with a constant sd of 0.3, iid or AR1 with a
   # constant rho of 0.6. log_r is the only random effect, so its residuals
   # are the first draws after the seed, drawn again here from stats::rnorm().
@@ -545,30 +543,25 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
       residuals = ar1_residuals
     )
   )
-  for (core in c("catch_at_age", "schedule")) {
-    for (structure in names(cases)) {
-      input <- withr::with_options(
-        list(fims.core = core),
-        initialize_fims(cases[[structure]][["parameters"]], data_missing)
-      )
-      redrawn <- withr::with_seed(
-        1, FIMS:::redraw_random_effects(input[["parameters"]], input)
-      )
-      # The curve at the redrawn values, which reads the redrawn recruitment
-      # of the years before.
-      curve <- FIMS:::model_predictions(redrawn, input[["model_data"]])[[
-        "population"
-      ]][["log_expected_recruitment"]]
-      #' @description Test that each redrawn log_r value is the stock-recruit curve at the redrawn values plus its residual, iid and AR1, on both cores.
-      expect_lt(
-        object = max(abs(
-          as.vector(redrawn[["Recruitment.log_r"]]) - curve -
-            cases[[structure]][["residuals"]]
-        )),
-        expected = 1e-12,
-        label = paste(core, structure)
-      )
-    }
+  for (structure in names(cases)) {
+    input <- initialize_fims(cases[[structure]][["parameters"]], data_missing)
+    redrawn <- withr::with_seed(
+      1, FIMS:::redraw_random_effects(input[["parameters"]], input)
+    )
+    # The curve at the redrawn values, which reads the redrawn recruitment
+    # of the years before.
+    curve <- FIMS:::model_predictions(redrawn, input[["model_data"]])[[
+      "population"
+    ]][["log_expected_recruitment"]]
+    #' @description Test that each redrawn log_r value is the stock-recruit curve at the redrawn values plus its residual, iid and AR1.
+    expect_lt(
+      object = max(abs(
+        as.vector(redrawn[["Recruitment.log_r"]]) - curve -
+          cases[[structure]][["residuals"]]
+      )),
+      expected = 1e-12,
+      label = structure
+    )
   }
 })
 

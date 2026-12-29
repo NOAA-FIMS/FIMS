@@ -599,9 +599,9 @@ test_that("the tape with a data type's own expected values is valid away from th
 test_that("the tape with retained and discarded catch is valid away from the start", {
   # With discard_mortality 1, retention leaves Z unchanged, so the form
   # changes the objective only through the expected retained and discarded
-  # catch. The form case checks retention through Z. with_retention(),
-  # estimate_retention() and cores are in helper-retention.R, and
-  # catch_part() and with_catch_rows() are in helper-data-types.R.
+  # catch. The form case checks retention through Z. with_retention() and
+  # estimate_retention() are in helper-retention.R, and catch_part() and
+  # with_catch_rows() are in helper-data-types.R.
   parameters <- with_retention(
     default_parameters, data_4_model,
     asymptote = stats::plogis(0.5)
@@ -610,19 +610,16 @@ test_that("the tape with retained and discarded catch is valid away from the sta
   data <- with_catch_rows(
     catch_part("retained"), catch_part("discarded", unit = "number")
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    retape <- retape_difference(parameters, data)
+  retape <- retape_difference(parameters, data)
 
-    #' @description Test that the tape with retained and discarded catch equals a new tape at a perturbed point, with retention estimated and discard mortality 1, in each core.
-    expect_retape_matches(
-      retape,
-      nonzero_gradient = c(
-        "Retention.fleet1.inflection_point", "Retention.fleet1.logit_asymptote"
-      ),
-      label = paste("retained and discarded catch", core)
-    )
-  }
+  #' @description Test that the tape with retained and discarded catch equals a new tape at a perturbed point, with retention estimated and discard mortality 1.
+  expect_retape_matches(
+    retape,
+    nonzero_gradient = c(
+      "Retention.fleet1.inflection_point", "Retention.fleet1.logit_asymptote"
+    ),
+    label = "retained and discarded catch"
+  )
 })
 
 test_that("the tape with retained and discarded compositions is valid away from the start", {
@@ -642,19 +639,16 @@ test_that("the tape with retained and discarded compositions is valid away from 
     asymptote = stats::plogis(0.5)
   ) |>
     estimate_retention()
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    retape <- retape_difference(parameters, data)
+  retape <- retape_difference(parameters, data)
 
-    #' @description Test that the tape with retained and discarded age, length and conditional age-at-length compositions equals a new tape at a perturbed point, with retention estimated and discard mortality 1, in each core.
-    expect_retape_matches(
-      retape,
-      nonzero_gradient = c(
-        "Retention.fleet1.inflection_point", "Retention.fleet1.logit_asymptote"
-      ),
-      label = paste("retained and discarded compositions", core)
-    )
-  }
+  #' @description Test that the tape with retained and discarded age, length and conditional age-at-length compositions equals a new tape at a perturbed point, with retention estimated and discard mortality 1.
+  expect_retape_matches(
+    retape,
+    nonzero_gradient = c(
+      "Retention.fleet1.inflection_point", "Retention.fleet1.logit_asymptote"
+    ),
+    label = "retained and discarded compositions"
+  )
 })
 
 test_that("the tape with priors is valid away from the start", {

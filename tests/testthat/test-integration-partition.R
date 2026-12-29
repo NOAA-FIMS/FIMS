@@ -9,8 +9,8 @@
 
 # integration_partition ----
 ## Setup ----
-# Tests of a model with a partition, run by the schedule core, against the
-# catch-at-age model with no partition. data_with_axis(), uniform_partition()
+# Tests of a model with a partition against the same model with no
+# partition, 1 category. data_with_axis(), uniform_partition()
 # and split_population_rows() are in helper-partition.R, and the model
 # configurations in helper-core-configurations.R. The seeded errors (an
 # unknown level in a formula, a missing axis column in the data,
@@ -18,20 +18,16 @@
 # category) are in test-add_partition.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
-one_sex_input <- withr::with_options(
-  list(fims.core = "catch_at_age"),
-  initialize_fims(default_parameters, data_4_model)
-)
+one_sex_input <- initialize_fims(default_parameters, data_4_model)
 one_sex_obj <- get_obj(fit_fims(one_sex_input, optimize = FALSE))
 
-#' A model input and its objective, built by the schedule core
+#' A model input and its objective
 #'
 #' @param parameters A parameter tibble.
 #' @param data A data frame for FIMSFrame().
 #' @return A list with the `input` from initialize_fims() and the objective
 #'   (`obj`).
 schedule_model <- function(parameters, data) {
-  withr::local_options(fims.core = "schedule")
   input <- initialize_fims(parameters, FIMSFrame(data))
   list(input = input, obj = get_obj(fit_fims(input, optimize = FALSE)))
 }
@@ -63,13 +59,13 @@ test_that("a partition with the same biology in every category gives the pooled 
     object = names(uniform[["obj"]][["env"]][["par"]]),
     expected = names(one_sex_obj[["env"]][["par"]])
   )
-  #' @description Test that a uniform sex axis with an even split gives the joint negative log-likelihood of the catch-at-age model with no axes, away from the starting values.
+  #' @description Test that a uniform sex axis with an even split gives the joint negative log-likelihood of the model with no axes, away from the starting values.
   expect_equal(
     object = joint_at_move(uniform[["obj"]]),
     expected = joint_at_move(one_sex_obj),
     tolerance = 1e-12
   )
-  #' @description Test that a uniform sex axis with an even split gives the gradient of the catch-at-age model with no axes.
+  #' @description Test that a uniform sex axis with an even split gives the gradient of the model with no axes.
   expect_equal(
     object = joint_at_move(uniform[["obj"]], order = 1),
     expected = joint_at_move(one_sex_obj, order = 1),
@@ -94,32 +90,32 @@ test_that("a partition with the same biology in every category gives the pooled 
   )
 })
 
-test_that("an even split gives the catch-at-age model in each configuration", {
-  # The numbers at age of the schedule core are a [category, age] matrix. A
-  # vector by age times that matrix is recycled down its columns with no
-  # error, which mixes the ages of 2 categories. With 1 category the result
-  # is still right, so each configuration with weight at age data is split
-  # into 2 sexes with the same biology and an even split. Fecundity by sex is
-  # data, so it cannot stand in for weight at age from von Bertalanffy
-  # growth, and those configurations run with no axes.
+test_that("an even split gives the model with no axes in each configuration", {
+  # The numbers at age are a [category, age] matrix. A vector by age times
+  # that matrix is recycled down its columns with no error, which mixes the
+  # ages of 2 categories. With 1 category the result is still right, so each
+  # configuration with weight at age data is split into 2 sexes with the same
+  # biology and an even split, and compared with the model with no axes.
+  # Fecundity by sex is data, so it cannot stand in for weight at age from
+  # von Bertalanffy growth, and those configurations are left out. The C++
+  # reference test checks von Bertalanffy growth with no axes.
   # core_configurations() is in helper-core-configurations.R. By default the
   # configurations below run, which vary M, selectivity and q by age or
   # year, correlate the yearly deviations of 2 selectivity parameters,
-  # compute q from the index after the year steps, compute M from
-  # weight at age, read ages through a conditional age-at-length key, carry
-  # lengths along cohorts with growth by year, and score compositions with
-  # multinomial offsets. All 43 run with RUN_SLOW_TESTS=true.
+  # compute q from the index after the year steps, compute M from weight at
+  # age, read ages through a conditional age-at-length key, and score
+  # compositions with multinomial offsets. All of those with weight at age
+  # run with RUN_SLOW_TESTS=true.
   configurations <- core_configurations()
   if (Sys.getenv("RUN_SLOW_TESTS") != "true") {
     configurations <- configurations[c(
       "default", "iid_log_M_age_year", "rw_slope", "ar1_log_q_blocks",
       "correlated_selectivity", "selectivity_AgeSpecific", "catchability_Power",
-      "natural_mortality_WeightBased", "caal_key_from_data", "von_bertalanffy",
-      "growth_by_year", "multinomial_given_offsets"
+      "natural_mortality_WeightBased", "caal_key_from_data",
+      "multinomial_given_offsets"
     )]
   }
-  objective <- function(parameters, data, core) {
-    withr::local_options(fims.core = core)
+  objective <- function(parameters, data) {
     frame <- FIMSFrame(data)
     get_obj(fit_fims(initialize_fims(parameters, frame), optimize = FALSE))
   }
@@ -132,22 +128,20 @@ test_that("an even split gives the catch-at-age model in each configuration", {
       stats::ave(seq_along(value_names), value_names, FUN = seq_along)
     )
   }
-  for (name in names(configurations)) {
+  can_split <- vapply(configurations, function(configuration) {
+    "weight_at_age" %in% configuration[["data"]][["type"]]
+  }, logical(1))
+  for (name in names(configurations)[can_split]) {
     parameters <- configurations[[name]][["parameters"]]
     data <- configurations[[name]][["data"]]
-    pooled <- objective(parameters, data, "catch_at_age")
-    schedule <- if ("weight_at_age" %in% data[["type"]]) {
-      objective(
-        uniform_partition(parameters),
-        data_with_axis(fecundity = list(female = 1, male = 1), data = data),
-        "schedule"
-      )
-    } else {
-      objective(parameters, data, "schedule")
-    }
+    pooled <- objective(parameters, data)
+    schedule <- objective(
+      uniform_partition(parameters),
+      data_with_axis(fecundity = list(female = 1, male = 1), data = data)
+    )
     pooled_keys <- value_keys(pooled)
     schedule_keys <- value_keys(schedule)
-    #' @description Test that the schedule core, split evenly where it can be, has the parameters of the catch-at-age model in each configuration.
+    #' @description Test that a model split evenly into 2 sexes has the parameters of the model with no axes, in each configuration with weight at age.
     expect_equal(
       object = sort(schedule_keys),
       expected = sort(pooled_keys),
@@ -159,14 +153,14 @@ test_that("an even split gives the catch-at-age model in each configuration", {
     schedule_move <- pooled_move[match(schedule_keys, pooled_keys)]
     pooled_at_move <- pooled[["env"]][["par"]] + pooled_move
     schedule_at_move <- schedule[["env"]][["par"]] + schedule_move
-    #' @description Test that the schedule core, split evenly where it can be, gives the joint negative log-likelihood of the catch-at-age model in each configuration, away from the starting values.
+    #' @description Test that a model split evenly into 2 sexes gives the joint negative log-likelihood of the model with no axes, in each configuration with weight at age, away from the starting values.
     expect_equal(
       object = schedule[["env"]][["f"]](schedule_at_move),
       expected = pooled[["env"]][["f"]](pooled_at_move),
       tolerance = 1e-12,
       label = paste(name, "joint negative log-likelihood")
     )
-    #' @description Test that the schedule core, split evenly where it can be, gives the gradient of the catch-at-age model in each configuration.
+    #' @description Test that a model split evenly into 2 sexes gives the gradient of the model with no axes, in each configuration with weight at age.
     expect_equal(
       object = as.vector(
         schedule[["env"]][["f"]](schedule_at_move, order = 1)
@@ -177,15 +171,15 @@ test_that("an even split gives the catch-at-age model in each configuration", {
     )
     # Spawning biomass, biomass and catch weight are reported but not all
     # read by the likelihood, so a recycle in them would not change the
-    # objective. The schedule core reports each quantity pooled over the
-    # categories first.
+    # objective. The model reports each quantity pooled over the categories
+    # first.
     schedule_report <- schedule[["report"]](schedule_at_move)
     pooled_report <- pooled[["report"]](pooled_at_move)
     for (quantity in c(
       "spawning_biomass", "biomass", "total_catch_numbers",
       "total_catch_weight", "spawning_biomass_ratio"
     )) {
-      #' @description Test that the schedule core, split evenly where it can be, reports the spawning biomass, biomass, catch and spawning biomass ratio of the catch-at-age model in each configuration, pooled over categories.
+      #' @description Test that a model split evenly into 2 sexes reports the spawning biomass, biomass, catch and spawning biomass ratio of the model with no axes, pooled over categories, in each configuration with weight at age.
       expect_equal(
         object = schedule_report[[quantity]][[1]],
         expected = pooled_report[[quantity]][[1]],
@@ -244,12 +238,9 @@ test_that("the tape of a model with a partition matches plain R", {
   )
   # compare_tape_with_plain_r() is in helper-tape-vs-r.R. The gradient is
   # compared at the first 3 points, or at all 20 with RUN_SLOW_TESTS=true.
-  comparison <- withr::with_options(
-    list(fims.core = "schedule"),
-    compare_tape_with_plain_r(
-      two_sex, FIMSFrame(index_by_sex),
-      n_gradient_points = if (Sys.getenv("RUN_SLOW_TESTS") == "true") 20 else 3
-    )
+  comparison <- compare_tape_with_plain_r(
+    two_sex, FIMSFrame(index_by_sex),
+    n_gradient_points = if (Sys.getenv("RUN_SLOW_TESTS") == "true") 20 else 3
   )
   #' @description Test that the taped objective of a 2-sex model whose sexes differ equals the model in plain R, to 1e-10 relative, at 20 points near its starting values.
   expect_equal(

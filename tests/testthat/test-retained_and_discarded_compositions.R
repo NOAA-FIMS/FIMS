@@ -10,8 +10,8 @@
 # retained_and_discarded_compositions ----
 ## Setup ----
 # comp_part(), caal_part() and with_fleet1_rows() are in helper-data-types.R.
-# cores, with_retention(), estimate_retention(), model_report() and
-# by_year_age() are in helper-retention.R. reads_older and
+# with_retention(), estimate_retention(), model_report() and by_year_age()
+# are in helper-retention.R. reads_older and
 # ageing_error_rows() are in helper-ageing-error.R. The tests that fit a
 # model are in test-integration-retained-discarded-compositions.R.
 data_4_model <- FIMSFrame(data_big)
@@ -50,92 +50,75 @@ proportions_of <- function(x) x / rowSums(x)
 
 ## IO correctness ----
 test_that("`retained_and_discarded_compositions()` works with correct inputs", {
-  reports <- lapply(stats::setNames(cores, cores), function(core) {
-    model_report(retention_parameters, parts_data, core)
-  })
-  for (core in cores) {
-    report <- reports[[core]]
-    # A quantity of fleet1 by year and age, or by year and length bin.
-    fleet1 <- function(name) {
-      values <- report[[name]][[1]]
-      by_year_age(values, length(values) / n_years)
-    }
-    catch_at_age <- fleet1("catch_numbers_at_age")
-    retained <- t(t(catch_at_age) * retention)
-    discarded <- t(t(catch_at_age) * (1 - retention))
-    #' @description Test that the expected age composition of the retained catch is R times the catch at age, as proportions, read through ageing error, by hand, in each core.
+  report <- model_report(retention_parameters, parts_data)
+  # A quantity of fleet1 by year and age, or by year and length bin.
+  fleet1 <- function(name) {
+    values <- report[[name]][[1]]
+    by_year_age(values, length(values) / n_years)
+  }
+  catch_at_age <- fleet1("catch_numbers_at_age")
+  retained <- t(t(catch_at_age) * retention)
+  discarded <- t(t(catch_at_age) * (1 - retention))
+  #' @description Test that the expected age composition of the retained catch is R times the catch at age, as proportions, read through ageing error, by hand.
+  expect_equal(
+    object = fleet1("agecomp_retained_proportion"),
+    expected = proportions_of(retained) %*% reads_older,
+    tolerance = 1e-10
+  )
+  #' @description Test that the expected age composition of the discarded catch is 1 - R times the catch at age, as proportions, read through ageing error, by hand.
+  expect_equal(
+    object = fleet1("agecomp_discarded_proportion"),
+    expected = proportions_of(discarded) %*% reads_older,
+    tolerance = 1e-10
+  )
+  #' @description Test that the retained and discarded age compositions, weighted by the retained and discarded catch in numbers, give the age composition of all of the catch.
+  expect_equal(
+    object = (rowSums(retained) * fleet1("agecomp_retained_proportion") +
+      rowSums(discarded) * fleet1("agecomp_discarded_proportion")) /
+      rowSums(catch_at_age),
+    expected = fleet1("agecomp_proportion"),
+    tolerance = 1e-10
+  )
+  #' @description Test that the expected age composition of the retained catch is its proportions times the sample size of 200 in the years with data.
+  expect_equal(
+    object = fleet1("agecomp_retained_expected")[11:30, ],
+    expected = 200 * fleet1("agecomp_retained_proportion")[11:30, ],
+    tolerance = 1e-10
+  )
+  #' @description Test that the expected length composition of the retained catch is its proportions at true age moved to length by the key, as proportions, by hand.
+  expect_equal(
+    object = fleet1("lengthcomp_retained_proportion"),
+    expected = proportions_of(proportions_of(retained) %*% age_to_length),
+    tolerance = 1e-10
+  )
+  #' @description Test that the expected length composition of the discarded catch is its proportions at true age moved to length by the key, as proportions, by hand.
+  expect_equal(
+    object = fleet1("lengthcomp_discarded_proportion"),
+    expected = proportions_of(proportions_of(discarded) %*% age_to_length),
+    tolerance = 1e-10
+  )
+  # Conditional age-at-length rows are by year, then length bin: years 15
+  # and 20, bins 300, 400 and 500.
+  caal_years <- rep(c(15, 20), each = 3)
+  caal_bins <- match(rep(c(300, 400, 500), 2), length_bins)
+  for (part in c("retained", "discarded")) {
+    numbers <- if (part == "retained") retained else discarded
+    expected <- numbers[caal_years, ] * t(age_to_length[, caal_bins])
+    #' @description Test that the expected conditional age-at-length of the retained and discarded catch is that part of the catch at age times P(length bin | age), as proportions within each bin, read through ageing error, by hand.
     expect_equal(
-      object = fleet1("agecomp_retained_proportion"),
-      expected = proportions_of(retained) %*% reads_older,
+      object = by_year_age(
+        report[[paste0("conditional_age_at_length_", part, "_proportion")]][[1]],
+        n_ages
+      ),
+      expected = proportions_of(expected) %*% reads_older,
       tolerance = 1e-10,
-      label = core
+      label = part
     )
-    #' @description Test that the expected age composition of the discarded catch is 1 - R times the catch at age, as proportions, read through ageing error, by hand, in each core.
-    expect_equal(
-      object = fleet1("agecomp_discarded_proportion"),
-      expected = proportions_of(discarded) %*% reads_older,
-      tolerance = 1e-10,
-      label = core
-    )
-    #' @description Test that the retained and discarded age compositions, weighted by the retained and discarded catch in numbers, give the age composition of all of the catch, in each core.
-    expect_equal(
-      object = (rowSums(retained) * fleet1("agecomp_retained_proportion") +
-        rowSums(discarded) * fleet1("agecomp_discarded_proportion")) /
-        rowSums(catch_at_age),
-      expected = fleet1("agecomp_proportion"),
-      tolerance = 1e-10,
-      label = core
-    )
-    #' @description Test that the expected age composition of the retained catch is its proportions times the sample size of 200 in the years with data, in each core.
-    expect_equal(
-      object = fleet1("agecomp_retained_expected")[11:30, ],
-      expected = 200 * fleet1("agecomp_retained_proportion")[11:30, ],
-      tolerance = 1e-10,
-      label = core
-    )
-    #' @description Test that the expected length composition of the retained catch is its proportions at true age moved to length by the key, as proportions, by hand, in each core.
-    expect_equal(
-      object = fleet1("lengthcomp_retained_proportion"),
-      expected = proportions_of(proportions_of(retained) %*% age_to_length),
-      tolerance = 1e-10,
-      label = core
-    )
-    #' @description Test that the expected length composition of the discarded catch is its proportions at true age moved to length by the key, as proportions, by hand, in each core.
-    expect_equal(
-      object = fleet1("lengthcomp_discarded_proportion"),
-      expected = proportions_of(proportions_of(discarded) %*% age_to_length),
-      tolerance = 1e-10,
-      label = core
-    )
-    # Conditional age-at-length rows are by year, then length bin: years 15
-    # and 20, bins 300, 400 and 500.
-    caal_years <- rep(c(15, 20), each = 3)
-    caal_bins <- match(rep(c(300, 400, 500), 2), length_bins)
-    for (part in c("retained", "discarded")) {
-      numbers <- if (part == "retained") retained else discarded
-      expected <- numbers[caal_years, ] * t(age_to_length[, caal_bins])
-      #' @description Test that the expected conditional age-at-length of the retained and discarded catch is that part of the catch at age times P(length bin | age), as proportions within each bin, read through ageing error, by hand, in each core.
-      expect_equal(
-        object = by_year_age(
-          report[[paste0("conditional_age_at_length_", part, "_proportion")]][[1]],
-          n_ages
-        ),
-        expected = proportions_of(expected) %*% reads_older,
-        tolerance = 1e-10,
-        label = paste(core, part)
-      )
-    }
   }
   names_of_parts <- grep(
     "^(agecomp|lengthcomp|conditional_age_at_length)_(retained|discarded)",
-    names(reports[[1]]),
+    names(report),
     value = TRUE
-  )
-  #' @description Test that the catch-at-age and schedule cores give the same expected compositions of the retained and discarded catch.
-  expect_equal(
-    object = reports[["schedule"]][names_of_parts],
-    expected = reports[["catch_at_age"]][names_of_parts],
-    tolerance = 1e-10
   )
   #' @description Test that a fleet with age, length and conditional age-at-length data of its retained and discarded catch reports the 10 expected compositions of those parts.
   expect_length(names_of_parts, 10)
@@ -172,7 +155,7 @@ test_that("the schedule core gives retained compositions by sex from the retenti
     dplyr::bind_rows()
   report <- model_report(
     dplyr::bind_rows(uniform_partition(default_parameters), retention_by_sex),
-    by_sex_data, "schedule"
+    by_sex_data
   )
   # The report lists the 2 fleets, then the data sets with axis levels:
   # females, then males.
@@ -208,24 +191,18 @@ test_that("the schedule core gives retained compositions by sex from the retenti
 
 test_that("the tape with retained and discarded compositions gives the model in plain R", {
   parameters <- estimate_retention(retention_parameters)
-  for (core in cores) {
-    # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
-    comparison <- withr::with_options(
-      list(fims.core = core),
-      compare_tape_with_plain_r(
-        parameters, parts_data,
-        n_points = 3, n_gradient_points = 1
-      )
-    )
-    #' @description Test that the tape of a model with retained and discarded compositions and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values, in each core.
-    expect_equal(
-      object = c(
-        comparison[["value_failures"]], comparison[["gradient_failures"]]
-      ),
-      expected = character(0),
-      label = core
-    )
-  }
+  # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+  comparison <- compare_tape_with_plain_r(
+    parameters, parts_data,
+    n_points = 3, n_gradient_points = 1
+  )
+  #' @description Test that the tape of a model with retained and discarded compositions and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values.
+  expect_equal(
+    object = c(
+      comparison[["value_failures"]], comparison[["gradient_failures"]]
+    ),
+    expected = character(0)
+  )
 })
 
 ## Edge handling ----
@@ -233,22 +210,19 @@ test_that("`retained_and_discarded_compositions()` returns correct outputs for e
   retained_only <- with_fleet1_rows(
     comp_part("age_comp", "retained"), comp_part("length_comp", "retained")
   )
-  for (core in cores) {
-    report <- model_report(default_parameters, retained_only, core)
-    #' @description Test that a fleet with no Retention rows keeps every fish, so the expected compositions of its retained catch are those of all of its catch, in each core.
-    expect_equal(
-      object = report[c(
-        "agecomp_retained_proportion", "lengthcomp_retained_proportion"
-      )] |>
-        lapply(`[[`, 1),
-      expected = report[c("agecomp_proportion", "lengthcomp_proportion")] |>
-        lapply(`[[`, 1),
-      ignore_attr = TRUE,
-      label = core
-    )
-    #' @description Test that a fleet with no discarded compositions predicts none, in each core.
-    expect_false(any(grepl("discarded_proportion", names(report))))
-  }
+  report <- model_report(default_parameters, retained_only)
+  #' @description Test that a fleet with no Retention rows keeps every fish, so the expected compositions of its retained catch are those of all of its catch.
+  expect_equal(
+    object = report[c(
+      "agecomp_retained_proportion", "lengthcomp_retained_proportion"
+    )] |>
+      lapply(`[[`, 1),
+    expected = report[c("agecomp_proportion", "lengthcomp_proportion")] |>
+      lapply(`[[`, 1),
+    ignore_attr = TRUE
+  )
+  #' @description Test that a fleet with no discarded compositions predicts none.
+  expect_false(any(grepl("discarded_proportion", names(report))))
   report <- model_report(
     with_retention(default_parameters, data_4_model),
     data_4_model

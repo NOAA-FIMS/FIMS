@@ -9,7 +9,7 @@
 
 # retained_and_discarded_expected ----
 ## Setup ----
-# catch_part() and with_catch_rows() are in helper-data-types.R. cores,
+# catch_part() and with_catch_rows() are in helper-data-types.R.
 # with_retention(), estimate_retention(), model_report() and by_year_age()
 # are in helper-retention.R. The tests that fit a model are in
 # test-integration-retained-discarded-catch.R.
@@ -51,61 +51,59 @@ test_that("`retained_and_discarded_expected()` works with correct inputs", {
     dplyr::filter(type == "weight_at_age", timing == year) |>
     dplyr::arrange(age) |>
     dplyr::pull(observed)
-  for (core in cores) {
-    report <- model_report(retention_parameters, retained_mt, core)
-    catch_at_age <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
-    #' @description Test that the expected retained catch is the catch weight times retention (R), and the expected discarded catch is the catch in numbers times 1 - R, so each follows the unit of its rows, in each core.
-    expect_equal(
-      object = list(
-        report[["catch_retained_expected"]][[1]],
-        report[["catch_discarded_expected"]][[1]]
-      ),
-      expected = list(
-        report[["catch_retained_weight"]][[1]],
-        report[["catch_discarded_numbers"]][[1]]
-      )
+  report <- model_report(retention_parameters, retained_mt)
+  catch_at_age <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
+  #' @description Test that the expected retained catch is the catch weight times retention (R), and the expected discarded catch is the catch in numbers times 1 - R, so each follows the unit of its rows.
+  expect_equal(
+    object = list(
+      report[["catch_retained_expected"]][[1]],
+      report[["catch_discarded_expected"]][[1]]
+    ),
+    expected = list(
+      report[["catch_retained_weight"]][[1]],
+      report[["catch_discarded_numbers"]][[1]]
     )
-    #' @description Test that the expected retained catch in weight in 1 year is the catch at age times R times weight at age summed over ages, by hand, in each core.
-    expect_equal(
-      object = report[["catch_retained_expected"]][[1]][year],
-      expected = sum(retention * catch_at_age[year, ] * weight_at_age),
-      tolerance = 1e-12
+  )
+  #' @description Test that the expected retained catch in weight in 1 year is the catch at age times R times weight at age summed over ages, by hand.
+  expect_equal(
+    object = report[["catch_retained_expected"]][[1]][year],
+    expected = sum(retention * catch_at_age[year, ] * weight_at_age),
+    tolerance = 1e-12
+  )
+  #' @description Test that the expected discarded catch in numbers in 1 year is the catch at age times 1 - R summed over ages, by hand, all discards alive or dead.
+  expect_equal(
+    object = report[["catch_discarded_expected"]][[1]][year],
+    expected = sum((1 - retention) * catch_at_age[year, ]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the log expected values are the log of the expected values.
+  expect_equal(
+    object = list(
+      report[["log_catch_retained_expected"]][[1]],
+      report[["log_catch_discarded_expected"]][[1]]
+    ),
+    expected = list(
+      log(report[["catch_retained_expected"]][[1]]),
+      log(report[["catch_discarded_expected"]][[1]])
     )
-    #' @description Test that the expected discarded catch in numbers in 1 year is the catch at age times 1 - R summed over ages, by hand, all discards alive or dead, in each core.
-    expect_equal(
-      object = report[["catch_discarded_expected"]][[1]][year],
-      expected = sum((1 - retention) * catch_at_age[year, ]),
-      tolerance = 1e-12
-    )
-    #' @description Test that the log expected values are the log of the expected values, in each core.
-    expect_equal(
-      object = list(
-        report[["log_catch_retained_expected"]][[1]],
-        report[["log_catch_discarded_expected"]][[1]]
-      ),
-      expected = list(
-        log(report[["catch_retained_expected"]][[1]]),
-        log(report[["catch_discarded_expected"]][[1]])
-      )
-    )
-    report <- model_report(retention_parameters, retained_number, core)
-    #' @description Test that the expected retained catch in numbers in 1 year is the catch at age times R summed over ages, by hand, in each core.
-    expect_equal(
-      object = report[["catch_retained_expected"]][[1]][year],
-      expected = sum(retention * catch_at_age[year, ]),
-      tolerance = 1e-12
-    )
-    #' @description Test that the expected retained and discarded catch add up to the catch, with both in weight, in each core.
-    expect_equal(
-      object = model_report(retention_parameters, both_mt, core)[
-        c("catch_retained_expected", "catch_discarded_expected")
-      ] |>
-        lapply(`[[`, 1) |>
-        Reduce(f = `+`),
-      expected = report[["catch_weight"]][[1]],
-      tolerance = 1e-12
-    )
-  }
+  )
+  report <- model_report(retention_parameters, retained_number)
+  #' @description Test that the expected retained catch in numbers in 1 year is the catch at age times R summed over ages, by hand.
+  expect_equal(
+    object = report[["catch_retained_expected"]][[1]][year],
+    expected = sum(retention * catch_at_age[year, ]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the expected retained and discarded catch add up to the catch, with both in weight.
+  expect_equal(
+    object = model_report(retention_parameters, both_mt)[
+      c("catch_retained_expected", "catch_discarded_expected")
+    ] |>
+      lapply(`[[`, 1) |>
+      Reduce(f = `+`),
+    expected = report[["catch_weight"]][[1]],
+    tolerance = 1e-12
+  )
 })
 
 test_that("`retained_and_discarded_expected()` gives the shares of the catch retained and discarded", {
@@ -114,40 +112,27 @@ test_that("`retained_and_discarded_expected()` gives the shares of the catch ret
     dplyr::filter(type == "weight_at_age", timing == year) |>
     dplyr::arrange(age) |>
     dplyr::pull(observed)
-  share_names <- c(
-    "catch_retained_proportion_expected", "catch_discarded_proportion_expected"
-  )
-  reports <- lapply(stats::setNames(nm = cores), function(core) {
-    model_report(retention_parameters, shares, core)
-  })
-  for (core in cores) {
-    report <- reports[[core]]
-    catch_at_age <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
-    #' @description Test that the expected share discarded by weight in 1 year is (1 - R) times catch at age times weight at age summed over ages, over the catch weight, by hand, in each core.
-    expect_equal(
-      object = report[["catch_discarded_proportion_expected"]][[1]][year],
-      expected = sum((1 - retention) * catch_at_age[year, ] * weight_at_age) /
-        sum(catch_at_age[year, ] * weight_at_age),
-      tolerance = 1e-12
-    )
-    #' @description Test that the expected share retained by numbers in 1 year is R times catch at age summed over ages, over the catch in numbers, by hand, in each core.
-    expect_equal(
-      object = report[["catch_retained_proportion_expected"]][[1]][year],
-      expected = sum(retention * catch_at_age[year, ]) /
-        sum(catch_at_age[year, ]),
-      tolerance = 1e-12
-    )
-    #' @description Test that the share discarded by weight is below the share discarded by numbers in every year, as retention and weight both rise with age, so the discards are the lighter fish, in each core.
-    expect_true(all(
-      report[["catch_discarded_proportion_expected"]][[1]] <
-        1 - report[["catch_retained_proportion_expected"]][[1]]
-    ))
-  }
-  #' @description Test that the catch-at-age and schedule cores give the same expected shares retained and discarded.
+  report <- model_report(retention_parameters, shares)
+  catch_at_age <- by_year_age(report[["catch_numbers_at_age"]][[1]], n_ages)
+  #' @description Test that the expected share discarded by weight in 1 year is (1 - R) times catch at age times weight at age summed over ages, over the catch weight, by hand.
   expect_equal(
-    object = reports[["schedule"]][share_names],
-    expected = reports[["catch_at_age"]][share_names]
+    object = report[["catch_discarded_proportion_expected"]][[1]][year],
+    expected = sum((1 - retention) * catch_at_age[year, ] * weight_at_age) /
+      sum(catch_at_age[year, ] * weight_at_age),
+    tolerance = 1e-12
   )
+  #' @description Test that the expected share retained by numbers in 1 year is R times catch at age summed over ages, over the catch in numbers, by hand.
+  expect_equal(
+    object = report[["catch_retained_proportion_expected"]][[1]][year],
+    expected = sum(retention * catch_at_age[year, ]) /
+      sum(catch_at_age[year, ]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the share discarded by weight is below the share discarded by numbers in every year, as retention and weight both rise with age, so the discards are the lighter fish.
+  expect_true(all(
+    report[["catch_discarded_proportion_expected"]][[1]] <
+      1 - report[["catch_retained_proportion_expected"]][[1]]
+  ))
   same_basis <- with_catch_rows(
     catch_part(NA),
     catch_share("discarded", unit = "proportion_number"),
@@ -164,61 +149,47 @@ test_that("`retained_and_discarded_expected()` gives the shares of the catch ret
 
 test_that("the tape with retained and discarded catch gives the model in plain R", {
   parameters <- estimate_retention(retention_parameters)
-  for (core in cores) {
-    # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
-    comparison <- withr::with_options(
-      list(fims.core = core),
-      compare_tape_with_plain_r(
-        parameters, retained_mt,
-        n_points = 3, n_gradient_points = 1
-      )
-    )
-    #' @description Test that the tape of a model with retained and discarded catch and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values, in each core.
-    expect_equal(
-      object = c(
-        comparison[["value_failures"]], comparison[["gradient_failures"]]
-      ),
-      expected = character(0),
-      label = core
-    )
-  }
+  # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+  comparison <- compare_tape_with_plain_r(
+    parameters, retained_mt,
+    n_points = 3, n_gradient_points = 1
+  )
+  #' @description Test that the tape of a model with retained and discarded catch and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values.
+  expect_equal(
+    object = c(
+      comparison[["value_failures"]], comparison[["gradient_failures"]]
+    ),
+    expected = character(0)
+  )
 })
 
 test_that("the tape with shares of the catch gives the model in plain R", {
   parameters <- estimate_retention(retention_parameters)
-  for (core in cores) {
-    # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
-    comparison <- withr::with_options(
-      list(fims.core = core),
-      compare_tape_with_plain_r(
-        parameters, shares,
-        n_points = 3, n_gradient_points = 1
-      )
-    )
-    #' @description Test that the tape of a model with shares of the catch retained and discarded and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values, in each core.
-    expect_equal(
-      object = c(
-        comparison[["value_failures"]], comparison[["gradient_failures"]]
-      ),
-      expected = character(0),
-      label = core
-    )
-  }
+  # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
+  comparison <- compare_tape_with_plain_r(
+    parameters, shares,
+    n_points = 3, n_gradient_points = 1
+  )
+  #' @description Test that the tape of a model with shares of the catch retained and discarded and estimated retention gives the objective and gradient of the model in plain R at 3 points near its starting values.
+  expect_equal(
+    object = c(
+      comparison[["value_failures"]], comparison[["gradient_failures"]]
+    ),
+    expected = character(0)
+  )
 })
 
 ## Edge handling ----
 test_that("`retained_and_discarded_expected()` returns correct outputs for edge cases", {
   data <- with_catch_rows(catch_part("retained"))
-  for (core in cores) {
-    report <- model_report(default_parameters, data, core)
-    #' @description Test that a fleet with no Retention rows keeps every fish, so its expected retained catch is its catch, in each core.
-    expect_identical(
-      object = report[["catch_retained_expected"]][[1]],
-      expected = report[["catch_weight"]][[1]]
-    )
-    #' @description Test that a fleet with no discarded catch data predicts none, in each core.
-    expect_false("catch_discarded_expected" %in% names(report))
-  }
+  report <- model_report(default_parameters, data)
+  #' @description Test that a fleet with no Retention rows keeps every fish, so its expected retained catch is its catch.
+  expect_identical(
+    object = report[["catch_retained_expected"]][[1]],
+    expected = report[["catch_weight"]][[1]]
+  )
+  #' @description Test that a fleet with no discarded catch data predicts none.
+  expect_false("catch_discarded_expected" %in% names(report))
   report <- model_report(
     with_retention(default_parameters, data_4_model),
     data_4_model

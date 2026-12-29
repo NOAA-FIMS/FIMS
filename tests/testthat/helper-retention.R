@@ -1,8 +1,5 @@
 # Helpers for the tests of retention ----
 
-# The 2 cores, each run by the tests of retention.
-cores <- c("catch_at_age", "schedule")
-
 #' A parameter tibble with Retention rows for fleet1
 #'
 #' The form is logistic with inflection point 4 and slope 1.5, so retention
@@ -32,10 +29,8 @@ with_retention <- function(parameters, data, asymptote = stats::plogis(20),
 #'
 #' @param parameters A parameter tibble.
 #' @param data A FIMSFrame.
-#' @param core The core, "catch_at_age" or "schedule".
 #' @return The report.
-model_report <- function(parameters, data, core = "catch_at_age") {
-  withr::local_options(fims.core = core)
+model_report <- function(parameters, data) {
   input <- initialize_fims(parameters, data)
   input[["random"]] <- character(0)
   obj <- get_obj(fit_fims(input, optimize = FALSE))

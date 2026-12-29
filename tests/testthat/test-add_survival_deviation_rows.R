@@ -28,15 +28,12 @@ with_deviation <- function(parameters, year, age, deviation) {
     deviation, value
   ))
 }
-# The report at the start values on 1 core, with numbers at age as a
-# [year, age] matrix.
-report_on <- function(parameters, core, data = data_4_model) {
-  report <- withr::with_options(
-    list(fims.core = core),
-    initialize_fims(parameters, data) |>
-      fit_fims(optimize = FALSE) |>
-      get_report()
-  )
+# The report at the start values, with numbers at age as a [year, age]
+# matrix.
+report_on <- function(parameters, data = data_4_model) {
+  report <- initialize_fims(parameters, data) |>
+    fit_fims(optimize = FALSE) |>
+    get_report()
   report[["numbers_at_age"]] <- matrix(
     report[["numbers_at_age"]][[1]],
     nrow = n_years + 1, byrow = TRUE
@@ -86,23 +83,19 @@ test_that("`add_process()` writes survival deviations from the 2nd year and age,
   )
 })
 
-test_that("survival deviations of 0 give the model without them, on both cores", {
-  for (core in c("catch_at_age", "schedule")) {
-    without <- report_on(default_parameters, core)
-    with_zeros <- report_on(constant_survival_rows, core)
-    #' @description Test that survival deviations of 0 give numbers at age identical to the model without them, on both cores.
-    expect_identical(
-      object = with_zeros[["numbers_at_age"]],
-      expected = without[["numbers_at_age"]],
-      label = core
-    )
-    #' @description Test that survival deviations of 0 give the objective of the model without them, on both cores.
-    expect_identical(
-      object = with_zeros[["jnll"]],
-      expected = without[["jnll"]],
-      label = core
-    )
-  }
+test_that("survival deviations of 0 give the model without them", {
+  without <- report_on(default_parameters)
+  with_zeros <- report_on(constant_survival_rows)
+  #' @description Test that survival deviations of 0 give numbers at age identical to the model without them.
+  expect_identical(
+    object = with_zeros[["numbers_at_age"]],
+    expected = without[["numbers_at_age"]]
+  )
+  #' @description Test that survival deviations of 0 give the objective of the model without them.
+  expect_identical(
+    object = with_zeros[["jnll"]],
+    expected = without[["jnll"]]
+  )
 })
 
 test_that("a survival deviation of log(2) doubles 1 cohort from that year on", {
@@ -111,60 +104,74 @@ test_that("a survival deviation of log(2) doubles 1 cohort from that year on", {
   doubled_plus_group <- with_deviation(
     constant_survival_rows, 10, ages[plus_group], log(2)
   )
-  for (core in c("catch_at_age", "schedule")) {
-    without <- report_on(default_parameters, core)
-    with_doubled <- report_on(doubled, core)
-    ratio <- with_doubled[["numbers_at_age"]] / without[["numbers_at_age"]]
-    plus_group_ratio <-
-      report_on(doubled_plus_group, core)[["numbers_at_age"]] /
-        without[["numbers_at_age"]]
-    #' @description Test that a deviation of log(2) at the plus group in year 10 doubles the plus group, its own survivors and the fish ageing into it, and leaves the age below it unchanged, on both cores.
-    expect_equal(
-      object = c(
-        plus_group_ratio[10, plus_group], plus_group_ratio[10, plus_group - 1]
-      ),
-      expected = c(2, 1),
-      label = core
-    )
-    #' @description Test that a deviation of log(2) at age 5 in year 10 doubles the numbers there and the same cohort at age 6 in year 11, on both cores.
-    expect_equal(
-      object = c(ratio[10, 5], ratio[11, 6]),
-      expected = c(2, 2),
-      label = core
-    )
-    #' @description Test that the deviation leaves the cohort beside it, at age 6 in year 10, and the year before unchanged, on both cores.
-    expect_equal(
-      object = c(ratio[10, 6], ratio[9, 4], ratio[10, 4]),
-      expected = c(1, 1, 1),
-      label = core
-    )
-    #' @description Test that survival deviations leave the unfished numbers at age unchanged, on both cores.
-    expect_identical(
-      object = with_doubled[["unfished_numbers_at_age"]],
-      expected = without[["unfished_numbers_at_age"]],
-      label = core
-    )
-  }
+  without <- report_on(default_parameters)
+  with_doubled <- report_on(doubled)
+  ratio <- with_doubled[["numbers_at_age"]] / without[["numbers_at_age"]]
+  plus_group_ratio <-
+    report_on(doubled_plus_group)[["numbers_at_age"]] /
+      without[["numbers_at_age"]]
+  #' @description Test that a deviation of log(2) at the plus group in year 10 doubles the plus group, its own survivors and the fish ageing into it, and leaves the age below it unchanged.
+  expect_equal(
+    object = c(
+      plus_group_ratio[10, plus_group], plus_group_ratio[10, plus_group - 1]
+    ),
+    expected = c(2, 1)
+  )
+  #' @description Test that a deviation of log(2) at age 5 in year 10 doubles the numbers there and the same cohort at age 6 in year 11.
+  expect_equal(
+    object = c(ratio[10, 5], ratio[11, 6]),
+    expected = c(2, 2)
+  )
+  #' @description Test that the deviation leaves the cohort beside it, at age 6 in year 10, and the year before unchanged.
+  expect_equal(
+    object = c(ratio[10, 6], ratio[9, 4], ratio[10, 4]),
+    expected = c(1, 1, 1)
+  )
+  #' @description Test that survival deviations leave the unfished numbers at age unchanged.
+  expect_identical(
+    object = with_doubled[["unfished_numbers_at_age"]],
+    expected = without[["unfished_numbers_at_age"]]
+  )
 })
 
-test_that("both cores give the same numbers at age with the same survival deviations", {
-  deviations <- withr::with_seed(
-    1, stats::rnorm((n_years - 1) * (length(ages) - 1), 0, 0.1)
-  )
-  is_deviation <- constant_survival_rows[["label"]] %in% "log_survival_devs"
-  parameters <- constant_survival_rows
-  parameters[["value"]][is_deviation] <- deviations
-  catch_at_age <- report_on(parameters, "catch_at_age")
-  schedule <- report_on(parameters, "schedule")
-  #' @description Test that the catch-at-age and schedule cores give the same numbers at age with random survival deviations of sd 0.1.
+test_that("random survival deviations scale each cohort by the exponent of its summed deviations", {
+  # With Mean recruitment, recruitment does not read spawning biomass, and F
+  # does not read the numbers, so a deviation changes only the cohort it
+  # hits. Below the plus group, a cohort's numbers are those of the model
+  # without deviations times the exponent of the sum of its deviations so
+  # far. The plus group also holds the fish ageing into it, so it is left
+  # out.
+  mean_recruitment <- constant_survival_rows |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean"))
+  is_deviation <- mean_recruitment[["label"]] %in% "log_survival_devs"
+  values <- withr::with_seed(1, stats::rnorm(sum(is_deviation), 0, 0.1))
+  parameters <- mean_recruitment
+  parameters[["value"]][is_deviation] <- values
+  deviations <- matrix(0, n_years + 1, length(ages))
+  deviations[cbind(
+    parameters[["timing"]][is_deviation] - get_start_year(data_4_model) + 1,
+    match(parameters[["age"]][is_deviation], ages)
+  )] <- values
+  expected_ratio <- matrix(1, n_years + 1, length(ages))
+  for (year in 2:(n_years + 1)) {
+    for (age in 2:length(ages)) {
+      expected_ratio[year, age] <- expected_ratio[year - 1, age - 1] *
+        exp(deviations[year, age])
+    }
+  }
+  ratio <- report_on(parameters)[["numbers_at_age"]] /
+    report_on(mean_recruitment)[["numbers_at_age"]]
+  below_plus_group <- -length(ages)
+  #' @description Test that random survival deviations of sd 0.1 multiply the numbers of each cohort below the plus group by the exponent of the sum of its deviations, with Mean recruitment.
   expect_equal(
-    object = schedule[["numbers_at_age"]],
-    expected = catch_at_age[["numbers_at_age"]],
+    object = ratio[, below_plus_group],
+    expected = expected_ratio[, below_plus_group],
     tolerance = 1e-10
   )
 })
 
-test_that("the objective and gradient with a survival deviation agree on both cores and with a finite difference", {
+test_that("the gradient with a survival deviation matches a finite difference", {
   # The deviations and recruitment deviations as fixed effects, so the
   # objective is the joint negative log-likelihood with no Laplace
   # approximation. 1 deviation is 0.3, and the rest are 0.
@@ -178,35 +185,16 @@ test_that("the objective and gradient with a survival deviation agree on both co
     dplyr::mutate(estimation_type = dplyr::if_else(
       label %in% "log_devs", "fixed_effects", estimation_type
     ))
-  obj_on <- function(core) {
-    withr::with_options(
-      list(fims.core = core),
-      initialize_fims(parameters, data_4_model) |>
-        fit_fims(optimize = FALSE) |>
-        get_obj()
-    )
-  }
-  catch_at_age <- obj_on("catch_at_age")
-  schedule <- obj_on("schedule")
-  #' @description Test that the schedule core gives the objective of the catch-at-age core with a survival deviation of 0.3.
-  expect_equal(
-    object = schedule$fn(schedule$par),
-    expected = catch_at_age$fn(catch_at_age$par),
-    tolerance = 1e-10
-  )
-  #' @description Test that the schedule core gives the gradient of the catch-at-age core with a survival deviation of 0.3.
-  expect_equal(
-    object = schedule$gr(schedule$par),
-    expected = catch_at_age$gr(catch_at_age$par),
-    tolerance = 1e-8
-  )
+  schedule <- initialize_fims(parameters, data_4_model) |>
+    fit_fims(optimize = FALSE) |>
+    get_obj()
   # The derivative along every survival deviation at once, from the tape and
   # from a central difference.
   direction <- as.numeric(grepl("log_survival_devs", names(schedule$par)))
   step <- 1e-5
   central_difference <- (schedule$fn(schedule$par + step * direction) -
     schedule$fn(schedule$par - step * direction)) / (2 * step)
-  #' @description Test that the schedule core's gradient along the survival deviations matches a central difference of its objective.
+  #' @description Test that the gradient along the survival deviations, with 1 deviation of 0.3, matches a central difference of the objective.
   expect_equal(
     object = sum(schedule$gr(schedule$par) * direction),
     expected = central_difference,
@@ -215,14 +203,14 @@ test_that("the objective and gradient with a survival deviation agree on both co
 })
 
 ## Edge handling ----
-test_that("every category reads the same survival deviation on the schedule core", {
+test_that("every category reads the same survival deviation", {
   # data_with_axis() and uniform_partition() are in helper-partition.R. The
   # 2 sexes split the model without axes evenly.
   data_two_sex <- FIMSFrame(data_with_axis())
   two_sex <- uniform_partition(constant_survival_rows)
-  without <- report_on(two_sex, "schedule", data_two_sex)
+  without <- report_on(two_sex, data_two_sex)
   with_doubled <- report_on(
-    with_deviation(two_sex, 10, 5, log(2)), "schedule", data_two_sex
+    with_deviation(two_sex, 10, 5, log(2)), data_two_sex
   )
   ratio <- with_doubled[["numbers_at_age"]] / without[["numbers_at_age"]]
   #' @description Test that a deviation of log(2) on rows with NA on the sex axis doubles both sexes, so the total at age 5 in year 10 and age 6 in year 11 doubles.
@@ -377,9 +365,7 @@ test_that("`initialize_fims()` stops on a survival process other than iid with m
     ),
     regexp = "an\\s+expected_mean\\s+row"
   )
-  # data_with_axis() and uniform_partition() are in helper-partition.R. Only
-  # the schedule core reads axes.
-  withr::local_options(fims.core = "schedule")
+  # data_with_axis() and uniform_partition() are in helper-partition.R.
   data_two_sex <- FIMSFrame(data_with_axis())
   two_sex <- uniform_partition(parameters)
   is_deviation <- two_sex[["label"]] %in% "log_survival_devs"

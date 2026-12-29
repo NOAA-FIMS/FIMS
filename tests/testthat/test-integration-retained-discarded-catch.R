@@ -11,8 +11,8 @@
 ## Setup ----
 # Models fit to retained and discarded catch: catch rows with the
 # disposition "retained" or "discarded". catch_part() and with_catch_rows()
-# are in helper-data-types.R. cores, with_retention() and model_report() are
-# in helper-retention.R. uniform_partition() and data_with_axis() are in
+# are in helper-data-types.R. with_retention() and model_report() are in
+# helper-retention.R. uniform_partition() and data_with_axis() are in
 # helper-partition.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
@@ -82,38 +82,35 @@ test_that("a fit to retained and discarded catch recovers retention", {
         module_name == "Recruitment", NA_character_, distribution
       )
     )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    fit <- fit_fims(initialize_fims(start, data))
-    estimates <- get_estimates(fit)
-    retention_estimates <- dplyr::filter(
+  fit <- fit_fims(initialize_fims(start, data))
+  estimates <- get_estimates(fit)
+  retention_estimates <- dplyr::filter(
+    estimates,
+    module_name == "Retention", estimation_type != "constant"
+  )
+  #' @description Test that a fit to retained and discarded catch has a finite gradient of almost 0.
+  expect_lt(object = get_max_gradient(fit), expected = 1e-3)
+  #' @description Test that a fit to retained and discarded catch made by the model recovers the inflection point and asymptote of retention.
+  expect_equal(
+    object = retention_estimates[["estimated"]],
+    expected = c(4, stats::plogis(0.5)),
+    tolerance = 1e-4
+  )
+  for (disposition in c("retained", "discarded")) {
+    expected_rows <- dplyr::filter(
       estimates,
-      module_name == "Retention", estimation_type != "constant"
+      fleet == "fleet1",
+      label == paste0("catch_", disposition, "_expected")
     )
-    #' @description Test that a fit to retained and discarded catch has a finite gradient of almost 0, in each core.
-    expect_lt(object = get_max_gradient(fit), expected = 1e-3)
-    #' @description Test that a fit to retained and discarded catch made by the model recovers the inflection point and asymptote of retention, in each core.
+    #' @description Test that get_estimates() puts the retained and discarded catch data on the rows of their expected values.
     expect_equal(
-      object = retention_estimates[["estimated"]],
-      expected = c(4, stats::plogis(0.5)),
-      tolerance = 1e-4
+      object = expected_rows[["observed"]],
+      expected = dplyr::filter(
+        get_data(data),
+        type == "catch", disposition == .env[["disposition"]]
+      )[["observed"]],
+      label = disposition
     )
-    for (disposition in c("retained", "discarded")) {
-      expected_rows <- dplyr::filter(
-        estimates,
-        fleet == "fleet1",
-        label == paste0("catch_", disposition, "_expected")
-      )
-      #' @description Test that get_estimates() puts the retained and discarded catch data on the rows of their expected values, in each core.
-      expect_equal(
-        object = expected_rows[["observed"]],
-        expected = dplyr::filter(
-          get_data(data),
-          type == "catch", disposition == .env[["disposition"]]
-        )[["observed"]],
-        label = paste(core, disposition)
-      )
-    }
   }
 })
 
@@ -161,39 +158,34 @@ test_that("a fit to shares of the catch retained and discarded recovers retentio
         module_name == "Recruitment", NA_character_, distribution
       )
     )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that a fit to catch and both shares warns that each year has all 3 parts, as a share counts as its part, in each core.
-    expect_warning(
-      object = fit <- fit_fims(initialize_fims(start, data)),
-      regexp = "retained\\s+catch\\s+and\\s+discarded\\s+catch,\\s+or\\s+shares"
-    )
-    estimates <- get_estimates(fit)
-    retention_estimates <- dplyr::filter(
-      estimates,
-      module_name == "Retention", estimation_type != "constant"
-    )
-    #' @description Test that a fit to shares of the catch retained and discarded made by the model recovers the inflection point and asymptote of retention from a start 1 below each, on the scale each is estimated on, in each core.
-    expect_equal(
-      object = retention_estimates[["estimated"]],
-      expected = c(4, stats::plogis(0.5)),
-      tolerance = 1e-4,
-      label = core
-    )
-    share_rows <- dplyr::filter(
-      estimates,
-      fleet == "fleet1", label == "catch_discarded_proportion_expected"
-    )
-    #' @description Test that get_estimates() puts the share discarded on the rows of its expected value, in each core.
-    expect_equal(
-      object = share_rows[["observed"]],
-      expected = dplyr::filter(
-        get_data(data),
-        type == "catch", disposition == "discarded"
-      )[["observed"]],
-      label = core
-    )
-  }
+  #' @description Test that a fit to catch and both shares warns that each year has all 3 parts, as a share counts as its part.
+  expect_warning(
+    object = fit <- fit_fims(initialize_fims(start, data)),
+    regexp = "retained\\s+catch\\s+and\\s+discarded\\s+catch,\\s+or\\s+shares"
+  )
+  estimates <- get_estimates(fit)
+  retention_estimates <- dplyr::filter(
+    estimates,
+    module_name == "Retention", estimation_type != "constant"
+  )
+  #' @description Test that a fit to shares of the catch retained and discarded made by the model recovers the inflection point and asymptote of retention from a start 1 below each, on the scale each is estimated on.
+  expect_equal(
+    object = retention_estimates[["estimated"]],
+    expected = c(4, stats::plogis(0.5)),
+    tolerance = 1e-4
+  )
+  share_rows <- dplyr::filter(
+    estimates,
+    fleet == "fleet1", label == "catch_discarded_proportion_expected"
+  )
+  #' @description Test that get_estimates() puts the share discarded on the rows of its expected value.
+  expect_equal(
+    object = share_rows[["observed"]],
+    expected = dplyr::filter(
+      get_data(data),
+      type == "catch", disposition == "discarded"
+    )[["observed"]]
+  )
 })
 
 test_that("simulate_fims() draws retained and discarded catch", {
@@ -202,29 +194,26 @@ test_that("simulate_fims() draws retained and discarded catch", {
     catch_part("retained", sdlog = 1e-6),
     catch_part("discarded", unit = "number", sdlog = 1e-6)
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    fit <- fit_fims(
-      initialize_fims(retention_parameters, precise_data),
-      optimize = FALSE
+  fit <- fit_fims(
+    initialize_fims(retention_parameters, precise_data),
+    optimize = FALSE
+  )
+  simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
+  for (disposition in c("retained", "discarded")) {
+    simulated <- dplyr::filter(
+      simulation[["data"]],
+      fleet == "fleet1", type == "catch",
+      disposition == .env[["disposition"]]
     )
-    simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
-    for (disposition in c("retained", "discarded")) {
-      simulated <- dplyr::filter(
-        simulation[["data"]],
-        fleet == "fleet1", type == "catch",
-        disposition == .env[["disposition"]]
-      )
-      #' @description Test that simulate_fims() draws retained and discarded catch from their expected values and puts each on its own rows, in each core.
-      expect_equal(
-        object = simulated[["observed"]],
-        expected = as.vector(simulation[["truth"]][["fleets"]][["fleet1"]][[
-          paste0("catch_", disposition, "_expected")
-        ]]),
-        tolerance = 1e-4,
-        label = paste(core, disposition)
-      )
-    }
+    #' @description Test that simulate_fims() draws retained and discarded catch from their expected values and puts each on its own rows.
+    expect_equal(
+      object = simulated[["observed"]],
+      expected = as.vector(simulation[["truth"]][["fleets"]][["fleet1"]][[
+        paste0("catch_", disposition, "_expected")
+      ]]),
+      tolerance = 1e-4,
+      label = disposition
+    )
   }
 })
 
@@ -237,36 +226,31 @@ test_that("simulate_fims() draws an amount and a share of 1 disposition onto the
     catch_part("discarded", share = 0.3, sdlog = 1e-6),
     catch_share("discarded", unit = "proportion_number", sd = 1e-6)
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    fit <- fit_fims(
-      initialize_fims(retention_parameters, precise_data),
-      optimize = FALSE
-    )
-    simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
-    truth <- simulation[["truth"]][["fleets"]][["fleet1"]]
-    discarded <- dplyr::filter(
-      simulation[["data"]],
-      fleet == "fleet1", type == "catch", disposition == "discarded"
-    )
-    #' @description Test that simulate_fims() puts the simulated discarded catch on the rows in mt and the simulated share discarded on the rows of the share, in each core.
-    expect_equal(
-      object = list(
-        dplyr::filter(discarded, unit == "mt")[["observed"]],
-        dplyr::filter(discarded, unit == "proportion_number")[["observed"]]
-      ),
-      expected = list(
-        as.vector(truth[["catch_discarded_expected"]]),
-        as.vector(truth[["catch_discarded_proportion_expected"]])
-      ),
-      tolerance = 1e-4,
-      label = core
-    )
-  }
+  fit <- fit_fims(
+    initialize_fims(retention_parameters, precise_data),
+    optimize = FALSE
+  )
+  simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
+  truth <- simulation[["truth"]][["fleets"]][["fleet1"]]
+  discarded <- dplyr::filter(
+    simulation[["data"]],
+    fleet == "fleet1", type == "catch", disposition == "discarded"
+  )
+  #' @description Test that simulate_fims() puts the simulated discarded catch on the rows in mt and the simulated share discarded on the rows of the share.
+  expect_equal(
+    object = list(
+      dplyr::filter(discarded, unit == "mt")[["observed"]],
+      dplyr::filter(discarded, unit == "proportion_number")[["observed"]]
+    ),
+    expected = list(
+      as.vector(truth[["catch_discarded_expected"]]),
+      as.vector(truth[["catch_discarded_proportion_expected"]])
+    ),
+    tolerance = 1e-4
+  )
 })
 
 test_that("the schedule core gives retained and discarded catch by sex", {
-  withr::local_options(fims.core = "schedule")
   # The 2 sexes are the same, so each has half the catch. Retained catch is
   # given by sex, and discarded catch for both sexes (sex NA).
   two_sex_data <- two_sex_frame(
@@ -289,8 +273,8 @@ test_that("the schedule core gives retained and discarded catch by sex", {
     )
     rows[["estimated"]][rows[["sex"]] %in% sex]
   }
-  one_sex <- model_report(retention_parameters, both_mt, "schedule")
-  #' @description Test that the expected retained catch of each sex is half that of the model without sexes, in the schedule core.
+  one_sex <- model_report(retention_parameters, both_mt)
+  #' @description Test that the expected retained catch of each sex is half that of the model without sexes.
   expect_equal(
     object = list(
       by_sex("catch_retained_expected", "female"),
@@ -299,7 +283,7 @@ test_that("the schedule core gives retained and discarded catch by sex", {
     expected = rep(list(0.5 * one_sex[["catch_retained_expected"]][[1]]), 2),
     tolerance = 1e-8
   )
-  #' @description Test that the expected discarded catch with sex NA, the sum over both sexes, equals that of the model without sexes, in the schedule core.
+  #' @description Test that the expected discarded catch with sex NA, the sum over both sexes, equals that of the model without sexes.
   expect_equal(
     object = by_sex("catch_discarded_expected", NA),
     expected = one_sex[["catch_discarded_expected"]][[1]],
@@ -308,7 +292,6 @@ test_that("the schedule core gives retained and discarded catch by sex", {
 })
 
 test_that("the schedule core gives a share with sex NA as the share of the catch of both sexes", {
-  withr::local_options(fims.core = "schedule")
   # Males keep less than females, and half of the discards die, so the
   # sexes differ in Z and catch after the first year. The share discarded is
   # given for each sex and for both (sex NA).
@@ -340,7 +323,7 @@ test_that("the schedule core gives a share with sex NA as the share of the catch
     by_sex("catch_discarded_weight", "male")
   caught <- by_sex("catch_weight", "female") + by_sex("catch_weight", "male")
   both_sexes <- by_sex("catch_discarded_proportion_expected", NA)
-  #' @description Test that the expected share discarded with sex NA is the discards of both sexes over the catch of both sexes, in the schedule core.
+  #' @description Test that the expected share discarded with sex NA is the discards of both sexes over the catch of both sexes.
   expect_equal(
     object = both_sexes,
     expected = discarded / caught,
@@ -348,7 +331,7 @@ test_that("the schedule core gives a share with sex NA as the share of the catch
   )
   mean_share <- (by_sex("catch_discarded_proportion_expected", "female") +
     by_sex("catch_discarded_proportion_expected", "male")) / 2
-  #' @description Test that the expected share discarded with sex NA is not the mean of the shares of each sex, which weighs the sexes equally though their catch differs, in the schedule core.
+  #' @description Test that the expected share discarded with sex NA is not the mean of the shares of each sex, which weighs the sexes equally though their catch differs.
   expect_gt(
     object = max(abs(both_sexes - mean_share)),
     expected = 1e-6
@@ -357,7 +340,6 @@ test_that("the schedule core gives a share with sex NA as the share of the catch
 
 ## Edge handling ----
 test_that("the schedule core reads retained and discarded catch at the same axis levels", {
-  withr::local_options(fims.core = "schedule")
   # Retained and discarded catch both with sex NA, the sum over sexes.
   data_sex_na <- two_sex_frame(
     catch_part("retained", share = 0.7),
@@ -366,7 +348,7 @@ test_that("the schedule core reads retained and discarded catch at the same axis
   parameters <- with_retention(
     uniform_partition(default_parameters), data_sex_na
   )
-  #' @description Test that `initialize_fims()` reads retained and discarded catch rows with the same year and axis levels as 2 observations, not repeats, in the schedule core.
+  #' @description Test that `initialize_fims()` reads retained and discarded catch rows with the same year and axis levels as 2 observations, not repeats.
   expect_no_error(initialize_fims(parameters, data_sex_na))
   # Discarded catch in mt and the share discarded, both with sex NA, differ
   # only in unit.
@@ -375,7 +357,7 @@ test_that("the schedule core reads retained and discarded catch at the same axis
     catch_part("discarded", share = 0.3),
     catch_share("discarded")
   )
-  #' @description Test that `initialize_fims()` reads an amount and a share of 1 disposition with the same year and axis levels as 2 observations, as they differ in unit, in the schedule core.
+  #' @description Test that `initialize_fims()` reads an amount and a share of 1 disposition with the same year and axis levels as 2 observations, as they differ in unit.
   expect_no_error(initialize_fims(parameters, amount_and_share))
 })
 

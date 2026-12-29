@@ -10,17 +10,17 @@
 #   compositions, length bins, age-to-length key or rebin weights, and ageing
 #   error.
 # - `likelihoods`: 1 entry per data set, by name, in the order of the data
-#   components of nll_components.
+#   components of nll_components, added by schedule_model_data().
 
 #' Read the data and module types the model needs
 #'
 #' @param parameters The parameter tibble.
 #' @param data A FIMSFrame.
 #' @param axes The axes of the partition. Each fleet's settings, such as its
-#'   units and length bins, come from all its rows. Its observations and
-#'   likelihoods come from its rows with no axis levels (pooled_frame()),
-#'   which the fleet-level quantities in the report are compared with. With
-#'   no axes, as in the catch-at-age model, these are all its rows.
+#'   units and length bins, come from all its rows. Its observations come
+#'   from its rows with no axis levels (pooled_frame()), which the
+#'   fleet-level quantities in the report are compared with. With no axes,
+#'   these are all its rows.
 #' @return The model data list (the `model_data` element of initialize_fims()).
 #' @noRd
 initialize_model_data <- function(parameters, data, axes = character(0)) {
@@ -106,21 +106,13 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
       observations = observations
     )
   })
-  likelihoods <- do.call(c, lapply(fleet_names, function(fleet) {
-    initialize_likelihoods(observations, fleet, fleets[[fleet]])
-  }))
-  # A data set's density reads its observations by its name.
-  names(likelihoods) <- vapply(likelihoods, `[[`, character(1), "name")
-
   list(
-    model_type = "CatchAtAge",
     n_years = get_n_years(data),
     start_year = get_start_year(data),
     ages = get_ages(data),
     n_ages = get_n_ages(data),
     populations = populations,
     fleets = fleets,
-    likelihoods = likelihoods,
     # Report settings, which fit_fims() sets from its arguments.
     adreport = FALSE,
     report_age_to_length_conversion_derived_tensor = FALSE

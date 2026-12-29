@@ -11,14 +11,11 @@
 ## Setup ----
 # `data_10_years` is in helper-data-10-years.R, rtmb_objective() in
 # helper-integration-tests-cpp-reference.R and random_effect_year_lag() in
-# helper-random-effect-year-lag.R. The states of numbers at age are tested
-# on both cores, through event_states() on the schedule core and
-# population_dynamics() on the catch-at-age core.
+# helper-random-effect-year-lag.R.
 ages <- get_ages(data_10_years)
 n_ages <- length(ages)
 n_years <- get_n_years(data_10_years)
 start_year <- get_start_year(data_10_years)
-cores <- c("catch_at_age", "schedule")
 state_sd <- 0.1
 # The model without process error, with log recruitment as random effects.
 log_r <- setup_default_parameters(data_10_years) |>
@@ -74,76 +71,67 @@ states_at <- function(parameters, numbers_at_age) {
 
 ## IO correctness ----
 test_that("states at their predictions are the model without process error", {
-  for (core in cores) {
-    withr::with_options(list(fims.core = core), {
-      base <- start_model(log_r)
-      state <- start_model(with_states(log_r))
-      ratio <- state[["model"]][["population"]][["numbers_at_age"]] /
-        base[["model"]][["population"]][["numbers_at_age"]]
-      #' @description Test that states started at their predictions give the numbers at age of the model without process error, on both cores.
-      expect_lt(object = max(abs(ratio - 1)), expected = 1e-14)
-      #' @description Test that states at their predictions add the normal log density of a residual of 0 per state to the joint negative log-likelihood, on both cores.
-      expect_equal(
-        object = state[["jnll"]],
-        expected = base[["jnll"]] + state_constant,
-        tolerance = 1e-12
-      )
-    })
-  }
+  base <- start_model(log_r)
+  state <- start_model(with_states(log_r))
+  ratio <- state[["model"]][["population"]][["numbers_at_age"]] /
+    base[["model"]][["population"]][["numbers_at_age"]]
+  #' @description Test that states started at their predictions give the numbers at age of the model without process error.
+  expect_lt(object = max(abs(ratio - 1)), expected = 1e-14)
+  #' @description Test that states at their predictions add the normal log density of a residual of 0 per state to the joint negative log-likelihood.
+  expect_equal(
+    object = state[["jnll"]],
+    expected = base[["jnll"]] + state_constant,
+    tolerance = 1e-12
+  )
 })
 
 test_that("the states and survival deviations are 2 ways to write 1 model", {
-  for (core in cores) {
-    withr::with_options(list(fims.core = core), {
-      survival <- start_model(deviation)
-      states <- states_at(
-        with_states(log_r),
-        survival[["model"]][["population"]][["numbers_at_age"]]
-      )
-      state <- start_model(states)
-      residual <- state[["input"]][["parameters"]][[
-        "Population.log_numbers_at_age"
-      ]] - state[["model"]][["population"]][["log_predicted_numbers_at_age"]]
-      #' @description Test that states at the numbers of the model written as survival deviations give its joint negative log-likelihood, on both cores.
-      expect_equal(
-        object = state[["jnll"]],
-        expected = survival[["jnll"]],
-        tolerance = 1e-12
-      )
-      #' @description Test that each state's residual from its prediction is the survival deviation of the same year and age, on both cores.
-      expect_equal(
-        object = residual,
-        expected = survival[["input"]][["parameters"]][[
-          "Population.log_survival_devs"
-        ]],
-        tolerance = 1e-10
-      )
-      # The Laplace approximation at the same fixed effects, each inner
-      # optimization from its own start.
-      survival_obj <- rtmb_objective(deviation, data_10_years, laplace = TRUE)
-      state_obj <- rtmb_objective(states, data_10_years, laplace = TRUE)
-      survival_obj <- survival_obj[["obj"]]
-      state_obj <- state_obj[["obj"]]
-      #' @description Test that the 2 ways to write the model have the same fixed effects at the same values, on both cores.
-      expect_equal(object = state_obj[["par"]], expected = survival_obj[["par"]])
-      #' @description Test that the 2 ways to write the model give the same Laplace approximation of the marginal likelihood, on both cores.
-      expect_equal(
-        object = state_obj[["fn"]](state_obj[["par"]]),
-        expected = survival_obj[["fn"]](survival_obj[["par"]]),
-        tolerance = 1e-10
-      )
-      #' @description Test that the 2 ways to write the model give the same gradient of the Laplace approximation, on both cores.
-      expect_equal(
-        object = state_obj[["gr"]](state_obj[["par"]]),
-        expected = survival_obj[["gr"]](survival_obj[["par"]]),
-        tolerance = 1e-6
-      )
-    })
-  }
+  survival <- start_model(deviation)
+  states <- states_at(
+    with_states(log_r),
+    survival[["model"]][["population"]][["numbers_at_age"]]
+  )
+  state <- start_model(states)
+  residual <- state[["input"]][["parameters"]][[
+    "Population.log_numbers_at_age"
+  ]] - state[["model"]][["population"]][["log_predicted_numbers_at_age"]]
+  #' @description Test that states at the numbers of the model written as survival deviations give its joint negative log-likelihood.
+  expect_equal(
+    object = state[["jnll"]],
+    expected = survival[["jnll"]],
+    tolerance = 1e-12
+  )
+  #' @description Test that each state's residual from its prediction is the survival deviation of the same year and age.
+  expect_equal(
+    object = residual,
+    expected = survival[["input"]][["parameters"]][[
+      "Population.log_survival_devs"
+    ]],
+    tolerance = 1e-10
+  )
+  # The Laplace approximation at the same fixed effects, each inner
+  # optimization from its own start.
+  survival_obj <- rtmb_objective(deviation, data_10_years, laplace = TRUE)
+  state_obj <- rtmb_objective(states, data_10_years, laplace = TRUE)
+  survival_obj <- survival_obj[["obj"]]
+  state_obj <- state_obj[["obj"]]
+  #' @description Test that the 2 ways to write the model have the same fixed effects at the same values.
+  expect_equal(object = state_obj[["par"]], expected = survival_obj[["par"]])
+  #' @description Test that the 2 ways to write the model give the same Laplace approximation of the marginal likelihood.
+  expect_equal(
+    object = state_obj[["fn"]](state_obj[["par"]]),
+    expected = survival_obj[["fn"]](survival_obj[["par"]]),
+    tolerance = 1e-10
+  )
+  #' @description Test that the 2 ways to write the model give the same gradient of the Laplace approximation.
+  expect_equal(
+    object = state_obj[["gr"]](state_obj[["par"]]),
+    expected = survival_obj[["gr"]](survival_obj[["par"]]),
+    tolerance = 1e-6
+  )
 })
 
 test_that("each category's numbers are exp(state) in a model with axes", {
-  withr::local_options(fims.core = "schedule")
   # 2 sexes in 2 areas, with movement between the areas. The data are pooled
   # over the categories. Females spawn at their weight and males not at all,
   # so each category's proportion female is 1. The sexes have different
@@ -265,28 +253,24 @@ test_that("each category's numbers are exp(state) in a model with axes", {
 })
 
 test_that("get_estimates() gives each state its prediction as expected", {
-  for (core in cores) {
-    withr::with_options(list(fims.core = core), {
-      # States moved from their predictions, at the numbers of the model
-      # written as survival deviations.
-      states <- states_at(
-        with_states(log_r),
-        start_model(deviation)[["model"]][["population"]][["numbers_at_age"]]
-      )
-      input <- initialize_fims(states, data_10_years)
-      fit <- fit_fims(input, optimize = FALSE, get_sd = FALSE)
-      obj <- get_obj(fit)
-      values <- obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]])
-      predicted <- FIMS:::model_predictions(
-        values, input[["model_data"]]
-      )[["population"]][["log_predicted_numbers_at_age"]]
-      rows <- get_estimates(fit) |>
-        dplyr::filter(label == "log_numbers_at_age")
-      cell <- cbind(rows[["year"]] - start_year, match(rows[["age"]], ages) - 1)
-      #' @description Test that the expected column of each state row is the log of the numbers predicted from the year before at the fit, by year and age, on both cores.
-      expect_equal(object = rows[["expected"]], expected = predicted[cell])
-    })
-  }
+  # States moved from their predictions, at the numbers of the model
+  # written as survival deviations.
+  states <- states_at(
+    with_states(log_r),
+    start_model(deviation)[["model"]][["population"]][["numbers_at_age"]]
+  )
+  input <- initialize_fims(states, data_10_years)
+  fit <- fit_fims(input, optimize = FALSE, get_sd = FALSE)
+  obj <- get_obj(fit)
+  values <- obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]])
+  predicted <- FIMS:::model_predictions(
+    values, input[["model_data"]]
+  )[["population"]][["log_predicted_numbers_at_age"]]
+  rows <- get_estimates(fit) |>
+    dplyr::filter(label == "log_numbers_at_age")
+  cell <- cbind(rows[["year"]] - start_year, match(rows[["age"]], ages) - 1)
+  #' @description Test that the expected column of each state row is the log of the numbers predicted from the year before at the fit, by year and age.
+  expect_equal(object = rows[["expected"]], expected = predicted[cell])
 })
 
 test_that("a fit of states to data simulated from states recovers their sd", {
@@ -331,34 +315,29 @@ test_that("a fit of states to data simulated from states recovers their sd", {
 
 ## Edge handling ----
 test_that("the states leave the unfished numbers and the year after the last", {
-  for (core in cores) {
-    withr::with_options(list(fims.core = core), {
-      base <- start_model(log_r)
-      states <- states_at(
-        with_states(log_r),
-        start_model(deviation)[["model"]][["population"]][["numbers_at_age"]]
-      )
-      state <- start_model(states)
-      #' @description Test that the unfished numbers at age have no states, on both cores.
-      expect_equal(
-        object = state[["model"]][["population"]][["unfished_numbers_at_age"]],
-        expected = base[["model"]][["population"]][["unfished_numbers_at_age"]]
-      )
-      # The year after the last follows from the last year with no state.
-      numbers <- state[["model"]][["population"]][["numbers_at_age"]]
-      mortality_Z <- state[["model"]][["biology"]][["mortality_Z"]]
-      survivors <- numbers[n_years, ] * exp(-mortality_Z[n_years, ])
-      #' @description Test that the numbers in the year after the last model year are the survivors of the last year, with no state, on both cores.
-      expect_equal(
-        object = numbers[n_years + 1, -1],
-        expected = c(
-          survivors[seq_len(n_ages - 2)],
-          survivors[n_ages - 1] + survivors[n_ages]
-        )
-      )
-    })
-  }
-  withr::local_options(fims.core = "schedule")
+  base <- start_model(log_r)
+  states <- states_at(
+    with_states(log_r),
+    start_model(deviation)[["model"]][["population"]][["numbers_at_age"]]
+  )
+  state <- start_model(states)
+  #' @description Test that the unfished numbers at age have no states.
+  expect_equal(
+    object = state[["model"]][["population"]][["unfished_numbers_at_age"]],
+    expected = base[["model"]][["population"]][["unfished_numbers_at_age"]]
+  )
+  # The year after the last follows from the last year with no state.
+  numbers <- state[["model"]][["population"]][["numbers_at_age"]]
+  mortality_Z <- state[["model"]][["biology"]][["mortality_Z"]]
+  survivors <- numbers[n_years, ] * exp(-mortality_Z[n_years, ])
+  #' @description Test that the numbers in the year after the last model year are the survivors of the last year, with no state.
+  expect_equal(
+    object = numbers[n_years + 1, -1],
+    expected = c(
+      survivors[seq_len(n_ages - 2)],
+      survivors[n_ages - 1] + survivors[n_ages]
+    )
+  )
   schedule_of <- function(parameters) {
     utils::capture.output(
       table <- get_schedule(parameters, data_10_years)
@@ -384,26 +363,21 @@ test_that("each state is linked only to random effects of nearby years", {
     list(formula = log_numbers_at_age ~ ar1(0 + age | year), lag = 1),
     list(formula = log_numbers_at_age ~ ar1(ar1(0 + age | year)), lag = 2)
   )
-  for (core in cores) {
-    withr::with_options(list(fims.core = core), {
-      for (case in cases) {
-        #' @description Test that the random effects of the states and log_r are linked only to those of the year before, or 2 years before with an AR1 by year, on both cores.
-        expect_equal(
-          object = random_effect_year_lag(
-            with_states(log_r, case[["formula"]]), data_10_years
-          ),
-          expected = case[["lag"]],
-          label = paste(core, deparse(case[["formula"]]))
-        )
-      }
-    })
+  for (case in cases) {
+    #' @description Test that the random effects of the states and log_r are linked only to those of the year before, or 2 years before with an AR1 by year.
+    expect_equal(
+      object = random_effect_year_lag(
+        with_states(log_r, case[["formula"]]), data_10_years
+      ),
+      expected = case[["lag"]],
+      label = deparse(case[["formula"]])
+    )
   }
 })
 
 ## Error handling ----
 # The stops on state rows are in test-add_process.R.
 test_that("initialize_fims() stops on a state whose prediction is not finite", {
-  withr::local_options(fims.core = "schedule")
   # data_with_axis() and uniform_partition() are in helper-partition.R. With
   # no male recruits, there are no males at age 2 from year 3, and the log of
   # their predicted numbers is -Inf.

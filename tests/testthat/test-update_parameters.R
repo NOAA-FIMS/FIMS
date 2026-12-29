@@ -24,29 +24,24 @@ start_objective <- function(parameters) {
 
 ## IO correctness ----
 test_that("update_parameters() starts a model at the optimum of its fit", {
-  for (core in c("catch_at_age", "schedule")) {
-    withr::with_options(list(fims.core = core), {
-      fit <- parameters |>
-        initialize_fims(data_10_years) |>
-        fit_fims()
-      updated <- suppressMessages(update_parameters(parameters, fit))
-      #' @description Test that update_parameters() writes a fit's estimates into the tibble, so the rebuilt model has the fit's objective, on both cores.
-      expect_equal(
-        object = start_objective(updated),
-        expected = get_opt(fit)[["objective"]],
-        tolerance = 1e-8
-      )
-      #' @description Test that update_parameters() leaves the constant rows unchanged.
-      expect_identical(
-        object = updated[!is_estimated, ],
-        expected = parameters[!is_estimated, ]
-      )
-    })
-  }
+  fit <- parameters |>
+    initialize_fims(data_10_years) |>
+    fit_fims()
+  updated <- suppressMessages(update_parameters(parameters, fit))
+  #' @description Test that update_parameters() writes a fit's estimates into the tibble, so the rebuilt model has the fit's objective.
+  expect_equal(
+    object = start_objective(updated),
+    expected = get_opt(fit)[["objective"]],
+    tolerance = 1e-8
+  )
+  #' @description Test that update_parameters() leaves the constant rows unchanged.
+  expect_identical(
+    object = updated[!is_estimated, ],
+    expected = parameters[!is_estimated, ]
+  )
 })
 
 test_that("update_parameters() matches rows by their axis levels", {
-  withr::local_options(fims.core = "schedule")
   data_two_sex <- data_big |>
     dplyr::filter(
       is.na(timing) |
@@ -128,7 +123,6 @@ test_that("update_parameters() matches rows by their axis levels", {
 })
 
 test_that("update_parameters() matches rows of a model with movement added", {
-  withr::local_options(fims.core = "schedule")
   data_two_area <- data_big |>
     dplyr::filter(
       is.na(timing) |

@@ -15,8 +15,8 @@ catch_likelihood <- function(data_type, link) {
   list(fleet = "fleet1", data_type = data_type, link = link)
 }
 # fleet1's catch as retained and discarded catch, with Retention rows.
-# catch_part() and with_catch_rows() are in helper-data-types.R, and cores
-# and with_retention() are in helper-retention.R.
+# catch_part() and with_catch_rows() are in helper-data-types.R, and
+# with_retention() is in helper-retention.R.
 data_4_model <- FIMSFrame(data_big)
 retention_parameters <- with_retention(
   setup_default_parameters(data = data_4_model), data_4_model
@@ -56,14 +56,11 @@ test_that("`check_catch_link()` works with correct inputs", {
   expect_true(FIMS:::check_catch_link(
     catch_likelihood("catch_retained", "catch_retained_weight")
   ))
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` sets up retained catch compared with log_catch_retained_expected, in each core.
-    expect_no_error(initialize_fims(
-      retention_parameters,
-      retained_compared_with("log_catch_retained_expected")
-    ))
-  }
+  #' @description Test that `initialize_fims()` sets up retained catch compared with log_catch_retained_expected.
+  expect_no_error(initialize_fims(
+    retention_parameters,
+    retained_compared_with("log_catch_retained_expected")
+  ))
 })
 
 ## Edge handling ----
@@ -160,29 +157,24 @@ test_that("`check_catch_link()` returns correct error messages", {
       uncertainty = "~ dnorm(mean = catch_expected, sd = 0.05)"
     )
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    #' @description Test that `initialize_fims()` errors for the share discarded compared with catch_expected, the expected catch, in each core.
-    expect_error(
-      object = initialize_fims(retention_parameters, share_as_amount),
-      regexp = paste0(
-        "data\\s+on\\s+the\\s+share\\s+discarded\\s+compared\\s+with(.|\n)*",
-        "quantity\\s+of\\s+the\\s+catch",
-        "(.|\n)*catch_discarded_proportion_expected"
-      ),
-      label = core
+  #' @description Test that `initialize_fims()` errors for the share discarded compared with catch_expected, the expected catch.
+  expect_error(
+    object = initialize_fims(retention_parameters, share_as_amount),
+    regexp = paste0(
+      "data\\s+on\\s+the\\s+share\\s+discarded\\s+compared\\s+with(.|\n)*",
+      "quantity\\s+of\\s+the\\s+catch",
+      "(.|\n)*catch_discarded_proportion_expected"
     )
-    #' @description Test that `initialize_fims()` errors for retained catch compared with log_catch_expected, the expected catch, and names the formula to use, in each core.
-    expect_error(
-      object = initialize_fims(
-        retention_parameters,
-        retained_compared_with("log_catch_expected")
-      ),
-      regexp = paste0(
-        "retained\\s+catch\\s+data\\s+compared\\s+with(.|\n)*quantity\\s+of\\s+the\\s+catch",
-        "(.|\n)*log_catch_retained_expected"
-      ),
-      label = core
+  )
+  #' @description Test that `initialize_fims()` errors for retained catch compared with log_catch_expected, the expected catch, and names the formula to use.
+  expect_error(
+    object = initialize_fims(
+      retention_parameters,
+      retained_compared_with("log_catch_expected")
+    ),
+    regexp = paste0(
+      "retained\\s+catch\\s+data\\s+compared\\s+with(.|\n)*quantity\\s+of\\s+the\\s+catch",
+      "(.|\n)*log_catch_retained_expected"
     )
-  }
+  )
 })

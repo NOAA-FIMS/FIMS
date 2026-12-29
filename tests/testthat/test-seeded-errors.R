@@ -29,7 +29,7 @@ default_parameters <- setup_default_parameters(
 default_input <- initialize_fims(default_parameters, data = data_4_model)
 ages <- get_ages(data_4_model)
 original_selectivity_forms <- FIMS:::selectivity_forms
-original_population_biology <- FIMS:::population_biology
+original_category_biology <- FIMS:::category_biology
 original_group_parameters <- FIMS:::group_parameters
 original_population_quantities <- FIMS:::population_quantities
 
@@ -50,16 +50,17 @@ with_selectivity_function <- function(module_type, module_function) {
   forms
 }
 
-#' population_biology() with a change to its output
+#' category_biology() with a change to its output
 #'
-#' @param change A function of the biology list and the model data that
-#'   returns the changed biology list.
-with_biology_change <- function(change) {
-  function(module_parameters, model_data, population_data) {
-    biology <- original_population_biology(
-      module_parameters, model_data, population_data
-    )
-    change(biology, model_data)
+#' The default model has 1 category, so a change to the first category is a
+#' change to the whole population.
+#'
+#' @param change A function of the biology by category and the schedule of
+#'   the model data that returns the changed biology by category.
+with_category_change <- function(change) {
+  function(module_parameters, schedule, ...) {
+    categories <- original_category_biology(module_parameters, schedule, ...)
+    change(categories, schedule)
   }
 }
 
@@ -177,17 +178,11 @@ test_that("initial numbers at an age the model does not have stop the model", {
     dplyr::mutate(age = dplyr::if_else(
       label %in% "init_naa" & age %in% 12, 40, age
     ))
-  for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when init_naa has 1 row per age but at ages 1 to 11 and 40, in each model core.
-    expect_error(
-      object = withr::with_options(
-        list(fims.core = core),
-        initialize_fims(age_40, data = data_4_model)
-      ),
-      regexp = "init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+age\\s+12\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,",
-      label = core
-    )
-  }
+  #' @description Test that initialize_fims() stops when init_naa has 1 row per age but at ages 1 to 11 and 40.
+  expect_error(
+    object = initialize_fims(age_40, data = data_4_model),
+    regexp = "init_naa\"\\s+has\\s+no\\s+row\\s+at\\s+the\\s+age\\s+12\\.(.|\n)*rows\\s+at\\s+the\\s+age\\s+40,"
+  )
 })
 
 test_that("a missing age among more than 20 ages is named", {
@@ -226,17 +221,11 @@ test_that("M by age in only some years stops the model", {
     m_by_age_and_year,
     dplyr::mutate(dplyr::filter(m_by_age_and_year, timing == 1), timing = NA)
   )
-  for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when M has rows by age with no year and rows by age and year, as both cores read rows with no year or rows by year, not both.
-    expect_error(
-      object = withr::with_options(
-        list(fims.core = core),
-        initialize_fims(no_year_and_by_year, data = data_4_model)
-      ),
-      regexp = "\"NaturalMortality.M\"(.|\n)*some\\s+with\\s+no\\s+timing",
-      label = core
-    )
-  }
+  #' @description Test that initialize_fims() stops when M has rows by age with no year and rows by age and year, as the model reads rows with no year or rows by year, not both.
+  expect_error(
+    object = initialize_fims(no_year_and_by_year, data = data_4_model),
+    regexp = "\"NaturalMortality.M\"(.|\n)*some\\s+with\\s+no\\s+timing"
+  )
   two_sex <- uniform_partition(default_parameters)
   male_by_year <- dplyr::bind_rows(
     dplyr::filter(two_sex, label != "M"),
@@ -245,9 +234,9 @@ test_that("M by age in only some years stops the model", {
   )
   #' @description Test that initialize_fims() stops when males read M rows by age with no year for every sex and their own rows by year.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(male_by_year, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      male_by_year,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = "rows\\s+with\\s+no\\s+year\\s+and\\s+rows\\s+by\\s+year\\s+for\\s+the\\s+category\\s+\"male\""
   )
@@ -269,20 +258,14 @@ test_that("M with no age in some years and by age in others stops the model", {
     dplyr::filter(m_by_age_and_year, timing > 1)
   )
   without_m <- dplyr::filter(default_parameters, label != "M")
-  for (core in c("catch_at_age", "schedule")) {
-    #' @description Test that initialize_fims() stops when M has 1 row with no age in year 1 and rows by age in the other years, which the model would read with the wrong number of values.
-    expect_error(
-      object = withr::with_options(
-        list(fims.core = core),
-        initialize_fims(
-          dplyr::bind_rows(without_m, no_age_in_year_1),
-          data = data_4_model
-        )
-      ),
-      regexp = "\"NaturalMortality.M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\.",
-      label = core
-    )
-  }
+  #' @description Test that initialize_fims() stops when M has 1 row with no age in year 1 and rows by age in the other years, which the model would read with the wrong number of values.
+  expect_error(
+    object = initialize_fims(
+      dplyr::bind_rows(without_m, no_age_in_year_1),
+      data = data_4_model
+    ),
+    regexp = "\"NaturalMortality.M\"\\s+has\\s+rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\."
+  )
   two_sex <- uniform_partition(default_parameters)
   male_no_age_in_year_1 <- dplyr::bind_rows(
     dplyr::filter(two_sex, label != "M"),
@@ -291,16 +274,15 @@ test_that("M with no age in some years and by age in others stops the model", {
   )
   #' @description Test that initialize_fims() stops when males have 1 M row with no age in year 1 and rows by age in the other years, and names the category.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(male_no_age_in_year_1, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      male_no_age_in_year_1,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = "rows\\s+with\\s+no\\s+age\\s+in\\s+some\\s+years\\s+and\\s+rows\\s+by\\s+age\\s+in\\s+others\\s+for\\s+the\\s+category\\s+\"male\""
   )
 })
 
 test_that("2 initial numbers at age for 12 ages in 1 category stop the model", {
-  withr::local_options(fims.core = "schedule")
   female_two_ages <- uniform_partition(default_parameters) |>
     dplyr::filter(!(label %in% "init_naa" & sex %in% "female" & age > 2))
   #' @description Test that initialize_fims() stops when 1 of 2 categories has 2 init_naa rows for 12 ages.
@@ -334,9 +316,9 @@ test_that("2 values of proportion female for 12 ages stop the model", {
 test_that("model code that recycles 2 values across 12 ages stops the model", {
   skip("known gap: model code outside a module is not size-checked, and the tape and plain R recycle alike.")
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      biology[["proportion_female"]] <- c(0.5, 0.4)
-      biology
+    category_biology = with_category_change(function(categories, schedule) {
+      categories[[1]][["proportion_female"]] <- c(0.5, 0.4)
+      categories
     })
   )
   #' @description Test that the model stops when model code gives proportion female 2 values for 12 ages.
@@ -365,43 +347,42 @@ test_that("a NULL value stops the model", {
 })
 
 test_that("a misspelled name in the model data stops the model", {
-  # The model data are a strict list.
+  # The model data are a strict list. "n_category" is the seeded misspelling
+  # of "n_categories".
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      biology[["mortality_M"]] <- biology[["mortality_M"]] *
-        model_data[["n_year"]] / model_data[["n_years"]]
-      biology
+    category_biology = with_category_change(function(categories, schedule) {
+      categories[[1]][["mortality_M"]] <- categories[[1]][["mortality_M"]] *
+        schedule[["n_category"]] / schedule[["n_categories"]]
+      categories
     })
   )
   #' @description Test that the strict model data stop the model when model code misspells a name.
   expect_error(
     object = record_model(default_input),
-    regexp = "named .n_year."
+    regexp = "named .n_category."
   )
 })
 
 test_that("a misspelled name in a list passed between model steps stops the model", {
   # "proportion_females" is the seeded misspelling of "proportion_female".
-  # population_biology() returns a plain list, so population_dynamics() gets
-  # NULL for "proportion_female". RTMB stops on the NULL, with a message that
-  # does not name it.
+  # category_biology() returns plain lists, so schedule_biology() gets NULL
+  # for "proportion_female". R warns that rep() of NULL is NULL, and the check
+  # of 1 value per age finds 0 values.
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      names(biology)[names(biology) == "proportion_female"] <-
+    category_biology = with_category_change(function(categories, schedule) {
+      names(categories[[1]])[names(categories[[1]]) == "proportion_female"] <-
         "proportion_females"
-      biology
+      categories
     })
   )
-  #' @description Test that RTMB stops while it records the model when a model step reads a name that the step before it misspelled.
+  #' @description Test that the model stops when a model step reads a name that the step before it misspelled, as it finds 0 values by age.
   expect_error(
-    object = record_model(default_input),
-    regexp = "type=NULL"
+    object = suppressWarnings(record_model(default_input)),
+    regexp = "proportion_female\"\\s+has\\s+0\\s+values\\s+by\\s+age"
   )
 })
 
 test_that("a misspelled name in the schedule core's biology or records stops the model", {
-  withr::local_options(fims.core = "schedule")
-  schedule_input <- initialize_fims(default_parameters, data = data_4_model)
   original_schedule_biology <- FIMS:::schedule_biology
   original_new_state <- FIMS:::new_state
   # "recruitment_proportions" and "spawning_outputs" are seeded misspellings.
@@ -420,7 +401,7 @@ test_that("a misspelled name in the schedule core's biology or records stops the
     )
     #' @description Test that the strict biology of the schedule core stops the model when model code misspells a name.
     expect_error(
-      object = record_model(schedule_input),
+      object = record_model(default_input),
       regexp = "named .recruitment_proportion."
     )
   })
@@ -437,7 +418,7 @@ test_that("a misspelled name in the schedule core's biology or records stops the
     )
     #' @description Test that the strict records of the schedule core stop the model when model code writes to a name they do not have.
     expect_error(
-      object = record_model(schedule_input),
+      object = record_model(default_input),
       regexp = "named .spawning_output."
     )
   })
@@ -462,13 +443,13 @@ test_that("if() on an estimated value stops the model", {
       regexp = "Comparison is generally unsafe for AD types"
     )
   })
-  # An if() on fishing mortality in population_biology(), outside a module.
+  # An if() on fishing mortality in category_biology(), outside a module.
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      if (biology[["mortality_F"]][1, 1] > 0.5) {
-        biology[["mortality_Z"]] <- 2 * biology[["mortality_Z"]]
+    category_biology = with_category_change(function(categories, schedule) {
+      if (categories[[1]][["mortality_F"]][1, 1] > 0.5) {
+        categories[[1]][["mortality_Z"]] <- 2 * categories[[1]][["mortality_Z"]]
       }
-      biology
+      categories
     })
   )
   #' @description Test that RTMB stops while it records the model when model code outside a module uses if() on an estimated value.
@@ -513,13 +494,13 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
       regexp = "turned an estimated value into an ordinary number"
     )
   })
-  # as.integer() in fims_model(), outside a module: fishing mortality
+  # as.integer() in category_biology(), outside a module: fishing mortality
   # truncated to 3 decimal places.
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      biology[["mortality_Z"]] <- biology[["mortality_M"]] +
-        as.integer(1000 * biology[["mortality_F"]]) / 1000
-      biology
+    category_biology = with_category_change(function(categories, schedule) {
+      categories[[1]][["mortality_Z"]] <- categories[[1]][["mortality_M"]] +
+        as.integer(1000 * categories[[1]][["mortality_F"]]) / 1000
+      categories
     })
   )
   #' @description Test that fit_fims() stops on R's coercion warning when model code outside a module uses as.integer() on an estimated value.
@@ -537,13 +518,13 @@ test_that("a value fixed on the tape with no warning fails the tape check", {
   # inherits() check is needed because the report runs the model with
   # ordinary numbers, and getValues() takes only AD values.
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      mortality_F <- biology[["mortality_F"]]
+    category_biology = with_category_change(function(categories, schedule) {
+      mortality_F <- categories[[1]][["mortality_F"]]
       if (inherits(mortality_F, "advector")) {
-        biology[["mortality_Z"]] <- biology[["mortality_M"]] +
+        categories[[1]][["mortality_Z"]] <- categories[[1]][["mortality_M"]] +
           RTMB:::getValues(mortality_F)
       }
-      biology
+      categories
     })
   )
   #' @description Test that fit_fims() records the model when model code outside a module adds only the value of fishing mortality to total mortality, because the tape and the report agree at the starting values.
@@ -562,10 +543,10 @@ test_that("a value recorded without its derivative fails the tape check", {
   # so the gradients are wrong but not 0. fit_fims() compares the tape with
   # the report and finds no difference.
   local_mocked_bindings(
-    population_biology = with_biology_change(function(biology, model_data) {
-      biology[["mortality_Z"]] <- biology[["mortality_M"]] +
-        RTMB::DataEval(function(value) value, biology[["mortality_F"]])
-      biology
+    category_biology = with_category_change(function(categories, schedule) {
+      categories[[1]][["mortality_Z"]] <- categories[[1]][["mortality_M"]] +
+        RTMB::DataEval(function(value) value, categories[[1]][["mortality_F"]])
+      categories
     })
   )
   #' @description Test that fit_fims() records the model when model code outside a module adds fishing mortality to total mortality without its derivative, because the tape and the report agree.

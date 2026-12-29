@@ -8,6 +8,7 @@ Rows decided by Grant alone stay open to the team's review until the team agrees
 
 | Date | Decision | Who | Where recorded |
 |---|---|---|---|
+| 2026-12-26 | The schedule core is the only core. The catch-at-age core is removed, and `options(fims.core)` set to another core stops. The C++ reference test runs on the schedule core. | Grant | E1 below |
 | 2026-12-23 | Each backend file in `R/` starts with a prefix for its layer (`setup`, `build`, `module`, `core`, `data_type`, `density`, `output`), so the files of each part of the model sort together. `fims_form()` is in `R/core_forms.R`, so it loads before the `R/module_<type>.R` files whose tables of forms call it as the package loads. `R/module_sets.R`, the files from C++ FIMS, the helpers and the test files keep their names. | Grant | [README.md](README.md) |
 | 2026-12-23 | Each data type the model fits is 1 file, `R/data_type_<type>.R`. The entries of its retained and discarded data sets and its shares of the catch, such as `age_comp_retained` or `catch_discarded_proportion`, are in the same file. | Grant | [README.md](README.md) |
 | 2026-12-23 | A prior on a natural value takes its mean on the scale of that value, so `initialize_fims()` stops on a mean outside the bounds of the value, such as `M ~ normal(log(0.2), 0.2)`. A mean on a bound is kept, as a prior can pull a value toward its bound. The `meanlog` of `dlnorm`, and a bound that is a growth length, are not checked. | Grant | `?add_priors`, [inputs.md](inputs.md) |
@@ -83,8 +84,8 @@ E1 to E20 are the decision points Eric Ward raised in a review of the backend on
 
 | # | Decision | Proposed | When |
 |---|---|---|---|
-| E1 | Cores in v1.0 | The schedule core only, once it passes 4 gates: equivalence with the reference models and the C++ fixture, a cost limit (E17), readability (O6) and a schedule-core retape test. If cost or readability fails, keep both cores and share their equation functions. | After E14 and E17 |
-| E2 | How the core and model type are chosen | Declared at setup, such as `setup_default_parameters(model_type = )`, and stored in the parameter table and the fit, in place of the session option. | Before the backend branch merges |
+| E1 | Cores in v1.0 | The schedule core only. The catch-at-age core is removed, and 4 gates pass before the backend branch merges: equivalence with the reference models and the C++ fixture, a cost limit (E17), readability (O6) and a schedule-core retape test. If cost or readability fails, the catch-at-age core comes back and the 2 cores share their equation functions. | Before the backend branch merges |
+| E2 | How the model type is chosen | Declared at setup, such as `setup_default_parameters(model_type = )`, and stored in the parameter table and the fit. | Before the backend branch merges |
 | E3 | The unfished run | A second schedule built at setup (M only, R0 recruitment, no fleet events), not a flag every event checks. Reference points and projections reuse it. | With E1 |
 | E4 | Records by category | \[category, age, year\] arrays in place of lists of year-by-age matrices. | With E1 |
 | E5 | Where checks run | Once at build, with a dry run of each form on plain numbers that reports every problem together. | With E1 |

@@ -39,9 +39,8 @@ data_type_states <- function(obj, input) {
 index_data <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = index_data)
 survey_index <- dplyr::filter(data_big, fleet == "survey1", type == "index")
-#' The model of each core, with the index and with survey biomass
-run_core <- function(core) {
-  withr::local_options(fims.core = core)
+#' The model with the index and with survey biomass
+run_model <- function() {
   biomass_input <- initialize_fims(
     default_parameters, survey_biomass_frame(as_survey_biomass(data_big))
   )
@@ -66,6 +65,8 @@ run_core <- function(core) {
     state = data_type_states(biomass_obj, biomass_input)[[
       "survey1_survey_biomass"
     ]],
+    # The report at the point the state was read.
+    report = biomass_obj[["report"]](biomass_obj[["env"]][["last.par"]]),
     # The tape against the model in plain R, at 3 points near the start.
     tape = compare_tape_with_plain_r(
       default_parameters, survey_biomass_frame(as_survey_biomass(data_big)),
@@ -73,129 +74,130 @@ run_core <- function(core) {
     )
   )
 }
-cores <- list(
-  catch_at_age = run_core("catch_at_age"),
-  schedule = run_core("schedule")
-)
+model <- run_model()
 
 ## IO correctness ----
 test_that("data_type_predictions() works with correct inputs", {
   #' @description Test that the entries with the new data type pass check_observation_types().
   expect_true(FIMS:::check_observation_types())
-  for (core in names(cores)) {
-    model <- cores[[core]]
-    n_parameters <- length(model[["index_obj"]][["par"]])
-    point <- model[["index_obj"]][["par"]] +
-      withr::with_seed(1, stats::runif(n_parameters, -0.1, 0.1))
-    #' @description Test that survey biomass data, whose expected values are the survey's index in weight, give the index's objective on both cores.
-    expect_equal(
-      object = model[["biomass_obj"]][["fn"]](point),
-      expected = model[["index_obj"]][["fn"]](point),
-      tolerance = 1e-12,
-      label = core
-    )
-    #' @description Test that the new data type has its own likelihood, labeled from its entry, on both cores.
-    expect_contains(
-      object = FIMS:::label_nll_components(model[["input"]][["model_data"]]),
-      expected = "survey1_biomass"
-    )
-
-    estimates <- model[["estimates"]]
-    biomass <- dplyr::filter(
-      estimates,
-      label == "survey_biomass_expected", fleet == "survey1"
-    )
-    index_weight <- dplyr::filter(
-      estimates,
-      label == "index_weight", fleet == "survey1"
-    )
-    #' @description Test that get_estimates() labels the new quantity by observation with the years of its data rows.
-    expect_equal(
-      object = biomass[["year"]],
-      expected = survey_index[["timing"]],
-      label = core
-    )
-    #' @description Test that get_estimates() puts the survey biomass data on the natural-scale rows of its expected values, as for the index.
-    expect_equal(
-      object = biomass[["observed"]],
-      expected = survey_index[["observed"]],
-      label = core
-    )
-    #' @description Test that the expected survey biomass is the survey's index in weight, both from get_estimates().
-    expect_equal(
-      object = biomass[["estimated"]],
-      expected = index_weight[["estimated"]],
-      tolerance = 1e-12,
-      label = core
-    )
-
-    simulation <- model[["simulation"]]
-    simulated <- dplyr::filter(
-      simulation[["data"]],
-      fleet == "survey1", type == "survey_biomass"
-    )
-    #' @description Test that simulate_fims() draws the new data type from its expected values and puts them on its rows.
-    expect_equal(
-      object = simulated[["observed"]],
-      expected = as.vector(simulation[["truth"]][["fleets"]][["survey1"]][[
-        "survey_biomass_expected"
-      ]]),
-      tolerance = 1e-4,
-      label = core
-    )
-    #' @description Test that the tape of a model with the new data type gives the objective and gradient of the model in plain R on both cores.
-    expect_equal(
-      object = c(
-        model[["tape"]][["value_failures"]],
-        model[["tape"]][["gradient_failures"]]
-      ),
-      expected = character(0),
-      label = core
-    )
-    osa <- FIMS:::osa_observations(
-      model[["input"]][["model_data"]][["likelihoods"]]
-    )
-    #' @description Test that the new data type is marked for OSA residuals, 1 value per observation, as its entry says.
-    expect_length(
-      object = osa[["positions"]][["survey1_survey_biomass"]],
-      n = nrow(survey_index)
-    )
-  }
-  states <- lapply(cores, `[[`, "state")
-  #' @description Test that both cores give a data type's expected values a state with the same names.
-  expect_named(
-    object = states[["schedule"]],
-    expected = names(states[["catch_at_age"]])
+  n_parameters <- length(model[["index_obj"]][["par"]])
+  point <- model[["index_obj"]][["par"]] +
+    withr::with_seed(1, stats::runif(n_parameters, -0.1, 0.1))
+  #' @description Test that survey biomass data, whose expected values are the survey's index in weight, give the index's objective.
+  expect_equal(
+    object = model[["biomass_obj"]][["fn"]](point),
+    expected = model[["index_obj"]][["fn"]](point),
+    tolerance = 1e-12
   )
-  for (part in names(states[["catch_at_age"]])) {
-    #' @description Test that both cores give a data type's expected values the same state in a model with 1 category.
+  #' @description Test that the new data type has its own likelihood, labeled from its entry.
+  expect_contains(
+    object = FIMS:::label_nll_components(model[["input"]][["model_data"]]),
+    expected = "survey1_biomass"
+  )
+
+  estimates <- model[["estimates"]]
+  biomass <- dplyr::filter(
+    estimates,
+    label == "survey_biomass_expected", fleet == "survey1"
+  )
+  index_weight <- dplyr::filter(
+    estimates,
+    label == "index_weight", fleet == "survey1"
+  )
+  #' @description Test that get_estimates() labels the new quantity by observation with the years of its data rows.
+  expect_equal(
+    object = biomass[["year"]],
+    expected = survey_index[["timing"]]
+  )
+  #' @description Test that get_estimates() puts the survey biomass data on the natural-scale rows of its expected values, as for the index.
+  expect_equal(
+    object = biomass[["observed"]],
+    expected = survey_index[["observed"]]
+  )
+  #' @description Test that the expected survey biomass is the survey's index in weight, both from get_estimates().
+  expect_equal(
+    object = biomass[["estimated"]],
+    expected = index_weight[["estimated"]],
+    tolerance = 1e-12
+  )
+
+  simulation <- model[["simulation"]]
+  simulated <- dplyr::filter(
+    simulation[["data"]],
+    fleet == "survey1", type == "survey_biomass"
+  )
+  #' @description Test that simulate_fims() draws the new data type from its expected values and puts them on its rows.
+  expect_equal(
+    object = simulated[["observed"]],
+    expected = as.vector(simulation[["truth"]][["fleets"]][["survey1"]][[
+      "survey_biomass_expected"
+    ]]),
+    tolerance = 1e-4
+  )
+  #' @description Test that the tape of a model with the new data type gives the objective and gradient of the model in plain R.
+  expect_equal(
+    object = c(
+      model[["tape"]][["value_failures"]],
+      model[["tape"]][["gradient_failures"]]
+    ),
+    expected = character(0)
+  )
+  osa <- FIMS:::osa_observations(
+    model[["input"]][["model_data"]][["likelihoods"]]
+  )
+  #' @description Test that the new data type is marked for OSA residuals, 1 value per observation, as its entry says.
+  expect_length(
+    object = osa[["positions"]][["survey1_survey_biomass"]],
+    n = nrow(survey_index)
+  )
+  state <- model[["state"]]
+  report <- model[["report"]]
+  #' @description Test that a data type's expected values read a state with the years, ages, fleet, population and biology.
+  expect_named(
+    object = state,
+    expected = c("years", "ages", "fleet", "population", "biology")
+  )
+  # The report lists each quantity by year, then age.
+  by_year_then_age <- function(values) as.vector(t(values))
+  for (part in c("population", "biology")) {
+    for (name in intersect(names(state[[part]]), names(report))) {
+      #' @description Test that a data type's expected values read the model's population and biology, as the report gives them, in a model with 1 category.
+      expect_equal(
+        object = by_year_then_age(state[[part]][[name]]),
+        expected = report[[name]][[1]],
+        tolerance = 1e-10,
+        label = name
+      )
+    }
+  }
+  survey <- match(
+    "survey1", names(model[["input"]][["model_data"]][["fleets"]])
+  )
+  for (name in names(state[["fleet"]])) {
+    #' @description Test that a data type's expected values read its fleet's catch and index at age, as the report gives them.
     expect_equal(
-      object = states[["schedule"]][[part]],
-      expected = states[["catch_at_age"]][[part]],
+      object = by_year_then_age(state[["fleet"]][[name]]),
+      expected = report[[name]][[survey]],
       tolerance = 1e-10,
-      label = part
+      label = name
     )
   }
 })
 
 ## Edge handling ----
 test_that("data_type_predictions() returns correct outputs for edge cases", {
-  for (core in names(cores)) {
-    estimates <- cores[[core]][["estimates"]]
-    #' @description Test that a fleet without the new data type does not make its quantity.
-    expect_equal(
-      object = nrow(dplyr::filter(
-        estimates,
-        label == "survey_biomass_expected", fleet == "fleet1"
-      )),
-      expected = 0,
-      label = core
-    )
-  }
+  estimates <- model[["estimates"]]
+  #' @description Test that a fleet without the new data type does not make its quantity.
+  expect_equal(
+    object = nrow(dplyr::filter(
+      estimates,
+      label == "survey_biomass_expected", fleet == "fleet1"
+    )),
+    expected = 0
+  )
 
   # Survey biomass for the whole population and for females, in a model
   # split evenly by sex, so females hold half of every number.
-  withr::local_options(fims.core = "schedule")
   pooled_data <- data_with_axis()
   biomass_rows <- as_survey_biomass(pooled_data) |>
     dplyr::filter(type == "survey_biomass")

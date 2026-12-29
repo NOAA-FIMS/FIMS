@@ -18,8 +18,7 @@
 #'
 #' @param spawning_biomass Spawning biomass S in the previous year.
 #' @param phi_0 Unfished spawning biomass per recruit, from
-#'   recruitment_inputs() in the schedule core or
-#'   spawning_biomass_per_recruit() in catch-at-age.
+#'   recruitment_inputs() (R/core_schedule_step_year.R).
 #' @param R0 Unfished recruitment, estimated on the log scale.
 #' @param steepness Steepness h.
 #' @noRd
@@ -69,30 +68,6 @@ ricker_recruitment <- function(spawning_biomass, phi_0, R0, steepness,
 #' @noRd
 mean_recruitment <- function(spawning_biomass, phi_0, R0) {
   R0
-}
-
-#' Unfished spawning biomass per recruit (phi0)
-#'
-#' Survival of 1 recruit through the ages with natural mortality only, with
-#' the oldest age as a plus group:
-#'   n_1 = 1, n_a = n_(a-1) exp(-M_(a-1)),
-#'   n_A = n_(A-1) exp(-M_(A-1)) / (1 - exp(-M_A)).
-#' phi0 = sum over ages of n_a * proportion female * proportion mature * weight.
-#'
-#' Called by catch-at-age (population_dynamics() in R/core_catch_at_age.R),
-#' which spawns at the start of the year with weight as spawning output. The
-#' schedule core computes phi0 in recruitment_inputs()
-#' (R/core_schedule_step_year.R), from fecundity and survival to spawning.
-#'
-#' @param mortality_M Natural mortality at age (first model year).
-#' @param proportion_female Proportion female at age, or 1 value for all ages.
-#' @param proportion_mature Proportion mature at age (first model year).
-#' @param weight_at_age Weight at age (first model year).
-#' @noRd
-spawning_biomass_per_recruit <- function(mortality_M, proportion_female,
-                                         proportion_mature, weight_at_age) {
-  sum(numbers_per_recruit(mortality_M) * proportion_female *
-    proportion_mature * weight_at_age)
 }
 
 #' Unfished numbers at age per recruit
@@ -234,20 +209,19 @@ recruitment_process_functions <- list(
 #   or AR1 by year (add_log_r_rows()).
 # - sd: the sd of the recruitment process, estimated on the log scale.
 # - recruitment_lag: the years from spawning to the recruitment it gives. 1
-#   when not given, as in the catch-at-age model.
+#   when not given.
 recruitment_declaration <- list(
   forms = "recruitment_forms",
   owner = "population",
   required = TRUE,
   labels = tibble::tribble(
-    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
-    ~upper, ~schedule_only, ~is_input, ~process_mean, ~process_structures,
-    "log_devs", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, FALSE, NA, NA,
-    "log_r", NA, "after_first", FALSE, "identity", -Inf, Inf, FALSE, FALSE,
+    ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower, ~upper,
+    ~is_input, ~process_mean, ~process_structures,
+    "log_devs", NA, NA, FALSE, "identity", -Inf, Inf, FALSE, NA, NA,
+    "log_r", NA, "after_first", FALSE, "identity", -Inf, Inf, FALSE,
     "log_expected_recruitment", c("iid", "ar1"),
-    "sd", NA, NA, FALSE, "log", 0, Inf, FALSE, FALSE, NA, NA,
-    "recruitment_lag", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, TRUE,
-    NA, NA
+    "sd", NA, NA, FALSE, "log", 0, Inf, FALSE, NA, NA,
+    "recruitment_lag", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, NA, NA
   )
 )
 

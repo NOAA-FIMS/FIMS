@@ -28,8 +28,7 @@
 #'   a penalty on a model quantity reads (quantity_prior_density()), and the
 #'   categories that a multivariate normal prior reads
 #'   (multivariate_prior_densities()), or NULL for a model with no penalty.
-#'   Without a schedule, as in the catch-at-age model, or with NULL, the
-#'   model has 1 category.
+#'   With NULL, the model has 1 category.
 #' @return A list of density specs, each with its type, nll_components label,
 #'   family, target, positions, number of values it scores, expected values
 #'   and hyperparameters, by flat name.
@@ -167,7 +166,7 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     check_prior_values(rows, target_rows, target, family)
     spec
   })
-  # The catch-at-age model has no schedule, and 1 category with no axes.
+  # With no model data, the model has 1 category with no axes.
   categories <- if (utils::hasName(model_data, "schedule")) {
     model_data[["schedule"]][["categories"]]
   } else {
@@ -1631,7 +1630,7 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
 #' "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
 #' @param parameter_names The flat parameter names.
-#' @param model_type The model type, e.g., "CatchAtAge".
+#' @param model_type The model type, such as "Schedule".
 #' @param fleets The fleet names.
 #' @param data_sets The data set names.
 #' @param components The data components of the schedule core, by name

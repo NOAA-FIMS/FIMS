@@ -358,8 +358,7 @@ test_that("`initialize_fims()` fits catch and index to the expected quantity mat
 test_that("`initialize_fims()` gives each disposition of catch its own data set and data sd", {
   # fleet1 gives its catch and its retained catch in every year, and has
   # Retention rows. catch_part() and with_catch_rows() are in
-  # helper-data-types.R, and cores and with_retention() are in
-  # helper-retention.R.
+  # helper-data-types.R, and with_retention() is in helper-retention.R.
   catch_and_retained <- with_catch_rows(
     catch_part(NA),
     catch_part("retained", share = 0.8)
@@ -373,42 +372,34 @@ test_that("`initialize_fims()` gives each disposition of catch its own data set 
       dplyr::pull(timing),
     expected = 1:30
   )
-  #' @description Test that the schedule core reads the `disposition` column, so it does not warn that the column is ignored.
-  withr::with_options(
-    list(fims.core = "schedule"),
-    expect_no_warning(initialize_fims(parameters, catch_and_retained))
-  )
+  #' @description Test that `initialize_fims()` reads the `disposition` column, so it does not warn that the column is ignored.
+  expect_no_warning(initialize_fims(parameters, catch_and_retained))
   # The sd of the retained catch as a Data row, 3 times the sdlog of its
   # formula.
   retained_sd <- tibble::tibble(
     module_name = "Data", fleet = "fleet1", label = "catch_retained_log_sd",
     value = log(0.3), estimation_type = "fixed_effects"
   )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    # run_deterministic() is in helper-integration-tests-properties.R.
-    nll <- run_deterministic(parameters, catch_and_retained)[[
-      "nll_components"
-    ]]
-    nll_wider_sd <- run_deterministic(
-      dplyr::bind_rows(parameters, retained_sd), catch_and_retained
-    )[["nll_components"]]
-    #' @description Test that `initialize_fims()` fits a fleet's catch and retained catch as 2 data sets, named by fleet, type and disposition, in each core.
-    expect_true(
-      all(c("fleet1_catch", "fleet1_catch_retained") %in% names(nll)),
-      label = core
-    )
-    #' @description Test that a Data row labeled catch_retained_log_sd sets the sd of the retained catch and not that of the catch, in each core.
-    expect_equal(
-      object = nll_wider_sd[["fleet1_catch"]],
-      expected = nll[["fleet1_catch"]],
-      label = core
-    )
-    expect_false(isTRUE(all.equal(
-      nll_wider_sd[["fleet1_catch_retained"]],
-      nll[["fleet1_catch_retained"]]
-    )))
-  }
+  # run_deterministic() is in helper-integration-tests-properties.R.
+  nll <- run_deterministic(parameters, catch_and_retained)[[
+    "nll_components"
+  ]]
+  nll_wider_sd <- run_deterministic(
+    dplyr::bind_rows(parameters, retained_sd), catch_and_retained
+  )[["nll_components"]]
+  #' @description Test that `initialize_fims()` fits a fleet's catch and retained catch as 2 data sets, named by fleet, type and disposition.
+  expect_true(
+    all(c("fleet1_catch", "fleet1_catch_retained") %in% names(nll))
+  )
+  #' @description Test that a Data row labeled catch_retained_log_sd sets the sd of the retained catch and not that of the catch.
+  expect_equal(
+    object = nll_wider_sd[["fleet1_catch"]],
+    expected = nll[["fleet1_catch"]]
+  )
+  expect_false(isTRUE(all.equal(
+    nll_wider_sd[["fleet1_catch_retained"]],
+    nll[["fleet1_catch_retained"]]
+  )))
 })
 
 test_that("`initialize_fims()` passes a fleet's own weight at age to the model", {
@@ -775,35 +766,31 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
   ar1_nll <- 0.5 * (length(deviation) * log(2 * pi) +
     as.numeric(determinant(covariance)[["modulus"]]) +
     sum(deviation * solve(covariance, deviation)))
-  # The process density is the same code in both cores.
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(fims.core = core)
-    jnll_without_process <- get_jnll(parameters, no_catch_data)
-    #' @description Test that a random walk by year steps from year 3 to year 6 with the sd times sqrt(3), and leaves the years with no catch out.
-    expect_equal(
-      object = get_jnll(
-        add_fmort_process(log(Fmort) ~ rw(1 | year)), no_catch_data
-      ) - jnll_without_process,
-      expected = -sum(stats::dnorm(
-        diff(fished_log_fmort), 0, process_sd * sqrt(diff(fished_years)),
-        log = TRUE
-      )),
-      label = paste(core, "random walk")
-    )
-    #' @description Test that `initialize_fims()` warns that the years with no catch do not inform the estimated mean of an AR1 process.
-    expect_warning(
-      object = ar1_jnll <- get_jnll(
-        add_fmort_process(log(Fmort) ~ 1 + ar1(1 | year)), no_catch_data
-      ),
-      regexp = "2\\s+of\\s+the\\s+10\\s+values"
-    )
-    #' @description Test that an AR1 process by year gives the fished years the multivariate normal density of an AR1 process seen only in those years.
-    expect_equal(
-      object = ar1_jnll - jnll_without_process,
-      expected = ar1_nll,
-      label = paste(core, "AR1 process")
-    )
-  }
+  jnll_without_process <- get_jnll(parameters, no_catch_data)
+  #' @description Test that a random walk by year steps from year 3 to year 6 with the sd times sqrt(3), and leaves the years with no catch out.
+  expect_equal(
+    object = get_jnll(
+      add_fmort_process(log(Fmort) ~ rw(1 | year)), no_catch_data
+    ) - jnll_without_process,
+    expected = -sum(stats::dnorm(
+      diff(fished_log_fmort), 0, process_sd * sqrt(diff(fished_years)),
+      log = TRUE
+    )),
+    label = "random walk"
+  )
+  #' @description Test that `initialize_fims()` warns that the years with no catch do not inform the estimated mean of an AR1 process.
+  expect_warning(
+    object = ar1_jnll <- get_jnll(
+      add_fmort_process(log(Fmort) ~ 1 + ar1(1 | year)), no_catch_data
+    ),
+    regexp = "2\\s+of\\s+the\\s+10\\s+values"
+  )
+  #' @description Test that an AR1 process by year gives the fished years the multivariate normal density of an AR1 process seen only in those years.
+  expect_equal(
+    object = ar1_jnll - jnll_without_process,
+    expected = ar1_nll,
+    label = "AR1 process"
+  )
   clear()
 })
 
@@ -1414,11 +1401,17 @@ test_that("`initialize_fims()` reads Fmort rows by a data column with 1 catch ro
     ) |>
     FIMSFrame()
   frame <- FIMSFrame(data_big)
-  #' @description Test that the catch-at-age model builds with a data column it does not read and gives the objective of the same data without it.
-  expect_equal(
-    object = rtmb_objective(
+  ignored_column <- "data\\s+columns\\s+\"comment\"\\s+are\\s+ignored"
+  #' @description Test that `initialize_fims()` warns that it ignores a data column it does not read.
+  expect_warning(
+    object = comment_model <- rtmb_objective(
       setup_default_parameters(comment_frame), comment_frame
-    )[["obj"]][["fn"]](),
+    ),
+    regexp = ignored_column
+  )
+  #' @description Test that a model with a data column it does not read gives the objective of the same data without it.
+  expect_equal(
+    object = comment_model[["obj"]][["fn"]](),
     expected = rtmb_objective(
       setup_default_parameters(frame), frame
     )[["obj"]][["fn"]]()
@@ -1428,8 +1421,11 @@ test_that("`initialize_fims()` reads Fmort rows by a data column with 1 catch ro
       log(Fmort) ~ normal(mean = -1, sd = 1),
       module_name = "Fleet", fleet = "fleet1"
     )
-  #' @description Test that a prior on log(Fmort), whose rows copy the column's level, builds in the catch-at-age model too.
-  expect_no_error(object = initialize_fims(with_prior, comment_frame))
+  #' @description Test that a prior on log(Fmort), whose rows copy the column's level, builds too.
+  expect_warning(
+    object = initialize_fims(with_prior, comment_frame),
+    regexp = ignored_column
+  )
 })
 
 test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for a density's own parameter and for Fmort by level", {
@@ -1548,10 +1544,7 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   )
   #' @description Test that the schedule core takes 1 Fmort row with a timing for each sex.
   expect_no_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(split_parameters, data = split_frame)
-    )
+    object = initialize_fims(split_parameters, data = split_frame)
   )
 })
 
@@ -1565,12 +1558,9 @@ test_that("`initialize_fims()` reads a module type's own label written with no f
       value = 1,
       estimation_type = "constant"
     ))
-  #' @description Test that `initialize_fims()` builds a schedule-core model with a recruitment_lag row that names no form.
+  #' @description Test that `initialize_fims()` builds a model with a recruitment_lag row that names no form.
   expect_no_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(with_lag, data)
-    )
+    object = initialize_fims(with_lag, data)
   )
 })
 
@@ -1668,9 +1658,9 @@ test_that("`initialize_fims()` returns correct error messages", {
     ))
   #' @description Test that the schedule core stops for an unknown estimation_type on an Fmort_multiplier row with the message for an unknown type, before the F checks of the build read it as estimated.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(not_estimated_multiplier, FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      not_estimated_multiplier,
+      FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "must\\s+be\\s+one\\s+of(.|\n)*Invalid\\s+values\\s+found:\\s+",
@@ -1778,9 +1768,9 @@ test_that("`initialize_fims()` returns correct error messages", {
   )
   #' @description Test that the schedule core stops for 1 female row with a timing over rows by year with sex NA, and says to give females 1 row per year or remove the row, not a timing of NA.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(female_override, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      female_override,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "sex=female\"\\s+has\\s+1\\s+row(.|\n)*\"sex=NA\"\\s+give\\s+this\\s+",
@@ -2357,34 +2347,20 @@ test_that("`initialize_fims()` errors for a catch unit it cannot map", {
   )
 })
 
-test_that("`initialize_fims()` errors for Fmort rows by a data column the catch-at-age model has no axis for", {
-  # Each year's catch is split by a column FIMS does not read, so
-  # setup_default_parameters() writes 1 Fmort per source and year.
-  source_data <- data_big |>
-    dplyr::filter(type == "catch") |>
-    tidyr::crossing(source = c("logbook", "observer")) |>
-    dplyr::mutate(observed = observed / 2) |>
-    dplyr::bind_rows(dplyr::filter(data_big, type != "catch"))
-  frame <- FIMSFrame(source_data)
-  #' @description Test that the catch-at-age model stops for 2 Fmort values in a year and names the column that splits them.
-  expect_error(
-    object = setup_default_parameters(frame) |>
-      initialize_fims(data = frame),
-    regexp = "Fmort size mismatch(.|\n)*source"
-  )
+test_that("`initialize_fims()` errors for missing Fmort rows and Fmort rows by a column the data do not have", {
   missing_year <- default_parameters |>
     dplyr::filter(!(label == "Fmort" & fleet %in% "fleet1" & timing == 3))
-  #' @description Test that the catch-at-age model stops for a fleet with no Fmort row in a year.
+  #' @description Test that `initialize_fims()` stops for a fleet with no Fmort row in a year, and names the fleet and the year.
   expect_error(
     object = initialize_fims(missing_year, data = data),
-    regexp = "Fmort size mismatch"
+    regexp = "Fleet\\s+\"fleet1\"\\s+has\\s+no\\s+\"Fmort\"\\s+row(.|\n)*in\\s+3"
   )
   by_block <- default_parameters |>
     dplyr::mutate(block = dplyr::if_else(label == "Fmort", "early", NA))
-  #' @description Test that the catch-at-age model stops for Fmort rows with a level in a column the data do not have, which every fish would read, and names the column.
+  #' @description Test that `initialize_fims()` stops for Fmort rows with a level in a column the data do not have, which every fish would read, and names the column.
   expect_error(
     object = initialize_fims(by_block, data = data),
-    regexp = "rows by block"
+    regexp = "levels\\s+in\\s+\"block\",\\s+which\\s+is\\s+not\\s+an\\s+axis"
   )
 })
 
@@ -2402,17 +2378,9 @@ test_that("`initialize_fims()` errors for more than 1 catch row a year with no p
     "Fleet\\s+\"fleet1\"\\s+has\\s+more\\s+than\\s+1\\s+catch\\s+row\\s+in\\s+",
     "year\\s+5\\.(.|\n)*differ\\s+in\\s+\"source\""
   )
-  #' @description Test that the catch-at-age model stops for a year with a total catch and 1 catch row by a data column, and names the fleet, the year and the column.
+  #' @description Test that `initialize_fims()` with no partition stops for a year with a total catch and 1 catch row by a data column, and names the fleet, the year and the column.
   expect_error(
-    object = initialize_fims(parameters, frame),
-    regexp = total_and_a
-  )
-  #' @description Test that the schedule core with no axes stops for a year with a total catch and 1 catch row by a data column, as the catch-at-age model does.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      suppressWarnings(initialize_fims(parameters, frame))
-    ),
+    object = suppressWarnings(initialize_fims(parameters, frame)),
     regexp = total_and_a
   )
 })
@@ -2430,17 +2398,9 @@ test_that("`initialize_fims()` errors for more than 1 index row a year with no p
     "Fleet\\s+\"survey1\"\\s+has\\s+more\\s+than\\s+1\\s+index\\s+row\\s+in\\s+",
     "year\\s+3\\.(.|\n)*differ\\s+in\\s+\"comment\""
   )
-  #' @description Test that the catch-at-age model stops for 2 index rows of a fleet in 1 year that differ in a data column, and names the fleet, the year and the column.
+  #' @description Test that `initialize_fims()` with no partition stops for 2 index rows of a fleet in 1 year that differ in a data column, and names the fleet, the year and the column.
   expect_error(
-    object = initialize_fims(parameters, frame),
-    regexp = repeated_index
-  )
-  #' @description Test that the schedule core with no axes stops for 2 index rows of a fleet in 1 year, as the catch-at-age model does.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      suppressWarnings(initialize_fims(parameters, frame))
-    ),
+    object = suppressWarnings(initialize_fims(parameters, frame)),
     regexp = repeated_index
   )
 })
@@ -2450,7 +2410,7 @@ test_that("`initialize_fims()` errors for a fleet with no Fmort rows", {
     default_parameters,
     !(label == "Fmort" & fleet %in% "survey1")
   )
-  #' @description Test that the catch-at-age model stops for a survey with no Fmort rows and says a survey keeps the constant rows that setup_default_parameters() writes.
+  #' @description Test that `initialize_fims()` with no axes stops for a survey with no Fmort rows and says a survey keeps the constant rows that setup_default_parameters() writes.
   expect_error(
     object = initialize_fims(no_survey_f, data = data),
     regexp = paste0(
@@ -2458,29 +2418,21 @@ test_that("`initialize_fims()` errors for a fleet with no Fmort rows", {
       "constant\\s+Fmort\\s+rows"
     )
   )
-  #' @description Test that the schedule core with no axes stops for a survey with no Fmort rows, as the catch-at-age model does.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(no_survey_f, data = data)
-    ),
-    regexp = "\"survey1\"\\s+has\\s+no\\s+Fmort\\s+rows"
-  )
   two_sex_no_survey_f <- dplyr::filter(
     uniform_partition(default_parameters),
     !(label == "Fmort" & fleet %in% "survey1")
   )
   #' @description Test that the schedule core with an axis stops for a survey with no Fmort rows, which the model reads by name when it runs.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(two_sex_no_survey_f, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      two_sex_no_survey_f,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = "\"survey1\"\\s+has\\s+no\\s+Fmort\\s+rows"
   )
 })
 
-test_that("`initialize_fims()` errors for an estimated F with catch of -999 in every year", {
+test_that("`initialize_fims()` errors for a fleet with catch of -999 in every year", {
   # survey1 has catch rows, all -999, beside its index and age composition.
   # setup_default_parameters() estimates Fmort for a fleet with catch.
   survey_catch_rows <- data_big |>
@@ -2488,7 +2440,7 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
     dplyr::mutate(fleet = "survey1", observed = -999)
   survey_catch_data <- FIMSFrame(dplyr::bind_rows(data_big, survey_catch_rows))
   survey_catch <- setup_default_parameters(survey_catch_data)
-  #' @description Test that the catch-at-age model stops for a survey whose catch is -999 in every year and whose Fmort is estimated, which would fish the survey with no catch data, and gives the hints of the schedule core.
+  #' @description Test that `initialize_fims()` stops for a survey whose catch is -999 in every year, which fishes no category, and says to give known catch or to remove the catch rows of a fleet that does not fish.
   expect_error(
     object = initialize_fims(survey_catch, survey_catch_data),
     regexp = paste0(
@@ -2509,15 +2461,14 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
       uncertainty = "~ dnorm(mean = catch_discarded_proportion_expected, sd = 0.05)"
     )
   ))
-  #' @description Test that the catch-at-age model stops for a survey whose catch is -999 in every year and whose Fmort is estimated, when it has shares of its catch discarded, as a share does not inform F.
+  #' @description Test that `initialize_fims()` stops for a survey whose catch is -999 in every year when it has shares of its catch discarded, as a share does not say where a fleet fishes.
   expect_error(
     object = initialize_fims(
       setup_default_parameters(survey_share_data), survey_share_data
     ),
     regexp = "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999"
   )
-  # A constant F needs no catch data, as in a model with no data that
-  # samples from the priors.
+  # A constant F does not change where the fleet fishes.
   constant_survey_f <- dplyr::mutate(
     survey_catch,
     estimation_type = dplyr::if_else(
@@ -2525,9 +2476,10 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
       "constant", estimation_type
     )
   )
-  #' @description Test that the catch-at-age model builds a fleet whose catch is -999 in every year when its Fmort is constant.
-  expect_no_error(
-    object = initialize_fims(constant_survey_f, survey_catch_data)
+  #' @description Test that `initialize_fims()` stops for a fleet whose catch is -999 in every year when its Fmort is constant, as it still fishes no category.
+  expect_error(
+    object = initialize_fims(constant_survey_f, survey_catch_data),
+    regexp = "Every\\s+catch\\s+value\\s+of\\s+fleet\\s+\"survey1\"\\s+is\\s+-999"
   )
   # fleet1 has catch of -999 in years 3 to 5 only.
   some_missing_data <- dplyr::mutate(
@@ -2537,7 +2489,7 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
     )
   ) |>
     FIMSFrame()
-  #' @description Test that the catch-at-age model builds a fleet with an estimated Fmort whose catch is -999 in some years only.
+  #' @description Test that `initialize_fims()` builds a fleet with an estimated Fmort whose catch is -999 in some years only.
   expect_no_error(
     object = initialize_fims(
       setup_default_parameters(some_missing_data), some_missing_data
@@ -2546,7 +2498,6 @@ test_that("`initialize_fims()` errors for an estimated F with catch of -999 in e
 })
 
 test_that("`initialize_fims()` errors for Fmort rows by a column the schedule core has no axis for", {
-  withr::local_options(fims.core = "schedule")
   source_data <- data_big |>
     dplyr::filter(type == "catch") |>
     tidyr::crossing(source = c("logbook", "observer")) |>
@@ -2594,7 +2545,10 @@ test_that("`initialize_fims()` errors for Fmort rows by a column the schedule co
   )
   #' @description Test that the schedule core with an axis stops for Fmort rows with levels in parameter columns that are neither axes nor data columns, and names both columns.
   expect_error(
-    object = initialize_fims(by_gear, data = FIMSFrame(data_with_axis())),
+    object = initialize_fims(
+      by_gear,
+      data = FIMSFrame(data_with_axis())
+    ),
     regexp = "levels\\s+in\\s+\"gear\"\\s+and\\s+\"note\",\\s+which\\s+are\\s+not\\s+axes"
   )
   is_fleet1_f <- default_parameters[["label"]] == "Fmort" &
@@ -2737,15 +2691,15 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
       )
     )
   }
-  # With 2 sexes, the stop comes before the schedule core checks the rows
-  # each category reads.
+  # With 2 sexes, the stop comes before the check of the rows each category
+  # reads.
   two_sex_ewaa_at_age <- uniform_partition(default_parameters) |>
     dplyr::mutate(age = dplyr::if_else(module_name == "Growth", 4, age))
-  #' @description Test that with 2 sexes in the schedule core `initialize_fims()` says a Growth row with an age is not read by age.
+  #' @description Test that with 2 sexes `initialize_fims()` says a Growth row with an age is not read by age.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(two_sex_ewaa_at_age, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      two_sex_ewaa_at_age,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "Growth.weight_at_age\"(.|\n)*does\\s+not\\s+read\\s+it\\s+by\\s+age"
@@ -2764,9 +2718,9 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
     ))
   #' @description Test that `initialize_fims()` errors for a transition parameter row with an age.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(sex_change_at_age, data = FIMSFrame(data_with_axis()))
+    object = initialize_fims(
+      sex_change_at_age,
+      data = FIMSFrame(data_with_axis())
     ),
     regexp = "inflection_point\"(.|\n)*does\\s+not\\s+read\\s+it\\s+by\\s+age"
   )
@@ -2957,4 +2911,19 @@ test_that("`initialize_fims()` errors for a Population init_naa row, or a proces
       initialize_fims(data),
     regexp = "setup_default_InitialNumbers"
   )
+})
+
+test_that("`initialize_fims()` errors when options(fims.core) asks for another core", {
+  for (core in c("catch_at_age", "CatchAtAge")) {
+    withr::local_options(fims.core = core)
+    #' @description Test that `initialize_fims()` stops when `options(fims.core)` names a core other than the schedule core, such as the removed catch-at-age core, as the schedule core would run in its place with no message.
+    expect_error(
+      object = initialize_fims(default_parameters, data),
+      regexp = paste0(
+        "but\\s+FIMS\\s+has\\s+1\\s+core(.|\n)*",
+        "catch-at-age\\s+core\\s+is\\s+removed"
+      ),
+      label = core
+    )
+  }
 })

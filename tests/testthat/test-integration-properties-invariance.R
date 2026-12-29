@@ -62,7 +62,6 @@ test_that("the order of data rows and fleets does not change the model", {
 })
 
 test_that("the order of the categories does not change the model when their biology differs", {
-  withr::local_options(fims.core = "schedule")
   # Males have 20% higher M and a later selectivity inflection point, and
   # females get 60% of the recruits and all the spawning output. A step that
   # read the first category's values for every category would give the same

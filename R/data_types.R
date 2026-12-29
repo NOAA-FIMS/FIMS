@@ -2,7 +2,7 @@
 #
 # A data component is the data rows that 1 likelihood scores: 1 fleet, 1
 # data type and 1 level on each axis (NA sums over the axis). With no axes
-# it is 1 fleet's data of 1 type, as in the catch-at-age model.
+# it is 1 fleet's data of 1 type.
 
 # Data types ------------------------------------------------------------------
 #
@@ -40,9 +40,9 @@
 #   when the data give none), reading q * selectivity * numbers. Fleets with
 #   "survey" data estimate q by default. "catch" is the catch the fleet
 #   takes over the year. "fleet" is "catch" for a fleet with catch data, of
-#   any disposition, and "survey" otherwise, as in the catch-at-age model,
-#   where a fishery's compositions come from its catch. Compositions of the
-#   retained or discarded catch are "catch", as only catch has those parts.
+#   any disposition, and "survey" otherwise, so a fishery's compositions
+#   come from its catch. Compositions of the retained or discarded catch are
+#   "catch", as only catch has those parts.
 # - `layout`: "year" for 1 value per year, "year_age" for 1 per year and age,
 #   and "year_length" for 1 per year and length bin. FIMSFrame() and
 #   component_frame() fill the missing values of these with -999. "keyed" is
@@ -70,8 +70,7 @@
 #   find each value's row with them.
 # - `expected`: NULL when the model's fleet predictions already make its
 #   expected values, as for the types in FIMS. Otherwise the
-#   function that makes them in both cores, catch at age and the schedule
-#   core (data_type_predictions()).
+#   function that makes them (data_type_predictions()).
 # - `quantities`: NULL without `expected`. Otherwise the name and dimension
 #   of each quantity `expected` returns, as in quantity_dimensions
 #   (R/output_report.R). The dimension "observations" has 1 value per
@@ -367,10 +366,9 @@ check_observation_types <- function(types = observation_types()) {
 #' Add a data type's own expected values to the predictions of its data set
 #'
 #' A data type with an `expected` function makes its own expected values
-#' (see "Data types" above). Both cores, catch at age and the schedule core,
-#' call this for each data set after their fleet predictions. The function is
-#' given the data set (1 entry of the model data's `likelihoods`) and
-#' `state`, a list with the same names in both cores:
+#' (see "Data types" above). The schedule core calls this for each data set
+#' after its fleet predictions. The function is given the data set (1 entry
+#' of the model data's `likelihoods`) and `state`, a list with:
 #' - `years` and `ages`: the model years and ages. In the matrices below,
 #'   rows are years and columns are ages.
 #' - `fleet`: catch_numbers_at_age, catch_weight_at_age, index_numbers_at_age
@@ -381,8 +379,8 @@ check_observation_types <- function(types = observation_types()) {
 #'   and proportion_mature_at_age and weight_at_age with 1 more year.
 #'
 #' The state is that of the data set's categories. A data set with no axis
-#' levels covers the whole population. On the schedule core, a data set by
-#' axis level, such as females, gets the state of its own categories
+#' levels covers the whole population. A data set by axis level, such as
+#' females, gets the state of its own categories
 #' (schedule_data_type_predictions()). Numbers and biomass are sums over its
 #' categories, and rates, proportions and weights are means weighted by
 #' numbers at age at the start of the year.
@@ -390,8 +388,8 @@ check_observation_types <- function(types = observation_types()) {
 #' The function runs on the RTMB tape, so it keeps AD values (no as.numeric()
 #' or branching on them).
 #'
-#' @param predictions The predictions of the data set: its fleet's, or on
-#'   the schedule core those of its categories.
+#' @param predictions The predictions of the data set: those of its
+#'   categories.
 #' @param data_set 1 entry of the model data's likelihoods.
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param population,biology The population quantities and the biology of
@@ -423,9 +421,9 @@ data_type_predictions <- function(predictions, data_set, model_data,
 
 #' The data components: 1 per fleet, data set type and set of axis levels
 #'
-#' Components are in the order of the catch-at-age model's likelihoods: by
-#' fleet, then by data set type (data_set_type()) in the order of
-#' observation_types(), then by the first category each covers.
+#' Components are in order by fleet, then by data set type (data_set_type())
+#' in the order of observation_types(), then by the first category each
+#' covers.
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.

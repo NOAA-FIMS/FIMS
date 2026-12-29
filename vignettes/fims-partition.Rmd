@@ -33,18 +33,12 @@ Age, length and year are not axes, and `add_partition()` refuses them as axis na
 
 A figure of how the core builds, runs and reports a model is at `system.file("architecture", "fims-architecture.pdf", package = "FIMS")`.
 
-The schedule core runs beside the catch-at-age model, which is the default. Turn it on with `options(fims.core = "schedule")`. The catch-at-age model refuses partition rows, with a message that names the option.
-
-With no axes, the schedule core gives the catch-at-age model. Here is the default model of `data_big` in both cores, at its starting values.
+With no axes, the population is 1 category. Here is the default model of `data_big`, at its starting values.
 
 ```{r no-axes}
 library(FIMS)
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data_4_model)
-catch_at_age_fit <- initialize_fims(default_parameters, data_4_model) |>
-  fit_fims(optimize = FALSE)
-
-options(fims.core = "schedule")
 no_axes_fit <- initialize_fims(default_parameters, data_4_model) |>
   fit_fims(optimize = FALSE)
 
@@ -54,15 +48,8 @@ objectives <- function(fit) {
   obj <- get_obj(fit)
   c(jnll = get_report(fit)[["jnll"]], objective = obj[["fn"]](obj[["par"]]))
 }
-core_objectives <- rbind(
-  catch_at_age = objectives(catch_at_age_fit),
-  schedule = objectives(no_axes_fit)
-)
-print(core_objectives, digits = 15)
-core_objectives["catch_at_age", ] - core_objectives["schedule", ]
+print(objectives(no_axes_fit), digits = 15)
 ```
-
-The joint negative log-likelihood is the same to the last digit. The Laplace objective differs by `r format(abs(diff(core_objectives[, "objective"])), digits = 2)`, from rounding in the inner optimization over the recruitment deviations.
 
 ## 2 sexes
 
@@ -137,7 +124,7 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 get_schedule(two_sex, data_two_sex)
 ```
 
-2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later, as in the catch-at-age model. The build reads both rows as fixed inputs, so their `estimation_type` is `"constant"` and they have `NA` on every axis.
+2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later. The build reads both rows as fixed inputs, so their `estimation_type` is `"constant"` and they have `NA` on every axis.
 
 ### Spawning output
 
@@ -386,8 +373,3 @@ estimates |>
 * An estimated ratio of F between levels, such as `log(Fmort) ~ factor(year) + sex`, which needs linear predictors (#1943).
 * Priors on transition parameters. `add_priors()` refuses them.
 
-To go back to the catch-at-age model:
-
-```{r reset}
-options(fims.core = NULL)
-```

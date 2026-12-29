@@ -55,7 +55,6 @@ with_fecundity <- function(...) {
 #' @param parameters A parameter tibble.
 #' @param data A data frame for FIMSFrame().
 schedule_predictions <- function(parameters, data) {
-  withr::local_options(fims.core = "schedule")
   input <- initialize_fims(parameters, FIMSFrame(data))
   obj <- get_obj(fit_fims(input, optimize = FALSE))
   start <- obj[["env"]][["par"]]
@@ -177,11 +176,8 @@ test_that("read_fecundity() returns correct error messages", {
   })
   #' @description Test that the schedule core refuses fecundity at age with no rows for the year after the last model year and no timing = NA rows, and says what to add.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(
-        default_parameters, FIMSFrame(with_fecundity(model_years_only))
-      )
+    object = initialize_fims(
+      default_parameters, FIMSFrame(with_fecundity(model_years_only))
     ),
     regexp = paste0(
       "Fecundity\\s+at\\s+age\\s+is\\s+missing\\s+year\\s+31\\.(.|\n)*",
@@ -203,11 +199,8 @@ test_that("read_fecundity() returns correct error messages", {
   )
   #' @description Test that the schedule core refuses fecundity at age with a year repeated and a year missing, and names the category and both years.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(
-        uniform_partition(default_parameters), FIMSFrame(year_3_twice)
-      )
+    object = initialize_fims(
+      uniform_partition(default_parameters), FIMSFrame(year_3_twice)
     ),
     regexp = paste0(
       "\"female\"\\s+has\\s+more\\s+than\\s+1\\s+row\\s+for\\s+an\\s+age\\s+",

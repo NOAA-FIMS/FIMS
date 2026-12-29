@@ -799,8 +799,7 @@ check_process <- function(parameters, formula, module_name, fleet,
         "{.val {not_axes}} {?is/are} not year, age or an axis of the model."
       },
       "i" = if (length(not_axes) > 0 && ncol(categories) == 0 && can_be_axes) {
-        "The model has no axes. {.fn add_partition} adds them, and the
-        schedule core ({.code options(fims.core = \"schedule\")}) reads them."
+        "The model has no axes. {.fn add_partition} adds them."
       } else if (length(not_axes) > 0 && ncol(categories) > 0) {
         "The model's axes are {.val {names(categories)}}."
       },

@@ -11,7 +11,7 @@
 ## Setup ----
 # Models fit to compositions of the retained and discarded catch: rows with
 # the disposition "retained" or "discarded". comp_part() and
-# with_fleet1_rows() are in helper-data-types.R. cores, with_retention() and
+# with_fleet1_rows() are in helper-data-types.R. with_retention() and
 # model_report() are in helper-retention.R.
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
@@ -65,69 +65,63 @@ test_that("a fit to retained and discarded length compositions recovers retentio
         module_name == "Recruitment", NA_character_, distribution
       )
     )
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    fit <- fit_fims(initialize_fims(start, data))
-    estimates <- get_estimates(fit)
-    retention_estimates <- dplyr::filter(
+  fit <- fit_fims(initialize_fims(start, data))
+  estimates <- get_estimates(fit)
+  retention_estimates <- dplyr::filter(
+    estimates,
+    module_name == "Retention", estimation_type != "constant"
+  )
+  #' @description Test that a fit to retained and discarded length compositions has a gradient of almost 0.
+  expect_lt(object = get_max_gradient(fit), expected = 1e-3)
+  #' @description Test that a fit to retained and discarded length compositions made by the model recovers the inflection point and asymptote of retention.
+  expect_equal(
+    object = retention_estimates[["estimated"]],
+    expected = c(4, stats::plogis(0.5)),
+    tolerance = 1e-3
+  )
+  for (part in c("retained", "discarded")) {
+    expected_rows <- dplyr::filter(
       estimates,
-      module_name == "Retention", estimation_type != "constant"
+      fleet == "fleet1",
+      label == paste0("lengthcomp_", part, "_expected")
     )
-    #' @description Test that a fit to retained and discarded length compositions has a gradient of almost 0, in each core.
-    expect_lt(object = get_max_gradient(fit), expected = 1e-3)
-    #' @description Test that a fit to retained and discarded length compositions made by the model recovers the inflection point and asymptote of retention, in each core.
+    #' @description Test that get_estimates() puts the retained and discarded length compositions, as counts of the sample size of 200, on the rows of their expected values.
     expect_equal(
-      object = retention_estimates[["estimated"]],
-      expected = c(4, stats::plogis(0.5)),
-      tolerance = 1e-3
+      object = expected_rows[["observed"]],
+      expected = 200 * proportions(part),
+      tolerance = 1e-8,
+      label = part
     )
-    for (part in c("retained", "discarded")) {
-      expected_rows <- dplyr::filter(
-        estimates,
-        fleet == "fleet1",
-        label == paste0("lengthcomp_", part, "_expected")
-      )
-      #' @description Test that get_estimates() puts the retained and discarded length compositions, as counts of the sample size of 200, on the rows of their expected values, in each core.
-      expect_equal(
-        object = expected_rows[["observed"]],
-        expected = 200 * proportions(part),
-        tolerance = 1e-8,
-        label = paste(core, part)
-      )
-    }
   }
 })
 
 test_that("simulate_fims() draws retained and discarded length compositions", {
-  for (core in cores) {
-    withr::local_options(fims.core = core)
-    fit <- fit_fims(initialize_fims(truth, length_parts), optimize = FALSE)
-    simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
-    for (part in c("retained", "discarded")) {
-      simulated <- dplyr::filter(
-        simulation[["data"]],
-        fleet == "fleet1", type == "length_comp", disposition == .env[["part"]]
-      )
-      #' @description Test that simulate_fims() puts the draws of the retained and discarded length compositions on their own rows, as proportions that sum to 1 in each year, in each core.
-      expect_equal(
-        object = as.vector(
-          tapply(simulated[["observed"]], simulated[["timing"]], sum)
-        ),
-        expected = rep(1, n_years),
-        tolerance = 1e-8,
-        label = paste(core, part)
-      )
-    }
-    #' @description Test that simulate_fims() draws the retained and discarded length compositions apart, so their rows differ, in each core.
-    expect_false(identical(
-      dplyr::filter(
-        simulation[["data"]], type == "length_comp", disposition == "retained"
-      )[["observed"]],
-      dplyr::filter(
-        simulation[["data"]], type == "length_comp", disposition == "discarded"
-      )[["observed"]]
-    ))
+  fit <- fit_fims(initialize_fims(truth, length_parts), optimize = FALSE)
+  simulation <- withr::with_seed(1, simulate_fims(fit)[[1]])
+  for (part in c("retained", "discarded")) {
+    simulated <- dplyr::filter(
+      simulation[["data"]],
+      fleet == "fleet1", type == "length_comp", disposition == .env[["part"]]
+    )
+    #' @description Test that simulate_fims() puts the draws of the retained and discarded length compositions on their own rows, as proportions that sum to 1 in each year.
+    expect_equal(
+      object = as.vector(
+        tapply(simulated[["observed"]], simulated[["timing"]], sum)
+      ),
+      expected = rep(1, n_years),
+      tolerance = 1e-8,
+      label = part
+    )
   }
+  #' @description Test that simulate_fims() draws the retained and discarded length compositions apart, so their rows differ.
+  expect_false(identical(
+    dplyr::filter(
+      simulation[["data"]], type == "length_comp", disposition == "retained"
+    )[["observed"]],
+    dplyr::filter(
+      simulation[["data"]], type == "length_comp", disposition == "discarded"
+    )[["observed"]]
+  ))
 })
 
 ## Edge handling ----

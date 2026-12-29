@@ -479,45 +479,37 @@ test_that("`add_priors()` puts a penalty on a model quantity in chosen years and
       fit_fims(optimize = FALSE) |>
       get_report()
   }
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(list(fims.core = core))
-    report <- report_of(quantity_priors)
-    spawning_biomass <- report[["spawning_biomass"]][[1]]
-    # The report lists numbers at age by year, then age.
-    numbers_at_age <- matrix(
-      report[["numbers_at_age"]][[1]],
-      nrow = n_years + 1, byrow = TRUE
-    )
-    spawning_biomass_nll <- -stats::dnorm(
-      spawning_biomass[10], 5000, 1000,
-      log = TRUE
-    ) - stats::dnorm(spawning_biomass[12], 7000, 500, log = TRUE)
-    numbers_at_age_nll <- -sum(stats::dnorm(
-      numbers_at_age[c(5, 6), c(3, 7)], 1000, 300,
-      log = TRUE
-    ))
-    #' @description Test that the penalty on spawning biomass is the normal negative log density of the model's spawning biomass in year 10, with the 1st call's mean and sd, plus year 12, with the 2nd call's, on both cores.
-    expect_equal(
-      object = report[["nll_components"]][["Population.spawning_biomass"]],
-      expected = spawning_biomass_nll,
-      label = core
-    )
-    #' @description Test that the penalty on numbers at age is the normal negative log density of the model's numbers at ages 3 and 7 in years 5 and 6, on both cores.
-    expect_equal(
-      object = report[["nll_components"]][["Population.numbers_at_age"]],
-      expected = numbers_at_age_nll,
-      label = core
-    )
-    #' @description Test that the 2 penalties add their negative log densities to the objective and change nothing else, on both cores.
-    expect_equal(
-      object = report[["jnll"]] - report_of(parameters_big)[["jnll"]],
-      expected = spawning_biomass_nll + numbers_at_age_nll,
-      label = core
-    )
-  }
+  report <- report_of(quantity_priors)
+  spawning_biomass <- report[["spawning_biomass"]][[1]]
+  # The report lists numbers at age by year, then age.
+  numbers_at_age <- matrix(
+    report[["numbers_at_age"]][[1]],
+    nrow = n_years + 1, byrow = TRUE
+  )
+  spawning_biomass_nll <- -stats::dnorm(
+    spawning_biomass[10], 5000, 1000,
+    log = TRUE
+  ) - stats::dnorm(spawning_biomass[12], 7000, 500, log = TRUE)
+  numbers_at_age_nll <- -sum(stats::dnorm(
+    numbers_at_age[c(5, 6), c(3, 7)], 1000, 300,
+    log = TRUE
+  ))
+  #' @description Test that the penalty on spawning biomass is the normal negative log density of the model's spawning biomass in year 10, with the 1st call's mean and sd, plus year 12, with the 2nd call's.
+  expect_equal(
+    object = report[["nll_components"]][["Population.spawning_biomass"]],
+    expected = spawning_biomass_nll
+  )
+  #' @description Test that the penalty on numbers at age is the normal negative log density of the model's numbers at ages 3 and 7 in years 5 and 6.
+  expect_equal(
+    object = report[["nll_components"]][["Population.numbers_at_age"]],
+    expected = numbers_at_age_nll
+  )
+  #' @description Test that the 2 penalties add their negative log densities to the objective and change nothing else.
+  expect_equal(
+    object = report[["jnll"]] - report_of(parameters_big)[["jnll"]],
+    expected = spawning_biomass_nll + numbers_at_age_nll
+  )
 
-  # The schedule core, the last in the loop, is still set, so numbers_at_age
-  # is from the same core.
   estimates <- quantity_priors |>
     initialize_fims(data_4_model) |>
     fit_fims(optimize = FALSE) |>
@@ -547,31 +539,26 @@ test_that("a lognormal penalty is the lognormal log density of the quantity", {
       module_name = "Population",
       years = c(10, 30)
     )
-  for (core in c("catch_at_age", "schedule")) {
-    withr::local_options(list(fims.core = core))
-    fit <- initialize_fims(lognormal_priors, data_4_model) |>
-      fit_fims(optimize = FALSE)
-    report <- get_report(fit)
-    depletion <- report[["spawning_biomass_ratio"]][[1]][c(10, 30)]
-    log_density <- stats::dlnorm(depletion, log(0.4), 0.2, log = TRUE)
-    #' @description Test that a lognormal penalty on depletion in years 10 and 30 is the negative of `stats::dlnorm()` at the model's depletion, on both cores.
-    expect_equal(
-      object = report[["nll_components"]][[
-        "Population.spawning_biomass_ratio"
-      ]],
-      expected = -sum(log_density),
-      label = core
-    )
-    #' @description Test that `get_estimates()` gives each year of a lognormal penalty its `stats::dlnorm()` log density in `likelihood`, on both cores.
-    expect_equal(
-      object = get_estimates(fit) |>
-        dplyr::filter(label == "spawning_biomass_ratio_prior_expected_mean") |>
-        dplyr::arrange(year) |>
-        dplyr::pull(likelihood),
-      expected = log_density,
-      label = core
-    )
-  }
+  fit <- initialize_fims(lognormal_priors, data_4_model) |>
+    fit_fims(optimize = FALSE)
+  report <- get_report(fit)
+  depletion <- report[["spawning_biomass_ratio"]][[1]][c(10, 30)]
+  log_density <- stats::dlnorm(depletion, log(0.4), 0.2, log = TRUE)
+  #' @description Test that a lognormal penalty on depletion in years 10 and 30 is the negative of `stats::dlnorm()` at the model's depletion.
+  expect_equal(
+    object = report[["nll_components"]][[
+      "Population.spawning_biomass_ratio"
+    ]],
+    expected = -sum(log_density)
+  )
+  #' @description Test that `get_estimates()` gives each year of a lognormal penalty its `stats::dlnorm()` log density in `likelihood`.
+  expect_equal(
+    object = get_estimates(fit) |>
+      dplyr::filter(label == "spawning_biomass_ratio_prior_expected_mean") |>
+      dplyr::arrange(year) |>
+      dplyr::pull(likelihood),
+    expected = log_density
+  )
 })
 
 ## Edge handling ----
@@ -584,7 +571,6 @@ test_that("a penalty reads the total over every category", {
       module_name = "Population",
       years = 10
     )
-  withr::local_options(list(fims.core = "schedule"))
   report <- initialize_fims(two_sex, data_two_sex) |>
     fit_fims(optimize = FALSE) |>
     get_report()
@@ -1056,7 +1042,7 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
       "fixed_effects", estimation_type
     )
   )
-  #' @description Test that the catch-at-age model stops for an estimated prior sd, which would shrink toward 0, and names the row.
+  #' @description Test that `initialize_fims()` stops for an estimated prior sd, which would shrink toward 0, and names the row.
   expect_error(
     object = initialize_fims(estimated_prior_sd, data),
     regexp = "\"Catchability.survey1.log_q_prior_log_sd\"\\s+is\\s+not\\s+constant"
@@ -1067,12 +1053,9 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
       distribution_type %in% "prior", "random_effects", estimation_type
     )
   )
-  #' @description Test that the schedule core stops for prior rows that are random effects and names both rows.
+  #' @description Test that `initialize_fims()` stops for prior rows that are random effects and names both rows.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(random_prior, data)
-    ),
+    object = initialize_fims(random_prior, data),
     regexp = paste0(
       "\"Catchability.survey1.log_q_prior_expected_mean\"\\s+and\\s+",
       "\"Catchability.survey1.log_q_prior_log_sd\"\\s+are\\s+not\\s+constant"
@@ -1199,19 +1182,5 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
       data_4_model
     ),
     regexp = "with\\s+no\\s+age"
-  )
-  #' @description Test that the catch-at-age model stops on a penalty on spawning output, which only the schedule core makes.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "catch_at_age"),
-      initialize_fims(
-        add_spawning_biomass_prior(
-          spawning_output ~ normal(mean = 5000, sd = 1000),
-          years = 10
-        ),
-        data_4_model
-      )
-    ),
-    regexp = "does\\s+not\\s+make"
   )
 })

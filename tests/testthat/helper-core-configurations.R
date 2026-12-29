@@ -1,8 +1,8 @@
 # Model configurations for the tests of the schedule core ----
-# Used by test-integration-partition.R, which runs each configuration with
-# the catch-at-age core and with the schedule core. Each configuration uses
-# 1 option of the model: a process, a prior, a likelihood, a growth type, a
-# form of a module type with a table of forms, or a data set.
+# Used by test-integration-partition.R and tools/identity/identity.R. Each
+# configuration uses 1 option of the model: a process, a prior, a likelihood,
+# a growth type, a form of a module type with a table of forms, or a data
+# set.
 # helper-ageing-error.R, helper-integration-tests-setup-function.R and
 # helper-module-forms.R give ageing_error_rows(), with_delta_method_sd() and
 # with_form().

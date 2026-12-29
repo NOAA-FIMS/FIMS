@@ -19,13 +19,9 @@ switch_to_log_r <- function(parameters) {
     module_name = "Recruitment", data = data_4_model
   ))
 }
-# The inputs on 1 core, and the population the model predicts at their start
-# values.
-start_on <- function(parameters, core) {
-  input <- withr::with_options(
-    list(fims.core = core),
-    initialize_fims(parameters, data_4_model)
-  )
+# The inputs, and the population the model predicts at their start values.
+start_on <- function(parameters) {
+  input <- initialize_fims(parameters, data_4_model)
   input[["population"]] <- FIMS:::model_predictions(
     input[["parameters"]], input[["model_data"]]
   )[["population"]]
@@ -42,43 +38,41 @@ with_shifted_r0 <- function(parameters, shift) {
 }
 
 ## IO correctness ----
-test_that("`initialize_fims()` starts missing log_r values at the stock-recruit curve, on both cores", {
-  for (core in c("catch_at_age", "schedule")) {
-    for (form in c("Free", "Equilibrium")) {
-      # The default log_devs start at 0, so recruitment is the curve.
-      log_devs <- if (form == "Free") free else equilibrium
-      deterministic <- start_on(log_devs, core)
-      input <- start_on(switch_to_log_r(log_devs), core)
-      label <- paste(core, form)
-      #' @description Test that the log_r start values are the log of the stock-recruit curve of the model with log_devs at 0, on both cores.
-      expect_equal(
-        object = log_r_start(input),
-        expected = deterministic[["population"]][["log_expected_recruitment"]],
-        tolerance = 1e-14,
-        label = label
-      )
-      #' @description Test that log_r at its start values gives the numbers at age of log_devs at 0, on both cores.
-      expect_equal(
-        object = input[["population"]][["numbers_at_age"]],
-        expected = deterministic[["population"]][["numbers_at_age"]],
-        tolerance = 1e-14,
-        label = label
-      )
-      #' @description Test that the parameter table holds the start values the model starts at.
-      expect_identical(
-        object = input[["parameter_table"]] |>
-          dplyr::filter(label == "log_r") |>
-          dplyr::pull(value),
-        expected = log_r_start(input),
-        label = label
-      )
-      is_log_r_row <- input[["tibble"]][["label"]] %in% "log_r"
-      #' @description Test that the tibble in the inputs keeps NA for log_r.
-      expect_true(
-        object = all(is.na(input[["tibble"]][["value"]][is_log_r_row])),
-        label = label
-      )
-    }
+test_that("`initialize_fims()` starts missing log_r values at the stock-recruit curve", {
+  for (form in c("Free", "Equilibrium")) {
+    # The default log_devs start at 0, so recruitment is the curve.
+    log_devs <- if (form == "Free") free else equilibrium
+    deterministic <- start_on(log_devs)
+    input <- start_on(switch_to_log_r(log_devs))
+    label <- form
+    #' @description Test that the log_r start values are the log of the stock-recruit curve of the model with log_devs at 0.
+    expect_equal(
+      object = log_r_start(input),
+      expected = deterministic[["population"]][["log_expected_recruitment"]],
+      tolerance = 1e-14,
+      label = label
+    )
+    #' @description Test that log_r at its start values gives the numbers at age of log_devs at 0.
+    expect_equal(
+      object = input[["population"]][["numbers_at_age"]],
+      expected = deterministic[["population"]][["numbers_at_age"]],
+      tolerance = 1e-14,
+      label = label
+    )
+    #' @description Test that the parameter table holds the start values the model starts at.
+    expect_identical(
+      object = input[["parameter_table"]] |>
+        dplyr::filter(label == "log_r") |>
+        dplyr::pull(value),
+      expected = log_r_start(input),
+      label = label
+    )
+    is_log_r_row <- input[["tibble"]][["label"]] %in% "log_r"
+    #' @description Test that the tibble in the inputs keeps NA for log_r.
+    expect_true(
+      object = all(is.na(input[["tibble"]][["value"]][is_log_r_row])),
+      label = label
+    )
   }
 })
 
@@ -99,7 +93,7 @@ test_that("`initialize_fims()` keeps a log_r start value the user gives", {
   log_r <- switch_to_log_r(free)
   # Year 10 at 0.5 above the curve, so the years after it start from a
   # different spawning biomass.
-  deterministic <- start_on(free, "catch_at_age")
+  deterministic <- start_on(free)
   user_year <- start_year + 9
   is_user_row <- log_r[["label"]] %in% "log_r" &
     log_r[["timing"]] %in% user_year
@@ -107,67 +101,58 @@ test_that("`initialize_fims()` keeps a log_r start value the user gives", {
     user_year - start_year
   ] + 0.5
   log_r[["value"]][is_user_row] <- user_value
-  for (core in c("catch_at_age", "schedule")) {
-    input <- start_on(log_r, core)
-    start <- log_r_start(input)
-    curve <- input[["population"]][["log_expected_recruitment"]]
-    is_user <- seq_along(start) == user_year - start_year
-    #' @description Test that the user's log_r value is kept.
-    expect_identical(
-      object = start[is_user],
-      expected = user_value,
-      label = core
-    )
-    #' @description Test that every other log_r value starts at the curve of the model at those start values, after the user's year too.
-    expect_equal(
-      object = start[!is_user],
-      expected = curve[!is_user],
-      tolerance = 1e-14,
-      label = core
-    )
-    is_after <- seq_along(start) > user_year - start_year
-    #' @description Test that the years after the user's start from a different curve than with no user value.
-    expect_gt(
-      object = max(abs(
-        start[is_after] -
-          deterministic[["population"]][["log_expected_recruitment"]][is_after]
-      )),
-      expected = 1e-6,
-      label = core
-    )
-  }
+  input <- start_on(log_r)
+  start <- log_r_start(input)
+  curve <- input[["population"]][["log_expected_recruitment"]]
+  is_user <- seq_along(start) == user_year - start_year
+  #' @description Test that the user's log_r value is kept.
+  expect_identical(
+    object = start[is_user],
+    expected = user_value
+  )
+  #' @description Test that every other log_r value starts at the curve of the model at those start values, after the user's year too.
+  expect_equal(
+    object = start[!is_user],
+    expected = curve[!is_user],
+    tolerance = 1e-14
+  )
+  is_after <- seq_along(start) > user_year - start_year
+  #' @description Test that the years after the user's start from a different curve than with no user value.
+  expect_gt(
+    object = max(abs(
+      start[is_after] -
+        deterministic[["population"]][["log_expected_recruitment"]][is_after]
+    )),
+    expected = 1e-6
+  )
 })
 
 test_that("a change to R0 moves the log_r start values with it", {
   log_r <- switch_to_log_r(free)
-  for (core in c("catch_at_age", "schedule")) {
-    input <- start_on(with_shifted_r0(log_r, 0.5), core)
-    deterministic <- start_on(with_shifted_r0(free, 0.5), core)
-    #' @description Test that the log_r start values follow the stock-recruit curve at the new R0, on both cores.
-    expect_equal(
-      object = log_r_start(input),
-      expected = deterministic[["population"]][["log_expected_recruitment"]],
-      tolerance = 1e-14,
-      label = core
-    )
-    #' @description Test that the start values move with R0.
-    expect_false(
-      object = isTRUE(all.equal(
-        log_r_start(input), log_r_start(start_on(log_r, core))
-      )),
-      label = core
-    )
-  }
+  input <- start_on(with_shifted_r0(log_r, 0.5))
+  deterministic <- start_on(with_shifted_r0(free, 0.5))
+  #' @description Test that the log_r start values follow the stock-recruit curve at the new R0.
+  expect_equal(
+    object = log_r_start(input),
+    expected = deterministic[["population"]][["log_expected_recruitment"]],
+    tolerance = 1e-14
+  )
+  #' @description Test that the start values move with R0.
+  expect_false(
+    object = isTRUE(all.equal(
+      log_r_start(input), log_r_start(start_on(log_r))
+    ))
+  )
 })
 
 ## Edge handling ----
 test_that("`initialize_fims()` leaves the inputs of a model with no missing values alone", {
   log_r <- switch_to_log_r(free)
-  filled <- start_on(log_r, "catch_at_age")
+  filled <- start_on(log_r)
   log_r[["value"]][log_r[["label"]] %in% "log_r"] <- log_r_start(filled)
   #' @description Test that log_r given as the filled values gives the same start values.
   expect_identical(
-    object = start_on(log_r, "catch_at_age")[["parameters"]],
+    object = start_on(log_r)[["parameters"]],
     expected = filled[["parameters"]]
   )
 })
@@ -176,28 +161,25 @@ test_that("`initialize_fims()` starts missing log_r values around a constant yea
   # Year 10 constant at the curve plus 0.5, so log_r is split into random
   # and fixed values and the process leaves year 10 out.
   log_r <- switch_to_log_r(free)
-  deterministic <- start_on(free, "catch_at_age")
+  deterministic <- start_on(free)
   is_constant <- log_r[["label"]] %in% "log_r" &
     log_r[["timing"]] %in% (start_year + 9)
   log_r[["value"]][is_constant] <-
     deterministic[["population"]][["log_expected_recruitment"]][9] + 0.5
   log_r[["estimation_type"]][is_constant] <- "constant"
-  for (core in c("catch_at_age", "schedule")) {
-    # initialize_fims() warns that the constant year does not inform the
-    # estimated sd.
-    input <- suppressWarnings(start_on(log_r, core))
-    start <- FIMS:::assemble_split_parameters(
-      input[["parameters"]], input[["model_data"]][["split_parameters"]]
-    )[["Recruitment.log_r"]]
-    curve <- input[["population"]][["log_expected_recruitment"]]
-    #' @description Test that the constant log_r value is kept and the others start at the curve of the model at those start values, on both cores.
-    expect_equal(
-      object = as.vector(start),
-      expected = replace(curve, 9, log_r[["value"]][is_constant]),
-      tolerance = 1e-14,
-      label = core
-    )
-  }
+  # initialize_fims() warns that the constant year does not inform the
+  # estimated sd.
+  input <- suppressWarnings(start_on(log_r))
+  start <- FIMS:::assemble_split_parameters(
+    input[["parameters"]], input[["model_data"]][["split_parameters"]]
+  )[["Recruitment.log_r"]]
+  curve <- input[["population"]][["log_expected_recruitment"]]
+  #' @description Test that the constant log_r value is kept and the others start at the curve of the model at those start values.
+  expect_equal(
+    object = as.vector(start),
+    expected = replace(curve, 9, log_r[["value"]][is_constant]),
+    tolerance = 1e-14
+  )
 })
 
 test_that("`initialize_fims()` starts missing log_r values in both parts of a split log_r", {
@@ -207,25 +189,21 @@ test_that("`initialize_fims()` starts missing log_r values in both parts of a sp
   is_fixed <- log_r[["label"]] %in% "log_r" &
     log_r[["timing"]] %in% (start_year + 9)
   log_r[["estimation_type"]][is_fixed] <- "fixed_effects"
-  for (core in c("catch_at_age", "schedule")) {
-    input <- start_on(log_r, core)
-    #' @description Test that a log_r with 1 fixed-effects year is split into a random and a fixed part.
-    expect_true(
-      object = all(c("Recruitment.log_r|random", "Recruitment.log_r|fixed") %in%
-        names(input[["parameters"]])),
-      label = core
-    )
-    start <- FIMS:::assemble_split_parameters(
-      input[["parameters"]], input[["model_data"]][["split_parameters"]]
-    )[["Recruitment.log_r"]]
-    #' @description Test that both parts of a split log_r start at the curve of the model at those start values, on both cores.
-    expect_equal(
-      object = as.vector(start),
-      expected = input[["population"]][["log_expected_recruitment"]],
-      tolerance = 1e-14,
-      label = core
-    )
-  }
+  input <- start_on(log_r)
+  #' @description Test that a log_r with 1 fixed-effects year is split into a random and a fixed part.
+  expect_true(
+    object = all(c("Recruitment.log_r|random", "Recruitment.log_r|fixed") %in%
+      names(input[["parameters"]]))
+  )
+  start <- FIMS:::assemble_split_parameters(
+    input[["parameters"]], input[["model_data"]][["split_parameters"]]
+  )[["Recruitment.log_r"]]
+  #' @description Test that both parts of a split log_r start at the curve of the model at those start values.
+  expect_equal(
+    object = as.vector(start),
+    expected = input[["population"]][["log_expected_recruitment"]],
+    tolerance = 1e-14
+  )
 })
 
 test_that("`initialize_fims()` starts missing log_r values beside derived rows", {
@@ -243,16 +221,13 @@ test_that("`initialize_fims()` starts missing log_r values beside derived rows",
       is.na(log_r[["value"]])),
     expected = 360
   )
-  for (core in c("catch_at_age", "schedule")) {
-    input <- start_on(log_r, core)
-    #' @description Test that log_r beside derived rows starts at the curve of the model at those start values, on both cores.
-    expect_equal(
-      object = log_r_start(input),
-      expected = input[["population"]][["log_expected_recruitment"]],
-      tolerance = 1e-14,
-      label = core
-    )
-  }
+  input <- start_on(log_r)
+  #' @description Test that log_r beside derived rows starts at the curve of the model at those start values.
+  expect_equal(
+    object = log_r_start(input),
+    expected = input[["population"]][["log_expected_recruitment"]],
+    tolerance = 1e-14
+  )
 })
 
 ## Error handling ----

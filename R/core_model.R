@@ -1,9 +1,9 @@
 # The objective function
 #
 # fims_model() is what RTMB tapes. It puts the parameters into module groups,
-# calls the model's predictions (catch_at_age() for a catch-at-age model,
-# looked up in model_functions), adds the negative log-likelihood of priors,
-# processes and data, and reports.
+# calls the model's predictions (schedule_model(), looked up in
+# model_functions), adds the negative log-likelihood of priors, processes and
+# data, and reports.
 
 #' Joint negative log-likelihood of a FIMS model
 #'
@@ -26,7 +26,7 @@ fims_model <- function(parameters, model_data) {
 #' @inheritParams fims_model
 #' @return A list with the flat `parameters` (split parameters put back
 #'   together) and the model's predictions (`biology`, `population` and
-#'   `fleets` for catch at age).
+#'   `fleets`).
 #' @noRd
 model_predictions <- function(parameters, model_data) {
   parameters <- assemble_split_parameters(
@@ -47,13 +47,11 @@ model_predictions <- function(parameters, model_data) {
   c(list(parameters = parameters), predictions)
 }
 
-# Model types, by `model_type` in the model data. "Schedule" is the core
-# built from a schedule of events (R/core_schedule_step_year.R), which
-# initialize_fims() uses when options(fims.core = "schedule"). Its function is
-# looked up when called, as R/core_schedule_step_year.R is loaded after this
-# file.
+# Model types, by `model_type` in the model data. "Schedule" is the model
+# built from a schedule of events (R/core_schedule_step_year.R). Its function
+# is looked up when called, as R/core_schedule_step_year.R is loaded after
+# this file.
 model_functions <- list(
-  CatchAtAge = catch_at_age,
   Schedule = function(module_parameters, model_data) {
     schedule_model(module_parameters, model_data)
   }
@@ -65,16 +63,17 @@ model_functions <- list(
 # need, such as length compositions only with length bins.
 # test-density-registry.R checks these names against what the model makes.
 model_quantities <- list(
-  CatchAtAge = list(
-    # population_dynamics(). log_predicted_numbers_at_age, the mean of the
-    # states of numbers at age, only with states.
+  Schedule = list(
+    # log_predicted_numbers_at_age, the mean of the states of numbers at age,
+    # only with states. Spawning output is what recruitment reads (fecundity
+    # in place of weight).
     population = c(
       "numbers_at_age", "unfished_numbers_at_age", "expected_recruitment",
       "log_expected_recruitment", "spawning_biomass", "biomass",
       "unfished_biomass", "unfished_spawning_biomass",
-      "spawning_biomass_ratio", "log_predicted_numbers_at_age"
+      "spawning_biomass_ratio", "log_predicted_numbers_at_age",
+      "spawning_output"
     ),
-    # fleet_predictions()
     fleet = c(
       "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
       "index_weight_at_age", "catch_numbers", "catch_weight",
@@ -109,12 +108,6 @@ model_quantities <- list(
       "conditional_age_at_length_discarded_proportion"
     )
   )
-)
-# The schedule core makes the same quantities, and spawning output, which
-# recruitment reads (fecundity in place of weight).
-model_quantities[["Schedule"]] <- list(
-  population = c(model_quantities[["CatchAtAge"]][["population"]], "spawning_output"),
-  fleet = model_quantities[["CatchAtAge"]][["fleet"]]
 )
 # The population quantities by year, with 1 value per model year and 1 more
 # for the start of the year after the last. A data set with 1 value per year

@@ -7,7 +7,7 @@
         width = Inf))
       cat(trimws(estimates_snapshot_lines, which = "right"), sep = "\n")
     Output
-      # A tibble: 13,608 x 19
+      # A tibble: 13,609 x 20
           module_name      module_id module_type  label                type   type_id
           <chr>                <int> <chr>        <chr>                <chr>    <int>
         1 Selectivity              1 Logistic     inflection_point     vector      NA
@@ -45,8 +45,8 @@
        33 Fleet                    1 <NA>         Fmort                vector      NA
        34 Fleet                    1 <NA>         Fmort                vector      NA
        35 Fleet                    1 <NA>         Fmort                vector      NA
-       36 Catchability             2 Linear       q                    vector      NA
-       37 Fleet                    2 <NA>         Fmort                vector      NA
+       36 Fleet                    1 <NA>         Fmort_multiplier     vector      NA
+       37 Catchability             2 Linear       q                    vector      NA
        38 Fleet                    2 <NA>         Fmort                vector      NA
        39 Fleet                    2 <NA>         Fmort                vector      NA
        40 Fleet                    2 <NA>         Fmort                vector      NA
@@ -76,9 +76,9 @@
        64 Fleet                    2 <NA>         Fmort                vector      NA
        65 Fleet                    2 <NA>         Fmort                vector      NA
        66 Fleet                    2 <NA>         Fmort                vector      NA
-       67 Recruitment              1 BevertonHolt R0                   vector      NA
-       68 Recruitment              1 BevertonHolt steepness            vector      NA
-       69 Recruitment              1 BevertonHolt log_devs             vector      NA
+       67 Fleet                    2 <NA>         Fmort                vector      NA
+       68 Recruitment              1 BevertonHolt R0                   vector      NA
+       69 Recruitment              1 BevertonHolt steepness            vector      NA
        70 Recruitment              1 BevertonHolt log_devs             vector      NA
        71 Recruitment              1 BevertonHolt log_devs             vector      NA
        72 Recruitment              1 BevertonHolt log_devs             vector      NA
@@ -107,11 +107,11 @@
        95 Recruitment              1 BevertonHolt log_devs             vector      NA
        96 Recruitment              1 BevertonHolt log_devs             vector      NA
        97 Recruitment              1 BevertonHolt log_devs             vector      NA
-       98 Recruitment              1 BevertonHolt sd                   vector      NA
-       99 Maturity                 1 Logistic     inflection_point     vector      NA
-      100 Maturity                 1 Logistic     slope                vector      NA
-      101 NaturalMortality         1 AgeSpecific  M                    vector      NA
-      102 InitialNumbers           1 Free         init_naa             vector      NA
+       98 Recruitment              1 BevertonHolt log_devs             vector      NA
+       99 Recruitment              1 BevertonHolt sd                   vector      NA
+      100 Maturity                 1 Logistic     inflection_point     vector      NA
+      101 Maturity                 1 Logistic     slope                vector      NA
+      102 NaturalMortality         1 AgeSpecific  M                    vector      NA
       103 InitialNumbers           1 Free         init_naa             vector      NA
       104 InitialNumbers           1 Free         init_naa             vector      NA
       105 InitialNumbers           1 Free         init_naa             vector      NA
@@ -123,8 +123,8 @@
       111 InitialNumbers           1 Free         init_naa             vector      NA
       112 InitialNumbers           1 Free         init_naa             vector      NA
       113 InitialNumbers           1 Free         init_naa             vector      NA
-      114 Population              NA <NA>         proportion_female    vector      NA
-      115 Population              NA <NA>         biomass              <NA>        NA
+      114 InitialNumbers           1 Free         init_naa             vector      NA
+      115 Population              NA <NA>         proportion_female    vector      NA
       116 Population              NA <NA>         biomass              <NA>        NA
       117 Population              NA <NA>         biomass              <NA>        NA
       118 Population              NA <NA>         biomass              <NA>        NA
@@ -155,7 +155,7 @@
       143 Population              NA <NA>         biomass              <NA>        NA
       144 Population              NA <NA>         biomass              <NA>        NA
       145 Population              NA <NA>         biomass              <NA>        NA
-      146 Population              NA <NA>         expected_recruitment <NA>        NA
+      146 Population              NA <NA>         biomass              <NA>        NA
       147 Population              NA <NA>         expected_recruitment <NA>        NA
       148 Population              NA <NA>         expected_recruitment <NA>        NA
       149 Population              NA <NA>         expected_recruitment <NA>        NA
@@ -186,7 +186,7 @@
       174 Population              NA <NA>         expected_recruitment <NA>        NA
       175 Population              NA <NA>         expected_recruitment <NA>        NA
       176 Population              NA <NA>         expected_recruitment <NA>        NA
-      177 Population              NA <NA>         mortality_F          <NA>        NA
+      177 Population              NA <NA>         expected_recruitment <NA>        NA
       178 Population              NA <NA>         mortality_F          <NA>        NA
       179 Population              NA <NA>         mortality_F          <NA>        NA
       180 Population              NA <NA>         mortality_F          <NA>        NA
@@ -330,651 +330,651 @@
       318 Population              NA <NA>         mortality_F          <NA>        NA
       319 Population              NA <NA>         mortality_F          <NA>        NA
       320 Population              NA <NA>         mortality_F          <NA>        NA
-          parameter_id fleet    year   age length     input observed estimation_type
-                 <int> <chr>   <int> <dbl>  <dbl>     <dbl>    <dbl> <chr>
-        1            1 fleet1     NA    NA     NA  2   e+ 0       NA fixed_effects
-        2            2 fleet1     NA    NA     NA  1   e+ 0       NA fixed_effects
-        3            3 survey1    NA    NA     NA  1.5 e+ 0       NA fixed_effects
-        4            4 survey1    NA    NA     NA  2   e+ 0       NA fixed_effects
-        5            5 fleet1     NA    NA     NA  1   e+ 0       NA constant
-        6            6 fleet1      1    NA     NA  9.46e- 3       NA fixed_effects
-        7            7 fleet1      2    NA     NA  2.73e- 2       NA fixed_effects
-        8            8 fleet1      3    NA     NA  4.51e- 2       NA fixed_effects
-        9            9 fleet1      4    NA     NA  6.10e- 2       NA fixed_effects
-       10           10 fleet1      5    NA     NA  4.86e- 2       NA fixed_effects
-       11           11 fleet1      6    NA     NA  8.74e- 2       NA fixed_effects
-       12           12 fleet1      7    NA     NA  8.84e- 2       NA fixed_effects
-       13           13 fleet1      8    NA     NA  1.87e- 1       NA fixed_effects
-       14           14 fleet1      9    NA     NA  1.09e- 1       NA fixed_effects
-       15           15 fleet1     10    NA     NA  1.33e- 1       NA fixed_effects
-       16           16 fleet1     11    NA     NA  1.51e- 1       NA fixed_effects
-       17           17 fleet1     12    NA     NA  1.61e- 1       NA fixed_effects
-       18           18 fleet1     13    NA     NA  1.17e- 1       NA fixed_effects
-       19           19 fleet1     14    NA     NA  1.69e- 1       NA fixed_effects
-       20           20 fleet1     15    NA     NA  1.80e- 1       NA fixed_effects
-       21           21 fleet1     16    NA     NA  1.61e- 1       NA fixed_effects
-       22           22 fleet1     17    NA     NA  3.15e- 1       NA fixed_effects
-       23           23 fleet1     18    NA     NA  2.57e- 1       NA fixed_effects
-       24           24 fleet1     19    NA     NA  2.55e- 1       NA fixed_effects
-       25           25 fleet1     20    NA     NA  2.51e- 1       NA fixed_effects
-       26           26 fleet1     21    NA     NA  3.49e- 1       NA fixed_effects
-       27           27 fleet1     22    NA     NA  2.54e- 1       NA fixed_effects
-       28           28 fleet1     23    NA     NA  4.18e- 1       NA fixed_effects
-       29           29 fleet1     24    NA     NA  3.46e- 1       NA fixed_effects
-       30           30 fleet1     25    NA     NA  3.44e- 1       NA fixed_effects
-       31           31 fleet1     26    NA     NA  3.14e- 1       NA fixed_effects
-       32           32 fleet1     27    NA     NA  3.08e- 1       NA fixed_effects
-       33           33 fleet1     28    NA     NA  4.32e- 1       NA fixed_effects
-       34           34 fleet1     29    NA     NA  3.28e- 1       NA fixed_effects
-       35           35 fleet1     30    NA     NA  5.00e- 1       NA fixed_effects
-       36           36 survey1    NA    NA     NA  3.32e- 7       NA fixed_effects
-       37           37 survey1     1    NA     NA  1.38e-87       NA constant
-       38           38 survey1     2    NA     NA  1.38e-87       NA constant
-       39           39 survey1     3    NA     NA  1.38e-87       NA constant
-       40           40 survey1     4    NA     NA  1.38e-87       NA constant
-       41           41 survey1     5    NA     NA  1.38e-87       NA constant
-       42           42 survey1     6    NA     NA  1.38e-87       NA constant
-       43           43 survey1     7    NA     NA  1.38e-87       NA constant
-       44           44 survey1     8    NA     NA  1.38e-87       NA constant
-       45           45 survey1     9    NA     NA  1.38e-87       NA constant
-       46           46 survey1    10    NA     NA  1.38e-87       NA constant
-       47           47 survey1    11    NA     NA  1.38e-87       NA constant
-       48           48 survey1    12    NA     NA  1.38e-87       NA constant
-       49           49 survey1    13    NA     NA  1.38e-87       NA constant
-       50           50 survey1    14    NA     NA  1.38e-87       NA constant
-       51           51 survey1    15    NA     NA  1.38e-87       NA constant
-       52           52 survey1    16    NA     NA  1.38e-87       NA constant
-       53           53 survey1    17    NA     NA  1.38e-87       NA constant
-       54           54 survey1    18    NA     NA  1.38e-87       NA constant
-       55           55 survey1    19    NA     NA  1.38e-87       NA constant
-       56           56 survey1    20    NA     NA  1.38e-87       NA constant
-       57           57 survey1    21    NA     NA  1.38e-87       NA constant
-       58           58 survey1    22    NA     NA  1.38e-87       NA constant
-       59           59 survey1    23    NA     NA  1.38e-87       NA constant
-       60           60 survey1    24    NA     NA  1.38e-87       NA constant
-       61           61 survey1    25    NA     NA  1.38e-87       NA constant
-       62           62 survey1    26    NA     NA  1.38e-87       NA constant
-       63           63 survey1    27    NA     NA  1.38e-87       NA constant
-       64           64 survey1    28    NA     NA  1.38e-87       NA constant
-       65           65 survey1    29    NA     NA  1.38e-87       NA constant
-       66           66 survey1    30    NA     NA  1.38e-87       NA constant
-       67           67 <NA>       NA    NA     NA  1   e+ 6       NA fixed_effects
-       68           68 <NA>       NA    NA     NA  7.5 e- 1       NA constant
-       69           69 <NA>        2    NA     NA  4.38e- 1       NA random_effects
-       70           70 <NA>        3    NA     NA -1.33e- 1       NA random_effects
-       71           71 <NA>        4    NA     NA -4.33e- 1       NA random_effects
-       72           72 <NA>        5    NA     NA  6.49e- 1       NA random_effects
-       73           73 <NA>        6    NA     NA  5.06e- 1       NA random_effects
-       74           74 <NA>        7    NA     NA -6.96e- 2       NA random_effects
-       75           75 <NA>        8    NA     NA  3.02e- 1       NA random_effects
-       76           76 <NA>        9    NA     NA -8.26e- 2       NA random_effects
-       77           77 <NA>       10    NA     NA  2.07e- 1       NA random_effects
-       78           78 <NA>       11    NA     NA  1.53e- 1       NA random_effects
-       79           79 <NA>       12    NA     NA -2.17e- 1       NA random_effects
-       80           80 <NA>       13    NA     NA -1.33e- 1       NA random_effects
-       81           81 <NA>       14    NA     NA  1.12e- 1       NA random_effects
-       82           82 <NA>       15    NA     NA -1.07e- 1       NA random_effects
-       83           83 <NA>       16    NA     NA  2.69e- 1       NA random_effects
-       84           84 <NA>       17    NA     NA  2.41e- 1       NA random_effects
-       85           85 <NA>       18    NA     NA -5.45e- 1       NA random_effects
-       86           86 <NA>       19    NA     NA -2.37e- 1       NA random_effects
-       87           87 <NA>       20    NA     NA -5.85e- 1       NA random_effects
-       88           88 <NA>       21    NA     NA  3.01e- 1       NA random_effects
-       89           89 <NA>       22    NA     NA  2.19e- 1       NA random_effects
-       90           90 <NA>       23    NA     NA -2.23e- 1       NA random_effects
-       91           91 <NA>       24    NA     NA -5.14e- 1       NA random_effects
-       92           92 <NA>       25    NA     NA  1.57e- 1       NA random_effects
-       93           93 <NA>       26    NA     NA -5.40e- 1       NA random_effects
-       94           94 <NA>       27    NA     NA -1.96e- 1       NA random_effects
-       95           95 <NA>       28    NA     NA  2.01e- 1       NA random_effects
-       96           96 <NA>       29    NA     NA  3.72e- 1       NA random_effects
-       97           97 <NA>       30    NA     NA -7.16e- 2       NA random_effects
-       98           98 <NA>       NA    NA     NA  4   e- 1       NA fixed_effects
-       99           99 <NA>       NA    NA     NA  2.25e+ 0       NA constant
-      100          100 <NA>       NA    NA     NA  3   e+ 0       NA constant
-      101          101 <NA>       NA    NA     NA  2   e- 1       NA constant
-      102          102 <NA>       NA     1     NA  9.94e+ 5       NA fixed_effects
-      103          103 <NA>       NA     2     NA  8.12e+ 5       NA fixed_effects
-      104          104 <NA>       NA     3     NA  6.61e+ 5       NA fixed_effects
-      105          105 <NA>       NA     4     NA  5.38e+ 5       NA fixed_effects
-      106          106 <NA>       NA     5     NA  4.37e+ 5       NA fixed_effects
-      107          107 <NA>       NA     6     NA  3.54e+ 5       NA fixed_effects
-      108          108 <NA>       NA     7     NA  2.87e+ 5       NA fixed_effects
-      109          109 <NA>       NA     8     NA  2.33e+ 5       NA fixed_effects
-      110          110 <NA>       NA     9     NA  1.89e+ 5       NA fixed_effects
-      111          111 <NA>       NA    10     NA  1.53e+ 5       NA fixed_effects
-      112          112 <NA>       NA    11     NA  1.24e+ 5       NA fixed_effects
-      113          113 <NA>       NA    12     NA  5.34e+ 5       NA fixed_effects
-      114          114 <NA>       NA    NA     NA  5   e- 1       NA constant
-      115           NA <NA>        1    NA     NA NA              NA derived_quantity
-      116           NA <NA>        2    NA     NA NA              NA derived_quantity
-      117           NA <NA>        3    NA     NA NA              NA derived_quantity
-      118           NA <NA>        4    NA     NA NA              NA derived_quantity
-      119           NA <NA>        5    NA     NA NA              NA derived_quantity
-      120           NA <NA>        6    NA     NA NA              NA derived_quantity
-      121           NA <NA>        7    NA     NA NA              NA derived_quantity
-      122           NA <NA>        8    NA     NA NA              NA derived_quantity
-      123           NA <NA>        9    NA     NA NA              NA derived_quantity
-      124           NA <NA>       10    NA     NA NA              NA derived_quantity
-      125           NA <NA>       11    NA     NA NA              NA derived_quantity
-      126           NA <NA>       12    NA     NA NA              NA derived_quantity
-      127           NA <NA>       13    NA     NA NA              NA derived_quantity
-      128           NA <NA>       14    NA     NA NA              NA derived_quantity
-      129           NA <NA>       15    NA     NA NA              NA derived_quantity
-      130           NA <NA>       16    NA     NA NA              NA derived_quantity
-      131           NA <NA>       17    NA     NA NA              NA derived_quantity
-      132           NA <NA>       18    NA     NA NA              NA derived_quantity
-      133           NA <NA>       19    NA     NA NA              NA derived_quantity
-      134           NA <NA>       20    NA     NA NA              NA derived_quantity
-      135           NA <NA>       21    NA     NA NA              NA derived_quantity
-      136           NA <NA>       22    NA     NA NA              NA derived_quantity
-      137           NA <NA>       23    NA     NA NA              NA derived_quantity
-      138           NA <NA>       24    NA     NA NA              NA derived_quantity
-      139           NA <NA>       25    NA     NA NA              NA derived_quantity
-      140           NA <NA>       26    NA     NA NA              NA derived_quantity
-      141           NA <NA>       27    NA     NA NA              NA derived_quantity
-      142           NA <NA>       28    NA     NA NA              NA derived_quantity
-      143           NA <NA>       29    NA     NA NA              NA derived_quantity
-      144           NA <NA>       30    NA     NA NA              NA derived_quantity
-      145           NA <NA>       31    NA     NA NA              NA derived_quantity
-      146           NA <NA>        1    NA     NA NA              NA derived_quantity
-      147           NA <NA>        2    NA     NA NA              NA derived_quantity
-      148           NA <NA>        3    NA     NA NA              NA derived_quantity
-      149           NA <NA>        4    NA     NA NA              NA derived_quantity
-      150           NA <NA>        5    NA     NA NA              NA derived_quantity
-      151           NA <NA>        6    NA     NA NA              NA derived_quantity
-      152           NA <NA>        7    NA     NA NA              NA derived_quantity
-      153           NA <NA>        8    NA     NA NA              NA derived_quantity
-      154           NA <NA>        9    NA     NA NA              NA derived_quantity
-      155           NA <NA>       10    NA     NA NA              NA derived_quantity
-      156           NA <NA>       11    NA     NA NA              NA derived_quantity
-      157           NA <NA>       12    NA     NA NA              NA derived_quantity
-      158           NA <NA>       13    NA     NA NA              NA derived_quantity
-      159           NA <NA>       14    NA     NA NA              NA derived_quantity
-      160           NA <NA>       15    NA     NA NA              NA derived_quantity
-      161           NA <NA>       16    NA     NA NA              NA derived_quantity
-      162           NA <NA>       17    NA     NA NA              NA derived_quantity
-      163           NA <NA>       18    NA     NA NA              NA derived_quantity
-      164           NA <NA>       19    NA     NA NA              NA derived_quantity
-      165           NA <NA>       20    NA     NA NA              NA derived_quantity
-      166           NA <NA>       21    NA     NA NA              NA derived_quantity
-      167           NA <NA>       22    NA     NA NA              NA derived_quantity
-      168           NA <NA>       23    NA     NA NA              NA derived_quantity
-      169           NA <NA>       24    NA     NA NA              NA derived_quantity
-      170           NA <NA>       25    NA     NA NA              NA derived_quantity
-      171           NA <NA>       26    NA     NA NA              NA derived_quantity
-      172           NA <NA>       27    NA     NA NA              NA derived_quantity
-      173           NA <NA>       28    NA     NA NA              NA derived_quantity
-      174           NA <NA>       29    NA     NA NA              NA derived_quantity
-      175           NA <NA>       30    NA     NA NA              NA derived_quantity
-      176           NA <NA>       31    NA     NA NA              NA derived_quantity
-      177           NA <NA>        1     1     NA NA              NA derived_quantity
-      178           NA <NA>        1     2     NA NA              NA derived_quantity
-      179           NA <NA>        1     3     NA NA              NA derived_quantity
-      180           NA <NA>        1     4     NA NA              NA derived_quantity
-      181           NA <NA>        1     5     NA NA              NA derived_quantity
-      182           NA <NA>        1     6     NA NA              NA derived_quantity
-      183           NA <NA>        1     7     NA NA              NA derived_quantity
-      184           NA <NA>        1     8     NA NA              NA derived_quantity
-      185           NA <NA>        1     9     NA NA              NA derived_quantity
-      186           NA <NA>        1    10     NA NA              NA derived_quantity
-      187           NA <NA>        1    11     NA NA              NA derived_quantity
-      188           NA <NA>        1    12     NA NA              NA derived_quantity
-      189           NA <NA>        2     1     NA NA              NA derived_quantity
-      190           NA <NA>        2     2     NA NA              NA derived_quantity
-      191           NA <NA>        2     3     NA NA              NA derived_quantity
-      192           NA <NA>        2     4     NA NA              NA derived_quantity
-      193           NA <NA>        2     5     NA NA              NA derived_quantity
-      194           NA <NA>        2     6     NA NA              NA derived_quantity
-      195           NA <NA>        2     7     NA NA              NA derived_quantity
-      196           NA <NA>        2     8     NA NA              NA derived_quantity
-      197           NA <NA>        2     9     NA NA              NA derived_quantity
-      198           NA <NA>        2    10     NA NA              NA derived_quantity
-      199           NA <NA>        2    11     NA NA              NA derived_quantity
-      200           NA <NA>        2    12     NA NA              NA derived_quantity
-      201           NA <NA>        3     1     NA NA              NA derived_quantity
-      202           NA <NA>        3     2     NA NA              NA derived_quantity
-      203           NA <NA>        3     3     NA NA              NA derived_quantity
-      204           NA <NA>        3     4     NA NA              NA derived_quantity
-      205           NA <NA>        3     5     NA NA              NA derived_quantity
-      206           NA <NA>        3     6     NA NA              NA derived_quantity
-      207           NA <NA>        3     7     NA NA              NA derived_quantity
-      208           NA <NA>        3     8     NA NA              NA derived_quantity
-      209           NA <NA>        3     9     NA NA              NA derived_quantity
-      210           NA <NA>        3    10     NA NA              NA derived_quantity
-      211           NA <NA>        3    11     NA NA              NA derived_quantity
-      212           NA <NA>        3    12     NA NA              NA derived_quantity
-      213           NA <NA>        4     1     NA NA              NA derived_quantity
-      214           NA <NA>        4     2     NA NA              NA derived_quantity
-      215           NA <NA>        4     3     NA NA              NA derived_quantity
-      216           NA <NA>        4     4     NA NA              NA derived_quantity
-      217           NA <NA>        4     5     NA NA              NA derived_quantity
-      218           NA <NA>        4     6     NA NA              NA derived_quantity
-      219           NA <NA>        4     7     NA NA              NA derived_quantity
-      220           NA <NA>        4     8     NA NA              NA derived_quantity
-      221           NA <NA>        4     9     NA NA              NA derived_quantity
-      222           NA <NA>        4    10     NA NA              NA derived_quantity
-      223           NA <NA>        4    11     NA NA              NA derived_quantity
-      224           NA <NA>        4    12     NA NA              NA derived_quantity
-      225           NA <NA>        5     1     NA NA              NA derived_quantity
-      226           NA <NA>        5     2     NA NA              NA derived_quantity
-      227           NA <NA>        5     3     NA NA              NA derived_quantity
-      228           NA <NA>        5     4     NA NA              NA derived_quantity
-      229           NA <NA>        5     5     NA NA              NA derived_quantity
-      230           NA <NA>        5     6     NA NA              NA derived_quantity
-      231           NA <NA>        5     7     NA NA              NA derived_quantity
-      232           NA <NA>        5     8     NA NA              NA derived_quantity
-      233           NA <NA>        5     9     NA NA              NA derived_quantity
-      234           NA <NA>        5    10     NA NA              NA derived_quantity
-      235           NA <NA>        5    11     NA NA              NA derived_quantity
-      236           NA <NA>        5    12     NA NA              NA derived_quantity
-      237           NA <NA>        6     1     NA NA              NA derived_quantity
-      238           NA <NA>        6     2     NA NA              NA derived_quantity
-      239           NA <NA>        6     3     NA NA              NA derived_quantity
-      240           NA <NA>        6     4     NA NA              NA derived_quantity
-      241           NA <NA>        6     5     NA NA              NA derived_quantity
-      242           NA <NA>        6     6     NA NA              NA derived_quantity
-      243           NA <NA>        6     7     NA NA              NA derived_quantity
-      244           NA <NA>        6     8     NA NA              NA derived_quantity
-      245           NA <NA>        6     9     NA NA              NA derived_quantity
-      246           NA <NA>        6    10     NA NA              NA derived_quantity
-      247           NA <NA>        6    11     NA NA              NA derived_quantity
-      248           NA <NA>        6    12     NA NA              NA derived_quantity
-      249           NA <NA>        7     1     NA NA              NA derived_quantity
-      250           NA <NA>        7     2     NA NA              NA derived_quantity
-      251           NA <NA>        7     3     NA NA              NA derived_quantity
-      252           NA <NA>        7     4     NA NA              NA derived_quantity
-      253           NA <NA>        7     5     NA NA              NA derived_quantity
-      254           NA <NA>        7     6     NA NA              NA derived_quantity
-      255           NA <NA>        7     7     NA NA              NA derived_quantity
-      256           NA <NA>        7     8     NA NA              NA derived_quantity
-      257           NA <NA>        7     9     NA NA              NA derived_quantity
-      258           NA <NA>        7    10     NA NA              NA derived_quantity
-      259           NA <NA>        7    11     NA NA              NA derived_quantity
-      260           NA <NA>        7    12     NA NA              NA derived_quantity
-      261           NA <NA>        8     1     NA NA              NA derived_quantity
-      262           NA <NA>        8     2     NA NA              NA derived_quantity
-      263           NA <NA>        8     3     NA NA              NA derived_quantity
-      264           NA <NA>        8     4     NA NA              NA derived_quantity
-      265           NA <NA>        8     5     NA NA              NA derived_quantity
-      266           NA <NA>        8     6     NA NA              NA derived_quantity
-      267           NA <NA>        8     7     NA NA              NA derived_quantity
-      268           NA <NA>        8     8     NA NA              NA derived_quantity
-      269           NA <NA>        8     9     NA NA              NA derived_quantity
-      270           NA <NA>        8    10     NA NA              NA derived_quantity
-      271           NA <NA>        8    11     NA NA              NA derived_quantity
-      272           NA <NA>        8    12     NA NA              NA derived_quantity
-      273           NA <NA>        9     1     NA NA              NA derived_quantity
-      274           NA <NA>        9     2     NA NA              NA derived_quantity
-      275           NA <NA>        9     3     NA NA              NA derived_quantity
-      276           NA <NA>        9     4     NA NA              NA derived_quantity
-      277           NA <NA>        9     5     NA NA              NA derived_quantity
-      278           NA <NA>        9     6     NA NA              NA derived_quantity
-      279           NA <NA>        9     7     NA NA              NA derived_quantity
-      280           NA <NA>        9     8     NA NA              NA derived_quantity
-      281           NA <NA>        9     9     NA NA              NA derived_quantity
-      282           NA <NA>        9    10     NA NA              NA derived_quantity
-      283           NA <NA>        9    11     NA NA              NA derived_quantity
-      284           NA <NA>        9    12     NA NA              NA derived_quantity
-      285           NA <NA>       10     1     NA NA              NA derived_quantity
-      286           NA <NA>       10     2     NA NA              NA derived_quantity
-      287           NA <NA>       10     3     NA NA              NA derived_quantity
-      288           NA <NA>       10     4     NA NA              NA derived_quantity
-      289           NA <NA>       10     5     NA NA              NA derived_quantity
-      290           NA <NA>       10     6     NA NA              NA derived_quantity
-      291           NA <NA>       10     7     NA NA              NA derived_quantity
-      292           NA <NA>       10     8     NA NA              NA derived_quantity
-      293           NA <NA>       10     9     NA NA              NA derived_quantity
-      294           NA <NA>       10    10     NA NA              NA derived_quantity
-      295           NA <NA>       10    11     NA NA              NA derived_quantity
-      296           NA <NA>       10    12     NA NA              NA derived_quantity
-      297           NA <NA>       11     1     NA NA              NA derived_quantity
-      298           NA <NA>       11     2     NA NA              NA derived_quantity
-      299           NA <NA>       11     3     NA NA              NA derived_quantity
-      300           NA <NA>       11     4     NA NA              NA derived_quantity
-      301           NA <NA>       11     5     NA NA              NA derived_quantity
-      302           NA <NA>       11     6     NA NA              NA derived_quantity
-      303           NA <NA>       11     7     NA NA              NA derived_quantity
-      304           NA <NA>       11     8     NA NA              NA derived_quantity
-      305           NA <NA>       11     9     NA NA              NA derived_quantity
-      306           NA <NA>       11    10     NA NA              NA derived_quantity
-      307           NA <NA>       11    11     NA NA              NA derived_quantity
-      308           NA <NA>       11    12     NA NA              NA derived_quantity
-      309           NA <NA>       12     1     NA NA              NA derived_quantity
-      310           NA <NA>       12     2     NA NA              NA derived_quantity
-      311           NA <NA>       12     3     NA NA              NA derived_quantity
-      312           NA <NA>       12     4     NA NA              NA derived_quantity
-      313           NA <NA>       12     5     NA NA              NA derived_quantity
-      314           NA <NA>       12     6     NA NA              NA derived_quantity
-      315           NA <NA>       12     7     NA NA              NA derived_quantity
-      316           NA <NA>       12     8     NA NA              NA derived_quantity
-      317           NA <NA>       12     9     NA NA              NA derived_quantity
-      318           NA <NA>       12    10     NA NA              NA derived_quantity
-      319           NA <NA>       12    11     NA NA              NA derived_quantity
-      320           NA <NA>       12    12     NA NA              NA derived_quantity
-          distribution fitted_uncertainty input_type  lpdf log_sd
-          <chr>        <chr>              <chr>      <dbl>  <dbl>
-        1 <NA>         <NA>               <NA>       NA    NA
-        2 <NA>         <NA>               <NA>       NA    NA
-        3 <NA>         <NA>               <NA>       NA    NA
-        4 <NA>         <NA>               <NA>       NA    NA
-        5 <NA>         <NA>               <NA>       NA    NA
-        6 <NA>         <NA>               <NA>       NA    NA
-        7 <NA>         <NA>               <NA>       NA    NA
-        8 <NA>         <NA>               <NA>       NA    NA
-        9 <NA>         <NA>               <NA>       NA    NA
-       10 <NA>         <NA>               <NA>       NA    NA
-       11 <NA>         <NA>               <NA>       NA    NA
-       12 <NA>         <NA>               <NA>       NA    NA
-       13 <NA>         <NA>               <NA>       NA    NA
-       14 <NA>         <NA>               <NA>       NA    NA
-       15 <NA>         <NA>               <NA>       NA    NA
-       16 <NA>         <NA>               <NA>       NA    NA
-       17 <NA>         <NA>               <NA>       NA    NA
-       18 <NA>         <NA>               <NA>       NA    NA
-       19 <NA>         <NA>               <NA>       NA    NA
-       20 <NA>         <NA>               <NA>       NA    NA
-       21 <NA>         <NA>               <NA>       NA    NA
-       22 <NA>         <NA>               <NA>       NA    NA
-       23 <NA>         <NA>               <NA>       NA    NA
-       24 <NA>         <NA>               <NA>       NA    NA
-       25 <NA>         <NA>               <NA>       NA    NA
-       26 <NA>         <NA>               <NA>       NA    NA
-       27 <NA>         <NA>               <NA>       NA    NA
-       28 <NA>         <NA>               <NA>       NA    NA
-       29 <NA>         <NA>               <NA>       NA    NA
-       30 <NA>         <NA>               <NA>       NA    NA
-       31 <NA>         <NA>               <NA>       NA    NA
-       32 <NA>         <NA>               <NA>       NA    NA
-       33 <NA>         <NA>               <NA>       NA    NA
-       34 <NA>         <NA>               <NA>       NA    NA
-       35 <NA>         <NA>               <NA>       NA    NA
-       36 <NA>         <NA>               <NA>       NA    NA
-       37 <NA>         <NA>               <NA>       NA    NA
-       38 <NA>         <NA>               <NA>       NA    NA
-       39 <NA>         <NA>               <NA>       NA    NA
-       40 <NA>         <NA>               <NA>       NA    NA
-       41 <NA>         <NA>               <NA>       NA    NA
-       42 <NA>         <NA>               <NA>       NA    NA
-       43 <NA>         <NA>               <NA>       NA    NA
-       44 <NA>         <NA>               <NA>       NA    NA
-       45 <NA>         <NA>               <NA>       NA    NA
-       46 <NA>         <NA>               <NA>       NA    NA
-       47 <NA>         <NA>               <NA>       NA    NA
-       48 <NA>         <NA>               <NA>       NA    NA
-       49 <NA>         <NA>               <NA>       NA    NA
-       50 <NA>         <NA>               <NA>       NA    NA
-       51 <NA>         <NA>               <NA>       NA    NA
-       52 <NA>         <NA>               <NA>       NA    NA
-       53 <NA>         <NA>               <NA>       NA    NA
-       54 <NA>         <NA>               <NA>       NA    NA
-       55 <NA>         <NA>               <NA>       NA    NA
-       56 <NA>         <NA>               <NA>       NA    NA
-       57 <NA>         <NA>               <NA>       NA    NA
-       58 <NA>         <NA>               <NA>       NA    NA
-       59 <NA>         <NA>               <NA>       NA    NA
-       60 <NA>         <NA>               <NA>       NA    NA
-       61 <NA>         <NA>               <NA>       NA    NA
-       62 <NA>         <NA>               <NA>       NA    NA
-       63 <NA>         <NA>               <NA>       NA    NA
-       64 <NA>         <NA>               <NA>       NA    NA
-       65 <NA>         <NA>               <NA>       NA    NA
-       66 <NA>         <NA>               <NA>       NA    NA
-       67 <NA>         <NA>               <NA>       NA    NA
-       68 <NA>         <NA>               <NA>       NA    NA
-       69 <NA>         <NA>               <NA>       -9.91 -0.916
-       70 <NA>         <NA>               <NA>       -9.91 -0.916
-       71 <NA>         <NA>               <NA>       -9.91 -0.916
-       72 <NA>         <NA>               <NA>       -9.91 -0.916
-       73 <NA>         <NA>               <NA>       -9.91 -0.916
-       74 <NA>         <NA>               <NA>       -9.91 -0.916
-       75 <NA>         <NA>               <NA>       -9.91 -0.916
-       76 <NA>         <NA>               <NA>       -9.91 -0.916
-       77 <NA>         <NA>               <NA>       -9.91 -0.916
-       78 <NA>         <NA>               <NA>       -9.91 -0.916
-       79 <NA>         <NA>               <NA>       -9.91 -0.916
-       80 <NA>         <NA>               <NA>       -9.91 -0.916
-       81 <NA>         <NA>               <NA>       -9.91 -0.916
-       82 <NA>         <NA>               <NA>       -9.91 -0.916
-       83 <NA>         <NA>               <NA>       -9.91 -0.916
-       84 <NA>         <NA>               <NA>       -9.91 -0.916
-       85 <NA>         <NA>               <NA>       -9.91 -0.916
-       86 <NA>         <NA>               <NA>       -9.91 -0.916
-       87 <NA>         <NA>               <NA>       -9.91 -0.916
-       88 <NA>         <NA>               <NA>       -9.91 -0.916
-       89 <NA>         <NA>               <NA>       -9.91 -0.916
-       90 <NA>         <NA>               <NA>       -9.91 -0.916
-       91 <NA>         <NA>               <NA>       -9.91 -0.916
-       92 <NA>         <NA>               <NA>       -9.91 -0.916
-       93 <NA>         <NA>               <NA>       -9.91 -0.916
-       94 <NA>         <NA>               <NA>       -9.91 -0.916
-       95 <NA>         <NA>               <NA>       -9.91 -0.916
-       96 <NA>         <NA>               <NA>       -9.91 -0.916
-       97 <NA>         <NA>               <NA>       -9.91 -0.916
-       98 normal       <NA>               <NA>       NA    NA
-       99 <NA>         <NA>               <NA>       NA    NA
-      100 <NA>         <NA>               <NA>       NA    NA
-      101 <NA>         <NA>               <NA>       NA    NA
-      102 <NA>         <NA>               <NA>       NA    NA
-      103 <NA>         <NA>               <NA>       NA    NA
-      104 <NA>         <NA>               <NA>       NA    NA
-      105 <NA>         <NA>               <NA>       NA    NA
-      106 <NA>         <NA>               <NA>       NA    NA
-      107 <NA>         <NA>               <NA>       NA    NA
-      108 <NA>         <NA>               <NA>       NA    NA
-      109 <NA>         <NA>               <NA>       NA    NA
-      110 <NA>         <NA>               <NA>       NA    NA
-      111 <NA>         <NA>               <NA>       NA    NA
-      112 <NA>         <NA>               <NA>       NA    NA
-      113 <NA>         <NA>               <NA>       NA    NA
-      114 <NA>         <NA>               <NA>       NA    NA
-      115 <NA>         <NA>               <NA>       NA    NA
-      116 <NA>         <NA>               <NA>       NA    NA
-      117 <NA>         <NA>               <NA>       NA    NA
-      118 <NA>         <NA>               <NA>       NA    NA
-      119 <NA>         <NA>               <NA>       NA    NA
-      120 <NA>         <NA>               <NA>       NA    NA
-      121 <NA>         <NA>               <NA>       NA    NA
-      122 <NA>         <NA>               <NA>       NA    NA
-      123 <NA>         <NA>               <NA>       NA    NA
-      124 <NA>         <NA>               <NA>       NA    NA
-      125 <NA>         <NA>               <NA>       NA    NA
-      126 <NA>         <NA>               <NA>       NA    NA
-      127 <NA>         <NA>               <NA>       NA    NA
-      128 <NA>         <NA>               <NA>       NA    NA
-      129 <NA>         <NA>               <NA>       NA    NA
-      130 <NA>         <NA>               <NA>       NA    NA
-      131 <NA>         <NA>               <NA>       NA    NA
-      132 <NA>         <NA>               <NA>       NA    NA
-      133 <NA>         <NA>               <NA>       NA    NA
-      134 <NA>         <NA>               <NA>       NA    NA
-      135 <NA>         <NA>               <NA>       NA    NA
-      136 <NA>         <NA>               <NA>       NA    NA
-      137 <NA>         <NA>               <NA>       NA    NA
-      138 <NA>         <NA>               <NA>       NA    NA
-      139 <NA>         <NA>               <NA>       NA    NA
-      140 <NA>         <NA>               <NA>       NA    NA
-      141 <NA>         <NA>               <NA>       NA    NA
-      142 <NA>         <NA>               <NA>       NA    NA
-      143 <NA>         <NA>               <NA>       NA    NA
-      144 <NA>         <NA>               <NA>       NA    NA
-      145 <NA>         <NA>               <NA>       NA    NA
-      146 <NA>         <NA>               <NA>       NA    NA
-      147 <NA>         <NA>               <NA>       NA    NA
-      148 <NA>         <NA>               <NA>       NA    NA
-      149 <NA>         <NA>               <NA>       NA    NA
-      150 <NA>         <NA>               <NA>       NA    NA
-      151 <NA>         <NA>               <NA>       NA    NA
-      152 <NA>         <NA>               <NA>       NA    NA
-      153 <NA>         <NA>               <NA>       NA    NA
-      154 <NA>         <NA>               <NA>       NA    NA
-      155 <NA>         <NA>               <NA>       NA    NA
-      156 <NA>         <NA>               <NA>       NA    NA
-      157 <NA>         <NA>               <NA>       NA    NA
-      158 <NA>         <NA>               <NA>       NA    NA
-      159 <NA>         <NA>               <NA>       NA    NA
-      160 <NA>         <NA>               <NA>       NA    NA
-      161 <NA>         <NA>               <NA>       NA    NA
-      162 <NA>         <NA>               <NA>       NA    NA
-      163 <NA>         <NA>               <NA>       NA    NA
-      164 <NA>         <NA>               <NA>       NA    NA
-      165 <NA>         <NA>               <NA>       NA    NA
-      166 <NA>         <NA>               <NA>       NA    NA
-      167 <NA>         <NA>               <NA>       NA    NA
-      168 <NA>         <NA>               <NA>       NA    NA
-      169 <NA>         <NA>               <NA>       NA    NA
-      170 <NA>         <NA>               <NA>       NA    NA
-      171 <NA>         <NA>               <NA>       NA    NA
-      172 <NA>         <NA>               <NA>       NA    NA
-      173 <NA>         <NA>               <NA>       NA    NA
-      174 <NA>         <NA>               <NA>       NA    NA
-      175 <NA>         <NA>               <NA>       NA    NA
-      176 <NA>         <NA>               <NA>       NA    NA
-      177 <NA>         <NA>               <NA>       NA    NA
-      178 <NA>         <NA>               <NA>       NA    NA
-      179 <NA>         <NA>               <NA>       NA    NA
-      180 <NA>         <NA>               <NA>       NA    NA
-      181 <NA>         <NA>               <NA>       NA    NA
-      182 <NA>         <NA>               <NA>       NA    NA
-      183 <NA>         <NA>               <NA>       NA    NA
-      184 <NA>         <NA>               <NA>       NA    NA
-      185 <NA>         <NA>               <NA>       NA    NA
-      186 <NA>         <NA>               <NA>       NA    NA
-      187 <NA>         <NA>               <NA>       NA    NA
-      188 <NA>         <NA>               <NA>       NA    NA
-      189 <NA>         <NA>               <NA>       NA    NA
-      190 <NA>         <NA>               <NA>       NA    NA
-      191 <NA>         <NA>               <NA>       NA    NA
-      192 <NA>         <NA>               <NA>       NA    NA
-      193 <NA>         <NA>               <NA>       NA    NA
-      194 <NA>         <NA>               <NA>       NA    NA
-      195 <NA>         <NA>               <NA>       NA    NA
-      196 <NA>         <NA>               <NA>       NA    NA
-      197 <NA>         <NA>               <NA>       NA    NA
-      198 <NA>         <NA>               <NA>       NA    NA
-      199 <NA>         <NA>               <NA>       NA    NA
-      200 <NA>         <NA>               <NA>       NA    NA
-      201 <NA>         <NA>               <NA>       NA    NA
-      202 <NA>         <NA>               <NA>       NA    NA
-      203 <NA>         <NA>               <NA>       NA    NA
-      204 <NA>         <NA>               <NA>       NA    NA
-      205 <NA>         <NA>               <NA>       NA    NA
-      206 <NA>         <NA>               <NA>       NA    NA
-      207 <NA>         <NA>               <NA>       NA    NA
-      208 <NA>         <NA>               <NA>       NA    NA
-      209 <NA>         <NA>               <NA>       NA    NA
-      210 <NA>         <NA>               <NA>       NA    NA
-      211 <NA>         <NA>               <NA>       NA    NA
-      212 <NA>         <NA>               <NA>       NA    NA
-      213 <NA>         <NA>               <NA>       NA    NA
-      214 <NA>         <NA>               <NA>       NA    NA
-      215 <NA>         <NA>               <NA>       NA    NA
-      216 <NA>         <NA>               <NA>       NA    NA
-      217 <NA>         <NA>               <NA>       NA    NA
-      218 <NA>         <NA>               <NA>       NA    NA
-      219 <NA>         <NA>               <NA>       NA    NA
-      220 <NA>         <NA>               <NA>       NA    NA
-      221 <NA>         <NA>               <NA>       NA    NA
-      222 <NA>         <NA>               <NA>       NA    NA
-      223 <NA>         <NA>               <NA>       NA    NA
-      224 <NA>         <NA>               <NA>       NA    NA
-      225 <NA>         <NA>               <NA>       NA    NA
-      226 <NA>         <NA>               <NA>       NA    NA
-      227 <NA>         <NA>               <NA>       NA    NA
-      228 <NA>         <NA>               <NA>       NA    NA
-      229 <NA>         <NA>               <NA>       NA    NA
-      230 <NA>         <NA>               <NA>       NA    NA
-      231 <NA>         <NA>               <NA>       NA    NA
-      232 <NA>         <NA>               <NA>       NA    NA
-      233 <NA>         <NA>               <NA>       NA    NA
-      234 <NA>         <NA>               <NA>       NA    NA
-      235 <NA>         <NA>               <NA>       NA    NA
-      236 <NA>         <NA>               <NA>       NA    NA
-      237 <NA>         <NA>               <NA>       NA    NA
-      238 <NA>         <NA>               <NA>       NA    NA
-      239 <NA>         <NA>               <NA>       NA    NA
-      240 <NA>         <NA>               <NA>       NA    NA
-      241 <NA>         <NA>               <NA>       NA    NA
-      242 <NA>         <NA>               <NA>       NA    NA
-      243 <NA>         <NA>               <NA>       NA    NA
-      244 <NA>         <NA>               <NA>       NA    NA
-      245 <NA>         <NA>               <NA>       NA    NA
-      246 <NA>         <NA>               <NA>       NA    NA
-      247 <NA>         <NA>               <NA>       NA    NA
-      248 <NA>         <NA>               <NA>       NA    NA
-      249 <NA>         <NA>               <NA>       NA    NA
-      250 <NA>         <NA>               <NA>       NA    NA
-      251 <NA>         <NA>               <NA>       NA    NA
-      252 <NA>         <NA>               <NA>       NA    NA
-      253 <NA>         <NA>               <NA>       NA    NA
-      254 <NA>         <NA>               <NA>       NA    NA
-      255 <NA>         <NA>               <NA>       NA    NA
-      256 <NA>         <NA>               <NA>       NA    NA
-      257 <NA>         <NA>               <NA>       NA    NA
-      258 <NA>         <NA>               <NA>       NA    NA
-      259 <NA>         <NA>               <NA>       NA    NA
-      260 <NA>         <NA>               <NA>       NA    NA
-      261 <NA>         <NA>               <NA>       NA    NA
-      262 <NA>         <NA>               <NA>       NA    NA
-      263 <NA>         <NA>               <NA>       NA    NA
-      264 <NA>         <NA>               <NA>       NA    NA
-      265 <NA>         <NA>               <NA>       NA    NA
-      266 <NA>         <NA>               <NA>       NA    NA
-      267 <NA>         <NA>               <NA>       NA    NA
-      268 <NA>         <NA>               <NA>       NA    NA
-      269 <NA>         <NA>               <NA>       NA    NA
-      270 <NA>         <NA>               <NA>       NA    NA
-      271 <NA>         <NA>               <NA>       NA    NA
-      272 <NA>         <NA>               <NA>       NA    NA
-      273 <NA>         <NA>               <NA>       NA    NA
-      274 <NA>         <NA>               <NA>       NA    NA
-      275 <NA>         <NA>               <NA>       NA    NA
-      276 <NA>         <NA>               <NA>       NA    NA
-      277 <NA>         <NA>               <NA>       NA    NA
-      278 <NA>         <NA>               <NA>       NA    NA
-      279 <NA>         <NA>               <NA>       NA    NA
-      280 <NA>         <NA>               <NA>       NA    NA
-      281 <NA>         <NA>               <NA>       NA    NA
-      282 <NA>         <NA>               <NA>       NA    NA
-      283 <NA>         <NA>               <NA>       NA    NA
-      284 <NA>         <NA>               <NA>       NA    NA
-      285 <NA>         <NA>               <NA>       NA    NA
-      286 <NA>         <NA>               <NA>       NA    NA
-      287 <NA>         <NA>               <NA>       NA    NA
-      288 <NA>         <NA>               <NA>       NA    NA
-      289 <NA>         <NA>               <NA>       NA    NA
-      290 <NA>         <NA>               <NA>       NA    NA
-      291 <NA>         <NA>               <NA>       NA    NA
-      292 <NA>         <NA>               <NA>       NA    NA
-      293 <NA>         <NA>               <NA>       NA    NA
-      294 <NA>         <NA>               <NA>       NA    NA
-      295 <NA>         <NA>               <NA>       NA    NA
-      296 <NA>         <NA>               <NA>       NA    NA
-      297 <NA>         <NA>               <NA>       NA    NA
-      298 <NA>         <NA>               <NA>       NA    NA
-      299 <NA>         <NA>               <NA>       NA    NA
-      300 <NA>         <NA>               <NA>       NA    NA
-      301 <NA>         <NA>               <NA>       NA    NA
-      302 <NA>         <NA>               <NA>       NA    NA
-      303 <NA>         <NA>               <NA>       NA    NA
-      304 <NA>         <NA>               <NA>       NA    NA
-      305 <NA>         <NA>               <NA>       NA    NA
-      306 <NA>         <NA>               <NA>       NA    NA
-      307 <NA>         <NA>               <NA>       NA    NA
-      308 <NA>         <NA>               <NA>       NA    NA
-      309 <NA>         <NA>               <NA>       NA    NA
-      310 <NA>         <NA>               <NA>       NA    NA
-      311 <NA>         <NA>               <NA>       NA    NA
-      312 <NA>         <NA>               <NA>       NA    NA
-      313 <NA>         <NA>               <NA>       NA    NA
-      314 <NA>         <NA>               <NA>       NA    NA
-      315 <NA>         <NA>               <NA>       NA    NA
-      316 <NA>         <NA>               <NA>       NA    NA
-      317 <NA>         <NA>               <NA>       NA    NA
-      318 <NA>         <NA>               <NA>       NA    NA
-      319 <NA>         <NA>               <NA>       NA    NA
-      320 <NA>         <NA>               <NA>       NA    NA
-      # i 13,288 more rows
+          parameter_id fleet   population  year   age length     input observed
+                 <int> <chr>   <chr>      <int> <dbl>  <dbl>     <dbl>    <dbl>
+        1            1 fleet1  population    NA    NA     NA  2   e+ 0       NA
+        2            2 fleet1  population    NA    NA     NA  1   e+ 0       NA
+        3            3 survey1 population    NA    NA     NA  1.5 e+ 0       NA
+        4            4 survey1 population    NA    NA     NA  2   e+ 0       NA
+        5            5 fleet1  population    NA    NA     NA  1   e+ 0       NA
+        6            6 fleet1  population     1    NA     NA  9.46e- 3       NA
+        7            7 fleet1  population     2    NA     NA  2.73e- 2       NA
+        8            8 fleet1  population     3    NA     NA  4.51e- 2       NA
+        9            9 fleet1  population     4    NA     NA  6.10e- 2       NA
+       10           10 fleet1  population     5    NA     NA  4.86e- 2       NA
+       11           11 fleet1  population     6    NA     NA  8.74e- 2       NA
+       12           12 fleet1  population     7    NA     NA  8.84e- 2       NA
+       13           13 fleet1  population     8    NA     NA  1.87e- 1       NA
+       14           14 fleet1  population     9    NA     NA  1.09e- 1       NA
+       15           15 fleet1  population    10    NA     NA  1.33e- 1       NA
+       16           16 fleet1  population    11    NA     NA  1.51e- 1       NA
+       17           17 fleet1  population    12    NA     NA  1.61e- 1       NA
+       18           18 fleet1  population    13    NA     NA  1.17e- 1       NA
+       19           19 fleet1  population    14    NA     NA  1.69e- 1       NA
+       20           20 fleet1  population    15    NA     NA  1.80e- 1       NA
+       21           21 fleet1  population    16    NA     NA  1.61e- 1       NA
+       22           22 fleet1  population    17    NA     NA  3.15e- 1       NA
+       23           23 fleet1  population    18    NA     NA  2.57e- 1       NA
+       24           24 fleet1  population    19    NA     NA  2.55e- 1       NA
+       25           25 fleet1  population    20    NA     NA  2.51e- 1       NA
+       26           26 fleet1  population    21    NA     NA  3.49e- 1       NA
+       27           27 fleet1  population    22    NA     NA  2.54e- 1       NA
+       28           28 fleet1  population    23    NA     NA  4.18e- 1       NA
+       29           29 fleet1  population    24    NA     NA  3.46e- 1       NA
+       30           30 fleet1  population    25    NA     NA  3.44e- 1       NA
+       31           31 fleet1  population    26    NA     NA  3.14e- 1       NA
+       32           32 fleet1  population    27    NA     NA  3.08e- 1       NA
+       33           33 fleet1  population    28    NA     NA  4.32e- 1       NA
+       34           34 fleet1  population    29    NA     NA  3.28e- 1       NA
+       35           35 fleet1  population    30    NA     NA  5.00e- 1       NA
+       36           36 fleet1  population    NA    NA     NA  1   e+ 0       NA
+       37           37 survey1 population    NA    NA     NA  3.32e- 7       NA
+       38           38 survey1 population     1    NA     NA  1.38e-87       NA
+       39           39 survey1 population     2    NA     NA  1.38e-87       NA
+       40           40 survey1 population     3    NA     NA  1.38e-87       NA
+       41           41 survey1 population     4    NA     NA  1.38e-87       NA
+       42           42 survey1 population     5    NA     NA  1.38e-87       NA
+       43           43 survey1 population     6    NA     NA  1.38e-87       NA
+       44           44 survey1 population     7    NA     NA  1.38e-87       NA
+       45           45 survey1 population     8    NA     NA  1.38e-87       NA
+       46           46 survey1 population     9    NA     NA  1.38e-87       NA
+       47           47 survey1 population    10    NA     NA  1.38e-87       NA
+       48           48 survey1 population    11    NA     NA  1.38e-87       NA
+       49           49 survey1 population    12    NA     NA  1.38e-87       NA
+       50           50 survey1 population    13    NA     NA  1.38e-87       NA
+       51           51 survey1 population    14    NA     NA  1.38e-87       NA
+       52           52 survey1 population    15    NA     NA  1.38e-87       NA
+       53           53 survey1 population    16    NA     NA  1.38e-87       NA
+       54           54 survey1 population    17    NA     NA  1.38e-87       NA
+       55           55 survey1 population    18    NA     NA  1.38e-87       NA
+       56           56 survey1 population    19    NA     NA  1.38e-87       NA
+       57           57 survey1 population    20    NA     NA  1.38e-87       NA
+       58           58 survey1 population    21    NA     NA  1.38e-87       NA
+       59           59 survey1 population    22    NA     NA  1.38e-87       NA
+       60           60 survey1 population    23    NA     NA  1.38e-87       NA
+       61           61 survey1 population    24    NA     NA  1.38e-87       NA
+       62           62 survey1 population    25    NA     NA  1.38e-87       NA
+       63           63 survey1 population    26    NA     NA  1.38e-87       NA
+       64           64 survey1 population    27    NA     NA  1.38e-87       NA
+       65           65 survey1 population    28    NA     NA  1.38e-87       NA
+       66           66 survey1 population    29    NA     NA  1.38e-87       NA
+       67           67 survey1 population    30    NA     NA  1.38e-87       NA
+       68           68 <NA>    population    NA    NA     NA  1   e+ 6       NA
+       69           69 <NA>    population    NA    NA     NA  7.5 e- 1       NA
+       70           70 <NA>    population     2    NA     NA  4.38e- 1       NA
+       71           71 <NA>    population     3    NA     NA -1.33e- 1       NA
+       72           72 <NA>    population     4    NA     NA -4.33e- 1       NA
+       73           73 <NA>    population     5    NA     NA  6.49e- 1       NA
+       74           74 <NA>    population     6    NA     NA  5.06e- 1       NA
+       75           75 <NA>    population     7    NA     NA -6.96e- 2       NA
+       76           76 <NA>    population     8    NA     NA  3.02e- 1       NA
+       77           77 <NA>    population     9    NA     NA -8.26e- 2       NA
+       78           78 <NA>    population    10    NA     NA  2.07e- 1       NA
+       79           79 <NA>    population    11    NA     NA  1.53e- 1       NA
+       80           80 <NA>    population    12    NA     NA -2.17e- 1       NA
+       81           81 <NA>    population    13    NA     NA -1.33e- 1       NA
+       82           82 <NA>    population    14    NA     NA  1.12e- 1       NA
+       83           83 <NA>    population    15    NA     NA -1.07e- 1       NA
+       84           84 <NA>    population    16    NA     NA  2.69e- 1       NA
+       85           85 <NA>    population    17    NA     NA  2.41e- 1       NA
+       86           86 <NA>    population    18    NA     NA -5.45e- 1       NA
+       87           87 <NA>    population    19    NA     NA -2.37e- 1       NA
+       88           88 <NA>    population    20    NA     NA -5.85e- 1       NA
+       89           89 <NA>    population    21    NA     NA  3.01e- 1       NA
+       90           90 <NA>    population    22    NA     NA  2.19e- 1       NA
+       91           91 <NA>    population    23    NA     NA -2.23e- 1       NA
+       92           92 <NA>    population    24    NA     NA -5.14e- 1       NA
+       93           93 <NA>    population    25    NA     NA  1.57e- 1       NA
+       94           94 <NA>    population    26    NA     NA -5.40e- 1       NA
+       95           95 <NA>    population    27    NA     NA -1.96e- 1       NA
+       96           96 <NA>    population    28    NA     NA  2.01e- 1       NA
+       97           97 <NA>    population    29    NA     NA  3.72e- 1       NA
+       98           98 <NA>    population    30    NA     NA -7.16e- 2       NA
+       99           99 <NA>    population    NA    NA     NA  4   e- 1       NA
+      100          100 <NA>    population    NA    NA     NA  2.25e+ 0       NA
+      101          101 <NA>    population    NA    NA     NA  3   e+ 0       NA
+      102          102 <NA>    population    NA    NA     NA  2   e- 1       NA
+      103          103 <NA>    population    NA     1     NA  9.94e+ 5       NA
+      104          104 <NA>    population    NA     2     NA  8.12e+ 5       NA
+      105          105 <NA>    population    NA     3     NA  6.61e+ 5       NA
+      106          106 <NA>    population    NA     4     NA  5.38e+ 5       NA
+      107          107 <NA>    population    NA     5     NA  4.37e+ 5       NA
+      108          108 <NA>    population    NA     6     NA  3.54e+ 5       NA
+      109          109 <NA>    population    NA     7     NA  2.87e+ 5       NA
+      110          110 <NA>    population    NA     8     NA  2.33e+ 5       NA
+      111          111 <NA>    population    NA     9     NA  1.89e+ 5       NA
+      112          112 <NA>    population    NA    10     NA  1.53e+ 5       NA
+      113          113 <NA>    population    NA    11     NA  1.24e+ 5       NA
+      114          114 <NA>    population    NA    12     NA  5.34e+ 5       NA
+      115          115 <NA>    population    NA    NA     NA  5   e- 1       NA
+      116           NA <NA>    population     1    NA     NA NA              NA
+      117           NA <NA>    population     2    NA     NA NA              NA
+      118           NA <NA>    population     3    NA     NA NA              NA
+      119           NA <NA>    population     4    NA     NA NA              NA
+      120           NA <NA>    population     5    NA     NA NA              NA
+      121           NA <NA>    population     6    NA     NA NA              NA
+      122           NA <NA>    population     7    NA     NA NA              NA
+      123           NA <NA>    population     8    NA     NA NA              NA
+      124           NA <NA>    population     9    NA     NA NA              NA
+      125           NA <NA>    population    10    NA     NA NA              NA
+      126           NA <NA>    population    11    NA     NA NA              NA
+      127           NA <NA>    population    12    NA     NA NA              NA
+      128           NA <NA>    population    13    NA     NA NA              NA
+      129           NA <NA>    population    14    NA     NA NA              NA
+      130           NA <NA>    population    15    NA     NA NA              NA
+      131           NA <NA>    population    16    NA     NA NA              NA
+      132           NA <NA>    population    17    NA     NA NA              NA
+      133           NA <NA>    population    18    NA     NA NA              NA
+      134           NA <NA>    population    19    NA     NA NA              NA
+      135           NA <NA>    population    20    NA     NA NA              NA
+      136           NA <NA>    population    21    NA     NA NA              NA
+      137           NA <NA>    population    22    NA     NA NA              NA
+      138           NA <NA>    population    23    NA     NA NA              NA
+      139           NA <NA>    population    24    NA     NA NA              NA
+      140           NA <NA>    population    25    NA     NA NA              NA
+      141           NA <NA>    population    26    NA     NA NA              NA
+      142           NA <NA>    population    27    NA     NA NA              NA
+      143           NA <NA>    population    28    NA     NA NA              NA
+      144           NA <NA>    population    29    NA     NA NA              NA
+      145           NA <NA>    population    30    NA     NA NA              NA
+      146           NA <NA>    population    31    NA     NA NA              NA
+      147           NA <NA>    population     1    NA     NA NA              NA
+      148           NA <NA>    population     2    NA     NA NA              NA
+      149           NA <NA>    population     3    NA     NA NA              NA
+      150           NA <NA>    population     4    NA     NA NA              NA
+      151           NA <NA>    population     5    NA     NA NA              NA
+      152           NA <NA>    population     6    NA     NA NA              NA
+      153           NA <NA>    population     7    NA     NA NA              NA
+      154           NA <NA>    population     8    NA     NA NA              NA
+      155           NA <NA>    population     9    NA     NA NA              NA
+      156           NA <NA>    population    10    NA     NA NA              NA
+      157           NA <NA>    population    11    NA     NA NA              NA
+      158           NA <NA>    population    12    NA     NA NA              NA
+      159           NA <NA>    population    13    NA     NA NA              NA
+      160           NA <NA>    population    14    NA     NA NA              NA
+      161           NA <NA>    population    15    NA     NA NA              NA
+      162           NA <NA>    population    16    NA     NA NA              NA
+      163           NA <NA>    population    17    NA     NA NA              NA
+      164           NA <NA>    population    18    NA     NA NA              NA
+      165           NA <NA>    population    19    NA     NA NA              NA
+      166           NA <NA>    population    20    NA     NA NA              NA
+      167           NA <NA>    population    21    NA     NA NA              NA
+      168           NA <NA>    population    22    NA     NA NA              NA
+      169           NA <NA>    population    23    NA     NA NA              NA
+      170           NA <NA>    population    24    NA     NA NA              NA
+      171           NA <NA>    population    25    NA     NA NA              NA
+      172           NA <NA>    population    26    NA     NA NA              NA
+      173           NA <NA>    population    27    NA     NA NA              NA
+      174           NA <NA>    population    28    NA     NA NA              NA
+      175           NA <NA>    population    29    NA     NA NA              NA
+      176           NA <NA>    population    30    NA     NA NA              NA
+      177           NA <NA>    population    31    NA     NA NA              NA
+      178           NA <NA>    population     1     1     NA NA              NA
+      179           NA <NA>    population     1     2     NA NA              NA
+      180           NA <NA>    population     1     3     NA NA              NA
+      181           NA <NA>    population     1     4     NA NA              NA
+      182           NA <NA>    population     1     5     NA NA              NA
+      183           NA <NA>    population     1     6     NA NA              NA
+      184           NA <NA>    population     1     7     NA NA              NA
+      185           NA <NA>    population     1     8     NA NA              NA
+      186           NA <NA>    population     1     9     NA NA              NA
+      187           NA <NA>    population     1    10     NA NA              NA
+      188           NA <NA>    population     1    11     NA NA              NA
+      189           NA <NA>    population     1    12     NA NA              NA
+      190           NA <NA>    population     2     1     NA NA              NA
+      191           NA <NA>    population     2     2     NA NA              NA
+      192           NA <NA>    population     2     3     NA NA              NA
+      193           NA <NA>    population     2     4     NA NA              NA
+      194           NA <NA>    population     2     5     NA NA              NA
+      195           NA <NA>    population     2     6     NA NA              NA
+      196           NA <NA>    population     2     7     NA NA              NA
+      197           NA <NA>    population     2     8     NA NA              NA
+      198           NA <NA>    population     2     9     NA NA              NA
+      199           NA <NA>    population     2    10     NA NA              NA
+      200           NA <NA>    population     2    11     NA NA              NA
+      201           NA <NA>    population     2    12     NA NA              NA
+      202           NA <NA>    population     3     1     NA NA              NA
+      203           NA <NA>    population     3     2     NA NA              NA
+      204           NA <NA>    population     3     3     NA NA              NA
+      205           NA <NA>    population     3     4     NA NA              NA
+      206           NA <NA>    population     3     5     NA NA              NA
+      207           NA <NA>    population     3     6     NA NA              NA
+      208           NA <NA>    population     3     7     NA NA              NA
+      209           NA <NA>    population     3     8     NA NA              NA
+      210           NA <NA>    population     3     9     NA NA              NA
+      211           NA <NA>    population     3    10     NA NA              NA
+      212           NA <NA>    population     3    11     NA NA              NA
+      213           NA <NA>    population     3    12     NA NA              NA
+      214           NA <NA>    population     4     1     NA NA              NA
+      215           NA <NA>    population     4     2     NA NA              NA
+      216           NA <NA>    population     4     3     NA NA              NA
+      217           NA <NA>    population     4     4     NA NA              NA
+      218           NA <NA>    population     4     5     NA NA              NA
+      219           NA <NA>    population     4     6     NA NA              NA
+      220           NA <NA>    population     4     7     NA NA              NA
+      221           NA <NA>    population     4     8     NA NA              NA
+      222           NA <NA>    population     4     9     NA NA              NA
+      223           NA <NA>    population     4    10     NA NA              NA
+      224           NA <NA>    population     4    11     NA NA              NA
+      225           NA <NA>    population     4    12     NA NA              NA
+      226           NA <NA>    population     5     1     NA NA              NA
+      227           NA <NA>    population     5     2     NA NA              NA
+      228           NA <NA>    population     5     3     NA NA              NA
+      229           NA <NA>    population     5     4     NA NA              NA
+      230           NA <NA>    population     5     5     NA NA              NA
+      231           NA <NA>    population     5     6     NA NA              NA
+      232           NA <NA>    population     5     7     NA NA              NA
+      233           NA <NA>    population     5     8     NA NA              NA
+      234           NA <NA>    population     5     9     NA NA              NA
+      235           NA <NA>    population     5    10     NA NA              NA
+      236           NA <NA>    population     5    11     NA NA              NA
+      237           NA <NA>    population     5    12     NA NA              NA
+      238           NA <NA>    population     6     1     NA NA              NA
+      239           NA <NA>    population     6     2     NA NA              NA
+      240           NA <NA>    population     6     3     NA NA              NA
+      241           NA <NA>    population     6     4     NA NA              NA
+      242           NA <NA>    population     6     5     NA NA              NA
+      243           NA <NA>    population     6     6     NA NA              NA
+      244           NA <NA>    population     6     7     NA NA              NA
+      245           NA <NA>    population     6     8     NA NA              NA
+      246           NA <NA>    population     6     9     NA NA              NA
+      247           NA <NA>    population     6    10     NA NA              NA
+      248           NA <NA>    population     6    11     NA NA              NA
+      249           NA <NA>    population     6    12     NA NA              NA
+      250           NA <NA>    population     7     1     NA NA              NA
+      251           NA <NA>    population     7     2     NA NA              NA
+      252           NA <NA>    population     7     3     NA NA              NA
+      253           NA <NA>    population     7     4     NA NA              NA
+      254           NA <NA>    population     7     5     NA NA              NA
+      255           NA <NA>    population     7     6     NA NA              NA
+      256           NA <NA>    population     7     7     NA NA              NA
+      257           NA <NA>    population     7     8     NA NA              NA
+      258           NA <NA>    population     7     9     NA NA              NA
+      259           NA <NA>    population     7    10     NA NA              NA
+      260           NA <NA>    population     7    11     NA NA              NA
+      261           NA <NA>    population     7    12     NA NA              NA
+      262           NA <NA>    population     8     1     NA NA              NA
+      263           NA <NA>    population     8     2     NA NA              NA
+      264           NA <NA>    population     8     3     NA NA              NA
+      265           NA <NA>    population     8     4     NA NA              NA
+      266           NA <NA>    population     8     5     NA NA              NA
+      267           NA <NA>    population     8     6     NA NA              NA
+      268           NA <NA>    population     8     7     NA NA              NA
+      269           NA <NA>    population     8     8     NA NA              NA
+      270           NA <NA>    population     8     9     NA NA              NA
+      271           NA <NA>    population     8    10     NA NA              NA
+      272           NA <NA>    population     8    11     NA NA              NA
+      273           NA <NA>    population     8    12     NA NA              NA
+      274           NA <NA>    population     9     1     NA NA              NA
+      275           NA <NA>    population     9     2     NA NA              NA
+      276           NA <NA>    population     9     3     NA NA              NA
+      277           NA <NA>    population     9     4     NA NA              NA
+      278           NA <NA>    population     9     5     NA NA              NA
+      279           NA <NA>    population     9     6     NA NA              NA
+      280           NA <NA>    population     9     7     NA NA              NA
+      281           NA <NA>    population     9     8     NA NA              NA
+      282           NA <NA>    population     9     9     NA NA              NA
+      283           NA <NA>    population     9    10     NA NA              NA
+      284           NA <NA>    population     9    11     NA NA              NA
+      285           NA <NA>    population     9    12     NA NA              NA
+      286           NA <NA>    population    10     1     NA NA              NA
+      287           NA <NA>    population    10     2     NA NA              NA
+      288           NA <NA>    population    10     3     NA NA              NA
+      289           NA <NA>    population    10     4     NA NA              NA
+      290           NA <NA>    population    10     5     NA NA              NA
+      291           NA <NA>    population    10     6     NA NA              NA
+      292           NA <NA>    population    10     7     NA NA              NA
+      293           NA <NA>    population    10     8     NA NA              NA
+      294           NA <NA>    population    10     9     NA NA              NA
+      295           NA <NA>    population    10    10     NA NA              NA
+      296           NA <NA>    population    10    11     NA NA              NA
+      297           NA <NA>    population    10    12     NA NA              NA
+      298           NA <NA>    population    11     1     NA NA              NA
+      299           NA <NA>    population    11     2     NA NA              NA
+      300           NA <NA>    population    11     3     NA NA              NA
+      301           NA <NA>    population    11     4     NA NA              NA
+      302           NA <NA>    population    11     5     NA NA              NA
+      303           NA <NA>    population    11     6     NA NA              NA
+      304           NA <NA>    population    11     7     NA NA              NA
+      305           NA <NA>    population    11     8     NA NA              NA
+      306           NA <NA>    population    11     9     NA NA              NA
+      307           NA <NA>    population    11    10     NA NA              NA
+      308           NA <NA>    population    11    11     NA NA              NA
+      309           NA <NA>    population    11    12     NA NA              NA
+      310           NA <NA>    population    12     1     NA NA              NA
+      311           NA <NA>    population    12     2     NA NA              NA
+      312           NA <NA>    population    12     3     NA NA              NA
+      313           NA <NA>    population    12     4     NA NA              NA
+      314           NA <NA>    population    12     5     NA NA              NA
+      315           NA <NA>    population    12     6     NA NA              NA
+      316           NA <NA>    population    12     7     NA NA              NA
+      317           NA <NA>    population    12     8     NA NA              NA
+      318           NA <NA>    population    12     9     NA NA              NA
+      319           NA <NA>    population    12    10     NA NA              NA
+      320           NA <NA>    population    12    11     NA NA              NA
+          estimation_type  distribution fitted_uncertainty input_type  lpdf log_sd
+          <chr>            <chr>        <chr>              <chr>      <dbl>  <dbl>
+        1 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        2 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        3 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        4 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        5 constant         <NA>         <NA>               <NA>       NA    NA
+        6 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        7 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        8 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+        9 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       10 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       11 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       12 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       13 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       14 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       15 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       16 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       17 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       18 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       19 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       20 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       21 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       22 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       23 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       24 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       25 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       26 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       27 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       28 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       29 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       30 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       31 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       32 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       33 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       34 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       35 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       36 constant         <NA>         <NA>               <NA>       NA    NA
+       37 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       38 constant         <NA>         <NA>               <NA>       NA    NA
+       39 constant         <NA>         <NA>               <NA>       NA    NA
+       40 constant         <NA>         <NA>               <NA>       NA    NA
+       41 constant         <NA>         <NA>               <NA>       NA    NA
+       42 constant         <NA>         <NA>               <NA>       NA    NA
+       43 constant         <NA>         <NA>               <NA>       NA    NA
+       44 constant         <NA>         <NA>               <NA>       NA    NA
+       45 constant         <NA>         <NA>               <NA>       NA    NA
+       46 constant         <NA>         <NA>               <NA>       NA    NA
+       47 constant         <NA>         <NA>               <NA>       NA    NA
+       48 constant         <NA>         <NA>               <NA>       NA    NA
+       49 constant         <NA>         <NA>               <NA>       NA    NA
+       50 constant         <NA>         <NA>               <NA>       NA    NA
+       51 constant         <NA>         <NA>               <NA>       NA    NA
+       52 constant         <NA>         <NA>               <NA>       NA    NA
+       53 constant         <NA>         <NA>               <NA>       NA    NA
+       54 constant         <NA>         <NA>               <NA>       NA    NA
+       55 constant         <NA>         <NA>               <NA>       NA    NA
+       56 constant         <NA>         <NA>               <NA>       NA    NA
+       57 constant         <NA>         <NA>               <NA>       NA    NA
+       58 constant         <NA>         <NA>               <NA>       NA    NA
+       59 constant         <NA>         <NA>               <NA>       NA    NA
+       60 constant         <NA>         <NA>               <NA>       NA    NA
+       61 constant         <NA>         <NA>               <NA>       NA    NA
+       62 constant         <NA>         <NA>               <NA>       NA    NA
+       63 constant         <NA>         <NA>               <NA>       NA    NA
+       64 constant         <NA>         <NA>               <NA>       NA    NA
+       65 constant         <NA>         <NA>               <NA>       NA    NA
+       66 constant         <NA>         <NA>               <NA>       NA    NA
+       67 constant         <NA>         <NA>               <NA>       NA    NA
+       68 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+       69 constant         <NA>         <NA>               <NA>       NA    NA
+       70 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       71 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       72 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       73 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       74 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       75 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       76 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       77 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       78 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       79 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       80 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       81 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       82 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       83 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       84 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       85 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       86 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       87 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       88 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       89 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       90 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       91 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       92 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       93 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       94 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       95 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       96 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       97 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       98 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
+       99 fixed_effects    normal       <NA>               <NA>       NA    NA
+      100 constant         <NA>         <NA>               <NA>       NA    NA
+      101 constant         <NA>         <NA>               <NA>       NA    NA
+      102 constant         <NA>         <NA>               <NA>       NA    NA
+      103 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      104 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      105 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      106 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      107 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      108 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      109 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      110 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      111 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      112 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      113 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      114 fixed_effects    <NA>         <NA>               <NA>       NA    NA
+      115 constant         <NA>         <NA>               <NA>       NA    NA
+      116 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      117 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      118 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      119 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      120 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      121 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      122 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      123 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      124 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      125 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      126 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      127 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      128 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      129 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      130 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      131 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      132 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      133 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      134 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      135 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      136 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      137 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      138 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      139 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      140 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      141 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      142 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      143 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      144 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      145 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      146 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      147 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      148 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      149 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      150 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      151 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      152 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      153 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      154 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      155 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      156 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      157 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      158 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      159 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      160 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      161 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      162 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      163 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      164 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      165 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      166 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      167 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      168 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      169 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      170 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      171 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      172 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      173 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      174 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      175 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      176 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      177 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      178 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      179 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      180 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      181 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      182 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      183 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      184 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      185 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      186 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      187 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      188 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      189 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      190 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      191 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      192 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      193 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      194 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      195 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      196 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      197 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      198 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      199 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      200 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      201 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      202 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      203 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      204 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      205 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      206 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      207 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      208 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      209 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      210 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      211 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      212 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      213 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      214 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      215 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      216 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      217 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      218 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      219 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      220 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      221 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      222 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      223 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      224 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      225 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      226 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      227 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      228 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      229 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      230 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      231 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      232 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      233 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      234 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      235 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      236 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      237 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      238 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      239 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      240 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      241 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      242 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      243 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      244 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      245 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      246 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      247 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      248 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      249 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      250 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      251 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      252 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      253 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      254 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      255 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      256 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      257 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      258 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      259 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      260 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      261 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      262 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      263 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      264 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      265 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      266 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      267 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      268 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      269 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      270 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      271 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      272 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      273 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      274 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      275 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      276 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      277 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      278 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      279 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      280 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      281 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      282 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      283 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      284 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      285 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      286 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      287 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      288 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      289 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      290 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      291 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      292 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      293 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      294 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      295 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      296 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      297 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      298 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      299 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      300 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      301 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      302 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      303 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      304 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      305 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      306 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      307 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      308 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      309 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      310 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      311 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      312 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      313 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      314 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      315 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      316 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      317 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      318 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      319 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      320 derived_quantity <NA>         <NA>               <NA>       NA    NA
+      # i 13,289 more rows
 
 # `get_estimates()` works with estimation run
 
@@ -985,7 +985,7 @@
         width = Inf))
       cat(trimws(estimates_snapshot_lines, which = "right"), sep = "\n")
     Output
-      # A tibble: 13,608 x 19
+      # A tibble: 13,609 x 20
           module_name      module_id module_type  label                type   type_id
           <chr>                <int> <chr>        <chr>                <chr>    <int>
         1 Selectivity              1 Logistic     inflection_point     vector      NA
@@ -1023,8 +1023,8 @@
        33 Fleet                    1 <NA>         Fmort                vector      NA
        34 Fleet                    1 <NA>         Fmort                vector      NA
        35 Fleet                    1 <NA>         Fmort                vector      NA
-       36 Catchability             2 Linear       q                    vector      NA
-       37 Fleet                    2 <NA>         Fmort                vector      NA
+       36 Fleet                    1 <NA>         Fmort_multiplier     vector      NA
+       37 Catchability             2 Linear       q                    vector      NA
        38 Fleet                    2 <NA>         Fmort                vector      NA
        39 Fleet                    2 <NA>         Fmort                vector      NA
        40 Fleet                    2 <NA>         Fmort                vector      NA
@@ -1054,9 +1054,9 @@
        64 Fleet                    2 <NA>         Fmort                vector      NA
        65 Fleet                    2 <NA>         Fmort                vector      NA
        66 Fleet                    2 <NA>         Fmort                vector      NA
-       67 Recruitment              1 BevertonHolt R0                   vector      NA
-       68 Recruitment              1 BevertonHolt steepness            vector      NA
-       69 Recruitment              1 BevertonHolt log_devs             vector      NA
+       67 Fleet                    2 <NA>         Fmort                vector      NA
+       68 Recruitment              1 BevertonHolt R0                   vector      NA
+       69 Recruitment              1 BevertonHolt steepness            vector      NA
        70 Recruitment              1 BevertonHolt log_devs             vector      NA
        71 Recruitment              1 BevertonHolt log_devs             vector      NA
        72 Recruitment              1 BevertonHolt log_devs             vector      NA
@@ -1085,11 +1085,11 @@
        95 Recruitment              1 BevertonHolt log_devs             vector      NA
        96 Recruitment              1 BevertonHolt log_devs             vector      NA
        97 Recruitment              1 BevertonHolt log_devs             vector      NA
-       98 Recruitment              1 BevertonHolt sd                   vector      NA
-       99 Maturity                 1 Logistic     inflection_point     vector      NA
-      100 Maturity                 1 Logistic     slope                vector      NA
-      101 NaturalMortality         1 AgeSpecific  M                    vector      NA
-      102 InitialNumbers           1 Free         init_naa             vector      NA
+       98 Recruitment              1 BevertonHolt log_devs             vector      NA
+       99 Recruitment              1 BevertonHolt sd                   vector      NA
+      100 Maturity                 1 Logistic     inflection_point     vector      NA
+      101 Maturity                 1 Logistic     slope                vector      NA
+      102 NaturalMortality         1 AgeSpecific  M                    vector      NA
       103 InitialNumbers           1 Free         init_naa             vector      NA
       104 InitialNumbers           1 Free         init_naa             vector      NA
       105 InitialNumbers           1 Free         init_naa             vector      NA
@@ -1101,8 +1101,8 @@
       111 InitialNumbers           1 Free         init_naa             vector      NA
       112 InitialNumbers           1 Free         init_naa             vector      NA
       113 InitialNumbers           1 Free         init_naa             vector      NA
-      114 Population              NA <NA>         proportion_female    vector      NA
-      115 Population              NA <NA>         biomass              <NA>        NA
+      114 InitialNumbers           1 Free         init_naa             vector      NA
+      115 Population              NA <NA>         proportion_female    vector      NA
       116 Population              NA <NA>         biomass              <NA>        NA
       117 Population              NA <NA>         biomass              <NA>        NA
       118 Population              NA <NA>         biomass              <NA>        NA
@@ -1133,7 +1133,7 @@
       143 Population              NA <NA>         biomass              <NA>        NA
       144 Population              NA <NA>         biomass              <NA>        NA
       145 Population              NA <NA>         biomass              <NA>        NA
-      146 Population              NA <NA>         expected_recruitment <NA>        NA
+      146 Population              NA <NA>         biomass              <NA>        NA
       147 Population              NA <NA>         expected_recruitment <NA>        NA
       148 Population              NA <NA>         expected_recruitment <NA>        NA
       149 Population              NA <NA>         expected_recruitment <NA>        NA
@@ -1164,7 +1164,7 @@
       174 Population              NA <NA>         expected_recruitment <NA>        NA
       175 Population              NA <NA>         expected_recruitment <NA>        NA
       176 Population              NA <NA>         expected_recruitment <NA>        NA
-      177 Population              NA <NA>         mortality_F          <NA>        NA
+      177 Population              NA <NA>         expected_recruitment <NA>        NA
       178 Population              NA <NA>         mortality_F          <NA>        NA
       179 Population              NA <NA>         mortality_F          <NA>        NA
       180 Population              NA <NA>         mortality_F          <NA>        NA
@@ -1308,649 +1308,649 @@
       318 Population              NA <NA>         mortality_F          <NA>        NA
       319 Population              NA <NA>         mortality_F          <NA>        NA
       320 Population              NA <NA>         mortality_F          <NA>        NA
-          parameter_id fleet    year   age length     input observed estimation_type
-                 <int> <chr>   <int> <dbl>  <dbl>     <dbl>    <dbl> <chr>
-        1            1 fleet1     NA    NA     NA  2   e+ 0       NA fixed_effects
-        2            2 fleet1     NA    NA     NA  1   e+ 0       NA fixed_effects
-        3            3 survey1    NA    NA     NA  1.5 e+ 0       NA fixed_effects
-        4            4 survey1    NA    NA     NA  2   e+ 0       NA fixed_effects
-        5            5 fleet1     NA    NA     NA  1   e+ 0       NA constant
-        6            6 fleet1      1    NA     NA  9.46e- 3       NA fixed_effects
-        7            7 fleet1      2    NA     NA  2.73e- 2       NA fixed_effects
-        8            8 fleet1      3    NA     NA  4.51e- 2       NA fixed_effects
-        9            9 fleet1      4    NA     NA  6.10e- 2       NA fixed_effects
-       10           10 fleet1      5    NA     NA  4.86e- 2       NA fixed_effects
-       11           11 fleet1      6    NA     NA  8.74e- 2       NA fixed_effects
-       12           12 fleet1      7    NA     NA  8.84e- 2       NA fixed_effects
-       13           13 fleet1      8    NA     NA  1.87e- 1       NA fixed_effects
-       14           14 fleet1      9    NA     NA  1.09e- 1       NA fixed_effects
-       15           15 fleet1     10    NA     NA  1.33e- 1       NA fixed_effects
-       16           16 fleet1     11    NA     NA  1.51e- 1       NA fixed_effects
-       17           17 fleet1     12    NA     NA  1.61e- 1       NA fixed_effects
-       18           18 fleet1     13    NA     NA  1.17e- 1       NA fixed_effects
-       19           19 fleet1     14    NA     NA  1.69e- 1       NA fixed_effects
-       20           20 fleet1     15    NA     NA  1.80e- 1       NA fixed_effects
-       21           21 fleet1     16    NA     NA  1.61e- 1       NA fixed_effects
-       22           22 fleet1     17    NA     NA  3.15e- 1       NA fixed_effects
-       23           23 fleet1     18    NA     NA  2.57e- 1       NA fixed_effects
-       24           24 fleet1     19    NA     NA  2.55e- 1       NA fixed_effects
-       25           25 fleet1     20    NA     NA  2.51e- 1       NA fixed_effects
-       26           26 fleet1     21    NA     NA  3.49e- 1       NA fixed_effects
-       27           27 fleet1     22    NA     NA  2.54e- 1       NA fixed_effects
-       28           28 fleet1     23    NA     NA  4.18e- 1       NA fixed_effects
-       29           29 fleet1     24    NA     NA  3.46e- 1       NA fixed_effects
-       30           30 fleet1     25    NA     NA  3.44e- 1       NA fixed_effects
-       31           31 fleet1     26    NA     NA  3.14e- 1       NA fixed_effects
-       32           32 fleet1     27    NA     NA  3.08e- 1       NA fixed_effects
-       33           33 fleet1     28    NA     NA  4.32e- 1       NA fixed_effects
-       34           34 fleet1     29    NA     NA  3.28e- 1       NA fixed_effects
-       35           35 fleet1     30    NA     NA  5.00e- 1       NA fixed_effects
-       36           36 survey1    NA    NA     NA  3.32e- 7       NA fixed_effects
-       37           37 survey1     1    NA     NA  1.38e-87       NA constant
-       38           38 survey1     2    NA     NA  1.38e-87       NA constant
-       39           39 survey1     3    NA     NA  1.38e-87       NA constant
-       40           40 survey1     4    NA     NA  1.38e-87       NA constant
-       41           41 survey1     5    NA     NA  1.38e-87       NA constant
-       42           42 survey1     6    NA     NA  1.38e-87       NA constant
-       43           43 survey1     7    NA     NA  1.38e-87       NA constant
-       44           44 survey1     8    NA     NA  1.38e-87       NA constant
-       45           45 survey1     9    NA     NA  1.38e-87       NA constant
-       46           46 survey1    10    NA     NA  1.38e-87       NA constant
-       47           47 survey1    11    NA     NA  1.38e-87       NA constant
-       48           48 survey1    12    NA     NA  1.38e-87       NA constant
-       49           49 survey1    13    NA     NA  1.38e-87       NA constant
-       50           50 survey1    14    NA     NA  1.38e-87       NA constant
-       51           51 survey1    15    NA     NA  1.38e-87       NA constant
-       52           52 survey1    16    NA     NA  1.38e-87       NA constant
-       53           53 survey1    17    NA     NA  1.38e-87       NA constant
-       54           54 survey1    18    NA     NA  1.38e-87       NA constant
-       55           55 survey1    19    NA     NA  1.38e-87       NA constant
-       56           56 survey1    20    NA     NA  1.38e-87       NA constant
-       57           57 survey1    21    NA     NA  1.38e-87       NA constant
-       58           58 survey1    22    NA     NA  1.38e-87       NA constant
-       59           59 survey1    23    NA     NA  1.38e-87       NA constant
-       60           60 survey1    24    NA     NA  1.38e-87       NA constant
-       61           61 survey1    25    NA     NA  1.38e-87       NA constant
-       62           62 survey1    26    NA     NA  1.38e-87       NA constant
-       63           63 survey1    27    NA     NA  1.38e-87       NA constant
-       64           64 survey1    28    NA     NA  1.38e-87       NA constant
-       65           65 survey1    29    NA     NA  1.38e-87       NA constant
-       66           66 survey1    30    NA     NA  1.38e-87       NA constant
-       67           67 <NA>       NA    NA     NA  1   e+ 6       NA fixed_effects
-       68           68 <NA>       NA    NA     NA  7.5 e- 1       NA constant
-       69           69 <NA>        2    NA     NA  4.38e- 1       NA random_effects
-       70           70 <NA>        3    NA     NA -1.33e- 1       NA random_effects
-       71           71 <NA>        4    NA     NA -4.33e- 1       NA random_effects
-       72           72 <NA>        5    NA     NA  6.49e- 1       NA random_effects
-       73           73 <NA>        6    NA     NA  5.06e- 1       NA random_effects
-       74           74 <NA>        7    NA     NA -6.96e- 2       NA random_effects
-       75           75 <NA>        8    NA     NA  3.02e- 1       NA random_effects
-       76           76 <NA>        9    NA     NA -8.26e- 2       NA random_effects
-       77           77 <NA>       10    NA     NA  2.07e- 1       NA random_effects
-       78           78 <NA>       11    NA     NA  1.53e- 1       NA random_effects
-       79           79 <NA>       12    NA     NA -2.17e- 1       NA random_effects
-       80           80 <NA>       13    NA     NA -1.33e- 1       NA random_effects
-       81           81 <NA>       14    NA     NA  1.12e- 1       NA random_effects
-       82           82 <NA>       15    NA     NA -1.07e- 1       NA random_effects
-       83           83 <NA>       16    NA     NA  2.69e- 1       NA random_effects
-       84           84 <NA>       17    NA     NA  2.41e- 1       NA random_effects
-       85           85 <NA>       18    NA     NA -5.45e- 1       NA random_effects
-       86           86 <NA>       19    NA     NA -2.37e- 1       NA random_effects
-       87           87 <NA>       20    NA     NA -5.85e- 1       NA random_effects
-       88           88 <NA>       21    NA     NA  3.01e- 1       NA random_effects
-       89           89 <NA>       22    NA     NA  2.19e- 1       NA random_effects
-       90           90 <NA>       23    NA     NA -2.23e- 1       NA random_effects
-       91           91 <NA>       24    NA     NA -5.14e- 1       NA random_effects
-       92           92 <NA>       25    NA     NA  1.57e- 1       NA random_effects
-       93           93 <NA>       26    NA     NA -5.40e- 1       NA random_effects
-       94           94 <NA>       27    NA     NA -1.96e- 1       NA random_effects
-       95           95 <NA>       28    NA     NA  2.01e- 1       NA random_effects
-       96           96 <NA>       29    NA     NA  3.72e- 1       NA random_effects
-       97           97 <NA>       30    NA     NA -7.16e- 2       NA random_effects
-       98           98 <NA>       NA    NA     NA  4   e- 1       NA fixed_effects
-       99           99 <NA>       NA    NA     NA  2.25e+ 0       NA constant
-      100          100 <NA>       NA    NA     NA  3   e+ 0       NA constant
-      101          101 <NA>       NA    NA     NA  2   e- 1       NA constant
-      102          102 <NA>       NA     1     NA  9.94e+ 5       NA fixed_effects
-      103          103 <NA>       NA     2     NA  8.12e+ 5       NA fixed_effects
-      104          104 <NA>       NA     3     NA  6.61e+ 5       NA fixed_effects
-      105          105 <NA>       NA     4     NA  5.38e+ 5       NA fixed_effects
-      106          106 <NA>       NA     5     NA  4.37e+ 5       NA fixed_effects
-      107          107 <NA>       NA     6     NA  3.54e+ 5       NA fixed_effects
-      108          108 <NA>       NA     7     NA  2.87e+ 5       NA fixed_effects
-      109          109 <NA>       NA     8     NA  2.33e+ 5       NA fixed_effects
-      110          110 <NA>       NA     9     NA  1.89e+ 5       NA fixed_effects
-      111          111 <NA>       NA    10     NA  1.53e+ 5       NA fixed_effects
-      112          112 <NA>       NA    11     NA  1.24e+ 5       NA fixed_effects
-      113          113 <NA>       NA    12     NA  5.34e+ 5       NA fixed_effects
-      114          114 <NA>       NA    NA     NA  5   e- 1       NA constant
-      115           NA <NA>        1    NA     NA NA              NA derived_quantity
-      116           NA <NA>        2    NA     NA NA              NA derived_quantity
-      117           NA <NA>        3    NA     NA NA              NA derived_quantity
-      118           NA <NA>        4    NA     NA NA              NA derived_quantity
-      119           NA <NA>        5    NA     NA NA              NA derived_quantity
-      120           NA <NA>        6    NA     NA NA              NA derived_quantity
-      121           NA <NA>        7    NA     NA NA              NA derived_quantity
-      122           NA <NA>        8    NA     NA NA              NA derived_quantity
-      123           NA <NA>        9    NA     NA NA              NA derived_quantity
-      124           NA <NA>       10    NA     NA NA              NA derived_quantity
-      125           NA <NA>       11    NA     NA NA              NA derived_quantity
-      126           NA <NA>       12    NA     NA NA              NA derived_quantity
-      127           NA <NA>       13    NA     NA NA              NA derived_quantity
-      128           NA <NA>       14    NA     NA NA              NA derived_quantity
-      129           NA <NA>       15    NA     NA NA              NA derived_quantity
-      130           NA <NA>       16    NA     NA NA              NA derived_quantity
-      131           NA <NA>       17    NA     NA NA              NA derived_quantity
-      132           NA <NA>       18    NA     NA NA              NA derived_quantity
-      133           NA <NA>       19    NA     NA NA              NA derived_quantity
-      134           NA <NA>       20    NA     NA NA              NA derived_quantity
-      135           NA <NA>       21    NA     NA NA              NA derived_quantity
-      136           NA <NA>       22    NA     NA NA              NA derived_quantity
-      137           NA <NA>       23    NA     NA NA              NA derived_quantity
-      138           NA <NA>       24    NA     NA NA              NA derived_quantity
-      139           NA <NA>       25    NA     NA NA              NA derived_quantity
-      140           NA <NA>       26    NA     NA NA              NA derived_quantity
-      141           NA <NA>       27    NA     NA NA              NA derived_quantity
-      142           NA <NA>       28    NA     NA NA              NA derived_quantity
-      143           NA <NA>       29    NA     NA NA              NA derived_quantity
-      144           NA <NA>       30    NA     NA NA              NA derived_quantity
-      145           NA <NA>       31    NA     NA NA              NA derived_quantity
-      146           NA <NA>        1    NA     NA NA              NA derived_quantity
-      147           NA <NA>        2    NA     NA NA              NA derived_quantity
-      148           NA <NA>        3    NA     NA NA              NA derived_quantity
-      149           NA <NA>        4    NA     NA NA              NA derived_quantity
-      150           NA <NA>        5    NA     NA NA              NA derived_quantity
-      151           NA <NA>        6    NA     NA NA              NA derived_quantity
-      152           NA <NA>        7    NA     NA NA              NA derived_quantity
-      153           NA <NA>        8    NA     NA NA              NA derived_quantity
-      154           NA <NA>        9    NA     NA NA              NA derived_quantity
-      155           NA <NA>       10    NA     NA NA              NA derived_quantity
-      156           NA <NA>       11    NA     NA NA              NA derived_quantity
-      157           NA <NA>       12    NA     NA NA              NA derived_quantity
-      158           NA <NA>       13    NA     NA NA              NA derived_quantity
-      159           NA <NA>       14    NA     NA NA              NA derived_quantity
-      160           NA <NA>       15    NA     NA NA              NA derived_quantity
-      161           NA <NA>       16    NA     NA NA              NA derived_quantity
-      162           NA <NA>       17    NA     NA NA              NA derived_quantity
-      163           NA <NA>       18    NA     NA NA              NA derived_quantity
-      164           NA <NA>       19    NA     NA NA              NA derived_quantity
-      165           NA <NA>       20    NA     NA NA              NA derived_quantity
-      166           NA <NA>       21    NA     NA NA              NA derived_quantity
-      167           NA <NA>       22    NA     NA NA              NA derived_quantity
-      168           NA <NA>       23    NA     NA NA              NA derived_quantity
-      169           NA <NA>       24    NA     NA NA              NA derived_quantity
-      170           NA <NA>       25    NA     NA NA              NA derived_quantity
-      171           NA <NA>       26    NA     NA NA              NA derived_quantity
-      172           NA <NA>       27    NA     NA NA              NA derived_quantity
-      173           NA <NA>       28    NA     NA NA              NA derived_quantity
-      174           NA <NA>       29    NA     NA NA              NA derived_quantity
-      175           NA <NA>       30    NA     NA NA              NA derived_quantity
-      176           NA <NA>       31    NA     NA NA              NA derived_quantity
-      177           NA <NA>        1     1     NA NA              NA derived_quantity
-      178           NA <NA>        1     2     NA NA              NA derived_quantity
-      179           NA <NA>        1     3     NA NA              NA derived_quantity
-      180           NA <NA>        1     4     NA NA              NA derived_quantity
-      181           NA <NA>        1     5     NA NA              NA derived_quantity
-      182           NA <NA>        1     6     NA NA              NA derived_quantity
-      183           NA <NA>        1     7     NA NA              NA derived_quantity
-      184           NA <NA>        1     8     NA NA              NA derived_quantity
-      185           NA <NA>        1     9     NA NA              NA derived_quantity
-      186           NA <NA>        1    10     NA NA              NA derived_quantity
-      187           NA <NA>        1    11     NA NA              NA derived_quantity
-      188           NA <NA>        1    12     NA NA              NA derived_quantity
-      189           NA <NA>        2     1     NA NA              NA derived_quantity
-      190           NA <NA>        2     2     NA NA              NA derived_quantity
-      191           NA <NA>        2     3     NA NA              NA derived_quantity
-      192           NA <NA>        2     4     NA NA              NA derived_quantity
-      193           NA <NA>        2     5     NA NA              NA derived_quantity
-      194           NA <NA>        2     6     NA NA              NA derived_quantity
-      195           NA <NA>        2     7     NA NA              NA derived_quantity
-      196           NA <NA>        2     8     NA NA              NA derived_quantity
-      197           NA <NA>        2     9     NA NA              NA derived_quantity
-      198           NA <NA>        2    10     NA NA              NA derived_quantity
-      199           NA <NA>        2    11     NA NA              NA derived_quantity
-      200           NA <NA>        2    12     NA NA              NA derived_quantity
-      201           NA <NA>        3     1     NA NA              NA derived_quantity
-      202           NA <NA>        3     2     NA NA              NA derived_quantity
-      203           NA <NA>        3     3     NA NA              NA derived_quantity
-      204           NA <NA>        3     4     NA NA              NA derived_quantity
-      205           NA <NA>        3     5     NA NA              NA derived_quantity
-      206           NA <NA>        3     6     NA NA              NA derived_quantity
-      207           NA <NA>        3     7     NA NA              NA derived_quantity
-      208           NA <NA>        3     8     NA NA              NA derived_quantity
-      209           NA <NA>        3     9     NA NA              NA derived_quantity
-      210           NA <NA>        3    10     NA NA              NA derived_quantity
-      211           NA <NA>        3    11     NA NA              NA derived_quantity
-      212           NA <NA>        3    12     NA NA              NA derived_quantity
-      213           NA <NA>        4     1     NA NA              NA derived_quantity
-      214           NA <NA>        4     2     NA NA              NA derived_quantity
-      215           NA <NA>        4     3     NA NA              NA derived_quantity
-      216           NA <NA>        4     4     NA NA              NA derived_quantity
-      217           NA <NA>        4     5     NA NA              NA derived_quantity
-      218           NA <NA>        4     6     NA NA              NA derived_quantity
-      219           NA <NA>        4     7     NA NA              NA derived_quantity
-      220           NA <NA>        4     8     NA NA              NA derived_quantity
-      221           NA <NA>        4     9     NA NA              NA derived_quantity
-      222           NA <NA>        4    10     NA NA              NA derived_quantity
-      223           NA <NA>        4    11     NA NA              NA derived_quantity
-      224           NA <NA>        4    12     NA NA              NA derived_quantity
-      225           NA <NA>        5     1     NA NA              NA derived_quantity
-      226           NA <NA>        5     2     NA NA              NA derived_quantity
-      227           NA <NA>        5     3     NA NA              NA derived_quantity
-      228           NA <NA>        5     4     NA NA              NA derived_quantity
-      229           NA <NA>        5     5     NA NA              NA derived_quantity
-      230           NA <NA>        5     6     NA NA              NA derived_quantity
-      231           NA <NA>        5     7     NA NA              NA derived_quantity
-      232           NA <NA>        5     8     NA NA              NA derived_quantity
-      233           NA <NA>        5     9     NA NA              NA derived_quantity
-      234           NA <NA>        5    10     NA NA              NA derived_quantity
-      235           NA <NA>        5    11     NA NA              NA derived_quantity
-      236           NA <NA>        5    12     NA NA              NA derived_quantity
-      237           NA <NA>        6     1     NA NA              NA derived_quantity
-      238           NA <NA>        6     2     NA NA              NA derived_quantity
-      239           NA <NA>        6     3     NA NA              NA derived_quantity
-      240           NA <NA>        6     4     NA NA              NA derived_quantity
-      241           NA <NA>        6     5     NA NA              NA derived_quantity
-      242           NA <NA>        6     6     NA NA              NA derived_quantity
-      243           NA <NA>        6     7     NA NA              NA derived_quantity
-      244           NA <NA>        6     8     NA NA              NA derived_quantity
-      245           NA <NA>        6     9     NA NA              NA derived_quantity
-      246           NA <NA>        6    10     NA NA              NA derived_quantity
-      247           NA <NA>        6    11     NA NA              NA derived_quantity
-      248           NA <NA>        6    12     NA NA              NA derived_quantity
-      249           NA <NA>        7     1     NA NA              NA derived_quantity
-      250           NA <NA>        7     2     NA NA              NA derived_quantity
-      251           NA <NA>        7     3     NA NA              NA derived_quantity
-      252           NA <NA>        7     4     NA NA              NA derived_quantity
-      253           NA <NA>        7     5     NA NA              NA derived_quantity
-      254           NA <NA>        7     6     NA NA              NA derived_quantity
-      255           NA <NA>        7     7     NA NA              NA derived_quantity
-      256           NA <NA>        7     8     NA NA              NA derived_quantity
-      257           NA <NA>        7     9     NA NA              NA derived_quantity
-      258           NA <NA>        7    10     NA NA              NA derived_quantity
-      259           NA <NA>        7    11     NA NA              NA derived_quantity
-      260           NA <NA>        7    12     NA NA              NA derived_quantity
-      261           NA <NA>        8     1     NA NA              NA derived_quantity
-      262           NA <NA>        8     2     NA NA              NA derived_quantity
-      263           NA <NA>        8     3     NA NA              NA derived_quantity
-      264           NA <NA>        8     4     NA NA              NA derived_quantity
-      265           NA <NA>        8     5     NA NA              NA derived_quantity
-      266           NA <NA>        8     6     NA NA              NA derived_quantity
-      267           NA <NA>        8     7     NA NA              NA derived_quantity
-      268           NA <NA>        8     8     NA NA              NA derived_quantity
-      269           NA <NA>        8     9     NA NA              NA derived_quantity
-      270           NA <NA>        8    10     NA NA              NA derived_quantity
-      271           NA <NA>        8    11     NA NA              NA derived_quantity
-      272           NA <NA>        8    12     NA NA              NA derived_quantity
-      273           NA <NA>        9     1     NA NA              NA derived_quantity
-      274           NA <NA>        9     2     NA NA              NA derived_quantity
-      275           NA <NA>        9     3     NA NA              NA derived_quantity
-      276           NA <NA>        9     4     NA NA              NA derived_quantity
-      277           NA <NA>        9     5     NA NA              NA derived_quantity
-      278           NA <NA>        9     6     NA NA              NA derived_quantity
-      279           NA <NA>        9     7     NA NA              NA derived_quantity
-      280           NA <NA>        9     8     NA NA              NA derived_quantity
-      281           NA <NA>        9     9     NA NA              NA derived_quantity
-      282           NA <NA>        9    10     NA NA              NA derived_quantity
-      283           NA <NA>        9    11     NA NA              NA derived_quantity
-      284           NA <NA>        9    12     NA NA              NA derived_quantity
-      285           NA <NA>       10     1     NA NA              NA derived_quantity
-      286           NA <NA>       10     2     NA NA              NA derived_quantity
-      287           NA <NA>       10     3     NA NA              NA derived_quantity
-      288           NA <NA>       10     4     NA NA              NA derived_quantity
-      289           NA <NA>       10     5     NA NA              NA derived_quantity
-      290           NA <NA>       10     6     NA NA              NA derived_quantity
-      291           NA <NA>       10     7     NA NA              NA derived_quantity
-      292           NA <NA>       10     8     NA NA              NA derived_quantity
-      293           NA <NA>       10     9     NA NA              NA derived_quantity
-      294           NA <NA>       10    10     NA NA              NA derived_quantity
-      295           NA <NA>       10    11     NA NA              NA derived_quantity
-      296           NA <NA>       10    12     NA NA              NA derived_quantity
-      297           NA <NA>       11     1     NA NA              NA derived_quantity
-      298           NA <NA>       11     2     NA NA              NA derived_quantity
-      299           NA <NA>       11     3     NA NA              NA derived_quantity
-      300           NA <NA>       11     4     NA NA              NA derived_quantity
-      301           NA <NA>       11     5     NA NA              NA derived_quantity
-      302           NA <NA>       11     6     NA NA              NA derived_quantity
-      303           NA <NA>       11     7     NA NA              NA derived_quantity
-      304           NA <NA>       11     8     NA NA              NA derived_quantity
-      305           NA <NA>       11     9     NA NA              NA derived_quantity
-      306           NA <NA>       11    10     NA NA              NA derived_quantity
-      307           NA <NA>       11    11     NA NA              NA derived_quantity
-      308           NA <NA>       11    12     NA NA              NA derived_quantity
-      309           NA <NA>       12     1     NA NA              NA derived_quantity
-      310           NA <NA>       12     2     NA NA              NA derived_quantity
-      311           NA <NA>       12     3     NA NA              NA derived_quantity
-      312           NA <NA>       12     4     NA NA              NA derived_quantity
-      313           NA <NA>       12     5     NA NA              NA derived_quantity
-      314           NA <NA>       12     6     NA NA              NA derived_quantity
-      315           NA <NA>       12     7     NA NA              NA derived_quantity
-      316           NA <NA>       12     8     NA NA              NA derived_quantity
-      317           NA <NA>       12     9     NA NA              NA derived_quantity
-      318           NA <NA>       12    10     NA NA              NA derived_quantity
-      319           NA <NA>       12    11     NA NA              NA derived_quantity
-      320           NA <NA>       12    12     NA NA              NA derived_quantity
-          distribution fitted_uncertainty input_type  lpdf log_sd
-          <chr>        <chr>              <chr>      <dbl>  <dbl>
-        1 <NA>         <NA>               <NA>       NA     NA
-        2 <NA>         <NA>               <NA>       NA     NA
-        3 <NA>         <NA>               <NA>       NA     NA
-        4 <NA>         <NA>               <NA>       NA     NA
-        5 <NA>         <NA>               <NA>       NA     NA
-        6 <NA>         <NA>               <NA>       NA     NA
-        7 <NA>         <NA>               <NA>       NA     NA
-        8 <NA>         <NA>               <NA>       NA     NA
-        9 <NA>         <NA>               <NA>       NA     NA
-       10 <NA>         <NA>               <NA>       NA     NA
-       11 <NA>         <NA>               <NA>       NA     NA
-       12 <NA>         <NA>               <NA>       NA     NA
-       13 <NA>         <NA>               <NA>       NA     NA
-       14 <NA>         <NA>               <NA>       NA     NA
-       15 <NA>         <NA>               <NA>       NA     NA
-       16 <NA>         <NA>               <NA>       NA     NA
-       17 <NA>         <NA>               <NA>       NA     NA
-       18 <NA>         <NA>               <NA>       NA     NA
-       19 <NA>         <NA>               <NA>       NA     NA
-       20 <NA>         <NA>               <NA>       NA     NA
-       21 <NA>         <NA>               <NA>       NA     NA
-       22 <NA>         <NA>               <NA>       NA     NA
-       23 <NA>         <NA>               <NA>       NA     NA
-       24 <NA>         <NA>               <NA>       NA     NA
-       25 <NA>         <NA>               <NA>       NA     NA
-       26 <NA>         <NA>               <NA>       NA     NA
-       27 <NA>         <NA>               <NA>       NA     NA
-       28 <NA>         <NA>               <NA>       NA     NA
-       29 <NA>         <NA>               <NA>       NA     NA
-       30 <NA>         <NA>               <NA>       NA     NA
-       31 <NA>         <NA>               <NA>       NA     NA
-       32 <NA>         <NA>               <NA>       NA     NA
-       33 <NA>         <NA>               <NA>       NA     NA
-       34 <NA>         <NA>               <NA>       NA     NA
-       35 <NA>         <NA>               <NA>       NA     NA
-       36 <NA>         <NA>               <NA>       NA     NA
-       37 <NA>         <NA>               <NA>       NA     NA
-       38 <NA>         <NA>               <NA>       NA     NA
-       39 <NA>         <NA>               <NA>       NA     NA
-       40 <NA>         <NA>               <NA>       NA     NA
-       41 <NA>         <NA>               <NA>       NA     NA
-       42 <NA>         <NA>               <NA>       NA     NA
-       43 <NA>         <NA>               <NA>       NA     NA
-       44 <NA>         <NA>               <NA>       NA     NA
-       45 <NA>         <NA>               <NA>       NA     NA
-       46 <NA>         <NA>               <NA>       NA     NA
-       47 <NA>         <NA>               <NA>       NA     NA
-       48 <NA>         <NA>               <NA>       NA     NA
-       49 <NA>         <NA>               <NA>       NA     NA
-       50 <NA>         <NA>               <NA>       NA     NA
-       51 <NA>         <NA>               <NA>       NA     NA
-       52 <NA>         <NA>               <NA>       NA     NA
-       53 <NA>         <NA>               <NA>       NA     NA
-       54 <NA>         <NA>               <NA>       NA     NA
-       55 <NA>         <NA>               <NA>       NA     NA
-       56 <NA>         <NA>               <NA>       NA     NA
-       57 <NA>         <NA>               <NA>       NA     NA
-       58 <NA>         <NA>               <NA>       NA     NA
-       59 <NA>         <NA>               <NA>       NA     NA
-       60 <NA>         <NA>               <NA>       NA     NA
-       61 <NA>         <NA>               <NA>       NA     NA
-       62 <NA>         <NA>               <NA>       NA     NA
-       63 <NA>         <NA>               <NA>       NA     NA
-       64 <NA>         <NA>               <NA>       NA     NA
-       65 <NA>         <NA>               <NA>       NA     NA
-       66 <NA>         <NA>               <NA>       NA     NA
-       67 <NA>         <NA>               <NA>       NA     NA
-       68 <NA>         <NA>               <NA>       NA     NA
-       69 <NA>         <NA>               <NA>       -8.15  -1.13
-       70 <NA>         <NA>               <NA>       -8.15  -1.13
-       71 <NA>         <NA>               <NA>       -8.15  -1.13
-       72 <NA>         <NA>               <NA>       -8.15  -1.13
-       73 <NA>         <NA>               <NA>       -8.15  -1.13
-       74 <NA>         <NA>               <NA>       -8.15  -1.13
-       75 <NA>         <NA>               <NA>       -8.15  -1.13
-       76 <NA>         <NA>               <NA>       -8.15  -1.13
-       77 <NA>         <NA>               <NA>       -8.15  -1.13
-       78 <NA>         <NA>               <NA>       -8.15  -1.13
-       79 <NA>         <NA>               <NA>       -8.15  -1.13
-       80 <NA>         <NA>               <NA>       -8.15  -1.13
-       81 <NA>         <NA>               <NA>       -8.15  -1.13
-       82 <NA>         <NA>               <NA>       -8.15  -1.13
-       83 <NA>         <NA>               <NA>       -8.15  -1.13
-       84 <NA>         <NA>               <NA>       -8.15  -1.13
-       85 <NA>         <NA>               <NA>       -8.15  -1.13
-       86 <NA>         <NA>               <NA>       -8.15  -1.13
-       87 <NA>         <NA>               <NA>       -8.15  -1.13
-       88 <NA>         <NA>               <NA>       -8.15  -1.13
-       89 <NA>         <NA>               <NA>       -8.15  -1.13
-       90 <NA>         <NA>               <NA>       -8.15  -1.13
-       91 <NA>         <NA>               <NA>       -8.15  -1.13
-       92 <NA>         <NA>               <NA>       -8.15  -1.13
-       93 <NA>         <NA>               <NA>       -8.15  -1.13
-       94 <NA>         <NA>               <NA>       -8.15  -1.13
-       95 <NA>         <NA>               <NA>       -8.15  -1.13
-       96 <NA>         <NA>               <NA>       -8.15  -1.13
-       97 <NA>         <NA>               <NA>       -8.15  -1.13
-       98 normal       <NA>               <NA>       NA     NA
-       99 <NA>         <NA>               <NA>       NA     NA
-      100 <NA>         <NA>               <NA>       NA     NA
-      101 <NA>         <NA>               <NA>       NA     NA
-      102 <NA>         <NA>               <NA>       NA     NA
-      103 <NA>         <NA>               <NA>       NA     NA
-      104 <NA>         <NA>               <NA>       NA     NA
-      105 <NA>         <NA>               <NA>       NA     NA
-      106 <NA>         <NA>               <NA>       NA     NA
-      107 <NA>         <NA>               <NA>       NA     NA
-      108 <NA>         <NA>               <NA>       NA     NA
-      109 <NA>         <NA>               <NA>       NA     NA
-      110 <NA>         <NA>               <NA>       NA     NA
-      111 <NA>         <NA>               <NA>       NA     NA
-      112 <NA>         <NA>               <NA>       NA     NA
-      113 <NA>         <NA>               <NA>       NA     NA
-      114 <NA>         <NA>               <NA>       NA     NA
-      115 <NA>         <NA>               <NA>       NA     NA
-      116 <NA>         <NA>               <NA>       NA     NA
-      117 <NA>         <NA>               <NA>       NA     NA
-      118 <NA>         <NA>               <NA>       NA     NA
-      119 <NA>         <NA>               <NA>       NA     NA
-      120 <NA>         <NA>               <NA>       NA     NA
-      121 <NA>         <NA>               <NA>       NA     NA
-      122 <NA>         <NA>               <NA>       NA     NA
-      123 <NA>         <NA>               <NA>       NA     NA
-      124 <NA>         <NA>               <NA>       NA     NA
-      125 <NA>         <NA>               <NA>       NA     NA
-      126 <NA>         <NA>               <NA>       NA     NA
-      127 <NA>         <NA>               <NA>       NA     NA
-      128 <NA>         <NA>               <NA>       NA     NA
-      129 <NA>         <NA>               <NA>       NA     NA
-      130 <NA>         <NA>               <NA>       NA     NA
-      131 <NA>         <NA>               <NA>       NA     NA
-      132 <NA>         <NA>               <NA>       NA     NA
-      133 <NA>         <NA>               <NA>       NA     NA
-      134 <NA>         <NA>               <NA>       NA     NA
-      135 <NA>         <NA>               <NA>       NA     NA
-      136 <NA>         <NA>               <NA>       NA     NA
-      137 <NA>         <NA>               <NA>       NA     NA
-      138 <NA>         <NA>               <NA>       NA     NA
-      139 <NA>         <NA>               <NA>       NA     NA
-      140 <NA>         <NA>               <NA>       NA     NA
-      141 <NA>         <NA>               <NA>       NA     NA
-      142 <NA>         <NA>               <NA>       NA     NA
-      143 <NA>         <NA>               <NA>       NA     NA
-      144 <NA>         <NA>               <NA>       NA     NA
-      145 <NA>         <NA>               <NA>       NA     NA
-      146 <NA>         <NA>               <NA>       NA     NA
-      147 <NA>         <NA>               <NA>       NA     NA
-      148 <NA>         <NA>               <NA>       NA     NA
-      149 <NA>         <NA>               <NA>       NA     NA
-      150 <NA>         <NA>               <NA>       NA     NA
-      151 <NA>         <NA>               <NA>       NA     NA
-      152 <NA>         <NA>               <NA>       NA     NA
-      153 <NA>         <NA>               <NA>       NA     NA
-      154 <NA>         <NA>               <NA>       NA     NA
-      155 <NA>         <NA>               <NA>       NA     NA
-      156 <NA>         <NA>               <NA>       NA     NA
-      157 <NA>         <NA>               <NA>       NA     NA
-      158 <NA>         <NA>               <NA>       NA     NA
-      159 <NA>         <NA>               <NA>       NA     NA
-      160 <NA>         <NA>               <NA>       NA     NA
-      161 <NA>         <NA>               <NA>       NA     NA
-      162 <NA>         <NA>               <NA>       NA     NA
-      163 <NA>         <NA>               <NA>       NA     NA
-      164 <NA>         <NA>               <NA>       NA     NA
-      165 <NA>         <NA>               <NA>       NA     NA
-      166 <NA>         <NA>               <NA>       NA     NA
-      167 <NA>         <NA>               <NA>       NA     NA
-      168 <NA>         <NA>               <NA>       NA     NA
-      169 <NA>         <NA>               <NA>       NA     NA
-      170 <NA>         <NA>               <NA>       NA     NA
-      171 <NA>         <NA>               <NA>       NA     NA
-      172 <NA>         <NA>               <NA>       NA     NA
-      173 <NA>         <NA>               <NA>       NA     NA
-      174 <NA>         <NA>               <NA>       NA     NA
-      175 <NA>         <NA>               <NA>       NA     NA
-      176 <NA>         <NA>               <NA>       NA     NA
-      177 <NA>         <NA>               <NA>       NA     NA
-      178 <NA>         <NA>               <NA>       NA     NA
-      179 <NA>         <NA>               <NA>       NA     NA
-      180 <NA>         <NA>               <NA>       NA     NA
-      181 <NA>         <NA>               <NA>       NA     NA
-      182 <NA>         <NA>               <NA>       NA     NA
-      183 <NA>         <NA>               <NA>       NA     NA
-      184 <NA>         <NA>               <NA>       NA     NA
-      185 <NA>         <NA>               <NA>       NA     NA
-      186 <NA>         <NA>               <NA>       NA     NA
-      187 <NA>         <NA>               <NA>       NA     NA
-      188 <NA>         <NA>               <NA>       NA     NA
-      189 <NA>         <NA>               <NA>       NA     NA
-      190 <NA>         <NA>               <NA>       NA     NA
-      191 <NA>         <NA>               <NA>       NA     NA
-      192 <NA>         <NA>               <NA>       NA     NA
-      193 <NA>         <NA>               <NA>       NA     NA
-      194 <NA>         <NA>               <NA>       NA     NA
-      195 <NA>         <NA>               <NA>       NA     NA
-      196 <NA>         <NA>               <NA>       NA     NA
-      197 <NA>         <NA>               <NA>       NA     NA
-      198 <NA>         <NA>               <NA>       NA     NA
-      199 <NA>         <NA>               <NA>       NA     NA
-      200 <NA>         <NA>               <NA>       NA     NA
-      201 <NA>         <NA>               <NA>       NA     NA
-      202 <NA>         <NA>               <NA>       NA     NA
-      203 <NA>         <NA>               <NA>       NA     NA
-      204 <NA>         <NA>               <NA>       NA     NA
-      205 <NA>         <NA>               <NA>       NA     NA
-      206 <NA>         <NA>               <NA>       NA     NA
-      207 <NA>         <NA>               <NA>       NA     NA
-      208 <NA>         <NA>               <NA>       NA     NA
-      209 <NA>         <NA>               <NA>       NA     NA
-      210 <NA>         <NA>               <NA>       NA     NA
-      211 <NA>         <NA>               <NA>       NA     NA
-      212 <NA>         <NA>               <NA>       NA     NA
-      213 <NA>         <NA>               <NA>       NA     NA
-      214 <NA>         <NA>               <NA>       NA     NA
-      215 <NA>         <NA>               <NA>       NA     NA
-      216 <NA>         <NA>               <NA>       NA     NA
-      217 <NA>         <NA>               <NA>       NA     NA
-      218 <NA>         <NA>               <NA>       NA     NA
-      219 <NA>         <NA>               <NA>       NA     NA
-      220 <NA>         <NA>               <NA>       NA     NA
-      221 <NA>         <NA>               <NA>       NA     NA
-      222 <NA>         <NA>               <NA>       NA     NA
-      223 <NA>         <NA>               <NA>       NA     NA
-      224 <NA>         <NA>               <NA>       NA     NA
-      225 <NA>         <NA>               <NA>       NA     NA
-      226 <NA>         <NA>               <NA>       NA     NA
-      227 <NA>         <NA>               <NA>       NA     NA
-      228 <NA>         <NA>               <NA>       NA     NA
-      229 <NA>         <NA>               <NA>       NA     NA
-      230 <NA>         <NA>               <NA>       NA     NA
-      231 <NA>         <NA>               <NA>       NA     NA
-      232 <NA>         <NA>               <NA>       NA     NA
-      233 <NA>         <NA>               <NA>       NA     NA
-      234 <NA>         <NA>               <NA>       NA     NA
-      235 <NA>         <NA>               <NA>       NA     NA
-      236 <NA>         <NA>               <NA>       NA     NA
-      237 <NA>         <NA>               <NA>       NA     NA
-      238 <NA>         <NA>               <NA>       NA     NA
-      239 <NA>         <NA>               <NA>       NA     NA
-      240 <NA>         <NA>               <NA>       NA     NA
-      241 <NA>         <NA>               <NA>       NA     NA
-      242 <NA>         <NA>               <NA>       NA     NA
-      243 <NA>         <NA>               <NA>       NA     NA
-      244 <NA>         <NA>               <NA>       NA     NA
-      245 <NA>         <NA>               <NA>       NA     NA
-      246 <NA>         <NA>               <NA>       NA     NA
-      247 <NA>         <NA>               <NA>       NA     NA
-      248 <NA>         <NA>               <NA>       NA     NA
-      249 <NA>         <NA>               <NA>       NA     NA
-      250 <NA>         <NA>               <NA>       NA     NA
-      251 <NA>         <NA>               <NA>       NA     NA
-      252 <NA>         <NA>               <NA>       NA     NA
-      253 <NA>         <NA>               <NA>       NA     NA
-      254 <NA>         <NA>               <NA>       NA     NA
-      255 <NA>         <NA>               <NA>       NA     NA
-      256 <NA>         <NA>               <NA>       NA     NA
-      257 <NA>         <NA>               <NA>       NA     NA
-      258 <NA>         <NA>               <NA>       NA     NA
-      259 <NA>         <NA>               <NA>       NA     NA
-      260 <NA>         <NA>               <NA>       NA     NA
-      261 <NA>         <NA>               <NA>       NA     NA
-      262 <NA>         <NA>               <NA>       NA     NA
-      263 <NA>         <NA>               <NA>       NA     NA
-      264 <NA>         <NA>               <NA>       NA     NA
-      265 <NA>         <NA>               <NA>       NA     NA
-      266 <NA>         <NA>               <NA>       NA     NA
-      267 <NA>         <NA>               <NA>       NA     NA
-      268 <NA>         <NA>               <NA>       NA     NA
-      269 <NA>         <NA>               <NA>       NA     NA
-      270 <NA>         <NA>               <NA>       NA     NA
-      271 <NA>         <NA>               <NA>       NA     NA
-      272 <NA>         <NA>               <NA>       NA     NA
-      273 <NA>         <NA>               <NA>       NA     NA
-      274 <NA>         <NA>               <NA>       NA     NA
-      275 <NA>         <NA>               <NA>       NA     NA
-      276 <NA>         <NA>               <NA>       NA     NA
-      277 <NA>         <NA>               <NA>       NA     NA
-      278 <NA>         <NA>               <NA>       NA     NA
-      279 <NA>         <NA>               <NA>       NA     NA
-      280 <NA>         <NA>               <NA>       NA     NA
-      281 <NA>         <NA>               <NA>       NA     NA
-      282 <NA>         <NA>               <NA>       NA     NA
-      283 <NA>         <NA>               <NA>       NA     NA
-      284 <NA>         <NA>               <NA>       NA     NA
-      285 <NA>         <NA>               <NA>       NA     NA
-      286 <NA>         <NA>               <NA>       NA     NA
-      287 <NA>         <NA>               <NA>       NA     NA
-      288 <NA>         <NA>               <NA>       NA     NA
-      289 <NA>         <NA>               <NA>       NA     NA
-      290 <NA>         <NA>               <NA>       NA     NA
-      291 <NA>         <NA>               <NA>       NA     NA
-      292 <NA>         <NA>               <NA>       NA     NA
-      293 <NA>         <NA>               <NA>       NA     NA
-      294 <NA>         <NA>               <NA>       NA     NA
-      295 <NA>         <NA>               <NA>       NA     NA
-      296 <NA>         <NA>               <NA>       NA     NA
-      297 <NA>         <NA>               <NA>       NA     NA
-      298 <NA>         <NA>               <NA>       NA     NA
-      299 <NA>         <NA>               <NA>       NA     NA
-      300 <NA>         <NA>               <NA>       NA     NA
-      301 <NA>         <NA>               <NA>       NA     NA
-      302 <NA>         <NA>               <NA>       NA     NA
-      303 <NA>         <NA>               <NA>       NA     NA
-      304 <NA>         <NA>               <NA>       NA     NA
-      305 <NA>         <NA>               <NA>       NA     NA
-      306 <NA>         <NA>               <NA>       NA     NA
-      307 <NA>         <NA>               <NA>       NA     NA
-      308 <NA>         <NA>               <NA>       NA     NA
-      309 <NA>         <NA>               <NA>       NA     NA
-      310 <NA>         <NA>               <NA>       NA     NA
-      311 <NA>         <NA>               <NA>       NA     NA
-      312 <NA>         <NA>               <NA>       NA     NA
-      313 <NA>         <NA>               <NA>       NA     NA
-      314 <NA>         <NA>               <NA>       NA     NA
-      315 <NA>         <NA>               <NA>       NA     NA
-      316 <NA>         <NA>               <NA>       NA     NA
-      317 <NA>         <NA>               <NA>       NA     NA
-      318 <NA>         <NA>               <NA>       NA     NA
-      319 <NA>         <NA>               <NA>       NA     NA
-      320 <NA>         <NA>               <NA>       NA     NA
-      # i 13,288 more rows
+          parameter_id fleet   population  year   age length     input observed
+                 <int> <chr>   <chr>      <int> <dbl>  <dbl>     <dbl>    <dbl>
+        1            1 fleet1  population    NA    NA     NA  2   e+ 0       NA
+        2            2 fleet1  population    NA    NA     NA  1   e+ 0       NA
+        3            3 survey1 population    NA    NA     NA  1.5 e+ 0       NA
+        4            4 survey1 population    NA    NA     NA  2   e+ 0       NA
+        5            5 fleet1  population    NA    NA     NA  1   e+ 0       NA
+        6            6 fleet1  population     1    NA     NA  9.46e- 3       NA
+        7            7 fleet1  population     2    NA     NA  2.73e- 2       NA
+        8            8 fleet1  population     3    NA     NA  4.51e- 2       NA
+        9            9 fleet1  population     4    NA     NA  6.10e- 2       NA
+       10           10 fleet1  population     5    NA     NA  4.86e- 2       NA
+       11           11 fleet1  population     6    NA     NA  8.74e- 2       NA
+       12           12 fleet1  population     7    NA     NA  8.84e- 2       NA
+       13           13 fleet1  population     8    NA     NA  1.87e- 1       NA
+       14           14 fleet1  population     9    NA     NA  1.09e- 1       NA
+       15           15 fleet1  population    10    NA     NA  1.33e- 1       NA
+       16           16 fleet1  population    11    NA     NA  1.51e- 1       NA
+       17           17 fleet1  population    12    NA     NA  1.61e- 1       NA
+       18           18 fleet1  population    13    NA     NA  1.17e- 1       NA
+       19           19 fleet1  population    14    NA     NA  1.69e- 1       NA
+       20           20 fleet1  population    15    NA     NA  1.80e- 1       NA
+       21           21 fleet1  population    16    NA     NA  1.61e- 1       NA
+       22           22 fleet1  population    17    NA     NA  3.15e- 1       NA
+       23           23 fleet1  population    18    NA     NA  2.57e- 1       NA
+       24           24 fleet1  population    19    NA     NA  2.55e- 1       NA
+       25           25 fleet1  population    20    NA     NA  2.51e- 1       NA
+       26           26 fleet1  population    21    NA     NA  3.49e- 1       NA
+       27           27 fleet1  population    22    NA     NA  2.54e- 1       NA
+       28           28 fleet1  population    23    NA     NA  4.18e- 1       NA
+       29           29 fleet1  population    24    NA     NA  3.46e- 1       NA
+       30           30 fleet1  population    25    NA     NA  3.44e- 1       NA
+       31           31 fleet1  population    26    NA     NA  3.14e- 1       NA
+       32           32 fleet1  population    27    NA     NA  3.08e- 1       NA
+       33           33 fleet1  population    28    NA     NA  4.32e- 1       NA
+       34           34 fleet1  population    29    NA     NA  3.28e- 1       NA
+       35           35 fleet1  population    30    NA     NA  5.00e- 1       NA
+       36           36 fleet1  population    NA    NA     NA  1   e+ 0       NA
+       37           37 survey1 population    NA    NA     NA  3.32e- 7       NA
+       38           38 survey1 population     1    NA     NA  1.38e-87       NA
+       39           39 survey1 population     2    NA     NA  1.38e-87       NA
+       40           40 survey1 population     3    NA     NA  1.38e-87       NA
+       41           41 survey1 population     4    NA     NA  1.38e-87       NA
+       42           42 survey1 population     5    NA     NA  1.38e-87       NA
+       43           43 survey1 population     6    NA     NA  1.38e-87       NA
+       44           44 survey1 population     7    NA     NA  1.38e-87       NA
+       45           45 survey1 population     8    NA     NA  1.38e-87       NA
+       46           46 survey1 population     9    NA     NA  1.38e-87       NA
+       47           47 survey1 population    10    NA     NA  1.38e-87       NA
+       48           48 survey1 population    11    NA     NA  1.38e-87       NA
+       49           49 survey1 population    12    NA     NA  1.38e-87       NA
+       50           50 survey1 population    13    NA     NA  1.38e-87       NA
+       51           51 survey1 population    14    NA     NA  1.38e-87       NA
+       52           52 survey1 population    15    NA     NA  1.38e-87       NA
+       53           53 survey1 population    16    NA     NA  1.38e-87       NA
+       54           54 survey1 population    17    NA     NA  1.38e-87       NA
+       55           55 survey1 population    18    NA     NA  1.38e-87       NA
+       56           56 survey1 population    19    NA     NA  1.38e-87       NA
+       57           57 survey1 population    20    NA     NA  1.38e-87       NA
+       58           58 survey1 population    21    NA     NA  1.38e-87       NA
+       59           59 survey1 population    22    NA     NA  1.38e-87       NA
+       60           60 survey1 population    23    NA     NA  1.38e-87       NA
+       61           61 survey1 population    24    NA     NA  1.38e-87       NA
+       62           62 survey1 population    25    NA     NA  1.38e-87       NA
+       63           63 survey1 population    26    NA     NA  1.38e-87       NA
+       64           64 survey1 population    27    NA     NA  1.38e-87       NA
+       65           65 survey1 population    28    NA     NA  1.38e-87       NA
+       66           66 survey1 population    29    NA     NA  1.38e-87       NA
+       67           67 survey1 population    30    NA     NA  1.38e-87       NA
+       68           68 <NA>    population    NA    NA     NA  1   e+ 6       NA
+       69           69 <NA>    population    NA    NA     NA  7.5 e- 1       NA
+       70           70 <NA>    population     2    NA     NA  4.38e- 1       NA
+       71           71 <NA>    population     3    NA     NA -1.33e- 1       NA
+       72           72 <NA>    population     4    NA     NA -4.33e- 1       NA
+       73           73 <NA>    population     5    NA     NA  6.49e- 1       NA
+       74           74 <NA>    population     6    NA     NA  5.06e- 1       NA
+       75           75 <NA>    population     7    NA     NA -6.96e- 2       NA
+       76           76 <NA>    population     8    NA     NA  3.02e- 1       NA
+       77           77 <NA>    population     9    NA     NA -8.26e- 2       NA
+       78           78 <NA>    population    10    NA     NA  2.07e- 1       NA
+       79           79 <NA>    population    11    NA     NA  1.53e- 1       NA
+       80           80 <NA>    population    12    NA     NA -2.17e- 1       NA
+       81           81 <NA>    population    13    NA     NA -1.33e- 1       NA
+       82           82 <NA>    population    14    NA     NA  1.12e- 1       NA
+       83           83 <NA>    population    15    NA     NA -1.07e- 1       NA
+       84           84 <NA>    population    16    NA     NA  2.69e- 1       NA
+       85           85 <NA>    population    17    NA     NA  2.41e- 1       NA
+       86           86 <NA>    population    18    NA     NA -5.45e- 1       NA
+       87           87 <NA>    population    19    NA     NA -2.37e- 1       NA
+       88           88 <NA>    population    20    NA     NA -5.85e- 1       NA
+       89           89 <NA>    population    21    NA     NA  3.01e- 1       NA
+       90           90 <NA>    population    22    NA     NA  2.19e- 1       NA
+       91           91 <NA>    population    23    NA     NA -2.23e- 1       NA
+       92           92 <NA>    population    24    NA     NA -5.14e- 1       NA
+       93           93 <NA>    population    25    NA     NA  1.57e- 1       NA
+       94           94 <NA>    population    26    NA     NA -5.40e- 1       NA
+       95           95 <NA>    population    27    NA     NA -1.96e- 1       NA
+       96           96 <NA>    population    28    NA     NA  2.01e- 1       NA
+       97           97 <NA>    population    29    NA     NA  3.72e- 1       NA
+       98           98 <NA>    population    30    NA     NA -7.16e- 2       NA
+       99           99 <NA>    population    NA    NA     NA  4   e- 1       NA
+      100          100 <NA>    population    NA    NA     NA  2.25e+ 0       NA
+      101          101 <NA>    population    NA    NA     NA  3   e+ 0       NA
+      102          102 <NA>    population    NA    NA     NA  2   e- 1       NA
+      103          103 <NA>    population    NA     1     NA  9.94e+ 5       NA
+      104          104 <NA>    population    NA     2     NA  8.12e+ 5       NA
+      105          105 <NA>    population    NA     3     NA  6.61e+ 5       NA
+      106          106 <NA>    population    NA     4     NA  5.38e+ 5       NA
+      107          107 <NA>    population    NA     5     NA  4.37e+ 5       NA
+      108          108 <NA>    population    NA     6     NA  3.54e+ 5       NA
+      109          109 <NA>    population    NA     7     NA  2.87e+ 5       NA
+      110          110 <NA>    population    NA     8     NA  2.33e+ 5       NA
+      111          111 <NA>    population    NA     9     NA  1.89e+ 5       NA
+      112          112 <NA>    population    NA    10     NA  1.53e+ 5       NA
+      113          113 <NA>    population    NA    11     NA  1.24e+ 5       NA
+      114          114 <NA>    population    NA    12     NA  5.34e+ 5       NA
+      115          115 <NA>    population    NA    NA     NA  5   e- 1       NA
+      116           NA <NA>    population     1    NA     NA NA              NA
+      117           NA <NA>    population     2    NA     NA NA              NA
+      118           NA <NA>    population     3    NA     NA NA              NA
+      119           NA <NA>    population     4    NA     NA NA              NA
+      120           NA <NA>    population     5    NA     NA NA              NA
+      121           NA <NA>    population     6    NA     NA NA              NA
+      122           NA <NA>    population     7    NA     NA NA              NA
+      123           NA <NA>    population     8    NA     NA NA              NA
+      124           NA <NA>    population     9    NA     NA NA              NA
+      125           NA <NA>    population    10    NA     NA NA              NA
+      126           NA <NA>    population    11    NA     NA NA              NA
+      127           NA <NA>    population    12    NA     NA NA              NA
+      128           NA <NA>    population    13    NA     NA NA              NA
+      129           NA <NA>    population    14    NA     NA NA              NA
+      130           NA <NA>    population    15    NA     NA NA              NA
+      131           NA <NA>    population    16    NA     NA NA              NA
+      132           NA <NA>    population    17    NA     NA NA              NA
+      133           NA <NA>    population    18    NA     NA NA              NA
+      134           NA <NA>    population    19    NA     NA NA              NA
+      135           NA <NA>    population    20    NA     NA NA              NA
+      136           NA <NA>    population    21    NA     NA NA              NA
+      137           NA <NA>    population    22    NA     NA NA              NA
+      138           NA <NA>    population    23    NA     NA NA              NA
+      139           NA <NA>    population    24    NA     NA NA              NA
+      140           NA <NA>    population    25    NA     NA NA              NA
+      141           NA <NA>    population    26    NA     NA NA              NA
+      142           NA <NA>    population    27    NA     NA NA              NA
+      143           NA <NA>    population    28    NA     NA NA              NA
+      144           NA <NA>    population    29    NA     NA NA              NA
+      145           NA <NA>    population    30    NA     NA NA              NA
+      146           NA <NA>    population    31    NA     NA NA              NA
+      147           NA <NA>    population     1    NA     NA NA              NA
+      148           NA <NA>    population     2    NA     NA NA              NA
+      149           NA <NA>    population     3    NA     NA NA              NA
+      150           NA <NA>    population     4    NA     NA NA              NA
+      151           NA <NA>    population     5    NA     NA NA              NA
+      152           NA <NA>    population     6    NA     NA NA              NA
+      153           NA <NA>    population     7    NA     NA NA              NA
+      154           NA <NA>    population     8    NA     NA NA              NA
+      155           NA <NA>    population     9    NA     NA NA              NA
+      156           NA <NA>    population    10    NA     NA NA              NA
+      157           NA <NA>    population    11    NA     NA NA              NA
+      158           NA <NA>    population    12    NA     NA NA              NA
+      159           NA <NA>    population    13    NA     NA NA              NA
+      160           NA <NA>    population    14    NA     NA NA              NA
+      161           NA <NA>    population    15    NA     NA NA              NA
+      162           NA <NA>    population    16    NA     NA NA              NA
+      163           NA <NA>    population    17    NA     NA NA              NA
+      164           NA <NA>    population    18    NA     NA NA              NA
+      165           NA <NA>    population    19    NA     NA NA              NA
+      166           NA <NA>    population    20    NA     NA NA              NA
+      167           NA <NA>    population    21    NA     NA NA              NA
+      168           NA <NA>    population    22    NA     NA NA              NA
+      169           NA <NA>    population    23    NA     NA NA              NA
+      170           NA <NA>    population    24    NA     NA NA              NA
+      171           NA <NA>    population    25    NA     NA NA              NA
+      172           NA <NA>    population    26    NA     NA NA              NA
+      173           NA <NA>    population    27    NA     NA NA              NA
+      174           NA <NA>    population    28    NA     NA NA              NA
+      175           NA <NA>    population    29    NA     NA NA              NA
+      176           NA <NA>    population    30    NA     NA NA              NA
+      177           NA <NA>    population    31    NA     NA NA              NA
+      178           NA <NA>    population     1     1     NA NA              NA
+      179           NA <NA>    population     1     2     NA NA              NA
+      180           NA <NA>    population     1     3     NA NA              NA
+      181           NA <NA>    population     1     4     NA NA              NA
+      182           NA <NA>    population     1     5     NA NA              NA
+      183           NA <NA>    population     1     6     NA NA              NA
+      184           NA <NA>    population     1     7     NA NA              NA
+      185           NA <NA>    population     1     8     NA NA              NA
+      186           NA <NA>    population     1     9     NA NA              NA
+      187           NA <NA>    population     1    10     NA NA              NA
+      188           NA <NA>    population     1    11     NA NA              NA
+      189           NA <NA>    population     1    12     NA NA              NA
+      190           NA <NA>    population     2     1     NA NA              NA
+      191           NA <NA>    population     2     2     NA NA              NA
+      192           NA <NA>    population     2     3     NA NA              NA
+      193           NA <NA>    population     2     4     NA NA              NA
+      194           NA <NA>    population     2     5     NA NA              NA
+      195           NA <NA>    population     2     6     NA NA              NA
+      196           NA <NA>    population     2     7     NA NA              NA
+      197           NA <NA>    population     2     8     NA NA              NA
+      198           NA <NA>    population     2     9     NA NA              NA
+      199           NA <NA>    population     2    10     NA NA              NA
+      200           NA <NA>    population     2    11     NA NA              NA
+      201           NA <NA>    population     2    12     NA NA              NA
+      202           NA <NA>    population     3     1     NA NA              NA
+      203           NA <NA>    population     3     2     NA NA              NA
+      204           NA <NA>    population     3     3     NA NA              NA
+      205           NA <NA>    population     3     4     NA NA              NA
+      206           NA <NA>    population     3     5     NA NA              NA
+      207           NA <NA>    population     3     6     NA NA              NA
+      208           NA <NA>    population     3     7     NA NA              NA
+      209           NA <NA>    population     3     8     NA NA              NA
+      210           NA <NA>    population     3     9     NA NA              NA
+      211           NA <NA>    population     3    10     NA NA              NA
+      212           NA <NA>    population     3    11     NA NA              NA
+      213           NA <NA>    population     3    12     NA NA              NA
+      214           NA <NA>    population     4     1     NA NA              NA
+      215           NA <NA>    population     4     2     NA NA              NA
+      216           NA <NA>    population     4     3     NA NA              NA
+      217           NA <NA>    population     4     4     NA NA              NA
+      218           NA <NA>    population     4     5     NA NA              NA
+      219           NA <NA>    population     4     6     NA NA              NA
+      220           NA <NA>    population     4     7     NA NA              NA
+      221           NA <NA>    population     4     8     NA NA              NA
+      222           NA <NA>    population     4     9     NA NA              NA
+      223           NA <NA>    population     4    10     NA NA              NA
+      224           NA <NA>    population     4    11     NA NA              NA
+      225           NA <NA>    population     4    12     NA NA              NA
+      226           NA <NA>    population     5     1     NA NA              NA
+      227           NA <NA>    population     5     2     NA NA              NA
+      228           NA <NA>    population     5     3     NA NA              NA
+      229           NA <NA>    population     5     4     NA NA              NA
+      230           NA <NA>    population     5     5     NA NA              NA
+      231           NA <NA>    population     5     6     NA NA              NA
+      232           NA <NA>    population     5     7     NA NA              NA
+      233           NA <NA>    population     5     8     NA NA              NA
+      234           NA <NA>    population     5     9     NA NA              NA
+      235           NA <NA>    population     5    10     NA NA              NA
+      236           NA <NA>    population     5    11     NA NA              NA
+      237           NA <NA>    population     5    12     NA NA              NA
+      238           NA <NA>    population     6     1     NA NA              NA
+      239           NA <NA>    population     6     2     NA NA              NA
+      240           NA <NA>    population     6     3     NA NA              NA
+      241           NA <NA>    population     6     4     NA NA              NA
+      242           NA <NA>    population     6     5     NA NA              NA
+      243           NA <NA>    population     6     6     NA NA              NA
+      244           NA <NA>    population     6     7     NA NA              NA
+      245           NA <NA>    population     6     8     NA NA              NA
+      246           NA <NA>    population     6     9     NA NA              NA
+      247           NA <NA>    population     6    10     NA NA              NA
+      248           NA <NA>    population     6    11     NA NA              NA
+      249           NA <NA>    population     6    12     NA NA              NA
+      250           NA <NA>    population     7     1     NA NA              NA
+      251           NA <NA>    population     7     2     NA NA              NA
+      252           NA <NA>    population     7     3     NA NA              NA
+      253           NA <NA>    population     7     4     NA NA              NA
+      254           NA <NA>    population     7     5     NA NA              NA
+      255           NA <NA>    population     7     6     NA NA              NA
+      256           NA <NA>    population     7     7     NA NA              NA
+      257           NA <NA>    population     7     8     NA NA              NA
+      258           NA <NA>    population     7     9     NA NA              NA
+      259           NA <NA>    population     7    10     NA NA              NA
+      260           NA <NA>    population     7    11     NA NA              NA
+      261           NA <NA>    population     7    12     NA NA              NA
+      262           NA <NA>    population     8     1     NA NA              NA
+      263           NA <NA>    population     8     2     NA NA              NA
+      264           NA <NA>    population     8     3     NA NA              NA
+      265           NA <NA>    population     8     4     NA NA              NA
+      266           NA <NA>    population     8     5     NA NA              NA
+      267           NA <NA>    population     8     6     NA NA              NA
+      268           NA <NA>    population     8     7     NA NA              NA
+      269           NA <NA>    population     8     8     NA NA              NA
+      270           NA <NA>    population     8     9     NA NA              NA
+      271           NA <NA>    population     8    10     NA NA              NA
+      272           NA <NA>    population     8    11     NA NA              NA
+      273           NA <NA>    population     8    12     NA NA              NA
+      274           NA <NA>    population     9     1     NA NA              NA
+      275           NA <NA>    population     9     2     NA NA              NA
+      276           NA <NA>    population     9     3     NA NA              NA
+      277           NA <NA>    population     9     4     NA NA              NA
+      278           NA <NA>    population     9     5     NA NA              NA
+      279           NA <NA>    population     9     6     NA NA              NA
+      280           NA <NA>    population     9     7     NA NA              NA
+      281           NA <NA>    population     9     8     NA NA              NA
+      282           NA <NA>    population     9     9     NA NA              NA
+      283           NA <NA>    population     9    10     NA NA              NA
+      284           NA <NA>    population     9    11     NA NA              NA
+      285           NA <NA>    population     9    12     NA NA              NA
+      286           NA <NA>    population    10     1     NA NA              NA
+      287           NA <NA>    population    10     2     NA NA              NA
+      288           NA <NA>    population    10     3     NA NA              NA
+      289           NA <NA>    population    10     4     NA NA              NA
+      290           NA <NA>    population    10     5     NA NA              NA
+      291           NA <NA>    population    10     6     NA NA              NA
+      292           NA <NA>    population    10     7     NA NA              NA
+      293           NA <NA>    population    10     8     NA NA              NA
+      294           NA <NA>    population    10     9     NA NA              NA
+      295           NA <NA>    population    10    10     NA NA              NA
+      296           NA <NA>    population    10    11     NA NA              NA
+      297           NA <NA>    population    10    12     NA NA              NA
+      298           NA <NA>    population    11     1     NA NA              NA
+      299           NA <NA>    population    11     2     NA NA              NA
+      300           NA <NA>    population    11     3     NA NA              NA
+      301           NA <NA>    population    11     4     NA NA              NA
+      302           NA <NA>    population    11     5     NA NA              NA
+      303           NA <NA>    population    11     6     NA NA              NA
+      304           NA <NA>    population    11     7     NA NA              NA
+      305           NA <NA>    population    11     8     NA NA              NA
+      306           NA <NA>    population    11     9     NA NA              NA
+      307           NA <NA>    population    11    10     NA NA              NA
+      308           NA <NA>    population    11    11     NA NA              NA
+      309           NA <NA>    population    11    12     NA NA              NA
+      310           NA <NA>    population    12     1     NA NA              NA
+      311           NA <NA>    population    12     2     NA NA              NA
+      312           NA <NA>    population    12     3     NA NA              NA
+      313           NA <NA>    population    12     4     NA NA              NA
+      314           NA <NA>    population    12     5     NA NA              NA
+      315           NA <NA>    population    12     6     NA NA              NA
+      316           NA <NA>    population    12     7     NA NA              NA
+      317           NA <NA>    population    12     8     NA NA              NA
+      318           NA <NA>    population    12     9     NA NA              NA
+      319           NA <NA>    population    12    10     NA NA              NA
+      320           NA <NA>    population    12    11     NA NA              NA
+          estimation_type  distribution fitted_uncertainty input_type  lpdf log_sd
+          <chr>            <chr>        <chr>              <chr>      <dbl>  <dbl>
+        1 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        2 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        3 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        4 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        5 constant         <NA>         <NA>               <NA>       NA     NA
+        6 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        7 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        8 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+        9 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       10 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       11 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       12 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       13 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       14 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       15 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       16 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       17 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       18 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       19 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       20 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       21 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       22 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       23 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       24 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       25 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       26 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       27 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       28 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       29 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       30 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       31 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       32 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       33 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       34 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       35 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       36 constant         <NA>         <NA>               <NA>       NA     NA
+       37 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       38 constant         <NA>         <NA>               <NA>       NA     NA
+       39 constant         <NA>         <NA>               <NA>       NA     NA
+       40 constant         <NA>         <NA>               <NA>       NA     NA
+       41 constant         <NA>         <NA>               <NA>       NA     NA
+       42 constant         <NA>         <NA>               <NA>       NA     NA
+       43 constant         <NA>         <NA>               <NA>       NA     NA
+       44 constant         <NA>         <NA>               <NA>       NA     NA
+       45 constant         <NA>         <NA>               <NA>       NA     NA
+       46 constant         <NA>         <NA>               <NA>       NA     NA
+       47 constant         <NA>         <NA>               <NA>       NA     NA
+       48 constant         <NA>         <NA>               <NA>       NA     NA
+       49 constant         <NA>         <NA>               <NA>       NA     NA
+       50 constant         <NA>         <NA>               <NA>       NA     NA
+       51 constant         <NA>         <NA>               <NA>       NA     NA
+       52 constant         <NA>         <NA>               <NA>       NA     NA
+       53 constant         <NA>         <NA>               <NA>       NA     NA
+       54 constant         <NA>         <NA>               <NA>       NA     NA
+       55 constant         <NA>         <NA>               <NA>       NA     NA
+       56 constant         <NA>         <NA>               <NA>       NA     NA
+       57 constant         <NA>         <NA>               <NA>       NA     NA
+       58 constant         <NA>         <NA>               <NA>       NA     NA
+       59 constant         <NA>         <NA>               <NA>       NA     NA
+       60 constant         <NA>         <NA>               <NA>       NA     NA
+       61 constant         <NA>         <NA>               <NA>       NA     NA
+       62 constant         <NA>         <NA>               <NA>       NA     NA
+       63 constant         <NA>         <NA>               <NA>       NA     NA
+       64 constant         <NA>         <NA>               <NA>       NA     NA
+       65 constant         <NA>         <NA>               <NA>       NA     NA
+       66 constant         <NA>         <NA>               <NA>       NA     NA
+       67 constant         <NA>         <NA>               <NA>       NA     NA
+       68 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+       69 constant         <NA>         <NA>               <NA>       NA     NA
+       70 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       71 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       72 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       73 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       74 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       75 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       76 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       77 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       78 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       79 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       80 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       81 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       82 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       83 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       84 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       85 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       86 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       87 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       88 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       89 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       90 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       91 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       92 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       93 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       94 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       95 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       96 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       97 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       98 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
+       99 fixed_effects    normal       <NA>               <NA>       NA     NA
+      100 constant         <NA>         <NA>               <NA>       NA     NA
+      101 constant         <NA>         <NA>               <NA>       NA     NA
+      102 constant         <NA>         <NA>               <NA>       NA     NA
+      103 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      104 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      105 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      106 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      107 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      108 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      109 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      110 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      111 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      112 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      113 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      114 fixed_effects    <NA>         <NA>               <NA>       NA     NA
+      115 constant         <NA>         <NA>               <NA>       NA     NA
+      116 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      117 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      118 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      119 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      120 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      121 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      122 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      123 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      124 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      125 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      126 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      127 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      128 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      129 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      130 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      131 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      132 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      133 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      134 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      135 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      136 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      137 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      138 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      139 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      140 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      141 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      142 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      143 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      144 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      145 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      146 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      147 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      148 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      149 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      150 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      151 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      152 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      153 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      154 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      155 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      156 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      157 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      158 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      159 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      160 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      161 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      162 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      163 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      164 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      165 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      166 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      167 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      168 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      169 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      170 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      171 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      172 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      173 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      174 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      175 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      176 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      177 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      178 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      179 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      180 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      181 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      182 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      183 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      184 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      185 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      186 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      187 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      188 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      189 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      190 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      191 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      192 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      193 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      194 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      195 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      196 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      197 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      198 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      199 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      200 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      201 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      202 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      203 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      204 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      205 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      206 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      207 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      208 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      209 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      210 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      211 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      212 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      213 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      214 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      215 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      216 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      217 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      218 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      219 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      220 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      221 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      222 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      223 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      224 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      225 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      226 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      227 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      228 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      229 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      230 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      231 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      232 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      233 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      234 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      235 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      236 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      237 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      238 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      239 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      240 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      241 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      242 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      243 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      244 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      245 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      246 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      247 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      248 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      249 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      250 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      251 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      252 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      253 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      254 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      255 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      256 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      257 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      258 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      259 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      260 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      261 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      262 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      263 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      264 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      265 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      266 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      267 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      268 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      269 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      270 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      271 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      272 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      273 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      274 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      275 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      276 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      277 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      278 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      279 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      280 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      281 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      282 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      283 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      284 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      285 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      286 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      287 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      288 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      289 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      290 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      291 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      292 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      293 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      294 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      295 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      296 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      297 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      298 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      299 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      300 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      301 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      302 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      303 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      304 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      305 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      306 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      307 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      308 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      309 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      310 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      311 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      312 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      313 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      314 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      315 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      316 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      317 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      318 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      319 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      320 derived_quantity <NA>         <NA>               <NA>       NA     NA
+      # i 13,289 more rows
 

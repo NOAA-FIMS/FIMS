@@ -113,8 +113,16 @@ test_that("an unfished population stays at its equilibrium age structure", {
 test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
   # Both fleets fish with different selectivity and F, so the test checks that
   # Z sums F over fleets and that each fleet takes its share F / Z of deaths.
-  # The F for fleet1 changes by year to check that years line up.
-  parameters <- default_parameters |>
+  # The F for fleet1 changes by year to check that years line up. A fleet
+  # fishes only with catch data, so survey1 gets the catch rows of fleet1.
+  survey_catch <- data_big |>
+    dplyr::filter(type == "catch", fleet == "fleet1") |>
+    dplyr::mutate(fleet = "survey1")
+  data_two_fleets <- FIMSFrame(dplyr::bind_rows(data_big, survey_catch))
+  parameters <- setup_default_parameters(
+    data = data_two_fleets,
+    initial_numbers = "Free"
+  ) |>
     dplyr::mutate(
       value = dplyr::case_when(
         label == "Fmort" & fleet == "fleet1" ~
@@ -127,7 +135,7 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
         .default = value
       )
     )
-  report <- run_deterministic(parameters, data_4_model)
+  report <- run_deterministic(parameters, data_two_fleets)
 
   # F and Z come from the inputs. Rows are years and columns are ages.
   fishing_mortality <- lapply(

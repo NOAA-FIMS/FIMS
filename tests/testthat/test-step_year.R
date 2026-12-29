@@ -12,15 +12,13 @@
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
 
-#' The objective of a model, recorded by fit_fims() with the given core
+#' The objective of a model, recorded by fit_fims()
 #'
 #' @param parameters A parameter tibble.
 #' @param data A FIMSFrame or a data frame.
-#' @param core "catch_at_age" or "schedule".
 #' @return A list with the objective (`obj`), the model input and the report
 #'   at the starting values.
-objective_with_core <- function(parameters, data, core) {
-  withr::local_options(fims.core = core)
+model_objective <- function(parameters, data) {
   input <- initialize_fims(parameters, data)
   obj <- get_obj(fit_fims(input, optimize = FALSE))
   list(obj = obj, input = input, report = obj[["report"]](obj[["env"]][["par"]]))
@@ -38,55 +36,18 @@ survey_at <- function(fraction) {
     ))
 }
 
-old_core <- objective_with_core(default_parameters, data_4_model, "catch_at_age")
-new_core <- objective_with_core(default_parameters, data_4_model, "schedule")
-survey_at_start <- objective_with_core(
-  default_parameters, survey_at(0), "schedule"
-)
-survey_at_half <- objective_with_core(
-  default_parameters, survey_at(0.5), "schedule"
-)
+default_model <- model_objective(default_parameters, data_4_model)
+survey_at_start <- model_objective(default_parameters, survey_at(0))
+survey_at_half <- model_objective(default_parameters, survey_at(0.5))
 n_ages <- get_n_ages(data_4_model)
 
 ## IO correctness ----
 test_that("step_year() works with correct inputs", {
-  point <- old_core[["obj"]][["par"]] +
-    withr::with_seed(1, stats::runif(length(old_core[["obj"]][["par"]]), -0.1, 0.1))
-  #' @description Test that the schedule core gives the catch-at-age model's objective with no axes and no schedule inputs.
-  expect_equal(
-    object = new_core[["obj"]][["fn"]](point),
-    expected = old_core[["obj"]][["fn"]](point),
-    tolerance = 1e-12
-  )
-  #' @description Test that the schedule core gives the catch-at-age model's gradient with no axes and no schedule inputs.
-  expect_equal(
-    object = new_core[["obj"]][["gr"]](point),
-    expected = old_core[["obj"]][["gr"]](point),
-    tolerance = 1e-10
-  )
-  # The catch-at-age model gives survey1 (fleet 2) an F of exp(-200) and a
-  # catch below 1e-80. The schedule core gives a fleet without catch data no
-  # F, so its catch is 0 and the log of it -Inf.
-  survey_catch <- c(
-    "catch_numbers_at_age", "catch_weight_at_age", "catch_numbers",
-    "catch_weight", "catch_expected", "log_catch_expected"
-  )
-  without_survey_catch <- function(report) {
-    for (name in survey_catch) {
-      report[[name]][[2]] <- NULL
-    }
-    report
-  }
-  #' @description Test that the schedule core reports the catch-at-age model's quantities with no axes and no schedule inputs, apart from the survey's catch.
-  expect_equal(
-    object = without_survey_catch(new_core[["report"]]),
-    expected = without_survey_catch(old_core[["report"]]),
-    tolerance = 1e-12
-  )
-  #' @description Test that a survey, which fishes no category, has a catch of exactly 0 in the schedule core.
-  expect_true(all(new_core[["report"]][["catch_expected"]][[2]] == 0))
-  #' @description Test that the catch-at-age model gives a survey a catch below 1e-80, from its Fmort of exp(-200).
-  expect_true(all(old_core[["report"]][["catch_expected"]][[2]] < 1e-80))
+  # The default model with no axes and no schedule inputs is compared with
+  # C++ FIMS in test-integration-cpp-reference.R. A fleet without catch data,
+  # survey1 (fleet 2), gets no F, so its catch is 0.
+  #' @description Test that a survey, which fishes no category, has a catch of exactly 0.
+  expect_true(all(default_model[["report"]][["catch_expected"]][[2]] == 0))
 
   survey_index <- function(model) {
     model[["report"]][["index_numbers_at_age"]][[2]]
@@ -115,12 +76,11 @@ test_that("step_year() takes each category's catch from its own numbers", {
       module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
       area = "west", value = 0, estimation_type = "constant"
     ))
-  report <- objective_with_core(
+  report <- model_objective(
     areas,
     FIMSFrame(data_with_axis(
       axis = "area", fecundity = list(west = 1, east = 1)
-    )),
-    "schedule"
+    ))
   )[["report"]]
   # Population quantities are pooled, then by category in the order of the
   # category table, each by year and then age.
@@ -159,12 +119,9 @@ test_that("step_year() returns correct outputs for edge cases", {
   }
 
   # compare_tape_with_plain_r() is in helper-tape-vs-r.R.
-  comparison <- withr::with_options(
-    list(fims.core = "schedule"),
-    compare_tape_with_plain_r(
-      default_parameters, data_4_model,
-      n_points = 5, n_gradient_points = 1
-    )
+  comparison <- compare_tape_with_plain_r(
+    default_parameters, data_4_model,
+    n_points = 5, n_gradient_points = 1
   )
   #' @description Test that the tape of the schedule core gives the objective of the same code in plain R at 5 points near the starting values, so no path on the tape depends on the values it was recorded at.
   expect_equal(
@@ -181,45 +138,15 @@ test_that("step_year() returns correct outputs for edge cases", {
 ## Error handling ----
 test_that("step_year() returns correct error messages", {
   two_sex <- uniform_partition(default_parameters)
-  #' @description Test that the catch-at-age model refuses a partition, which only the schedule core reads.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "catch_at_age"),
-      initialize_fims(two_sex, FIMSFrame(data_with_axis()))
-    ),
-    regexp = "fims.core = \"schedule\""
-  )
-  female_m_only <- dplyr::mutate(default_parameters,
-    sex = dplyr::if_else(label == "M", "female", NA_character_)
-  )
-  #' @description Test that the catch-at-age model refuses an M row by sex, and says the schedule core reads it only with sex as an axis.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "catch_at_age"),
-      initialize_fims(female_m_only, data_4_model)
-    ),
-    regexp = "\"sex\"\\s+also\\s+need\\s+it\\s+as\\s+an\\s+axis"
-  )
-  #' @description Test that initialize_fims() refuses a model core it does not have.
-  expect_error(
-    object = withr::with_options(
-      list(fims.core = "delay_difference"),
-      initialize_fims(default_parameters, data_4_model)
-    ),
-    regexp = "catch_at_age.*schedule"
-  )
   #' @description Test that the schedule core refuses recruitment parameters by category, as all categories share 1 stock-recruit curve.
   expect_error(
-    object = withr::with_options(
-      list(fims.core = "schedule"),
-      initialize_fims(
-        dplyr::mutate(two_sex, sex = dplyr::if_else(
-          label %in% "R0", "female", sex
-        )) |>
-          dplyr::bind_rows(dplyr::filter(two_sex, label %in% "R0") |>
-            dplyr::mutate(sex = "male")),
-        FIMSFrame(data_with_axis())
-      )
+    object = initialize_fims(
+      dplyr::mutate(two_sex, sex = dplyr::if_else(
+        label %in% "R0", "female", sex
+      )) |>
+        dplyr::bind_rows(dplyr::filter(two_sex, label %in% "R0") |>
+          dplyr::mutate(sex = "male")),
+      FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "Recruitment rows have axis levels(.|\n)*Separate\\s+curves,\\s+such\\s+",
