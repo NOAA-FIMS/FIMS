@@ -6,7 +6,7 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
-summary: "How to give the time of a survey, a fishing season or a pulse fishery in the data"
+summary: "How to give the time of a survey, a fishing season, or a pulse fishery in the data, and the times of spawning, recruitment, and transitions"
 ---
 
 ```{r setup, include = FALSE}
@@ -23,7 +23,7 @@ withr::local_options(list(
 
 ## Time in the data
 
-This vignette shows how to say when a survey takes place and when a fleet fishes. Both come from the data, in the `timing` column and an optional `timing_end` column. `get_schedule()` prints the result, so you can check the order of events in a year before you fit a model.
+This vignette shows how to say when a survey takes place and when a fleet fishes. Both come from the data, in the `timing` column and an optional `timing_end` column. The times of spawning, recruitment, and transitions come from parameter rows instead (see Spawning and recruitment times below). `get_schedule()` prints the result, so you can check the order of events in a year before you fit a model.
 
 `timing` is a bare year, such as `2020`, or a time within the year as a decimal year, such as `2020.5` for halfway through 2020. `as_timing()` turns a date into a decimal year, with a year read as 1 January and a year and month as the 1st of the month. It counts from 1 January, so for a model year that starts on another date, such as 1 July, give `timing` as the model year plus the fraction of the model year.
 
@@ -219,6 +219,55 @@ tibble::tibble(
 ```
 
 The catch weight of each age below the plus group is between its own weight at the start of the year and that of the next age. The midpoint stands for the fish caught through the whole window. When fish grow fast or F is high in a long window, splitting a fishery into 2 fleets with shorter windows puts each part of the catch closer to when it was caught.
+
+## Spawning and recruitment times
+
+`Population` parameter rows, not the data, place spawning and recruitment in the year. `spawning_fraction` is the time spawning output is read, and `recruitment_fraction` is the time recruits enter the population. Each is from 0 up to, but not including, 1, as 1 row or 1 row per model year. 0, the default, is the start of the year.
+
+Recruits that enter at 0 join the youngest age at the year boundary, after the fish of the year before have aged. Recruits that enter later join it at their time. Numbers at age are reported at the start of the year, so their youngest age has no fish when recruits enter later.
+
+Some species settle more than once a year, such as a spring and a fall cohort. Give each cohort a category on an axis, here `settlement`, a share of each year's recruits with `add_recruitment_split()`, and its own `recruitment_fraction` row. The 2 cohorts share 1 stock-recruit curve and 1 recruitment deviation a year. Each keeps its category for life, so its M or selectivity can differ. As in `vignette("fims-partition")`, the data need fecundity for each category, and `proportion_female` needs 1 row per category.
+
+```{r settlement}
+settlement_levels <- tibble::tibble(settlement = c("spring", "fall"))
+data_settlement <- data_big |>
+  dplyr::mutate(settlement = NA_character_) |>
+  dplyr::bind_rows(
+    dplyr::filter(data_big, type == "weight_at_age") |>
+      dplyr::cross_join(settlement_levels) |>
+      dplyr::mutate(type = "fecundity_at_age")
+  ) |>
+  FIMSFrame()
+parameters_settlement <- setup_default_parameters(data_settlement) |>
+  add_partition(settlement = c("spring", "fall")) |>
+  add_recruitment_split(settlement = c(spring = 0.6, fall = 0.4))
+proportion_female <- dplyr::filter(
+  parameters_settlement, label == "proportion_female"
+)
+parameters_settlement <- parameters_settlement |>
+  dplyr::filter(label != "proportion_female") |>
+  dplyr::bind_rows(
+    dplyr::cross_join(
+      dplyr::select(proportion_female, -settlement), settlement_levels
+    ),
+    tibble::tibble(
+      module_name = "Population",
+      label = "recruitment_fraction",
+      settlement = c("spring", "fall"),
+      value = c(0.3, 0.8),
+      estimation_type = "constant"
+    )
+  )
+get_schedule(parameters_settlement, data_settlement)
+```
+
+The spring recruits enter at 0.3 of the year and the fall recruits at 0.8. In the first year they come from the youngest age of the initial numbers, and after that from the stock-recruit curve. Recruits are labeled by the year they enter, so each year's recruits are those that settle in it. A row with `NA` on `settlement` gives both cohorts 1 time, and `get_schedule()` stops when a category that recruits enter has no recruitment time, or has 2.
+
+With a `recruitment_lag` of 0, recruits read the spawning output of the year they enter, so spawning must come at or before every recruitment time, or the build stops.
+
+A transition can also move fish at a time of the year, with the `transition_fraction` argument of `add_transition()`. A `Logistic` transition at fraction t moves p(a + t) of the fish of age a, the age they have reached by then. 2 transitions on 1 category must move fish at different times.
+
+FIMS finds unfished numbers at age, and the unfished spawning output per recruit that the stock-recruit curve reads, by stepping 1 recruit through the first year's events at these times with no fishing. So when M, these times, and the transitions are the same in every year, an unfished population gives R0 recruits, and its numbers at age stay the same from year to year.
 
 ## Checks
 

@@ -16,6 +16,10 @@
 # - spawning_fraction: the fraction of the year at which spawning output,
 #   weight at age, and maturity at age are read. 1 value or 1 per year. 0
 #   when not given.
+# - recruitment_fraction: the fraction of the year at which recruits enter,
+#   1 value or 1 per year, for every category or by category through its
+#   axis levels, such as a spring and a fall settlement. 0, the year
+#   boundary, when not given (recruitment_fractions() in R/build_schedule.R).
 # - log_survival_devs: the log deviation of survival into each age above the
 #   youngest, from the 2nd model year (add_survival_deviation_rows()). Their
 #   process has mean 0 and no expected_mean row, as recruitment log_devs
@@ -40,6 +44,8 @@ population_declaration <- list(
     "recruitment_proportion", NA, NA, TRUE, "identity", -Inf, Inf, FALSE, NA,
     NA,
     "spawning_fraction", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, NA, NA,
+    "recruitment_fraction", NA, NA, FALSE, "identity", -Inf, Inf, TRUE, NA,
+    NA,
     "log_survival_devs", "each_after_first", "after_first", FALSE, "identity",
     -Inf, Inf, FALSE, "zero", c("iid", "ar1_age", "ar1_age_year"),
     "log_numbers_at_age", "each_after_first", "after_first", TRUE, "identity",

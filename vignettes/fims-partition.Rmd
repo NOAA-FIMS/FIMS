@@ -25,7 +25,7 @@ withr::local_options(list(
 
 This vignette shows how to set up a model with sexes, areas and movement in the schedule core of FIMS. To keep it short, each model is evaluated at its starting values and none is fit.
 
-The core splits a population into categories. An axis is 1 way to split it, such as sex or area. A level is a value on an axis, such as `"female"`. A category is 1 combination of levels, such as females in the west. Each year runs a schedule of events that `get_schedule()` prints. A transition moves fish between categories once a year, after ageing and before recruitment.
+The core splits a population into categories. An axis is 1 way to split it, such as sex or area. A level is a value on an axis, such as `"female"`. A category is 1 combination of levels, such as females in the west. Each year runs a schedule of events that `get_schedule()` prints. A transition moves fish between categories once a year, after ageing and before recruitment, or at a time of the year given by its `transition_fraction`.
 
 Inside the core, the numbers at age of a population are 1 matrix, with 1 row per category, in the order `get_schedule()` lists them, and 1 column per age. M, F, selectivity, maturity and the other values by age are matrices of the same shape, made before the first year. So every category has the model's ages, and the build stops if a category's values by age do not cover them. The report still gives each category on its own.
 
@@ -118,13 +118,13 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 
 ### The schedule
 
-`get_schedule()` prints the categories and the order of events in each year. It runs only the estimation type, partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` runs more checks, such as those of fecundity and of recruitment levels, and that a survey's data not split by an axis share 1 time each year. It also checks that every fleet has `Fmort` rows, that a model with no partition has 1 catch row per fleet and year, that the rows of a prior are constant, and that the rows `add_process()` makes `derived` keep that estimation type and a `value` of `NA`. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary, so they are listed from year 2.
+`get_schedule()` prints the categories and the order of events in each year. It runs only the estimation type, partition, F and schedule checks of `initialize_fims()`. `initialize_fims()` runs more checks, such as those of fecundity and of recruitment levels, and that a survey's data not split by an axis share 1 time each year. It also checks that every fleet has `Fmort` rows, that a model with no partition has 1 catch row per fleet and year, that the rows of a prior are constant, and that the rows `add_process()` makes `derived` keep that estimation type and a `value` of `NA`. So a model whose schedule prints can still stop when it is built. Ageing and recruitment happen at the year boundary by default, so they are listed from year 2.
 
 ```{r two-sex-schedule}
 get_schedule(two_sex, data_two_sex)
 ```
 
-2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later. The build reads both rows as fixed inputs, so their `estimation_type` is `"constant"` and they have `NA` on every axis.
+3 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Population` row with the label `recruitment_fraction` is the time recruits enter, in the same way. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year, recruits enter at the year boundary, and they come from the spawning of the year before. The build reads these rows as fixed inputs, so their `estimation_type` is `"constant"`. Only `recruitment_fraction` may have levels on an axis, 1 time for each category that recruits enter, such as a spring and a fall settlement (`vignette("fims-timing")`).
 
 ### Spawning output
 
@@ -206,7 +206,7 @@ movement_rows
 
 `AdditiveLogistic` is a matrix form. It has a flow between every pair of levels on the axis, so it takes no `from` or `to`. Each row is 1 flow, with the from level in the axis column and the to level in `to`. `NA` on `sex` applies each flow to both sexes. `logit_probability` is the log of the ratio of the fish that take a flow to the fish that stay. With no values given, it starts at `r round(movement_rows[["value"]][1], 2)`, so a proportion of `r plogis(movement_rows[["value"]][1])` of the fish in each area moves each year. The rows are estimated by default. The flow form, `Logistic`, takes `from` and `to` and gives each flow a proportion by age, such as a sex change in a protogynous species.
 
-The schedule shows the movement after ageing and before recruitment, so new recruits do not move in their first year.
+The schedule shows the movement after ageing and before recruitment, so new recruits do not move in their first year. With `transition_fraction = 0.5`, fish would move halfway through each year, and a `Logistic` transition would read the age they have reached then, a + 0.5.
 
 ```{r sex-area-schedule}
 get_schedule(sex_area, data_sex_area)
@@ -367,8 +367,8 @@ estimates |>
 ## Not supported
 
 * Weight at age, growth, ageing error and length bins by category. The build refuses them, so a 2-sex model cannot have weight at age by sex.
-* Seasons, fishing over part of the year, and transitions at times other than the year boundary.
-* 2 transitions on the same category, such as changing sex and moving between areas. The build refuses them, as the result depends on which runs first.
+* Seasons. A fishery with 2 seasons is 2 fleets, each with its own fishing window (`vignette("fims-timing")`).
+* 2 transitions on the same category at the same time, such as changing sex and moving between areas at the year boundary. The build refuses them, as the result depends on which runs first. Give them different times with the `transition_fraction` argument of `add_transition()`.
 * Recruitment parameters by category, and more than 1 population.
 * An estimated ratio of F between levels, such as `log(Fmort) ~ factor(year) + sex`, which needs linear predictors (#1943).
 * Priors on transition parameters. `add_priors()` refuses them.

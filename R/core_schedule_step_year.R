@@ -118,11 +118,20 @@ survey_read_label <- function(fleet, fractions) {
 
 #' A population state at the start of the first year
 #'
+#' The youngest age of `numbers` holds the first year's recruits. Those of a
+#' category that recruits enter within the year are recorded and leave the
+#' youngest age empty, so they enter at their time (event_recruitment()).
+#'
 #' @param biology The output of schedule_biology().
 #' @param schedule The `schedule` element of the model data.
-#' @param unfished TRUE for the unfished history: R0 recruits and no fishing.
+#' @param numbers Numbers at age in the first year, [category, age].
+#' @param recruits The recruits known at the start, a list by category of
+#'   vectors by year, the model years then the year after the last, or NULL
+#'   for the first year's recruits from `numbers` alone.
 #' @noRd
-new_state <- function(biology, schedule, unfished) {
+new_state <- function(biology, schedule, numbers, recruits = NULL) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   n_years <- biology[["n_years"]]
   n_ages <- biology[["n_ages"]]
   n_categories <- length(biology[["categories"]])
@@ -137,26 +146,29 @@ new_state <- function(biology, schedule, unfished) {
     biology[["by_year"]][[1]][["fishing_mortality_at_age"]]
   )
   has_states <- !is.null(biology[["categories"]][[1]][["log_numbers_at_age"]])
+  if (is.null(recruits)) {
+    recruits <- lapply(seq_len(n_categories), function(category) {
+      by_year <- numeric(n_years + 1)
+      by_year[1] <- numbers[category, 1]
+      by_year
+    })
+  }
+  within_year <- schedule[["recruitment_fraction"]][, 1] > 0
+  if (any(within_year)) {
+    numbers[within_year, 1] <- 0
+  }
   list(
     year = 1,
-    unfished = unfished,
     # Numbers at age, [category, age].
-    numbers = if (unfished) {
-      biology[["unfished_numbers"]]
-    } else {
-      biology[["numbers"]]
-    },
+    numbers = numbers,
     # Z, [category, age], and by fleet F and catch, 1 row per category the
     # fleet fishes. event_mortality() sets Z and F, and step_year() sets each
-    # fishing fleet's catch to 0 at the start of the year. The unfished
-    # history has no F or catch.
+    # fishing fleet's catch to 0 at the start of the year.
     Z = NULL,
     F = list(),
-    catch = if (unfished) {
-      list()
-    } else {
-      lapply(stats::setNames(fishing_fleets, fishing_fleets), function(fleet) 0)
-    },
+    catch = lapply(
+      stats::setNames(fishing_fleets, fishing_fleets), function(fleet) 0
+    ),
     # A misspelled name read from the records stops, rather than giving NULL.
     records = strict_list(list(
       numbers_at_age = by_category(n_years + 1),
@@ -166,6 +178,8 @@ new_state <- function(biology, schedule, unfished) {
       ),
       spawning_output = numeric(n_years + 1),
       expected_recruitment = numeric(n_years + 1),
+      # The recruits of each category by the year they enter.
+      expected_recruitment_by_category = recruits,
       log_expected_recruitment = numeric(n_years - 1),
       survey = lapply(
         stats::setNames(read_labels, read_labels),
@@ -188,22 +202,24 @@ new_state <- function(biology, schedule, unfished) {
 
 #' The history: every model year, then the start of the year after the last
 #'
+#' The history runs the schedule's events from the initial numbers, and the
+#' unfished history runs the unfished schedule's events (unfished_schedule())
+#' from the unfished numbers, with R0 recruits.
+#'
 #' @inheritParams new_state
+#' @param events The events of each year: the schedule's `events` or
+#'   `unfished_events`.
 #' @return The state of the population after the last step, with its
 #'   records.
 #' @noRd
-run_history <- function(biology, schedule, unfished) {
+run_history <- function(biology, schedule, events, numbers, recruits = NULL) {
   "[<-" <- RTMB::ADoverload("[<-")
   n_years <- biology[["n_years"]]
-  state <- new_state(biology, schedule, unfished)
+  state <- new_state(biology, schedule, numbers, recruits)
   state[["records"]][["expected_recruitment"]][1] <-
-    sum(state[["numbers"]][, 1, drop = FALSE])
+    sum(numbers[, 1, drop = FALSE])
   # The model has 1 population.
   populations <- list(state)
-  # The unfished history has no fleets.
-  keep <- function(event) {
-    !unfished || !event[["run"]] %in% c("survey", "pulse", "catch")
-  }
   set_year <- function(populations, year) {
     lapply(populations, function(state) {
       state[["year"]] <- year
@@ -212,16 +228,16 @@ run_history <- function(biology, schedule, unfished) {
   }
   for (year in seq_len(n_years)) {
     populations <- step_year(
-      set_year(populations, year), Filter(keep, schedule[["events"]][[year]]),
-      list(biology)
+      set_year(populations, year), events[[year]], list(biology)
     )
   }
-  # The start of the year after the last: its numbers, and spawning at the
-  # last year's fraction with the last year's rates and fishing windows.
+  # The start of the year after the last: its numbers, spawning at the last
+  # year's fraction with the last year's rates and fishing windows, and the
+  # recruits that enter within that year.
   last_year <- Filter(function(event) {
-    keep(event) &&
-      event[["run"]] %in% c("mortality", "pulse", "spawning_output")
-  }, schedule[["events"]][[n_years]])
+    event[["run"]] %in% c("mortality", "pulse", "spawning_output") ||
+      (event[["run"]] == "recruitment" && !event[["boundary"]])
+  }, events[[n_years]])
   step_year(set_year(populations, n_years + 1), last_year, list(biology))[[1]]
 }
 
@@ -244,11 +260,13 @@ run_history <- function(biology, schedule, unfished) {
 #'   each flow by age, initial
 #'   and unfished numbers at age (`numbers`, `unfished_numbers`),
 #'   `proportion_female`, the inputs of each year's step (`by_year`,
-#'   year_step_inputs()), `per_recruit` (unfished numbers per recruit, with
-#'   transitions only) and `recruitment`. Numbers, proportion female and
-#'   numbers per recruit are [category, age] matrices.
+#'   year_step_inputs()), `per_recruit` (unfished numbers and spawning output
+#'   per recruit, per_recruit()) and `recruitment`. Numbers and proportion
+#'   female are [category, age] matrices.
 #' @noRd
 schedule_biology <- function(module_parameters, model_data) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector.
+  "[<-" <- RTMB::ADoverload("[<-")
   schedule <- model_data[["schedule"]]
   n_years <- model_data[["n_years"]]
   ages <- model_data[["ages"]]
@@ -355,15 +373,21 @@ schedule_biology <- function(module_parameters, model_data) {
     ),
     by_year = year_step_inputs(categories, fleets, n_years, labels, ages)
   )
-  if (length(biology[["transitions"]]) > 0) {
-    biology[["per_recruit"]] <- per_recruit_with_transitions(biology, schedule)
+  shares <- numeric(n_categories)
+  for (category in schedule[["recruits_enter"]]) {
+    shares[category] <- categories[[category]][["recruitment_proportion"]]
   }
+  # Unfished numbers are the equilibrium of the first year, so they use its
+  # rates, times, and transitions.
+  biology[["per_recruit"]] <- per_recruit(
+    schedule[["unfished_events"]][[1]], biology, shares,
+    schedule[["recruitment_fraction"]][, 1]
+  )
   biology[["recruitment"]] <- recruitment_inputs(
     module_parameters, population_data, schedule, biology
   )
-  biology[["unfished_numbers"]] <- unfished_numbers_by_category(
-    biology, schedule, labels, ages
-  )
+  biology[["unfished_numbers"]] <- biology[["recruitment"]][["rzero"]] *
+    biology[["per_recruit"]][["numbers"]]
   biology[["numbers"]] <- initial_numbers_by_category(
     module_parameters, model_data, population_data, biology, by_set, labels
   )
@@ -511,8 +535,9 @@ category_biology <- function(module_parameters, schedule, by_set,
 
 #' The proportion of each flow by age, from each transition's form
 #'
-#' By year when a process or formula varies the transition by year, else 1
-#' set.
+#' By year when a process or formula varies the transition by year, or its
+#' time does, else 1 set. A transition at a fraction t of the year reads age
+#' a + t, so a Logistic transition moves p(a + t) of the fish of age a.
 #'
 #' @inheritParams category_biology
 #' @param ages The ages.
@@ -522,82 +547,29 @@ category_biology <- function(module_parameters, schedule, by_set,
 transitions_by_year <- function(module_parameters, schedule, ages) {
   lapply(schedule[["transitions"]], function(transition) {
     values <- module_parameters[["Transition"]][[transition[["name"]]]]
+    fraction <- transition[["fraction"]]
     n_value_years <- max(vapply(transition[["positions"]], nrow, integer(1)))
+    if (length(unique(fraction)) > 1) {
+      n_value_years <- length(fraction)
+    }
     transition[["proportions"]] <- lapply(seq_len(n_value_years), function(year) {
-      transition_proportions(transition, values, ages, year)
+      time <- fraction[min(year, length(fraction))]
+      transition_proportions(transition, values, ages + time, year)
     })
     transition
   })
-}
-
-#' Unfished numbers per recruit with transitions, [category, age]
-#'
-#' They come from the year's survival, ageing and transitions together, as
-#' fish change category. Unfished numbers are the equilibrium of the first
-#' year, so they use its transitions, as they use its M.
-#'
-#' @param biology The biology so far (schedule_biology()).
-#' @inheritParams category_biology
-#' @noRd
-per_recruit_with_transitions <- function(biology, schedule) {
-  categories <- biology[["categories"]]
-  shares <- lapply(seq_along(categories), function(category) {
-    if (category %in% schedule[["recruits_enter"]]) {
-      categories[[category]][["recruitment_proportion"]]
-    } else {
-      0
-    }
-  })
-  first_year_transitions <- lapply(
-    biology[["transitions"]], function(transition) {
-      transition[["proportions"]] <- transition[["proportions"]][[1]]
-      transition
-    }
-  )
-  numbers_per_recruit_by_category(
-    biology[["by_year"]][[1]][["mortality_M"]], shares,
-    first_year_transitions
-  )
-}
-
-#' Unfished numbers at age in the first year, [category, age]
-#'
-#' The equilibrium age structure from R0, each category's share of it and
-#' first-year M. With transitions, R0 times the numbers per recruit that
-#' include them (per_recruit_with_transitions()).
-#'
-#' @inheritParams per_recruit_with_transitions
-#' @param labels The category labels (category_labels()).
-#' @param ages The ages.
-#' @noRd
-unfished_numbers_by_category <- function(biology, schedule, labels, ages) {
-  rzero <- biology[["recruitment"]][["rzero"]]
-  if (length(biology[["transitions"]]) > 0) {
-    return(rzero * biology[["per_recruit"]])
-  }
-  categories <- biology[["categories"]]
-  unfished_numbers <- lapply(seq_along(categories), function(category) {
-    by_category <- categories[[category]]
-    recruits <- rzero * by_category[["recruitment_proportion"]]
-    if (!category %in% schedule[["recruits_enter"]]) {
-      recruits <- 0
-    }
-    recruits * numbers_per_recruit(by_category[["mortality_M"]][1, ])
-  })
-  category_age_matrix(
-    unfished_numbers, labels, ages, "unfished_numbers_at_age",
-    'dplyr::filter(parameters, module_name == "NaturalMortality")'
-  )
 }
 
 #' Numbers at age in the first year, [category, age]
 #'
 #' From the InitialNumbers form with the category's set of values.
 #' Equilibrium reads the category's unfished numbers and the deviations of
-#' the cohorts, which every category shares.
+#' the cohorts, which every category shares. The youngest age holds the
+#' first year's recruits, which enter at their time (new_state()).
 #'
 #' @inheritParams category_biology
-#' @inheritParams unfished_numbers_by_category
+#' @param biology The biology so far (schedule_biology()).
+#' @param labels The category labels (category_labels()).
 #' @param population_data The population's element of `model_data`.
 #' @noRd
 initial_numbers_by_category <- function(module_parameters, model_data,
@@ -854,16 +826,8 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
 #' unfished spawning output per recruit
 #'
 #' Recruitment is for the whole population, so its parameters have 1 set.
-#' Unfished spawning output per recruit (phi_0) sums, over categories and
-#' ages, numbers per recruit times proportion female, proportion mature and
-#' spawning output at age, from first-year biology. Proportion mature and
-#' fecundity are those at the spawning fraction, as spawning output reads
-#' them (event_spawning_output()). Spawning output at age is fecundity times
-#' survival to the first year's spawning fraction.
-#' Without transitions, numbers per recruit come from numbers_per_recruit() in
-#' each category recruits enter, weighted by its share of recruits. With
-#' transitions, every category is summed, from the numbers per recruit that
-#' include the transitions (`biology$per_recruit`).
+#' Unfished spawning output per recruit (phi_0) is that of the equilibrium of
+#' the first year (per_recruit() in R/core_per_recruit.R).
 #' @noRd
 recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
@@ -874,39 +838,13 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
   # Recruitment reads those of the later years, 1 per year from year 2.
   process_values <- recruitment_parameters[[recruitment_process]]
   n_initial_devs <- length(process_values) - (biology[["n_years"]] - 1)
-  spawning_fraction <- schedule[["spawning_fraction"]][1]
-  # Spawning output of 1 fish at age, at the first year's spawning fraction.
-  spawning_at_age <- function(by_category) {
-    mortality_M <- by_category[["mortality_M"]][1, ]
-    fecundity <- by_category[["fecundity_at_age"]][1, ]
-    # Survival from the start of the year to spawning.
-    if (spawning_fraction > 0) {
-      fecundity <- fecundity * exp(-mortality_M * spawning_fraction)
-    }
-    fecundity
-  }
-  per_category <- if (utils::hasName(biology, "per_recruit")) {
-    lapply(seq_along(biology[["categories"]]), function(category) {
-      by_category <- biology[["categories"]][[category]]
-      per_recruit <- biology[["per_recruit"]][category, , drop = FALSE]
-      sum(per_recruit * by_category[["proportion_female"]] *
-        by_category[["proportion_mature_at_age"]][1, ] *
-        spawning_at_age(by_category))
-    })
-  } else {
-    lapply(schedule[["recruits_enter"]], function(category) {
-      by_category <- biology[["categories"]][[category]]
-      per_recruit <- numbers_per_recruit(by_category[["mortality_M"]][1, ])
-      by_category[["recruitment_proportion"]] *
-        sum(per_recruit * by_category[["proportion_female"]] *
-          by_category[["proportion_mature_at_age"]][1, ] *
-          spawning_at_age(by_category))
-    })
-  }
   list(
     type = population_data[["module_types"]][["recruitment"]],
     process = recruitment_process,
     lag = schedule[["recruitment_lag"]],
+    # The categories recruits enter, each recorded with its share of a
+    # year's recruits (event_recruitment()).
+    categories = schedule[["recruits_enter"]],
     rzero = recruitment_parameters[["R0"]],
     stock_recruit_parameters = recruitment_parameters[setdiff(
       names(recruitment_parameters),
@@ -916,7 +854,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
       n_initial_devs + seq_len(biology[["n_years"]] - 1)
     ],
     initial_devs = process_values[seq_len(n_initial_devs)],
-    phi_0 = Reduce(`+`, per_category)
+    phi_0 = biology[["per_recruit"]][["spawning_output"]]
   )
 }
 
@@ -944,9 +882,21 @@ schedule_model <- function(module_parameters, model_data) {
   biology <- schedule_biology(module_parameters, model_data)
   fished <- apply_index_catchability(
     module_parameters, model_data, biology,
-    run_history(biology, schedule, unfished = FALSE)[["records"]]
+    run_history(
+      biology, schedule, schedule[["events"]], biology[["numbers"]]
+    )[["records"]]
   )
-  unfished <- run_history(biology, schedule, unfished = TRUE)[["records"]]
+  # In every year, each category's unfished recruits are its unfished
+  # numbers at the youngest age, R0 times its share (per_recruit()).
+  unfished_recruits <- lapply(
+    seq_along(biology[["categories"]]), function(category) {
+      rep(biology[["unfished_numbers"]][category, 1], biology[["n_years"]] + 1)
+    }
+  )
+  unfished <- run_history(
+    biology, schedule, schedule[["unfished_events"]],
+    biology[["unfished_numbers"]], unfished_recruits
+  )[["records"]]
   categories <- biology[["categories"]]
   weight_at_age <- lapply(categories, `[[`, "weight_at_age")
   biomass <- function(numbers_at_age) {
@@ -956,6 +906,7 @@ schedule_model <- function(module_parameters, model_data) {
   }
   by_category <- list(
     numbers_at_age = fished[["numbers_at_age"]],
+    expected_recruitment = fished[["expected_recruitment_by_category"]],
     unfished_numbers_at_age = unfished[["numbers_at_age"]],
     biomass = biomass(fished[["numbers_at_age"]]),
     unfished_biomass = biomass(unfished[["numbers_at_age"]]),
@@ -1032,8 +983,12 @@ schedule_model <- function(module_parameters, model_data) {
 #' names of model_quantities
 #'
 #' With 1 category these are its values. With more, each is the mean over
-#' the categories weighted by numbers at age at the start of the year. The
-#' report reads them for every category.
+#' the categories weighted by numbers at age at the start of the year, and
+#' the youngest age by each category's recruits of the year. Recruits that
+#' enter at the year boundary are the youngest age at the start of the year.
+#' Those that enter within the year are not, so with only those the youngest
+#' age would have no fish to weight by. The report reads them for every
+#' category.
 #'
 #' @param biology The output of schedule_biology().
 #' @param by_category The population quantities by category.
@@ -1044,7 +999,15 @@ schedule_model <- function(module_parameters, model_data) {
 #' @noRd
 schedule_reported_biology <- function(biology, by_category, categories,
                                       weight_at_age = FALSE) {
-  numbers <- by_category[["numbers_at_age"]][categories]
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  numbers <- Map(
+    function(numbers_at_age, recruits) {
+      numbers_at_age[, 1] <- recruits
+      numbers_at_age
+    }, by_category[["numbers_at_age"]][categories],
+    by_category[["expected_recruitment"]][categories]
+  )
   pooled <- function(name) {
     values <- lapply(biology[["categories"]][categories], `[[`, name)
     if (length(values) == 1) {
@@ -1152,8 +1115,8 @@ population_by_category <- function(biology, by_category, records, model_data) {
   numbers <- by_category[["numbers_at_age"]]
   quantities <- list(
     biomass = by_category[["biomass"]],
-    # Recruits are the youngest age at the start of each year.
-    expected_recruitment = lapply(numbers, function(x) x[, 1]),
+    # Each category's recruits by the year they enter, at their time.
+    expected_recruitment = by_category[["expected_recruitment"]],
     mortality_F = rate("mortality_F"),
     mortality_M = rate("mortality_M"),
     mortality_Z = rate("mortality_Z"),

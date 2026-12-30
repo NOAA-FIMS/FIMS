@@ -13,7 +13,8 @@ add_transition(
   module_type = c("Logistic", "AdditiveLogistic"),
   ...,
   estimation_type = "fixed_effects",
-  data = NULL
+  data = NULL,
+  transition_fraction = NULL
 )
 }
 \arguments{
@@ -42,24 +43,35 @@ for the model's middle age, the starting inflection point of a Logistic
 transition given no values. Without it, the ages come from the rows of
 \code{parameters}. With Equilibrium initial numbers no row may have an age,
 and \code{add_transition()} stops.}
+
+\item{transition_fraction}{The time of year the fish move, from 0 up to
+but not including 1: 1 value, or 1 per model year named by year, such as
+\code{c("2001" = 0.25, "2002" = 0.3)}. \code{NULL}, the default, and 0 are the
+year boundary. It is written as 1 constant Transition row with the label
+\code{transition_fraction}, or 1 per year. Each model year runs the
+transition once, at that year's time, so when the time changes between
+years, 1 cohort moves twice within a year or misses a move.}
 }
 \value{
 The parameter tibble with the transition's rows.
 }
 \description{
 Fish move from each \code{from} level to the \code{to} level at the same position,
-once a year after ageing and before recruitment. Each pair is 1 flow, and
-it applies to every category with the \code{from} level, such as both sexes in
-the west. All flows of 1 transition act at once, on the numbers before any
-fish move. 2 transitions cannot act on the same category, as the result
+once a year. By default they move at the year boundary, after ageing and
+before recruitment, and with \code{transition_fraction} they move at that time
+of the year. Each pair is 1 flow, and it applies to every category with the
+\code{from} level, such as both sexes in the west. All flows of 1 transition
+act at once, on the numbers before any fish move. 2 transitions on the
+same category must move fish at different times, as at 1 time the result
 would depend on which runs first.
 }
 \details{
 The forms:
 \itemize{
 \item \code{"Logistic"}, a flow form: each flow moves p(a) = 1 / (1 + exp(-slope
-(a - inflection_point))) of the fish at age a. Give the flows in \code{from}
-and \code{to}, with 1 flow at most out of each level. Its parameters are
+(a - inflection_point))) of the fish at age a, and at a fraction t of
+the year, p(a + t) of the fish of age a. Give the flows in \code{from} and
+\code{to}, with 1 flow at most out of each level. Its parameters are
 \code{inflection_point} and \code{slope}.
 \item \code{"AdditiveLogistic"}, a matrix form: it has a flow between every pair of
 levels of the axis, so it takes no \code{from} and \code{to}. The flows out of 1
@@ -87,6 +99,17 @@ parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
     transition_name = "SexChange", axis = "sex", from = "female",
     to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
     estimation_type = "constant"
+  )
+# Fish mature after the spring spawning season, a quarter of the way
+# through the year.
+parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
+  add_partition(maturity = c("immature", "mature")) |>
+  add_recruitment_split(maturity = c(immature = 1, mature = 0)) |>
+  add_transition(
+    transition_name = "Maturing", axis = "maturity", from = "immature",
+    to = "mature", module_type = "Logistic", inflection_point = 4,
+    slope = 1.5, estimation_type = "constant",
+    transition_fraction = 0.25
   )
 # Movement between every pair of areas, by from area and year
 parameters <- setup_default_parameters(FIMSFrame(data_big)) |>

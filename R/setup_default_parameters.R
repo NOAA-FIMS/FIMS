@@ -1131,9 +1131,10 @@ setup_default_NaturalMortality <- function(
 #' of the population: the numbers at age in the first model year, including
 #' that year's recruits. The forms are:
 #' * `"Equilibrium"`, the default: the unfished numbers at age
-#'   \eqn{N^U_a}, from unfished recruitment \eqn{R_0} and natural mortality
-#'   in the first year, scaled by an offset and by the recruitment deviation
-#'   \eqn{\epsilon} of each cohort:
+#'   \eqn{N^U_a}, unfished recruitment \eqn{R_0} times the numbers per
+#'   recruit, which follow 1 recruit through the first year's natural
+#'   mortality, transitions, and recruitment times, scaled by an offset and
+#'   by the recruitment deviation \eqn{\epsilon} of each cohort:
 #'   \deqn{N_a = N^U_a \exp\left(\delta + \epsilon_{y_1 - (a - a_1)}\right),}
 #'   where \eqn{\delta} is `log_init_rzero_offset`, \eqn{a_1} is the
 #'   youngest age and \eqn{y_1} is the first year. The deviations are the

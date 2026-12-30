@@ -65,6 +65,7 @@ default_model <- model_objective(default_parameters, data_4_model)
 survey_at_start <- model_objective(default_parameters, survey_at(0))
 survey_at_half <- model_objective(default_parameters, survey_at(0.5))
 n_ages <- get_n_ages(data_4_model)
+n_years <- get_n_years(data_4_model)
 
 ## IO correctness ----
 test_that("step_year() works with correct inputs", {
@@ -127,6 +128,116 @@ test_that("step_year() takes each category's catch from its own numbers", {
   expect_equal(
     object = report[["total_catch_numbers"]][[1]],
     expected = report[["total_catch_numbers"]][[east]],
+    tolerance = 1e-12
+  )
+})
+
+test_that("step_year() adds recruits at their time within the year", {
+  # Recruits settle in the spring, at 0.3 of the year, or in the fall, at
+  # 0.8, with 0.6 and 0.4 of each year's recruits.
+  settlement <- default_parameters |>
+    uniform_partition(axis = "settlement", levels = c("spring", "fall")) |>
+    dplyr::mutate(value = dplyr::case_when(
+      label %in% "recruitment_proportion" & settlement %in% "spring" ~ 0.6,
+      label %in% "recruitment_proportion" & settlement %in% "fall" ~ 0.4,
+      .default = value
+    )) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Population", label = "recruitment_fraction",
+      settlement = c("spring", "fall"), value = c(0.3, 0.8),
+      estimation_type = "constant"
+    ))
+  report <- model_objective(
+    settlement,
+    FIMSFrame(data_with_axis(
+      axis = "settlement", fecundity = list(spring = 1, fall = 1)
+    ))
+  )[["report"]]
+  # Population quantities are pooled, then by category, each by year and
+  # then age.
+  spring <- 2
+  fall <- 3
+  by_year <- function(values) matrix(values, ncol = n_ages, byrow = TRUE)
+  recruits <- report[["expected_recruitment"]]
+  # The first year's recruits are the youngest age of the initial numbers,
+  # split evenly by uniform_partition(). Later years' come from the
+  # stock-recruit curve.
+  later_years <- 2:(n_years + 1)
+  #' @description Test that each settlement category gets its share of the year's recruits from the stock-recruit curve, 0.6 in the spring and 0.4 in the fall.
+  expect_equal(
+    object = cbind(recruits[[spring]], recruits[[fall]])[later_years, ],
+    expected = recruits[[1]][later_years] %o% c(0.6, 0.4),
+    tolerance = 1e-12
+  )
+  numbers <- by_year(report[["numbers_at_age"]][[spring]])
+  mortality_Z <- by_year(report[["mortality_Z"]][[spring]])
+  years <- seq_len(n_years)
+  #' @description Test that recruits are labeled by the year they enter: the spring recruits of year y, after 0.7 of a year of Z, are age 2 at the start of year y + 1.
+  expect_equal(
+    object = numbers[years + 1, 2],
+    expected = recruits[[spring]][years] * exp(-0.7 * mortality_Z[years, 1]),
+    tolerance = 1e-12
+  )
+  fall_numbers <- by_year(report[["numbers_at_age"]][[fall]])
+  fall_Z <- by_year(report[["mortality_Z"]][[fall]])
+  #' @description Test that the fall recruits of year y, after 0.2 of a year of Z, are age 2 at the start of year y + 1.
+  expect_equal(
+    object = fall_numbers[years + 1, 2],
+    expected = recruits[[fall]][years] * exp(-0.2 * fall_Z[years, 1]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the youngest age has no fish at the start of the year when recruits enter within it.
+  expect_true(all(numbers[, 1] == 0 & fall_numbers[, 1] == 0))
+  # Both categories have the same rates, so their mean is the same rates.
+  #' @description Test that rates pooled over categories equal each category's rates, with the youngest age weighted by recruits, as it has no fish at the start of the year.
+  for (rate in c("mortality_M", "mortality_F", "mortality_Z", "proportion_mature_at_age")) {
+    expect_equal(
+      object = report[[rate]][[1]],
+      expected = report[[rate]][[spring]],
+      tolerance = 1e-12,
+      label = rate
+    )
+  }
+
+  recruitment_fraction <- function(parameters, value, ...) {
+    dplyr::bind_rows(parameters, tibble::tibble(
+      module_name = "Population", label = "recruitment_fraction",
+      value = value, estimation_type = "constant", ...
+    ))
+  }
+  at_boundary <- model_objective(
+    recruitment_fraction(default_parameters, 0), data_4_model
+  )
+  #' @description Test that a recruitment fraction of 0, the year boundary, gives exactly the objective, gradient, and report of no recruitment fraction.
+  expect_identical(
+    object = list(
+      at_boundary[["obj"]][["fn"]](at_boundary[["obj"]][["par"]]),
+      at_boundary[["obj"]][["gr"]](at_boundary[["obj"]][["par"]]),
+      at_boundary[["report"]]
+    ),
+    expected = list(
+      default_model[["obj"]][["fn"]](default_model[["obj"]][["par"]]),
+      default_model[["obj"]][["gr"]](default_model[["obj"]][["par"]]),
+      default_model[["report"]]
+    )
+  )
+  # 2 settlement levels with the same biology, each with half the recruits,
+  # and 1 row with NA on the axis, which gives both levels 1 time.
+  same_time <- model_objective(
+    default_parameters |>
+      uniform_partition(axis = "settlement", levels = c("spring", "fall")) |>
+      recruitment_fraction(0.3, settlement = NA_character_),
+    FIMSFrame(data_with_axis(
+      axis = "settlement", fecundity = list(spring = 1, fall = 1)
+    ))
+  )
+  no_axis <- model_objective(
+    recruitment_fraction(default_parameters, 0.3), data_4_model
+  )
+  #' @description Test that 2 settlement levels with the same biology and 1 recruitment time for both give the objective of the model with no axis and that time.
+  expect_equal(
+    object = same_time[["obj"]][["fn"]](same_time[["obj"]][["par"]]),
+    expected = no_axis[["obj"]][["fn"]](no_axis[["obj"]][["par"]]),
     tolerance = 1e-12
   )
 })
@@ -394,6 +505,65 @@ test_that("step_year() returns correct outputs for edge cases", {
   expect_equal(
     object = pulsed[["numbers"]],
     expected = matrix(c(100 * exp(-removal), 50), 1),
+    tolerance = 1e-12
+  )
+
+  # Spring recruits enter at the year boundary and fall recruits at 0.5, so
+  # the boundary computes each year's recruits and the fall event reads them.
+  mixed <- default_parameters |>
+    uniform_partition(axis = "settlement", levels = c("spring", "fall")) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Population", label = "recruitment_fraction",
+      settlement = c("spring", "fall"), value = c(0, 0.5),
+      estimation_type = "constant"
+    ))
+  report <- model_objective(
+    mixed,
+    FIMSFrame(data_with_axis(
+      axis = "settlement", fecundity = list(spring = 1, fall = 1)
+    ))
+  )[["report"]]
+  by_year <- function(values) matrix(values, ncol = n_ages, byrow = TRUE)
+  recruits <- report[["expected_recruitment"]]
+  years <- seq_len(n_years)
+  spring_numbers <- by_year(report[["numbers_at_age"]][[2]])
+  fall_numbers <- by_year(report[["numbers_at_age"]][[3]])
+  fall_Z <- by_year(report[["mortality_Z"]][[3]])
+  #' @description Test that recruits that enter at the year boundary are the youngest age at the start of the year they are labeled by.
+  expect_equal(
+    object = spring_numbers[years, 1],
+    expected = recruits[[2]][years],
+    tolerance = 1e-12
+  )
+  #' @description Test that recruits that enter at 0.5 of the year, in a model where others enter at the boundary, enter once with their share and are age 2 the next year after 0.5 of a year of Z.
+  expect_equal(
+    object = fall_numbers[years + 1, 2],
+    expected = recruits[[2]][years] * exp(-0.5 * fall_Z[years, 1]),
+    tolerance = 1e-12
+  )
+
+  # Recruits enter at the year boundary in odd years and at 0.5 in even
+  # years.
+  fractions <- rep(c(0, 0.5), length.out = n_years)
+  by_year_input <- dplyr::bind_rows(default_parameters, tibble::tibble(
+    module_name = "Population", label = "recruitment_fraction",
+    timing = get_start_year(data_4_model):get_end_year(data_4_model),
+    value = fractions, estimation_type = "constant"
+  ))
+  report <- model_objective(by_year_input, data_4_model)[["report"]]
+  numbers <- by_year(report[["numbers_at_age"]][[1]])
+  mortality_Z <- by_year(report[["mortality_Z"]][[1]])
+  recruits <- report[["expected_recruitment"]][[1]]
+  #' @description Test that a recruitment fraction that changes by year brings each year's recruits in once, at the year's time, so they are age 2 the next year after 1 minus that time of Z.
+  expect_equal(
+    object = numbers[years + 1, 2],
+    expected = recruits[years] * exp(-(1 - fractions) * mortality_Z[years, 1]),
+    tolerance = 1e-12
+  )
+  #' @description Test that the youngest age holds the year's recruits at the start of a year when they enter at the boundary, and none when they enter within it.
+  expect_equal(
+    object = numbers[years, 1],
+    expected = dplyr::if_else(fractions == 0, recruits[years], 0),
     tolerance = 1e-12
   )
 })

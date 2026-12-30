@@ -21,6 +21,35 @@ schedule_input <- function(module_name, label, value, timing = NA_real_) {
   )
 }
 
+# Recruits settle in the spring, at 0.3 of the year, or in the fall, at 0.8.
+settlement <- uniform_partition(
+  default_parameters, "settlement", c("spring", "fall")
+)
+settlement_data <- data_with_axis(
+  "settlement",
+  fecundity = list(spring = 1, fall = 1)
+)
+settlement_times <- schedule_input(
+  "Population", "recruitment_fraction", c(0.3, 0.8)
+) |>
+  dplyr::mutate(settlement = c("spring", "fall"))
+
+#' A sex change from female to male
+#'
+#' @param parameters A 2-sex parameter tibble.
+#' @param name The transition name.
+#' @param fraction The `transition_fraction` argument of add_transition().
+#' @param from,to The sexes.
+sex_change <- function(parameters, name, fraction, from = "female",
+                       to = "male") {
+  add_transition(
+    parameters, name, "sex",
+    from = from, to = to, module_type = "Logistic",
+    inflection_point = 6, slope = 1, estimation_type = "constant",
+    transition_fraction = fraction
+  )
+}
+
 # The 2-sex example: spawning at 0.4 of the year and the survey at 0.5.
 two_sex <- uniform_partition(default_parameters) |>
   dplyr::bind_rows(schedule_input("Population", "spawning_fraction", 0.4))
@@ -80,6 +109,44 @@ test_that("get_schedule() works with correct inputs", {
   expect_equal(
     object = dplyr::filter(schedule, name == "spawning_output")[["fraction"]],
     expected = rep(c(0, 0.25), each = n_years / 2)
+  )
+
+  schedule <- get_schedule(
+    dplyr::bind_rows(settlement, settlement_times), settlement_data
+  ) |>
+    expect_output("4 time points in the year: 0, 0.3, 0.8, 1")
+  # The first year's recruits are the youngest age of the initial numbers.
+  #' @description Test that get_schedule() adds the recruits of each settlement category at its time within the year, from the initial numbers in the first year.
+  expect_equal(
+    object = dplyr::filter(schedule, run == "recruitment", year <= 2)[
+      c("year", "fraction", "name", "categories")
+    ],
+    expected = tibble::tibble(
+      year = c(1L, 1L, 2L, 2L),
+      fraction = c(0.3, 0.8, 0.3, 0.8),
+      name = rep(c(
+        "recruitment (initial numbers)", "recruitment (spawning y - 1)"
+      ), each = 2),
+      categories = rep(c("spring", "fall"), 2)
+    )
+  )
+
+  # The change is at the year boundary in the first 15 years and at 0.25 of
+  # the year after them.
+  by_year <- uniform_partition(default_parameters) |>
+    sex_change(
+      "SexChange", stats::setNames(rep(c(0, 0.25), each = 15), 1:n_years)
+    )
+  schedule <- get_schedule(by_year, data_with_axis()) |>
+    expect_output()
+  # A change at the year boundary is the last event of the year before, so
+  # the first year has none.
+  #' @description Test that get_schedule() runs a transition at the year boundary in the years its fraction is 0 and at its fraction in the others.
+  expect_equal(
+    object = dplyr::filter(schedule, run == "transition")[c("year", "fraction")],
+    expected = tibble::tibble(
+      year = 2:n_years, fraction = rep(c(0, 0.25), times = c(14, 15))
+    )
   )
 })
 
@@ -216,6 +283,93 @@ test_that("get_schedule() returns correct error messages", {
     ),
     regexp = "needs .*spawning_output\\[0\\]"
   )
+  #' @description Test that get_schedule() refuses recruits that enter before spawning with a lag of 0, as they would read spawning output that is not made yet.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        default_parameters,
+        schedule_input("Population", "recruitment_fraction", 0.3),
+        schedule_input("Population", "spawning_fraction", 0.5),
+        schedule_input("Recruitment", "recruitment_lag", 0)
+      ),
+      data_4_model
+    ),
+    regexp = "at fraction 0.3 of year 2 needs\\s+.spawning_output\\[2\\]"
+  )
+  #' @description Test that get_schedule() refuses settlement times that leave out a category recruits enter.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(settlement, settlement_times[1, ]),
+      settlement_data
+    ),
+    regexp = "Recruits enter .fall., and no\\s+.recruitment_fraction. row"
+  )
+  #' @description Test that get_schedule() refuses 2 recruitment times for 1 category, here from a row for every category and a row for the spring.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        settlement,
+        dplyr::mutate(settlement_times, settlement = c(NA, "spring"))
+      ),
+      settlement_data
+    ),
+    regexp = ".spring. has 2 recruitment\\s+times"
+  )
+  #' @description Test that get_schedule() refuses a recruitment time with a level that is not a level of the partition.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        settlement,
+        dplyr::mutate(settlement_times, settlement = c("spring", "winter"))
+      ),
+      settlement_data
+    ),
+    regexp = "covers no category"
+  )
+  #' @description Test that get_schedule() refuses a recruitment time that covers only categories recruits do not enter, as nothing reads it.
+  expect_error(
+    object = get_schedule(
+      uniform_partition(default_parameters) |>
+        dplyr::mutate(value = dplyr::case_when(
+          label %in% "recruitment_proportion" & sex %in% "female" ~ 1,
+          label %in% "recruitment_proportion" & sex %in% "male" ~ 0,
+          .default = value
+        )) |>
+        dplyr::bind_rows(
+          schedule_input("Population", "recruitment_fraction", c(0.3, 0.5)) |>
+            dplyr::mutate(sex = c(NA, "male"))
+        ),
+      FIMSFrame(data_with_axis())
+    ),
+    regexp = "for\\s+.male.\\s+covers\\s+no\\s+category\\s+that\\s+recruits\\s+enter"
+  )
+  #' @description Test that get_schedule() refuses recruits that enter within the year of a 1-year model, as the year after it would have none.
+  one_year_frame <- data_big |>
+    dplyr::filter(
+      is.na(timing) | timing == 1 | (type == "weight_at_age" & timing == 2)
+    ) |>
+    FIMSFrame()
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        setup_default_parameters(one_year_frame),
+        schedule_input("Population", "recruitment_fraction", 0.3)
+      ),
+      one_year_frame
+    ),
+    regexp = "Recruits\\s+enter\\s+within\\s+the\\s+year\\s+in\\s+a\\s+model\\s+with\\s+1\\s+year"
+  )
+  #' @description Test that get_schedule() refuses a recruitment fraction of 1, which is the next year's boundary.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(
+        default_parameters,
+        schedule_input("Population", "recruitment_fraction", 1)
+      ),
+      data_4_model
+    ),
+    regexp = "outside 0 to 1"
+  )
   #' @description Test that get_schedule() refuses a spawning fraction of 1.
   expect_error(
     object = get_schedule(
@@ -277,7 +431,7 @@ test_that("get_schedule() returns correct error messages", {
     ),
     regexp = "1 row for\\s+each model year"
   )
-  #' @description Test that get_schedule() refuses a schedule input with axis levels.
+  #' @description Test that get_schedule() refuses axis levels on a schedule input other than recruitment_fraction.
   expect_error(
     object = get_schedule(
       dplyr::bind_rows(
@@ -287,7 +441,7 @@ test_that("get_schedule() returns correct error messages", {
       ),
       two_sex_data
     ),
-    regexp = "Schedule inputs have axis levels"
+    regexp = "have axis\\s+levels"
   )
   #' @description Test that get_schedule() refuses a time within the year on catch data with no end of its fishing window.
   expect_error(

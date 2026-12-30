@@ -109,10 +109,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = process_rules[["process_structures"]][[2]],
     expected = c("iid", "ar1_age", "ar1_age_year")
   )
-  #' @description Test that the schedule inputs are the spawning fraction and the recruitment lag.
+  #' @description Test that the schedule inputs are the spawning fraction, the recruitment fraction, and the recruitment lag.
   expect_setequal(
     object = rules[["label"]][rules[["is_input"]]],
-    expected = c("spawning_fraction", "recruitment_lag")
+    expected = c("spawning_fraction", "recruitment_fraction", "recruitment_lag")
   )
   #' @description Test that each table of forms is the one its declaration names.
   forms <- FIMS:::declared_forms()

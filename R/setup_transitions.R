@@ -1,4 +1,4 @@
-# Transitions: fish that move between categories at the year boundary
+# Transitions: fish that move between categories once a year
 #
 # A transition is a set of flows. A flow moves a proportion of the fish in 1
 # category to the category that differs from it on 1 axis, such as females in
@@ -7,14 +7,17 @@
 # module_name "Transition" and the user's name for the transition in
 # `transition_name`, as `fleet` names a fleet's selectivity. The from level
 # is in the axis column and the to level in the `to` column. NA on another
-# axis applies the flow to every level of that axis.
+# axis applies the flow to every level of that axis. A transition within the
+# year also has a `transition_fraction` row, its time, which the build reads
+# (read_schedule_inputs() in R/build_schedule.R).
 #
 # A form gives each flow 1 proportion by age from its parameters. It never
 # reads the numbers, so the build knows every flow, and get_schedule() prints
-# them. The transition runs after ageing and before recruitment, so a flow
-# reads the fish at their new age, and new recruits do not move in their
-# first year. All flows of 1 transition are computed from the numbers before
-# any fish move.
+# them. By default the transition runs at the year boundary, after ageing and
+# before recruitment, so a flow reads the fish at their new age, and new
+# recruits do not move in their first year. A transition at a fraction t of
+# the year reads age a + t. All flows of 1 transition are computed from the
+# numbers before any fish move.
 #
 # P[to, from] is the same transition as a matrix: each column sums to 1, and
 # the fish that stay are on the diagonal. The model applies the flows, not P,
@@ -63,16 +66,19 @@ transition_forms <- list(
 #' Add a transition between levels of 1 axis
 #'
 #' Fish move from each `from` level to the `to` level at the same position,
-#' once a year after ageing and before recruitment. Each pair is 1 flow, and
-#' it applies to every category with the `from` level, such as both sexes in
-#' the west. All flows of 1 transition act at once, on the numbers before any
-#' fish move. 2 transitions cannot act on the same category, as the result
+#' once a year. By default they move at the year boundary, after ageing and
+#' before recruitment, and with `transition_fraction` they move at that time
+#' of the year. Each pair is 1 flow, and it applies to every category with the
+#' `from` level, such as both sexes in the west. All flows of 1 transition
+#' act at once, on the numbers before any fish move. 2 transitions on the
+#' same category must move fish at different times, as at 1 time the result
 #' would depend on which runs first.
 #'
 #' The forms:
 #' * `"Logistic"`, a flow form: each flow moves p(a) = 1 / (1 + exp(-slope
-#'   (a - inflection_point))) of the fish at age a. Give the flows in `from`
-#'   and `to`, with 1 flow at most out of each level. Its parameters are
+#'   (a - inflection_point))) of the fish at age a, and at a fraction t of
+#'   the year, p(a + t) of the fish of age a. Give the flows in `from` and
+#'   `to`, with 1 flow at most out of each level. Its parameters are
 #'   `inflection_point` and `slope`.
 #' * `"AdditiveLogistic"`, a matrix form: it has a flow between every pair of
 #'   levels of the axis, so it takes no `from` and `to`. The flows out of 1
@@ -108,6 +114,13 @@ transition_forms <- list(
 #'   transition given no values. Without it, the ages come from the rows of
 #'   `parameters`. With Equilibrium initial numbers no row may have an age,
 #'   and `add_transition()` stops.
+#' @param transition_fraction The time of year the fish move, from 0 up to
+#'   but not including 1: 1 value, or 1 per model year named by year, such as
+#'   `c("2001" = 0.25, "2002" = 0.3)`. `NULL`, the default, and 0 are the
+#'   year boundary. It is written as 1 constant Transition row with the label
+#'   `transition_fraction`, or 1 per year. Each model year runs the
+#'   transition once, at that year's time, so when the time changes between
+#'   years, 1 cohort moves twice within a year or misses a move.
 #' @return The parameter tibble with the transition's rows.
 #' @keywords setup_default_parameters
 #' @export
@@ -120,6 +133,17 @@ transition_forms <- list(
 #'     transition_name = "SexChange", axis = "sex", from = "female",
 #'     to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
 #'     estimation_type = "constant"
+#'   )
+#' # Fish mature after the spring spawning season, a quarter of the way
+#' # through the year.
+#' parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
+#'   add_partition(maturity = c("immature", "mature")) |>
+#'   add_recruitment_split(maturity = c(immature = 1, mature = 0)) |>
+#'   add_transition(
+#'     transition_name = "Maturing", axis = "maturity", from = "immature",
+#'     to = "mature", module_type = "Logistic", inflection_point = 4,
+#'     slope = 1.5, estimation_type = "constant",
+#'     transition_fraction = 0.25
 #'   )
 #' # Movement between every pair of areas, by from area and year
 #' parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
@@ -137,7 +161,7 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
                            to = NULL,
                            module_type = c("Logistic", "AdditiveLogistic"),
                            ..., estimation_type = "fixed_effects",
-                           data = NULL) {
+                           data = NULL, transition_fraction = NULL) {
   module_type <- rlang::arg_match(module_type)
   estimation_type <- standard_estimation_type(estimation_type)
   values <- rlang::list2(...)
@@ -222,6 +246,24 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
       "i" = "Give each transition its own {.arg transition_name}."
     ))
   }
+  # 1 time for every year, or 1 per year named by the year.
+  fraction <- transition_fraction
+  fraction_years <- NA
+  if (length(fraction) > 1) {
+    fraction_years <- suppressWarnings(as.numeric(names(fraction)))
+  }
+  is_fraction <- is.numeric(fraction) && length(fraction) > 0 &&
+    !anyNA(fraction) && all(fraction >= 0 & fraction < 1)
+  is_named <- length(fraction) == 1 ||
+    (length(fraction_years) == length(fraction) && !anyNA(fraction_years))
+  if (!is.null(fraction) && !(is_fraction && is_named)) {
+    cli::cli_abort(c(
+      "x" = "{.arg transition_fraction} is {.val {fraction}}.",
+      "i" = "Give 1 fraction of the year, from 0 up to but not including 1,
+      or 1 per model year named by year, such as {.code c(\"2001\" = 0.25,
+      \"2002\" = 0.3)}."
+    ))
+  }
   rows <- purrr::map(labels, function(label) {
     tibble::tibble(
       module_name = "Transition", transition_name = transition_name,
@@ -231,6 +273,14 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
     )
   }) |>
     dplyr::bind_rows()
+  # The time is read when the model is built, so it is constant.
+  if (!is.null(fraction)) {
+    rows <- dplyr::bind_rows(rows, tibble::tibble(
+      module_name = "Transition", transition_name = transition_name,
+      label = "transition_fraction", timing = fraction_years,
+      value = unname(fraction), estimation_type = "constant"
+    ))
+  }
   dplyr::bind_rows(parameters, rows)
 }
 
@@ -245,12 +295,29 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param categories The category table.
+#' @param fractions The time of each transition with a `transition_fraction`
+#'   row, by transition name, 1 value per model year
+#'   (read_schedule_inputs()).
+#' @param years The model years.
 #' @return A list by transition name, in the order of their first rows. Each
-#'   has its `name`, `form`, `keys` (1 row per flow key, the levels and `to`)
-#'   and `flows` (1 row per flow: the `from` and `to` category, the `key` and
-#'   a printed `label`).
+#'   has its `name`, `form`, `keys` (1 row per flow key, the levels and `to`),
+#'   `flows` (1 row per flow: the `from` and `to` category, the `key` and a
+#'   printed `label`), and `fraction`, its time in each model year, 0 at the
+#'   year boundary.
 #' @noRd
-transition_flows <- function(parameters, categories) {
+transition_flows <- function(parameters, categories, fractions, years) {
+  unknown <- setdiff(names(fractions), parameters[["transition_name"]])
+  if (length(unknown) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val transition_fraction} rows name the transition{?s}
+      {.val {unknown}},
+      which {?has/have} no flows.",
+      "i" = "{.fn add_transition} writes a transition's flows and its
+      {.val transition_fraction} row together.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      == \"Transition\", label == \"transition_fraction\")}."
+    ))
+  }
   if (!"to" %in% names(parameters)) {
     return(list())
   }
@@ -324,27 +391,40 @@ transition_flows <- function(parameters, categories) {
         level."
       ))
     }
-    list(name = name, form = form, keys = keys, flows = flows)
+    fraction <- fractions[[name]]
+    if (is.null(fraction)) {
+      fraction <- rep(0, length(years))
+    }
+    list(
+      name = name, form = form, keys = keys, flows = flows,
+      fraction = fraction
+    )
   })
-  # Every transition runs at the year boundary. 2 that act on a shared
-  # category give a different result in each order, and the order must not
-  # come from the order of the rows. 2 on separate categories give the same
-  # result in either order.
+  # 2 transitions that act on a shared category at the same time give a
+  # different result in each order, and the order must not come from the
+  # order of the rows. 2 on separate categories, or at different times, give
+  # 1 result.
   acted_on <- lapply(transitions, function(transition) {
     unique(c(transition[["flows"]][["from"]], transition[["flows"]][["to"]]))
   })
   for (second in seq_along(acted_on)) {
     for (first in seq_len(second - 1)) {
       shared <- intersect(acted_on[[first]], acted_on[[second]])
-      if (length(shared) > 0) {
+      same_time <- transitions[[first]][["fraction"]] ==
+        transitions[[second]][["fraction"]]
+      if (length(shared) > 0 && any(same_time)) {
         flow_columns <- paste(c("transition_name", axes, "to"), collapse = ", ")
+        time <- transitions[[first]][["fraction"]][same_time][1]
+        year <- years[same_time][1]
         cli::cli_abort(c(
           "x" = "The transitions {.val {names[c(first, second)]}} both act on
-          {.val {category_labels(categories)[shared]}}.",
-          "i" = "Both run at the year boundary, and FIMS does not order 2
-          transitions on the same category, as the result depends on the
-          order. Give each transition its own categories, or keep 1 of
-          them.",
+          {.val {category_labels(categories)[shared]}} at fraction
+          {.val {time}} of year {year}.",
+          "i" = "FIMS does not order 2 transitions on the same category at 1
+          time, as the result depends on the order. Give them different times
+          with the {.arg fraction} argument of {.fn add_transition}, give each
+          its own categories, or keep 1 of them. A fraction of 0 is the year
+          boundary.",
           "i" = "Check the flows with {.code dplyr::filter(parameters,
           module_name == \"Transition\") |> dplyr::count({flow_columns})}."
         ))
@@ -484,79 +564,4 @@ transition_proportions <- function(transition, values, ages, year = 1) {
     })
   }
   do.call(rbind, by_flow)
-}
-
-#' Unfished numbers at age per recruit by category, with the transitions
-#'
-#' Recruits enter by their share. Each year the fish survive natural
-#' mortality, age, then take the transitions' flows at their new age, in
-#' schedule order. The transitions at age a form the matrix P_a[to, from], so
-#' with survival S_a = exp(-M_a) by category, numbers per recruit are
-#' n_1 = shares, n_a = P_a S_(a-1) n_(a-1), and in the plus group
-#' n_A = P_A (S_(A-1) n_(A-1) + S_A n_A), which is solved for n_A. With no
-#' transitions, P is the identity, and each category is numbers_per_recruit()
-#' times its share.
-#'
-#' @param mortality_M Natural mortality, `[category, age]`.
-#' @param shares A list with the share of recruits of each category, 0
-#'   where recruits do not enter.
-#' @param transitions A list of transitions, each with its `flows` and the
-#'   `proportions` of each flow by age, `[flow, age]`, in the year the
-#'   equilibrium is for.
-#' @return Numbers per recruit, `[category, age]`, with the dimnames of
-#'   `mortality_M`.
-#' @noRd
-numbers_per_recruit_by_category <- function(mortality_M, shares,
-                                            transitions) {
-  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
-  "[<-" <- RTMB::ADoverload("[<-")
-  n_categories <- nrow(mortality_M)
-  n_ages <- ncol(mortality_M)
-  # Survival over 1 year, [category, age].
-  survival <- exp(-mortality_M)
-  transition_matrix <- function(age) {
-    product <- diag(n_categories)
-    for (transition in transitions) {
-      step <- diag(n_categories)
-      flows <- transition[["flows"]]
-      for (flow in seq_len(nrow(flows))) {
-        from <- flows[["from"]][flow]
-        to <- flows[["to"]][flow]
-        proportion <- transition[["proportions"]][flow, age]
-        step[from, from] <- step[from, from] - proportion
-        step[to, from] <- step[to, from] + proportion
-      }
-      product <- step %*% product
-    }
-    product
-  }
-  # Numbers per recruit by age, each a vector by category.
-  numbers <- vector("list", n_ages)
-  numbers[[1]] <- numeric(n_categories)
-  for (category in seq_len(n_categories)) {
-    numbers[[1]][category] <- shares[[category]]
-  }
-  for (age in seq_len(n_ages)[-1]) {
-    survivors <- survival[, age - 1, drop = FALSE] * numbers[[age - 1]]
-    moved <- transition_matrix(age)
-    if (age < n_ages) {
-      numbers[[age]] <- moved %*% survivors
-    } else {
-      # P_A S_A: column j of P_A times the survival of category j.
-      moved_and_survived <- moved
-      for (category in seq_len(n_categories)) {
-        moved_and_survived[, category] <- moved[, category] *
-          survival[category, age]
-      }
-      # RTMB::solve() records the solve on the tape. base::solve() would
-      # not.
-      numbers[[age]] <- RTMB::solve(
-        diag(n_categories) - moved_and_survived, moved %*% survivors
-      )
-    }
-  }
-  # 1 column per age.
-  per_recruit <- do.call(cbind, numbers)
-  dimnames(per_recruit) <- dimnames(mortality_M)
-  per_recruit
 }

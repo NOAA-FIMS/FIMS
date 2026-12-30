@@ -404,7 +404,7 @@ draw <- function() {
       title = "Transitions", file = "transition_flows()",
       body = paste(
         "Each transition becomes its flows, pairs of categories that differ",
-        "on 1 axis. 2 transitions cannot share a category."
+        "on 1 axis, at its time. 2 on 1 category need different times."
       )
     ),
     list(
@@ -522,13 +522,14 @@ draw <- function() {
     col = run, body_size = 6.8
   )
   used <- box(27.3, 66.7, 31.3, 53.1, "Schedule core",
-    file = "R/core_schedule_events.R, R/core_schedule_step_year.R",
+    file = "R/core_schedule_*.R, R/core_per_recruit.R",
     body = paste(
       "It carries N[category, age], Z, and F and catch by fleet.",
       "step_year() runs the events in order. Between events, N \u00d7",
       "exp(-Z dt), and",
-      "Baranov catch by fleet over dt. Example: get_schedule() for 2",
-      "sexes and 2 areas with movement, years 2\u00ad30."
+      "Baranov catch by fleet over dt. per_recruit() steps 1 recruit",
+      "through a year. Example: get_schedule() for 2 sexes and 2 areas",
+      "with movement, years 2\u00ad30."
     ),
     col = run, fill = "#FFFDF8", body_size = 6.8
   )
@@ -1144,18 +1145,19 @@ structure_events <- list(
     )
   ),
   list(
-    title = "Transitions", at = "at 0",
+    title = "Transitions", at = "at 0 or their time",
     text = paste(
       "Fish move between levels of an axis, such as areas or maturity",
-      "stages, by the proportion that takes each flow."
+      "stages, by the proportion that takes each flow. At fraction t, age a",
+      "reads a + t."
     )
   ),
   list(
-    title = "Recruitment", at = "at 0",
+    title = "Recruitment", at = "at 0 or their time",
     text = paste(
       "The stock\u00adrecruit curve at the spawning output of year y - lag,",
-      "times exp(deviation), split among categories. A process on log_r",
-      "estimates R around the curve instead."
+      "times exp(deviation), split among categories, each at its own time.",
+      "A process on log_r estimates R around the curve instead."
     )
   ),
   list(
@@ -1340,8 +1342,9 @@ draw_structure <- function() {
     list(
       title = "Initial numbers", file = "R/module_initial_numbers.R",
       body = paste(
-        "Equilibrium, from R0 and first\u00adyear M, or free numbers at",
-        "age. With log_r, Equilibrium starts at the unfished age structure."
+        "Equilibrium, from R0 and 1 recruit through the first year, or free",
+        "numbers at age. With log_r, Equilibrium starts at the unfished age",
+        "structure."
       )
     ),
     list(
@@ -1349,7 +1352,8 @@ draw_structure <- function() {
       file = "R/setup_partition.R, R/setup_transitions.R",
       body = paste(
         "Axes such as sex, area or maturity, and flows between levels:",
-        "Logistic or AdditiveLogistic."
+        "Logistic or AdditiveLogistic, at the year boundary or a fraction",
+        "of the year."
       )
     ),
     list(

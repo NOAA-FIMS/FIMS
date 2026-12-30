@@ -35,6 +35,7 @@ model_files <- c(
   "module_growth.R", "density_functions.R", "core_age_to_length_keys.R",
   "core_math.R", "module_registry.R", "build_parameters.R", "output_report.R",
   "utils.R", "core_schedule_step_year.R", "core_schedule_events.R",
+  "core_per_recruit.R",
   "module_sets.R", "setup_transitions.R", "module_natural_mortality.R",
   "module_initial_numbers.R", "module_catchability.R", "module_retention.R",
   "data_types.R", "setup_partition.R",

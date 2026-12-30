@@ -70,25 +70,6 @@ mean_recruitment <- function(spawning_biomass, phi_0, R0) {
   R0
 }
 
-#' Unfished numbers at age per recruit
-#'
-#' Survival to each age from natural mortality alone. The plus group holds
-#' all older ages, the sum of a geometric series, so its survival is divided
-#' by 1 - exp(-M) at the oldest age.
-#'
-#' @param mortality_M Natural mortality at age, 1 value per age.
-#' @return Numbers at age per recruit.
-#' @noRd
-numbers_per_recruit <- function(mortality_M) {
-  # RTMB: lets c(1, value) keep AD values that depend on parameters.
-  "c" <- RTMB::ADoverload("c")
-  n_ages <- length(mortality_M)
-  survival_to_age <- c(1, exp(-cumsum(mortality_M[-n_ages])))
-  survival_to_age[n_ages] <- survival_to_age[n_ages] /
-    (1 - exp(-mortality_M[n_ages]))
-  survival_to_age
-}
-
 # Recruitment processes
 #
 # A process gives log recruitment in a year from that year's value of its

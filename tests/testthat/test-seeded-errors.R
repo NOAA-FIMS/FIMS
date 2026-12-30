@@ -418,8 +418,8 @@ test_that("a misspelled name in the schedule core's biology or records stops the
   })
   local({
     local_mocked_bindings(
-      new_state = function(biology, schedule, unfished) {
-        state <- original_new_state(biology, schedule, unfished)
+      new_state = function(biology, schedule, numbers, recruits = NULL) {
+        state <- original_new_state(biology, schedule, numbers, recruits)
         records <- state[["records"]]
         names(records)[names(records) == "spawning_output"] <-
           "spawning_outputs"

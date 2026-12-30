@@ -59,16 +59,18 @@ test_that("event_ageing() works with correct inputs", {
   #' @description Test that event_ageing() multiplies the aged fish by exp() of the survival deviation of the year they age into.
   expect_equal(
     object = FIMS:::event_ageing(
-      state = list(numbers = numbers, year = 1, unfished = FALSE),
-      event = list(categories = 1:3), biology = with_deviation
+      state = list(numbers = numbers, year = 1),
+      event = list(categories = 1:3, survival_deviations = TRUE),
+      biology = with_deviation
     )[["numbers"]],
     expected = doubled
   )
-  #' @description Test that event_ageing() leaves out survival deviations in the unfished history.
+  #' @description Test that event_ageing() leaves out survival deviations when its event has none, as in the unfished schedule.
   expect_equal(
     object = FIMS:::event_ageing(
-      state = list(numbers = numbers, year = 1, unfished = TRUE),
-      event = list(categories = 1:3), biology = with_deviation
+      state = list(numbers = numbers, year = 1),
+      event = list(categories = 1:3, survival_deviations = FALSE),
+      biology = with_deviation
     )[["numbers"]],
     expected = aged
   )
