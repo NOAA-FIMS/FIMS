@@ -23,8 +23,7 @@
 #'
 #' Models are run in parallel for computational efficiency. Use `module_name`
 #' when the same parameter label exists in more than 1 module. Parameters with
-#' more than 1 row in a module (for example, 1 per fleet, year, or age) cannot
-#' be profiled yet.
+#' more than 1 row in a module can be selected with `at`.
 #'
 #' @param model A FIMSFit object returned by [FIMS::fit_fims()]. Used to extract
 #'   the estimated value of the parameter being profiled.
@@ -56,6 +55,11 @@
 #' @param length An integer specifying the number of points in the likelihood
 #'   profile. Default is `5`. Use an odd number to include the estimated value.
 #'   Must be a positive integer. Values above 50 will generate a warning
+#'
+#' @param at A named list of single index values from the parameters table,
+#'   for example `list(fleet = "survey1")` or `list(timing = 5, age = 2)`.
+#'   Use fleet, timing, age, length or a partition axis. The selected
+#'   label, module and indices must identify one row.
 #'
 #' @return
 #' A list with two named elements:
@@ -132,7 +136,8 @@ run_fims_likelihood <- function(
   n_cores = NULL,
   min = -2,
   max = 2,
-  length = 5
+  length = 5,
+  at = list()
   # TODO: check inputs to make sure they make sense
 ) {
   # checking inputs
@@ -175,18 +180,14 @@ run_fims_likelihood <- function(
   # is "log_q_sd" and a prior's own rows are not matched.
   # `module_name == NULL` has length 0, which filter() rejects. `%in%` gives
   # FALSE for each row, so `is.null(module_name) |` keeps every module.
-  module_rows <- parameters |>
-    dplyr::mutate(label = flat_label(add_process_columns(parameters))) |>
-    dplyr::filter(
-      is.null(.env[["module_name"]]) |
-        .data[["module_name"]] %in% .env[["module_name"]]
-    )
-  parameter_row <- dplyr::filter(
-    module_rows, .data[["label"]] == .env[["parameter_name"]]
+  labels <- flat_label(add_process_columns(parameters))
+  in_module <- is.null(module_name) | parameters[["module_name"]] %in% module_name
+  row <- which(
+    labels %in% parameter_name & in_module & profile_indices(parameters, at)
   )
 
-  if (nrow(parameter_row) == 0) {
-    available_labels <- unique(module_rows[["label"]])
+  if (length(row) == 0) {
+    available_labels <- unique(labels[in_module])
     where <- if (is.null(module_name)) "" else paste0(" in ", module_name)
     cli::cli_abort(c(
       "x" = "{.arg parameter_name} {.val {parameter_name}} did not match any
@@ -195,20 +196,23 @@ run_fims_likelihood <- function(
     ))
   }
 
-  if (nrow(parameter_row) > 1) {
+  if (length(row) > 1) {
     if (is.null(module_name)) {
-      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {nrow(parameter_row)}. Try adding a module_name.")
+      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {length(row)}. Try adding a module_name.")
     }
     cli::cli_abort(
-      "{nrow(parameter_row)} parameters in module {.val {module_name}} have
+      "{length(row)} parameters in module {.val {module_name}} have
       label {.val {parameter_name}} (for example, 1 per fleet or year);
-      {.fn run_fims_likelihood} cannot select one of them."
+      use {.arg at} to select one of them."
     )
   }
 
   # NOTE: input and estimated value are slightly different (even though its
   # fixed) input = 13.8155, estimated = 13.857
-  init <- FIMS::get_estimates(model) |>
+  estimates <- FIMS::get_estimates(model) |>
+    dplyr::rename(timing = "year")
+  selected <- profile_indices(estimates, at, axes = partition_axes(parameters))
+  init <- estimates[selected, , drop = FALSE] |>
     dplyr::filter(
       .data[["label"]] == .env$parameter_name,
       is.null(.env$module_name) |
@@ -226,11 +230,7 @@ run_fims_likelihood <- function(
   # profile of a value above 0, such as R0, stays above 0. The rules are read
   # from the row's own label, because a process's sd row is labeled "sd"
   # there, not "log_q_sd".
-  row <- which(
-    flat_label(add_process_columns(parameters)) == parameter_name &
-      (is.null(module_name) | parameters[["module_name"]] %in% module_name)
-  )
-  rules <- parameter_rules(parameters[row, ])
+  rules <- parameter_rules(parameters[row, , drop = FALSE])
   lower <- bound_value(parameters, row, rules[["lower"]][[1]])
   upper <- bound_value(parameters, row, rules[["upper"]][[1]])
   transformation <- rules[["transformation"]]
@@ -275,14 +275,15 @@ run_fims_likelihood <- function(
   # run FIMS in parallel for each of the likelihood profile values
   estimates_list <- furrr::future_map(
     .x = vec,
-    .f = function(value, parameter_name, module_name, parameters, data) {
+    .f = function(value, parameter_name, module_name, parameters, data, at) {
       # Run the model
       fit <- run_modified_pars_fims(
         new_value = value,
         parameter_name = parameter_name,
         module_name = module_name,
         parameters = parameters,
-        data = data
+        data = data,
+        at = at
       )
       # Extract estimates immediately while still in worker
       FIMS::get_estimates(fit)
@@ -291,6 +292,7 @@ run_fims_likelihood <- function(
     module_name = module_name,
     parameters = parameters,
     data = data,
+    at = at,
     .options = furrr::furrr_options(seed = TRUE, globals = TRUE)
   )
 
@@ -305,4 +307,25 @@ run_fims_likelihood <- function(
   estimates_df <- do.call(rbind, estimates_list)
 
   return(list("vec" = vec, "estimates" = estimates_df))
+}
+
+# Match index values on both the input parameters and the fitted estimates.
+profile_indices <- function(data, at, axes = partition_axes(data)) {
+  indices <- c("fleet", "timing", "age", "length", axes)
+  if (!is.list(at) || (length(at) > 0 && !rlang::is_named(at)) ||
+    anyDuplicated(names(at)) || !all(names(at) %in% indices)) {
+    cli::cli_abort("{.arg at} must be a named list with distinct indices from {.val {indices}}.")
+  }
+  matches <- rep(TRUE, nrow(data))
+  for (index in names(at)) {
+    value <- at[[index]]
+    if (!is.atomic(value) || length(value) != 1L || !is.null(dim(value))) {
+      cli::cli_abort("Give one value for {.val {index}} in {.arg at}.")
+    }
+    if (!index %in% names(data)) {
+      cli::cli_abort("The table has no index named {.val {index}}.")
+    }
+    matches <- matches & data[[index]] %in% value
+  }
+  matches
 }

@@ -13,7 +13,8 @@ run_fims_likelihood(
   n_cores = NULL,
   min = -2,
   max = 2,
-  length = 5
+  length = 5,
+  at = list()
 )
 }
 \arguments{
@@ -55,6 +56,11 @@ parameter value. Default is \code{2}. The profile range ends at
 \item{length}{An integer specifying the number of points in the likelihood
 profile. Default is \code{5}. Use an odd number to include the estimated value.
 Must be a positive integer. Values above 50 will generate a warning}
+
+\item{at}{A named list of single index values from the parameters table,
+for example \code{list(fleet = "survey1")} or \code{list(timing = 5, age = 2)}.
+Use fleet, timing, age, length or a partition axis. The selected
+label, module and indices must identify one row.}
 }
 \value{
 A list with two named elements:
@@ -96,8 +102,7 @@ values are evenly spaced on the parameter scale (not log scale).
 
 Models are run in parallel for computational efficiency. Use \code{module_name}
 when the same parameter label exists in more than 1 module. Parameters with
-more than 1 row in a module (for example, 1 per fleet, year, or age) cannot
-be profiled yet.
+more than 1 row in a module can be selected with \code{at}.
 }
 \examples{
 \dontrun{

@@ -9,7 +9,8 @@ run_modified_pars_fims(
   parameter_name,
   module_name = NULL,
   parameters,
-  data
+  data,
+  at = list()
 )
 }
 \arguments{
@@ -23,6 +24,11 @@ This should match a label shown by \code{\link[=get_estimates]{get_estimates()}}
 \item{parameters}{The tibble of input parameters for a FIMS model}
 
 \item{data}{A data frame of input data for FIMS model, or a FIMSFrame.}
+
+\item{at}{A named list of single index values from the parameters table,
+for example \code{list(fleet = "survey1")} or \code{list(timing = 5, age = 2)}.
+Use fleet, timing, age, length or a partition axis. The selected
+label, module and indices must identify one row.}
 }
 \value{
 FIMS model fitted to the new parameter input value

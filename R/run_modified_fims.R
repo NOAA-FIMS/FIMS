@@ -11,6 +11,11 @@
 #' @param parameters The tibble of input parameters for a FIMS model
 #' @param data A data frame of input data for FIMS model, or a FIMSFrame.
 #'
+#' @param at A named list of single index values from the parameters table,
+#'   for example `list(fleet = "survey1")` or `list(timing = 5, age = 2)`.
+#'   Use fleet, timing, age, length or a partition axis. The selected
+#'   label, module and indices must identify one row.
+#'
 #' @return FIMS model fitted to the new parameter input value
 #' @export
 #' @keywords diagnostics
@@ -35,7 +40,8 @@ run_modified_pars_fims <- function(
   parameter_name,
   module_name = NULL,
   parameters,
-  data
+  data,
+  at = list()
 ) {
   # Need to load packages for each worker for furrr functions
   # suppressWarnings({
@@ -64,7 +70,8 @@ run_modified_pars_fims <- function(
       is_profiled = flat_label(add_process_columns(parameters_to_use)) %in%
         .env[["parameter_name"]] &
         (is.null(.env[["module_name"]]) |
-          .data[["module_name"]] %in% .env[["module_name"]])
+          .data[["module_name"]] %in% .env[["module_name"]]) &
+        profile_indices(parameters_to_use, .env[["at"]])
     )
   parameter_row <- dplyr::filter(parameters_to_use, .data[["is_profiled"]])
   if (nrow(parameter_row) == 0) {
