@@ -82,6 +82,7 @@ IF(BUILD_DOC)
     "id_g"
     "fims_model"
   )
+  set(DOXYGEN_CITE_BIB_FILES "doxygen/fishres.bib")
 
   doxygen_add_docs(fims_doxygen
     inst/include
