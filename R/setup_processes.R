@@ -203,11 +203,11 @@
 #' replaces the default recruitment process, with a message. The default is
 #' an iid process with mean 0 and the default recruitment `sd` row. As for
 #' `log_r`, the new process keeps the value and estimation type of that row
-#' unless `sd` is given. With no random term, as `log_devs ~ 0 + SST`, the
-#' process has no sd: the row is removed, and each deviation is the
-#' covariate's effect alone. A prior on that row stops. Add it after
+#' unless `sd` is given. A prior on that row stops. Add it after
 #' `add_process()`, as `add_priors(log(log_devs_sd) ~ normal(...),
-#' module_name = "Recruitment")`.
+#' module_name = "Recruitment")`. With no random term, as
+#' `log_devs ~ 0 + SST`, the process has no sd, so the row is removed, and
+#' giving `sd` stops. Each deviation is then the covariate's effect alone.
 #'
 #' `cbind()` on the left puts 1 process on several parameters of 1 module
 #' and fleet, whose deviations in each year are correlated:
@@ -397,7 +397,10 @@
 #'   constant.
 #' @param sd,rho Starting value and estimation type of the process SD (on the
 #'   natural scale, > 0) and AR1 correlation (above -1 and below 1). Each
-#'   rho of an AR1 process across ages starts from `rho`.
+#'   rho of an AR1 process across ages starts from `rho`. Both describe the
+#'   values of a random term, so `add_process()` stops when either is given
+#'   and the formula has no random term, as in `log(M) ~ 1` or
+#'   `log(q) ~ 1 + SST`.
 #' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `M`. Without it, the ages come from
@@ -509,8 +512,10 @@ add_process <- function(parameters,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
                         rho = list(value = 0, estimation_type = "fixed_effects"),
                         data = NULL) {
-  # Read before sd is changed below, as missing() is only reliable until then.
+  # Read before sd and rho are changed below, as missing() is only reliable
+  # until then.
   is_sd_given <- !missing(sd)
+  is_rho_given <- !missing(rho)
   if (!is.null(estimation_status)) {
     estimation_type <- estimation_status
   }
@@ -539,6 +544,21 @@ add_process <- function(parameters,
   # rows, and log_r replaces the default log_devs, so their processes write
   # their rows. The axes are formula variables, not covariates.
   axes <- partition_axes(parameters)
+  # The sd and rho belong to a random term, so without one write_process()
+  # writes no sd or rho row. Checked before any rows are written or replaced.
+  given_arguments <- c("sd", "rho")[c(is_sd_given, is_rho_given)]
+  if (length(given_arguments) > 0 &&
+    is.null(parse_process_formula(formula, axes)[["random"]])) {
+    cli::cli_abort(c(
+      "x" = "{.arg {given_arguments}} {?is/are} given, but the formula
+      {.code {deparse1(formula)}} has no random term.",
+      "i" = "{.arg sd} is the spread of the values of a random term, such as
+      {.code (1 | year)}, around their mean, and {.arg rho} is their
+      correlation in an AR1 term, such as {.code ar1(1 | year)}.",
+      "i" = "Remove {.arg {given_arguments}}, or add a random term to the
+      formula."
+    ))
+  }
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
@@ -1227,7 +1247,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
   target_terms <- as.list(formula[[2]])[-1]
   targets <- vapply(target_terms, deparse1, character(1))
   check_correlated_formula(
-    formula, target_terms, targets, partition_axes(parameters)
+    formula, target_terms, targets, partition_axes(parameters), module_name
   )
   check_one_correlated_process(parameters, module_name, fleet, transition_name)
   is_growth <- identical(module_name, "Growth")
@@ -1306,8 +1326,11 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
 #' @param target_terms The arguments of cbind().
 #' @param targets The arguments of cbind() as text.
 #' @param axes The axes of the partition, which are formula variables.
+#' @param module_name The module, for the message on covariates, which no
+#'   growth parameter takes.
 #' @noRd
-check_correlated_formula <- function(formula, target_terms, targets, axes) {
+check_correlated_formula <- function(formula, target_terms, targets, axes,
+                                     module_name) {
   is_label <- vapply(target_terms, function(term) {
     is.name(term) || identical(term, length_difference) ||
       (is.call(term) && length(term) == 2 && is.name(term[[2]]))
@@ -1327,7 +1350,11 @@ check_correlated_formula <- function(formula, target_terms, targets, axes) {
     cli::cli_abort(c(
       "x" = "A correlated process with the covariate{?s}
       {.val {formula_terms[['covariates']]}} is not supported.",
-      "i" = "Give each target its own call to add a covariate."
+      "i" = if (identical(module_name, "Growth")) {
+        "A covariate on a growth parameter is not implemented."
+      } else {
+        "Give each target its own call to add a covariate."
+      }
     ))
   }
   if (!formula_terms[["has_mean"]]) {
