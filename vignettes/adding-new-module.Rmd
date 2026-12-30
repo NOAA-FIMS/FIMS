@@ -125,7 +125,7 @@ selectivity_forms <- list(
 )
 ```
 
-The rules are described at the top of `R/core_forms.R`, and `initialize_fims()` checks each row against the rules of its form:
+The rules are described at the top of `R/core_forms.R`. `initialize_fims()` checks that each form has rows for the labels of its rules and no others, and checks each row against the rules of its form:
 
 - `by_age`: `"each"` for a label with 1 value per age, such as `sel_at_age` of `AgeSpecific`, whose default rows have 1 row per age, with an `age` column. `"each_or_all"` for 1 row per age or 1 row for every age, as for `M`. `NA` for 1 value for every age. `initialize_fims()` then stops on its rows with an age.
 - `by_year`: `"no"` for 1 value for all years, as for `R0`. `NA` when the label may vary by year.

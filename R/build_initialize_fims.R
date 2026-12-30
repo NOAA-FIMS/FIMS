@@ -87,6 +87,7 @@ initialize_fims <- function(parameters, data) {
   # The rules of a form's rows are found by its name (parameter_rules()), so
   # a form that is not in its table is named before any rule is read.
   check_form_names(parameters)
+  check_form_labels(parameters)
   check_values_not_by_age(parameters)
   # schedule_build() reads the partition and the schedule inputs, and leaves
   # the parameters that modules read.

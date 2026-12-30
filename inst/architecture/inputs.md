@@ -70,7 +70,7 @@ Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for ever
 |---|---|
 | `module_name` | The module type, such as `Selectivity`. |
 | `module_type` | The form, such as `Logistic`. A row of a form's label names its form, or `initialize_fims()` stops, as the rules of the row are in the form. A module type's own labels, such as `recruitment_lag`, need no form, and a process's or prior's own rows are read with their target. |
-| `label` | The parameter, such as `inflection_point`. |
+| `label` | The parameter, such as `inflection_point`. Each form needs rows for its labels and no others, besides its module type's own labels. A fleet, or the population, takes 1 form of each module type, on every row that names one. The population and the fleets take only their own labels, such as `proportion_female` and `Fmort_multiplier`. `initialize_fims()` names every misspelled, missing, and extra label, and every fleet or population with 2 forms of 1 module type or none, in 1 message, except for Growth. |
 | `fleet` | The fleet the row belongs to. `NA` is the population. |
 | `age`, `timing` | The age and year the row is for. |
 | `length` | Not read. |

@@ -391,11 +391,11 @@ draw <- function() {
   )
   box(3, 97, 78.1, 82.6, "Checks",
     body = paste(
-      "4 kinds, listed in README.md: structure (axes, forms, estimation",
-      "types, required modules), rows (sized by age and year, F follows the",
-      "catch rows), values (shares sum to 1, fractions from 0 to 1) and",
-      "module rules, such as no Fleet q. They run before, between and",
-      "after the steps below, which run left to right."
+      "4 kinds, listed in README.md: structure (axes, forms, labels,",
+      "estimation types, required modules), rows (sized by age and year, F",
+      "follows the catch rows), values (shares sum to 1, fractions from 0",
+      "to 1), and module rules, such as no Fleet q. They run before,",
+      "between, and after the steps below, which run left to right."
     ),
     col = build, fill = build[["fill"]]
   )

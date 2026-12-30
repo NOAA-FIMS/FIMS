@@ -63,22 +63,6 @@ test_that("`call_module()` returns correct error messages", {
     ),
     regexp = "There is no form"
   )
-  #' @description Test that `call_module()` names the parameters when one has no rows, here the slope.
-  expect_error(
-    object = FIMS:::call_module(
-      selectivity_functions, "Logistic",
-      age = 1:12, parameters = logistic_parameters["inflection_point"]
-    ),
-    regexp = "has the parameters"
-  )
-  #' @description Test that `call_module()` names the parameters when the rows are for another form.
-  expect_error(
-    object = FIMS:::call_module(
-      selectivity_functions, "DoubleLogistic",
-      age = 1:12, parameters = logistic_parameters
-    ),
-    regexp = "inflection_point_asc"
-  )
   # A logistic curve evaluated at the oldest age only, so it returns 1 value
   # for 12 ages, which R would recycle across the ages.
   wrong_length <- list(

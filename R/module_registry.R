@@ -11,6 +11,9 @@
 
 #' Call a module function with its parameters
 #'
+#' check_form_labels() in initialize_fims() checks the labels, so they are
+#' not checked on the tape.
+#'
 #' @param functions A module lookup table, such as the `evaluate` functions
 #'   of `selectivity_forms`.
 #' @param module_type The form, such as "Logistic".
@@ -27,23 +30,6 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
       "i" = "The available forms are {.val {names(functions)}}.",
       "i" = "Check the forms, in the {.var module_type} column, with
       {.code dplyr::distinct(parameters, module_name, fleet, module_type)}."
-    ))
-  }
-  # List the expected and given labels, where R would say only "argument is
-  # missing" or "unused argument".
-  parameter_names <- setdiff(names(formals(module_function)), ...names())
-  if (!setequal(parameter_names, names(parameters))) {
-    given <- if (length(parameters) == 0) {
-      "no labels"
-    } else {
-      cli::format_inline("{.val {names(parameters)}}")
-    }
-    cli::cli_abort(c(
-      "x" = "The form {.val {module_type}} has the parameters
-      {.val {parameter_names}}, but the parameter tibble gives {given}.",
-      "i" = "Give rows for each of these labels and no others.",
-      "i" = "Check the rows with {.code dplyr::filter(parameters,
-      module_type == \"{module_type}\")}."
     ))
   }
   inputs <- list(...)
