@@ -1796,14 +1796,18 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
     object = initialize_fims(without_sd, data = data),
     regexp = "has\\s+no\\s+\"sd\"\\s+row"
   )
-  #' @description Test that `add_process()` does not check a rho that an iid process does not use.
-  expect_no_error(
+  #' @description Test that `add_process()` errors for a rho given with an iid process, which has no correlation for rho to set, and names an AR1 term.
+  expect_error(
     object = add_process(
       small_parameters,
       log(q) ~ 1 + (1 | year),
       module_name = "Catchability",
       fleet = "survey1",
-      rho = list(value = 1, estimation_type = "fixed_effects")
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = paste0(
+      "`rho`\\s+is\\s+given,\\s+but\\s+the\\s+formula(.|\n)*has\\s+no\\s+",
+      "AR1\\s+term(.|\n)*ar1\\(1\\s+\\|\\s+year\\)"
     )
   )
   #' @description Test that `add_process()` errors for an sd given with time blocks, which have no random term whose values the sd describes.
@@ -1852,6 +1856,61 @@ test_that("`add_process()` returns correct error messages for the sd and rho", {
         sd = list(value = 0.5, estimation_type = "constant")
       ),
     regexp = "`sd`\\s+is\\s+given,\\s+but\\s+the\\s+formula(.|\n)*has\\s+no\\s+random\\s+term"
+  )
+  #' @description Test that `add_process()` errors for a rho given with a random walk, whose steps are independent, so it has no correlation for rho to set.
+  expect_error(
+    object = add_process(
+      small_parameters,
+      log(q) ~ rw(1 | year),
+      module_name = "Catchability",
+      fleet = "survey1",
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = "`rho`\\s+is\\s+given(.|\n)*rw\\(1\\s+\\|\\s+year\\)(.|\n)*has\\s+no\\s+AR1\\s+term"
+  )
+  #' @description Test that `add_process()` errors for a rho given with `cbind()`, which is iid only, and points to the cholesky_correlation rows for the correlations between targets.
+  expect_error(
+    object = add_process(
+      parameters_with_selectivity,
+      cbind(inflection_point_asc, slope_asc) ~ 1 + (1 | year),
+      module_name = "Selectivity",
+      fleet = "fleet1",
+      rho = list(value = 0.5, estimation_type = "fixed_effects")
+    ),
+    regexp = "`rho`\\s+is\\s+given(.|\n)*has\\s+no\\s+AR1\\s+term(.|\n)*\"cholesky_correlation\"\\s+rows"
+  )
+  default_parameters <- setup_default_parameters(data_10_years)
+  #' @description Test that `add_process()` writes a given rho as the rho row of AR1 deviations on log_devs, with and without a covariate, as only a process with no AR1 term stops.
+  for (formula in list(
+    log_devs ~ 0 + ar1(1 | year),
+    log_devs ~ 0 + SST + ar1(1 | year)
+  )) {
+    expect_equal(
+      object = default_parameters |>
+        add_process(
+          formula,
+          module_name = "Recruitment",
+          rho = list(value = 0.5, estimation_type = "constant")
+        ) |>
+        dplyr::filter(label == "rho") |>
+        dplyr::select("target_label", "value", "estimation_type"),
+      expected = tibble::tibble(
+        target_label = "log_devs", value = 0.5, estimation_type = "constant"
+      )
+    )
+  }
+  withr::local_options(rlib_message_verbosity = "default")
+  #' @description Test that `add_process()` errors for a rho given with iid deviations on log_devs before it replaces the default recruitment process, so it prints no message.
+  expect_no_message(
+    object = expect_error(
+      object = add_process(
+        default_parameters,
+        log_devs ~ 0 + (1 | year),
+        module_name = "Recruitment",
+        rho = list(value = 0.5, estimation_type = "fixed_effects")
+      ),
+      regexp = "`rho`\\s+is\\s+given(.|\n)*has\\s+no\\s+AR1\\s+term"
+    )
   )
 })
 

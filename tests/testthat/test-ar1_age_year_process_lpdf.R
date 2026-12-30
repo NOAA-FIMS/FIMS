@@ -132,6 +132,83 @@ test_that("the 2D AR1 on log M by age and year scores the dense multivariate nor
   )
 })
 
+test_that("a covariate with the 2D AR1 on log M writes its rho rows and scores its deviations as the dense multivariate normal", {
+  n_years <- get_n_years(data_4_model)
+  sst <- as.vector(scale(sin(seq_len(n_years) / 3)))
+  data_sst <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    tibble::tibble(
+      type = "covariate", fleet = "SST", timing = seq_len(n_years),
+      observed = sst
+    )
+  ))
+  parameters <- add_process(
+    setup_default_parameters(data_sst),
+    log(M) ~ 1 + SST + ar1(ar1(0 + age | year)),
+    module_name = "NaturalMortality", data = data_sst,
+    sd = list(value = 0.1, estimation_type = "constant"),
+    rho = list(value = 0.5, estimation_type = "constant")
+  )
+  #' @description Test that a covariate with the 2D AR1 on log M writes a rho_age and a rho_year row, each from rho, as the 2D AR1 alone does.
+  expect_equal(
+    object = dplyr::filter(
+      parameters, target_label %in% "log_M", grepl("rho", label)
+    )[c("label", "value", "estimation_type")],
+    expected = tibble::tibble(
+      label = c("rho_age", "rho_year"),
+      value = 0.5,
+      estimation_type = "constant"
+    )
+  )
+  # The deviations differ by year and age, and the coefficient and rho
+  # across years differ from their starting values, so a value read in the
+  # wrong place changes the result.
+  is_deviation <- parameters[["label"]] %in% "deviation" &
+    parameters[["target_label"]] %in% "log_M"
+  parameters[["value"]][is_deviation] <- withr::with_seed(
+    2, stats::rnorm(sum(is_deviation), 0, 0.05)
+  )
+  is_coefficient <- parameters[["label"]] %in% "SST" &
+    parameters[["target_label"]] %in% "log_M"
+  parameters[["value"]][is_coefficient] <- 0.2
+  parameters[["value"]][parameters[["label"]] %in% "rho_year"] <- -0.3
+  input <- initialize_fims(parameters, data_sst)
+  report <- fit_fims(input, optimize = FALSE) |>
+    get_report()
+  deviations <- dplyr::arrange(parameters[is_deviation, ], age, timing)
+  #' @description Test that the process on the deviations of log M with SST equals the dense multivariate normal log density with rho 0.5 across ages and -0.3 across years, around 0.
+  expect_equal(
+    object = report[["nll_components"]][["NaturalMortality.log_M_deviation"]],
+    expected = -dense_lpdf(
+      matrix(deviations[["value"]], nrow = n_years), 0, 0.1, 0.5, -0.3
+    )
+  )
+  log_m <- FIMS:::model_predictions(
+    input[["parameters"]], input[["model_data"]]
+  )[["parameters"]][["NaturalMortality.log_M"]]
+  #' @description Test that log M in each year and age is log(0.2) plus 0.2 times the SST of the year plus the deviation of the year and age.
+  expect_equal(
+    object = log_m[cbind(
+      deviations[["timing"]],
+      match(deviations[["age"]], get_ages(data_sst))
+    )],
+    expected = log(0.2) + 0.2 * sst[deviations[["timing"]]] +
+      deviations[["value"]]
+  )
+  age_only <- add_process(
+    setup_default_parameters(data_sst),
+    log(M) ~ 1 + SST + ar1(0 + age | year),
+    module_name = "NaturalMortality", data = data_sst
+  )
+  #' @description Test that a covariate with ar1(0 + age | year) on log M writes 1 rho_age row and no rho_year row.
+  expect_equal(
+    object = dplyr::filter(
+      age_only, target_label %in% "log_M", grepl("rho", label)
+    )[["label"]],
+    expected = "rho_age"
+  )
+})
+
 test_that("survival deviations with an AR1 process across ages have mean 0 on both cores", {
   parameters <- add_process(
     default_parameters, log_survival_devs ~ ar1(0 + age | year),
