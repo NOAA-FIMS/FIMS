@@ -346,7 +346,7 @@ test_that("validate_ageing_error() returns correct error messages", {
   #' @description Test that a matrix missing an observed age returns an error.
   expect_error(
     check(dplyr::filter(ageing_error_rows(), .data[["age"]] != ages[5])),
-    "must span the model ages"
+    "missing observed ages"
   )
 
 
@@ -542,4 +542,42 @@ test_that("validate_ageing_error() is silent for fleets without ageing error", {
       years
     )
   )
+})
+
+test_that("a survey plus group pools predicted ages on its observed grid", {
+  data <- get_data(data_10_years)
+  is_survey_comp <- data$type == "age_comp" & data$fleet %in% "survey1"
+  survey <- data[is_survey_comp, ] |>
+    dplyr::mutate(age = pmin(age, 10)) |>
+    dplyr::summarize(observed = sum(observed), .by = -observed)
+  mapping <- outer(ages, 1:10, function(age, bin) as.numeric(pmin(age, 10) == bin))
+  conditional <- data.frame(
+    type = "conditional_age_at_length", fleet = "survey1", timing = 1,
+    length = 300, age = 1:10, unit = "number", observed = 5,
+    uncertainty = "~ dmultinom(prob = conditional_age_at_length_proportion, size = 50)"
+  )
+  frame <- FIMSFrame(dplyr::bind_rows(
+    data[!is_survey_comp, ], survey, conditional,
+    ageing_error_rows(mapping, fleet = "survey1", observed_ages = 1:10)
+  ))
+  for (core in c("catch_at_age", "schedule")) {
+    withr::local_options(fims.core = core)
+    fit <- setup_default_parameters(frame) |>
+      initialize_fims(data = frame) |>
+      fit_fims(optimize = FALSE)
+    estimates <- get_estimates(fit)
+    proportions <- subset(estimates, fleet == "survey1" & label == "agecomp_proportion")
+    numbers <- subset(estimates, fleet == "survey1" & label == "index_numbers_at_age")
+    expected <- matrix(numbers$estimated, ncol = length(ages), byrow = TRUE) %*% mapping
+    expected <- expected / rowSums(expected)
+    #' @description The survey's expected proportions conserve mass, keep the read-age labels and pool only the oldest ages.
+    expect_equal(proportions$age, rep(1:10, nrow(expected)))
+    expect_equal(proportions$estimated, as.vector(t(expected)))
+    expect_equal(sort(unique(numbers$age)), ages)
+    at_length <- subset(estimates, fleet == "survey1" & label == "conditional_age_at_length_proportion")
+    expect_equal(at_length$age, 1:10)
+    expect_equal(sum(at_length$estimated), 1)
+    fishery <- subset(estimates, fleet == "fleet1" & label == "agecomp_proportion")
+    expect_equal(sort(unique(fishery$age)), ages)
+  }
 })

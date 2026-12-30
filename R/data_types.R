@@ -610,8 +610,9 @@ pooled_frame <- function(data, axes) {
 #' @param data A FIMSFrame.
 #' @param component 1 data component.
 #' @param length_bins The fleet's length bins.
+#' @param read_ages The observed age bins shared by this fleet's components.
 #' @noRd
-component_frame <- function(data, component, length_bins) {
+component_frame <- function(data, component, length_bins, read_ages = get_ages(data)) {
   rows <- get_data(data)
   data_type <- component[["data_type"]]
   component_rows <- component[["rows"]]
@@ -625,7 +626,7 @@ component_frame <- function(data, component, length_bins) {
     ),
     year_age = create_missing_data(
       component_rows,
-      bins = get_ages(data), timings = years, column = "age",
+      bins = read_ages, timings = years, column = "age",
       types = row_type
     ),
     year_length = create_missing_data(
@@ -664,7 +665,10 @@ read_components <- function(components, data, parameters, fleets) {
   lapply(components, function(component) {
     fleet <- component[["fleet"]]
     fleet_level <- fleets[[fleet]]
-    frame <- component_frame(data, component, fleet_level[["length_bins"]])
+    frame <- component_frame(
+      data, component, fleet_level[["length_bins"]],
+      fleet_read_ages(fleet_level, get_ages(data))
+    )
     fleet_data <- initialize_fleet(
       frame, parameters, fleet, fleet_level[["length_bins"]],
       edges = NULL,

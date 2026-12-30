@@ -245,6 +245,16 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
       byrow = TRUE
     )[seq_len(n_years), ]
   }
+  row_types <- unique(fleet_rows[["type"]])
+  if (any(row_types %in% c("age_comp", "conditional_age_at_length"))) {
+    rows <- resolve_ageing_error(
+      get_data(data), fleet, get_ages(data), get_start_year(data):get_end_year(data)
+    )
+    if (NROW(rows) > 0) {
+      fleet_data[["read_ages"]] <- sort(unique(rows$age))
+      fleet_data[["ageing_error"]] <- ageing_error_matrices(rows, n_ages)
+    }
+  }
   # The cores scale the expected compositions to the observed total of each
   # year, and predict conditional age-at-length for the years and length
   # bins with data, so the fleet keeps these observations. Compositions of
@@ -257,12 +267,6 @@ initialize_fleet <- function(data, parameters, fleet, length_bins, edges,
       data = observations, fleet = fleet, data_type = data_type,
       fleet_data = fleet_data
     )[["observed"]]
-  }
-  # Age compositions and conditional age-at-length give read ages, so these
-  # fleets use ageing error.
-  row_types <- unique(fleet_rows[["type"]])
-  if (any(c("age_comp", "conditional_age_at_length") %in% row_types)) {
-    fleet_data[["ageing_error"]] <- ageing_error_matrices(data, fleet)
   }
   warn_length_rows_outside_bins(observed_rows, fleet, length_bins)
   for (data_type in intersect(
@@ -648,27 +652,25 @@ age_to_length_conversion_fixed <- function(data, fleet, length_bins) {
   lapply(years, function(year) one_matrix(key[["value"]][key[["timing"]] == year]))
 }
 
+# A fleet with no ageing-error matrix observes fish on the model age grid.
+fleet_read_ages <- function(fleet_data, ages) {
+  if (utils::hasName(fleet_data, "read_ages")) fleet_data[["read_ages"]] else ages
+}
+
 #' A fleet's ageing-error matrices, true age (rows) by read age (columns)
 #'
 #' Read with resolve_ageing_error(): 1 matrix if the same in every year,
-#' otherwise 1 per model year. NULL if the fleet has no ageing error.
+#' otherwise 1 per model year.
 #' @noRd
-ageing_error_matrices <- function(data, fleet) {
-  ages <- get_ages(data)
-  years <- get_start_year(data):get_end_year(data)
-  rows <- resolve_ageing_error(
-    get_data(data),
-    fleets = fleet, ages = ages, years = years
-  )
-  if (NROW(rows) == 0) {
-    return(NULL)
-  }
+ageing_error_matrices <- function(rows, n_ages) {
   # Rows are sorted by timing, true age, then read age.
   one_matrix <- function(values) {
-    matrix(values, length(ages), length(ages), byrow = TRUE)
+    matrix(values, nrow = n_ages, byrow = TRUE)
   }
   if (all(is.na(rows[["timing"]]))) {
     return(one_matrix(rows[["observed"]]))
   }
-  lapply(years, function(year) one_matrix(rows[["observed"]][rows[["timing"]] == year]))
+  lapply(sort(unique(rows$timing)), function(year) {
+    one_matrix(rows$observed[rows$timing == year])
+  })
 }

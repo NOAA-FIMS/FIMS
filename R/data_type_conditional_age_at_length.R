@@ -36,7 +36,7 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
       {.code dplyr::count(get_data(data), fleet, type)}."
     ))
   }
-  ages <- get_ages(data)
+  ages <- fleet_read_ages(fleet_data, get_ages(data))
   # The order of the observed matrix: by year and length bin, then by age.
   rows <- data_type_rows(data, fleet, data_type) |>
     dplyr::arrange(.data[["timing"]], .data[["length"]], .data[["age"]])
