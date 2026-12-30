@@ -4,7 +4,7 @@
   "name": "FIMS User",
   // Using the Rocker r-ver image ensures a stable, version-controlled R environment.
   // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile.
-  "image": "ghcr.io/rocker-org/devcontainer/r-ver:4.3", //commma needed if other sections are used.
+  "image": "ghcr.io/rocker-org/devcontainer/r-ver:4.5", //commma needed if other sections are used.
 
   // Run the setup script from the root to install required system dependencies
   // and R packages.
