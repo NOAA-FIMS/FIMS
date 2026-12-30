@@ -311,15 +311,17 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
   # 400 redraws of a process on survey log(q) with years 5 (middle) and 10
   # (end) constant: 1 row per draw and 1 column per year, and the values
   # they were drawn from. The AR1 process estimates its mean, so
-  # initialize_fims() warns that the constant years do not inform it.
-  redraw_log_q <- function(formula) {
+  # initialize_fims() warns that the constant years do not inform it. `...`
+  # takes rho for the AR1 process only, as add_process() stops on a rho given
+  # with no AR1 term.
+  redraw_log_q <- function(formula, ...) {
     parameters <- setup_default_parameters(data_10_years) |>
       add_process(
         formula,
         module_name = "Catchability",
         fleet = "survey1",
         sd = list(value = process_sd, estimation_type = "constant"),
-        rho = list(value = rho, estimation_type = "constant")
+        ...
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" & timing %in% c(5, 10),
@@ -375,7 +377,10 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
     expected = 0.15
   )
 
-  ar1 <- redraw_log_q(log(q) ~ 1 + ar1(1 | year))
+  ar1 <- redraw_log_q(
+    log(q) ~ 1 + ar1(1 | year),
+    rho = list(value = rho, estimation_type = "constant")
+  )
   #' @description Test that a redrawn AR1 process keeps the constant years at their values.
   expect_equal(
     object = unname(ar1[["draws"]][, c(5, 10)]),

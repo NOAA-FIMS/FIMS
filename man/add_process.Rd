@@ -38,7 +38,9 @@ natural scale, > 0) and AR1 correlation (above -1 and below 1). Each
 rho of an AR1 process across ages starts from \code{rho}. Both describe the
 values of a random term, so \code{add_process()} stops when either is given
 and the formula has no random term, as in \code{log(M) ~ 1} or
-\code{log(q) ~ 1 + SST}.}
+\code{log(q) ~ 1 + SST}. Only an AR1 term has a rho, so \code{add_process()} also
+stops when \code{rho} is given with a term that has no rho: an iid term such
+as \code{(1 | year)}, a random walk such as \code{rw(1 | year)}, or \code{cbind()}.}
 
 \item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
 for the model ages when the formula uses age and the target has 1 row

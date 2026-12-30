@@ -756,7 +756,9 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
   fished_log_fmort <- log(fmort[["value"]][is_fished])
   process_sd <- 0.3
   rho <- 0.5
-  add_fmort_process <- function(formula) {
+  # `...` takes rho for the AR1 process only, as add_process() stops on a
+  # rho given with no AR1 term.
+  add_fmort_process <- function(formula, ...) {
     add_process(
       parameters,
       formula,
@@ -764,7 +766,7 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
       fleet = "fleet1",
       estimation_type = "fixed_effects",
       sd = list(value = process_sd, estimation_type = "constant"),
-      rho = list(value = rho, estimation_type = "constant")
+      ...
     )
   }
   # An AR1 process seen only in the fished years: Cov(x_s, x_t) =
@@ -793,7 +795,11 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
     #' @description Test that `initialize_fims()` warns that the years with no catch do not inform the estimated mean of an AR1 process.
     expect_warning(
       object = ar1_jnll <- get_jnll(
-        add_fmort_process(log(Fmort) ~ 1 + ar1(1 | year)), no_catch_data
+        add_fmort_process(
+          log(Fmort) ~ 1 + ar1(1 | year),
+          rho = list(value = rho, estimation_type = "constant")
+        ),
+        no_catch_data
       ),
       regexp = "2\\s+of\\s+the\\s+10\\s+values"
     )
@@ -836,8 +842,9 @@ test_that("`initialize_fims()` scores processes by age without constant ages", {
   rho <- 0.5
   # The mean, sd and rho are held constant, so the process estimates none of
   # its own parameters and initialize_fims() does not warn about the constant
-  # ages.
-  get_process_nll <- function(formula, estimation_type) {
+  # ages. `...` takes rho for the AR1 process only, as add_process() stops on
+  # a rho given with no AR1 term.
+  get_process_nll <- function(formula, estimation_type, ...) {
     with_process <- add_process(
       parameters,
       formula,
@@ -845,7 +852,7 @@ test_that("`initialize_fims()` scores processes by age without constant ages", {
       fleet = "survey1",
       estimation_type = estimation_type,
       sd = list(value = process_sd, estimation_type = "constant"),
-      rho = list(value = rho, estimation_type = "constant")
+      ...
     ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "expected_mean", "constant", estimation_type
@@ -897,7 +904,8 @@ test_that("`initialize_fims()` scores processes by age without constant ages", {
     expect_equal(
       object = get_process_nll(
         logit(sel_at_age) ~ 1 + ar1(1 | age),
-        estimation_type
+        estimation_type,
+        rho = list(value = rho, estimation_type = "constant")
       ),
       expected = ar1_nll
     )

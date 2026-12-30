@@ -400,7 +400,9 @@
 #'   rho of an AR1 process across ages starts from `rho`. Both describe the
 #'   values of a random term, so `add_process()` stops when either is given
 #'   and the formula has no random term, as in `log(M) ~ 1` or
-#'   `log(q) ~ 1 + SST`.
+#'   `log(q) ~ 1 + SST`. Only an AR1 term has a rho, so `add_process()` also
+#'   stops when `rho` is given with a term that has no rho: an iid term such
+#'   as `(1 | year)`, a random walk such as `rw(1 | year)`, or `cbind()`.
 #' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
 #'   for the model ages when the formula uses age and the target has 1 row
 #'   for all ages, such as the default `M`. Without it, the ages come from
@@ -533,22 +535,19 @@ add_process <- function(parameters,
       "fixed_effects"
   )
   parameters <- add_process_columns(parameters)
-  left <- if (length(formula) == 3) formula[[2]]
-  if (is.call(left) && identical(left[[1]], as.name("cbind"))) {
-    return(add_correlated_process(
-      parameters, formula, module_name, fleet, transition_name,
-      estimation_type, sd, rho, data
-    ))
-  }
-  # Survival deviations and the states of numbers at age have no default
-  # rows, and log_r replaces the default log_devs, so their processes write
-  # their rows. The axes are formula variables, not covariates.
+  # The axes are formula variables, not covariates.
   axes <- partition_axes(parameters)
+  left <- if (length(formula) == 3) formula[[2]]
+  is_correlated <- is.call(left) && identical(left[[1]], as.name("cbind"))
   # The sd and rho belong to a random term, so without one write_process()
-  # writes no sd or rho row. Checked before any rows are written or replaced.
+  # writes no sd or rho row. It writes rho rows only for an AR1 term
+  # (process_rho_labels), and cbind() is iid only. Checked before any rows
+  # are written or replaced.
   given_arguments <- c("sd", "rho")[c(is_sd_given, is_rho_given)]
-  if (length(given_arguments) > 0 &&
-    is.null(parse_process_formula(formula, axes)[["random"]])) {
+  random_term <- if (length(given_arguments) > 0) {
+    parse_process_formula(formula, axes)[["random"]]
+  }
+  if (length(given_arguments) > 0 && is.null(random_term)) {
     cli::cli_abort(c(
       "x" = "{.arg {given_arguments}} {?is/are} given, but the formula
       {.code {deparse1(formula)}} has no random term.",
@@ -559,6 +558,32 @@ add_process <- function(parameters,
       formula."
     ))
   }
+  if (is_rho_given &&
+    !random_term[["structure"]] %in% names(process_rho_labels)) {
+    cli::cli_abort(c(
+      "x" = "{.arg rho} is given, but the formula {.code {deparse1(formula)}}
+      has no AR1 term.",
+      "i" = "Only an AR1 term, such as {.code ar1(1 | year)}, has a
+      {.arg rho}, the correlation between neighboring values. An iid term,
+      such as {.code (1 | year)}, and a random walk, such as
+      {.code rw(1 | year)}, have none.",
+      "i" = if (is_correlated) {
+        "{.code cbind()} takes only an iid term. The correlations between its
+        targets are its {.val cholesky_correlation} rows. Remove {.arg rho}."
+      } else {
+        "Remove {.arg rho}, or use an AR1 term."
+      }
+    ))
+  }
+  if (is_correlated) {
+    return(add_correlated_process(
+      parameters, formula, module_name, fleet, transition_name,
+      estimation_type, sd, rho, data
+    ))
+  }
+  # Survival deviations and the states of numbers at age have no default
+  # rows, and log_r replaces the default log_devs, so their processes write
+  # their rows.
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
