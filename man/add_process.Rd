@@ -307,8 +307,8 @@ model integrates out. By default the random effects are \code{log_devs}, the
 log deviations of recruitment from the stock-recruit curve, normal with
 mean 0 and the process sd. Recruitment is the curve times exp(\code{log_devs}).
 With \code{log_r} the random effect is log recruitment itself, normal around
-the log of the curve with the same sd. With Free initial numbers, these
-are 2 ways to write the same model.
+the log of the curve with the same sd. These are 2 ways to write the same
+model.
 
 The process replaces every \code{log_devs} row and the default recruitment
 \code{sd} row, with a message. It writes 1 \code{log_r} row per year from the
@@ -325,15 +325,13 @@ and would not follow the curve.
 start is then the model with no recruitment deviations. A number given in
 place of \code{NA} is kept. The tibble keeps \code{NA}.
 
-With Equilibrium initial numbers, the default \code{log_devs} rows up to the
-first model year are the deviations of the cohorts in the first-year
-numbers at age. \code{add_process()} removes them with a message. \code{log_r}
-cannot give them, because the curve reads the spawning biomass of the
-year before, and the model has none before the first year. Every cohort
-deviation is then 0, so the first year starts at the unfished age
-structure. With \code{log_devs}, the same model holds those rows constant at
-0. To estimate the first-year numbers at age, use
-\code{setup_default_parameters(data, initial_numbers = "Free")}.
+With Equilibrium initial numbers, the deviations of the cohorts in the
+first-year numbers at age are the \code{log_cohort_devs} rows of
+InitialNumbers (\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}). They are the earliest
+values of the recruitment process, with \code{log_devs} or with \code{log_r}, so
+they share its sd, and \code{ar1(1 | year)} runs through them. While they are
+estimated, a recruitment mean, sd, or rho by year, or \code{rw(1 | year)},
+stops. Hold them constant or give them their own process.
 
 \code{log_numbers_at_age ~ (1 | age:year)} with \code{module_name = "Population"}
 and \code{data} writes survival process error as the states of a state-space

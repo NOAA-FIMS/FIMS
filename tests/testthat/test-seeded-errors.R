@@ -22,10 +22,8 @@ data("data_big")
 data_4_model <- FIMSFrame(data_big)
 # The seeded errors here include init_naa rows, so the initial numbers
 # are Free.
-default_parameters <- setup_default_parameters(
-  data = data_4_model,
-  initial_numbers = "Free"
-)
+default_parameters <- setup_default_parameters(data_4_model) |>
+  with_form(data_4_model, "InitialNumbers", "Free")
 default_input <- initialize_fims(default_parameters, data = data_4_model)
 ages <- get_ages(data_4_model)
 original_selectivity_forms <- FIMS:::selectivity_forms

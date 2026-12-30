@@ -127,10 +127,16 @@ test_that("`get_estimates()` reports the log density of each value", {
   data_4_model <- FIMSFrame(data_big)
   parameters <- setup_default_parameters(data = data_4_model)
   # Distinct deviations show whether each log density lands on its own
-  # deviation. Equal deviations, e.g., all 0, cannot.
+  # deviation. Equal deviations, such as all 0, cannot. The cohort deviations
+  # of the initial numbers are scored by the same process.
   is_log_devs <- parameters[["label"]] %in% "log_devs"
   deviations <- seq(-1, 1, length.out = sum(is_log_devs))
   parameters[["value"]][is_log_devs] <- deviations
+  cohort_deviation <- function(age) 0.1 * age - 0.6
+  is_cohort <- parameters[["label"]] %in% "log_cohort_devs"
+  parameters[["value"]][is_cohort] <- cohort_deviation(
+    parameters[["age"]][is_cohort]
+  )
   recruitment_sd <- parameters |>
     dplyr::filter(module_name == "Recruitment", label == "sd") |>
     dplyr::pull(value)
@@ -140,10 +146,10 @@ test_that("`get_estimates()` reports the log density of each value", {
   estimates <- get_estimates(fit)
 
   log_devs <- dplyr::filter(estimates, label == "log_devs")
-  #' @description Test that `get_estimates()` gives the recruitment deviations 1 row per deviation, in years -9 to 30.
+  #' @description Test that `get_estimates()` gives the recruitment deviations 1 row per deviation, in years 2 to 30.
   expect_equal(
     object = log_devs[["year"]],
-    expected = -9:30
+    expected = 2:30
   )
   #' @description Test that the `likelihood` of each recruitment deviation is the Normal(0, sd) log density of its own value.
   expect_equal(
@@ -152,6 +158,20 @@ test_that("`get_estimates()` reports the log density of each value", {
       deviations, 0, recruitment_sd,
       log = TRUE
     )
+  )
+  cohorts <- dplyr::filter(estimates, label == "log_cohort_devs")
+  #' @description Test that the `likelihood` of each cohort deviation is the Normal(0, sd) log density of its own value, with the recruitment sd.
+  expect_equal(
+    object = cohorts[["likelihood"]],
+    expected = stats::dnorm(
+      cohort_deviation(cohorts[["age"]]), 0, recruitment_sd,
+      log = TRUE
+    )
+  )
+  #' @description Test that the recruitment and cohort deviations get 1 process total as `lpdf`, the sum of their log densities.
+  expect_equal(
+    object = unique(c(log_devs[["lpdf"]], cohorts[["lpdf"]])),
+    expected = sum(log_devs[["likelihood"]], cohorts[["likelihood"]])
   )
 
   # Each catch observation is lognormal around the model's log expected
@@ -391,12 +411,14 @@ test_that("`get_estimates()` works for a model without random effects", {
   data_4_model <- FIMSFrame(data_big)
   # Without a distribution on the recruitment deviations, the model has no
   # random-effect distribution and so no distribution parameters to report.
-  # initialize_fims() requires the deviations to be constant in that case.
+  # initialize_fims() requires the recruitment and cohort deviations to be
+  # constant in that case.
   recruitment_deviations <- c("log_devs", "sd")
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        .data$module_name == "Recruitment" & .data$label == "log_devs",
+        (.data$module_name == "Recruitment" & .data$label == "log_devs") |
+          .data$label == "log_cohort_devs",
         "constant",
         .data$estimation_type
       ),
@@ -905,10 +927,14 @@ test_that("`get_estimates()` leaves the process columns NA on constant process v
     object = log_devs[["likelihood"]][!is_constant],
     expected = log_density[!is_constant]
   )
-  #' @description Test that `get_estimates()` gives the estimated recruitment deviations the process total of their log densities as `lpdf`.
+  # The process also scores the cohort deviations of the initial numbers, 1
+  # per age below the plus group, at 0.
+  n_cohorts <- get_n_ages(data_10_years) - 1
+  #' @description Test that `get_estimates()` gives the estimated recruitment deviations the process total of their log densities and those of the cohort deviations as `lpdf`.
   expect_equal(
     object = unique(log_devs[["lpdf"]][!is_constant]),
-    expected = sum(log_density[!is_constant])
+    expected = sum(log_density[!is_constant]) +
+      n_cohorts * stats::dnorm(0, 0, recruitment_sd, log = TRUE)
   )
   #' @description Test that `get_estimates()` leaves `expected`, `log_sd`, `likelihood` and `lpdf` NA on a constant recruitment deviation, which the process leaves out.
   expect_true(

@@ -190,14 +190,13 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   weight_at_age <- biology[["weight_at_age"]]
 
   recruitment_parameters <- module_parameters[["Recruitment"]]
-  # The process ("log_devs" or "log_r") holds 1 value per year from year 2
-  # (n_years - 1 values). Equilibrium initial numbers add 1 log_devs value
-  # ahead of those for each cohort in the first-year numbers at age
-  # (check_parameter_years()).
+  # The process ("log_devs" or "log_r") holds n_years - 1 values, 1 per year
+  # from year 2 (check_parameter_years()). A 1-year model has none.
   recruitment_process <- module_types[["recruitment_process"]]
-  process_values <- recruitment_parameters[[recruitment_process]]
-  n_initial_devs <- length(process_values) - (n_years - 1)
-  initial_devs <- process_values[seq_len(n_initial_devs)]
+  process_values <- NULL
+  if (utils::hasName(recruitment_parameters, recruitment_process)) {
+    process_values <- recruitment_parameters[[recruitment_process]]
+  }
   rzero <- recruitment_parameters[["R0"]]
   # Every other Recruitment parameter belongs to the stock-recruit function.
   # An unused log_r (when log_devs is the process) is left out too.
@@ -251,8 +250,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         module_parameters[["InitialNumbers"]],
         list(
           age = model_data[["ages"]],
-          unfished_numbers_at_age = unfished_numbers_at_age[1, ],
-          cohort_log_devs = cohort_log_devs(initial_devs, n_ages)
+          unfished_numbers_at_age = unfished_numbers_at_age[1, ]
         )
       )
     } else {
@@ -267,7 +265,7 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         numbers_at_age[year, 1] <- exp(call_module(
           recruitment_process_functions, recruitment_process,
           log_expected_recruitment = log_expected_recruitment[year - 1],
-          process_value = process_values[n_initial_devs + year - 1]
+          process_value = process_values[year - 1]
         ))
       } else {
         # The year after the last model year has no deviation.

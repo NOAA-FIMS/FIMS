@@ -22,11 +22,9 @@ data_von_bertalanffy <- data_big |>
   dplyr::filter(type != "weight_at_age") |>
   FIMSFrame()
 default_parameters <- setup_default_parameters(data = data_4_model)
-# log_r and a process on log(init_naa) need Free initial numbers.
-free_parameters <- setup_default_parameters(
-  data = data_4_model,
-  initial_numbers = "Free"
-)
+# A process on log(init_naa) needs Free initial numbers.
+free_parameters <- setup_default_parameters(data_4_model) |>
+  with_form(data_4_model, "InitialNumbers", "Free")
 # Reference ages are data, because length at age switches form at the young
 # reference age. Every other growth parameter is estimated.
 von_bertalanffy_parameters <- setup_default_parameters(

@@ -266,8 +266,8 @@
 #' log deviations of recruitment from the stock-recruit curve, normal with
 #' mean 0 and the process sd. Recruitment is the curve times exp(`log_devs`).
 #' With `log_r` the random effect is log recruitment itself, normal around
-#' the log of the curve with the same sd. With Free initial numbers, these
-#' are 2 ways to write the same model.
+#' the log of the curve with the same sd. These are 2 ways to write the same
+#' model.
 #'
 #' The process replaces every `log_devs` row and the default recruitment
 #' `sd` row, with a message. It writes 1 `log_r` row per year from the
@@ -284,15 +284,13 @@
 #' start is then the model with no recruitment deviations. A number given in
 #' place of `NA` is kept. The tibble keeps `NA`.
 #'
-#' With Equilibrium initial numbers, the default `log_devs` rows up to the
-#' first model year are the deviations of the cohorts in the first-year
-#' numbers at age. `add_process()` removes them with a message. `log_r`
-#' cannot give them, because the curve reads the spawning biomass of the
-#' year before, and the model has none before the first year. Every cohort
-#' deviation is then 0, so the first year starts at the unfished age
-#' structure. With `log_devs`, the same model holds those rows constant at
-#' 0. To estimate the first-year numbers at age, use
-#' `setup_default_parameters(data, initial_numbers = "Free")`.
+#' With Equilibrium initial numbers, the deviations of the cohorts in the
+#' first-year numbers at age are the `log_cohort_devs` rows of
+#' InitialNumbers ([setup_default_InitialNumbers()]). They are the earliest
+#' values of the recruitment process, with `log_devs` or with `log_r`, so
+#' they share its sd, and `ar1(1 | year)` runs through them. While they are
+#' estimated, a recruitment mean, sd, or rho by year, or `rw(1 | year)`,
+#' stops. Hold them constant or give them their own process.
 #'
 #' `log_numbers_at_age ~ (1 | age:year)` with `module_name = "Population"`
 #' and `data` writes survival process error as the states of a state-space
@@ -634,7 +632,7 @@ check_process <- function(parameters, formula, module_name, fleet,
     if (length(ages) == 0) {
       cli::cli_abort(c(
         "x" = "The formula for {.val {target}} uses age, but no row of the
-        tibble has an age.",
+        tibble gives the model's ages.",
         "i" = "Give the FIMSFrame as {.arg data}, so the ages come from it."
       ))
     }
@@ -2762,9 +2760,9 @@ check_new_target <- function(rows, target) {
 
 #' Every model year, from the first to the last `timing` in the tibble
 #'
-#' The Recruitment rows are left out, because the recruitment deviations of
-#' Equilibrium initial numbers start before the first model year. The other
-#' rows by year, such as Fmort, cover the model years.
+#' The Recruitment rows are left out, because the recruitment process starts
+#' in the 2nd model year. The other rows by year, such as Fmort, cover the
+#' model years.
 #' @noRd
 all_years <- function(parameters) {
   timing <- stats::na.omit(parameters[["timing"]][
@@ -2773,14 +2771,19 @@ all_years <- function(parameters) {
   seq(min(timing), max(timing))
 }
 
-#' Every age in the tibble
+#' Every model age, from the rows read at every age
 #'
-#' Rows by age, such as init_naa of Free initial numbers, cover the
-#' model's ages. With Equilibrium initial numbers and the default M, no
-#' row may have an age, and this returns none.
+#' Rows whose label is read at every age, such as init_naa of Free initial
+#' numbers, cover the model's ages. Others leave an age out, such as the
+#' cohort deviations of Equilibrium initial numbers (no plus group) or
+#' survival deviations (no youngest age), so they are not used. With
+#' Equilibrium initial numbers and the default M, no such row may have an
+#' age, and this returns none.
 #' @noRd
 all_ages <- function(parameters) {
-  sort(unique(stats::na.omit(parameters[["age"]])))
+  is_every_age <- parameter_rules(parameters)[["by_age"]] %in%
+    c("each", "each_or_all")
+  sort(unique(stats::na.omit(parameters[["age"]][is_every_age])))
 }
 
 #' 1 row per age for each row with no age, keeping values

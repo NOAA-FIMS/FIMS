@@ -10,8 +10,8 @@
 # check_initial_numbers_rows ----
 ## Setup ----
 data_4_model <- FIMSFrame(data_big)
-ages <- get_ages(data_4_model)
 default_parameters <- setup_default_parameters(data_4_model)
+ages <- get_ages(data_4_model)
 
 ## IO correctness ----
 test_that("`check_initial_numbers_rows()` works with correct inputs", {
@@ -19,20 +19,10 @@ test_that("`check_initial_numbers_rows()` works with correct inputs", {
   expect_true(
     object = FIMS:::check_initial_numbers_rows(default_parameters, ages)
   )
-  #' @description Test that `check_initial_numbers_rows()` passes Free initial numbers with log_r recruitment, which reads no deviations before the 2nd year.
+  #' @description Test that `check_initial_numbers_rows()` passes Free initial numbers, which have no offset.
   expect_true(
-    object = setup_default_parameters(data_4_model, initial_numbers = "Free") |>
-      dplyr::mutate(
-        label = dplyr::if_else(label == "log_devs", "log_r", label)
-      ) |>
-      FIMS:::check_initial_numbers_rows(ages)
-  )
-  #' @description Test that `check_initial_numbers_rows()` passes Equilibrium initial numbers with log_r recruitment, whose cohort deviations are all 0.
-  expect_true(
-    object = suppressMessages(add_process(
-      default_parameters, log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_4_model
-    )) |>
+    object = default_parameters |>
+      with_form(data_4_model, "InitialNumbers", "Free") |>
       FIMS:::check_initial_numbers_rows(ages)
   )
 })
@@ -42,13 +32,6 @@ test_that("`check_initial_numbers_rows()` works with correct inputs", {
 
 ## Error handling ----
 test_that("`check_initial_numbers_rows()` returns correct error messages", {
-  #' @description Test that `check_initial_numbers_rows()` stops Equilibrium initial numbers with no log_devs or log_r rows, which give recruitment.
-  expect_error(
-    object = default_parameters |>
-      dplyr::filter(label != "log_devs") |>
-      FIMS:::check_initial_numbers_rows(ages),
-    regexp = "need .*log_devs.* or .*log_r.*\\s+recruitment rows"
-  )
   #' @description Test that `check_initial_numbers_rows()` stops Equilibrium initial numbers with 1 age, which is the plus group.
   expect_error(
     object = FIMS:::check_initial_numbers_rows(default_parameters, 1),
@@ -60,6 +43,13 @@ test_that("`check_initial_numbers_rows()` returns correct error messages", {
       dplyr::bind_rows(
         dplyr::filter(default_parameters, label == "log_init_rzero_offset")
       ) |>
+      FIMS:::check_initial_numbers_rows(ages),
+    regexp = "need 1 .*log_init_rzero_offset.* row"
+  )
+  #' @description Test that `check_initial_numbers_rows()` stops Equilibrium initial numbers with no offset row.
+  expect_error(
+    object = default_parameters |>
+      dplyr::filter(label != "log_init_rzero_offset") |>
       FIMS:::check_initial_numbers_rows(ages),
     regexp = "need 1 .*log_init_rzero_offset.* row"
   )

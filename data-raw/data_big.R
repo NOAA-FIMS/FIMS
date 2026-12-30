@@ -530,10 +530,9 @@ em_input <- returned_om[["em_input"]]
 
 # The initial numbers at age are set from the operating model below, so they
 # are Free.
-parameters_big <- FIMS::setup_default_parameters(
-  data = data_frame,
-  initial_numbers = "Free"
-) |>
+parameters_big <- FIMS::setup_default_parameters(data = data_frame) |>
+  dplyr::filter(module_name != "InitialNumbers") |>
+  dplyr::bind_rows(FIMS::setup_default_InitialNumbers(data_frame, "Free")) |>
   dplyr::rows_update(
     tibble::tibble(
       fleet = "fleet1",

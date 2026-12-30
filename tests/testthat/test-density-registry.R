@@ -771,10 +771,8 @@ test_that("a misspelled process mean, or a quantity not made, stops", {
   local_mocked_bindings(recruitment_declaration = misspelled)
   # log_r reads no deviations before the 2nd year, so the initial numbers are
   # Free.
-  log_r_parameters <- setup_default_parameters(
-    data_4_model,
-    initial_numbers = "Free"
-  ) |>
+  log_r_parameters <- setup_default_parameters(data_4_model) |>
+    with_form(data_4_model, "InitialNumbers", "Free") |>
     dplyr::mutate(label = dplyr::if_else(label == "log_devs", "log_r", label))
   #' @description Test that initialize_fims() stops on a misspelled process mean, naming the process and the name.
   expect_error(

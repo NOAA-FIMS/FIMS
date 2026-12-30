@@ -124,12 +124,10 @@ core_configurations <- function() {
   log_r0 <- log(default_parameters[["value"]][
     default_parameters[["label"]] == "R0"
   ])
-  # log_r reads no deviations before the 2nd year, so the initial numbers are
-  # Free.
-  log_r_parameters <- setup_default_parameters(
-    data = data_4_model,
-    initial_numbers = "Free"
-  ) |>
+  # log_r with Free initial numbers.
+  log_r_parameters <- default_parameters |>
+    dplyr::filter(module_name != "InitialNumbers") |>
+    dplyr::bind_rows(setup_default_InitialNumbers(data_4_model, "Free")) |>
     dplyr::mutate(
       value = dplyr::if_else(label == "log_devs", log_r0, value),
       label = dplyr::if_else(label == "log_devs", "log_r", label)

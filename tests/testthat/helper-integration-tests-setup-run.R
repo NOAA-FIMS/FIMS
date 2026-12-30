@@ -125,10 +125,9 @@ prepare_test_data <- function() {
   data_age_length_comp <- FIMSFrame(data_big)
   # The initial numbers at age are set from the operating model below, so
   # they are Free.
-  default_parameters <- setup_default_parameters(
-    data = data_age_length_comp,
-    initial_numbers = "Free"
-  )
+  default_parameters <- setup_default_parameters(data_age_length_comp) |>
+    dplyr::filter(module_name != "InitialNumbers") |>
+    dplyr::bind_rows(setup_default_InitialNumbers(data_age_length_comp, "Free"))
 
   modified_parameters <- default_parameters |>
     # Update Fmort input values for Fleet1

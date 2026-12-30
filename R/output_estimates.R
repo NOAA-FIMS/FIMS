@@ -353,8 +353,7 @@ correlation_rows <- function(parameter_table, densities, sdreport) {
 #' @noRd
 fill_process_columns <- function(estimates, input, values, model) {
   for (density in input[["model_data"]][["densities"]]) {
-    target_name <- density_targets(density)
-    target <- which(estimates[["name"]] %in% target_name)
+    target <- which(estimates[["name"]] %in% density_targets(density))
     estimation_type <- estimates[["estimation_type"]][target]
     is_random <- all(
       estimation_type[estimation_type != "constant"] == "random_effects"
@@ -376,18 +375,27 @@ fill_process_columns <- function(estimates, input, values, model) {
     log_sd <- rep_len(
       inputs[["hyperparameters"]][["log_sd"]], length(process_values)
     )
-    # Each row's position in the parameter's own order (by column), then its
-    # place among the scored values. A constant row has none, so it gets NA.
-    position <- value_position(estimates[target, ], values[[target_name]])
-    positions <- density[["observed"]][[1]][["positions"]]
-    scored <- if (is.null(positions)) position else match(position, positions)
-    estimates[["expected"]][target] <- process_mean[scored]
-    estimates[["log_sd"]][target] <- log_sd[scored]
-    estimates[["likelihood"]][target] <- log_density[scored]
-    # lpdf is the process total, on every scored row of the process.
-    estimates[["lpdf"]][target] <- dplyr::if_else(
-      is.na(scored), NA_real_, sum(log_density)
-    )
+    # The cohort deviations joined to the recruitment process are scored
+    # with it, so each target's values are found among the scored values.
+    for (target_values in density_target_values(density, values)) {
+      rows <- which(estimates[["name"]] == target_values[["name"]])
+      # Each row's position in the parameter's own order (by column), then
+      # its place among the scored values. A constant row has none, so it
+      # gets NA.
+      position <- value_position(
+        estimates[rows, ], values[[target_values[["name"]]]]
+      )
+      scored <- target_values[["index"]][
+        match(position, target_values[["positions"]])
+      ]
+      estimates[["expected"]][rows] <- process_mean[scored]
+      estimates[["log_sd"]][rows] <- log_sd[scored]
+      estimates[["likelihood"]][rows] <- log_density[scored]
+      # lpdf is the process total, on every scored row of the process.
+      estimates[["lpdf"]][rows] <- dplyr::if_else(
+        is.na(scored), NA_real_, sum(log_density)
+      )
+    }
   }
   estimates
 }

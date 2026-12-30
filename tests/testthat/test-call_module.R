@@ -188,12 +188,10 @@ form_inputs <- list(
     dplyr::pull(observed),
   reference_age = max(ages),
   maturity_at_age = stats::plogis(ages, location = 2, scale = 1),
-  unfished_numbers_at_age = 1e6 * exp(-0.2 * (seq_along(ages) - 1)),
-  cohort_log_devs = c(0.3, -0.2, 0.1, rep(0, length(ages) - 3))
+  unfished_numbers_at_age = 1e6 * exp(-0.2 * (seq_along(ages) - 1))
 )
 taped_form_inputs <- c(
-  "index_without_q", "spawning_biomass", "phi_0", "unfished_numbers_at_age",
-  "cohort_log_devs"
+  "index_without_q", "spawning_biomass", "phi_0", "unfished_numbers_at_age"
 )
 declared_forms <- FIMS:::declared_forms()
 form_tables <- Map(function(forms, module_name) {

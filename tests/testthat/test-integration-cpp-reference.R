@@ -81,16 +81,19 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
       expected = tibble::tibble(value = 0.2, estimation_type = "constant"),
       label = configuration
     )
-    # C++ FIMS has Free initial numbers.
+    # C++ FIMS has Free initial numbers. Their rows are swapped in last, so
+    # the rows are compared in a sorted order.
+    frame <- FIMSFrame(cpp[["data"]])
+    sorted <- function(parameters) {
+      dplyr::arrange(parameters, dplyr::across(dplyr::everything()))
+    }
     #' @description Test that the default parameters, with Free initial numbers, equal those C++ FIMS was given, apart from the Fmort_multiplier of 1, the 1 M row and the recruitment sd of 1, with and without weight-at-age data.
     expect_equal(
-      object = without_multiplier(
-        setup_default_parameters(
-          data = FIMSFrame(cpp[["data"]]),
-          initial_numbers = "Free"
-        )
-      ),
-      expected = with_sd_of_1(with_one_M(cpp[["parameters"]])),
+      object = sorted(without_multiplier(
+        setup_default_parameters(data = frame) |>
+          with_form(frame, "InitialNumbers", "Free")
+      )),
+      expected = sorted(with_sd_of_1(with_one_M(cpp[["parameters"]]))),
       label = configuration
     )
   }

@@ -27,19 +27,18 @@ unfished_numbers <- equilibrium_numbers_at_age(
   r0, rep(natural_mortality, n_ages)
 )
 
-# Distinct deviations by timing for the cohorts in the first-year numbers at
-# age, 0.05 for the oldest (10 years before the first year) to 0.55 for the
-# first year's recruits, 0.3 in year 2, and an offset of 0.2 on log R0.
-# Recruitment is Mean, R0 in every year, so recruitment in year 2 does not
-# depend on the first-year spawning biomass.
-deviation <- function(timing) 0.05 * (timing - start_year + 11)
+# Distinct deviations for the cohorts in the first-year numbers at age, 0.55
+# for the first year's recruits (age 1) to 0.05 for age 11, 0.3 in year 2,
+# and an offset of 0.2 on log R0. Recruitment is Mean, R0 in every year, so
+# recruitment in year 2 does not depend on the first-year spawning biomass.
+deviation <- function(age) 0.05 * (n_ages - age)
 offset <- 0.2
 cohort_parameters <- default_parameters |>
   dplyr::filter(module_name != "Recruitment") |>
   dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean")) |>
   dplyr::mutate(
     value = dplyr::case_when(
-      label == "log_devs" & timing <= start_year ~ deviation(timing),
+      label == "log_cohort_devs" ~ deviation(age),
       label == "log_devs" & timing == start_year + 1 ~ 0.3,
       label == "log_init_rzero_offset" ~ offset,
       .default = value
@@ -47,6 +46,61 @@ cohort_parameters <- default_parameters |>
   )
 first_year_numbers <- function(report) {
   pull_output(report, "numbers_at_age")[seq_len(n_ages)]
+}
+
+# An AR1 recruitment process, log_devs ~ ar1(1 | year), with sd 0.6, rho 0.5,
+# and mean 0.1. The cohort deviations take the deviation() values less 0.2,
+# and the year deviations 0.3 * sin(year), so the values are distinct.
+process_sd <- 0.6
+rho <- 0.5
+process_mean <- 0.1
+ar1_parameters <- default_parameters |>
+  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::bind_rows(
+    setup_default_Recruitment(data_4_model, distribution = NA_character_)
+  ) |>
+  add_process(
+    log_devs ~ ar1(1 | year),
+    module_name = "Recruitment", data = data_4_model,
+    sd = list(value = process_sd), rho = list(value = rho)
+  ) |>
+  dplyr::mutate(
+    value = dplyr::case_when(
+      label == "expected_mean" ~ process_mean,
+      label == "log_cohort_devs" ~ deviation(age) - 0.2,
+      label == "log_devs" ~ 0.3 * sin(timing),
+      .default = value
+    )
+  )
+# The year each cohort was recruited: the youngest age in the first year,
+# and each older age 1 year earlier.
+cohort_year <- function(age) start_year - (age - min(ages))
+# The negative log density of an AR1 process at `years`: the first residual
+# from the stationary sd, and a step of k years with correlation rho^k and
+# sd process_sd * sqrt((1 - rho^(2k)) / (1 - rho^2)).
+ar1_negative_log_density <- function(residual, years) {
+  steps <- diff(years)
+  stationary_sd <- process_sd / sqrt(1 - rho^2)
+  -stats::dnorm(residual[1], 0, stationary_sd, log = TRUE) -
+    sum(stats::dnorm(
+      residual[-1], rho^steps * residual[-length(residual)],
+      stationary_sd * sqrt(1 - rho^(2 * steps)),
+      log = TRUE
+    ))
+}
+# The estimated cohort deviations, oldest cohort first, then the estimated
+# values of the later years, with the year of each.
+recruitment_chain <- function(parameters, process_label) {
+  cohorts <- parameters |>
+    dplyr::filter(label == "log_cohort_devs", estimation_type != "constant") |>
+    dplyr::arrange(dplyr::desc(age))
+  later <- parameters |>
+    dplyr::filter(label == process_label, estimation_type != "constant") |>
+    dplyr::arrange(timing)
+  list(
+    cohort_value = cohorts[["value"]], later_value = later[["value"]],
+    years = c(cohort_year(cohorts[["age"]]), later[["timing"]])
+  )
 }
 
 ## IO correctness ----
@@ -89,8 +143,7 @@ test_that("Equilibrium initial numbers use the first year's M, in each core", {
 test_that("each cohort's deviation and the offset scale the first-year numbers, in each core", {
   # The age k years above the youngest is the cohort of k years before the
   # first year. The plus group has the offset only.
-  age_from_0 <- seq_len(n_ages) - 1
-  cohort_deviation <- c(deviation(start_year - age_from_0[-n_ages]), 0)
+  cohort_deviation <- c(deviation(ages[-n_ages]), 0)
   for (core in c("catch_at_age", "schedule")) {
     withr::local_options(fims.core = core)
     report <- run_deterministic(cohort_parameters, data_4_model)
@@ -100,7 +153,7 @@ test_that("each cohort's deviation and the offset scale the first-year numbers, 
       expected = unfished_numbers * exp(offset + cohort_deviation),
       label = paste(core, "first-year numbers at age")
     )
-    #' @description Test that recruitment in year 2 reads the deviation of year 2, after the deviations of the first-year cohorts, in each core.
+    #' @description Test that recruitment in year 2 reads the first log_devs row, the deviation of year 2, in each core.
     expect_equal(
       object = pull_output(report, "numbers_at_age")[n_ages + 1],
       expected = r0 * exp(0.3),
@@ -110,10 +163,8 @@ test_that("each cohort's deviation and the offset scale the first-year numbers, 
 })
 
 test_that("Equilibrium with no deviations matches Free initial numbers at the unfished numbers", {
-  free_parameters <- setup_default_parameters(
-    data = data_4_model,
-    initial_numbers = "Free"
-  )
+  free_parameters <- setup_default_parameters(data_4_model) |>
+    with_form(data_4_model, "InitialNumbers", "Free")
   free_report <- run_deterministic(free_parameters, data_4_model)
   equilibrium_report <- run_deterministic(default_parameters, data_4_model)
   #' @description Test that Equilibrium initial numbers with deviations of 0 give the numbers at age of Free initial numbers at their default, the unfished numbers, in every year.
@@ -122,28 +173,167 @@ test_that("Equilibrium with no deviations matches Free initial numbers at the un
     expected = pull_output(free_report, "numbers_at_age")
   )
   recruitment_sd <- pull_input(default_parameters, "Recruitment", "sd")
-  #' @description Test that the 11 extra deviations at 0 add 11 times the negative Normal(0, sd) log density at 0 to the joint negative log-likelihood.
+  #' @description Test that the 11 cohort deviations at 0 add 11 times the negative Normal(0, sd) log density at 0 to the joint negative log-likelihood.
   expect_equal(
     object = equilibrium_report[["jnll"]] - free_report[["jnll"]],
     expected = -11 * stats::dnorm(0, 0, recruitment_sd, log = TRUE)
   )
 })
 
-## Edge handling ----
-test_that("cohorts with no deviation rows get the offset only", {
-  # Deviations from 2 years before the first year: the 3 youngest ages have
-  # 1 each. The older ages keep the offset only.
-  youngest_cohorts <- cohort_parameters |>
-    dplyr::filter(!(label == "log_devs" & timing < start_year - 2))
-  cohort_deviation <- c(
-    deviation(start_year - 0:2), rep(0, n_ages - 3)
+test_that("the cohort deviations are the first values of an AR1 recruitment process, in each core", {
+  chain <- recruitment_chain(ar1_parameters, "log_devs")
+  expected <- ar1_negative_log_density(
+    c(chain[["cohort_value"]], chain[["later_value"]]) - process_mean,
+    chain[["years"]]
   )
-  #' @description Test that removing the deviations of the oldest cohorts leaves those ages at the unfished numbers times exp(offset).
+  for (core in c("catch_at_age", "schedule")) {
+    withr::local_options(fims.core = core)
+    nll_components <- run_deterministic(ar1_parameters, data_4_model)[[
+      "nll_components"
+    ]]
+    #' @description Test that the recruitment process is 1 AR1 process over the cohort deviations, oldest cohort first, and the deviations of years 2 to 30, in each core.
+    expect_equal(
+      object = nll_components[["Recruitment.log_devs"]],
+      expected = expected,
+      label = paste(core, "recruitment process")
+    )
+    #' @description Test that the cohort deviations add no density of their own, in each core.
+    expect_false(
+      object = any(grepl("InitialNumbers", names(nll_components))),
+      label = paste(core, "InitialNumbers density")
+    )
+  }
+})
+
+test_that("under AR1 log_r the cohort deviations, with mean 0, start the process of the log_r residuals, in each core", {
+  # log_r ~ ar1(1 | year) with sd 0.6 and rho 0.5. A log_r residual is log_r
+  # less the stock-recruit curve. The cohort deviations are deviations from
+  # equilibrium already, so their mean is 0.
+  log_r_parameters <- default_parameters |>
+    add_process(
+      log_r ~ ar1(1 | year),
+      module_name = "Recruitment", data = data_4_model,
+      sd = list(value = process_sd), rho = list(value = rho)
+    ) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "log_cohort_devs" ~ deviation(age) - 0.2,
+        label == "log_r" ~ log(r0) + 0.3 * sin(timing),
+        .default = value
+      )
+    )
+  chain <- recruitment_chain(log_r_parameters, "log_r")
+  for (core in c("catch_at_age", "schedule")) {
+    withr::local_options(fims.core = core)
+    report <- run_deterministic(log_r_parameters, data_4_model)
+    # The curve of years 2 to 30, 1 vector for the population.
+    curve <- report[["log_expected_recruitment"]]
+    #' @description Test that the log_r process is 1 AR1 process over the cohort deviations, oldest cohort first, and the log_r residuals of years 2 to 30, in each core.
+    expect_equal(
+      object = report[["nll_components"]][["Recruitment.log_r"]],
+      expected = ar1_negative_log_density(
+        c(chain[["cohort_value"]], chain[["later_value"]] - curve),
+        chain[["years"]]
+      ),
+      label = paste(core, "log_r process")
+    )
+  }
+})
+
+test_that("cohort deviations with their own process are scored with its own sd", {
+  # An iid process with mean 0 and sd 0.3 on the cohort deviations, apart
+  # from the recruitment process.
+  own_process <- default_parameters |>
+    dplyr::mutate(
+      value = dplyr::if_else(label == "log_cohort_devs", deviation(age), value),
+      distribution_type = dplyr::if_else(
+        label == "log_cohort_devs", NA_character_, distribution_type
+      ),
+      distribution = dplyr::if_else(
+        label == "log_cohort_devs", NA_character_, distribution
+      )
+    ) |>
+    add_process(
+      log_cohort_devs ~ 0 + (1 | age),
+      module_name = "InitialNumbers", data = data_4_model,
+      sd = list(value = 0.3, estimation_type = "constant")
+    )
+  nll_components <- run_deterministic(own_process, data_4_model)[[
+    "nll_components"
+  ]]
+  #' @description Test that cohort deviations with their own process are scored with its sd of 0.3.
+  expect_equal(
+    object = nll_components[["InitialNumbers.log_cohort_devs"]],
+    expected = -sum(stats::dnorm(deviation(ages[-n_ages]), 0, 0.3, log = TRUE))
+  )
+  recruitment_sd <- pull_input(default_parameters, "Recruitment", "sd")
+  #' @description Test that the recruitment process then scores only the 29 year deviations, at 0.
+  expect_equal(
+    object = nll_components[["Recruitment.log_devs"]],
+    expected = -29 * stats::dnorm(0, 0, recruitment_sd, log = TRUE)
+  )
+})
+
+## Edge handling ----
+test_that("an AR1 recruitment process steps across cohorts and years held constant", {
+  # Ages 4 to 6 held constant at 0 leave 3 cohorts out, so the process steps
+  # 4 years from the cohort of age 7 to that of age 3. Year 2 held constant
+  # makes a step of 2 years from the youngest cohort to year 3.
+  is_held <- function(label, age, timing) {
+    (label == "log_cohort_devs" & age %in% 4:6) |
+      (label == "log_devs" & timing %in% (start_year + 1))
+  }
+  held <- dplyr::mutate(
+    ar1_parameters,
+    value = dplyr::if_else(is_held(label, age, timing), 0, value),
+    estimation_type = dplyr::if_else(
+      is_held(label, age, timing), "constant", estimation_type
+    )
+  )
+  chain <- recruitment_chain(held, "log_devs")
+  #' @description Test that an AR1 recruitment process steps 4 years across 3 cohorts held constant, with correlation rho^4, and 2 years across year 2 held constant.
+  expect_equal(
+    object = run_deterministic(held, data_4_model)[["nll_components"]][[
+      "Recruitment.log_devs"
+    ]],
+    expected = ar1_negative_log_density(
+      c(chain[["cohort_value"]], chain[["later_value"]]) - process_mean,
+      chain[["years"]]
+    )
+  )
+})
+
+test_that("cohorts held constant at 0 get the offset only", {
+  # The 3 youngest ages keep their deviations. The older ages are held at
+  # equilibrium, with the offset only.
+  is_old_cohort <- function(label, age) label == "log_cohort_devs" & age > 3
+  youngest_cohorts <- cohort_parameters |>
+    dplyr::mutate(
+      value = dplyr::if_else(is_old_cohort(label, age), 0, value),
+      estimation_type = dplyr::if_else(
+        is_old_cohort(label, age), "constant", estimation_type
+      )
+    )
+  cohort_deviation <- c(deviation(1:3), rep(0, n_ages - 3))
+  #' @description Test that holding the deviations of the oldest cohorts constant at 0 leaves those ages at the unfished numbers times exp(offset).
   expect_equal(
     object = first_year_numbers(
       run_deterministic(youngest_cohorts, data_4_model)
     ),
     expected = unfished_numbers * exp(offset + cohort_deviation)
+  )
+  every_cohort_constant <- dplyr::mutate(
+    default_parameters,
+    estimation_type = dplyr::if_else(
+      label == "log_cohort_devs", "constant", estimation_type
+    )
+  )
+  free_parameters <- setup_default_parameters(data_4_model) |>
+    with_form(data_4_model, "InitialNumbers", "Free")
+  #' @description Test that cohort deviations all held constant add nothing to the joint negative log-likelihood, so the model matches Free initial numbers at the unfished numbers.
+  expect_equal(
+    object = run_deterministic(every_cohort_constant, data_4_model)[["jnll"]],
+    expected = run_deterministic(free_parameters, data_4_model)[["jnll"]]
   )
 })
 

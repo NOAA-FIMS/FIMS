@@ -21,6 +21,20 @@ fit <- default_parameters |>
   fit_fims(optimize = FALSE)
 input_data <- get_data(data_missing)
 number_of_simulations <- 50
+# AR1 values drawn by hand after seed 1: the first from the stationary sd,
+# and each later one rho times the one before plus an innovation with sd
+# process_sd.
+ar1_draws <- function(n_values, process_sd, rho) {
+  withr::with_seed(1, {
+    values <- numeric(n_values)
+    values[1] <- stats::rnorm(1, 0, process_sd / sqrt(1 - rho^2))
+    for (value in 2:n_values) {
+      values[value] <- rho * values[value - 1] +
+        stats::rnorm(1, 0, process_sd)
+    }
+    values
+  })
+}
 simulations <- withr::with_seed(
   1,
   simulate_fims(fit, number_of_simulations = number_of_simulations)
@@ -130,22 +144,24 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
   recruitment_sd <- default_parameters |>
     dplyr::filter(module_name == "Recruitment", label == "sd") |>
     dplyr::pull(value)
-  # 40 deviations: the 29 years after the first, the first year and the 10
-  # cohorts before it in the first-year numbers at age (Equilibrium).
-  #' @description Test that `simulate_fims()` keeps the recruitment deviations at their values in the fit, 0, by default.
+  # 40 deviations: the 29 years after the first, and the 11 cohorts below
+  # the plus group in the first-year numbers at age (Equilibrium).
+  deviations_of <- function(simulation) {
+    c(
+      simulation[["parameters"]][["Recruitment.log_devs"]],
+      simulation[["parameters"]][["InitialNumbers.log_cohort_devs"]]
+    )
+  }
+  #' @description Test that `simulate_fims()` keeps the recruitment and cohort deviations at their values in the fit, 0, by default.
   expect_equal(
-    object = as.vector(
-      simulations[[1]][["parameters"]][["Recruitment.log_devs"]]
-    ),
+    object = as.vector(deviations_of(simulations[[1]])),
     expected = rep(0, 40)
   )
   redrawn <- withr::with_seed(
     2,
     simulate_fims(fit, number_of_simulations, random_effects = "redraw")
   )
-  redrawn_deviations <- unlist(lapply(redrawn, function(simulation) {
-    simulation[["parameters"]][["Recruitment.log_devs"]]
-  }))
+  redrawn_deviations <- unlist(lapply(redrawn, deviations_of))
   #' @description Test that redrawn recruitment deviations have a mean within 0.1 of 0 over 50 times 40 draws.
   expect_lt(
     object = abs(mean(redrawn_deviations)),
@@ -514,18 +530,9 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
   rho <- 0.6
   n_values <- get_n_years(data_missing) - 1
   iid_residuals <- withr::with_seed(1, stats::rnorm(n_values, 0, process_sd))
-  # An AR1 residual: the first from the stationary sd, and each later one
-  # rho times the one before plus an innovation with the process sd.
-  ar1_residuals <- withr::with_seed(1, {
-    residuals <- numeric(n_values)
-    residuals[1] <- stats::rnorm(1, 0, process_sd / sqrt(1 - rho^2))
-    for (year in 2:n_values) {
-      residuals[year] <- rho * residuals[year - 1] +
-        stats::rnorm(1, 0, process_sd)
-    }
-    residuals
-  })
-  free <- setup_default_parameters(data_missing, initial_numbers = "Free")
+  ar1_residuals <- ar1_draws(n_values, process_sd, rho)
+  free <- setup_default_parameters(data_missing) |>
+    with_form(data_missing, "InitialNumbers", "Free")
   cases <- list(
     iid = list(
       parameters = add_process(
@@ -572,6 +579,52 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
   }
 })
 
+test_that("`redraw_random_effects()` redraws the cohort deviations and the log_r residuals as 1 AR1 process, on both cores", {
+  # Equilibrium initial numbers and AR1 log_r with a constant sd of 0.3 and
+  # rho of 0.6. The 11 cohort deviations, oldest cohort first, then the
+  # log_r residuals are 1 AR1 process. They are the only random effects, so
+  # they are the first draws after the seed, drawn again here.
+  process_sd <- 0.3
+  rho <- 0.6
+  n_cohorts <- get_n_ages(data_missing) - 1
+  n_values <- n_cohorts + get_n_years(data_missing) - 1
+  residuals <- ar1_draws(n_values, process_sd, rho)
+  parameters <- add_process(
+    setup_default_parameters(data_missing), log_r ~ ar1(1 | year),
+    module_name = "Recruitment", data = data_missing,
+    sd = list(value = process_sd, estimation_type = "constant"),
+    rho = list(value = rho, estimation_type = "constant")
+  )
+  for (core in c("catch_at_age", "schedule")) {
+    input <- withr::with_options(
+      list(fims.core = core),
+      initialize_fims(parameters, data_missing)
+    )
+    redrawn <- withr::with_seed(
+      1, FIMS:::redraw_random_effects(input[["parameters"]], input)
+    )
+    # The cohort deviations are by age, youngest first.
+    #' @description Test that the redrawn cohort deviations, oldest cohort first, are the first 11 values of the AR1 process, on both cores.
+    expect_equal(
+      object = rev(as.vector(redrawn[["InitialNumbers.log_cohort_devs"]])),
+      expected = residuals[seq_len(n_cohorts)],
+      label = paste(core, "cohort deviations")
+    )
+    curve <- FIMS:::model_predictions(redrawn, input[["model_data"]])[[
+      "population"
+    ]][["log_expected_recruitment"]]
+    #' @description Test that each redrawn log_r value is the stock-recruit curve at the redrawn values plus the next value of the AR1 process, on both cores.
+    expect_lt(
+      object = max(abs(
+        as.vector(redrawn[["Recruitment.log_r"]]) - curve -
+          residuals[-seq_len(n_cohorts)]
+      )),
+      expected = 1e-12,
+      label = paste(core, "log_r")
+    )
+  }
+})
+
 test_that("refits to data simulated with redrawn log_r estimate its sd", {
   # 2 refits, which take about 10 seconds.
   testthat::skip_if(
@@ -581,7 +634,8 @@ test_that("refits to data simulated with redrawn log_r estimate its sd", {
   # log_r with an sd of 0.2, estimated in the refits. The truth is the model
   # at its start values, with log_r at the stock-recruit curve.
   log_r_fit <- data_missing |>
-    setup_default_parameters(initial_numbers = "Free") |>
+    setup_default_parameters() |>
+    with_form(data_missing, "InitialNumbers", "Free") |>
     add_process(
       log_r ~ (1 | year),
       module_name = "Recruitment", data = data_missing,

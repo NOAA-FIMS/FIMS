@@ -193,7 +193,7 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
       cli::cli_abort(c(
         "x" = "The default inflection point of the Logistic transition
         {.val {transition_name}} is the middle age of the model, but no row
-        of the tibble has an age.",
+        of the tibble gives the model's ages.",
         "i" = "Give the FIMSFrame as {.arg data}, or give
         {.arg inflection_point} and {.arg slope}."
       ))

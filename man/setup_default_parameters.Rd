@@ -4,19 +4,11 @@
 \alias{setup_default_parameters}
 \title{Set up default parameters for a FIMS model}
 \usage{
-setup_default_parameters(data, initial_numbers = "Equilibrium")
+setup_default_parameters(data)
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
-
-\item{initial_numbers}{A string specifying the form of the initial numbers
-at age. Allowable forms include
-Equilibrium, Free and the default is
-Equilibrium.
-\code{"Equilibrium"} writes \code{log_devs} from \code{n_ages - 2} years before the
-first model year, and \code{"Free"} from the 2nd model year (see
-\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).}
 }
 \value{
 A \code{tibble} containing default parameter values and metadata for your model.
@@ -82,7 +74,9 @@ models default to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
-\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}). Choose another
+form by replacing the InitialNumbers rows, as for any other module (see
+the examples of \code{\link[=setup_default_parameters]{setup_default_parameters()}}).
 
 No fleet has retention rows, so every fleet keeps every fish it catches.
 Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
@@ -118,6 +112,14 @@ parameters_with_double_logistic <- updated_parameters |>
       fleet = "fleet1",
       module_type = "DoubleLogistic"
     )
+  )
+
+# Estimate the numbers at age in the first year, 1 value per age, in place
+# of the default Equilibrium form
+parameters_with_free_initial_numbers <- updated_parameters |>
+  dplyr::filter(module_name != "InitialNumbers") |>
+  dplyr::bind_rows(
+    setup_default_InitialNumbers(data = fims_frame, module_type = "Free")
   )
 }
 }

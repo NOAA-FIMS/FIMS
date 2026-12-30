@@ -30,12 +30,10 @@ test_that("`log_devs_recruitment_process()` works with correct inputs", {
 ## Setup ----
 # The default model with distinct recruitment deviations in years 2 to 30.
 data_4_model <- FIMSFrame(data_big)
-# log_r reads no deviations before the 2nd year, so the initial numbers are
-# Free.
-log_devs_parameters <- setup_default_parameters(
-  data_4_model,
-  initial_numbers = "Free"
-)
+# The initial numbers are Free, so the only deviations are those of
+# recruitment.
+log_devs_parameters <- setup_default_parameters(data_4_model) |>
+  with_form(data_4_model, "InitialNumbers", "Free")
 is_log_devs <- log_devs_parameters[["label"]] %in% "log_devs"
 deviations <- seq(-0.5, 0.5, length.out = sum(is_log_devs))
 log_devs_parameters[["value"]][is_log_devs] <- deviations

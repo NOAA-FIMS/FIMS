@@ -11,12 +11,9 @@
 ## Setup ----
 data <- FIMSFrame(data_big)
 
-# Most tests here read init_naa or recruitment deviations from the 2nd
-# year, so they start from Free initial numbers.
-default_parameters <- setup_default_parameters(
-  data = data,
-  initial_numbers = "Free"
-)
+# Most tests here read init_naa, so they start from Free initial numbers.
+default_parameters <- setup_default_parameters(data) |>
+  with_form(data, "InitialNumbers", "Free")
 
 # The joint negative log-likelihood at the starting values, random effects
 # included. obj$fn() would optimize the random effects first.
@@ -962,10 +959,8 @@ test_that("`initialize_fims()` splits a random walk by age into random and fixed
 test_that("`initialize_fims()` leaves constant recruitment deviations out of the process", {
   # Deviations in years 2 to 4 are constant with no distribution, and in
   # year 10 constant with the process.
-  parameters <- setup_default_parameters(
-    data_10_years,
-    initial_numbers = "Free"
-  ) |>
+  parameters <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free") |>
     dplyr::mutate(
       is_no_distribution = label == "log_devs" & timing %in% 2:4,
       estimation_type = dplyr::if_else(
@@ -1063,6 +1058,8 @@ test_that("`initialize_fims()` works with edge cases", {
     regexp = "10 of the 29"
   )
 
+  # With no recruitment process, the cohort deviations of the initial
+  # numbers have no sd either, so they are held at 0.
   missing_recruitment_distribution <- setup_default_parameters(data = data) |>
     dplyr::filter(module_name != "Recruitment") |>
     dplyr::bind_rows(
@@ -1070,7 +1067,10 @@ test_that("`initialize_fims()` works with edge cases", {
         data = data,
         distribution = NA_character_
       )
-    )
+    ) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_cohort_devs", "constant", estimation_type
+    ))
   init_parm_missing_distribution <- initialize_fims(
     parameters = missing_recruitment_distribution,
     data = data
@@ -1434,13 +1434,17 @@ test_that("`initialize_fims()` reads Fmort rows by a data column with 1 catch ro
 
 test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for a density's own parameter and for Fmort by level", {
   # A model of year 1 only, with weight at age for year 2, the year after.
-  # Its default Fmort has 1 row per fleet, for year 1.
+  # Its default Fmort has 1 row per fleet, for year 1. It has no recruitment
+  # process, so the cohort deviations are held constant.
   one_year_frame <- data_big |>
     dplyr::filter(
       is.na(timing) | timing == 1 | (type == "weight_at_age" & timing == 2)
     ) |>
     FIMSFrame()
-  one_year_parameters <- setup_default_parameters(one_year_frame)
+  one_year_parameters <- setup_default_parameters(one_year_frame) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "log_cohort_devs", "constant", estimation_type
+    ))
   dated_slope <- dplyr::mutate(
     one_year_parameters,
     timing = dplyr::if_else(
@@ -1535,7 +1539,8 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
     dplyr::bind_rows(axis_data[!is_catch_5, ], catch_by_sex)
   )
   split_parameters <- uniform_partition(
-    setup_default_parameters(split_frame, initial_numbers = "Free")
+    setup_default_parameters(split_frame) |>
+      with_form(split_frame, "InitialNumbers", "Free")
   )
   f_by_sex <- dplyr::filter(
     split_parameters, label == "Fmort", fleet %in% "fleet1", !is.na(sex)
@@ -2059,41 +2064,49 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
     ),
     "with no timing"
   )
-  # With 12 ages, Equilibrium deviations start up to 10 years before the
-  # first year, 1 for each cohort except the plus group.
-  equilibrium <- setup_default_parameters(data = data)
-  first_dev <- dplyr::filter(equilibrium, label == "log_devs", timing == -9)
-  #' @description Test that `initialize_fims()` errors for an Equilibrium deviation of the plus group cohort, 11 years before the first year.
+  #' @description Test that `initialize_fims()` errors for a recruitment deviation in the first year and points to the cohort deviations of the initial numbers.
   expect_error(
     initialize_fims(
       parameters = dplyr::bind_rows(
-        equilibrium,
-        dplyr::mutate(first_dev, timing = -10)
+        default_parameters,
+        dplyr::filter(default_parameters, label == "log_devs", timing == 2) |>
+          dplyr::mutate(timing = 1)
       ),
       data = data
     ),
-    "from year -9.*With Equilibrium initial numbers"
+    "from the 2nd model\\s+year(.|\n)*log_cohort_devs"
   )
-  #' @description Test that `initialize_fims()` errors for Equilibrium initial numbers with no deviation for the first year's recruits.
+  no_recruitment_rows <- dplyr::filter(
+    default_parameters,
+    !(module_name == "Recruitment" & label %in% c("log_devs", "sd")),
+    label != "log_cohort_devs"
+  )
+  #' @description Test that `initialize_fims()` errors for a model of more than 1 year with no log_devs or log_r rows.
+  expect_error(
+    initialize_fims(parameters = no_recruitment_rows, data = data),
+    "no .*log_devs.* or .*log_r.*\\s+rows"
+  )
+  equilibrium <- setup_default_parameters(data = data)
+  no_recruitment_process <- equilibrium |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(
+      setup_default_Recruitment(data = data, distribution = NA_character_)
+    )
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations with no recruitment process, and says to hold them constant.
+  expect_error(
+    initialize_fims(parameters = no_recruitment_process, data = data),
+    "Recruitment rows have no\\s+process(.|\n)*constant"
+  )
+  #' @description Test that `initialize_fims()` errors for Equilibrium initial numbers with no cohort deviation for 1 age below the plus group.
   expect_error(
     initialize_fims(
       parameters = dplyr::filter(
         equilibrium,
-        !(label == "log_devs" & timing <= 1)
+        !(label == "log_cohort_devs" & age == 5)
       ),
       data = data
     ),
-    "from year 1"
-  )
-  #' @description Test that `initialize_fims()` accepts Equilibrium deviations for only the youngest cohorts, the oldest removed.
-  expect_no_error(
-    initialize_fims(
-      parameters = dplyr::filter(
-        equilibrium,
-        !(label == "log_devs" & timing < -2)
-      ),
-      data = data
-    )
+    "ages below the plus group"
   )
 
   # A recruitment sd for every model year, 30 rows for the 29 deviations, so
@@ -2111,6 +2124,107 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
   expect_error(
     initialize_fims(parameters = sd_every_year, data = data),
     "needs rows for each year from the 2nd model\\s+year"
+  )
+})
+
+test_that("`initialize_fims()` errors for estimated cohort deviations by sex or whose recruitment process varies by year or is a random walk", {
+  # The cohort deviations are the earliest values of the recruitment
+  # process, which needs 1 mean, 1 sd, and 1 rho before the first year.
+  equilibrium <- setup_default_parameters(data = data)
+  no_process <- equilibrium |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(
+      setup_default_Recruitment(data = data, distribution = NA_character_)
+    )
+  time_blocks <- add_process(
+    no_process, log_devs ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
+    module_name = "Recruitment", data = data
+  )
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations whose recruitment process has a mean for each of 2 time blocks.
+  expect_error(
+    initialize_fims(parameters = time_blocks, data = data),
+    "expected_mean(.|\n)*by\\s+year"
+  )
+  held_cohorts <- dplyr::mutate(
+    time_blocks,
+    estimation_type = dplyr::if_else(
+      label == "log_cohort_devs", "constant", estimation_type
+    )
+  )
+  #' @description Test that `initialize_fims()` takes time blocks on the recruitment mean when the cohort deviations are held constant.
+  expect_no_error(initialize_fims(parameters = held_cohorts, data = data))
+  # 1 recruitment sd for each year from the 2nd.
+  years <- (get_start_year(data) + 1):get_end_year(data)
+  sd_row <- dplyr::filter(
+    equilibrium,
+    module_name == "Recruitment", label == "sd"
+  )
+  sd_by_year <- equilibrium |>
+    dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
+    dplyr::bind_rows(
+      dplyr::slice(sd_row, rep(1, length(years))) |>
+        dplyr::mutate(timing = years)
+    )
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations whose recruitment sd varies by year.
+  expect_error(
+    initialize_fims(parameters = sd_by_year, data = data),
+    "\"sd\"(.|\n)*by\\s+year"
+  )
+  random_walk <- add_process(
+    no_process, log_devs ~ rw(1 | year),
+    module_name = "Recruitment", data = data
+  )
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations whose recruitment process is a random walk, which has no mean to start from.
+  expect_error(
+    initialize_fims(parameters = random_walk, data = data),
+    "random\\s+walk\\s+has\\s+no\\s+mean"
+  )
+  # log_devs with no process beside a log_r process: the model uses log_devs,
+  # so the cohort deviations have no recruitment process to join.
+  log_devs_rows <- dplyr::filter(no_process, label == "log_devs")
+  both_processes <- add_process(
+    equilibrium, log_r ~ (1 | year),
+    module_name = "Recruitment", data = data
+  ) |>
+    dplyr::bind_rows(log_devs_rows)
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations when the model uses log_devs, which has no process, and not the log_r process beside it.
+  expect_warning(
+    expect_error(
+      initialize_fims(parameters = both_processes, data = data),
+      "Recruitment\\s+rows\\s+have\\s+no\\s+process"
+    ),
+    "Both\\s+\"log_devs\"\\s+and\\s+\"log_r\""
+  )
+  # 2 sexes, each with its own row for every cohort, which only the
+  # schedule core reads. uniform_partition(), split_population_rows(), and
+  # data_with_axis() are in helper-partition.R.
+  withr::local_options(fims.core = "schedule")
+  cohorts_by_sex <- equilibrium |>
+    uniform_partition() |>
+    split_population_rows(
+      "log_cohort_devs", "sex", \(value, level) value,
+      module_name = "InitialNumbers"
+    )
+  #' @description Test that `initialize_fims()` errors for estimated cohort deviations with 1 row per sex, as each cohort is 1 value of the recruitment process.
+  expect_error(
+    initialize_fims(
+      parameters = cohorts_by_sex, data = FIMSFrame(data_with_axis())
+    ),
+    "more\\s+than\\s+1\\s+row\\s+at\\s+ages"
+  )
+  males_constant <- dplyr::mutate(
+    cohorts_by_sex,
+    estimation_type = dplyr::if_else(
+      label == "log_cohort_devs" & sex %in% "male", "constant",
+      estimation_type
+    )
+  )
+  #' @description Test that `initialize_fims()` errors for cohort deviations with 1 row per sex when only the female rows are estimated.
+  expect_error(
+    initialize_fims(
+      parameters = males_constant, data = FIMSFrame(data_with_axis())
+    ),
+    "more\\s+than\\s+1\\s+row\\s+at\\s+ages"
   )
 })
 
@@ -2138,10 +2252,8 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     regexp = "vary\\s+by\\s+year\\s+and\\s+by\\s+age"
   )
   # Recruitment deviations held constant in every year except year 2.
-  one_estimated_dev <- setup_default_parameters(
-    data_10_years,
-    initial_numbers = "Free"
-  ) |>
+  one_estimated_dev <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free") |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "log_devs" & timing > 2, "constant", estimation_type
     ))
@@ -2299,10 +2411,8 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   )
   # A random walk by age on log init_naa with age 1 set constant after
   # add_process().
-  init_naa_walk <- setup_default_parameters(
-    data_10_years,
-    initial_numbers = "Free"
-  ) |>
+  init_naa_walk <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free") |>
     add_process(
       log(init_naa) ~ rw(1 | age),
       module_name = "InitialNumbers",

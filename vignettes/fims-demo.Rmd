@@ -109,14 +109,13 @@ By just passing the data to `setup_default_parameters()`, the default values for
 - "AgeSpecific" for the NaturalMortality module, and
 - "Equilibrium" for the InitialNumbers module, the unfished numbers at age scaled by the recruitment deviations of the cohorts in them.
 
-This demo sets the initial numbers at age from the operating model, so it uses the `"Free"` form, with 1 `init_naa` per age. The `initial_numbers` argument picks the form and writes `log_devs` for the years that form reads.
+This demo sets the initial numbers at age from the operating model, so it uses the `"Free"` form, with 1 `init_naa` per age. To use another form of a module, replace its rows with the rows of that form, here from `setup_default_InitialNumbers()`.
 
 ```{r parameters, max.height='100px', attr.output='.numberLines'}
 # Set up default parameters based on data, with Free initial numbers
-default_parameters <- setup_default_parameters(
-  data = data_4_model,
-  initial_numbers = "Free"
-)
+default_parameters <- setup_default_parameters(data = data_4_model) |>
+  dplyr::filter(module_name != "InitialNumbers") |>
+  dplyr::bind_rows(setup_default_InitialNumbers(data_4_model, "Free"))
 
 default_parameters
 ```
@@ -373,7 +372,7 @@ To change the form, replace the Recruitment rows. This also resets the deviation
 parameters_ricker <- parameters_4_model |>
   dplyr::filter(module_name != "Recruitment") |>
   dplyr::bind_rows(
-    setup_default_Recruitment(data_4_model, "Ricker", initial_numbers = "Free")
+    setup_default_Recruitment(data_4_model, "Ricker")
   )
 parameters_ricker |>
   dplyr::filter(label %in% c("R0", "steepness", "steep_max"))
@@ -381,25 +380,24 @@ parameters_ricker |>
 
 ### Initial numbers
 
-`"Equilibrium"`, the default form of the InitialNumbers module, starts each age at its unfished number, from R0 (unfished recruitment) and the first year's M. Each age below the plus group is then scaled by exp of the `log_devs` value of its cohort, the fish that recruited in the same year (see `?setup_default_InitialNumbers`). With 12 ages in `data_big`, `log_devs` start in year -9.
+`"Equilibrium"`, the default form of the InitialNumbers module, starts each age at its unfished number, from R0 (unfished recruitment) and the first year's M. Each age below the plus group is then scaled by exp of its `log_cohort_devs` value, the recruitment deviation of the fish of that age in the first year (see `?setup_default_InitialNumbers`). These deviations are random effects, the earliest values of the recruitment process, so they share its `sd`. With Equilibrium or Free initial numbers, the Recruitment `log_devs` start in the 2nd year.
 
-The 1 `log_init_rzero_offset` row scales every age in the first year and is 0 by default. Deviations are matched to ages from the youngest up, so to start the oldest ages at their unfished numbers, remove only the earliest years:
+The 1 `log_init_rzero_offset` row scales every age in the first year and is 0 by default. To start the oldest ages at their unfished numbers, hold their deviations constant at 0:
 
 ```{r initial-numbers-equilibrium}
 parameters_equilibrium <- setup_default_parameters(data = data_4_model)
 parameters_equilibrium |>
   dplyr::filter(module_name == "InitialNumbers")
-# The 3 earliest years are the cohorts of ages 9 to 11 in the first year
-oldest_cohorts <- parameters_equilibrium |>
-  dplyr::filter(label == "log_devs") |>
-  dplyr::slice_min(timing, n = 3) |>
-  dplyr::pull(timing)
+# Start ages 9 to 11 at their unfished numbers
 parameters_equilibrium_old_unfished <- parameters_equilibrium |>
-  dplyr::filter(!(label == "log_devs" & timing %in% oldest_cohorts))
-# The first deviation left, for age 8 in the first year
+  dplyr::mutate(
+    estimation_type = dplyr::if_else(
+      label == "log_cohort_devs" & age >= 9, "constant", estimation_type
+    )
+  )
 parameters_equilibrium_old_unfished |>
-  dplyr::filter(label == "log_devs") |>
-  dplyr::slice_min(timing)
+  dplyr::filter(label == "log_cohort_devs") |>
+  dplyr::count(estimation_type)
 ```
 
 ## Fit
