@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - dev-rtmb-backend
     paths: &core_paths
       - 'DESCRIPTION'
       - 'NAMESPACE'
