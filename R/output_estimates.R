@@ -644,10 +644,11 @@ value_dimensions <- function(name, dimension, n_values, model_data,
   if (dimension == "observations") {
     return(observation_dimensions(name, n_values, model_data, fleet, component))
   }
+  if (is.null(fleet_data) && !is.na(fleet)) {
+    fleet_data <- model_data[["fleets"]][[fleet]]
+  }
   if (dimension == "conditional_age_at_length") {
-    if (is.null(fleet_data)) {
-      fleet_data <- model_data[["fleets"]][[fleet]]
-    }
+    ages <- fleet_read_ages(fleet_data, ages)
     # The rows of the quantity's own data set, such as
     # conditional_age_at_length_retained for
     # conditional_age_at_length_retained_proportion.
@@ -658,6 +659,13 @@ value_dimensions <- function(name, dimension, n_values, model_data,
       age = rep(ages, length(rows[["year"]])),
       length = rep(length_bins[rows[["length_bin"]]], each = length(ages))
     ))
+  }
+  # Unobserved age compositions are reported on the biological ages.
+  if (startsWith(name, "agecomp_")) {
+    data_type <- sub("_(expected|proportion)$", "", sub("^agecomp", "age_comp", name))
+    if (utils::hasName(fleet_data, data_type)) {
+      ages <- fleet_read_ages(fleet_data, ages)
+    }
   }
   # Values by year are flattened by year, with 1 column per age, 1 per length
   # bin, or 1 for a quantity by year only.

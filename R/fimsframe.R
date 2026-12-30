@@ -1335,13 +1335,12 @@ validate_ageing_error <- function(data, ages, years) {
   rounding_tolerance <- 1e-3
   # Age compositions and conditional age-at-length give read ages, so their
   # fleets use ageing error (initialize_fleet()).
-  read_age_fleets <- data |>
+  read_age_rows <- data |>
     dplyr::filter(
       .data[["type"]] %in% c("age_comp", "conditional_age_at_length"),
       !is.na(.data[["fleet"]])
-    ) |>
-    dplyr::pull(.data[["fleet"]]) |>
-    unique()
+    )
+  read_age_fleets <- unique(read_age_rows[["fleet"]])
   data <- dplyr::filter(data, .data[["type"]] == "ageing_error")
   if (NROW(data) == 0) {
     return(invisible(TRUE))
@@ -1492,8 +1491,9 @@ validate_ageing_error <- function(data, ages, years) {
   }
   data <- dplyr::filter(data, .data[["true_age"]] %in% ages)
   groups_missing_observed_ages <- data |>
+    dplyr::mutate(n_bins = dplyr::n_distinct(.data[["age"]]), .by = "group") |>
     dplyr::summarize(
-      complete = all(ages %in% .data[["age"]]),
+      complete = dplyr::n() == dplyr::first(.data[["n_bins"]]),
       .by = dplyr::all_of(c("group", "true_age"))
     ) |>
     dplyr::filter(!.data[["complete"]]) |>
@@ -1504,12 +1504,22 @@ validate_ageing_error <- function(data, ages, years) {
       "x" = "{.var ageing_error} is missing observed ages for:
       {groups_missing_observed_ages}.",
       "i" = "{.var ageing_error} must span the model ages
-      ({min(ages)}-{max(ages)}). Each true age needs a row for every model age
-      as an observed age.",
+      ({min(ages)}-{max(ages)}). Each true age needs a row for every observed bin.",
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
       'ageing_error'), fleet, timing, uncertainty)} to see the number of
       observed ages for each true age."
     ))
+  }
+  read_bins <- fleet_read_age_bins(data, read_age_fleets, ages, years)
+  for (fleet in names(read_bins)) {
+    observed <- read_age_rows[["age"]][read_age_rows[["fleet"]] == fleet]
+    outside <- setdiff(stats::na.omit(observed), read_bins[[fleet]])
+    if (length(outside) > 0) {
+      cli::cli_abort(
+        "The ageing-error matrix for {.val {fleet}} is missing observed ages
+        {.val {outside}} present in its composition data."
+      )
+    }
   }
   outside_observed <- data[["age"]] < min(ages) | data[["age"]] > max(ages)
   if (any(outside_observed)) {
@@ -1697,6 +1707,29 @@ resolve_ageing_error <- function(data, fleets, ages, years) {
     dplyr::arrange(
       .data[["fleet"]], .data[["timing"]], .data[["true_age"]], .data[["age"]]
     )
+}
+
+# Observations have one set of read bins per fleet across model years.
+# A fleet without a matrix uses true ages.
+fleet_read_age_bins <- function(data, fleets, ages, years) {
+  bins <- stats::setNames(rep(list(ages), length(fleets)), fleets)
+  if (!length(fleets)) {
+    return(bins)
+  }
+  rows <- resolve_ageing_error(data, fleets, ages, years)
+  if (NROW(rows) == 0) {
+    return(bins)
+  }
+  grids <- rows |>
+    dplyr::summarize(bins = list(sort(unique(.data$age))), .by = c("fleet", "timing"))
+  for (fleet in unique(grids$fleet)) {
+    by_year <- grids$bins[grids$fleet == fleet]
+    if (length(unique(by_year)) != 1L) {
+      cli::cli_abort("Ageing-error matrices for fleet {.val {fleet}} must have the same observed age bins in every year.")
+    }
+    bins[[fleet]] <- by_year[[1L]]
+  }
+  bins
 }
 
 # Each conditional age-at-length row is fit to the expected proportion at its
@@ -2940,25 +2973,28 @@ FIMSFrame <- function(data) {
     data.")
   }
   if ("age" %in% colnames(formatted_data)) {
-    missing_ages <- create_missing_data(
-      data = formatted_data,
-      bins = ages,
-      timings = years,
-      column = "age",
-      types = data_types_with("layout", "year_age")
+    age_rows <- dplyr::filter(
+      formatted_data, .data$type %in% data_types_with("layout", "year_age")
     )
-    summary_by_name <- create_missing_data(
-      data = formatted_data,
-      bins = ages,
-      timings = years,
-      column = "age",
-      types = data_types_with("layout", "year_age"),
-      axes = composition_axes
-    ) |>
+    bins_by_fleet <- fleet_read_age_bins(data, unique(age_rows$fleet), ages, years)
+    missing_age_rows <- function(axes) {
+      if (nrow(age_rows) == 0) {
+        return(formatted_data[0, ])
+      }
+      purrr::imap_dfr(bins_by_fleet, function(bins, fleet) {
+        create_missing_data(
+          age_rows[age_rows$fleet == fleet, ],
+          bins = bins, timings = years,
+          column = "age", types = data_types_with("layout", "year_age"), axes = axes
+        )
+      })
+    }
+    missing_ages <- missing_age_rows(character(0))
+    summary_by_name <- missing_age_rows(composition_axes) |>
       dplyr::count(dplyr::across(dplyr::any_of(
         c("fleet", "disposition", composition_axes, "timing")
       ))) |>
-      dplyr::filter(.data$n != n_ages) |>
+      dplyr::filter(.data$n != lengths(bins_by_fleet)[.data$fleet]) |>
       dplyr::summarize(
         timings = paste(.data$timing, collapse = ", "),
         .by = dplyr::any_of(c("fleet", "disposition", composition_axes))

@@ -14,7 +14,7 @@
 #' @noRd
 read_age_comp <- function(data, fleet, data_type, fleet_data) {
   n_years <- get_n_years(data)
-  n_ages <- get_n_ages(data)
+  n_ages <- length(fleet_read_ages(fleet_data, get_ages(data)))
   rows <- data_type_rows(data, fleet, data_type)
   counts <- composition_counts(rows)
   check_comp_dimensions(
