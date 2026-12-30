@@ -9,6 +9,10 @@
 
 # growth_process_label ----
 ## Setup ----
+# The Growth rows. The default recruitment sd also has a target_label.
+growth_rows <- function(parameters) {
+  dplyr::filter(parameters, module_name == "Growth")
+}
 # A model of data_big with no weight at age, so growth is von Bertalanffy,
 # with every growth parameter but the reference ages estimated: L1 = 275 and
 # L2 = 725 mm and k = 0.18 at reference ages 1 and 12.
@@ -107,7 +111,9 @@ test_that("`growth_process_label()` returns correct outputs for edge cases", {
   expect_equal(
     object = list(
       dplyr::count(length_rows, label)[["n"]],
-      sort(unique(stats::na.omit(both_lengths[["target_label"]])))
+      sort(unique(stats::na.omit(
+        growth_rows(both_lengths)[["target_label"]]
+      )))
     ),
     expected = list(
       c(n_years, n_years),
@@ -253,7 +259,7 @@ curve_length <- 275 + 450 * (1 - exp(-0.18 * (0:11))) /
 
 ## IO correctness ----
 test_that("`growth_process_rows()` works with correct inputs", {
-  own_rows <- dplyr::filter(k_process, !is.na(target_label))
+  own_rows <- dplyr::filter(growth_rows(k_process), !is.na(target_label))
   #' @description Test that the rows of a process on a growth parameter name it by its working label, which the model estimates.
   expect_equal(
     object = unique(own_rows[["target_label"]]),
@@ -298,7 +304,7 @@ test_that("`growth_process_rows()` works with correct inputs", {
     ),
     expected = log(725 - 275)
   )
-  l2_own_rows <- dplyr::filter(l2_process, !is.na(target_label))
+  l2_own_rows <- dplyr::filter(growth_rows(l2_process), !is.na(target_label))
   #' @description Test that every row of an AR1 process on L2, its rho too, names L2 by its working label.
   expect_equal(
     object = dplyr::distinct(l2_own_rows, label, target_label) |>

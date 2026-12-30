@@ -773,20 +773,14 @@ process_densities <- function(parameter_table, axes = character(0)) {
     if (process_structure %in% c("ar1_age", "ar1_age_year")) {
       check_age_year_grid(target_rows, target)
     }
-    # A process's own rows name their target in target_label. The 1
-    # exception is the default recruitment process from
-    # setup_default_parameters(), whose log_sd row has no target_label and
-    # belongs to log_devs or log_r.
+    # A process's own rows name their target in target_label.
     is_hyperparameter <- is_process &
       parameter_table[["label"]] %in% setdiff(
         hyperparameter_labels, if (is_deviation) "expected_mean"
       ) &
       parameter_table[["module_name"]] == rows[["module_name"]][1] &
       owner %in% target_owner &
-      (parameter_table[["target_label"]] %in% label |
-        (is.na(parameter_table[["target_label"]]) &
-          parameter_table[["module_name"]] == "Recruitment" &
-          label %in% names(recruitment_process_functions)))
+      parameter_table[["target_label"]] %in% label
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
     check_estimated_process(

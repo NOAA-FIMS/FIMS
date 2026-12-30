@@ -63,9 +63,9 @@ Every form has \code{R0}, because the unfished population starts from R0.
 
 The process is \code{log_devs}, the log deviations of recruitment from the
 form, as random effects. Their years follow \code{initial_numbers}.
-\code{add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)}
-replaces them with \code{log_r}, log recruitment as random effects around the
-form. With Free initial numbers, these are 2 ways to write the same model.
+\code{add_process(log_r ~ 0 + (1 | year), module_name = "Recruitment", data = data)} replaces them with \code{log_r}, log recruitment as random
+effects around the form, with a row for each year of \code{log_devs}. These are 2 ways to write
+the same model.
 }
 \details{
 The function builds module-specific defaults by calling helper

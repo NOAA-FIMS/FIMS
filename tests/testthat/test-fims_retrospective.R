@@ -118,9 +118,11 @@ test_that("run_fims_retrospective() works with correct inputs", {
 
   #' @description Test that the spawning biomass in year 29 from the base model
   #' and the 1-year peel match saved values.
+  # Saved with the default Equilibrium initial numbers (c8fa9009). The values
+  # with Free initial numbers, the default before, were 1723.985 and 1608.494.
   expect_equal(
     object = retro_sb,
-    expected = c(1723.985, 1608.494),
+    expected = c(1689.469, 1553.979),
     tolerance = 1e-3
   )
 })

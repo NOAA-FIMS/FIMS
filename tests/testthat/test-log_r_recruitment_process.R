@@ -30,8 +30,7 @@ test_that("`log_devs_recruitment_process()` works with correct inputs", {
 ## Setup ----
 # The default model with distinct recruitment deviations in years 2 to 30.
 data_4_model <- FIMSFrame(data_big)
-# log_r reads no deviations before the 2nd year, so the initial numbers are
-# Free.
+# Free initial numbers, so log_devs and log_r start in the 2nd year.
 log_devs_parameters <- setup_default_parameters(
   data_4_model,
   initial_numbers = "Free"
@@ -53,7 +52,10 @@ log_devs_report <- log_devs_parameters |>
 # the deviation density, Normal(0, sd).
 log_r <- log_devs_report[["log_expected_recruitment"]] + deviations
 log_r_parameters <- log_devs_parameters |>
-  dplyr::mutate(label = dplyr::if_else(label == "log_devs", "log_r", label))
+  dplyr::mutate(
+    label = dplyr::if_else(label == "log_devs", "log_r", label),
+    target_label = dplyr::if_else(target_label %in% "log_devs", "log_r", target_label)
+  )
 log_r_parameters[["value"]][is_log_devs] <- log_r
 log_r_report <- log_r_parameters |>
   initialize_fims(data = data_4_model) |>

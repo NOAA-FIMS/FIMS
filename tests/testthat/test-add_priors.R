@@ -30,7 +30,9 @@ recruitment <- tibble::tibble(
     "fixed_effects"
   ),
   distribution_type = c(NA, NA, "process", "process", "process"),
-  distribution = c(NA, NA, "Dnorm", "Dnorm", "Dnorm")
+  distribution = c(NA, NA, "Dnorm", "Dnorm", "Dnorm"),
+  # The sd names its target, as setup_default_Recruitment() writes it.
+  target_label = c(NA, NA, NA, NA, "log_devs")
 )
 growth <- tibble::tibble(
   module_name = "Growth",
@@ -53,7 +55,7 @@ parameters_with_priors <- small_parameters |>
     module_name = "Recruitment"
   ) |>
   add_priors(
-    log(sd) ~ normal(mean = log(0.6), sd = 0.2),
+    log(recruitment_sd) ~ normal(mean = log(0.6), sd = 0.2),
     module_name = "Recruitment"
   ) |>
   add_priors(
@@ -272,14 +274,14 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
   expect_equal(
     object = purrr::map_chr(priors, "target"),
     expected = c(
-      "Recruitment.logit_steepness", "Recruitment.log_sd",
+      "Recruitment.logit_steepness", "Recruitment.log_recruitment_sd",
       "Catchability.survey1.log_q_log_sd", "Growth.log_mean_length_young"
     )
   )
-  #' @description Test that the prior sd of a prior on the recruitment log_sd is named apart from the log_sd it is a prior on.
+  #' @description Test that the prior sd of a prior on the log recruitment sd is named apart from the recruitment sd it is a prior on.
   expect_equal(
     object = priors[[2]][["hyperparameters"]][["log_sd"]],
-    expected = "Recruitment.log_sd_prior_log_sd"
+    expected = "Recruitment.log_recruitment_sd_prior_log_sd"
   )
   #' @description Test that `initialize_densities()` keeps the 2 processes after `add_priors()`, listed after the 4 priors.
   expect_equal(
@@ -368,7 +370,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   )[["value"]])
   jnll_with_log_sd_prior <- parameters |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.6), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.6), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     get_jnll()

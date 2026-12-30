@@ -326,7 +326,7 @@ schedule_biology <- function(module_parameters, model_data) {
     biology[["per_recruit"]] <- per_recruit_with_transitions(biology, schedule)
   }
   biology[["recruitment"]] <- recruitment_inputs(
-    module_parameters, population_data, schedule, biology
+    module_parameters, population_data, schedule, biology, by_set
   )
   biology[["unfished_numbers"]] <- unfished_numbers_by_category(
     biology, schedule, labels, ages
@@ -519,7 +519,7 @@ unfished_numbers_by_category <- function(biology, schedule, labels, ages) {
 #' Numbers at age in the first year, [category, age]
 #'
 #' From the InitialNumbers form with the category's set of values.
-#' Equilibrium reads the category's unfished numbers and the deviations of
+#' Equilibrium reads the category's unfished numbers and the recruitment of
 #' the cohorts, which every category shares.
 #'
 #' @inheritParams category_biology
@@ -531,9 +531,7 @@ initial_numbers_by_category <- function(module_parameters, model_data,
                                         labels) {
   ages <- model_data[["ages"]]
   initial <- by_set(module_parameters[["InitialNumbers"]], "InitialNumbers")
-  cohort_devs <- cohort_log_devs(
-    biology[["recruitment"]][["initial_devs"]], length(ages)
-  )
+  initial_recruitment <- biology[["recruitment"]][["initial_recruitment"]]
   n_categories <- length(biology[["categories"]])
   initial_numbers <- lapply(seq_len(n_categories), function(category) {
     initial_numbers_at_age(
@@ -542,7 +540,8 @@ initial_numbers_by_category <- function(module_parameters, model_data,
       list(
         age = ages,
         unfished_numbers_at_age = biology[["unfished_numbers"]][category, ],
-        cohort_log_devs = cohort_devs
+        log_rzero = log(biology[["recruitment"]][["rzero"]]),
+        initial_log_recruitment = initial_recruitment[["log_recruitment"]]
       )
     )
   })
@@ -785,16 +784,44 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
 #' each category recruits enter, weighted by its share of recruits. With
 #' transitions, every category is summed, from the numbers per recruit that
 #' include the transitions (`biology$per_recruit`).
+#'
+#' `initial_recruitment` holds the expected and realized log recruitment of
+#' each cohort in the first-year numbers at age. The offset on log R0 is 1
+#' value for every category, so the first category's is read.
 #' @noRd
 recruitment_inputs <- function(module_parameters, population_data, schedule,
-                               biology) {
+                               biology, by_set) {
   recruitment_parameters <- module_parameters[["Recruitment"]]
   recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
-  # Equilibrium initial numbers read the log_devs up to the first year, 1 per
-  # cohort in the first-year numbers at age (check_parameter_years()).
-  # Recruitment reads those of the later years, 1 per year from year 2.
+  # Equilibrium initial numbers read the process values up to the first
+  # year, 1 per cohort in the first-year numbers at age
+  # (check_parameter_years()). Recruitment reads those of the later years, 1
+  # per year from year 2.
   process_values <- recruitment_parameters[[recruitment_process]]
   n_initial_devs <- length(process_values) - (biology[["n_years"]] - 1)
+  initial_numbers <- by_set(
+    module_parameters[["InitialNumbers"]], "InitialNumbers"
+  )
+  # The model has no spawning biomass before the first year, so the expected
+  # recruitment of the cohorts is that of the equilibrium: log R0 plus the
+  # offset on log R0. None with Free initial numbers, which have no offset.
+  initial_log_expected_recruitment <- if (n_initial_devs > 0) {
+    rep(
+      log(recruitment_parameters[["R0"]]) +
+        initial_numbers[["by_category"]][[1]][["log_init_rzero_offset"]],
+      n_initial_devs
+    )
+  } else {
+    numeric(0)
+  }
+  initial_recruitment <- list(
+    log_expected_recruitment = initial_log_expected_recruitment,
+    log_recruitment = call_module(
+      recruitment_process_functions, recruitment_process,
+      log_expected_recruitment = initial_log_expected_recruitment,
+      process_value = process_values[seq_len(n_initial_devs)]
+    )
+  )
   spawning_fraction <- schedule[["spawning_fraction"]][1]
   # Spawning output of 1 fish at age, at the first year's spawning fraction.
   spawning_at_age <- function(by_category) {
@@ -836,7 +863,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     process_values = process_values[
       n_initial_devs + seq_len(biology[["n_years"]] - 1)
     ],
-    initial_devs = process_values[seq_len(n_initial_devs)],
+    initial_recruitment = initial_recruitment,
     phi_0 = Reduce(`+`, per_category)
   )
 }
@@ -869,6 +896,7 @@ schedule_model <- function(module_parameters, model_data) {
   )
   unfished <- run_history(biology, schedule, unfished = TRUE)[["records"]]
   categories <- biology[["categories"]]
+  initial_recruitment <- biology[["recruitment"]][["initial_recruitment"]]
   weight_at_age <- lapply(categories, `[[`, "weight_at_age")
   biomass <- function(numbers_at_age) {
     Map(function(numbers, weight) {
@@ -888,7 +916,12 @@ schedule_model <- function(module_parameters, model_data) {
     numbers_at_age = sum_over(by_category[["numbers_at_age"]]),
     unfished_numbers_at_age = sum_over(by_category[["unfished_numbers_at_age"]]),
     expected_recruitment = fished[["expected_recruitment"]],
-    log_expected_recruitment = fished[["log_expected_recruitment"]],
+    # The mean of each recruitment process value, the cohorts in the
+    # first-year numbers at age first.
+    log_expected_recruitment = c(
+      initial_recruitment[["log_expected_recruitment"]],
+      fished[["log_expected_recruitment"]]
+    ),
     spawning_biomass = fished[["spawning_biomass"]],
     spawning_output = fished[["spawning_output"]],
     biomass = sum_over(by_category[["biomass"]]),

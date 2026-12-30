@@ -260,22 +260,30 @@
 #' estimates of a fit without them. From the default start values, a fit to
 #' `data_big` settled at a worse optimum.
 #'
-#' `log_r ~ (1 | year)` with `module_name = "Recruitment"` and `data` writes
+#' `log_r ~ 0 + (1 | year)` with `module_name = "Recruitment"` and `data` writes
 #' recruitment another way. A random effect is an estimated value that the
 #' model integrates out. By default the random effects are `log_devs`, the
 #' log deviations of recruitment from the stock-recruit curve, normal with
 #' mean 0 and the process sd. Recruitment is the curve times exp(`log_devs`).
 #' With `log_r` the random effect is log recruitment itself, normal around
-#' the log of the curve with the same sd. With Free initial numbers, these
-#' are 2 ways to write the same model.
+#' the log of the curve with the same sd. These are 2 ways to write the same
+#' model.
+#'
+#' The curve of the Recruitment `module_type` is the mean of recruitment in
+#' both forms, so a process on `log_devs` or `log_r` starts with `0 +`, as in
+#' `log_devs ~ 0 + ar1(1 | year)`. A mean term, such as the intercept R
+#' formulas add by default or time blocks with `cut(year, ...)`, stops: an
+#' estimated mean would overlap with `R0`.
 #'
 #' The process replaces every `log_devs` row and the default recruitment
-#' `sd` row, with a message. It writes 1 `log_r` row per year from the
-#' 2nd model year, with value `NA`, and an `sd` row. `log_devs` and
-#' `log_r` share 1 recruitment sd, so without `sd` the new row keeps the
-#' value and estimation type of the default row. A given `sd` replaces them.
-#' A prior on a removed row stops. Add it after `add_process()`, as
-#' `add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")`.
+#' `sd` row, with a message. It writes 1 `log_r` row for each year of a
+#' `log_devs` row, with value `NA`, and an `sd` row. `log_devs` and
+#' `log_r` share 1 recruitment sd, named `recruitment_sd` in both, so
+#' without `sd` the new row keeps the value and estimation type of the
+#' default row, and a prior on it keeps its target, as in
+#' `add_priors(log(recruitment_sd) ~ normal(...), module_name =
+#' "Recruitment")`. A given `sd` replaces them. A prior on a removed
+#' `log_devs` row stops.
 #' There is no `expected_mean` row: the curve is the mean, also with
 #' `ar1(1 | year)`. `rw(1 | year)` stops, because a random walk has no mean
 #' and would not follow the curve.
@@ -286,13 +294,10 @@
 #'
 #' With Equilibrium initial numbers, the default `log_devs` rows up to the
 #' first model year are the deviations of the cohorts in the first-year
-#' numbers at age. `add_process()` removes them with a message. `log_r`
-#' cannot give them, because the curve reads the spawning biomass of the
-#' year before, and the model has none before the first year. Every cohort
-#' deviation is then 0, so the first year starts at the unfished age
-#' structure. With `log_devs`, the same model holds those rows constant at
-#' 0. To estimate the first-year numbers at age, use
-#' `setup_default_parameters(data, initial_numbers = "Free")`.
+#' numbers at age. `log_r` has a row for each of them too. The model has no
+#' spawning biomass before the first year, so their mean is log R0 plus
+#' `log_init_rzero_offset`, the expected recruitment of the equilibrium,
+#' and the curve from the 2nd model year.
 #'
 #' `log_numbers_at_age ~ (1 | age:year)` with `module_name = "Population"`
 #' and `data` writes survival process error as the states of a state-space
@@ -311,7 +316,7 @@
 #' the same sd. The states are much faster to fit, because each state
 #' depends only on the states and recruitment of the year before. That
 #' needs log recruitment itself as the random effects (`log_r`), in place
-#' of `log_devs`: add `log_r ~ (1 | year)` first. With `log_devs`,
+#' of `log_devs`: add `log_r ~ 0 + (1 | year)` first. With `log_devs`,
 #' recruitment would come from the spawning biomass of the year before, so
 #' each state would depend on the states of 2 years before, and
 #' [initialize_fims()] stops. The states cannot be used with
@@ -411,7 +416,10 @@
 #' # error. data_big has almost no survival process error, so the sd is held.
 #' data <- FIMSFrame(data_big)
 #' with_log_r <- parameters |>
-#'   add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+#'   add_process(
+#'     log_r ~ 0 + (1 | year),
+#'     module_name = "Recruitment", data = data
+#'   )
 #' fit <- with_log_r |>
 #'   initialize_fims(data) |>
 #'   fit_fims()
@@ -424,7 +432,7 @@
 #' # Log recruitment as random effects around the stock-recruit curve, with
 #' # an AR1 process by year
 #' parameters |>
-#'   add_process(log_r ~ ar1(1 | year),
+#'   add_process(log_r ~ 0 + ar1(1 | year),
 #'     module_name = "Recruitment", data = FIMSFrame(data_big),
 #'     sd = list(value = 0.5, estimation_type = "fixed_effects")
 #'   )
@@ -471,6 +479,54 @@ add_process <- function(parameters,
       estimation_type, sd, rho, data
     ))
   }
+  # The stock-recruit curve of the Recruitment module_type is the mean of
+  # recruitment in both forms, so a process on log_devs or log_r has no mean
+  # term of its own: an estimated mean would overlap with R0. Until formulas
+  # can name the curve, the formula says so with `0 +`. Both forms take the
+  # same process structures, so they stay 1 model.
+  if (identical(module_name, "Recruitment") && length(formula) == 3 &&
+    deparse1(formula[[2]]) %in% names(recruitment_process_functions)) {
+    target <- deparse1(formula[[2]])
+    formula_terms <- parse_process_formula(formula)
+    use_message <- c("i" = "Use {.code {target} ~ 0 + (1 | year)} or
+      {.code {target} ~ 0 + ar1(1 | year)}.")
+    if (formula_terms[["has_mean"]]) {
+      cli::cli_abort(c(
+        "x" = "The process {.code {deparse1(formula)}} has a mean term.",
+        "i" = "The stock-recruit curve of the Recruitment {.var module_type}
+        is the mean of recruitment, so a process on {.val {target}} has no
+        mean of its own. An estimated mean would overlap with {.val R0}.",
+        "i" = "Start the formula with {.code 0 +}, as in
+        {.code {target} ~ 0 + (1 | year)} or
+        {.code {target} ~ 0 + ar1(1 | year)}."
+      ))
+    }
+    random_term <- formula_terms[["random"]]
+    if (isTRUE(random_term[["structure"]] == "rw")) {
+      cli::cli_abort(c(
+        "x" = "A random walk on {.val {target}} is not implemented.",
+        "i" = "A random walk has no mean, so recruitment would not follow the
+        stock-recruit curve.",
+        use_message
+      ))
+    }
+    structures <- declared_rules() |>
+      dplyr::filter(
+        .data[["module_name"]] == "Recruitment",
+        .data[["label"]] == target
+      ) |>
+      dplyr::pull("process_structures") |>
+      unlist()
+    is_by_year <- isTRUE(random_term[["structure"]] %in% structures) &&
+      identical(formula_terms[["random_variables"]], "year")
+    if (!is_by_year) {
+      cli::cli_abort(c(
+        "x" = "The process on {.val {target}} is not {.code (1 | year)} or
+        {.code ar1(1 | year)}.",
+        use_message
+      ))
+    }
+  }
   # Survival deviations and the states of numbers at age have no default
   # rows, and log_r replaces the default log_devs, so their processes write
   # their rows.
@@ -489,10 +545,12 @@ add_process <- function(parameters,
   if (identical(module_name, "Recruitment") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_r"))) {
     # log_devs and log_r are 2 ways to write 1 model with 1 recruitment sd.
-    # Without `sd`, the process on log_r keeps the sd of the default
-    # recruitment sd row, which add_log_r_rows() removes.
+    # Without `sd`, the process on log_r keeps the sd of log_devs, which
+    # add_log_r_rows() removes.
     is_default_sd <- parameters[["module_name"]] %in% "Recruitment" &
-      parameters[["label"]] %in% "sd" & is.na(parameters[["target_label"]])
+      parameters[["label"]] %in% "sd" &
+      parameters[["target_label"]] %in% "log_devs" &
+      !parameters[["distribution_type"]] %in% "prior"
     keeps_sd <- !is_sd_given && sum(is_default_sd) == 1
     if (keeps_sd) {
       sd <- list(
@@ -500,9 +558,7 @@ add_process <- function(parameters,
         estimation_type = parameters[["estimation_type"]][is_default_sd]
       )
     }
-    parameters <- add_log_r_rows(
-      parameters, parse_process_formula(formula), data, keeps_sd
-    )
+    parameters <- add_log_r_rows(parameters, data, keeps_sd)
   }
   # The target is its label, with the link of the scale it is estimated on,
   # such as log(q) (check_process_link()). The scale of a growth parameter

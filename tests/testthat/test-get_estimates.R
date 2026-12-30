@@ -106,7 +106,7 @@ test_that("`get_estimates()` reports distribution parameters by id", {
     expected = c(
       module_name = "Recruitment",
       module_id = as.character(log_devs_module_id),
-      label = "sd",
+      label = "recruitment_sd",
       distribution = "normal",
       estimation_type = "fixed_effects"
     )
@@ -420,7 +420,7 @@ test_that("`get_estimates()` works for a model without random effects", {
   expect_no_error(estimates <- get_estimates(fit))
   #' @description Test that `get_estimates()` reports no `sd` row when no random-effect distribution has one.
   expect_equal(
-    object = sum(estimates[["label"]] %in% c("sd", "log_sd")),
+    object = sum(estimates[["label"]] %in% c("sd", "log_sd", "recruitment_sd")),
     expected = 0
   )
 })
@@ -556,7 +556,7 @@ test_that("`get_estimates()` reports each transformed value on the natural scale
   #' @description Test that `get_estimates()` labels each value estimated on the log or logit scale by its natural label, such as R0 and steepness.
   expect_equal(
     object = sort(unique(rows[["label"]])),
-    expected = c("Fmort", "R0", "q", "sd", "steepness")
+    expected = c("Fmort", "R0", "q", "recruitment_sd", "steepness")
   )
   #' @description Test that `get_estimates()` reports the starting value of each transformed value on the natural scale, as the user gave it.
   expect_equal(

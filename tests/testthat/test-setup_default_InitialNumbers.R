@@ -59,7 +59,9 @@ test_that("setup_default_InitialNumbers() works with correct inputs", {
   #' @description Test that setup_default_parameters() with Free initial numbers writes the Free InitialNumbers rows and no Population init_naa rows.
   expect_equal(
     object = setup_default_parameters(data_4_model, initial_numbers = "Free") |>
-      dplyr::filter(label == "init_naa"),
+      dplyr::filter(label == "init_naa") |>
+      # The process columns the default Recruitment rows add.
+      dplyr::select(dplyr::all_of(names(free))),
     expected = free
   )
 })

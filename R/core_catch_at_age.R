@@ -191,14 +191,30 @@ population_dynamics <- function(module_parameters, model_data, population_data,
 
   recruitment_parameters <- module_parameters[["Recruitment"]]
   # The process ("log_devs" or "log_r") holds 1 value per year from year 2
-  # (n_years - 1 values). Equilibrium initial numbers add 1 log_devs value
-  # ahead of those for each cohort in the first-year numbers at age
+  # (n_years - 1 values). Equilibrium initial numbers add 1 value ahead of
+  # those for each cohort in the first-year numbers at age
   # (check_parameter_years()).
   recruitment_process <- module_types[["recruitment_process"]]
   process_values <- recruitment_parameters[[recruitment_process]]
   n_initial_devs <- length(process_values) - (n_years - 1)
-  initial_devs <- process_values[seq_len(n_initial_devs)]
   rzero <- recruitment_parameters[["R0"]]
+  # The model has no spawning biomass before the first year, so the expected
+  # recruitment of the cohorts is that of the equilibrium: log R0 plus the
+  # offset on log R0. None with Free initial numbers, which have no offset.
+  initial_log_expected_recruitment <- if (n_initial_devs > 0) {
+    rep(
+      log(rzero) +
+        module_parameters[["InitialNumbers"]][["log_init_rzero_offset"]],
+      n_initial_devs
+    )
+  } else {
+    numeric(0)
+  }
+  initial_log_recruitment <- call_module(
+    recruitment_process_functions, recruitment_process,
+    log_expected_recruitment = initial_log_expected_recruitment,
+    process_value = process_values[seq_len(n_initial_devs)]
+  )
   # Every other Recruitment parameter belongs to the stock-recruit function.
   # An unused log_r (when log_devs is the process) is left out too.
   stock_recruit_parameters <- recruitment_parameters[setdiff(
@@ -232,11 +248,15 @@ population_dynamics <- function(module_parameters, model_data, population_data,
   unfished_numbers_at_age <- matrix(0, n_years + 1, n_ages)
   spawning_biomass <- numeric(n_years + 1)
   unfished_spawning_biomass <- numeric(n_years + 1)
-  # `log_expected_recruitment` is the log of median recruitment from the
+  # `log_expected_recruitment` is the log of median recruitment, the mean of
+  # each process value: from the equilibrium for the cohorts in the
+  # first-year numbers at age, then from the
   # stock-recruit curve (no bias correction). `expected_recruitment` is the
   # realized number of recruits, including the deviation.
   expected_recruitment <- numeric(n_years + 1)
-  log_expected_recruitment <- numeric(n_years - 1)
+  log_expected_recruitment <- c(
+    initial_log_expected_recruitment, numeric(n_years - 1)
+  )
   # The mean of each state: the log numbers predicted from the year before.
   log_predicted_numbers_at_age <- matrix(0, n_years - 1, n_ages - 1)
 
@@ -252,7 +272,8 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         list(
           age = model_data[["ages"]],
           unfished_numbers_at_age = unfished_numbers_at_age[1, ],
-          cohort_log_devs = cohort_log_devs(initial_devs, n_ages)
+          log_rzero = log(rzero),
+          initial_log_recruitment = initial_log_recruitment
         )
       )
     } else {
@@ -263,11 +284,12 @@ population_dynamics <- function(module_parameters, model_data, population_data,
         parameters = stock_recruit_parameters
       )
       if (year <= n_years) {
-        log_expected_recruitment[year - 1] <- log(recruitment_from_curve)
+        position <- n_initial_devs + year - 1
+        log_expected_recruitment[position] <- log(recruitment_from_curve)
         numbers_at_age[year, 1] <- exp(call_module(
           recruitment_process_functions, recruitment_process,
-          log_expected_recruitment = log_expected_recruitment[year - 1],
-          process_value = process_values[n_initial_devs + year - 1]
+          log_expected_recruitment = log_expected_recruitment[position],
+          process_value = process_values[position]
         ))
       } else {
         # The year after the last model year has no deviation.

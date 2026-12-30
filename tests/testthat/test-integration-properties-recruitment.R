@@ -63,6 +63,87 @@ maturity_change_report <- run_deterministic(
   maturity_change_parameters, data_4_model
 )
 
+# Recruitment as states (log_r) or innovations (log_devs) should be 1 model
+# with 2 parameterizations, states: log_r ~ Normal(log R-hat, sd), is equivalent
+# to innovations: log R = log R-hat + log_devs, where log_devs ~ Normal(0, sd),
+# and R-hat is the stock-recruit curve. For the cohorts in the first-year
+# numbers at age under Equilibrium, R-hat is R0 times exp(offset), as the
+# model has no spawning biomass before the first year.
+# Equilibrium or Free initial numbers.
+# Switch from log_devs to log_r the way a user does. add_process() writes 1
+# log_r row for each year of a log_devs row, including the cohorts in the
+# first-year numbers at age under Equilibrium, and keeps the recruitment sd.
+switch_to_log_r <- function(parameters, formula = log_r ~ 0 + (1 | year), ...) {
+  suppressMessages(add_process(
+    parameters, formula,
+    module_name = "Recruitment", data = data_4_model, ...
+  ))
+}
+# Distinct log_devs in every year, including the cohorts in the first-year
+# numbers at age under Equilibrium, so a dropped or shifted deviation shows.
+with_distinct_log_devs <- function(parameters) {
+  is_log_devs <- parameters[["label"]] %in% "log_devs"
+  parameters[["value"]][is_log_devs] <-
+    0.3 * sin(parameters[["timing"]][is_log_devs])
+  parameters
+}
+# log_r at the values that give the recruitment of a log_devs model: the log
+# of its expected recruitment plus its deviation, in every year of log_devs.
+# Expected recruitment is log R0 plus the offset for the cohorts in the
+# first-year numbers at age, and the stock-recruit curve from year 2.
+with_matched_log_r <- function(log_r_parameters, log_devs_parameters,
+                               log_devs_report) {
+  is_log_devs <- log_devs_parameters[["label"]] %in% "log_devs"
+  is_log_r <- log_r_parameters[["label"]] %in% "log_r"
+  log_r_parameters[["value"]][is_log_r] <-
+    unlist(log_devs_report[["log_expected_recruitment"]]) +
+    log_devs_parameters[["value"]][is_log_devs]
+  log_r_parameters
+}
+# The recruitment process component is named by its target, log_r or
+# log_devs, and add_process() writes the log_r rows last, so the components
+# are compared by name, with log_r named as log_devs.
+expect_same_model <- function(log_r_report, log_devs_report, label) {
+  #' @description Test that log_r at matched values gives the same joint negative log-likelihood as log_devs.
+  expect_equal(
+    object = log_r_report[["jnll"]],
+    expected = log_devs_report[["jnll"]],
+    label = label
+  )
+  #' @description Test that log_r at matched values gives the same negative log-likelihood components as log_devs.
+  by_name <- function(components) {
+    names(components) <- sub(
+      "^Recruitment\\.log_r$", "Recruitment.log_devs", names(components)
+    )
+    components[sort(names(components))]
+  }
+  expect_equal(
+    object = by_name(log_r_report[["nll_components"]]),
+    expected = by_name(log_devs_report[["nll_components"]]),
+    label = label
+  )
+  #' @description Test that log_r at matched values gives the same numbers at age as log_devs.
+  expect_equal(
+    object = log_r_report[["numbers_at_age"]],
+    expected = log_devs_report[["numbers_at_age"]],
+    label = label
+  )
+}
+# The objective and recruitment of a fit. fit_fims() may warn that the
+# largest gradient is above 0.001.
+fit_summary <- function(parameters) {
+  fit <- suppressWarnings(
+    initialize_fims(parameters, data_4_model) |>
+      fit_fims(optimize = TRUE, get_sd = FALSE)
+  )
+  summary <- list(
+    objective = get_opt(fit)[["objective"]],
+    recruitment = get_report(fit)[["expected_recruitment"]][[1]]
+  )
+  clear()
+  summary
+}
+
 ## IO correctness ----
 test_that("maturity in one year is used in that year only", {
   slope <- pull_input(default_parameters, "Maturity", "slope")
@@ -278,6 +359,107 @@ test_that("Mean recruitment is R0 times exp(dev), whatever the SB", {
   expect_equal(
     object = recruitment[n_years + 1],
     expected = r0
+  )
+})
+
+test_that("log_r and log_devs are 1 model at matched values, with Beverton-Holt and iid", {
+  for (initial_numbers in c("Equilibrium", "Free")) {
+    log_devs_parameters <- data_4_model |>
+      setup_default_parameters(initial_numbers = initial_numbers) |>
+      with_distinct_log_devs()
+    for (core in c("catch_at_age", "schedule")) {
+      label <- paste(initial_numbers, "initial numbers on the", core, "core")
+      withr::with_options(list(fims.core = core), {
+        log_devs_report <- run_deterministic(log_devs_parameters, data_4_model)
+        log_r_report <- log_devs_parameters |>
+          switch_to_log_r() |>
+          with_matched_log_r(log_devs_parameters, log_devs_report) |>
+          run_deterministic(data_4_model)
+      })
+      expect_same_model(log_r_report, log_devs_report, label)
+    }
+  }
+})
+
+test_that("log_r and log_devs are 1 model at the optimum, with Beverton-Holt and iid", {
+  skip_if(
+    Sys.getenv("RUN_SLOW_TESTS") != "true",
+    "Skipping: RUN_SLOW_TESTS is not set to true."
+  )
+  for (initial_numbers in c("Equilibrium", "Free")) {
+    log_devs_parameters <- setup_default_parameters(
+      data_4_model,
+      initial_numbers = initial_numbers
+    )
+    log_devs_fit <- fit_summary(log_devs_parameters)
+    log_r_fit <- log_devs_parameters |>
+      switch_to_log_r() |>
+      fit_summary()
+    # Each fit stops at the optimizer's tolerance, so they agree to 1e-8, not
+    # to the last digit.
+    #' @description Test that log_r and log_devs reach the same fitted objective with Beverton-Holt and iid recruitment, with Equilibrium and Free initial numbers.
+    expect_equal(
+      object = log_r_fit[["objective"]],
+      expected = log_devs_fit[["objective"]],
+      tolerance = 1e-8,
+      label = paste(initial_numbers, "initial numbers")
+    )
+    #' @description Test that log_r and log_devs reach the same fitted recruitment with Beverton-Holt and iid recruitment, with Equilibrium and Free initial numbers.
+    expect_equal(
+      object = log_r_fit[["recruitment"]],
+      expected = log_devs_fit[["recruitment"]],
+      tolerance = 1e-6,
+      label = paste(initial_numbers, "initial numbers")
+    )
+  }
+})
+
+test_that("log_r and log_devs are 1 model with AR1 by year", {
+  ar1_sd <- list(value = 0.3, estimation_type = "fixed_effects")
+  ar1_rho <- list(value = 0.6, estimation_type = "fixed_effects")
+  # Free initial numbers give log_devs only from the 2nd model year. The
+  # default process on log_devs, its sd row and process columns, is removed
+  # so that add_process() writes the only process on them.
+  free_parameters <- setup_default_parameters(
+    data_4_model,
+    initial_numbers = "Free"
+  )
+  log_devs_parameters <- free_parameters |>
+    dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
+    dplyr::mutate(
+      is_log_devs = label %in% "log_devs",
+      estimation_type = dplyr::if_else(
+        is_log_devs, "constant", estimation_type
+      ),
+      distribution_type = dplyr::if_else(is_log_devs, NA, distribution_type),
+      distribution = dplyr::if_else(is_log_devs, NA, distribution)
+    ) |>
+    dplyr::select(-"is_log_devs") |>
+    add_process(
+      log_devs ~ 0 + ar1(1 | year),
+      module_name = "Recruitment", sd = ar1_sd, rho = ar1_rho
+    ) |>
+    with_distinct_log_devs()
+  log_r_parameters <- switch_to_log_r(
+    free_parameters, log_r ~ 0 + ar1(1 | year),
+    sd = ar1_sd, rho = ar1_rho
+  )
+
+  log_devs_report <- run_deterministic(log_devs_parameters, data_4_model)
+  log_r_report <- log_r_parameters |>
+    with_matched_log_r(log_devs_parameters, log_devs_report) |>
+    run_deterministic(data_4_model)
+  expect_same_model(log_r_report, log_devs_report, "AR1 by year")
+
+  skip_if(
+    Sys.getenv("RUN_SLOW_TESTS") != "true",
+    "Skipping: RUN_SLOW_TESTS is not set to true."
+  )
+  #' @description Test that log_r and log_devs reach the same fitted objective with AR1 recruitment.
+  expect_equal(
+    object = fit_summary(log_r_parameters)[["objective"]],
+    expected = fit_summary(log_devs_parameters)[["objective"]],
+    tolerance = 1e-8
   )
 })
 

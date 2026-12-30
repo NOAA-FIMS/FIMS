@@ -925,17 +925,17 @@ check_parameters_not_by_year <- function(parameters) {
 #' timing. A penalty on a model quantity, such as spawning biomass, has rows
 #' only in the years it scores, which quantity_prior_density() checks.
 #'
-#' Recruitment deviations (log_devs) start in the 2nd model year with Free
-#' initial numbers, whose values include the first year's recruits. With
-#' Equilibrium initial numbers, log_devs also cover the cohorts in the
+#' The recruitment process values, log deviations (log_devs) or log
+#' recruitment (log_r), start in the 2nd model year with Free initial
+#' numbers, whose values include the first year's recruits. With
+#' Equilibrium initial numbers, they also cover the cohorts in the
 #' first-year numbers at age except the plus group, from up to n_ages - 2
 #' years before the first year.
 #'
 #' Labels with the by_year rule "after_first" start in the 2nd model year
 #' with either InitialNumbers form, as the first year's numbers at age come
-#' from the initial numbers: log recruitment (log_r), whose mean, the
-#' stock-recruit curve, reads the spawning biomass of the year before, and
-#' survival deviations (log_survival_devs).
+#' from the initial numbers, such as survival deviations
+#' (log_survival_devs).
 #'
 #' The deviations need their years even when no other parameter is given by
 #' year. The rows of their process or prior, such as a log_sd by year, have
@@ -959,20 +959,21 @@ check_parameter_years <- function(parameters, years, ages,
     label = dplyr::coalesce(.data[["target_label"]], .data[["label"]]),
     target_label = NA_character_
   ))[["by_year"]]
+  recruitment_process_labels <- names(recruitment_process_functions)
   cohort_form <- Filter(
-    initial_numbers_reads_cohort_devs,
+    initial_numbers_reads_recruitment,
     module_type(parameters, "InitialNumbers")
   )
-  reads_cohort_devs <- length(cohort_form) > 0
+  reads_recruitment <- length(cohort_form) > 0
   deviation_years <- years[-1]
-  if (reads_cohort_devs) {
-    log_devs_years <- parameters[["timing"]][
+  if (reads_recruitment) {
+    process_years <- parameters[["timing"]][
       parameters[["module_name"]] %in% "Recruitment" &
-        parameters[["label"]] %in% "log_devs" &
+        parameters[["label"]] %in% recruitment_process_labels &
         is.na(parameters[["target_label"]])
     ]
     first_deviation_year <- max(
-      min(c(log_devs_years, years[1]), na.rm = TRUE),
+      min(c(process_years, years[1]), na.rm = TRUE),
       years[1] - (length(ages) - 2)
     )
     deviation_years <- first_deviation_year:years[length(years)]
@@ -994,19 +995,16 @@ check_parameter_years <- function(parameters, years, ages,
   }
   for (name in unique(parameters[["name"]])) {
     rows <- parameters[parameters[["name"]] == name, ]
-    # The deviations and the rows of their process or prior, such as a
-    # process mean by year. The recruitment process rows from
-    # setup_default_parameters() have no target_label, so their own label,
-    # such as sd, is the target here. They belong to log_devs
-    # (process_densities()).
+    # The recruitment process values (log_devs or log_r) and the rows of
+    # their process or prior, such as a process mean by year. A row with no
+    # target_label is its own target here.
     target <- dplyr::coalesce(rows[["target_label"]][1], rows[["label"]][1])
     is_deviation <- rows[["module_name"]][1] == "Recruitment" &&
-      target %in% c("log_devs", "expected_mean", "sd", "rho")
+      target %in% c(recruitment_process_labels, "expected_mean", "sd", "rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
-      target == "log_devs"
+      target %in% recruitment_process_labels
     # Labels with the by_year rule "after_first" have rows from the 2nd model
-    # year, such as log_r and survival deviations. So do the rows of their
-    # process.
+    # year, such as survival deviations. So do the rows of their process.
     is_after_first <- by_year_rule[parameters[["name"]] == name][1] %in%
       "after_first"
     is_after_first_value <- is_after_first && is.na(rows[["target_label"]][1])
@@ -1089,7 +1087,7 @@ check_parameter_years <- function(parameters, years, ages,
         "the 2nd model year"
       } else if (!is_deviation) {
         "model year"
-      } else if (!reads_cohort_devs) {
+      } else if (!reads_recruitment) {
         "the 2nd model year"
       } else {
         "year"
@@ -1098,11 +1096,12 @@ check_parameter_years <- function(parameters, years, ages,
         " The first year's numbers at age come from the initial numbers."
       } else if (!is_deviation) {
         ""
-      } else if (!reads_cohort_devs) {
+      } else if (!reads_recruitment) {
         " Recruitment in the first year comes from the initial numbers at
         age."
       } else {
-        cli::format_inline(" With {cohort_form[1]} initial numbers, log_devs
+        cli::format_inline(" With {cohort_form[1]} initial numbers, the
+        recruitment process values ({.val {recruitment_process_labels}})
         start in the first model year or up to {.val {length(ages) - 2}}
         years before it, 1 for each cohort in the first-year numbers at age
         except the plus group.")

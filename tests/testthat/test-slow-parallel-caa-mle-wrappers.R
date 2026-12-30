@@ -44,7 +44,12 @@ sim_num <- 4
 # then map through the simulation iterations to apply iteration-specific
 # values from the operating model.
 data_age_length_comp <- FIMSFrame(data_big)
-default_parameters <- setup_default_parameters(data = data_age_length_comp)
+# Free initial numbers, as the operating model gives the numbers at age in the
+# first year, and log_devs from the 2nd year.
+default_parameters <- setup_default_parameters(
+  data = data_age_length_comp,
+  initial_numbers = "Free"
+)
 
 modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
   default_parameters |>

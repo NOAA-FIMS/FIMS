@@ -27,10 +27,10 @@ test_that("`check_initial_numbers_rows()` works with correct inputs", {
       ) |>
       FIMS:::check_initial_numbers_rows(ages)
   )
-  #' @description Test that `check_initial_numbers_rows()` passes Equilibrium initial numbers with log_r recruitment, whose cohort deviations are all 0.
+  #' @description Test that `check_initial_numbers_rows()` passes Equilibrium initial numbers with log_r recruitment, which gives the cohort deviations as log_r minus log R0 and the offset.
   expect_true(
     object = suppressMessages(add_process(
-      default_parameters, log_r ~ (1 | year),
+      default_parameters, log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_4_model
     )) |>
       FIMS:::check_initial_numbers_rows(ages)

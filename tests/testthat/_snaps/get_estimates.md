@@ -107,7 +107,7 @@
        95 Recruitment              1 BevertonHolt log_devs             vector      NA
        96 Recruitment              1 BevertonHolt log_devs             vector      NA
        97 Recruitment              1 BevertonHolt log_devs             vector      NA
-       98 Recruitment              1 BevertonHolt sd                   vector      NA
+       98 Recruitment              1 BevertonHolt recruitment_sd       vector      NA
        99 Maturity                 1 Logistic     inflection_point     vector      NA
       100 Maturity                 1 Logistic     slope                vector      NA
       101 NaturalMortality         1 AgeSpecific  M                    vector      NA
@@ -1085,7 +1085,7 @@
        95 Recruitment              1 BevertonHolt log_devs             vector      NA
        96 Recruitment              1 BevertonHolt log_devs             vector      NA
        97 Recruitment              1 BevertonHolt log_devs             vector      NA
-       98 Recruitment              1 BevertonHolt sd                   vector      NA
+       98 Recruitment              1 BevertonHolt recruitment_sd       vector      NA
        99 Maturity                 1 Logistic     inflection_point     vector      NA
       100 Maturity                 1 Logistic     slope                vector      NA
       101 NaturalMortality         1 AgeSpecific  M                    vector      NA

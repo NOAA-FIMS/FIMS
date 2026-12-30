@@ -22,7 +22,7 @@ cores <- c("catch_at_age", "schedule")
 state_sd <- 0.1
 # The model without process error, with log recruitment as random effects.
 log_r <- setup_default_parameters(data_10_years) |>
-  add_process(log_r ~ (1 | year),
+  add_process(log_r ~ 0 + (1 | year),
     module_name = "Recruitment", data = data_10_years
   ) |>
   suppressMessages()
@@ -198,7 +198,7 @@ test_that("each category's numbers are exp(state) in a model with axes", {
     dplyr::mutate(estimation_type = dplyr::if_else(
       label %in% "logit_probability", "constant", estimation_type
     )) |>
-    add_process(log_r ~ (1 | year),
+    add_process(log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_four
     )
   numbers_of <- function(model, category) {
@@ -417,7 +417,7 @@ test_that("initialize_fims() stops on a state whose prediction is not finite", {
   no_males <- data_two_sex |>
     setup_default_parameters(initial_numbers = "Free") |>
     uniform_partition() |>
-    add_process(log_r ~ (1 | year),
+    add_process(log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_two_sex
     )
   is_share <- no_males[["label"]] %in% "recruitment_proportion"

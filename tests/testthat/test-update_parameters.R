@@ -225,7 +225,7 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   # A tibble with log recruitment as random effects, which the fit does not
   # have.
   log_r <- suppressMessages(add_process(
-    parameters, log_r ~ (1 | year),
+    parameters, log_r ~ 0 + (1 | year),
     module_name = "Recruitment", data = data_10_years
   ))
   updated <- suppressMessages(update_parameters(log_r, fit))
