@@ -106,3 +106,32 @@ test_that("run_modified_pars_fims() returns correct error messages", {
     regexp = "select a single parameter"
   )
 })
+
+test_that("an indexed profile holds only the selected fleet's slope constant", {
+  parameters <- setup_default_parameters(data_10_years)
+  survey_slope <- with(parameters, module_name == "Selectivity" & label == "slope" & fleet %in% "survey1")
+  parameters$value[survey_slope] <- 1.5
+  fit <- parameters |>
+    initialize_fims(data = data_10_years) |>
+    fit_fims(optimize = FALSE)
+  slopes <- subset(get_estimates(fit), module_name == "Selectivity" & label == "slope")
+  profile <- run_fims_likelihood(
+    fit, parameters, data_10_years,
+    module_name = "Selectivity",
+    parameter_name = "slope", at = list(fleet = "survey1"),
+    min = 0, max = 1, length = 1, n_cores = 1
+  )
+  result <- subset(profile$estimates, module_name == "Selectivity" & label == "slope")
+  #' @description The grid starts at the fitted slope of the requested fleet and the other fleet remains estimated.
+  expect_equal(profile$vec, slopes$estimated[slopes$fleet == "survey1"])
+  expect_equal(result$estimated[result$fleet == "survey1"], profile$vec)
+  expect_equal(result$estimation_type[result$fleet == "survey1"], "constant")
+  expect_equal(result$estimation_type[result$fleet == "fleet1"], "fixed_effects")
+})
+
+test_that("profile indices select a single age and year", {
+  rows <- expand.grid(age = 1:2, timing = 3:4)
+  expect_equal(which(profile_indices(rows, list(age = 1, timing = 4))), 3L)
+  expect_error(profile_indices(rows, list(when = 4)), "distinct indices")
+  expect_error(profile_indices(rows, list(age = 1:2)), "one value")
+})

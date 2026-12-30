@@ -80,8 +80,8 @@
 #'    on 1 value has no density term.
 #' 12. A prior ([add_priors()]) still scores a constant value, so a
 #'    likelihood profile, which holds the profiled value constant, keeps the
-#'    prior. [run_fims_likelihood()] profiles only a parameter with 1 row,
-#'    so it cannot profile a value of a process. `input[["map"]]` cannot
+#'    prior. [run_fims_likelihood()] can select a single parameter row
+#'    by its indices. `input[["map"]]` cannot
 #'    change which values of a process are constant. Change `estimation_type`
 #'    in the parameter tibble instead.
 #'

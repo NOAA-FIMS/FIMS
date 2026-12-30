@@ -116,8 +116,8 @@ iid or AR1 process on 1 value is a penalty on that value. A random walk
 on 1 value has no density term.
 \item A prior (\code{\link[=add_priors]{add_priors()}}) still scores a constant value, so a
 likelihood profile, which holds the profiled value constant, keeps the
-prior. \code{\link[=run_fims_likelihood]{run_fims_likelihood()}} profiles only a parameter with 1 row,
-so it cannot profile a value of a process. \code{input[["map"]]} cannot
+prior. \code{\link[=run_fims_likelihood]{run_fims_likelihood()}} can select a single parameter row
+by its indices. \code{input[["map"]]} cannot
 change which values of a process are constant. Change \code{estimation_type}
 in the parameter tibble instead.
 }
