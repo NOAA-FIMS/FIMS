@@ -16,7 +16,9 @@ An optional \code{disposition} column says which part of the catch a \code{catch
 \code{NA} for all of it, \code{"retained"} or \code{"discarded"}. With the unit
 \code{"proportion_mt"} or \code{"proportion_number"}, a \code{catch} row is the share
 of the catch retained or discarded, from 0 to 1 (see
-\code{vignette("fims-input-data", package = "FIMS")}).}
+\code{vignette("fims-input-data", package = "FIMS")}). An optional
+\code{timing_end} column ends a catch row's fishing window (see Timing
+below).}
 
 \item{ages}{The model ages, whole numbers that each add 1 to the age
 before, such as \code{0:12}. The oldest age is the plus group, which holds
@@ -35,7 +37,7 @@ such rows with other lengths.}
 
 \item{years}{The model years, whole numbers that each add 1 to the year
 before, such as \code{1990:2029}. \code{NULL}, the default, takes the years from
-the first to the last \code{timing} of the catch, index and composition rows.
+the first to the last year of the catch, index and composition rows.
 Given years stop \code{FIMSFrame()} if these rows have a timing outside them.
 A year with no data, such as a year to project, gets -999 rows, as any
 missing year does.}
@@ -72,6 +74,54 @@ compositions and weight at age, recruitment happens at age 2. Each year
 of age compositions needs a row for every model age, so 1 bin cannot hold
 fish of several ages. You must have age-2, age-3 and age-4 rows, not just
 age-2 and age-4 rows.
+}
+
+\subsection{Timing}{
+
+\code{timing} is a bare year, such as \code{2020}, or a time within the year as a
+decimal year, such as \code{2020.5} for halfway through 2020. \code{\link[=as_timing]{as_timing()}}
+gives the decimal year of a date. An index or a survey composition is
+read at its \code{timing}, and a bare year is read at the start of the year.
+Its time can differ by year. An index of a fishery is also read at its
+\code{timing}, not over the fleet's window.
+
+A survey's data not split by sex, area, or another axis must share 1 time
+each year, and that is the survey's time. In a year when they have no
+data, the survey takes the time of its index split by an axis, from its
+first level with data in partition order, such as female, when the levels
+differ. Each data set split by an axis is read at its own time, and a
+survey whose data are all split by an axis takes the times of its first
+data set, its index first, such as the index of females.
+
+In a year with none of these data, the survey's time is that of its
+missing index rows, -999 or \code{NA}, then of its other missing rows not split
+by an axis. So a survey kept only for its expected index is read at the
+time of its -999 rows. In a year with none of these rows, the survey takes
+its time in the year before, or in the next year with a time when the gap
+comes first.
+
+A -999 row that \code{FIMSFrame()} adds to a survey shows the survey's time in
+its year. It can show another time when the rows that set the survey's
+time have 2 times that year, or when the survey's rows have values in a
+column that is not an axis, such as notes, which \code{FIMSFrame()} cannot
+tell from one. The model reads the row at the survey's time, which is the
+time the row shows in a year with no other survey rows.
+
+A catch row covers its fleet's fishing window, from \code{timing} up to, but
+not including, \code{timing_end}, an optional column. A catch row with no
+\code{timing_end} has a bare year and covers the whole year. A window with
+\code{timing_end} equal to \code{timing} is a pulse, a catch taken at 1 time. The
+end of 2020 is \code{timing_end = 2021}. A fleet fishes in 1 window a year, so
+a fishery with a spring and a fall season is 2 fleets. A fleet's \code{Fmort}
+in a year is its total F for that year, applied inside its window, so a
+fleet with a short window fishes at a higher rate while it is open. A
+year with only -999 catch takes the window of the year before.
+Compositions and shares of a fleet's catch take the window of its catch,
+so they need no time of their own.
+
+Other rows, such as weight at age, take a bare year or \code{NA} for every year.
+\code{FIMSFrame()} adds a \code{year} column, the year of each \code{timing}, and a
+\code{timing_end} column when the data have none.
 }
 
 \subsection{Model dimensions}{

@@ -25,18 +25,19 @@ partition_reserved_names <- c(
   "rtmb_level", "input", "estimated", "expected", "input_type", "lpdf",
   "likelihood", "log_sd", "log_like_cv", "fitted_uncertainty", "gradient",
   "axis_key", "category", "year", "season", "population", "joint", "from",
-  "to", "fraction", "transition_name", "disposition"
+  "to", "fraction", "transition_name", "disposition", "timing_end"
 )
 
 # The data columns FIMS reads. `disposition` is the part of the catch a
 # catch row measures (data_set_type() in R/data_types.R), so it is never
-# an axis. A data type can also read columns of its own, its `keys`
-# (R/data_types.R), such as a birth year. Any other data column that is
-# not an axis is ignored with a warning. check_fishing_columns() stops the
-# build instead when setup split the Fmort rows by it.
+# an axis. FIMSFrame() writes `year` from `timing`, and `timing_end` ends a
+# catch row's fishing window. A data type can also read columns of its own,
+# its `keys` (R/data_types.R), such as a birth year. Any other data column
+# that is not an axis is ignored with a warning. check_fishing_columns() stops
+# the build instead when setup split the Fmort rows by it.
 data_columns <- c(
-  "type", "fleet", "timing", "age", "length", "observed", "unit",
-  "uncertainty", "fraction", "disposition"
+  "type", "fleet", "timing", "timing_end", "year", "age", "length",
+  "observed", "unit", "uncertainty", "disposition"
 )
 
 #' Split the population into categories
@@ -717,7 +718,7 @@ check_data_axes <- function(data_rows, categories) {
   # observations. So are a share and an amount of 1 disposition, which
   # differ in unit.
   shared <- c(
-    "type", "fleet", "timing", "age", "length", "disposition", "unit",
+    "type", "fleet", "year", "age", "length", "disposition", "unit",
     data_type_keys()
   )
   repeated <- observation_rows |>
@@ -736,7 +737,7 @@ check_data_axes <- function(data_rows, categories) {
       "{.val {nrow(repeated)}} observation row{?s} share every axis level
       and {.var {shared}} with another row, such as
       {.val {repeated[['fleet']][1]}} {.val {repeated[['type']][1]}} in
-      {.val {repeated[['timing']][1]}}.",
+      {.val {repeated[['year']][1]}}.",
       if (length(splitting) > 0) {
         " They differ in {.val {splitting}}, which FIMS does not read. Remove
         the column from the data if it is not an axis, or add it as one with

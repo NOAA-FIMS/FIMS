@@ -36,13 +36,13 @@
 # Each entry has these fields:
 # - `label`: its label in nll_components, after the fleet.
 # - `source`: where the expected values read numbers on the schedule core.
-#   "survey" is an observe event at the component's fraction of the year (0
-#   when the data give none), reading q * selectivity * numbers. Fleets with
+#   "survey" is an observe event at the time of the data set in each year
+#   (0 for a bare year), reading q * selectivity * numbers. Fleets with
 #   "survey" data estimate q by default. "catch" is the catch the fleet
-#   takes over the year. "fleet" is "catch" for a fleet with catch data, of
-#   any disposition, and "survey" otherwise, so a fishery's compositions
-#   come from its catch. Compositions of the retained or discarded catch are
-#   "catch", as only catch has those parts.
+#   takes over its fishing window of the year. "fleet" is "catch" for a
+#   fleet with catch data, of any disposition, and "survey" otherwise, so a
+#   fishery's compositions come from its catch. Compositions of the
+#   retained or discarded catch are "catch", as only catch has those parts.
 # - `layout`: "year" for 1 value per year, "year_age" for 1 per year and age,
 #   and "year_length" for 1 per year and length bin. FIMSFrame() and
 #   component_frame() fill the missing values of these with -999. "keyed" is
@@ -151,6 +151,193 @@ data_set_type <- function(rows) {
     is_share ~ paste(rows[["type"]], disposition, "proportion", sep = "_"),
     .default = paste(rows[["type"]], disposition, sep = "_")
   )
+}
+
+#' Where the expected value of each data row comes from: "catch" or "survey"
+#'
+#' The `source` of its data set type (observation_types()), with "fleet" read
+#' as "catch" for a fleet with catch rows and "survey" otherwise, as
+#' new_component() reads it. Rows that are not observations give NA.
+#'
+#' @param rows Data rows.
+#' @param data The data the rows come from, to find the fleets with catch
+#'   rows.
+#' @noRd
+row_sources <- function(rows, data) {
+  types <- observation_types()
+  set_types <- data_set_type(rows)
+  sources <- vapply(set_types, function(set_type) {
+    if (set_type %in% names(types)) {
+      types[[set_type]][["source"]]
+    } else {
+      NA_character_
+    }
+  }, character(1), USE.NAMES = FALSE)
+  catch_fleets <- unique(data[["fleet"]][data[["type"]] %in% "catch"])
+  has_catch <- rows[["fleet"]] %in% catch_fleets
+  dplyr::case_when(
+    sources %in% "fleet" & has_catch ~ "catch",
+    sources %in% "fleet" ~ "survey",
+    .default = sources
+  )
+}
+
+#' The time of data rows within their year, as a fraction of the year
+#'
+#' `timing` minus `year`, rounded to 10 decimal places. In floating point,
+#' 2000.3 - 2000 is 0.2999999999999545, and a survey at the same time each
+#' year should read at the same fraction each year.
+#'
+#' @param timing,year Columns of FIMSFrame data.
+#' @noRd
+fraction_of_year <- function(timing, year) {
+  round(timing - year, 10)
+}
+
+#' The fishing windows the catch rows give
+#'
+#' A catch row with a value covers its fleet's window: from its `timing` up
+#' to its `timing_end`, or the whole year with no `timing_end`. A -999 row
+#' gives a window only when it gives a time, a `timing_end` or a `timing`
+#' within the year, as a missing catch says nothing about when the fleet
+#' fished.
+#'
+#' @param rows Data rows with `year` and `timing_end`.
+#' @return A tibble with 1 row per catch row that gives a window: `fleet`,
+#'   `year`, and `start` and `end` as fractions of the year, equal for a
+#'   pulse.
+#' @noRd
+catch_window_rows <- function(rows) {
+  amounts <- rows[data_set_type(rows) %in% catch_amount_types, ]
+  start <- fraction_of_year(amounts[["timing"]], amounts[["year"]])
+  end <- dplyr::coalesce(
+    fraction_of_year(amounts[["timing_end"]], amounts[["year"]]), 1
+  )
+  gives_window <- !amounts[["observed"]] %in% c(-999, NA) | start > 0 |
+    !is.na(amounts[["timing_end"]])
+  tibble::tibble(
+    fleet = amounts[["fleet"]], year = amounts[["year"]],
+    start = start, end = end
+  )[gives_window, ]
+}
+
+#' Each fleet's fishing window in each year with catch data
+#'
+#' Each year takes the window its catch rows give (catch_window_rows()). A
+#' year whose rows give none, such as a year with only -999 catch or a year
+#' added with `years` to project, takes the window of the year before, or of
+#' the fleet's first year with a window when the gap comes first. So a fleet
+#' that fishes in a season keeps it. A fleet with no window in any year
+#' fishes the whole year. FIMSFrame() has checked that a fleet's rows give
+#' at most 1 window a year, and filled each model year with catch rows.
+#'
+#' @param rows Data rows with `year` and `timing_end`.
+#' @return A tibble with 1 row per fleet and year with catch data (amounts,
+#'   shares, or compositions): `fleet`, `year`, `start`, and `end`.
+#' @noRd
+catch_windows <- function(rows) {
+  catch_rows <- rows[row_sources(rows, rows) %in% "catch", ]
+  dplyr::distinct(catch_rows, .data[["fleet"]], .data[["year"]]) |>
+    dplyr::left_join(
+      dplyr::distinct(catch_window_rows(rows)),
+      by = c("fleet", "year")
+    ) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of("fleet"))) |>
+    dplyr::arrange(.data[["year"]], .by_group = TRUE) |>
+    tidyr::fill(dplyr::all_of(c("start", "end")), .direction = "downup") |>
+    dplyr::ungroup() |>
+    dplyr::mutate(
+      start = dplyr::coalesce(.data[["start"]], 0),
+      end = dplyr::coalesce(.data[["end"]], 1)
+    )
+}
+
+#' A survey data set's time within each model year
+#'
+#' @param rows The rows of 1 data set, with 1 time a year (validate_timing()).
+#' @param years The model years.
+#' @return 1 fraction of the year per model year, `timing` minus `year`, or
+#'   NA in a year with no rows, which time_years_without_rows() fills.
+#' @noRd
+survey_times <- function(rows, years) {
+  fraction_of_year(rows[["timing"]], rows[["year"]])[
+    match(years, rows[["year"]])
+  ]
+}
+
+#' Each survey data set's time in the years it has no data
+#'
+#' A fleet's data sets with no axis levels are reported as the fleet's, so
+#' they share 1 time each year, the fleet's time, which sets its primary read
+#' (survey_reads()). In each year, it is the time of their data, else of its
+#' index by level, from its first level with data where the levels differ.
+#' In a year with neither, it is the time of the missing rows, -999 or NA,
+#' of its index, then of its other data sets with no levels, such as the
+#' -999 rows FIMSFrame() adds. With none, it is the time of the year before,
+#' or of the next year with a time when the gap comes first.
+#'
+#' A data set with no levels takes the fleet's time in each year it has no
+#' data, such as a year with no conditional age at length, which FIMSFrame()
+#' does not fill. A data set with levels, such as 1 by sex, takes the time of
+#' its missing rows in a year with no data, else its time in the year before,
+#' or in the next year with a time when the gap comes first.
+#'
+#' @param components The data components, with NA `fractions` where a survey
+#'   data set has no data (survey_times()).
+#' @param years The model years.
+#' @return The components with a time in each year and the label of their
+#'   survey read (survey_read_label()).
+#' @noRd
+time_years_without_rows <- function(components, years) {
+  fill_years <- function(times) {
+    times <- tibble::tibble(time = times) |>
+      tidyr::fill("time", .direction = "downup")
+    dplyr::coalesce(times[["time"]], 0)
+  }
+  fleets <- vapply(components, `[[`, character(1), "fleet")
+  is_survey <- vapply(components, function(component) {
+    component[["source"]] == "survey"
+  }, logical(1))
+  has_levels <- vapply(components, function(component) {
+    any(!is.na(unlist(component[["key"]])))
+  }, logical(1))
+  for (fleet in unique(fleets[is_survey])) {
+    fleet_sets <- names(components)[is_survey & fleets == fleet]
+    types <- vapply(components[fleet_sets], `[[`, character(1), "data_type")
+    index_sets <- fleet_sets[types == "index"]
+    pooled_sets <- fleet_sets[!has_levels[fleet_sets]]
+    # The pooled index first, as it sets the primary read (survey_reads()).
+    pooled_sets <- unique(c(intersect(index_sets, pooled_sets), pooled_sets))
+    missing_times <- lapply(components[fleet_sets], function(component) {
+      rows <- component[["rows"]]
+      is_missing <- rows[["observed"]] %in% c(-999, NA)
+      survey_times(rows[is_missing, , drop = FALSE], years)
+    })
+    data_times <- lapply(components[fleet_sets], `[[`, "fractions")
+    # Data come before missing rows, as FIMSFrame() times the -999 rows it
+    # adds without knowing the axes (time_survey_fill_rows()). Where 2 data
+    # sets differ, the first is taken. schedule_model_inputs() stops when
+    # they have no levels, and an index by level keeps its own times.
+    fleet_times <- c(
+      data_times[pooled_sets], data_times[index_sets],
+      missing_times[index_sets], missing_times[pooled_sets]
+    ) |>
+      purrr::reduce(dplyr::coalesce) |>
+      fill_years()
+    for (name in fleet_sets) {
+      times <- components[[name]][["fractions"]]
+      times <- if (name %in% pooled_sets) {
+        dplyr::coalesce(times, fleet_times)
+      } else {
+        dplyr::coalesce(times, missing_times[[name]])
+      }
+      components[[name]][["fractions"]] <- fill_years(times)
+      components[[name]][["read"]] <- survey_read_label(
+        fleet, components[[name]][["fractions"]]
+      )
+    }
+  }
+  components
 }
 
 #' Data rows with their data set type in `type`
@@ -431,7 +618,9 @@ data_type_predictions <- function(predictions, data_set, model_data,
 #' @return A named list of components. Each has its `name` (the data set
 #'   name densities read), `nll_label`, `fleet`, `data_type`, `key` (a 1-row
 #'   tibble of levels by axis), `categories` (rows of the category table),
-#'   `source` ("catch" or "survey"), `fraction` (NA for catch) and `rows`
+#'   `source` ("catch" or "survey"), `fractions` (its time in each model
+#'   year, NULL for catch), `read` (the label of its survey read, NULL for
+#'   catch) and `rows`
 #'   (its data rows as given).
 #' @noRd
 observation_components <- function(data, categories, fleet_names) {
@@ -439,9 +628,6 @@ observation_components <- function(data, categories, fleet_names) {
   data_rows <- get_data(data)
   for (axis in setdiff(axes, names(data_rows))) {
     data_rows[[axis]] <- NA_character_
-  }
-  if (!"fraction" %in% names(data_rows)) {
-    data_rows[["fraction"]] <- NA_real_
   }
   years <- get_start_year(data):get_end_year(data)
   components <- list()
@@ -482,7 +668,7 @@ observation_components <- function(data, categories, fleet_names) {
       }
     }
   }
-  components
+  time_years_without_rows(components, years)
 }
 
 #' The distinct sets of axis levels of a fleet's data of 1 type
@@ -526,18 +712,15 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
   if (source == "fleet") {
     source <- if (has_catch) "catch" else "survey"
   }
-  fractions <- unique(stats::na.omit(rows[["fraction"]]))
-  if (length(fractions) > 1 || (source == "catch" && length(fractions) > 0) ||
-    any(fractions < 0 | fractions >= 1)) {
-    cli::cli_abort(c(
-      "x" = "Fleet {.val {fleet}} {.val {data_type}} data
-      {.val {levels}} have the fractions {.val {fractions}}.",
-      "i" = "Each survey data set is read at 1 fraction of the year, from 0
-      up to but not including 1. Catch and compositions of catch are over the
-      whole year and take no fraction.",
-      "i" = "Check the rows with {.code dplyr::distinct(get_data(data),
-      fleet, type, fraction)}."
-    ))
+  # A survey data set is read at its time in each year, which can differ by
+  # year. Data of the catch read the fleet's catch over its fishing window.
+  # A missing row, -999 or NA, gives its time only in a year with no data.
+  # FIMSFrame() times the -999 rows it adds without knowing the axes, so
+  # they must not override data. Those years, and the read, are set with the
+  # fleet's other data sets (time_years_without_rows()).
+  is_missing <- rows[["observed"]] %in% c(-999, NA)
+  fractions <- if (source == "survey") {
+    survey_times(rows[!is_missing, , drop = FALSE], years)
   }
   covered <- categories_covered(categories, key)
   list(
@@ -551,7 +734,8 @@ new_component <- function(rows, key, fleet, data_type, has_catch, categories,
     key = key,
     categories = covered,
     source = source,
-    fraction = if (source == "catch") NA_real_ else c(fractions, 0)[1],
+    fractions = fractions,
+    read = NULL,
     rows = rows
   )
 }
@@ -637,7 +821,7 @@ component_frame <- function(data, component, length_bins) {
     missing[[axis]] <- component[["key"]][[axis]]
   }
   sort_order <- intersect(
-    c("fleet", "type", "timing", "age", "length"), names(rows)
+    c("fleet", "type", "year", "age", "length"), names(rows)
   )
   data@data <- dplyr::bind_rows(
     rows[!rows[["type"]] %in% names(observation_types()), ],

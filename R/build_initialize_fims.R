@@ -477,21 +477,21 @@ check_catch_and_index_rows_by_year <- function(data) {
       data_rows, data_set_type(data_rows) == .env[["data_type"]]
     )
     repeated <- type_rows |>
-      dplyr::count(.data[["fleet"]], .data[["timing"]]) |>
+      dplyr::count(.data[["fleet"]], .data[["year"]]) |>
       dplyr::filter(.data[["n"]] > 1)
     if (nrow(repeated) == 0) {
       next
     }
     fleet <- repeated[["fleet"]][1]
-    years <- repeated[["timing"]][repeated[["fleet"]] == fleet]
+    years <- repeated[["year"]][repeated[["fleet"]] == fleet]
     rows <- dplyr::filter(
       type_rows,
-      .data[["fleet"]] == .env[["fleet"]], .data[["timing"]] %in% years
+      .data[["fleet"]] == .env[["fleet"]], .data[["year"]] %in% years
     )
     # The data columns FIMS does not read whose values differ among the rows
     # of a year, as in check_data_axes().
     columns <- Filter(function(column) {
-      any(tapply(rows[[column]], rows[["timing"]], dplyr::n_distinct) > 1)
+      any(tapply(rows[[column]], rows[["year"]], dplyr::n_distinct) > 1)
     }, setdiff(names(rows), data_columns))
     keep_hint <- if (data_type == "catch") ", such as the total" else ""
     # The data set in words, such as "retained catch", and as a filter on
@@ -524,7 +524,7 @@ check_catch_and_index_rows_by_year <- function(data) {
         "The rows differ in {.val {columns}}, which FIMS does not read."
       },
       "i" = "Count the rows with {.code dplyr::count(dplyr::filter(get_data(data),
-      {condition}), fleet, timing) |> dplyr::filter(n > 1)}."
+      {condition}), fleet, year) |> dplyr::filter(n > 1)}."
     ))
   }
   invisible(TRUE)
@@ -1207,8 +1207,11 @@ check_initialize_inputs <- function(parameters, data) {
   retention_fleets <- parameters[["fleet"]][
     parameters[["module_name"]] %in% "Retention"
   ]
+  # Fmort rows are by year, so each catch row is matched by its year, not
+  # the start of its fishing window.
   catch_rows <- get_data(data) |>
     dplyr::filter(.data[["type"]] == "catch") |>
+    dplyr::mutate(timing = .data[["year"]]) |>
     with_data_set_types() |>
     dplyr::filter(.data[["type"]] %in% catch_amount_types) |>
     dplyr::mutate(kept_type = dplyr::if_else(

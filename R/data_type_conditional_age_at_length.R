@@ -39,7 +39,7 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
   ages <- get_ages(data)
   # The order of the observed matrix: by year and length bin, then by age.
   rows <- data_type_rows(data, fleet, data_type) |>
-    dplyr::arrange(.data[["timing"]], .data[["length"]], .data[["age"]])
+    dplyr::arrange(.data[["year"]], .data[["length"]], .data[["age"]])
   if (!all(rows[["length"]] %in% length_bins)) {
     cli::cli_abort(c(
       "x" = "Conditional age-at-length lengths
@@ -51,18 +51,18 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
     ))
   }
   repeated <- dplyr::filter(
-    dplyr::count(rows, .data[["timing"]], .data[["length"]], .data[["age"]]),
+    dplyr::count(rows, .data[["year"]], .data[["length"]], .data[["age"]]),
     .data[["n"]] > 1
   )
   if (nrow(repeated) > 0) {
     cli::cli_abort(c(
       "x" = "Fleet {.val {fleet}} has more than 1 conditional age-at-length
       row for the same year, length and age, in the year{?s}
-      {.val {unique(repeated[['timing']])}}.",
+      {.val {unique(repeated[['year']])}}.",
       "i" = "Each year, length bin and age needs 1 row. A repeated row would
       replace the other, and its sd would be paired with another cell.",
       "i" = "Find the rows with {.code dplyr::count(get_data(data), fleet,
-      type, timing, length, age) |> dplyr::filter(n > 1)}."
+      type, year, length, age) |> dplyr::filter(n > 1)}."
     ))
   }
   size <- unlist(parse_data_distribution(rows[["uncertainty"]])[["size"]])
@@ -71,10 +71,10 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
     rows[["unit"]] == "proportion" ~ rows[["observed"]] * size,
     .default = rows[["observed"]]
   )
-  groups <- dplyr::distinct(rows, .data[["timing"]], .data[["length"]])
+  groups <- dplyr::distinct(rows, .data[["year"]], .data[["length"]])
   row_index <- match(
-    paste(rows[["timing"]], rows[["length"]]),
-    paste(groups[["timing"]], groups[["length"]])
+    paste(rows[["year"]], rows[["length"]]),
+    paste(groups[["year"]], groups[["length"]])
   )
   age_index <- match(rows[["age"]], ages)
   observed <- matrix(0, nrow(groups), length(ages))
@@ -84,7 +84,7 @@ read_conditional_age_at_length <- function(data, fleet, data_type,
     rows = rows,
     # Values are flattened by row of `observed` (flatten_by_year()).
     positions = (row_index - 1) * length(ages) + age_index,
-    year = groups[["timing"]] - get_start_year(data) + 1,
+    year = groups[["year"]] - get_start_year(data) + 1,
     length_bin = match(groups[["length"]], length_bins)
   )
 }

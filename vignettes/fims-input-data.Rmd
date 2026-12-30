@@ -163,7 +163,7 @@ The input has 1 fewer row than `data_big`. The stored data have that row restore
 
 The model dimensions are the ages and years the population is modeled on, and the population length bins, which an age model does not read. By default, `FIMSFrame()` takes them from the data.
 
-The ages run from the youngest to the oldest age of the age compositions and the population weight at age. The years run from the first to the last timing of the catch, index and composition rows. The population length bins come from the `length_bin` rows with `fleet = NA`, described below.
+The ages run from the youngest to the oldest age of the age compositions and the population weight at age. The years run from the first to the last year of the catch, index and composition rows. Times within a year, such as a survey in July or a fishing season, are in `vignette("fims-timing", package = "FIMS")`. The population length bins come from the `length_bin` rows with `fleet = NA`, described below.
 
 Printing the `FIMSFrame` object, as above, gives each dimension and where it came from.
 

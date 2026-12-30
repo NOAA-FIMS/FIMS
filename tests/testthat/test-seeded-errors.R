@@ -30,6 +30,7 @@ default_input <- initialize_fims(default_parameters, data = data_4_model)
 ages <- get_ages(data_4_model)
 original_selectivity_forms <- FIMS:::selectivity_forms
 original_category_biology <- FIMS:::category_biology
+original_fleet_biology <- FIMS:::fleet_biology
 original_group_parameters <- FIMS:::group_parameters
 original_population_quantities <- FIMS:::population_quantities
 
@@ -62,6 +63,14 @@ with_category_change <- function(change) {
     categories <- original_category_biology(module_parameters, schedule, ...)
     change(categories, schedule)
   }
+}
+
+#' fleet_biology() with a change to its output
+#'
+#' @param change A function of the biology of 1 fleet that returns the
+#'   changed biology.
+with_fleet_change <- function(change) {
+  function(...) change(original_fleet_biology(...))
 }
 
 #' The tape check of the default model at 3 points, with the gradient at the
@@ -512,19 +521,20 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
 
 test_that("a value fixed on the tape with no warning fails the tape check", {
   # RTMB:::getValues() turns an AD value into an ordinary number with no
-  # warning. Here Z is M plus F fixed at its starting value, and the catch
-  # equation gets the estimated F. At the starting values the tape and the
-  # report agree, so fit_fims() records the model with no error. The
-  # inherits() check is needed because the report runs the model with
-  # ordinary numbers, and getValues() takes only AD values.
+  # warning. Here Z is M plus removal F fixed at its starting value, and the
+  # catch equation gets the estimated capture F. With no retention, they are
+  # the same F. At the starting values the tape and the report agree, so
+  # fit_fims() records the model with no error. The inherits() check is
+  # needed because the report runs the model with ordinary numbers, and
+  # getValues() takes only AD values.
   local_mocked_bindings(
-    category_biology = with_category_change(function(categories, schedule) {
-      mortality_F <- categories[[1]][["mortality_F"]]
-      if (inherits(mortality_F, "advector")) {
-        categories[[1]][["mortality_Z"]] <- categories[[1]][["mortality_M"]] +
-          RTMB:::getValues(mortality_F)
-      }
-      categories
+    fleet_biology = with_fleet_change(function(fleet) {
+      fleet[["removal_mortality_at_age"]] <- lapply(
+        fleet[["removal_mortality_at_age"]], function(at_age) {
+          if (inherits(at_age, "advector")) RTMB:::getValues(at_age) else at_age
+        }
+      )
+      fleet
     })
   )
   #' @description Test that fit_fims() records the model when model code outside a module adds only the value of fishing mortality to total mortality, because the tape and the report agree at the starting values.
@@ -539,14 +549,18 @@ test_that("a value fixed on the tape with no warning fails the tape check", {
 test_that("a value recorded without its derivative fails the tape check", {
   # RTMB::DataEval() runs a function on the values each time the tape runs,
   # so the value is right at every point but has no derivative. Here Z gets
-  # F without its derivative. The catch equation gets F with its derivative,
-  # so the gradients are wrong but not 0. fit_fims() compares the tape with
-  # the report and finds no difference.
+  # removal F without its derivative. The catch equation gets capture F,
+  # the same F with no retention, with its derivative, so the gradients are
+  # wrong but not 0. fit_fims() compares the tape with the report and finds
+  # no difference.
   local_mocked_bindings(
-    category_biology = with_category_change(function(categories, schedule) {
-      categories[[1]][["mortality_Z"]] <- categories[[1]][["mortality_M"]] +
-        RTMB::DataEval(function(value) value, categories[[1]][["mortality_F"]])
-      categories
+    fleet_biology = with_fleet_change(function(fleet) {
+      fleet[["removal_mortality_at_age"]] <- lapply(
+        fleet[["removal_mortality_at_age"]], function(at_age) {
+          if (!is.null(at_age)) RTMB::DataEval(function(value) value, at_age)
+        }
+      )
+      fleet
     })
   )
   #' @description Test that fit_fims() records the model when model code outside a module adds fishing mortality to total mortality without its derivative, because the tape and the report agree.

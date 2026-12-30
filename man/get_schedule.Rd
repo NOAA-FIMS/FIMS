@@ -20,7 +20,9 @@ The schedule as a tibble with 1 row per event and year, invisibly.
 Ageing, recruitment and the states of numbers at age at the year boundary
 are printed at fraction 0, at the start of the year they begin. The code
 runs them as the last events of the year before. Years with the same
-schedule are printed once.
+schedule are printed once, with the time points of their events. The
+model steps from each time point to the next, so more time points take
+longer to run.
 }
 \examples{
 \dontrun{

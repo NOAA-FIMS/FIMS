@@ -31,6 +31,7 @@ reference:
   desc: Primary functions used when setting up or running a FIMS model.
   contents:
   - starts_with("FIMSFrame")
+  - as_timing
   - "plot,FIMSFrame,missing-method"
   - starts_with("get_FIMSFrame")
   - starts_with("model_")
@@ -97,6 +98,8 @@ navbar:
           href: articles/fims-user-setup-guide.html
         - text: Simple projections using FIMS
           href: articles/fims-demo-projections.html
+        - text: Timing of fishing, surveys and biology
+          href: articles/fims-timing.html
         - text: Running a diagnostics on a FIMS model
           href: articles/fims-diagnostics.html
         - text: -------

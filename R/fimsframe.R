@@ -875,6 +875,231 @@ validate_data_colnames <- function(data) {
   return(errors)
 }
 
+# Checks the rules of `timing` and `timing_end` (inst/architecture/inputs.md).
+validate_timing <- function(data) {
+  if ("fraction" %in% names(data)) {
+    cli::cli_abort(c(
+      "x" = "The data have a {.var fraction} column. The time within the year
+      is part of {.var timing}.",
+      "i" = "A survey read halfway through 2020 has {.code timing = 2020.5},
+      and {.code as_timing(\"2020-07-01\")} gives the decimal year of a
+      date. Add each fraction to its {.var timing} and remove the
+      {.var fraction} column."
+    ))
+  }
+  timing <- data[["timing"]]
+  year <- floor(timing)
+  timing_end <- if (utils::hasName(data, "timing_end")) {
+    data[["timing_end"]]
+  } else {
+    rep(NA_real_, NROW(data))
+  }
+  if (!is.numeric(timing_end) && !all(is.na(timing_end))) {
+    cli::cli_abort("{.var timing_end} must be in numeric format.")
+  }
+  # FIMSFrame() writes `year`, so the data of a FIMSFrame can make another.
+  given_year <- data[["year"]]
+  if (!is.null(given_year) && !identical(as.numeric(given_year), year)) {
+    cli::cli_abort(c(
+      "x" = "The data have a {.var year} column that is not the year of
+      {.var timing}.",
+      "i" = "{.fn FIMSFrame} writes {.var year}, the whole year of each
+      {.var timing}. Remove the {.var year} column."
+    ))
+  }
+  is_observation <- data[["type"]] %in% names(observation_types())
+  is_within <- !is.na(timing) & timing != year
+  has_end <- !is.na(timing_end)
+  not_by_year <- !is_observation & (is_within | has_end)
+  if (any(not_by_year)) {
+    first <- which(not_by_year)[1]
+    example <- "{.var timing} {.val {timing[first]}}"
+    if (has_end[first]) {
+      example <- paste(
+        example, "with {.var timing_end} {.val {timing_end[first]}}"
+      )
+    }
+    end_filter <- if (any(has_end)) " | !is.na(timing_end)" else ""
+    cli::cli_abort(c(
+      "x" = paste0(
+        "{.val {unique(data[['type']][not_by_year])}} rows have a time within
+        a year or a {.var timing_end}, such as ", example, "."
+      ),
+      "i" = "These rows are by year, so they take a whole year in
+      {.var timing}, or {.code NA} for every year, and no
+      {.var timing_end}.",
+      "i" = "Find the rows with {.code dplyr::filter(data, type ==
+      \"{data[['type']][first]}\", timing !=
+      floor(timing){end_filter})}."
+    ))
+  }
+  # A row with no timing and a timing_end has no year for its window.
+  is_outside_year <- has_end & dplyr::coalesce(
+    timing_end < timing | timing_end > year + 1, TRUE
+  )
+  if (any(is_outside_year)) {
+    cli::cli_abort(c(
+      "x" = "{sum(is_outside_year)} row{?s} {?has/have} a {.var timing_end}
+      before {?its/their} {.var timing} or after the end of {?its/their}
+      year, such as {.var timing} {.val {timing[is_outside_year][1]}} with
+      {.var timing_end} {.val {timing_end[is_outside_year][1]}}.",
+      "i" = "A fishing window runs from {.var timing} up to
+      {.var timing_end}, within 1 year. The end of 2020 is
+      {.code timing_end = 2021}. Give a window that crosses a year boundary
+      as 1 catch row in each year.",
+      "i" = "Find the rows with {.code dplyr::filter(data, timing_end <
+      timing | timing_end > floor(timing) + 1)}."
+    ))
+  }
+  sources <- row_sources(data, data)
+  is_survey_end <- sources %in% "survey" & has_end
+  if (any(is_survey_end)) {
+    cli::cli_abort(c(
+      "x" = "{.val {unique(data[['type']][is_survey_end])}} rows of
+      {.val {unique(data[['fleet']][is_survey_end])}} have a
+      {.var timing_end}.",
+      "i" = "An index, or a composition of a fleet with no catch rows, is
+      read at 1 time, its {.var timing}, so it takes no {.var timing_end}.",
+      "i" = "Find the rows with {.code dplyr::filter(data, fleet ==
+      \"{data[['fleet']][is_survey_end][1]}\", type ==
+      \"{data[['type']][is_survey_end][1]}\", !is.na(timing_end))}."
+    ))
+  }
+  is_amount <- data_set_type(data) %in% catch_amount_types
+  no_end <- is_amount & is_within & !has_end
+  if (any(no_end)) {
+    cli::cli_abort(c(
+      "x" = "Catch rows of {.val {unique(data[['fleet']][no_end])}} have a
+      {.var timing} within the year and no {.var timing_end}, such as
+      {.val {timing[no_end][1]}}.",
+      "i" = "A catch row covers its fleet's fishing window, from
+      {.var timing} up to {.var timing_end}. Give the end of the window in
+      {.var timing_end}, or give a whole year in {.var timing} for catch over
+      the whole year. For a pulse, give {.var timing_end} equal to
+      {.var timing}.",
+      "i" = "Find the rows with {.code dplyr::filter(data, fleet ==
+      \"{data[['fleet']][no_end][1]}\", type == \"catch\", timing !=
+      floor(timing))}."
+    ))
+  }
+  rows <- data
+  rows[["year"]] <- year
+  rows[["timing_end"]] <- timing_end
+  repeated <- catch_window_rows(rows) |>
+    dplyr::distinct(dplyr::across(dplyr::all_of(
+      c("fleet", "year", "start", "end")
+    ))) |>
+    dplyr::filter(dplyr::n() > 1, .by = c("fleet", "year"))
+  if (nrow(repeated) > 0) {
+    first <- dplyr::filter(
+      repeated,
+      .data[["fleet"]] == repeated[["fleet"]][1],
+      .data[["year"]] == repeated[["year"]][1]
+    )
+    cli::cli_abort(c(
+      "x" = "Fleet {.val {first[['fleet']][1]}} has {nrow(first)} fishing
+      windows in {first[['year']][1]}, from the {.var timing} and
+      {.var timing_end} of its catch rows:
+      {.val {window_labels(first[['year']][1], first)}}.",
+      "i" = "A fleet fishes in 1 window a year, and its catch rows of any
+      disposition and level in that year share it. Give each window its own
+      fleet name, such as {.val {paste0(first[['fleet']][1], '_spring')}}.",
+      "i" = "A -999 catch row gives a window only when it has a
+      {.var timing} within the year or a {.var timing_end}, as a missing
+      catch says nothing about when the fleet fished.",
+      "i" = "Find the rows with {.code dplyr::filter(data, fleet ==
+      \"{first[['fleet']][1]}\", type == \"catch\", floor(timing) ==
+      {first[['year']][1]})}."
+    ))
+  }
+  # A share or composition of the catch, and any other data of a fleet's
+  # catch, is of the catch in the window, so a time it gives must be the
+  # window. A bare year, with no timing_end, takes the window.
+  window_of_year <- catch_windows(rows)
+  is_catch_part <- sources %in% "catch" & !is_amount & (is_within | has_end)
+  if (any(is_catch_part)) {
+    parts <- rows[is_catch_part, ]
+    parts[["start"]] <- fraction_of_year(parts[["timing"]], parts[["year"]])
+    parts[["end"]] <- dplyr::coalesce(
+      fraction_of_year(parts[["timing_end"]], parts[["year"]]), 1
+    )
+    matched <- dplyr::left_join(
+      parts, window_of_year,
+      by = c("fleet", "year"), suffix = c("", "_window")
+    )
+    differs <- is.na(matched[["start_window"]]) |
+      matched[["start"]] != matched[["start_window"]] |
+      matched[["end"]] != matched[["end_window"]]
+    if (any(differs)) {
+      first <- matched[differs, ][1, ]
+      cli::cli_abort(c(
+        "x" = "{.val {data_set_type(first)}} rows of fleet
+        {.val {first[['fleet']]}} in {first[['year']]} have a time that is
+        not the fishing window of its catch.",
+        "i" = "Compositions and shares of a fleet's catch are of its catch in
+        its fishing window. Give them a whole year in {.var timing} and no
+        {.var timing_end}, and they take the window of the catch rows.",
+        "i" = "Find the rows with {.code dplyr::filter(data, fleet ==
+        \"{first[['fleet']]}\", floor(timing) == {first[['year']]})}."
+      ))
+    }
+  }
+  # Each survey data set has 1 time a year: an index or a survey composition
+  # is read at 1 time each year, which may differ by year. Data of the catch
+  # take its window, checked above.
+  set_columns <- c("fleet", "year", setdiff(names(data), data_columns))
+  times <- rows[sources %in% "survey", ] |>
+    dplyr::mutate(data_set = data_set_type(dplyr::pick(dplyr::any_of(
+      c("type", "disposition", "unit")
+    )))) |>
+    dplyr::summarize(
+      n_times = dplyr::n_distinct(.data[["timing"]], .data[["timing_end"]]),
+      .by = dplyr::all_of(c("data_set", set_columns))
+    ) |>
+    dplyr::filter(.data[["n_times"]] > 1)
+  if (nrow(times) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {times[['data_set']][1]}} rows of fleet
+      {.val {times[['fleet']][1]}} have {times[['n_times']][1]} times in
+      {times[['year']][1]}.",
+      "i" = "A survey data set is read at 1 time in each year, so its rows
+      in a year share 1 {.var timing}. The time can differ by year.",
+      "i" = "Use {.code dplyr::distinct(dplyr::filter(data, fleet ==
+      \"{times[['fleet']][1]}\", floor(timing) == {times[['year']][1]}),
+      type, timing)} to see the times."
+    ))
+  }
+  invisible(TRUE)
+}
+
+# The model year of each data row, `year`, and `timing_end`, NA where a row
+# has none. Observation rows can fall within a year, so code that reads the
+# year of a data row reads `year`. Other rows take whole years, so their
+# `timing` is their year too.
+add_timing_columns <- function(data) {
+  if (!utils::hasName(data, "timing_end")) {
+    data[["timing_end"]] <- NA_real_
+  }
+  data[["timing_end"]] <- as.numeric(data[["timing_end"]])
+  data[["year"]] <- floor(data[["timing"]])
+  dplyr::relocate(
+    data, dplyr::all_of(c("timing_end", "year")),
+    .after = "timing"
+  )
+}
+
+# Fishing windows as text, such as "2020.25 to 2020.5" or "a pulse at
+# 2020.62", for messages.
+window_labels <- function(year, windows) {
+  start <- year + windows[["start"]]
+  end <- year + windows[["end"]]
+  dplyr::if_else(
+    windows[["start"]] == windows[["end"]],
+    paste("a pulse at", start),
+    paste(start, "to", end)
+  )
+}
+
 # The uncertainty column is optional. For the rows of each data type the
 # model fits (observation_types() in R/data_types.R) it must hold the
 # distribution formula that the data are fit to. A numeric column is easy to
@@ -2663,6 +2888,51 @@ add_population_length_bins <- function(data, length_bins) {
 #' of age compositions needs a row for every model age, so 1 bin cannot hold
 #' fish of several ages. You must have age-2, age-3 and age-4 rows, not just
 #' age-2 and age-4 rows.
+#' ### Timing
+#' `timing` is a bare year, such as `2020`, or a time within the year as a
+#' decimal year, such as `2020.5` for halfway through 2020. [as_timing()]
+#' gives the decimal year of a date. An index or a survey composition is
+#' read at its `timing`, and a bare year is read at the start of the year.
+#' Its time can differ by year. An index of a fishery is also read at its
+#' `timing`, not over the fleet's window.
+#'
+#' A survey's data not split by sex, area, or another axis must share 1 time
+#' each year, and that is the survey's time. In a year when they have no
+#' data, the survey takes the time of its index split by an axis, from its
+#' first level with data in partition order, such as female, when the levels
+#' differ. Each data set split by an axis is read at its own time, and a
+#' survey whose data are all split by an axis takes the times of its first
+#' data set, its index first, such as the index of females.
+#'
+#' In a year with none of these data, the survey's time is that of its
+#' missing index rows, -999 or `NA`, then of its other missing rows not split
+#' by an axis. So a survey kept only for its expected index is read at the
+#' time of its -999 rows. In a year with none of these rows, the survey takes
+#' its time in the year before, or in the next year with a time when the gap
+#' comes first.
+#'
+#' A -999 row that `FIMSFrame()` adds to a survey shows the survey's time in
+#' its year. It can show another time when the rows that set the survey's
+#' time have 2 times that year, or when the survey's rows have values in a
+#' column that is not an axis, such as notes, which `FIMSFrame()` cannot
+#' tell from one. The model reads the row at the survey's time, which is the
+#' time the row shows in a year with no other survey rows.
+#'
+#' A catch row covers its fleet's fishing window, from `timing` up to, but
+#' not including, `timing_end`, an optional column. A catch row with no
+#' `timing_end` has a bare year and covers the whole year. A window with
+#' `timing_end` equal to `timing` is a pulse, a catch taken at 1 time. The
+#' end of 2020 is `timing_end = 2021`. A fleet fishes in 1 window a year, so
+#' a fishery with a spring and a fall season is 2 fleets. A fleet's `Fmort`
+#' in a year is its total F for that year, applied inside its window, so a
+#' fleet with a short window fishes at a higher rate while it is open. A
+#' year with only -999 catch takes the window of the year before.
+#' Compositions and shares of a fleet's catch take the window of its catch,
+#' so they need no time of their own.
+#'
+#' Other rows, such as weight at age, take a bare year or `NA` for every year.
+#' `FIMSFrame()` adds a `year` column, the year of each `timing`, and a
+#' `timing_end` column when the data have none.
 #' ### Model dimensions
 #' The model ages, years and population length bins come from the data unless
 #' they are given in `ages`, `years` and `length_bins`. Printing the
@@ -2735,7 +3005,9 @@ add_population_length_bins <- function(data, length_bins) {
 #'   `NA` for all of it, `"retained"` or `"discarded"`. With the unit
 #'   `"proportion_mt"` or `"proportion_number"`, a `catch` row is the share
 #'   of the catch retained or discarded, from 0 to 1 (see
-#'   `vignette("fims-input-data", package = "FIMS")`).
+#'   `vignette("fims-input-data", package = "FIMS")`). An optional
+#'   `timing_end` column ends a catch row's fishing window (see Timing
+#'   below).
 #' @param ages The model ages, whole numbers that each add 1 to the age
 #'   before, such as `0:12`. The oldest age is the plus group, which holds
 #'   the fish of that age and older. `NULL`, the default, takes the ages
@@ -2751,7 +3023,7 @@ add_population_length_bins <- function(data, length_bins) {
 #'   such rows with other lengths.
 #' @param years The model years, whole numbers that each add 1 to the year
 #'   before, such as `1990:2029`. `NULL`, the default, takes the years from
-#'   the first to the last `timing` of the catch, index and composition rows.
+#'   the first to the last year of the catch, index and composition rows.
 #'   Given years stop `FIMSFrame()` if these rows have a timing outside them.
 #'   A year with no data, such as a year to project, gets -999 rows, as any
 #'   missing year does.
@@ -2787,12 +3059,10 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
   if (!all(is.numeric(data[["timing"]]))) {
     cli::cli_abort("{.var timing} must be in numeric format.")
   }
-  if (!all(
-    as.integer(data[["timing"]]) - data[["timing"]] == 0,
-    na.rm = TRUE
-  )) {
-    cli::cli_abort("{.var timing} can only handle years right now.")
-  }
+  # `timing` is read once here into the model year, `year`, so the rest of
+  # FIMS never rounds a time. Only observations can fall within a year.
+  validate_timing(data)
+  data <- add_timing_columns(data)
   # Given bins become length_bin rows, so every check reads them as it reads
   # rows the user gives.
   if (!is.null(length_bins)) {
@@ -2807,10 +3077,10 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
       "fecundity_at_age", "maturity_at_age"
     )
   ) |>
-    dplyr::pull(.data$timing)
+    dplyr::pull(.data[["year"]])
   if (is.null(years)) {
-    start_year <- as.integer(floor(min(data_to_use_4_timing, na.rm = TRUE)))
-    end_year <- as.integer(floor(max(data_to_use_4_timing, na.rm = TRUE)))
+    start_year <- as.integer(min(data_to_use_4_timing, na.rm = TRUE))
+    end_year <- as.integer(max(data_to_use_4_timing, na.rm = TRUE))
     years <- start_year:end_year
   } else {
     years <- validate_whole_steps(years, "years", "1990:2029")
@@ -2821,7 +3091,7 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
         {.val {sort(outside_timings)}}, outside the model years
         {years[1]} to {years[length(years)]} given in {.arg years}.",
         "i" = "Widen {.arg years} or remove the rows.",
-        "i" = "Use {.code dplyr::count(dplyr::filter(data, timing %in%
+        "i" = "Use {.code dplyr::count(dplyr::filter(data, floor(timing) %in%
         c({paste(sort(outside_timings), collapse = ', ')})), type)} to find
         them."
       ))
@@ -2973,7 +3243,7 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
   # order so that getting information out with model_*() are correct.
   formatted_data <- data |>
     dplyr::filter(
-      .data$timing >= start_year | is.na(.data$timing)
+      .data[["year"]] >= start_year | is.na(.data[["year"]])
     ) |>
     tibble::as_tibble()
   # The fill follows the layout of each data type (R/data_types.R).
@@ -3018,11 +3288,11 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
       axes = composition_axes
     ) |>
       dplyr::count(dplyr::across(dplyr::any_of(
-        c("fleet", "disposition", composition_axes, "timing")
+        c("fleet", "disposition", composition_axes, "year")
       ))) |>
       dplyr::filter(.data$n != n_ages) |>
       dplyr::summarize(
-        timings = paste(.data$timing, collapse = ", "),
+        timings = paste(.data[["year"]], collapse = ", "),
         .by = dplyr::any_of(c("fleet", "disposition", composition_axes))
       )
     if (NROW(summary_by_name) > 0) {
@@ -3074,12 +3344,12 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
 
     summary_by_name <- missing_length_rows(composition_axes) |>
       dplyr::count(dplyr::across(dplyr::any_of(
-        c("fleet", "disposition", composition_axes, "timing")
+        c("fleet", "disposition", composition_axes, "year")
       ))) |>
       dplyr::left_join(expected_length_counts, by = "fleet") |>
       dplyr::filter(.data$n != .data$expected_n) |>
       dplyr::summarize(
-        timings = paste(.data$timing, collapse = ", "),
+        timings = paste(.data[["year"]], collapse = ", "),
         .by = dplyr::any_of(c("fleet", "disposition", composition_axes))
       )
     if (NROW(summary_by_name) > 0) {
@@ -3111,7 +3381,8 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
     missing_time_series,
     missing_ages,
     missing_lengths
-  )
+  ) |>
+    time_survey_fill_rows(formatted_data)
   sort_order <- intersect(
     c("fleet", "type", "disposition", "timing", "age", "length"),
     colnames(formatted_data)
@@ -3141,12 +3412,61 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
   )
 }
 
+#' The timing of a date, as a decimal year
+#'
+#' @description
+#' The `timing` column of the data of [FIMSFrame()] is a year, such as
+#' `2020`, or a decimal year for a time within it, such as `2020.5`.
+#' `as_timing()` gives the decimal year of a date: the year plus the days
+#' before the date over the days in the year. So 1 July 2020, 182 days into
+#' a year of 366 days, is 2020 + 182 / 366, about 2020.497. It counts from
+#' 1 January. For a model year that starts on another date, such as 1 July,
+#' give `timing` as the model year plus the fraction of the model year.
+#'
+#' @param date Dates, as [Date] objects or as text: "2020-07-15" for a day,
+#'   "2020-07" for the 1st of a month, or "2020" for 1 January.
+#' @return A numeric vector of decimal years, 1 per date.
+#' @export
+#' @keywords FIMSFrame
+#' @examples
+#' as_timing("2020-07-01")
+#' as_timing(c("2020", "2020-04", "2020-12-31"))
+#' as_timing(as.Date("2021-03-15"))
+as_timing <- function(date) {
+  if (!inherits(date, "Date")) {
+    text <- as.character(date)
+    # A year or a year and month starts on its first day.
+    full_text <- dplyr::case_when(
+      grepl("^[0-9]{4}$", text) ~ paste0(text, "-01-01"),
+      grepl("^[0-9]{4}-[0-9]{2}$", text) ~ paste0(text, "-01"),
+      .default = text
+    )
+    date <- as.Date(full_text, format = "%Y-%m-%d")
+    is_unread <- is.na(date) & !is.na(text)
+    if (any(is_unread)) {
+      cli::cli_abort(c(
+        "x" = "{.arg date} has {sum(is_unread)} value{?s} that {?is/are} not
+        {?a date/dates}, such as {.val {text[is_unread][1]}}.",
+        "i" = "Give dates as \"2020-07-15\", a month as \"2020-07\", or a
+        year as \"2020\"."
+      ))
+    }
+  }
+  year <- as.numeric(format(date, "%Y"))
+  start <- as.Date(paste0(year, "-01-01"))
+  end <- as.Date(paste0(year + 1, "-01-01"))
+  year + as.numeric(date - start) / as.numeric(end - start)
+}
+
 # Unexported functions ----
 # Each data set, the rows of 1 type, fleet and disposition, gets a -999 row
 # in each missing year, or year and bin. So a fleet that gives only retained
 # catch gets missing retained catch, not missing catch. `axes` are columns,
 # such as sex, to fill within each level of. FIMSFrame() fills over the axes,
-# and checks within them.
+# and checks within them. A year is missing when no row has that `year`,
+# whatever its time within the year. A fill row's `timing` is the bare year,
+# and FIMSFrame() moves a survey's fill rows to its time
+# (time_survey_fill_rows()).
 create_missing_data <- function(
   data,
   bins,
@@ -3167,38 +3487,110 @@ create_missing_data <- function(
       dplyr::filter(.data$type %in% types) |>
       tidyr::expand(
         !!rlang::sym("unit"),
-        !!rlang::sym("timing") := timings
+        !!rlang::sym("year") := timings
       ) |>
       dplyr::anti_join(
         y = dplyr::select(
           use_this_data,
-          dplyr::all_of(c(groups, "unit", "timing"))
+          dplyr::all_of(c(groups, "unit", "year"))
         ),
-        by = c(groups, "unit", "timing")
+        by = c(groups, "unit", "year")
       )
   } else {
     use_this_data |>
       dplyr::filter(.data$type %in% types) |>
       tidyr::expand(
         !!rlang::sym("unit"),
-        !!rlang::sym("timing") := timings,
+        !!rlang::sym("year") := timings,
         !!bin_column := bins
       ) |>
       dplyr::anti_join(
         y = dplyr::select(
           use_this_data,
           dplyr::all_of(
-            c(groups, "unit", "timing", rlang::as_string(bin_column))
+            c(groups, "unit", "year", rlang::as_string(bin_column))
           )
         ),
-        by = c(groups, "unit", "timing", rlang::as_string(bin_column))
+        by = c(groups, "unit", "year", rlang::as_string(bin_column))
       )
   }
   out_data |>
     dplyr::mutate(
+      timing = as.numeric(.data[["year"]]),
+      timing_end = NA_real_,
       observed = -999
     ) |>
     dplyr::ungroup()
+}
+
+# A survey's -999 fill row has no levels, so where the schedule reads it,
+# it is read at its fleet's time (time_years_without_rows()). The fill row
+# takes that time where it can, so get_data() shows it. In its year, that is
+# the time of the fleet's survey rows with data and no levels, else of its
+# index rows with data, else of its missing index rows, else of its other
+# missing rows with no levels, else the time in the year before, or in the
+# next year with a time when the gap comes first.
+#
+# The axes are not known here, so rows with values in a column FIMS does
+# not read count as split by an axis, and the read uses this time only in a
+# year with no data. Fill rows of catch, and of the compositions of a
+# fleet's catch, keep the bare year and take the fleet's window
+# (catch_windows()).
+time_survey_fill_rows <- function(fill_rows, data) {
+  is_survey <- row_sources(fill_rows, data) %in% "survey"
+  if (!any(is_survey)) {
+    return(fill_rows)
+  }
+  # Columns that FIMS does not read, which add_partition() can make axes.
+  axes <- setdiff(names(data), c(data_columns, data_type_keys()))
+  survey_rows <- data[row_sources(data, data) %in% "survey", ]
+  has_levels <- rowSums(!is.na(as.matrix(survey_rows[axes]))) > 0
+  # 1 time in each fleet and year, or NA where the rows have 2.
+  year_times <- function(rows) {
+    rows |>
+      dplyr::mutate(
+        time = fraction_of_year(.data[["timing"]], .data[["year"]])
+      ) |>
+      dplyr::summarize(
+        time = dplyr::if_else(
+          dplyr::n_distinct(.data[["time"]]) == 1,
+          .data[["time"]][1], NA_real_
+        ),
+        .by = c("fleet", "year")
+      )
+  }
+  is_missing <- survey_rows[["observed"]] %in% c(-999, NA)
+  is_index <- survey_rows[["type"]] %in% "index"
+  tiers <- list(
+    !has_levels & !is_missing, is_index & !is_missing,
+    is_index & is_missing, !has_levels & is_missing
+  )
+  fleet_years <- dplyr::distinct(fill_rows[is_survey, c("fleet", "year")])
+  times <- lapply(tiers, function(tier) year_times(survey_rows[tier, ])) |>
+    purrr::reduce(
+      function(times, tier_times) {
+        dplyr::full_join(
+          times, tier_times,
+          by = c("fleet", "year"), suffix = c("", "_tier")
+        ) |>
+          dplyr::mutate(
+            time = dplyr::coalesce(.data[["time"]], .data[["time_tier"]]),
+            time_tier = NULL
+          )
+      },
+      .init = dplyr::mutate(fleet_years, time = NA_real_)
+    ) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of("fleet"))) |>
+    dplyr::arrange(.data[["year"]], .by_group = TRUE) |>
+    tidyr::fill("time", .direction = "downup") |>
+    dplyr::ungroup()
+  time <- dplyr::left_join(
+    fill_rows[is_survey, c("fleet", "year")], times,
+    by = c("fleet", "year")
+  )[["time"]]
+  fill_rows[["timing"]][is_survey] <- fill_rows[["year"]][is_survey] +
+    dplyr::coalesce(time, 0)
+  fill_rows
 }
 
 # Fleet names with the disposition and axis levels of each row, such as
@@ -3241,7 +3633,8 @@ given_ages <- function(x) {
 # observation_types() with a value that is not -999 or NA. A catch of 0 is
 # left out of the likelihood (read_catch()), so it is not data either. A
 # share of the catch of 0 is read (share_units). A year with only -999 rows,
-# such as a year added with `years` to project, has no data.
+# such as a year added with `years` to project, has no data. `data` are the
+# data of a FIMSFrame, with its `year` column.
 years_with_data <- function(data) {
   data |>
     dplyr::filter(
@@ -3250,7 +3643,7 @@ years_with_data <- function(data) {
       !(.data[["type"]] == "catch" & .data[["observed"]] == 0 &
         !.data[["unit"]] %in% share_units)
     ) |>
-    dplyr::pull(.data[["timing"]]) |>
+    dplyr::pull(.data[["year"]]) |>
     unique()
 }
 

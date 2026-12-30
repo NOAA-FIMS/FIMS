@@ -58,9 +58,9 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
         .default = match(.data[["fleet"]], fleets)
       ),
       type_id = NA_integer_,
-      # Years are whole numbers, because FIMSFrame() takes only whole years.
-      # Some rows get them as doubles, from arithmetic on the data's timing or
-      # from a parameter tibble built by hand.
+      # Years are whole numbers. Some rows get them as doubles, from the
+      # data's `year`, which is floor() of `timing`, or from a parameter
+      # tibble built by hand.
       year = as.integer(.data[["year"]])
     ) |>
     schedule_columns(input[["model_data"]])
@@ -702,8 +702,12 @@ observation_dimensions <- function(name, n_values, model_data, fleet,
     }
     rows[[column_name]][value_row]
   }
+  # The year of a row, not its time within the year. floor() of `timing` is
+  # the `year` column FIMSFrame() adds, and it also reads the data of a fit
+  # with no `year` column.
   list(
-    year = column("timing"), age = column("age"), length = column("length")
+    year = floor(column("timing")), age = column("age"),
+    length = column("length")
   )
 }
 

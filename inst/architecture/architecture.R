@@ -33,9 +33,9 @@
 #   data <- data_big |>
 #     dplyr::mutate(
 #       sex = NA_character_, area = NA_character_,
-#       fraction = dplyr::if_else(
+#       timing = dplyr::if_else(
 #         fleet == "survey1" & type %in% c("index", "age_comp", "length_comp"),
-#         0.5, NA_real_
+#         timing + 0.5, timing
 #       )
 #     ) |>
 #     dplyr::bind_rows(fecundity_at_age) |>
@@ -372,8 +372,8 @@ draw <- function() {
     file = "R/fimsframe.R",
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
-      "key and disposition columns, timing and a survey's fraction of the",
-      "year, inputs such as weight, maturity and fecundity at age, and the",
+      "key and disposition columns, timing within the year and fishing",
+      "windows, inputs such as weight, maturity and fecundity at age, and the",
       "model ages, years and length bins."
     ),
     col = user
@@ -411,7 +411,7 @@ draw <- function() {
       title = "Schedule", file = "build_schedule()",
       body = paste(
         "Events sorted by fraction of the year, ties by a fixed order.",
-        "get_schedule() prints it."
+        "Rates change at each edge of a fishing window."
       )
     ),
     list(
@@ -919,7 +919,7 @@ draw_adding <- function() {
         draw_cell_text(text, x0, x1, top, kind, fontsize)
       }
     }
-    top <- top - height - 0.7
+    top <- top - height - 0.5
   }
 
   if (top < 2.4) {
@@ -1166,11 +1166,11 @@ structure_events <- list(
     )
   ),
   list(
-    title = "Mortality", at = "at 0",
+    title = "Mortality", at = "at window edges",
     text = paste(
-      "Z = M + the sum of removal F over fleets, constant within the year.",
-      "F at age is F times selectivity. Removal F is less when discarded",
-      "fish survive."
+      "Z = M + removal F of the fleets fishing, set at 0 and at each edge",
+      "of a fishing window. F at age is F times selectivity, divided by the",
+      "window length. Removal F is less when discarded fish survive."
     )
   ),
   list(
@@ -1181,10 +1181,11 @@ structure_events <- list(
     )
   ),
   list(
-    title = "Catch", at = "at 1",
+    title = "Catch", at = "at window ends",
     text = paste(
       "Each fleet's Baranov catch, F / Z \u00d7 N \u00d7 (1 - exp(-Z dt)),",
-      "taken between events and summed at the end of the year."
+      "taken between events and summed at the end of its window. A pulse",
+      "takes its catch at 1 time."
     )
   )
 )
@@ -1282,7 +1283,7 @@ draw_structure <- function() {
     list(
       title = "Catch",
       body = paste(
-        "Weight or numbers, over the year: all of it, or the part retained",
+        "Weight or numbers, in its window: all of it, or the part retained",
         "or discarded, as for its comps, or its share"
       )
     ),

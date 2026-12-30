@@ -1,5 +1,5 @@
-# Catch data: 1 value per year, the catch a fleet takes over the year, in
-# weight or numbers, compared with the Baranov catch.
+# Catch data: 1 value per year, the catch a fleet takes in its fishing
+# window, in weight or numbers, compared with the Baranov catch.
 
 #' Read 1 fleet's catch, 1 value per year
 #'

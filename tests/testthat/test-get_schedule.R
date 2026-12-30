@@ -25,9 +25,9 @@ schedule_input <- function(module_name, label, value, timing = NA_real_) {
 two_sex <- uniform_partition(default_parameters) |>
   dplyr::bind_rows(schedule_input("Population", "spawning_fraction", 0.4))
 two_sex_data <- data_with_axis() |>
-  dplyr::mutate(fraction = dplyr::if_else(
+  dplyr::mutate(timing = dplyr::if_else(
     fleet == "survey1" & type %in% c("index", "age_comp", "length_comp"),
-    0.5, NA_real_
+    timing + 0.5, timing
   ))
 
 ## IO correctness ----
@@ -113,7 +113,45 @@ test_that("get_schedule() returns correct outputs for edge cases", {
     ),
     FIMS:::schedule_event(1, "observe", "catch", "catch", "observe", 1)
   )
-  #' @description Test that sort_events() breaks ties at 1 fraction by phase, whatever order the events were made in, and runs events at the year boundary last.
+  at_half <- list(
+    FIMS:::schedule_event(0.5, "observe", "catch", "catch", "catch", 1),
+    FIMS:::schedule_event(0.5, "change", "pulse", "pulse", "pulse", 1),
+    FIMS:::schedule_event(0.5, "observe", "survey", "survey", "observe", 1),
+    FIMS:::schedule_event(0.5, "rates", "mortality", "mortality", "rates", 1)
+  )
+  #' @description Test that sort_events() runs rates, then observations, then a pulse, then the record of a catch at the same time.
+  expect_equal(
+    object = vapply(FIMS:::sort_events(at_half), `[[`, character(1), "name"),
+    expected = c("mortality", "survey", "pulse", "catch")
+  )
+
+  fleet1_season <- data_big |>
+    dplyr::mutate(
+      is_catch = fleet %in% "fleet1" & type == "catch",
+      timing_end = dplyr::if_else(is_catch, timing + 0.75, NA_real_),
+      timing = dplyr::if_else(is_catch, timing + 0.25, timing)
+    ) |>
+    dplyr::select(-"is_catch")
+  #' @description Test that get_schedule() prints the time points of a year with a fishing window.
+  schedule <- get_schedule(default_parameters, fleet1_season) |>
+    expect_output("4 time points in the year: 0, 0.25, 0.75, 1")
+  #' @description Test that get_schedule() sets rates at each edge of a fishing window and records the catch at its end.
+  expect_equal(
+    object = dplyr::filter(
+      schedule,
+      year == 1, run %in% c("mortality", "catch")
+    )[c("fraction", "name", "run")],
+    expected = tibble::tibble(
+      fraction = c(0, 0.25, 0.75, 0.75),
+      name = c(
+        "mortality (no fishing)", "mortality", "mortality (no fishing)",
+        "fleet1"
+      ),
+      run = c("mortality", "mortality", "mortality", "catch")
+    )
+  )
+
+  #' @description Test that sort_events() breaks ties at the same time by phase, whatever order the events were made in, and runs events at the year boundary last.
   expect_equal(
     object = vapply(FIMS:::sort_events(events), `[[`, character(1), "name"),
     expected = c(
@@ -139,8 +177,8 @@ test_that("get_schedule() returns correct outputs for edge cases", {
   )
 
   two_fractions <- two_sex_data |>
-    dplyr::mutate(fraction = dplyr::if_else(
-      fleet == "survey1" & type == "age_comp", 0.75, fraction
+    dplyr::mutate(timing = dplyr::if_else(
+      fleet == "survey1" & type == "age_comp", floor(timing) + 0.75, timing
     ))
   schedule <- get_schedule(two_sex, two_fractions) |>
     expect_output()
@@ -251,25 +289,26 @@ test_that("get_schedule() returns correct error messages", {
     ),
     regexp = "Schedule inputs have axis levels"
   )
-  #' @description Test that get_schedule() refuses a fraction on catch data.
+  #' @description Test that get_schedule() refuses a time within the year on catch data with no end of its fishing window.
   expect_error(
     object = get_schedule(
       two_sex,
-      dplyr::mutate(two_sex_data, fraction = dplyr::if_else(
-        type == "catch", 0.5, fraction
+      dplyr::mutate(two_sex_data, timing = dplyr::if_else(
+        type == "catch", timing + 0.5, timing
       ))
     ),
-    regexp = "take no fraction"
+    regexp = "within the year and no"
   )
-  #' @description Test that get_schedule() refuses 2 fractions in 1 data set.
+  #' @description Test that get_schedule() refuses a survey composition with 2 times in 1 year.
   expect_error(
     object = get_schedule(
       two_sex,
-      dplyr::mutate(two_sex_data, fraction = dplyr::if_else(
-        fleet == "survey1" & type == "index" & timing > 10, 0.25, fraction
+      dplyr::mutate(two_sex_data, timing = dplyr::if_else(
+        fleet == "survey1" & type == "age_comp" & age %in% 1 & timing < 2,
+        timing + 0.25, timing
       ))
     ),
-    regexp = "have the fractions"
+    regexp = "have 2 times in 1"
   )
 
   build <- FIMS:::schedule_build(two_sex, FIMSFrame(two_sex_data))

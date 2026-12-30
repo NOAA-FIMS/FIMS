@@ -1,0 +1,206 @@
+---
+title: "Timing of fishing, surveys and biology"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Timing of fishing, surveys and biology}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "intermediate-user"
+summary: "How to give the time of a survey, a fishing season or a pulse fishery in the data"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# Set local options so vignette output is clean and consistent
+# (avoids color codes and subtle formatting in rendered docs)
+withr::local_options(list(
+  cli.num_colors = 1,
+  crayon.enabled = FALSE,
+  pillar.subtle = FALSE,
+  width = 100
+))
+```
+
+## Time in the data
+
+This vignette shows how to say when a survey takes place and when a fleet fishes. Both come from the data, in the `timing` column and an optional `timing_end` column. `get_schedule()` prints the result, so you can check the order of events in a year before you fit a model.
+
+`timing` is a bare year, such as `2020`, or a time within the year as a decimal year, such as `2020.5` for halfway through 2020. `as_timing()` turns a date into a decimal year, with a year read as 1 January and a year and month as the 1st of the month. It counts from 1 January, so for a model year that starts on another date, such as 1 July, give `timing` as the model year plus the fraction of the model year.
+
+```{r as-timing}
+library(FIMS)
+as_timing(c("2020", "2020-04", "2020-07-01"))
+```
+
+Only catch, index and composition rows can have a time within the year. Weight, maturity and fecundity at age, ageing error and age-to-length rows take a bare year, or `NA` for every year. `FIMSFrame()` adds a `year` column, the year of each `timing`.
+
+## Surveys
+
+An index or a survey composition is read at its `timing`, so the model compares it with the fish alive at that time. A bare year is read at the start of the year. Here survey1 is read halfway through each year of `data_big`, whose years run from 1 to 30.
+
+```{r survey}
+survey_mid_year <- data_big |>
+  dplyr::mutate(timing = dplyr::if_else(
+    fleet %in% "survey1" & type %in% c("index", "age_comp", "length_comp"),
+    timing + 0.5, timing
+  ))
+data_survey <- FIMSFrame(survey_mid_year)
+parameters <- setup_default_parameters(data_survey)
+schedule <- get_schedule(parameters, data_survey)
+```
+
+`get_schedule()` prints each time as its fraction of the year, so `timing = 2020.5` prints as 0.5. Its last line counts the time points, the times of the year's events and the end of the year.
+
+The survey counts the fish left after half a year of natural and fishing mortality. Its time can differ by year, such as the day a survey reached the middle of its stations each year.
+
+A year with no survey data takes the survey's time in the year before, so a gap does not move the survey. To read it at another time in such a year, such as to report its expected index, give a -999 row at that time.
+
+## Fishing windows
+
+A catch row covers its fleet's fishing window, from `timing` up to, but not including, `timing_end`. A catch row with a bare year and no `timing_end` covers the whole year. The end of a year is the start of the next, so a window to the end of 2020 has `timing_end = 2021`.
+
+Here fleet1 fishes from 0.25 to 0.75 of each year, such as April through September.
+
+```{r window}
+fleet1_season <- survey_mid_year |>
+  dplyr::mutate(
+    is_catch = fleet %in% "fleet1" & type == "catch",
+    timing_end = dplyr::if_else(is_catch, timing + 0.75, NA_real_),
+    timing = dplyr::if_else(is_catch, timing + 0.25, timing)
+  ) |>
+  dplyr::select(-"is_catch")
+data_season <- FIMSFrame(fleet1_season)
+schedule <- get_schedule(setup_default_parameters(data_season), data_season)
+```
+
+Mortality now changes at 0.25 and 0.75. Between them, Z is M plus fleet1's F, and outside them Z is M. The fleet's catch is recorded at the end of its window.
+
+fleet1 has no index data. FIMS still reports an index for every fleet, and it reads fleet1's at 0. An index of a fishery, such as catch per unit effort, is read at its own `timing`, not over its fleet's window. So give it the time in the window that it stands for.
+
+A fleet's `Fmort` in a year is its total F for that year, all of it applied inside its window. While the window is open, the fleet fishes at `Fmort` divided by the window length, so a fleet with a half-year window fishes at twice its `Fmort`. Compositions of a fleet's catch are of the catch in its window, so they take a bare year and need no time of their own.
+
+A fleet fishes in 1 window a year. Its retained and discarded catch rows, and its rows by sex or area, share it. A fishery with a spring and a fall season is 2 fleets, such as `fleet1_spring` and `fleet1_fall`.
+
+A missing catch (-999) with a bare year says nothing about when the fleet fished. So a year with only missing catch, or a year added with `years` to project, takes the fleet's window of the year before. To fish another window in that year, give the -999 row a `timing` and `timing_end`.
+
+## A pulse
+
+A window with `timing_end` equal to `timing` is a pulse, a catch taken at 1 time. It is the limit of a short window with the same F, so natural mortality has no time to act during it.
+
+```{r pulse}
+pulse <- survey_mid_year |>
+  dplyr::mutate(
+    is_catch = fleet %in% "fleet1" & type == "catch",
+    timing = dplyr::if_else(is_catch, timing + 0.5, timing),
+    timing_end = dplyr::if_else(is_catch, timing, NA_real_)
+  ) |>
+  dplyr::select(-"is_catch")
+data_pulse <- FIMSFrame(pulse)
+schedule <- get_schedule(setup_default_parameters(data_pulse), data_pulse)
+```
+
+Events at the same time run in this order: rates, then surveys and spawning, then pulses, then the record of each fleet's catch. So the survey at 0.5 counts the fish before the pulse at 0.5.
+
+## 3 fisheries in 1 year
+
+Each fleet has its own window, and the windows can overlap. Here 3 fleets fish from 0.1 to 0.4, 0.3 to 0.7 and 0.6 to 0.9 of the year. They are copies of fleet1 with its catch and age compositions.
+
+```{r three-fisheries}
+seasons <- tibble::tibble(
+  fleet = c("fleet1", "fleet2", "fleet3"),
+  start = c(0.1, 0.3, 0.6), end = c(0.4, 0.7, 0.9)
+)
+fleet1_rows <- dplyr::filter(
+  data_big, fleet %in% "fleet1", type %in% c("catch", "age_comp")
+)
+three_fisheries <- data_big |>
+  dplyr::filter(!fleet %in% "fleet1") |>
+  dplyr::bind_rows(purrr::map(seasons[["fleet"]], function(name) {
+    dplyr::mutate(fleet1_rows, fleet = name)
+  })) |>
+  dplyr::left_join(seasons, by = "fleet") |>
+  dplyr::mutate(
+    is_catch = type == "catch" & !is.na(start),
+    timing_end = dplyr::if_else(is_catch, timing + end, NA_real_),
+    timing = dplyr::if_else(is_catch, timing + start, timing)
+  ) |>
+  dplyr::select(-"start", -"end", -"is_catch")
+data_three <- FIMSFrame(three_fisheries)
+parameters_three <- setup_default_parameters(data_three)
+schedule <- get_schedule(parameters_three, data_three)
+```
+
+The year has 8 time points: 0, the 6 edges of the windows and 1. The model steps from each to the next, so each window edge or survey time adds 1 step, however many fleets share it. A model with many fleets runs fastest when their windows share edges.
+
+The figure recomputes the numbers of fish of all ages through the first year from the model's M and F at the starting values, before fitting. Between 2 time points dt apart, the numbers at each age decline by exp(-Z dt), where Z is M plus the F of each fleet fishing then, divided by its window length. The numbers fall fastest where 2 windows overlap.
+
+```{r three-fisheries-figure, fig.width = 6, fig.height = 3.5, fig.alt = "Line plot of the numbers of fish through the first year. The line falls slowly from 0 to 0.1, faster while each fleet fishes, fastest where 2 windows overlap, and slowly again after 0.9."}
+input <- initialize_fims(parameters_three, data = data_three)
+fit <- fit_fims(input, optimize = FALSE, get_sd = FALSE)
+report <- get_report(fit)
+ages <- get_ages(data_three)
+in_year_1 <- function(values) values[seq_along(ages)]
+numbers <- in_year_1(report[["numbers_at_age"]][[1]])
+mortality_M <- in_year_1(report[["mortality_M"]][[1]])
+# F at age of each fleet in year 1: Fmort times its logistic selectivity.
+# The loop below divides it by the window length while the window is open.
+fmort <- dplyr::filter(parameters_three, label == "Fmort", timing == 1)
+fishing <- purrr::map(seasons[["fleet"]], function(name) {
+  selectivity <- dplyr::filter(
+    parameters_three, module_name == "Selectivity", fleet == name
+  )
+  inflection_point <- selectivity[["value"]][
+    selectivity[["label"]] == "inflection_point"
+  ]
+  slope <- selectivity[["value"]][selectivity[["label"]] == "slope"]
+  fmort[["value"]][fmort[["fleet"]] == name] /
+    (1 + exp(-slope * (ages - inflection_point)))
+}) |>
+  stats::setNames(seasons[["fleet"]])
+times <- seq(0, 1, by = 0.01)
+total <- numeric(length(times))
+total[1] <- sum(numbers)
+for (i in seq_along(times)[-1]) {
+  is_open <- seasons[["start"]] <= times[i - 1] & seasons[["end"]] > times[i - 1]
+  mortality_Z <- mortality_M + Reduce(
+    `+`,
+    purrr::map2(
+      fishing[is_open], seasons[["end"]][is_open] - seasons[["start"]][is_open],
+      function(at_age, length) at_age / length
+    ),
+    0
+  )
+  numbers <- numbers * exp(-mortality_Z * (times[i] - times[i - 1]))
+  total[i] <- sum(numbers)
+}
+tibble::tibble(time = times, numbers = total) |>
+  ggplot2::ggplot(ggplot2::aes(x = time, y = numbers)) +
+  ggplot2::annotate(
+    "rect",
+    xmin = seasons[["start"]], xmax = seasons[["end"]],
+    ymin = -Inf, ymax = Inf, alpha = 0.15
+  ) +
+  ggplot2::geom_line() +
+  ggplot2::labs(x = "Fraction of year 1", y = "Numbers of fish, all ages") +
+  ggplot2::theme_bw()
+```
+
+## Biology
+
+Spawning output is read at the `spawning_fraction` of the year, a `Population` parameter row described in `vignette("fims-partition")`. Weight, length and maturity at age keep 1 value a year, whatever the time of a survey or a window.
+
+## Checks
+
+`FIMSFrame()` stops on times it cannot read, with a message that says what to change:
+
+- a `fraction` column
+- a catch row with a time within the year and no `timing_end`
+- a window that ends before it starts or after the end of its year, such as one that crosses into the next year (give it as 1 catch row in each year)
+- a `timing_end` with no `timing`
+- 2 windows of 1 fleet in a year
+- a composition of a fleet's catch with a time that is not its catch's window
+- a survey data set with 2 times in 1 year
+- a `timing_end` on an index or a survey composition
+- a time within the year or a `timing_end` on rows that are by year, such as weight at age
+
+`initialize_fims()` also stops when a survey's data not split by sex or area are at 2 times in 1 year. An index by sex keeps its own time, so females and males can be read at different times.

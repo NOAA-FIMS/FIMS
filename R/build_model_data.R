@@ -446,11 +446,11 @@ warn_length_rows_outside_bins <- function(fleet_rows, fleet, length_bins) {
   }
   out_of_bin_types <- unique(out_of_bin[["type"]])
   out_of_bin_lengths <- sort(unique(out_of_bin[["length"]]))
-  out_of_bin_timings <- sort(unique(out_of_bin[["timing"]]))
+  out_of_bin_years <- sort(unique(out_of_bin[["year"]]))
   cli::cli_warn(c(
     "!" = "Fleet {.val {fleet}} has {.val {nrow(out_of_bin)}}
     {.val {out_of_bin_types}} row{?s} outside its resolved length bins, at
-    lengths {.val {out_of_bin_lengths}} in years {.val {out_of_bin_timings}}.",
+    lengths {.val {out_of_bin_lengths}} in years {.val {out_of_bin_years}}.",
     "i" = "Only rows in the fleet's length bins are used.",
     "i" = "Find the rows with {.code dplyr::filter(get_data(data),
     type == \"{out_of_bin_types[1]}\", fleet == \"{fleet}\")}."
@@ -522,12 +522,12 @@ check_comp_dimensions <- function(values, years, n_columns, data_type,
     return(invisible(values))
   }
   bad_data_years <- rows |>
-    dplyr::count(.data[["timing"]]) |>
+    dplyr::count(.data[["year"]]) |>
     dplyr::filter(.data[["n"]] != n_columns) |>
-    dplyr::pull(.data[["timing"]])
+    dplyr::pull(.data[["year"]])
   # FIMSFrame() fills a year with no rows. A year can be left out only of a
   # fleet's rows with no axis levels, when other years are given by level.
-  years_without_rows <- setdiff(years, rows[["timing"]])
+  years_without_rows <- setdiff(years, rows[["year"]])
   cli::cli_abort(c(
     "x" = "The length of the {.val {data_type}} data for fleet
     {.val {fleet}} does not match the expected dimensions:
@@ -541,7 +541,7 @@ check_comp_dimensions <- function(values, years, n_columns, data_type,
       every year, or summed over sex or area in every year.")
     },
     "i" = "Count the rows in each year with
-    {.code dplyr::count(get_data(data), fleet, type, timing)}."
+    {.code dplyr::count(get_data(data), fleet, type, year)}."
   ))
 }
 
@@ -568,9 +568,11 @@ read_fleet_weight_at_age <- function(data, fleet) {
     ) |>
     dplyr::arrange(.data[["age"]])
   weight_in_year <- function(year) {
-    year_rows <- dplyr::filter(fleet_rows, .data[["timing"]] %in% year)
+    year_rows <- dplyr::filter(
+      fleet_rows, .data[["year"]] %in% .env[["year"]]
+    )
     if (NROW(year_rows) == 0) {
-      year_rows <- dplyr::filter(fleet_rows, is.na(.data[["timing"]]))
+      year_rows <- dplyr::filter(fleet_rows, is.na(.data[["year"]]))
     }
     year_rows[["observed"]]
   }

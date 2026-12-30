@@ -166,13 +166,15 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     # Biomass is also calculated at the start of the year after the last year,
     # which needs the weight at age in that year. Maturity and fecundity at
     # age can have rows for that year too, so they are kept the same way.
+    # A survey within the last year, such as at timing 2020.5 in 2020, is
+    # kept, so rows are read by their year.
     data_mod <- data_to_use |>
       dplyr::filter(
-        is.na(.data[["timing"]]) |
-          .data[["timing"]] <= last_year |
+        is.na(.data[["year"]]) |
+          .data[["year"]] <= last_year |
           (.data[["type"]] %in%
             c("weight_at_age", "maturity_at_age", "fecundity_at_age") &
-            .data[["timing"]] == last_year + 1)
+            .data[["year"]] == last_year + 1)
       )
     # A data set of a fleet with only -999 rows left, e.g., age compositions
     # that started after the last year, is removed as if it were never
