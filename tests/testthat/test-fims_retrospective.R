@@ -23,8 +23,12 @@ clear()
 data("data_big")
 # Prepare data for FIMS model
 data_4_model <- FIMSFrame(data_big)
-# Create parameters
-parameters <- setup_default_parameters(data = data_4_model)
+# Create parameters. The saved spawning biomass in the 1st test comes from
+# C++ FIMS, whose initial numbers are Free.
+parameters <- setup_default_parameters(
+  data = data_4_model,
+  initial_numbers = "Free"
+)
 # Fit in parallel
 retro_fit <- run_fims_retrospective(
   years_to_remove = 0:1,

@@ -35,9 +35,12 @@ test_that("posterior equals prior with no data", {
   # SparseNUTS.
 
   # Every observation is -999, which drops its log density, so the data add
-  # nothing to the objective.
-  data_types <- c("catch", "index", "age_comp", "length_comp")
+  # nothing to the objective. A fleet whose catch is -999 in every year
+  # stops, because it fishes nothing, so fleet1 has no catch rows instead.
+  # With no data, whether fleet1 fishes does not change the posterior.
+  data_types <- c("index", "age_comp", "length_comp")
   data_4_model <- data_big |>
+    dplyr::filter(type != "catch") |>
     dplyr::mutate(
       observed = dplyr::if_else(type %in% data_types, -999, observed)
     ) |>
