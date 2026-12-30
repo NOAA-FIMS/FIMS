@@ -9,12 +9,14 @@
 
 # add_multivariate_prior ----
 ## Setup ----
-# A von Bertalanffy model of data_big with no weight at age, with M estimated.
-# M = 0.2, k = 0.18, L1 = 275 and L2 = 725 at the start. L1 and L2 are both
-# estimated, so L1 is on the log scale and L2 is estimated as log(L2 - L1).
-data_von_bertalanffy <- FIMSFrame(
-  data_big_growth
-)
+# A von Bertalanffy model of the first 10 years of data_big with no weight at
+# age, with M estimated. A prior's density does not depend on the years, and
+# 10 years keep the models fast, as data_10_years does. M = 0.2, k = 0.18,
+# L1 = 275 and L2 = 725 at the start. L1 and L2 are both estimated, so L1 is
+# on the log scale and L2 is estimated as log(L2 - L1).
+data_von_bertalanffy <- FIMSFrame(dplyr::filter(
+  data_big_growth, is.na(timing) | timing <= 10
+))
 parameters <- setup_default_parameters(data = data_von_bertalanffy) |>
   dplyr::mutate(estimation_type = dplyr::if_else(
     label == "M", "fixed_effects", estimation_type
@@ -82,10 +84,10 @@ two_sex_parameters <- function(levels = c("female", "male")) {
       label == "M" & sex %in% "male", 0.3, value
     ))
 }
-data_two_sex_von_bertalanffy <- FIMSFrame(without_growth_rows(data_with_axis()))
-# 10 years of the same data keep the fits fast, as data_10_years does.
-data_10_years_von_bertalanffy <- FIMSFrame(dplyr::filter(
-  data_big_growth, is.na(timing) | timing <= 10
+# Fecundity at age is read for the year after the last model year too.
+data_two_sex_von_bertalanffy <- FIMSFrame(dplyr::filter(
+  without_growth_rows(data_with_axis()),
+  is.na(timing) | timing <= dplyr::if_else(type == "fecundity_at_age", 11, 10)
 ))
 # The derivative of each natural value by each working value, 1 column per
 # working value (finite_difference()).
@@ -442,15 +444,9 @@ test_that("fit_fims(jacobian = TRUE) adds the log determinant of the transformat
 })
 
 test_that("a fit with a tight multivariate normal prior moves log M and log k toward the prior mean", {
-  parameters_10_years <- setup_default_parameters(
-    data = data_10_years_von_bertalanffy
-  ) |>
-    dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "M", "fixed_effects", estimation_type
-    ))
   fit_estimates <- function(parameters) {
     fit <- parameters |>
-      initialize_fims(data = data_10_years_von_bertalanffy) |>
+      initialize_fims(data = data_von_bertalanffy) |>
       fit_fims(get_sd = FALSE)
     estimates <- get_estimates(fit)
     stats::setNames(
@@ -461,8 +457,8 @@ test_that("a fit with a tight multivariate normal prior moves log M and log k to
     )
   }
   tight_mean <- c(log(0.3), log(0.25))
-  no_prior <- fit_estimates(parameters_10_years)
-  with_prior <- parameters_10_years |>
+  no_prior <- fit_estimates(parameters)
+  with_prior <- parameters |>
     add_m_k_prior(
       mean = tight_mean,
       sigma = matrix(c(1, 0.5, 0.5, 1), 2) * 0.02^2
@@ -496,24 +492,24 @@ test_that("a multivariate normal prior on a constant M acts on k as its density 
     tight_sigma[1, 2] / tight_sigma[1, 1] * (log(0.2) - tight_mean[1])
   fitted_log_k <- function(parameters) {
     estimates <- parameters |>
-      initialize_fims(data = data_10_years_von_bertalanffy) |>
+      initialize_fims(data = data_von_bertalanffy) |>
       fit_fims(get_sd = FALSE) |>
       get_estimates()
     log(estimates[["estimated"]][
       match("growth_coefficient", estimates[["label"]])
     ])
   }
-  default_10_years <- setup_default_parameters(
-    data = data_10_years_von_bertalanffy
-  )
   #' @description Test that a tight prior on a constant M and an estimated k brings the estimate of log k closer to its mean given M than the fit with no prior.
   expect_lt(
     object = abs(
       fitted_log_k(
-        add_m_k_prior(default_10_years, mean = tight_mean, sigma = tight_sigma)
+        add_m_k_prior(
+          default_parameters,
+          mean = tight_mean, sigma = tight_sigma
+        )
       ) - conditional_mean
     ),
-    expected = abs(fitted_log_k(default_10_years) - conditional_mean)
+    expected = abs(fitted_log_k(default_parameters) - conditional_mean)
   )
   clear()
 })
@@ -940,12 +936,12 @@ test_that("`initialize_fims()` errors for multivariate normal prior rows edited 
   is_m <- m_k_prior[["label"]] == "M" & is.na(m_k_prior[["target_label"]])
   m_by_year <- dplyr::bind_rows(
     m_k_prior[!is_m, ],
-    dplyr::mutate(m_k_prior[rep(which(is_m), 30), ], timing = 1:30)
+    dplyr::mutate(m_k_prior[rep(which(is_m), 10), ], timing = 1:10)
   )
   #' @description Test that initialize_fims() errors for a target that has values by year after the prior was added.
   expect_error(
     object = initialize_fims(m_by_year, data_von_bertalanffy),
-    regexp = "NaturalMortality.log_M.*has\\s+30\\s+values\\s+in"
+    regexp = "NaturalMortality.log_M.*has\\s+10\\s+values\\s+in"
   )
   with_normal_prior <- dplyr::bind_rows(
     m_k_prior,
