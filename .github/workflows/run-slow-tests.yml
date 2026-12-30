@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - dev-rtmb-backend
     paths: &core_paths
       - 'DESCRIPTION'
       - 'NAMESPACE'
@@ -99,6 +100,18 @@ jobs:
         with:
           use-public-rspm: true
 
+      # SparseNUTS (in Suggests) installs StanEstimators from GitHub. The Stan
+      # Math 5.3 bundled in StanEstimators does not compile on macOS with
+      # RcppEigen 0.5. The r-universe binary below is built from the same
+      # commit, so pak counts it as installed and skips the source build.
+      # Remove this step once StanEstimators bundles Stan Math 5.4 or later.
+      - name: Install StanEstimators Binary (macOS)
+        if: matrix.os == 'macos-latest'
+        run: |
+          mkdir -p "$RUNNER_TEMP/Library"
+          curl -fsSL -o "$RUNNER_TEMP/StanEstimators.tgz" https://andrjohns.r-universe.dev/bin/macosx/big-sur-arm64/contrib/4.6/StanEstimators_0.4.0.tgz
+          tar -xzf "$RUNNER_TEMP/StanEstimators.tgz" -C "$RUNNER_TEMP/Library"
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: |
@@ -106,13 +119,14 @@ jobs:
             any::snowfall
           needs: check
 
-      # The {snowfall} workers in test-slow-parallel-caa-mle-wrappers.R call
-      # library(FIMS), so FIMS must be installed from this checkout.
-      # devtools::test() only loads it in the main R process.
-      # quick = TRUE skips the vignettes and manual, which the workers do not
-      # need.
+      # Parallel workers load FIMS from the library, so FIMS must be installed
+      # from this checkout. These are the {snowfall} workers in
+      # test-slow-parallel-caa-mle-wrappers.R and, on Windows, the
+      # multisession workers of run_fims_retrospective() and
+      # run_fims_likelihood(). devtools::test() only loads FIMS in the main R
+      # process. quick = TRUE skips the vignettes and manual, which the
+      # workers do not need.
       - name: Install FIMS for Parallel Workers
-        if: matrix.test_type == 'slow'
         shell: Rscript {0}
         run: devtools::install(quick = TRUE)
 

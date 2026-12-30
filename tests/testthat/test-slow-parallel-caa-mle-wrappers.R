@@ -44,7 +44,12 @@ sim_num <- 4
 # then map through the simulation iterations to apply iteration-specific
 # values from the operating model.
 data_age_length_comp <- FIMSFrame(data_big)
-default_parameters <- setup_default_parameters(data = data_age_length_comp)
+# The initial numbers at age are set from the operating model below, so
+# they are Free.
+default_parameters <- setup_default_parameters(
+  data = data_age_length_comp,
+  initial_numbers = "Free"
+)
 
 modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
   default_parameters |>
@@ -77,11 +82,13 @@ modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
       by = c("label", "timing")
     ) |>
     # Update sd for log_devs in the Recruitment module
+    # Note: logR_sd is the standard deviation on the natural scale of the
+    # log recruitment deviations, the value the sd row takes.
     dplyr::rows_update(
       tibble::tibble(
         module_name = "Recruitment",
         label = "sd",
-        value = exp(om_input_list[[iter_id]][["logR_sd"]])
+        value = om_input_list[[iter_id]][["logR_sd"]]
       ),
       by = c("module_name", "label")
     ) |>
