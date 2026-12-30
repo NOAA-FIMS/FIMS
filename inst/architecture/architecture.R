@@ -363,8 +363,8 @@ draw <- function() {
     body = paste(
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
-      "category. add_recruitment_split(), add_transition(), add_process() and",
-      "add_priors() add rows with axis columns."
+      "category. add_recruitment_split(), add_transition(), add_process(),",
+      "add_priors() and add_shared_module() add rows."
     ),
     col = user
   )
@@ -1005,7 +1005,8 @@ row_steps <- list(
     file = "model_predictions() in R/core_model.R",
     table = c(
       "assemble_split_parameters() |> derive_parameters() |>",
-      "  natural_parameters() |> group_parameters():",
+      "  natural_parameters() |> group_parameters() |>",
+      "  share_module_parameters():",
       "module_parameters[[\"Selectivity\"]][[\"fleet1\"]][[\"slope\"]]",
       "  c(1.0, 1.5) at the start, AD values on the tape"
     ),
@@ -1013,9 +1014,10 @@ row_steps <- list(
       "Each evaluation starts from the optimizer's values. Split parameters",
       "are put back together, derived values computed, natural values such",
       "as q made from log_q, and the flat names grouped by module, owner",
-      "and label. Model code finds a value by its name, not by an id. A",
-      "prior on the row would read the value at the positions",
-      "resolve_densities() set at the build."
+      "and label. A fleet that reads fleet1's selectivity, by",
+      "add_shared_module(), is given the same values. Model code finds a",
+      "value by its name, not by an id. A prior on the row would read the",
+      "value at the positions resolve_densities() set at the build."
     )
   ),
   list(
@@ -1302,7 +1304,7 @@ draw_structure <- function() {
   band(62.4, 81.1, "Parameters", user,
     file = paste(
       "R/setup_default_parameters.R, R/setup_partition.R,",
-      "R/setup_transitions.R, R/setup_processes.R"
+      "R/setup_transitions.R, R/setup_processes.R, R/setup_shared_modules.R"
     )
   )
   box_row(3, 97, 70.4, 77.3, list(

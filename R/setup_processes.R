@@ -2153,7 +2153,8 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
     (is.na(fleet) | parameters[["fleet"]] %in% fleet)
   is_prior_row <- parameters[["distribution_type"]] %in% "prior" &
     !is.na(parameters[["target_label"]])
-  is_target <- in_module & flat_label(parameters) == target & !is_prior_row
+  # %in%, as a link row of add_shared_module() has no label.
+  is_target <- in_module & flat_label(parameters) %in% target & !is_prior_row
   if (!any(is_target)) {
     check_working_target(parameters, target, in_module & !is_prior_row)
   }
@@ -2619,7 +2620,8 @@ parse_random_term <- function(formula_term) {
 #' @noRd
 target_rows <- function(parameters, target, module_name, fleet,
                         transition_name = NA_character_) {
-  is_target <- parameters[["label"]] == target &
+  # %in%, as a link row of add_shared_module() has no label.
+  is_target <- parameters[["label"]] %in% target &
     parameters[["module_name"]] == module_name &
     (is.na(fleet) | parameters[["fleet"]] %in% fleet) &
     is.na(parameters[["target_label"]])
@@ -2732,6 +2734,20 @@ check_target_rows <- function(parameters, is_target, target, module_name,
         "i" = "{.val {target}} is a parameter of the {own_module} module. Use
         {.code module_name = \"{own_module}\"}."
       ))
+    }
+    # A fleet that reads the module of another fleet (add_shared_module())
+    # has no rows of it.
+    if (rlang::is_string(fleet)) {
+      shared_from <- read_shared_modules(parameters)[["shared_modules"]] |>
+        module_owner(module_name, fleet)
+      if (shared_from != fleet) {
+        cli::cli_abort(c(
+          "x" = "There are no {.val {target}} rows for {.val {where}}.",
+          "i" = "Fleet {.val {fleet}} reads its {module_name} from
+          {.val {shared_from}}. Give {.code fleet = \"{shared_from}\"}, whose
+          rows both fleets read."
+        ))
+      }
     }
     cli::cli_abort(c(
       "x" = "There are no {.val {target}} rows for {.val {where}}.",

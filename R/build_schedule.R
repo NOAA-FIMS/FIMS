@@ -890,7 +890,9 @@ get_schedule <- function(x, data = NULL) {
     # Before the build, whose F checks read the estimation types, as in
     # initialize_fims().
     check_estimation_types(x)
-    schedule_build(dplyr::ungroup(x), data)
+    # A link row of add_shared_module() is not a parameter.
+    parameters <- read_shared_modules(dplyr::ungroup(x))[["parameters"]]
+    schedule_build(parameters, data)
   } else if (utils::hasName(x, "model_data") &&
     utils::hasName(x[["model_data"]], "schedule")) {
     x[["model_data"]][["schedule"]]

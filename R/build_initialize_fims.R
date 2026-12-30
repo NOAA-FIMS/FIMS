@@ -62,6 +62,11 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  # A link row of add_shared_module() holds no value, so it leaves the tibble
+  # before any check reads the rows.
+  shared <- read_shared_modules(parameters)
+  parameters <- shared[["parameters"]]
+  shared_modules <- shared[["shared_modules"]]
   # An old label holds a value on the working scale, so it stops before any
   # value is read.
   check_renamed_labels(parameters)
@@ -94,11 +99,11 @@ initialize_fims <- function(parameters, data) {
   parameters <- build[["parameters"]]
   axes <- build[["axes"]]
   categories <- build[["categories"]]
-  check_initialize_inputs(parameters, data)
+  check_initialize_inputs(parameters, data, shared_modules)
   check_catchability_rows(parameters, axes)
-  check_retention_rows(parameters, categories, data)
-  check_discard_data(parameters, data)
-  check_discard_compositions(parameters, data)
+  check_retention_rows(parameters, categories, data, shared_modules)
+  check_discard_data(parameters, data, shared_modules)
+  check_discard_compositions(parameters, data, shared_modules)
   years <- get_start_year(data):get_end_year(data)
   check_fleet_parameter_sizes(
     parameters, length(years), axes, names(get_data(data))
@@ -124,6 +129,7 @@ initialize_fims <- function(parameters, data) {
   model_parameters <- initialize_parameters(parameters, axes)
   parameter_table <- model_parameters[["parameter_table"]]
   model_data <- schedule_model_data(build, parameters, parameter_table, data)
+  model_data <- share_modules(model_data, shared_modules, parameter_table)
   check_index_catchability_components(model_data)
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # The forms read natural values (natural_parameters()). A prior on a
@@ -1195,18 +1201,19 @@ check_prior_rows <- function(parameters) {
 #' Check the parameter tibble and data before the model is built
 #'
 #' @inheritParams initialize_fims
+#' @param shared_modules The links of add_shared_module()
+#'   (read_shared_modules()).
 #' @noRd
-check_initialize_inputs <- function(parameters, data) {
+check_initialize_inputs <- function(parameters, data,
+                                    shared_modules = no_shared_modules) {
   # A cell in which a fleet caught nothing (caught_nothing()) is left out of
   # the likelihood (read_catch()), so an estimated F there has nothing in the
-  # data to inform it. A fleet with no Retention rows keeps every fish, so
-  # its retained catch of 0 is a catch of 0. A retained or a discarded catch
-  # of 0 alone gets its own warning, as the fleet may still have fished. A
-  # share of the catch is not an amount, so it says nothing about whether the
-  # fleet fished.
-  retention_fleets <- parameters[["fleet"]][
-    parameters[["module_name"]] %in% "Retention"
-  ]
+  # data to inform it. A fleet with no retention keeps every fish, so its
+  # retained catch of 0 is a catch of 0. A retained or a discarded catch of 0
+  # alone gets its own warning, as the fleet may still have fished. A share
+  # of the catch is not an amount, so it says nothing about whether the fleet
+  # fished.
+  retention_fleets <- module_fleets(parameters, shared_modules, "Retention")
   # Fmort rows are by year, so each catch row is matched by its year, not
   # the start of its fishing window.
   catch_rows <- get_data(data) |>
@@ -1338,7 +1345,7 @@ check_initialize_inputs <- function(parameters, data) {
 
   check_recruitment_process(parameters)
   check_steep_max(parameters)
-  check_module_rows(parameters)
+  check_module_rows(parameters, shared_modules)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
   check_growth_process_labels(growth)

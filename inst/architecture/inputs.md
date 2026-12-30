@@ -99,6 +99,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
   - `target_label` names the parameter that a mean, sd, correlation or deviation row belongs to. The `cholesky_correlation` row of a multivariate normal prior names its 2 targets by flat name, joined by `:`, such as `NaturalMortality.log_M:Growth.log_growth_coefficient`.
   - `re_structure` is `iid`, `ar1` or `rw`, or `ar1_age` for an AR1 process across ages (`ar1(0 + age | year)`), or `ar1_age_year` for the 2D AR1 that links the years too (`ar1(ar1(0 + age | year))`). Those 2 need 1 estimated row per year and age, with `NA` on every axis.
 - `add_transition()`: `transition_name` and `to`.
+- `add_shared_module()`: `shared_from`. A fleet that reads the Selectivity, Catchability or Retention of another fleet has no rows of that module type and 1 row in their place, such as `module_name = "Selectivity"`, `fleet = "survey1"` and `shared_from = "fleet1"`. The row's other columns are `NA`. `initialize_fims()` stops when the fleet also has rows of its own, or when the other fleet has none.
 
 ### Scales and special values
 
