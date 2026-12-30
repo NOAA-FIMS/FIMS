@@ -9,6 +9,8 @@ level: "contributor"
 summary: "Construct and evaluate the Dirichlet multinomial through the power-user interface"
 ---
 
+<!-- cspell:words Multinom -->
+
 Power users can construct the Dirichlet multinomial directly through the
 exported Rcpp module. Set `theta$value` to a positive linear overdispersion
 parameter. The category precision is `theta * sum(counts) * probabilities`.
