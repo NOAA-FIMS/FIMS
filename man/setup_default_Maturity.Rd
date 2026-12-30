@@ -14,7 +14,9 @@ your long input data.}
 available options are Logistic, Empirical.
 \code{"Empirical"} reads the proportion mature at age from the
 \code{maturity_at_age} rows in \code{data}. It has no parameters, so it returns 1
-placeholder row.}
+placeholder row. \code{"Logistic"} is evaluated at the exact ages of the fish
+at the spawning time, age + \code{spawning_fraction}, so its
+\code{inflection_point} is an exact age at the spawning time.}
 }
 \value{
 A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}

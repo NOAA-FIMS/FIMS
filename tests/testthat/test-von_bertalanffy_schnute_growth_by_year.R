@@ -213,6 +213,64 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
   )
 })
 
+test_that("`von_bertalanffy_schnute_growth_by_year()` reads growth at a fraction of the year", {
+  # Ages 0 to 20 with reference ages 4 and 18, so ages 0 to 3 are on the line
+  # from 0 to L1. k is constant by year, so every year is on the curve, at
+  # the exact ages 0.25 years older than each age.
+  curve_inputs <- list(age = 0:20, reference_ages = c(4, 18))
+  parameters <- utils::modifyList(
+    default_growth,
+    list(log_growth_coefficient = by_year(log(0.18)))
+  )
+  quarter <- FIMS:::von_bertalanffy_schnute_growth_by_year(
+    curve_inputs, parameters, n_years, 0.25
+  )
+  curve_quarter <- do.call(
+    FIMS:::von_bertalanffy_schnute_growth,
+    c(list(age = 0:20 + 0.25, reference_ages = c(4, 18)), default_growth)
+  )
+  for (output in names(curve_quarter)) {
+    #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with parameters constant by year gives the curve at the exact ages 0.25 years older at 0.25 of the year.
+    expect_equal(
+      object = quarter[[output]],
+      expected = matrix(curve_quarter[[output]], n_years + 1, 21, byrow = TRUE),
+      tolerance = 1e-12,
+      label = output
+    )
+  }
+
+  # k is 0.3 in year 20 and 0.18 in the other years, and growth is read at
+  # 0.5 of year 21 and at the start of the other years. Each cohort grows for
+  # half a year from its length at the start of year 21 with that year's k.
+  growth_coefficient <- replace(rep(0.18, n_years), 20, 0.3)
+  fractions <- replace(rep(0, n_years + 1), 21, 0.5)
+  half_year <- FIMS:::von_bertalanffy_schnute_growth_by_year(
+    cohort_inputs,
+    utils::modifyList(
+      default_growth,
+      list(log_growth_coefficient = by_year(log(growth_coefficient)))
+    ),
+    n_years, fractions
+  )
+  at_start <- growth_by_year(
+    cohort_inputs,
+    log_growth_coefficient = by_year(log(growth_coefficient))
+  )
+  year_21 <- grow_1_year(curve_length, 0.3, linf(0.3))
+  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` at 0.5 of year 21 gives each cohort's length after half a year of growth toward that year's Linf.
+  expect_equal(
+    object = half_year[["mean_length_at_age"]][21, ],
+    expected = year_21 + (year_21 - linf(0.18)) * (exp(-0.18 * 0.5) - 1),
+    tolerance = 1e-12
+  )
+  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` keeps the lengths that cohorts carry from year to year at the start of each year, whatever the fraction growth is read at.
+  expect_equal(
+    object = half_year[["mean_length_at_age"]][-21, ],
+    expected = at_start[["mean_length_at_age"]][-21, ],
+    tolerance = 0
+  )
+})
+
 test_that("a model with growth by year gives the known objective and lengths", {
   fixed_obj <- growth_obj(von_bertalanffy_parameters)
   # 2 blocks of k, years 1 to 15 and 16 to 30, both at the fixed value.
@@ -274,26 +332,28 @@ test_that("a model with growth by year gives the known objective and lengths", {
     tolerance = 1e-12,
     ignore_attr = TRUE
   )
-  # Each year's key is that year's normal length at age, integrated over the
-  # fleet1 length bins (lower edges 0 to 1100 mm by 50 mm).
+  # Each year's key of fleet1 is the normal length at age at the midpoint of
+  # its fishing window, half a year into the whole year it fishes, integrated
+  # over the fleet1 length bins (lower edges 0 to 1100 mm by 50 mm). In year
+  # 21 each cohort has grown for half a year with that year's k of 0.18, and
+  # the SD is linear in its length. The floor of 1e-8 SD is a smooth maximum
+  # (ad_max()), which adds about 3e-9 of the SD.
   raised_report <- raised_obj[["report"]]()
-  sd_length <- matrix(
-    raised_report[["growth_sd_LAA"]][[1]], length(years),
-    byrow = TRUE
-  )
   fleet1_edges <- seq(0, 1150, by = 50)
   n_ages <- ncol(mean_length)
   fleet1_key <- matrix(
     raised_report[["age_to_length_conversion_derived"]][[1]],
     ncol = length(fleet1_edges) - 1, byrow = TRUE
   )
-  #' @description Test that a model with k raised in year 20 reads the year-21 age-to-length key of fleet1 from that year's mean and SD of length at age, at the fleet1 bin edges.
+  half_year_21 <- year_21 + (year_21 - linf(0.18)) * (exp(-0.18 * 0.5) - 1)
+  half_year_sd <- c(28 + 45 * (half_year_21[-12] - 275) / 450, 73)
+  #' @description Test that a model with k raised in year 20 reads the year-21 age-to-length key of fleet1 from the mean and SD of length at age half a year into year 21, at the fleet1 bin edges.
   expect_equal(
     object = fleet1_key[20 * n_ages + seq_len(n_ages), ],
     expected = FIMS:::length_distribution(
-      mean_length[21, ], sd_length[21, ], fleet1_edges
+      half_year_21, half_year_sd, fleet1_edges
     ),
-    tolerance = 1e-12,
+    tolerance = 1e-8,
     ignore_attr = TRUE
   )
 
@@ -365,18 +425,17 @@ test_that("a model with growth by year gives each year's expected conditional ag
   #' @description Test that k given by year, the same in every year, gives the expected conditional age-at-length of the model with 1 k.
   expect_equal(object = equal_caal, expected = fixed_caal, tolerance = 1e-12)
 
-  # k raised to 0.3 in year 20. The young reference age, 1, is a model age,
-  # so year 20's k first moves mean length at age in year 21. The keys and
-  # numbers at age of years 1 to 20 are those of the model with 1 k, because
-  # the interpolation SD of length at age does not read k. A delta-method SD
-  # reads the year's k, which would move the key of year 20.
+  # k raised to 0.3 in year 20. fleet1's conditional age-at-length reads its
+  # key at the midpoint of its fishing window, half a year into the year, so
+  # year 20's k first moves the lengths it reads in year 20. The keys and
+  # numbers at age of years 1 to 19 are those of the model with 1 k.
   raised_caal <- von_bertalanffy_parameters |>
     with_growth_by_year(
       "growth_coefficient", replace(rep(0.18, length(years)), 20, 0.3)
     ) |>
     expected_caal()
-  is_early <- caal_year <= years[20]
-  #' @description Test that k raised in year 20 leaves the expected conditional age-at-length of years 1 to 20 as in the model with 1 k.
+  is_early <- caal_year < years[20]
+  #' @description Test that k raised in year 20 leaves the expected conditional age-at-length of years 1 to 19 as in the model with 1 k.
   expect_equal(
     object = raised_caal[is_early, ],
     expected = fixed_caal[is_early, ],
@@ -385,8 +444,8 @@ test_that("a model with growth by year gives each year's expected conditional ag
   largest_change <- tapply(
     apply(abs(raised_caal - fixed_caal), 1, max), caal_year, max
   )
-  #' @description Test that k raised in year 20 changes the expected conditional age-at-length of every year from year 21 on.
-  expect_true(all(largest_change[years > years[20]] > 1e-4))
+  #' @description Test that k raised in year 20 changes the expected conditional age-at-length of every year from year 20 on.
+  expect_true(all(largest_change[years >= years[20]] > 1e-4))
 })
 
 ## Edge handling ----

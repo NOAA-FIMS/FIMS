@@ -142,7 +142,7 @@ A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover e
 
 A module parameter with 1 row and a timing, such as Catchability `q` with `timing = 5`, stops unless that timing is the only model year. Give it `timing = NA` for 1 value in every year, or 1 row per model year.
 
-Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1. In year y, the ages up to the young reference age a1 are on year y's curve, and so is the youngest age above a1 when a1 is not a model age, such as 1.5 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
+Growth values of `VonBertalanffySchnute` can be given by year, except the reference ages and the delta-method SDs and correlations. Length is then carried along cohorts: year y's values grow each cohort from year y to y + 1. A catch or survey at fraction f of year y uses each cohort's length after f of a year of growth on year y's values, so k in year y shows in that year's catch. In year y, the ages up to the young reference age a1 are on year y's curve, and so is the youngest age above a1 when a1 is not a model age, such as 1.5 (`?setup_default_Growth`). `initialize_fims()` stops when `mean_length_young` varies by year and an estimated `mean_length_old` has 1 row, or the reverse with `mean_length_young` on the logit scale, because the 1 row's length would change every year.
 
 ## Axes
 
@@ -169,3 +169,4 @@ Growth values of `VonBertalanffySchnute` can be given by year, except the refere
 ## The core
 
 - `initialize_fims()` builds the schedule core and records it in the model data as `model_type`, `"Schedule"`. `get_input(fit)[["model_data"]][["model_type"]]` returns it.
+- Each event reads biology at its own time: a fleet's catch and its compositions at the midpoint of its fishing window, an index or a survey composition at the survey's time, and spawning at `spawning_fraction`. The fish of age a at the start of the year are a + f years old at fraction f, so `VonBertalanffySchnute` length and weight at age and `Logistic` maturity are computed at a + f. Weight, maturity, and fecundity at age given as data are the same at any time of the year, and so are selectivity, retention, and `AgeSpecific` natural mortality. Numbers, biomass, and natural mortality that scales with weight stay at the start of the year.

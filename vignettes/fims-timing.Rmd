@@ -187,7 +187,38 @@ tibble::tibble(time = times, numbers = total) |>
 
 ## Biology
 
-Spawning output is read at the `spawning_fraction` of the year, a `Population` parameter row described in `vignette("fims-partition")`. Weight, length and maturity at age keep 1 value a year, whatever the time of a survey or a window.
+Fish grow during the year. The fish of age a at the start of the year are a + f years old at fraction f of the year. So forms that compute values from age, `VonBertalanffySchnute` growth and `Logistic` maturity, give each event its values at its own time:
+
+- A fleet's catch, and the compositions of its catch, at the midpoint of its fishing window, 0.5 for a fleet that fishes the whole year. A pulse uses its own time. The catch at age still comes from the catch over the whole window. Only the length and weight at age it uses are those at the midpoint.
+- An index or a survey composition at the survey's time.
+- Spawning, with maturity at age, at the `spawning_fraction` of the year, a `Population` parameter row described in `vignette("fims-partition")`. Unfished spawning output per recruit uses the same values, so an unfished population gives R0 recruits.
+
+Numbers at age, biomass, and natural mortality that scales with weight stay at the start of the year. `get_report()` gives length and weight at age at the start of the year (`growth_mean_LAA` and `growth_mean_WAA`) and the proportion mature at the spawning fraction.
+
+Weight, maturity, and fecundity at age given as data are by age, so they are the same at any time of the year. So are selectivity, retention, and `AgeSpecific` natural mortality. The `inflection_point` of `Logistic` maturity is an exact age at the spawning time. If you fit a maturity ogive outside FIMS to whole ages, add the `spawning_fraction` to its `inflection_point` to get the same proportions mature in FIMS.
+
+Here the population weight-at-age rows are dropped, and FIMS computes weight from von Bertalanffy growth. `fleet1` fishes from 0.25 to 0.75 of the year, and its catch uses weight at age at 0.5.
+
+```{r growth-at-catch}
+data_growth <- fleet1_season |>
+  dplyr::filter(
+    !(type == "weight_at_age" & is.na(fleet)),
+    type != "age_to_length_conversion"
+  ) |>
+  FIMSFrame()
+fit_growth <- setup_default_parameters(data_growth) |>
+  initialize_fims(data = data_growth) |>
+  fit_fims(optimize = FALSE, get_sd = FALSE)
+report_growth <- get_report(fit_growth)
+tibble::tibble(
+  age = ages,
+  start_of_year = in_year_1(report_growth[["growth_mean_WAA"]][[1]]),
+  fleet1_catch = in_year_1(report_growth[["catch_weight_at_age"]][[1]]) /
+    in_year_1(report_growth[["catch_numbers_at_age"]][[1]])
+)
+```
+
+The catch weight of each age below the plus group is between its own weight at the start of the year and that of the next age. The midpoint stands for the fish caught through the whole window. When fish grow fast or F is high in a long window, splitting a fishery into 2 fleets with shorter windows puts each part of the catch closer to when it was caught.
 
 ## Checks
 

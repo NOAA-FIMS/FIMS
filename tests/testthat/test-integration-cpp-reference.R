@@ -54,8 +54,14 @@ for (configuration in configurations) {
 # more.
 tolerance <- 1e-10
 
-# von_bertalanffy is the only configuration with growth from parameters, and
-# it is compared more loosely, for 2 reasons:
+# von_bertalanffy is the only configuration with growth from parameters.
+# C++ FIMS reads its weight and length at age at the start of the year at
+# every event. The RTMB model reads them at each event's time, so a catch
+# over the whole year reads fish half a year older, and its catch weight and
+# length compositions differ from C++ FIMS. This configuration is compared
+# with every event read at the start of the year
+# (`biology_at_start_of_year`), and test-observation_predictions.R tests the
+# times. It is also compared more loosely, for 2 reasons:
 # - The RTMB model gives weight at age as the mean weight over the normal
 #   length at age, by Gauss-Hermite quadrature. C++ FIMS averages weight over
 #   1 mm population bins, which is 3.2e-6 below it at the starting values and
@@ -152,7 +158,8 @@ test_that("each form and likelihood family matches C++ FIMS", {
     reports_from_key <- if (is_key_from_growth) key_reports else character()
     differences <- compare_with_cpp(
       with_no_survey_catch(cpp_reference[[configuration]]),
-      relative_to_largest = reports_from_key
+      relative_to_largest = reports_from_key,
+      biology_at_start_of_year = is_key_from_growth
     )
     #' @description Test that every estimated value in C++ FIMS has 1 estimated value in the RTMB model, in each configuration.
     expect_equal(

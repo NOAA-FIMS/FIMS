@@ -564,6 +564,8 @@ check_observation_types <- function(types = observation_types()) {
 #'   year for the start of the year after the last model year.
 #' - `biology`: mortality_M, mortality_F and mortality_Z in the model years,
 #'   and proportion_mature_at_age and weight_at_age with 1 more year.
+#'   proportion_mature_at_age is at the spawning time and weight_at_age at
+#'   the start of the year.
 #'
 #' The state is that of the data set's categories. A data set with no axis
 #' levels covers the whole population. A data set by axis level, such as

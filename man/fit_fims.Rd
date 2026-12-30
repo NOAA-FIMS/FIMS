@@ -69,8 +69,10 @@ argument is used only when the sdreport is calculated (see \code{get_sd}).}
 \item{report_age_to_length_conversion_derived}{A logical, with the default
 \code{FALSE}. If \code{TRUE}, the report includes the growth-derived
 age-to-length conversion for every fleet and year in
-\code{age_to_length_conversion_derived}. It is large, so it is left out by
-default.}
+\code{age_to_length_conversion_derived}. Each fleet's conversion is at the
+time of its compositions, such as the midpoint of its fishing window, so
+it can differ from the start-of-year \code{growth_mean_LAA}. It is large, so
+it is left out by default.}
 
 \item{jacobian}{A logical, with the default \code{FALSE}. Use \code{TRUE} only for
 MCMC. Each prior on a natural value, such as \code{M ~ normal(0.2, 0.05)} in

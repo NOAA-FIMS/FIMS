@@ -13,8 +13,9 @@
 # - proportion_female: read by age only, or 1 row with no age for every age.
 # - recruitment_proportion: the share of recruits in each category, written
 #   by add_recruitment_split().
-# - spawning_fraction: the fraction of the year at which spawning output is
-#   read, 1 value or 1 per year. 0 when not given.
+# - spawning_fraction: the fraction of the year at which spawning output,
+#   weight at age, and maturity at age are read. 1 value or 1 per year. 0
+#   when not given.
 # - log_survival_devs: the log deviation of survival into each age above the
 #   youngest, from the 2nd model year (add_survival_deviation_rows()). Their
 #   process has mean 0 and no expected_mean row, as recruitment log_devs

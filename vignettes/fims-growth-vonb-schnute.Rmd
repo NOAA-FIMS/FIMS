@@ -160,24 +160,33 @@ make_vonb_demo_data <- function(
   reference_age_for_length_old = 12,
   sd_at_reference_ages = c(30, 73)
 ) {
-  # Calculate the "true" growth products used to generate the example.
-  true_curve <- tibble::tibble(
-    age = ages,
-    true_mean_length = vonb_two_reference_age(
+  # Calculate the "true" growth products used to generate the example, for
+  # the fish of each age when they are `exact_ages` years old.
+  growth_at_ages <- function(exact_ages) {
+    tibble::tibble(
       age = ages,
-      mean_length_young = mean_length_young,
-      mean_length_old = mean_length_old,
-      growth_coefficient = growth_coefficient,
-      reference_age_for_length_young = reference_age_for_length_young,
-      reference_age_for_length_old = reference_age_for_length_old
-    ),
-    true_sd_length = stats::approx(
-      x = c(mean_length_young, mean_length_old),
-      y = sd_at_reference_ages,
-      xout = true_mean_length,
-      rule = 2
-    )[["y"]]
-  )
+      true_mean_length = vonb_two_reference_age(
+        age = exact_ages,
+        mean_length_young = mean_length_young,
+        mean_length_old = mean_length_old,
+        growth_coefficient = growth_coefficient,
+        reference_age_for_length_young = reference_age_for_length_young,
+        reference_age_for_length_old = reference_age_for_length_old
+      ),
+      true_sd_length = stats::approx(
+        x = c(mean_length_young, mean_length_old),
+        y = sd_at_reference_ages,
+        xout = true_mean_length,
+        rule = 2
+      )[["y"]]
+    )
+  }
+  true_curve <- growth_at_ages(ages)
+  # The fleet fishes the whole year, so FIMS reads its catch at the middle of
+  # the year, when the fish of age a at the start of the year are a + 0.5
+  # years old (vignette("fims-timing")). The length compositions are drawn
+  # from the growth at those ages.
+  caught_curve <- growth_at_ages(ages + 0.5)
 
   # Derive the implied Linf from the known two-reference-age growth parameters.
   # Linf is not estimated directly here; it is used only as a truth reference.
@@ -228,7 +237,7 @@ make_vonb_demo_data <- function(
     age = ages,
     length = lengths
   ) |>
-    dplyr::left_join(true_curve, by = "age") |>
+    dplyr::left_join(caught_curve, by = "age") |>
     dplyr::group_by(age) |>
     dplyr::arrange(length, .by_group = TRUE) |>
     dplyr::mutate(

@@ -620,12 +620,13 @@ test_that("`initialize_fims()` gives a fleet's catch and index weight from its o
     expected = catch_numbers[in_year_5] * year_5[["observed"]],
     tolerance = 1e-12
   )
+  # Weight-at-age rows change no numbers, so in the other years the catch
+  # weight is that of the model without them, from growth at the time of the
+  # catch.
   #' @description Test that a fleet with weight-at-age rows for 1 year uses the population weight at age from growth in the other years.
   expect_equal(
     object = catch_weight[-in_year_5],
-    expected = (catch_numbers * year_5_report[["growth_mean_WAA"]][[1]])[
-      -in_year_5
-    ],
+    expected = base_report[["catch_weight_at_age"]][[1]][-in_year_5],
     tolerance = 1e-12
   )
 

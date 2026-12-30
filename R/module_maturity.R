@@ -27,12 +27,16 @@ empirical_maturity <- function(age, maturity_at_age) {
   maturity_at_age
 }
 
-#' Proportion mature at age in every model year and the year after the last
+#' Proportion mature at age at spawning, in every model year and the year
+#' after the last
 #'
-#' A form with parameters, such as Logistic, gives the model years, and the
-#' year after the last repeats the last year, because parameters are given
-#' for the model years only. Empirical maturity is data with its own row for
-#' the year after the last, as weight at age is (maturity_inputs()).
+#' Spawning output reads maturity at the spawning fraction f of the year, when
+#' the fish of age a are a + f years old. So a form with parameters, such as
+#' Logistic, is evaluated at a + f. It gives the model years, and the year
+#' after the last repeats the last year, because parameters are given for the
+#' model years only. Empirical maturity is data by age, the same at any time
+#' of the year, with its own row for the year after the last, as weight at
+#' age is (maturity_inputs()).
 #'
 #' @param module_type The Maturity form.
 #' @param parameters The Maturity parameters by label, or 1 set of them with
@@ -40,18 +44,39 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' @param ages Ages in years.
 #' @param n_years Number of model years.
 #' @param inputs The inputs read when the model is built (maturity_inputs()).
+#' @param fractions The spawning fraction in each model year, or 1 value for
+#'   every year.
 #' @return Matrix, years (n_years + 1) by ages.
 #' @noRd
-maturity_by_year <- function(module_type, parameters, ages, n_years, inputs) {
+maturity_by_year <- function(module_type, parameters, ages, n_years, inputs,
+                             fractions = 0) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   if (length(inputs) > 0) {
     return(evaluate_by_year(
       maturity_forms, module_type, ages, parameters, n_years + 1,
       inputs = inputs
     ))
   }
-  maturity <- evaluate_by_year(
-    maturity_forms, module_type, ages, parameters, n_years
-  )
+  at_fraction <- function(fraction) {
+    evaluate_by_year(
+      maturity_forms, module_type, ages + fraction, parameters, n_years
+    )
+  }
+  each_fraction <- unique(fractions)
+  maturity <- if (length(each_fraction) == 1) {
+    at_fraction(each_fraction)
+  } else {
+    # The spawning fraction changes by year, so each year takes its row of
+    # the evaluation at its own fraction.
+    by_fraction <- lapply(each_fraction, at_fraction)
+    which_fraction <- match(fractions, each_fraction)
+    by_year <- matrix(0, n_years, length(ages))
+    for (year in seq_len(n_years)) {
+      by_year[year, ] <- by_fraction[[which_fraction[year]]][year, ]
+    }
+    by_year
+  }
   rbind(maturity, maturity[n_years, ])
 }
 

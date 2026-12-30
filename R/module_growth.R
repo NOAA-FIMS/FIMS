@@ -8,6 +8,11 @@
 # that model length also return the mean and SD of length at age, from which
 # each fleet's age-to-length key is read at the fleet's own length bins.
 #
+# Fish of age a at the start of the year are a + f years old at fraction f of
+# the year. A module whose inputs include `age` gives its outputs at those
+# exact ages, so each event reads growth at its own time (evaluate_growth()).
+# EWAA weight at age is data by age, the same at any time of the year.
+#
 # Growth modules need inputs that are not parameters (weight data, ages,
 # reference ages), so each type also has an inputs function. Both are listed in
 # growth_modules at the bottom of this file.
@@ -211,11 +216,11 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #' von Bertalanffy growth with parameters that vary by year, carried along
 #' cohorts
 #'
-#' Mean length at age is the length at exact age a, at the start of the
-#' year, when the fish of each age move up 1 age. Every event of the year
-#' reads it. In the first year every age is on that year's curve. After it,
-#' a cohort keeps its length and adds 1 year of growth (as in Stock
-#' Synthesis). Year y's parameters grow each cohort from year y to y + 1:
+#' Each cohort carries its mean length at exact age a at the start of the
+#' year, when the fish of each age move up 1 age. In the first year every age
+#' is on that year's curve. After it, a cohort keeps its length and adds 1
+#' year of growth (as in Stock Synthesis). Year y's parameters grow each
+#' cohort from year y to y + 1:
 #'   L(a, y) = L(a - 1, y - 1) + (L(a - 1, y - 1) - Linf) (exp(-k) - 1)
 #' with L1, L2 and k of year y - 1, and Linf = L1 + (L2 - L1) /
 #' (1 - exp(-k (a2 - a1))) the length that year's curve approaches. A curve
@@ -255,38 +260,53 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #' The year after the last model year uses the last year's parameters, as
 #' the other rates do.
 #'
+#' The outputs are at fraction f of each year, the time of the event that
+#' reads them. The fish of age a are then a + f years old. A cohort at or
+#' above a1 grows for f of a year from its length at the start of the year,
+#' with the year's parameters:
+#'   L(a + f, y) = L(a, y) + (L(a, y) - Linf) (exp(-k f) - 1),
+#' written with expm1() as the yearly increment is. With f = 1 this is the
+#' cohort's length at the start of the next year. An age below a1 is on the
+#' year's curve at a + f. The SD and weight at age are those of the length at
+#' a + f.
+#'
 #' The first-year, plus-group, SD and timing rules are the simplest ones
 #' that keep the curve of von_bertalanffy_schnute_growth(). They are a
-#' starting point for later growth work, such as growth within the year when
-#' FIMS has seasons, a plus-group length weighted by numbers, an SD fraction
-#' held between 0 and 1, and growth by sex or area.
+#' starting point for later growth work, such as a plus-group length weighted
+#' by numbers, an SD fraction held between 0 and 1, and growth by sex or
+#' area.
 #'
 #' @param inputs The growth inputs (von_bertalanffy_schnute_growth_inputs()).
 #' @param parameters The growth parameters by name, on the scales
 #'   von_bertalanffy_schnute_growth() takes. A parameter that varies by year
 #'   is a matrix with 1 row per model year.
 #' @param n_years Number of model years.
+#' @param fractions The fraction of the year the outputs are read at, in each
+#'   model year and the year after the last (n_years + 1 values), or 1 value
+#'   for every year. 0 is the start of the year.
 #' @return The outputs of von_bertalanffy_schnute_growth(), with 1 row per
 #'   year (n_years + 1 rows) for weight, mean and SD of length at age.
 #' @noRd
 von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
-                                                   n_years) {
+                                                   n_years, fractions = 0) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   age <- inputs[["age"]]
   reference_ages <- inputs[["reference_ages"]]
   n_ages <- length(age)
   n_rows <- n_years + 1
-  # Ages and reference ages are data, so these are not AD values.
+  fractions <- rep_len(fractions, n_rows)
+  # Ages, reference ages, and fractions are data, so these are not AD values.
   grows_along_cohort <- c(FALSE, age[-n_ages] >= reference_ages[1])
-  is_between_reference_ages <- age >= reference_ages[1] &
-    age < reference_ages[2]
-  is_old <- age >= reference_ages[2]
+  is_on_line <- age < reference_ages[1]
   # The previous age of each age, for the cohort a year earlier. The first
   # age reads itself, which is not used.
   previous_age <- c(1, seq_len(n_ages - 1))
 
   weight_at_age <- matrix(0, n_rows, n_ages)
+  # Mean length at the start of each year, which the cohorts carry, and at
+  # the year's fraction, which the outputs give.
+  start_length <- matrix(0, n_rows, n_ages)
   mean_length <- matrix(0, n_rows, n_ages)
   sd_length <- matrix(0, n_rows, n_ages)
   previous_year <- NULL
@@ -307,9 +327,9 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
       reference_ages[1], reference_ages[2]
     )
     if (year == 1) {
-      mean_length[year, ] <- curve
+      start_length[year, ] <- curve
     } else {
-      cohort_length <- mean_length[year - 1, previous_age]
+      cohort_length <- start_length[year - 1, previous_age]
       grown <- cohort_length +
         (cohort_length - previous_year[["young"]]) *
           expm1(-previous_year[["growth_coefficient"]]) +
@@ -319,13 +339,39 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
             reference_ages
           )
       # Combine without branching on AD values: grows_along_cohort is data.
-      mean_length[year, ] <- curve * (!grows_along_cohort) +
+      start_length[year, ] <- curve * (!grows_along_cohort) +
         grown * grows_along_cohort
     }
     previous_year <- list(
       young = mean_length_young, old = mean_length_old,
       growth_coefficient = growth_coefficient
     )
+
+    # The length at the year's fraction, with the year's parameters. At the
+    # start of the year it is the start length, with no more on the tape.
+    fraction_of_year <- fractions[year]
+    exact_age <- age + fraction_of_year
+    mean_length[year, ] <- if (fraction_of_year == 0) {
+      start_length[year, ]
+    } else {
+      grown_within <- start_length[year, ] +
+        (start_length[year, ] - mean_length_young) *
+          expm1(-growth_coefficient * fraction_of_year) +
+        (mean_length_old - mean_length_young) *
+          growth_fraction(
+            reference_ages[1] + fraction_of_year, growth_coefficient,
+            reference_ages
+          )
+      curve_within <- von_bertalanffy_length_at_age(
+        exact_age, mean_length_young, mean_length_old, growth_coefficient,
+        reference_ages[1], reference_ages[2]
+      )
+      # Combine without branching on AD values: is_on_line is data.
+      curve_within * is_on_line + grown_within * (!is_on_line)
+    }
+    is_between_reference_ages <- exact_age >= reference_ages[1] &
+      exact_age < reference_ages[2]
+    is_old <- exact_age >= reference_ages[2]
 
     sd_length[year, ] <- if (is.null(values[["log_sd_mean_length_young"]])) {
       sd_young <- exp(values[["log_length_at_age_sd_young"]])
@@ -341,7 +387,7 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
       ad_max(sd_young + (sd_old - sd_young) * fraction, 1e-8)
     } else {
       delta_method_length_sd(
-        age, mean_length[year, ], mean_length_young, mean_length_old,
+        exact_age, mean_length[year, ], mean_length_young, mean_length_old,
         growth_coefficient, reference_ages,
         sd_log_parameters = exp(c(
           values[["log_sd_mean_length_young"]],
@@ -934,33 +980,65 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
   invisible(TRUE)
 }
 
-#' Growth of the population, in 1 call or 1 per year
+#' Growth of the population at a time of year, in 1 call or 1 per year
 #'
 #' A growth parameter that varies by year is a matrix with 1 row per model
 #' year (initialize_parameters()). When none does, the growth type's
-#' `evaluate` runs once, and its outputs are the same in every year.
-#' Otherwise its `by_year` function gives every year's growth.
+#' `evaluate` runs at the exact ages of the fish, `age` plus the fraction of
+#' the year, once for each fraction. Its outputs are the same in every year
+#' with the same fraction. Otherwise its `by_year` function gives every year's
+#' growth at that year's fraction. A type whose inputs have no `age`, such as
+#' EWAA, gives the same growth at any time.
 #'
 #' @param growth_type The growth module, such as "VonBertalanffySchnute".
 #' @param inputs Its inputs that are not parameters.
 #' @param parameters Its parameters by name, or NULL for EWAA.
 #' @param n_years Number of model years.
+#' @param fractions The fraction of the year growth is read at, in each model
+#'   year and the year after the last (n_years + 1 values), or 1 value for
+#'   every year. 0 is the start of the year.
 #' @return The growth module's outputs (see the top of this file).
 #' @noRd
-evaluate_growth <- function(growth_type, inputs, parameters, n_years) {
+evaluate_growth <- function(growth_type, inputs, parameters, n_years,
+                            fractions = 0) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
   growth_module <- growth_modules[[growth_type]]
-  if (!any(vapply(parameters, is.matrix, logical(1)))) {
-    return(do.call(growth_module[["evaluate"]], c(inputs, parameters)))
+  if (any(vapply(parameters, is.matrix, logical(1)))) {
+    return(growth_module[["by_year"]](inputs, parameters, n_years, fractions))
   }
-  growth_module[["by_year"]](inputs, parameters, n_years)
+  at_fraction <- function(fraction) {
+    if (utils::hasName(inputs, "age")) {
+      inputs[["age"]] <- inputs[["age"]] + fraction
+    }
+    do.call(growth_module[["evaluate"]], c(inputs, parameters))
+  }
+  each_fraction <- unique(fractions)
+  if (length(each_fraction) == 1 || !utils::hasName(inputs, "age")) {
+    return(at_fraction(fractions[1]))
+  }
+  # The fraction changes by year, so each output has 1 row per year, from
+  # the evaluation at that year's fraction.
+  by_fraction <- lapply(each_fraction, at_fraction)
+  which_fraction <- match(rep_len(fractions, n_years + 1), each_fraction)
+  outputs <- names(by_fraction[[1]])
+  lapply(stats::setNames(outputs, outputs), function(output) {
+    by_year <- matrix(0, n_years + 1, length(inputs[["age"]]))
+    for (year in seq_len(n_years + 1)) {
+      by_year[year, ] <- by_fraction[[which_fraction[year]]][[output]]
+    }
+    by_year
+  })
 }
 
 # Growth modules --------------------------------------------------------------
 #
 # 1 entry per growth type:
-# - evaluate: the module function.
-# - by_year: the module function when a parameter varies by year, called by
-#   evaluate_growth(), or NULL for a type with no parameters.
+# - evaluate: the module function. A function of `age` gives its outputs at
+#   those exact ages (evaluate_growth()).
+# - by_year: the module function when a parameter varies by year, at a
+#   fraction of each year, called by evaluate_growth(), or NULL for a type
+#   with no parameters.
 # - inputs: its non-parameter inputs, from the data.
 # - models_length: TRUE if it gives length at age, so fleets' age-to-length
 #   keys come from growth.

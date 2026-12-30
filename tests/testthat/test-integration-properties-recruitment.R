@@ -281,6 +281,64 @@ test_that("Mean recruitment is R0 times exp(dev), whatever the SB", {
   )
 })
 
+test_that("spawning reads maturity and weight at age at its own time", {
+  # Spawning at 0.25 of the year, with von Bertalanffy growth
+  # (default_vonb_weight() in helper-data-growth.R). The fleet fishes the whole
+  # year, so the numbers at spawning are N exp(-0.25 Z), with N at the start
+  # of the year.
+  growth_data <- FIMSFrame(data_big_growth)
+  spawning_parameters <- setup_default_parameters(growth_data) |>
+    dplyr::bind_rows(tibble::tibble(
+      module_name = "Population", label = "spawning_fraction", value = 0.25,
+      estimation_type = "constant"
+    ))
+  report <- run_deterministic(spawning_parameters, growth_data)
+  numbers_at_age <- pull_output(report, "numbers_at_age") |>
+    matrix(ncol = n_ages, byrow = TRUE)
+  mortality_Z <- pull_output(report, "mortality_Z") |>
+    matrix(ncol = n_ages, byrow = TRUE)
+  at_spawning <- numbers_at_age[seq_len(n_years), ] * exp(-0.25 * mortality_Z)
+  maturity_at_spawning <- stats::plogis(
+    ages + 0.25,
+    location = pull_input(spawning_parameters, "Maturity", "inflection_point"),
+    scale = 1 / pull_input(spawning_parameters, "Maturity", "slope")
+  )
+  spawning_per_fish <- proportion_female * maturity_at_spawning *
+    default_vonb_weight(ages + 0.25)
+  #' @description Test that spawning biomass at 0.25 of the year sums the numbers at that time times the proportion female, the proportion mature, and the mean weight of fish 0.25 years older than each age.
+  expect_equal(
+    object = pull_output(report, "spawning_biomass")[seq_len(n_years)],
+    expected = as.vector(at_spawning %*% spawning_per_fish),
+    tolerance = 1e-9
+  )
+  #' @description Test that the reported proportion mature at age is that at the spawning fraction.
+  expect_equal(
+    object = pull_output(report, "proportion_mature_at_age")[seq_len(n_ages)],
+    expected = maturity_at_spawning,
+    tolerance = 1e-12
+  )
+
+  # With almost no fishing the population stays unfished, so spawning output
+  # is R0 times unfished spawning output per recruit (phi0) in every year,
+  # and Beverton-Holt recruitment is R0. This holds only if phi0 reads
+  # maturity and weight at the spawning fraction, as spawning does. survey1
+  # has no catch data, so only fleet1's F is set.
+  unfished_report <- spawning_parameters |>
+    dplyr::mutate(value = dplyr::if_else(
+      label %in% "Fmort" & fleet %in% "fleet1", 1e-12, value
+    )) |>
+    run_deterministic(growth_data)
+  recruitment <- pull_output(unfished_report, "expected_recruitment")
+  #' @description Test that with almost no fishing and spawning at 0.25 of the year, expected recruitment is R0 in every year, so phi0 reads biology at the spawning fraction.
+  expect_equal(
+    object = recruitment,
+    expected = rep(
+      pull_input(spawning_parameters, "Recruitment", "R0"), length(recruitment)
+    ),
+    tolerance = 1e-8
+  )
+})
+
 ## Edge handling ----
 # No edge cases to test.
 
