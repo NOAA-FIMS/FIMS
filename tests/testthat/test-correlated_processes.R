@@ -437,10 +437,11 @@ test_that("`correlated_processes()` returns correct error messages", {
       suppressWarnings(),
     regexp = "constant\\s+values"
   )
-  # The slope's process on 1 value, the same in every year, with 1 mean.
+  # Fleet1's slope process on 1 value, the same in every year, with 1 mean.
   one_slope <- correlated_parameters |>
-    dplyr::mutate(is_slope_value = label == "slope" |
-      (label == "expected_mean" & target_label %in% "slope")) |>
+    dplyr::mutate(is_slope_value = module_name == "Selectivity" &
+      fleet %in% "fleet1" & (label == "slope" |
+      (label == "expected_mean" & target_label %in% "slope"))) |>
     dplyr::filter(!is_slope_value | timing == 1) |>
     dplyr::mutate(timing = dplyr::if_else(is_slope_value, NA, timing)) |>
     dplyr::select(-"is_slope_value")

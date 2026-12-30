@@ -282,3 +282,133 @@ check_form_names <- function(parameters) {
     }
   }
 }
+
+#' Check that each form has rows for its labels and no others
+#'
+#' A module type reads 1 form for each owner, a fleet or the population, and
+#' the form reads the labels of its rules. A module type's own labels, such as
+#' recruitment_lag or log_devs, may sit beside them, and a form named on their
+#' rows counts as the owner's form. The population and the fleets have no
+#' forms and read only their own labels. A process's or prior's own rows are
+#' read with their target and are not checked. Growth is not checked, as its
+#' forms are not fims_form() entries and do not list their labels. Every owner
+#' with 2 forms or none, and every misspelled, missing, and extra label, is
+#' named in 1 message.
+#'
+#' @param parameters The parameter tibble, after check_form_names().
+#' @noRd
+check_form_labels <- function(parameters) {
+  forms <- declared_forms()
+  declarations <- module_declarations()
+  parameters <- add_process_columns(parameters)
+  parameters <- parameters[is.na(parameters[["target_label"]]), ]
+  parameters[["owner"]] <- parameter_owner(parameters)
+  # The mismatches, named by where they are, and their module types.
+  problems <- character(0)
+  problem_modules <- character(0)
+  # Each form, for each fleet or for the population.
+  for (module_name in names(forms)) {
+    own_labels <- declarations[[module_name]][["labels"]][["label"]]
+    rows <- parameters[parameters[["module_name"]] %in% module_name, ]
+    for (owner in unique(rows[["owner"]])) {
+      of_owner <- rows[["owner"]] %in% owner
+      # A row of an own label may leave the form NA.
+      form <- unique(stats::na.omit(rows[["module_type"]][of_owner]))
+      # Such as Selectivity of fleet "fleet1".
+      where <- if (is.na(owner)) {
+        module_name
+      } else {
+        cli::format_inline("{module_name} of fleet {.val {owner}}")
+      }
+      if (length(form) != 1) {
+        problems[[where]] <- if (length(form) == 0) {
+          cli::format_inline("no row names a form in {.var module_type}")
+        } else {
+          cli::format_inline("rows of {length(form)} forms, {.val {form}}")
+        }
+        problem_modules <- c(problem_modules, module_name)
+        next
+      }
+      given <- setdiff(unique(rows[["label"]][of_owner]), own_labels)
+      expected <- forms[[module_name]][[form]][["rules"]][["label"]]
+      mismatch <- label_mismatch(
+        setdiff(expected, given), setdiff(given, expected)
+      )
+      if (!is.null(mismatch)) {
+        problems[[cli::format_inline("{where}, form {.val {form}}")]] <-
+          mismatch
+        problem_modules <- c(problem_modules, module_name)
+      }
+    }
+  }
+  # The population and the fleets, the module types with no forms and no
+  # owner.
+  no_forms <- Filter(function(declaration) {
+    is.null(declaration[["forms"]]) && is.null(declaration[["owner"]])
+  }, declarations)
+  for (module_name in names(no_forms)) {
+    rows <- parameters[parameters[["module_name"]] %in% module_name, ]
+    own_labels <- no_forms[[module_name]][["labels"]][["label"]]
+    for (owner in unique(rows[["owner"]])) {
+      given <- unique(rows[["label"]][rows[["owner"]] %in% owner])
+      # Such as Fleet "fleet1".
+      where <- if (is.na(owner)) {
+        module_name
+      } else {
+        cli::format_inline("{module_name} {.val {owner}}")
+      }
+      mismatch <- label_mismatch(character(0), setdiff(given, own_labels))
+      # The setup functions do not show every label of the population, so
+      # the labels it reads are listed.
+      if (!is.null(mismatch)) {
+        problems[[where]] <- cli::format_inline(
+          "{mismatch}. It reads {.val {own_labels}}"
+        )
+      }
+    }
+  }
+  if (length(problems) == 0) {
+    return(invisible(TRUE))
+  }
+  n_groups <- length(problems)
+  setup_functions <- paste0("setup_default_", unique(problem_modules))
+  cli::cli_abort(c(
+    "x" = "{n_groups} group{?s} of rows {?does/do} not match what the model
+    reads:",
+    stats::setNames(
+      paste0(names(problems), ": ", problems, "."), rep("*", n_groups)
+    ),
+    "i" = "A module reads 1 form for each fleet, or for the population, and
+    the form reads rows for each of its labels and no others. The population
+    and the fleets read only their own labels.",
+    "i" = if (length(problem_modules) > 0) {
+      "The default rows of {.fn {setup_functions}} show the labels of a
+      form."
+    },
+    "i" = "See your rows with {.code dplyr::distinct(parameters, module_name,
+    fleet, module_type, label)}."
+  ))
+}
+
+#' Write which labels a group of rows lacks and which it has but does not read
+#'
+#' @param missing_labels,extra_labels Labels with no rows, and labels whose
+#'   rows are not read.
+#' @return 1 string, or NULL when both are empty.
+#' @noRd
+label_mismatch <- function(missing_labels, extra_labels) {
+  mismatches <- c(
+    if (length(missing_labels) > 0) {
+      cli::format_inline("no rows for {.val {missing_labels}}")
+    },
+    if (length(extra_labels) > 0) {
+      cli::format_inline(
+        "rows for {.val {extra_labels}}, which it does not read"
+      )
+    }
+  )
+  if (length(mismatches) == 0) {
+    return(NULL)
+  }
+  paste(mismatches, collapse = ", and ")
+}
