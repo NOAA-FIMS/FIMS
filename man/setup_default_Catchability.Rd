@@ -35,7 +35,8 @@ index changes more slowly
 than the population (hyperstability), and \code{power > 0} faster
 (hyperdepletion). \code{power} starts at 0 and is constant, so the form
 starts as \code{"Linear"}. Set its \code{estimation_type} to \code{"fixed_effects"} to
-estimate it.
+estimate it. Experimental: the Power form and its inputs may change
+before FIMS 1.0.
 }
 
 A fleet with no survey data, such as an index, has every catchability row

@@ -69,6 +69,8 @@ transition_forms <- list(
 #' fish move. 2 transitions cannot act on the same category, as the result
 #' would depend on which runs first.
 #'
+#' Experimental: transitions and their inputs may change before FIMS 1.0.
+#'
 #' The forms:
 #' * `"Logistic"`, a flow form: each flow moves p(a) = 1 / (1 + exp(-slope
 #'   (a - inflection_point))) of the fish at age a. Give the flows in `from`

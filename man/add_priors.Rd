@@ -64,7 +64,9 @@ model estimates it:
 \item A module parameter by its tibble label, such as \code{steepness} or \code{q}, for
 a prior on the natural value. For MCMC, \code{\link[=fit_fims]{fit_fims()}} with
 \code{jacobian = TRUE} adds the log Jacobian of the transformation, so the
-prior is a density of the natural value. Its mean is on the natural
+prior is a density of the natural value. Without it, as when
+optimizing, the fit finds the posterior mode of the natural value, as
+Stan's optimizer does by default. The prior's mean is on the natural
 scale too, so \code{\link[=initialize_fims]{initialize_fims()}} stops on a mean outside the bounds of
 the value, such as \code{M ~ normal(mean = log(0.2), sd = 0.2)}, as M cannot be
 below 0. A lognormal prior takes \code{meanlog}, which is on the log scale.

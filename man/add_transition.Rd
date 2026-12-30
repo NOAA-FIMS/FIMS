@@ -55,6 +55,8 @@ fish move. 2 transitions cannot act on the same category, as the result
 would depend on which runs first.
 }
 \details{
+Experimental: transitions and their inputs may change before FIMS 1.0.
+
 The forms:
 \itemize{
 \item \code{"Logistic"}, a flow form: each flow moves p(a) = 1 / (1 + exp(-slope

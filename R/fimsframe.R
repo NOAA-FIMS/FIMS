@@ -3025,7 +3025,8 @@ add_population_length_bins <- function(data, length_bins) {
 #'   See the `data_big` object in FIMS, e.g., `data(data_big, package = "FIMS")`.
 #'   An optional `disposition` column says which part of the catch a `catch`,
 #'   `age_comp`, `length_comp` or `conditional_age_at_length` row measures:
-#'   `NA` for all of it, `"retained"` or `"discarded"`. With the unit
+#'   `NA` for all of it, `"retained"` or `"discarded"`. Experimental: the
+#'   `disposition` column may change before FIMS 1.0. With the unit
 #'   `"proportion_mt"` or `"proportion_number"`, a `catch` row is the share
 #'   of the catch retained or discarded, from 0 to 1 (see
 #'   `vignette("fims-input-data", package = "FIMS")`). An optional

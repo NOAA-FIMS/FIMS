@@ -21,7 +21,7 @@ add_process(
 \item{parameters}{The parameter tibble.}
 
 \item{formula}{\verb{target ~ fixed term + random term}, or
-\code{cbind(target_1, target_2) ~ 1 + (1 | year)} for correlated deviations.
+\code{cbind(target_1, target_2) ~ (1 | year)} for correlated deviations.
 See Details for the forms.}
 
 \item{module_name, fleet}{Which module the target belongs to.}
@@ -204,10 +204,11 @@ These breaks fit data with years 1 to 30, as in \code{data_big}. When the data
 use calendar years, \code{year} is a calendar year, e.g.,
 \code{cut(year, c(-Inf, 2000, Inf))}.
 
-\code{cbind()} on the left puts 1 process on several parameters of 1 module
-and fleet, whose deviations in each year are correlated:
+\code{cbind()} on the left makes 1 multivariate normal process on several
+parameters of 1 module and fleet, whose deviations in each year are
+correlated. \verb{1 +} before the random term may be left out, as in R:
 \itemize{
-\item \code{cbind(inflection_point, slope) ~ 1 + (1 | year)}: each year's
+\item \code{cbind(inflection_point, slope) ~ (1 | year)}: each year's
 deviations of the 2 parameters from their means are bivariate normal.
 Each parameter has its own mean and its own \code{sd} row, as with 1 call
 per parameter.
@@ -222,7 +223,8 @@ parameters, such as \code{inflection_point:slope} in \code{target_label}. They s
 at 0, where the process is the same as 1 iid process per parameter. A
 row's value x is a free value of \code{\link[RTMB:unstructured]{RTMB::unstructured()}}, not a
 correlation. With 2 parameters the correlation is \code{x / sqrt(1 + x^2)}, so
-x = 0.75 is a correlation of 0.6. With 3 or more, the values of x fill
+x = 0.75 is a correlation of 0.6, and 2 parameters start at a correlation
+r with x = r / sqrt(1 - r^2). With 3 or more, the values of x fill
 the lower triangle of a lower triangular L with 1s on its diagonal, and
 the correlations are those of L L', so each pair's correlation depends on
 every row: \code{RTMB::unstructured(3)$corr(x)} gives them for the 3 values of
@@ -276,6 +278,15 @@ is small. Near 1, a small change in selectivity is a large logit
 difference but almost no log difference, so the logit penalty is much
 stronger there.
 
+A random effect is an estimated value that the model integrates out. The
+defaults for recruitment and survival process error are \code{log_devs}, the
+recruitment deviations, and \code{log_survival_devs}, the survival deviations.
+
+Each has 1 experimental alternative: \code{log_r} for recruitment, with log
+recruitment as the random effects, and the states for survival, with log
+numbers at age as the random effects. Each alternative gives the same model
+as its default only in the cases below.
+
 \code{log_survival_devs ~ (1 | age:year)} with \code{module_name = "Population"} and
 \code{data} adds survival process error. The survival of each cohort from 1
 year to the next is exp(-Z) times exp(deviation), with Z the total
@@ -293,18 +304,16 @@ multiplies its own survivors and the fish ageing into it. Each row has
 of the process.
 
 There is no \code{expected_mean}, because a mean deviation would be confounded
-with M. There is no bias correction either. That term, -sd^2/2, would
-make the mean of exp(deviation) 1. Without it, a deviation of 0 gives the
-median survival, as for recruitment \code{log_devs}.
+with M.
 
 As random effects, survival deviations add 1 value per year and age, which
 takes memory and time to fit. With an estimated sd, start from the
 estimates of a fit without them. From the default start values, a fit to
 \code{data_big} settled at a worse optimum.
 
+Experimental: \code{log_r} and its inputs may change before FIMS 1.0.
 \code{log_r ~ (1 | year)} with \code{module_name = "Recruitment"} and \code{data} writes
-recruitment another way. A random effect is an estimated value that the
-model integrates out. By default the random effects are \code{log_devs}, the
+recruitment another way. By default the random effects are \code{log_devs}, the
 log deviations of recruitment from the stock-recruit curve, normal with
 mean 0 and the process sd. Recruitment is the curve times exp(\code{log_devs}).
 With \code{log_r} the random effect is log recruitment itself, normal around
@@ -326,9 +335,10 @@ and would not follow the curve.
 start is then the model with no recruitment deviations. A number given in
 place of \code{NA} is kept. The tibble keeps \code{NA}.
 
-With Equilibrium initial numbers, the default \code{log_devs} rows up to the
-first model year are the deviations of the cohorts in the first-year
-numbers at age. \code{add_process()} removes them with a message. \code{log_r}
+Under the default Equilibrium initial numbers, \code{log_r} and \code{log_devs} give
+different models. The \code{log_devs} rows up to the first model year are the
+deviations of the cohorts in the first-year numbers at age.
+\code{add_process()} removes them with a message. \code{log_r}
 cannot give them, because the curve reads the spawning biomass of the
 year before, and the model has none before the first year. Every cohort
 deviation is then 0, so the first year starts at the unfished age
@@ -336,10 +346,11 @@ structure. With \code{log_devs}, the same model holds those rows constant at
 0. To estimate the first-year numbers at age, use
 \code{setup_default_parameters(data, initial_numbers = "Free")}.
 
-\code{log_numbers_at_age ~ (1 | age:year)} with \code{module_name = "Population"}
-and \code{data} writes survival process error as the states of a state-space
-model, as in SAM (Nielsen and Berg 2014) and WHAM (Stock and Miller
-2021). The log numbers at each age above the
+Experimental: the states of numbers at age and their inputs may change
+before FIMS 1.0. \code{log_numbers_at_age ~ (1 | age:year)} with
+\code{module_name = "Population"} and \code{data} writes survival process error as
+the states of a state-space model, as in SAM (Nielsen and Berg 2014) and
+WHAM (Stock and Miller 2021). The log numbers at each age above the
 youngest, from the 2nd model year, are random effects, the states. Each
 state is normal around the log of the numbers the model predicts from
 the year before, N(a - 1, y - 1) exp(-Z(a - 1, y - 1)), with the process
@@ -350,9 +361,11 @@ differences between the states and their predictions, as for survival
 deviations.
 
 Without sexes or areas, a state is its prediction times exp(deviation),
-so the states and \code{log_survival_devs} are 2 ways to write 1 model, with
-the same sd. The states are much faster to fit, because each state
-depends only on the states and recruitment of the year before. That
+so the states and \code{log_survival_devs} with \code{log_r} are 2 ways to write 1
+model, with the same sd. With sexes or areas the 2 differ, as each
+category has its own states, while every category shares 1 survival
+deviation. The states are much faster to fit, because each state depends
+only on the states and recruitment of the year before. That
 needs log recruitment itself as the random effects (\code{log_r}), in place
 of \code{log_devs}: add \code{log_r ~ (1 | year)} first. With \code{log_devs},
 recruitment would come from the spawning biomass of the year before, so
@@ -364,13 +377,20 @@ The tibble has no rows for the states, so \code{add_process()} writes 1 per
 category, year from the 2nd model year and age above the youngest, each
 \code{NA}. \code{\link[=initialize_fims]{initialize_fims()}} starts each \code{NA} value at its prediction, so the
 start is the model with no process error. The youngest age comes from
-\code{log_r}. With axes, each category has its own states, and the prediction
-includes the fish that moved into the category. An AR1 needs a model with
-1 category.
+\code{log_r}. With axes, the prediction of a category's states includes the
+fish that moved into it. An AR1 needs a model with 1 category.
 
 Fit the model without process error first, and start the states from its
 estimates with \code{\link[=update_parameters]{update_parameters()}}. From the default start values, fits
 to data simulated from \code{data_big} can reach a worse optimum.
+
+None of these 4 ways has a bias correction. That term, -s^2 / 2 with s the
+sd of a deviation, would make the mean of exp(deviation) 1. Without it, a
+deviation of 0 gives the median: the median recruitment with \code{log_devs} or
+\code{log_r}, and the median survival with \code{log_survival_devs} or the states.
+The mean is the median times exp(s^2 / 2). For an iid process, s is the
+process sd. With a recruitment sd of 0.6, the mean recruitment is 20\%
+above the stock-recruit curve.
 
 On \code{init_naa} the plus group is part of the process, so the step from
 the age before it into the plus group is penalized like any other step. A
@@ -450,7 +470,7 @@ parameters |>
 # Fishery selectivity whose inflection point and slope vary by year with
 # correlated deviations. The correlation is estimated from 0.
 parameters |>
-  add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
+  add_process(cbind(inflection_point, slope) ~ (1 | year),
     module_name = "Selectivity", fleet = "fleet1"
   )
 }

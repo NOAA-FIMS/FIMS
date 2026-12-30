@@ -37,7 +37,8 @@ weight-at-age data or from length-based growth. So M at \code{reference_age}
 is \code{M_ref}, and a \code{weight_exponent} of 0 gives the same M at every age.
 \code{M_ref} starts at 0.2 and is estimated on the log scale,
 \code{weight_exponent} starts at -0.288 (Lorenzen 1996) and \code{reference_age}
-at the oldest age.
+at the oldest age. Experimental: the WeightBased form and its inputs may
+change before FIMS 1.0.
 }
 
 Every row is constant. Set the \code{estimation_type} of \code{M}, \code{M_ref} or

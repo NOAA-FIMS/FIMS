@@ -48,6 +48,19 @@ logistic <- function(inflection_point, slope, x) {
 #' `ad_max(a, b) = (a + b + ad_fabs(a - b)) / 2`. The cost is a small shift
 #' even where no guard is needed.
 #'
+#' With the default C of 1e-5:
+#' - `ad_fabs(0)` is sqrt(C), 0.0032, not 0, and its derivative there is 0.
+#'   A negative x gives about |x|, as abs() does.
+#' - `ad_max(a, b)` is above max(a, b) by (ad_fabs(a - b) - |a - b|) / 2. That
+#'   is sqrt(C) / 2, 0.0016, when a equals b, and about C / (4 |a - b|) when
+#'   they are far apart. Negative a and b work the same way.
+#' - So `ad_max(x, floor)` is above `floor` for every x, up to rounding.
+#'   `ad_max(x, 0)` is 0.0016 at x = 0 and 2.5e-6 at x = -1, and rounds to 0
+#'   below about x = -1e5.
+#' - A floor such as 1e-8 keeps a value above 0 before a log or a division,
+#'   for x above about -1e8. It shifts a value well above the floor by about
+#'   C / (4 x).
+#'
 #' @param x,a,b Values.
 #' @param C A constant above 0 that sets how smooth the result is. `ad_max()`
 #'   passes it to `ad_fabs()`, which stops if it is not above 0.

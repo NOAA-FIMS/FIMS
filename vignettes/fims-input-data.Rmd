@@ -234,6 +234,8 @@ FIMS::data_big |>
 
 ## Retained and discarded catch
 
+Experimental: the `disposition` column may change before FIMS 1.0.
+
 Retention is the share of a fleet's catch at each age that it keeps, set by the fleet's Retention parameters (rows from `setup_default_Retention()`). Retained catch is the part of the catch a fleet keeps, such as landings, and discarded catch is the part it returns to the water, alive or dead. The expected retained catch is the catch at age times retention, and the expected discarded catch is the rest.
 
 The `disposition` column says which part of the catch a `catch`, `age_comp`, `length_comp` or `conditional_age_at_length` row measures. `NA` is all of the catch, `"retained"` is the retained catch and `"discarded"` is the discarded catch. Leave the column out, or `NA`, on all other rows. `FIMSFrame()` stops for any other value.
