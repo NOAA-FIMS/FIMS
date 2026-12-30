@@ -93,7 +93,7 @@ test_that("add_shared_module() puts 1 link row in place of the fleet's rows", {
 
 test_that("the add functions work on a tibble with a link row", {
   shared <- add_shared_module(parameters, "Selectivity", "survey1", "fleet1")
-  #' @description Test that add_process() and add_priors() on the fleet read from work with a link row in the tibble.
+  #' @description Test that add_process() and add_priors() on the fleet named in shared_from work when the tibble has a link row.
   expect_no_error(
     object = with_density <- shared |>
       add_process(
@@ -145,6 +145,20 @@ test_that("a fleet that reads another fleet's selectivity has the model of a cop
         )]
     )
   )
+})
+
+test_that("get_estimates() lists the shared values once, under the fleet read from", {
+  estimates <- add_shared_module(parameters, "Selectivity", "survey1", "fleet1") |>
+    initialize_fims(data) |>
+    fit_fims(optimize = FALSE) |>
+    get_estimates()
+  selectivity <- dplyr::filter(estimates, module_name == "Selectivity")
+  #' @description Test that get_estimates() lists the selectivity of fleet1 and none of survey1, which reads it.
+  expect_equal(
+    object = sort(unique(selectivity[["fleet"]])),
+    expected = "fleet1"
+  )
+  clear()
 })
 
 test_that("a fleet split into 2 fleets with 1 selectivity curve keeps the population and its catch", {
@@ -219,9 +233,14 @@ test_that("a survey that reads another survey's selectivity and q predicts its i
   data_surveys <- FIMSFrame(dplyr::bind_rows(
     data_big, dplyr::mutate(index_rows, fleet = "survey2")
   ))
+  # survey1's q and selectivity, away from the defaults survey2 starts at,
+  # so survey2 predicts survey1's index only if it reads both.
   base <- setup_default_parameters(data_surveys) |>
-    dplyr::mutate(value = dplyr::if_else(
-      module_name == "Catchability" & fleet %in% "survey1", 2, value
+    dplyr::mutate(value = dplyr::case_when(
+      module_name == "Catchability" & fleet %in% "survey1" ~ 2,
+      module_name == "Selectivity" & fleet %in% "survey1" &
+        label == "inflection_point" ~ 3,
+      .default = value
     ))
   shared <- base |>
     add_shared_module("Selectivity", "survey2", "survey1") |>
@@ -230,7 +249,7 @@ test_that("a survey that reads another survey's selectivity and q predicts its i
   index <- function(fleet) {
     report[["index_expected"]][[fleet_position(shared, fleet)]]
   }
-  #' @description Test that survey2, read at the same times with survey1's selectivity and q of 2, predicts survey1's index.
+  #' @description Test that survey2, at survey1's times with survey1's selectivity and q of 2, predicts survey1's index.
   expect_equal(object = index("survey2"), expected = index("survey1"))
   #' @description Test that the shared model estimates 1 q and 1 curve, 3 values fewer than with survey2's own rows.
   expect_equal(
@@ -388,5 +407,56 @@ test_that("initialize_fims() and add_process() stop on a wrong link", {
       module_name = "Selectivity", fleet = "survey1"
     ),
     regexp = "reads its Selectivity from"
+  )
+  #' @description Test that add_priors() on the fleet that reads names the fleet whose rows it reads.
+  expect_error(
+    object = add_priors(
+      shared, slope ~ normal(mean = 1, sd = 0.5),
+      module_name = "Selectivity", fleet = "survey1"
+    ),
+    regexp = "reads its Selectivity from"
+  )
+  #' @description Test that add_priors() on a misspelled label gives its usual stop when the tibble has a link row.
+  expect_error(
+    object = add_priors(
+      shared, slpoe ~ normal(mean = 1, sd = 0.5),
+      module_name = "Selectivity"
+    ),
+    regexp = "There are no"
+  )
+  link <- function(module_name, fleet, shared_from) {
+    tibble::tibble(
+      module_name = module_name, fleet = fleet, shared_from = shared_from
+    )
+  }
+  #' @description Test that initialize_fims() stops on a fleet that reads 1 module type from 2 fleets.
+  expect_error(
+    object = initialize_fims(
+      dplyr::bind_rows(
+        dplyr::filter(
+          parameters, !(module_name == "Selectivity" & fleet == "survey1")
+        ),
+        link("Selectivity", "survey1", "fleet1"),
+        link("Selectivity", "survey1", "survey2")
+      ),
+      data
+    ),
+    regexp = "from more than 1 fleet"
+  )
+  #' @description Test that initialize_fims() stops on a link row with no module type.
+  expect_error(
+    object = initialize_fims(
+      dplyr::bind_rows(parameters, link(NA_character_, "survey1", "fleet1")),
+      data
+    ),
+    regexp = "has the .*module_name"
+  )
+  #' @description Test that initialize_fims() stops on a link row with no fleet.
+  expect_error(
+    object = initialize_fims(
+      dplyr::bind_rows(parameters, link("Selectivity", NA_character_, "fleet1")),
+      data
+    ),
+    regexp = "has no .*fleet"
   )
 })

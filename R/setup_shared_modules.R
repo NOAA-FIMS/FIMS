@@ -2,7 +2,7 @@
 #
 # A gear that fishes in 2 windows a year is 2 fleets (decisions.md,
 # 2026-12-29), but it has 1 selectivity curve. add_shared_module() lets a
-# fleet read the Selectivity, Catchability or Retention of another fleet. The
+# fleet read the Selectivity, Catchability, or Retention of another fleet. The
 # fleet that reads has no rows of that module type. It has 1 link row
 # instead, with the other fleet's name in the `shared_from` column, so a
 # saved tibble and the data rebuild the model, as with Partition rows.
@@ -13,7 +13,7 @@
 # (share_module_parameters()), under its own name. So model code that reads
 # module_parameters[["Selectivity"]][[fleet]] reads the shared values with no
 # change, and the rows of the fleet that owns them carry their processes,
-# priors, map_group and levels by axis to both fleets. Only a model with
+# priors, map_group, and levels by axis to both fleets. Only a model with
 # links has `shared_modules` in its model data, so the inputs of other models,
 # such as the packaged fits, do not change.
 
@@ -24,20 +24,24 @@ no_shared_modules <- tibble::tibble(
 
 #' Let 1 fleet read another fleet's module
 #'
-#' A fleet can read the selectivity, catchability or retention of another
-#' fleet, so 2 fleets share 1 set of values. For example, a gear that fishes
-#' in spring and in fall is 2 fleets, as a fleet fishes in 1 window a year,
-#' and both can read 1 selectivity curve. A survey can read the selectivity
-#' of a fishery.
+#' A fleet can read the selectivity, catchability, or retention of another
+#' fleet, so 2 fleets share 1 set of values. A fleet fishes in 1 window a
+#' year, so a gear that fishes in spring and fall is 2 fleets. The 2 can read
+#' 1 selectivity curve. A survey can read the selectivity of a fishery.
 #'
 #' The rows of `module_name` of `fleet` are removed, and 1 row is added in
-#' their place, with `module_name`, `fleet` and the other fleet's name in the
+#' their place, with `module_name`, `fleet`, and the other fleet's name in the
 #' `shared_from` column. Its other columns are `NA`. `fleet` then reads every
 #' value of the module from `shared_from`: its form, its values in each year,
-#' age and axis level, and any process or prior on them. Rows of 1 parameter
+#' age, and axis level, and any process or prior on them. Rows of 1 parameter
 #' that share 1 estimate (`map_group`) do so for both fleets. Each fleet keeps
-#' its own F, data and fishing window, and its other modules.
+#' its own F, data, and fishing window, and its other modules.
 #' [get_estimates()] lists the values once, under `shared_from`.
+#'
+#' The values are estimated or constant as the rows of `shared_from` say. A
+#' fleet with no survey data, such as an index, has constant Catchability
+#' rows by default ([setup_default_Catchability()]), so a survey that reads
+#' them keeps q at its starting value.
 #'
 #' Give a process or prior on the shared values to `shared_from`, as `fleet`
 #' has no rows of the module. `add_shared_module()` stops when the rows of
@@ -47,7 +51,7 @@ no_shared_modules <- tibble::tibble(
 #'
 #' @param parameters The parameter tibble.
 #' @param module_name The module type `fleet` reads from `shared_from`:
-#'   `"Selectivity"`, `"Catchability"` or `"Retention"`.
+#'   `"Selectivity"`, `"Catchability"`, or `"Retention"`.
 #' @param fleet The name of the fleet that reads the module.
 #' @param shared_from The name of the fleet whose rows it reads.
 #' @return The parameter tibble with the link row in place of the rows of
@@ -67,7 +71,9 @@ add_shared_module <- function(parameters, module_name, fleet, shared_from) {
   module_name <- rlang::arg_match(module_name, module_names_owned_by("fleet"))
   if (!rlang::is_string(fleet) || !rlang::is_string(shared_from)) {
     cli::cli_abort(c(
-      "x" = "{.arg fleet} and {.arg shared_from} must each be 1 fleet name.",
+      "x" = "{.arg fleet} is {.val {fleet}} and {.arg shared_from} is
+      {.val {shared_from}}.",
+      "i" = "{.arg fleet} and {.arg shared_from} must each be 1 fleet name.",
       "i" = "Check the fleet names with {.code get_fleets(data)}."
     ))
   }
@@ -101,7 +107,7 @@ add_shared_module <- function(parameters, module_name, fleet, shared_from) {
 #' @param parameters The parameter tibble.
 #' @return A list with the `parameters` without the link rows or the
 #'   `shared_from` column, and the links in `shared_modules`, 1 row per fleet
-#'   and module type it reads: `module_name`, `fleet` and `shared_from`.
+#'   and module type it reads: `module_name`, `fleet`, and `shared_from`.
 #' @noRd
 read_shared_modules <- function(parameters) {
   if (!"shared_from" %in% names(parameters)) {
@@ -153,7 +159,7 @@ check_shared_modules <- function(links, parameters) {
       "x" = "A {.var shared_from} row has a value in
       {.var {other_columns[has_other]}}.",
       "i" = "A fleet reads every value of the other fleet's module, at every
-      level, so its row names only {.var module_name}, {.var fleet} and
+      level, so its row names only {.var module_name}, {.var fleet}, and
       {.var shared_from}. Write it with {.fn add_shared_module}.",
       "i" = find_links
     ))
@@ -173,8 +179,7 @@ check_shared_modules <- function(links, parameters) {
       "Fleet {.val {fleet}} reads its {module_name} from more than 1 fleet."
     } else if (nrow(fleet_rows) == 0) {
       "Fleet {.val {fleet}} reads its {module_name} from {.val {shared_from}},
-      but has no other rows. Check the fleet names with
-      {.code get_fleets(data)}."
+      but has no other rows, so it is not a fleet of the model."
     } else if (any(fleet_rows[["module_name"]] %in% module_name)) {
       "Fleet {.val {fleet}} reads its {module_name} from {.val {shared_from}},
       but also has {module_name} rows of its own."
@@ -194,7 +199,8 @@ check_shared_modules <- function(links, parameters) {
         "i" = "A fleet that reads a module from another fleet has 1 row of
         it, written by {.fn add_shared_module}, and the other fleet has its
         own rows.",
-        "i" = find_links
+        "i" = find_links,
+        "i" = "Check the fleet names with {.code get_fleets(data)}."
       ))
     }
   }

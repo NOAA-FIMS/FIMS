@@ -2,7 +2,8 @@
 #
 # Retention is the share of a fleet's catch at age that it keeps. The rest is
 # discarded, and `discard_mortality` is the share of discards that die. A
-# fleet with no Retention rows keeps every fish it catches.
+# fleet with no retention, neither Retention rows of its own nor those of
+# another fleet it reads (add_shared_module()), keeps every fish it catches.
 #
 # Retention has the selectivity forms (R/module_selectivity.R), so a retention
 # curve rises with age as a selectivity curve does, or is dome-shaped for a slot
@@ -140,8 +141,8 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' (`observed_catch_retained_units` and `observed_catch_discarded_units` in its
 #' fleet data), so the report of other fleets does not change. The discards are
 #' all discarded fish, alive or dead, so discard mortality does not change them.
-#' A fleet with no Retention rows keeps every fish, so its retained catch is its
-#' catch. check_discard_data() stops a fleet with no Retention rows that has
+#' A fleet with no retention keeps every fish, so its retained catch is its
+#' catch. check_discard_data() stops a fleet with no retention that has
 #' discarded catch data, so a fleet with them has retention_quantities(). The
 #' schedule core calls this in observation_predictions()
 #' (R/core_schedule_step_year.R).
@@ -152,7 +153,7 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
 #' over the catch, each summed over ages first. In the schedule core, both
 #' are summed over the categories the data set covers, so a share with NA on
 #' an axis is the share of the summed catch, not the mean of the shares.
-#' check_discard_data() stops a fleet with shares and no Retention rows.
+#' check_discard_data() stops a fleet with shares and no retention.
 #'
 #' @param quantities The fleet's catch quantities, with its
 #'   retention_quantities() when it has retention.
@@ -205,9 +206,9 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' and age_to_length_predictions() (R/core_compositions.R): ageing error moves
 #' the age composition and conditional age-at-length to read ages, and the
 #' age-to-length key moves the proportions at true age to length. A fleet
-#' with no Retention rows keeps every fish, so its retained numbers are its
+#' with no retention keeps every fish, so its retained numbers are its
 #' catch numbers. check_discard_compositions() stops a fleet with no
-#' Retention rows that has discarded compositions, so a fleet with them has
+#' retention that has discarded compositions, so a fleet with them has
 #' retention_quantities(). The schedule core calls this in
 #' observation_predictions() (R/core_schedule_step_year.R).
 #'
@@ -308,8 +309,8 @@ retained_and_discarded_compositions <- function(fleet_data, catch_and_index,
 #' Rows that share 1 estimate (`map_group`) are informed when 1 of them is. A
 #' label with a process or a prior counts as informed, as the process ties
 #' its values to each other and the prior scores them. The data of a fleet
-#' that reads the retention of another fleet (add_shared_module()) inform
-#' that fleet's rows.
+#' that reads the retention of another fleet (add_shared_module()) inform the
+#' rows of the fleet it reads from.
 #'
 #' @param parameters The parameter tibble.
 #' @param categories The category table (category_table()).
@@ -553,8 +554,8 @@ check_retention_rows <- function(parameters,
 #' both sexes with retained and discarded catch of males both 0, as the
 #' fleet may have caught females.
 #'
-#' A fleet with no Retention rows keeps every fish, so it has no discards,
-#' and data that imply discards cannot be fit. This stops for:
+#' A fleet with no retention keeps every fish, so it has no discards, and
+#' data that imply discards cannot be fit. This stops for:
 #' - discarded catch rows, whose expected value would be 0.
 #' - catch and retained catch given in the same year, 0 included, which
 #'   would both be its whole catch when they are at the same axis levels.
@@ -772,7 +773,8 @@ check_discard_data <- function(parameters, data,
           },
           "i" = "To fit {fit_what}, add Retention parameters:
           {.code parameters <- dplyr::bind_rows(parameters,
-          setup_default_Retention(data, \"{fleet}\"))}.",
+          setup_default_Retention(data, \"{fleet}\"))}, or read another
+          fleet's with {.fn add_shared_module}.",
           "i" = if (has_discards) {
             "Or give dead discards as the {.val catch} of a separate fleet."
           },
@@ -927,8 +929,8 @@ check_discard_data <- function(parameters, data,
 #' checked on its own. Rows of -999 are missing, so they do not count, apart
 #' from the stop for discarded compositions, as in check_discard_data().
 #'
-#' A fleet with no Retention rows keeps every fish, so it has no discards,
-#' and data that imply discards cannot be fit. This stops for:
+#' A fleet with no retention keeps every fish, so it has no discards, and
+#' data that imply discards cannot be fit. This stops for:
 #' - discarded compositions, whose expected discards would be 0.
 #' - compositions of all of the catch and of the retained catch of 1 type
 #'   in the same year. Like the stop in check_discard_data(), it is by fleet
@@ -1020,7 +1022,8 @@ check_discard_compositions <- function(parameters, data,
           if (nrow(both) > 0) in_years(both),
           "i" = "To fit discards, add Retention parameters:
           {.code parameters <- dplyr::bind_rows(parameters,
-          setup_default_Retention(data, \"{fleet}\"))}.",
+          setup_default_Retention(data, \"{fleet}\"))}, or read another
+          fleet's with {.fn add_shared_module}.",
           "i" = if (nrow(both) > 0) {
             "Or give compositions of all of the catch or of the retained catch
             in each year, not both."
@@ -1136,7 +1139,7 @@ check_discard_compositions <- function(parameters, data,
 
 # The rules of the Retention labels that are not labels of a form. The
 # columns are described in "Module declarations" in R/module_registry.R.
-# Retention is not required, because a fleet with no Retention rows keeps every
+# Retention is not required, because a fleet with no retention keeps every
 # fish. discard_mortality has 1 row for all ages or 1 per age, in every year or
 # in each year. asymptote has 1 value or 1 per year, between 0 and 1, which
 # check_fleet_parameter_sizes() checks. The form's labels follow the rules of

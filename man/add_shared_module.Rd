@@ -10,7 +10,7 @@ add_shared_module(parameters, module_name, fleet, shared_from)
 \item{parameters}{The parameter tibble.}
 
 \item{module_name}{The module type \code{fleet} reads from \code{shared_from}:
-\code{"Selectivity"}, \code{"Catchability"} or \code{"Retention"}.}
+\code{"Selectivity"}, \code{"Catchability"}, or \code{"Retention"}.}
 
 \item{fleet}{The name of the fleet that reads the module.}
 
@@ -21,21 +21,25 @@ The parameter tibble with the link row in place of the rows of
 \code{module_name} of \code{fleet}.
 }
 \description{
-A fleet can read the selectivity, catchability or retention of another
-fleet, so 2 fleets share 1 set of values. For example, a gear that fishes
-in spring and in fall is 2 fleets, as a fleet fishes in 1 window a year,
-and both can read 1 selectivity curve. A survey can read the selectivity
-of a fishery.
+A fleet can read the selectivity, catchability, or retention of another
+fleet, so 2 fleets share 1 set of values. A fleet fishes in 1 window a
+year, so a gear that fishes in spring and fall is 2 fleets. The 2 can read
+1 selectivity curve. A survey can read the selectivity of a fishery.
 }
 \details{
 The rows of \code{module_name} of \code{fleet} are removed, and 1 row is added in
-their place, with \code{module_name}, \code{fleet} and the other fleet's name in the
+their place, with \code{module_name}, \code{fleet}, and the other fleet's name in the
 \code{shared_from} column. Its other columns are \code{NA}. \code{fleet} then reads every
 value of the module from \code{shared_from}: its form, its values in each year,
-age and axis level, and any process or prior on them. Rows of 1 parameter
+age, and axis level, and any process or prior on them. Rows of 1 parameter
 that share 1 estimate (\code{map_group}) do so for both fleets. Each fleet keeps
-its own F, data and fishing window, and its other modules.
+its own F, data, and fishing window, and its other modules.
 \code{\link[=get_estimates]{get_estimates()}} lists the values once, under \code{shared_from}.
+
+The values are estimated or constant as the rows of \code{shared_from} say. A
+fleet with no survey data, such as an index, has constant Catchability
+rows by default (\code{\link[=setup_default_Catchability]{setup_default_Catchability()}}), so a survey that reads
+them keeps q at its starting value.
 
 Give a process or prior on the shared values to \code{shared_from}, as \code{fleet}
 has no rows of the module. \code{add_shared_module()} stops when the rows of

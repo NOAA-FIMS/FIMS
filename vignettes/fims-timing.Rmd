@@ -103,7 +103,7 @@ Events at the same time run in this order: rates, then surveys and spawning, the
 
 ## A gear with 2 seasons
 
-A fleet fishes in 1 window a year, so a gear that fishes in spring and again in fall is 2 fleets. The 2 seasons can still have 1 selectivity curve. `add_shared_module()` lets 1 fleet read the selectivity, catchability or retention of another fleet.
+A fleet fishes in 1 window a year, so a gear that fishes in spring and again in fall is 2 fleets. The 2 seasons can still have 1 selectivity curve. `add_shared_module()` lets 1 fleet read the selectivity, catchability, or retention of another fleet.
 
 Here fleet1 fishes from 0.1 to 0.3 of the year and again from 0.7 to 0.9, with half its catch in each season. `fleet1_spring` keeps fleet1's compositions.
 
@@ -137,7 +137,7 @@ parameters_seasons |>
   dplyr::select(module_name, fleet, module_type, label, value, shared_from)
 ```
 
-`fleet1_fall` has 1 Selectivity row, which names `fleet1_spring` in the `shared_from` column. Both fleets read the inflection point and slope of `fleet1_spring`, so the data of both seasons inform 1 curve, and `get_estimates()` lists it once. Give a process or prior on the curve to `fleet1_spring`, and both fleets read it. Each fleet keeps its own F and window. Catchability and retention are shared the same way, with `module_name = "Catchability"` or `"Retention"`.
+`fleet1_fall` has 1 Selectivity row, which names `fleet1_spring` in the `shared_from` column. Both fleets read the inflection point and slope of `fleet1_spring`, so 1 curve serves both seasons, and `get_estimates()` lists it once. Give a process or prior on the curve to `fleet1_spring`, and both fleets read it. Each fleet keeps its own F and window.
 
 ## 3 fisheries in 1 year
 

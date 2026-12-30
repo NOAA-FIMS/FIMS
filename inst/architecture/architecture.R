@@ -364,7 +364,7 @@ draw <- function() {
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
       "category. add_recruitment_split(), add_transition(), add_process(),",
-      "add_priors() and add_shared_module() add rows."
+      "add_priors(), and add_shared_module() add rows."
     ),
     col = user
   )
@@ -690,7 +690,7 @@ adding_rows <- list(
     )),
     module_type = c(edit = paste(
       "A check in initialize_fims(), only for a rule its declaration cannot",
-      "hold, as check_retention_rows()."
+      "hold, as check_retention_rows(), which counts fleets that read it."
     ))
   ),
   list(

@@ -2222,7 +2222,8 @@ check_working_target <- function(parameters, target, is_candidate) {
     parameters,
     label = working_label(parameters)
   ))
-  is_working <- is_candidate & working_flat_label == target
+  # %in%, as a link row of add_shared_module() has no label.
+  is_working <- is_candidate & working_flat_label %in% target
   if (!any(is_working)) {
     return(invisible(TRUE))
   }
