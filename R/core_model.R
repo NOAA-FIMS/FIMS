@@ -40,7 +40,8 @@ model_predictions <- function(parameters, model_data) {
   # natural values.
   module_parameters <- group_parameters(
     parameters, model_data[["module_parameter_paths"]]
-  )
+  ) |>
+    share_module_parameters(model_data)
   predictions <- model_functions[[model_data[["model_type"]]]](
     module_parameters, model_data
   )

@@ -37,7 +37,7 @@ model_files <- c(
   "utils.R", "core_schedule_step_year.R", "core_schedule_events.R",
   "module_sets.R", "setup_transitions.R", "module_natural_mortality.R",
   "module_initial_numbers.R", "module_catchability.R", "module_retention.R",
-  "data_types.R", "setup_partition.R",
+  "data_types.R", "setup_partition.R", "setup_shared_modules.R",
   list.files(source_directory, pattern = "^data_type_.*[.]R$")
 )
 watched_calls <- c(

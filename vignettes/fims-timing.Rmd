@@ -101,6 +101,44 @@ schedule <- get_schedule(setup_default_parameters(data_pulse), data_pulse)
 
 Events at the same time run in this order: rates, then surveys and spawning, then pulses, then the record of each fleet's catch. So the survey at 0.5 counts the fish before the pulse at 0.5.
 
+## A gear with 2 seasons
+
+A fleet fishes in 1 window a year, so a gear that fishes in spring and again in fall is 2 fleets. The 2 seasons can still have 1 selectivity curve. `add_shared_module()` lets 1 fleet read the selectivity, catchability, or retention of another fleet.
+
+Here fleet1 fishes from 0.1 to 0.3 of the year and again from 0.7 to 0.9, with half its catch in each season. `fleet1_spring` keeps fleet1's compositions.
+
+```{r two-seasons}
+fleet1_rows <- dplyr::filter(data_big, fleet %in% "fleet1")
+spring <- dplyr::mutate(fleet1_rows, fleet = "fleet1_spring")
+fall <- fleet1_rows |>
+  dplyr::filter(type == "catch") |>
+  dplyr::mutate(fleet = "fleet1_fall")
+two_seasons <- data_big |>
+  dplyr::filter(!fleet %in% "fleet1") |>
+  dplyr::bind_rows(spring, fall) |>
+  dplyr::mutate(
+    start = dplyr::case_when(
+      type == "catch" & fleet == "fleet1_spring" ~ 0.1,
+      type == "catch" & fleet == "fleet1_fall" ~ 0.7
+    ),
+    observed = dplyr::if_else(is.na(start), observed, observed / 2),
+    timing_end = timing + start + 0.2,
+    timing = dplyr::if_else(is.na(start), timing, timing + start)
+  ) |>
+  dplyr::select(-"start")
+data_seasons <- FIMSFrame(two_seasons)
+parameters_seasons <- setup_default_parameters(data_seasons) |>
+  add_shared_module(
+    module_name = "Selectivity", fleet = "fleet1_fall",
+    shared_from = "fleet1_spring"
+  )
+parameters_seasons |>
+  dplyr::filter(module_name == "Selectivity") |>
+  dplyr::select(module_name, fleet, module_type, label, value, shared_from)
+```
+
+`fleet1_fall` has 1 Selectivity row, which names `fleet1_spring` in the `shared_from` column. Both fleets read the inflection point and slope of `fleet1_spring`, so 1 curve serves both seasons, and `get_estimates()` lists it once. Give a process or prior on the curve to `fleet1_spring`, and both fleets read it. Each fleet keeps its own F and window.
+
 ## 3 fisheries in 1 year
 
 Each fleet has its own window, and the windows can overlap. Here 3 fleets fish from 0.1 to 0.4, 0.3 to 0.7 and 0.6 to 0.9 of the year. They are copies of fleet1 with its catch and age compositions.

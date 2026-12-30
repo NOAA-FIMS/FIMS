@@ -447,11 +447,14 @@ check_module_declarations <- function(declarations = module_declarations()) {
 #' Without this check, a model with a fleet that has no Selectivity rows, or
 #' with no Maturity rows, stops later with an error that names neither the
 #' module type nor the fleet. A module type that is not required may have
-#' no rows.
+#' no rows. A fleet that reads a module type from another fleet
+#' (add_shared_module()) has it with no rows of its own.
 #'
 #' @param parameters The parameter tibble.
+#' @param shared_modules The links of add_shared_module()
+#'   (read_shared_modules()).
 #' @noRd
-check_module_rows <- function(parameters) {
+check_module_rows <- function(parameters, shared_modules = no_shared_modules) {
   check_rows <- "Check the module types with {.code dplyr::distinct(parameters,
     module_name, fleet)}."
   declarations <- module_declarations()
@@ -477,14 +480,16 @@ check_module_rows <- function(parameters) {
   }
   fleets <- stats::na.omit(unique(parameters[["fleet"]]))
   for (module_name in fleet_modules) {
-    rows <- parameters[parameters[["module_name"]] %in% module_name, ]
-    missing_fleets <- setdiff(fleets, rows[["fleet"]])
+    missing_fleets <- setdiff(
+      fleets, module_fleets(parameters, shared_modules, module_name)
+    )
     if (length(missing_fleets) > 0) {
       cli::cli_abort(c(
         "x" = "{cli::qty(missing_fleets)}Fleet{?s} {.val {missing_fleets}}
         {?has/have} no {module_name} rows.",
         "i" = "Each fleet needs them. Add the default rows with
-        {.code setup_default_{module_name}(data, fleet)}.",
+        {.code setup_default_{module_name}(data, fleet)}, or read another
+        fleet's with {.fn add_shared_module}.",
         "i" = check_rows
       ))
     }
