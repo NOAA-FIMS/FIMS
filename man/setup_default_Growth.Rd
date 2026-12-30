@@ -40,9 +40,11 @@ In the first model year every age is on that year's curve. In every year
 the ages up to the young reference age a1 are on that year's curve, and
 so is the youngest age above a1 when a1 is not a model age. So when a1 is
 a model age, as by default, k in year 20 first shows in mean length at
-age in year 21. When a1 is 1.5, k in year 20 already shows in year 20 at
-age 2. The SD of length at age and the length-weight values act in their
-own year.
+age at the start of year 21. When a1 is 1.5, k in year 20 already shows in
+year 20 at age 2. A catch or survey at fraction f of year 20, such as a
+catch at 0.5, uses each cohort's length after f of a year of growth on
+year 20's values. So k in year 20 shows in that year's catch. The SD of
+length at age and the length-weight values act in their own year.
 
 The oldest age is a plus group. It takes the length of the fish that
 enter it, the age before it grown 1 year, and does not average in the

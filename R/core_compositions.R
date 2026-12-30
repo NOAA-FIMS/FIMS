@@ -138,7 +138,7 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
   list(proportion = proportion, expected = proportion * sample_size)
 }
 
-#' The age-to-length key and conditional age-at-length of 1 fleet
+#' The age-to-length key of 1 fleet
 #'
 #' The age-to-length key, P(length bin | age), is either a fixed key from the
 #' data (1, or 1 per year), or, when initialize_fims() stored the fleet's
@@ -146,35 +146,46 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 #' fleet's own length bins, 1 per model year when growth varies by year.
 #'
 #' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
-#' @param biology A list with the population's `growth`.
+#' @param growth The population's growth at the time the key is read.
+#' @param n_years The number of model years.
+#' @return The key, or NULL when the fleet has no length data.
+#' @noRd
+age_to_length_key <- function(fleet_data, growth, n_years) {
+  if (!utils::hasName(fleet_data, "derived_key_edges")) {
+    if (utils::hasName(fleet_data, "age_to_length_conversion")) {
+      return(fleet_data[["age_to_length_conversion"]])
+    }
+    return(NULL)
+  }
+  mean_length <- growth[["mean_length_at_age"]]
+  sd_length <- growth[["sd_length_at_age"]]
+  edges <- fleet_data[["derived_key_edges"]]
+  if (!is.matrix(mean_length)) {
+    return(length_distribution(mean_length, sd_length, edges))
+  }
+  # Growth by year has 1 row per year, and 1 more for the year after the
+  # last model year, which has no fleet predictions.
+  lapply(seq_len(n_years), function(year) {
+    length_distribution(mean_length[year, ], sd_length[year, ], edges)
+  })
+}
+
+#' The age-to-length key and conditional age-at-length of 1 fleet
+#'
+#' @inheritParams age_to_length_key
+#' @param biology A list with the population's `growth` at the time of the
+#'   numbers the compositions come from.
 #' @param numbers_for_composition The numbers at age the compositions come
 #'   from, years by ages.
-#' @param n_years The number of model years.
-#' @return A list with the `key` (NULL when the fleet has no length data),
-#'   the `derived` key quantities that are reported, and
-#'   `conditional_age_at_length`. The last 2 are empty lists when the fleet
-#'   has none.
+#' @return A list with the `key` (age_to_length_key()), the `derived` key
+#'   quantities that are reported, and `conditional_age_at_length`. The last
+#'   2 are empty lists when the fleet has none.
 #' @noRd
 age_to_length_predictions <- function(fleet_data, biology,
                                       numbers_for_composition, n_years) {
-  key <- if (utils::hasName(fleet_data, "age_to_length_conversion")) {
-    fleet_data[["age_to_length_conversion"]]
-  }
+  key <- age_to_length_key(fleet_data, biology[["growth"]], n_years)
   derived <- list()
   if (utils::hasName(fleet_data, "derived_key_edges")) {
-    growth <- biology[["growth"]]
-    mean_length <- growth[["mean_length_at_age"]]
-    sd_length <- growth[["sd_length_at_age"]]
-    edges <- fleet_data[["derived_key_edges"]]
-    key <- if (!is.matrix(mean_length)) {
-      length_distribution(mean_length, sd_length, edges)
-    } else {
-      # Growth by year has 1 row per year, and 1 more for the year after the
-      # last model year, which has no fleet predictions.
-      lapply(seq_len(n_years), function(year) {
-        length_distribution(mean_length[year, ], sd_length[year, ], edges)
-      })
-    }
     derived <- list(age_to_length_conversion_derived = key)
   }
 
@@ -199,13 +210,19 @@ age_to_length_predictions <- function(fleet_data, biology,
 #' Expected age and length compositions of 1 fleet
 #'
 #' @inheritParams age_to_length_predictions
-#' @param age_to_length The fleet's age-to-length key, or NULL.
+#' @param age_to_length The fleet's age-to-length key at the time of the
+#'   numbers the compositions come from, or NULL. The catch at length reads
+#'   it too. A fleet's compositions come from its catch when it has catch
+#'   data, and its catch is 0 when it has none.
 #' @param catch_and_index The fleet's catch and index (fleet_totals()).
+#' @param index_age_to_length The key at the time of the fleet's index, for
+#'   the index at length.
 #' @return A list with the `age` composition quantities and the `length`
 #'   composition quantities (an empty list when the fleet has no key).
 #' @noRd
 composition_predictions <- function(fleet_data, numbers_for_composition,
-                                    age_to_length, catch_and_index) {
+                                    age_to_length, catch_and_index,
+                                    index_age_to_length) {
   has_age_comp <- utils::hasName(fleet_data, "age_comp")
   age_composition <- evaluate_age_comp(
     numbers_for_composition, if (has_age_comp) fleet_data[["age_comp"]]
@@ -239,7 +256,7 @@ composition_predictions <- function(fleet_data, numbers_for_composition,
         catch_and_index[["catch_numbers_at_age"]], age_to_length
       ),
       index_numbers_at_length = apply_age_to_length_conversion(
-        catch_and_index[["index_numbers_at_age"]], age_to_length
+        catch_and_index[["index_numbers_at_age"]], index_age_to_length
       )
     )
   }

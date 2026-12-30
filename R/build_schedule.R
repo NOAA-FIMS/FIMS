@@ -243,6 +243,52 @@ survey_reads <- function(components, fleet_names, n_years) {
   dplyr::bind_rows(reads)
 }
 
+#' The time of year at which each event reads weight, length, and maturity
+#' at age
+#'
+#' Spawning reads them at the spawning fraction, and a survey at the time of
+#' its read. A fleet's catch is taken through its fishing window, so the catch
+#' reads them at the window's midpoint, 0.5 for a fleet that fishes the whole
+#' year. A pulse reads them at its time. Each time has 1 fraction in each
+#' model year and in the year after the last, which repeats the last year's
+#' fraction.
+#'
+#' @param spawning_fraction The spawning fraction in each model year.
+#' @param reads The survey reads (survey_reads()).
+#' @param windows The fishing windows of the fleets with catch data
+#'   (catch_windows()), with `year` from 1 to `n_years`. A year with no row
+#'   is the whole year, as in build_schedule().
+#' @param n_years The number of model years.
+#' @return A named list of fractions: `spawning`, each survey read by its
+#'   label (survey_read_label()), and each fleet with catch data by its
+#'   catch time name (catch_time_name()).
+#' @noRd
+event_times <- function(spawning_fraction, reads, windows, n_years) {
+  catch_fleets <- unique(windows[["fleet"]])
+  catch <- lapply(catch_fleets, function(fleet) {
+    fleet_windows <- windows[windows[["fleet"]] == fleet, ]
+    row <- match(seq_len(n_years), fleet_windows[["year"]])
+    (dplyr::coalesce(fleet_windows[["start"]][row], 0) +
+      dplyr::coalesce(fleet_windows[["end"]][row], 1)) / 2
+  })
+  times <- c(
+    list(spawning = spawning_fraction),
+    stats::setNames(reads[["fractions"]], reads[["read"]]),
+    stats::setNames(catch, catch_time_name(catch_fleets))
+  )
+  lapply(times, function(fractions) c(fractions, fractions[n_years]))
+}
+
+#' The name of a fleet's catch time in event_times()
+#'
+#' @param fleet Fleet names.
+#' @return The name of each fleet's catch time, such as "catch:fleet1".
+#' @noRd
+catch_time_name <- function(fleet) {
+  # recycle0 gives no names for no fleets, rather than "catch:".
+  paste0("catch:", fleet, recycle0 = TRUE)
+}
+
 #' The categories each fleet fishes
 #'
 #' A fleet fishes the categories that its catch rows with a value, 0
@@ -988,8 +1034,9 @@ year_ranges <- function(years) {
 #' @param data A FIMSFrame.
 #' @return A list with the `categories`, `axes`, `years`, schedule `inputs`,
 #'   data `components`, `reach` by fleet, the categories recruits enter, the
-#'   `transitions`, the `events` of each year, and the `parameters` without
-#'   Partition and schedule-input rows.
+#'   `transitions`, the `events` of each year, the fishing `windows`
+#'   (catch_windows()), and the `parameters` without Partition and
+#'   schedule-input rows.
 #' @noRd
 schedule_build <- function(parameters, data) {
   years <- get_start_year(data):get_end_year(data)
@@ -1029,7 +1076,8 @@ schedule_build <- function(parameters, data) {
     categories = categories, axes = partition[["axes"]], years = years,
     inputs = inputs[c("spawning_fraction", "recruitment_lag")],
     components = components, reach = reach, recruits_enter = recruits_enter,
-    transitions = transitions, events = events, parameters = parameters
+    transitions = transitions, events = events, windows = windows,
+    parameters = parameters
   )
 }
 
@@ -1064,7 +1112,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @param data A FIMSFrame.
 #' @return The `schedule` element of the model data: the categories, the
 #'   events of each year, the schedule inputs, each fleet's reach, the
-#'   categories recruits enter, the survey reads, the transitions with the
+#'   categories recruits enter, the survey reads, the time each event reads
+#'   biology at (event_times()), the transitions with the
 #'   positions of their values (transition_positions()), the parameter sets
 #'   (parameter_sets()), fecundity at age by category and the data
 #'   components.
@@ -1148,6 +1197,10 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     reach = build[["reach"]],
     recruits_enter = build[["recruits_enter"]],
     survey_reads = reads,
+    event_times = event_times(
+      build[["inputs"]][["spawning_fraction"]], reads, build[["windows"]],
+      length(build[["years"]])
+    ),
     transitions = transition_positions(
       build[["transitions"]], parameter_table, build[["axes"]]
     ),

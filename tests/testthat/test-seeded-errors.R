@@ -136,10 +136,12 @@ test_that("a character or factor where a number is expected stops the model", {
   # Model code that reads the ages as text or a factor.
   character_ages <- default_input
   character_ages[["model_data"]][["ages"]] <- as.character(ages)
-  #' @description Test that RTMB stops while it records the model when model code reads the ages as character.
+  # Maturity is read at the exact ages, the ages plus the spawning fraction,
+  # so R stops on the sum.
+  #' @description Test that R stops while RTMB records the model when model code reads the ages as character.
   expect_error(
     object = record_model(character_ages),
-    regexp = "Not compatible with requested type"
+    regexp = "non-numeric argument to binary operator"
   )
   factor_ages <- default_input
   factor_ages[["model_data"]][["ages"]] <- factor(ages)

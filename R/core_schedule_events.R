@@ -113,7 +113,8 @@ event_pulse <- function(state, event, biology) {
 #'
 #' Spawning output, which recruitment reads, uses fecundity at age.
 #' Spawning biomass uses weight at age. With no fecundity data they are the
-#' same. Each is summed over categories.
+#' same. Proportion mature and weight at age are those at the spawning
+#' fraction (schedule_biology()). Each is summed over categories.
 #' @noRd
 event_spawning_output <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -126,7 +127,9 @@ event_spawning_output <- function(state, event, biology) {
     in_rows(state[["numbers"]]) *
     in_rows(at_age[["proportion_mature_at_age"]])
   # By category.
-  biomass <- RTMB::rowSums(mature_females * in_rows(at_age[["weight_at_age"]]))
+  biomass <- RTMB::rowSums(
+    mature_females * in_rows(at_age[["spawning_weight_at_age"]])
+  )
   output <- RTMB::rowSums(
     mature_females * in_rows(at_age[["fecundity_at_age"]])
   )

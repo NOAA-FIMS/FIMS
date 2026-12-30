@@ -96,12 +96,23 @@ with_module_types <- function(cpp_reference) {
 #'   integrated out with the Laplace approximation.
 #' @param get_sd Whether the objective reports derived quantities for
 #'   RTMB::sdreport().
+#' @param biology_at_start_of_year If `TRUE`, every event reads weight,
+#'   length, and maturity at age at the start of the year, as C++ FIMS does,
+#'   in place of its own time (event_times()).
 #' @return A list with the objective (`obj`) and the inputs from
 #'   initialize_fims() (`input`).
-rtmb_objective <- function(parameters, data, laplace = FALSE, get_sd = FALSE) {
+rtmb_objective <- function(parameters, data, laplace = FALSE, get_sd = FALSE,
+                           biology_at_start_of_year = FALSE) {
   input <- initialize_fims(parameters = parameters, data = data)
   if (!laplace) {
     input[["random"]] <- character(0)
+  }
+  if (biology_at_start_of_year) {
+    schedule <- input[["model_data"]][["schedule"]]
+    schedule[["event_times"]] <- lapply(
+      schedule[["event_times"]], function(fractions) 0 * fractions
+    )
+    input[["model_data"]][["schedule"]] <- schedule
   }
   fit <- fit_fims(input, optimize = FALSE, get_sd = get_sd)
   list(obj = get_obj(fit), input = input)
@@ -219,14 +230,19 @@ with_no_survey_catch <- function(cpp) {
 #'   `parameters`, `values`, `start` and `perturbed`.
 #' @param relative_to_largest Names of the reports whose differences are
 #'   relative to the largest value of the report, not to each value.
+#' @inheritParams rtmb_objective
 #' @return A list with the number of C++ values that have no RTMB value
 #'   (`n_unmatched`), the largest relative difference in the starting values
 #'   (`starting_values`), and for `start` and `perturbed` the largest relative
 #'   difference in `jnll`, `nll_components`, `gradient` and each C++ report
 #'   quantity (`reports`, named). A report C++ gives as empty and RTMB does not
 #'   give has a difference of 0.
-compare_with_cpp <- function(cpp, relative_to_largest = character()) {
-  rtmb <- rtmb_objective(cpp[["parameters"]], FIMSFrame(cpp[["data"]]))
+compare_with_cpp <- function(cpp, relative_to_largest = character(),
+                             biology_at_start_of_year = FALSE) {
+  rtmb <- rtmb_objective(
+    cpp[["parameters"]], FIMSFrame(cpp[["data"]]),
+    biology_at_start_of_year = biology_at_start_of_year
+  )
   obj <- rtmb[["obj"]]
   rtmb_keys <- rtmb_parameter_keys(
     names(obj[["par"]]), rtmb[["input"]][["parameter_table"]]

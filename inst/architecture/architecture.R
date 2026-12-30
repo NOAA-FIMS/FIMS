@@ -505,8 +505,9 @@ draw <- function() {
   box(3, 24, 24.3, 43.2, "Module types and forms",
     file = "R/module_registry.R, R/core_forms.R, R/module_<type>.R",
     body = paste(
-      "Selectivity, Retention, Maturity and Growth run once per module",
-      "set. NaturalMortality, Catchability and InitialNumbers run once per",
+      "Selectivity and Retention run once per module set, and Maturity",
+      "and Growth once per set and distinct event time.",
+      "NaturalMortality, Catchability, and InitialNumbers run once per",
       "category, Recruitment once for the population, and each transition",
       "once. A form reads only its inputs, such as age, and its parameters."
     ),
@@ -1177,7 +1178,8 @@ structure_events <- list(
     title = "Spawning, surveys", at = "at their fractions",
     text = paste(
       "Spawning output sums proportion female \u00d7 N \u00d7 maturity \u00d7",
-      "fecundity at age. A survey reads q \u00d7 selectivity \u00d7 N."
+      "fecundity at age. A survey reads q \u00d7 selectivity \u00d7 N. Weight,",
+      "length, and maturity at age are read at each event's time."
     )
   ),
   list(
@@ -1185,7 +1187,8 @@ structure_events <- list(
     text = paste(
       "Each fleet's Baranov catch, F / Z \u00d7 N \u00d7 (1 - exp(-Z dt)),",
       "taken between events and summed at the end of its window. A pulse",
-      "takes its catch at 1 time."
+      "takes its catch at 1 time. Catch reads weight and length at age at",
+      "the window midpoint."
     )
   )
 )

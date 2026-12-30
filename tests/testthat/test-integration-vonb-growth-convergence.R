@@ -200,7 +200,17 @@ make_vonb_length_bin_only_context <- function() {
 }
 
 make_vonb_model_comparison_context <- function() {
-  fims_frame <- FIMS::FIMSFrame(data_big_growth)
+  # The Model Comparison OM draws fleet1's lengths at exact ages, as at the
+  # start of the year. FIMS reads a fleet that fishes the whole year at the
+  # midpoint, age + 0.5, so here fleet1 takes its catch as a pulse at the
+  # start of the year to read its lengths where the OM drew them.
+  catch_at_start <- dplyr::mutate(
+    data_big_growth,
+    timing_end = dplyr::if_else(
+      fleet %in% "fleet1" & type == "catch", timing, NA_real_
+    )
+  )
+  fims_frame <- FIMS::FIMSFrame(catch_at_start)
 
   # Keep the Model Comparison parameters for non-recruitment, non-growth,
   # non-population structural parameters only. Drop old Data rows because
@@ -514,18 +524,6 @@ test_that("von bertalanffy growth converges when L1 L2 and K are estimable", {
     tolerance = 1e-8
   )
 
-  #' @description Test that objective-side catch weight_at_age uses the biological population mean WAA on the refactored von Bertalanffy--Schnute path.
-  fleet_catch_numbers_at_age <- report[["catch_numbers_at_age"]][[1]]
-  fleet_catch_weight_at_age <- report[["catch_weight_at_age"]][[1]]
-  positive_catch_cells <- abs(fleet_catch_numbers_at_age) > 0
-  expect_true(any(positive_catch_cells))
-  expect_equal(
-    fleet_catch_weight_at_age[positive_catch_cells] /
-      fleet_catch_numbers_at_age[positive_catch_cells],
-    population_mean_waa[positive_catch_cells],
-    tolerance = 1e-8
-  )
-
   #' @description Test that biological mean WAA is weight averaged over the length-at-age distribution, a (mu^3 + 3 mu sd^2) for b = 3, not weight at the mean length.
   length_weight_a <- growth_estimates |>
     dplyr::filter(.data[["label"]] == "length_weight_a") |>
@@ -540,6 +538,56 @@ test_that("von bertalanffy growth converges when L1 L2 and K are estimable", {
     (mean_laa^3 + 3 * mean_laa * sd_laa^2)
   expect_lt(max(abs(population_mean_waa / expected_mean_waa - 1)), 1e-3)
   expect_true(all(population_mean_waa > length_weight_a * mean_laa^3))
+
+  # fleet1 fishes the whole year, so its catch reads weight at age at the
+  # midpoint, when the fish are 0.5 years older than their age. By hand from
+  # the estimates: the curve through L1 at a1 and L2 at a2, and the SD linear
+  # in mean length between the reference ages, held at sd1 and sd2 outside.
+  growth_value <- function(name) {
+    growth_estimates |>
+      dplyr::filter(.data[["label"]] == name) |>
+      dplyr::pull(.data[["estimated"]])
+  }
+  reference_ages <- c(
+    growth_value("reference_age_for_length_young"),
+    growth_value("reference_age_for_length_old")
+  )
+  growth_coefficient <- growth_value("growth_coefficient")
+  growth_fraction <- function(age) {
+    (1 - exp(-growth_coefficient * (age - reference_ages[1]))) /
+      (1 - exp(-growth_coefficient * diff(reference_ages)))
+  }
+  mean_length_young <- growth_value("mean_length_young")
+  exact_age <- FIMS::get_ages(ctx[["data"]]) + 0.5
+  mean_length <- dplyr::if_else(
+    exact_age < reference_ages[1],
+    mean_length_young * exact_age / reference_ages[1],
+    mean_length_young + (growth_value("mean_length_old") - mean_length_young) *
+      growth_fraction(exact_age)
+  )
+  sd_length <- growth_value("length_at_age_sd_young") +
+    (growth_value("length_at_age_sd_old") -
+      growth_value("length_at_age_sd_young")) *
+      growth_fraction(
+        pmin(pmax(exact_age, reference_ages[1]), reference_ages[2])
+      )
+  midpoint_waa <- rep(
+    length_weight_a * (mean_length^3 + 3 * mean_length * sd_length^2),
+    times = FIMS::get_n_years(ctx[["data"]])
+  )
+  #' @description Test that objective-side catch weight_at_age of a fleet that fishes the whole year is the biological mean WAA of fish 0.5 years older, at the midpoint of the year.
+  fleet_catch_numbers_at_age <- report[["catch_numbers_at_age"]][[1]]
+  fleet_catch_weight_at_age <- report[["catch_weight_at_age"]][[1]]
+  positive_catch_cells <- abs(fleet_catch_numbers_at_age) > 0
+  expect_true(any(positive_catch_cells))
+  expect_lt(
+    max(abs(
+      fleet_catch_weight_at_age[positive_catch_cells] /
+        fleet_catch_numbers_at_age[positive_catch_cells] /
+        midpoint_waa[positive_catch_cells] - 1
+    )),
+    1e-3
+  )
 
   realized_age_to_length_conversion <- report[["age_to_length_conversion_derived"]][[1]]
   n_years <- FIMS::get_n_years(ctx$data)
