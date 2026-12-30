@@ -1245,15 +1245,22 @@ write_deviation_process <- function(parameters, process, estimation_type,
       estimation_type = sd[["estimation_type"]]
     )
   )
-  if (random[["structure"]] == "ar1") {
-    hyperparameters[[5]] <- dplyr::mutate(template,
-      label = "rho", value = rho[["value"]],
-      estimation_type = rho[["estimation_type"]]
-    )
-  }
+  # 1 rho row per AR1 of the process, each starting from rho, as in
+  # write_process(). The deviations of ar1(0 + age | year) are 1 per year and
+  # age, so they are scored as 1 [year, age] matrix, as the target's values
+  # are without a covariate.
+  rho_rows <- lapply(
+    process_rho_labels[[random[["structure"]]]],
+    function(rho_label) {
+      dplyr::mutate(template,
+        label = rho_label, value = rho[["value"]],
+        estimation_type = rho[["estimation_type"]]
+      )
+    }
+  )
   replace_rows(
     parameters, process[["is_target"]],
-    dplyr::bind_rows(c(list(rows), hyperparameters))
+    dplyr::bind_rows(c(list(rows), hyperparameters, rho_rows))
   )
 }
 
