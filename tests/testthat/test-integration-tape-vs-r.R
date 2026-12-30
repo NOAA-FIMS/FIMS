@@ -43,8 +43,9 @@ ages <- get_ages(data_4_model)
 n_ages <- length(ages)
 # Central differences run plain R twice per value, about 0.7 s per point for
 # a model with 80 values. So the gradient is compared at the first 3 of the
-# 20 points, or at all 20 with RUN_SLOW_TESTS=true.
-n_gradient_points <- if (Sys.getenv("RUN_SLOW_TESTS") == "true") 20 else 3
+# 20 points, or at the first 6 with RUN_SLOW_TESTS=true. All 20 took 100
+# minutes on a laptop, which would be hours in the slow-test workflow.
+n_gradient_points <- if (Sys.getenv("RUN_SLOW_TESTS") == "true") 6 else 3
 
 #' Expect the tape of a model to match plain R near its starting values
 #'
@@ -62,7 +63,7 @@ expect_tape_matches_plain_r <- function(parameters, data, label) {
     expected = character(0),
     label = paste(label, "objective differences")
   )
-  #' @description Test that the taped gradient of each model matches central differences of fims_model() in plain R, to 1e-4 relative, at the first 3 points, or 20 with RUN_SLOW_TESTS=true.
+  #' @description Test that the taped gradient of each model matches central differences of fims_model() in plain R, to 1e-4 relative, at the first 3 points, or 6 with RUN_SLOW_TESTS=true.
   expect_equal(
     object = comparison[["gradient_failures"]],
     expected = character(0),
