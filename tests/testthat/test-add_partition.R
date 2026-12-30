@@ -235,6 +235,46 @@ test_that("add_process() shares random effects across levels", {
   )
 })
 
+test_that("add_process() shares a covariate's coefficient across levels", {
+  withr::local_options(fims.core = "schedule")
+  sst <- as.vector(scale(sin(seq_len(n_years) / 3)))
+  data_sst <- FIMSFrame(dplyr::bind_rows(
+    data_with_axis(),
+    tibble::tibble(
+      type = "covariate", fleet = "SST", timing = seq_len(n_years),
+      observed = sst
+    )
+  ))
+  parameters <- add_process(
+    two_sex, inflection_point ~ sex + SST + (1 | year),
+    module_name = "Selectivity", fleet = "fleet1"
+  )
+  #' @description Test that a covariate on a parameter by sex writes 1 coefficient row with NA on sex, so both sexes share it.
+  expect_equal(
+    object = dplyr::filter(parameters, label == "SST")[
+      c("sex", "target_label", "estimation_type")
+    ],
+    expected = tibble::tibble(
+      sex = NA_character_, target_label = "inflection_point",
+      estimation_type = "fixed_effects"
+    )
+  )
+  input <- initialize_fims(parameters, data_sst)
+  values <- input[["parameters"]]
+  name <- "Selectivity.fleet1.inflection_point"
+  deviations <- seq(-0.5, 0.5, length.out = n_years)
+  values[[paste0(name, "_deviation")]][] <- deviations
+  values[[paste0(name, "_expected_mean")]][] <- rep(c(2, 4), each = n_years)
+  values[[paste0(name, "_SST")]][] <- 0.5
+  derived <- FIMS:::model_predictions(values, input[["model_data"]])[["parameters"]][[name]]
+  #' @description Test that each sex's inflection point is its own mean plus the shared coefficient times the covariate of the year plus the deviation of the year.
+  expect_equal(
+    object = derived,
+    expected = c(2 + 0.5 * sst + deviations, 4 + 0.5 * sst + deviations),
+    tolerance = 1e-12
+  )
+})
+
 test_that("add_process() shares year deviations across pooled and by-area Fmort", {
   withr::local_options(fims.core = "schedule")
   # fleet1's catch is summed over areas through year 10 and given by area
@@ -780,7 +820,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       initialize_fims(held, data_two_sex)
     ),
     regexp = paste0(
-      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+derived\\s+values",
       "(.|\n)*\"constant\",\\s+not\\s+\"derived\":\\s+\"timing\\s+5,\\s+sex\\s+",
       "female\""
     )
@@ -799,7 +839,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       initialize_fims(all_estimated, data_two_sex)
     ),
     regexp = paste0(
-      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+derived\\s+values",
       "(.|\n)*rows\\s+are\\s+\"fixed_effects\",\\s+not\\s+\"derived\""
     )
   )
@@ -840,7 +880,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
       initialize_fims(valued, data_two_sex)
     ),
     regexp = paste0(
-      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
+      "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+derived\\s+values",
       "(.|\n)*1\\s+derived\\s+row\\s+has\\s+a\\s+number\\s+as\\s+its\\s+value:",
       "\\s+\"timing\\s+5,\\s+sex\\s+female\"(.|\n)*expected_mean"
     )

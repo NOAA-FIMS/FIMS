@@ -301,6 +301,29 @@ correlated_parameters |>
 
 The `cholesky_correlation` row sets the correlation. It starts at 0, the same as 1 iid process per parameter. Its value x is not the correlation itself: with 2 parameters the correlation is `x / sqrt(1 + x^2)`, so x = 0.75 is a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`). `get_estimates()` reports x on that row, and the correlation with its standard error on the `inflection_point:slope_correlation` row. Only `(1 | year)` is supported. In simulation tests with 30 years of data, yearly fixed effects of other parameters, such as `Fmort`, pulled the estimate of a correlation toward 1. Check an estimated correlation by simulation, and give it a prior or hold it constant.
 
+### Covariates
+
+A covariate is a value by year that a parameter can change with, such as sea surface temperature (SST). Give it as data rows with `type = "covariate"`, its name in `fleet`, the year in `timing` and the value in `observed`. Then name it in the fixed term of the `add_process()` formula. The SST here is made up. It is standardized to mean 0 and sd 1, so its coefficient is the change in log q for 1 sd of SST.
+
+```{r covariate-q}
+sst <- data.frame(
+  type = "covariate", fleet = "SST", timing = years,
+  observed = as.vector(scale(sin(years / 3)))
+)
+data_sst <- FIMSFrame(dplyr::bind_rows(data_big, sst))
+parameters_sst <- parameters_4_model |>
+  add_process(
+    log(q) ~ 1 + SST + ar1(1 | year),
+    module_name = "Catchability",
+    fleet = "survey1"
+  )
+parameters_sst |>
+  dplyr::filter(module_name == "Catchability", fleet == "survey1") |>
+  dplyr::count(label, target_label, estimation_type)
+```
+
+log q in each year is its `expected_mean`, plus the coefficient on the `SST` row times the SST of that year, plus an AR1 deviation for what SST does not explain. `log(q) ~ 1 + SST` leaves out the deviations. Fit the model with `data_sst`, which has the covariate. Recruitment deviations take a covariate the same way, as `log_devs ~ 0 + SST + (1 | year)` with `module_name = "Recruitment"`, where the `0` keeps their mean at 0. FIMS uses the values as given, and `initialize_fims()` stops when a year the parameter needs has no value. See `?add_process` for the forms.
+
 ### Catchability
 
 Catchability is a module of each fleet. Its rows, and any process or prior on `q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `q` times the expected index without q. `"Power"` gives `q` times that index raised to the power `1 + power`. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:

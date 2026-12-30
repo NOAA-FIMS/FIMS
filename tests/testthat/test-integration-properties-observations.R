@@ -115,6 +115,120 @@ test_that("expected survey index uses the q of each year", {
   )
 })
 
+test_that("expected survey index uses the q of a covariate in each year", {
+  # log q in each year is its mean, plus the coefficient times the
+  # covariate, plus the deviation of that year. The covariate and the
+  # deviations differ by year, so a value read in the wrong year changes the
+  # expected index.
+  covariate <- cos(data_years / 3)
+  deviation <- 0.1 * sin(data_years)
+  coefficient <- 0.4
+  covariate_data <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    tibble::tibble(
+      type = "covariate", fleet = "SST", timing = data_years,
+      observed = covariate
+    )
+  ))
+  covariate_parameters <- parameters |>
+    add_process(
+      log(q) ~ 1 + SST + (1 | year),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::mutate(
+      is_q_process = module_name == "Catchability" & fleet == "survey1",
+      value = dplyr::case_when(
+        is_q_process & label == "expected_mean" ~ log(2.5),
+        is_q_process & label == "SST" ~ coefficient,
+        is_q_process & label == "deviation" ~ 0.1 * sin(timing),
+        .default = value
+      )
+    ) |>
+    dplyr::select(-"is_q_process")
+  covariate_report <- run_deterministic(covariate_parameters, covariate_data)
+  covariate_numbers <- pull_output(covariate_report, "numbers_at_age") |>
+    matrix(ncol = n_ages, byrow = TRUE)
+  selected_biomass <- rowSums(
+    sweep(covariate_numbers[data_years, ], 2, survey_selectivity, "*") *
+      weight_at_age[data_years, ]
+  )
+
+  #' @description Test that the expected survey index with q from a covariate is exp(mean + coefficient * covariate + deviation) of that year times the sum over ages of numbers, selectivity, and weight.
+  expect_equal(
+    object = pull_output(
+      covariate_report, "index_expected",
+      fleet_position(covariate_parameters, "survey1")
+    ),
+    expected = 2.5 * exp(coefficient * covariate + deviation) *
+      selected_biomass
+  )
+})
+
+test_that("a 0/1 covariate on q gives the same expected index as 2 time blocks", {
+  # Blocks from values of the user's own are a 0/1 covariate. Either way, q is
+  # 2 to year 15 and 3 after it: exp(log(2) + log(1.5)) = 3.
+  late <- as.numeric(data_years > 15)
+  late_data <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    tibble::tibble(
+      type = "covariate", fleet = "late", timing = data_years, observed = late
+    )
+  ))
+  block_parameters <- parameters |>
+    add_process(
+      log(q) ~ cut(year, c(-Inf, 15, Inf)),
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::mutate(value = dplyr::if_else(
+      module_name == "Catchability" & fleet == "survey1" & label == "q",
+      dplyr::if_else(timing > 15, 3, 2),
+      value
+    ))
+  covariate_parameters <- parameters |>
+    add_process(
+      log(q) ~ 1 + late,
+      module_name = "Catchability",
+      fleet = "survey1"
+    ) |>
+    dplyr::mutate(
+      is_q_process = module_name == "Catchability" & fleet == "survey1",
+      value = dplyr::case_when(
+        is_q_process & label == "expected_mean" ~ log(2),
+        is_q_process & label == "late" ~ log(1.5),
+        .default = value
+      )
+    ) |>
+    dplyr::select(-"is_q_process")
+  block_report <- run_deterministic(block_parameters, late_data)
+  covariate_report <- run_deterministic(covariate_parameters, late_data)
+  block_numbers <- pull_output(block_report, "numbers_at_age") |>
+    matrix(ncol = n_ages, byrow = TRUE)
+  selected_biomass <- rowSums(
+    sweep(block_numbers[data_years, ], 2, survey_selectivity, "*") *
+      weight_at_age[data_years, ]
+  )
+  block_index <- pull_output(
+    block_report, "index_expected",
+    fleet_position(block_parameters, "survey1")
+  )
+
+  #' @description Test that the expected survey index with 2 time blocks of q is the q of each block times the sum over ages of numbers, selectivity, and weight.
+  expect_equal(
+    object = block_index,
+    expected = dplyr::if_else(data_years > 15, 3, 2) * selected_biomass
+  )
+  #' @description Test that a 0/1 covariate on log q gives the same expected survey index as 2 time blocks.
+  expect_equal(
+    object = pull_output(
+      covariate_report, "index_expected",
+      fleet_position(covariate_parameters, "survey1")
+    ),
+    expected = block_index
+  )
+})
+
 test_that("expected compositions are proportions of expected numbers", {
   # The fishery age composition comes from its catch at age. The survey has no
   # catch data, so its age composition comes from its index at age, where q

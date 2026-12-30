@@ -281,6 +281,59 @@ test_that("Mean recruitment is R0 times exp(dev), whatever the SB", {
   )
 })
 
+test_that("recruitment deviations from a covariate are the coefficient times the covariate plus the deviation", {
+  # The default log_devs start before the first model year, for the cohorts
+  # in the first year's numbers at age, so the covariate does too. The
+  # covariate and the deviations differ by year, so a value read in the
+  # wrong year changes recruitment.
+  log_devs_years <- default_parameters |>
+    dplyr::filter(label == "log_devs") |>
+    dplyr::pull(timing)
+  coefficient <- 0.4
+  covariate_data <- FIMSFrame(dplyr::bind_rows(
+    data_big,
+    tibble::tibble(
+      type = "covariate", fleet = "SST", timing = log_devs_years,
+      observed = cos(log_devs_years / 3)
+    )
+  ))
+  covariate_parameters <- default_parameters |>
+    add_process(
+      log_devs ~ 0 + SST + (1 | year),
+      module_name = "Recruitment"
+    ) |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        module_name == "Recruitment" & label == "SST" ~ coefficient,
+        module_name == "Recruitment" & label == "deviation" ~
+          0.3 * sin(timing),
+        .default = value
+      )
+    )
+  covariate_report <- run_deterministic(covariate_parameters, covariate_data)
+  # The same recruitment deviations, set by hand.
+  hand_parameters <- default_parameters |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "log_devs" ~ coefficient * cos(timing / 3) +
+          0.3 * sin(timing),
+        .default = value
+      )
+    )
+  hand_report <- run_deterministic(hand_parameters, data_4_model)
+
+  #' @description Test that recruitment with deviations from a covariate equals recruitment with the same deviations set by hand.
+  expect_equal(
+    object = pull_output(covariate_report, "expected_recruitment"),
+    expected = pull_output(hand_report, "expected_recruitment")
+  )
+  #' @description Test that numbers at age with deviations from a covariate, those of the cohorts in the first year included, equal those with the same deviations set by hand.
+  expect_equal(
+    object = pull_output(covariate_report, "numbers_at_age"),
+    expected = pull_output(hand_report, "numbers_at_age")
+  )
+})
+
 ## Edge handling ----
 # No edge cases to test.
 

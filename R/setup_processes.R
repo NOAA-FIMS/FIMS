@@ -32,7 +32,9 @@
 #' 3. Formula variables are the target's index columns: `year` (from
 #'    `timing`) and `age`. A random term groups by `year`, `age` or
 #'    `age:year`. With a partition, it can also group by axis levels, such as
-#'    `(1 | area)` or `(1 | sex:year)` (see Details).
+#'    `(1 | area)` or `(1 | sex:year)` (see Details). Any other name in the
+#'    fixed term, such as `SST` in `log(q) ~ 1 + SST`, is a covariate (see
+#'    Details).
 #' 4. With no random term, the fixed term says which rows share 1 estimate.
 #'    With a random term, it defines the `expected_mean` the process values
 #'    vary around, and each estimated row is its own process value. `0 +`,
@@ -161,6 +163,51 @@
 #' These breaks fit data with years 1 to 30, as in `data_big`. When the data
 #' use calendar years, `year` is a calendar year, e.g.,
 #' `cut(year, c(-Inf, 2000, Inf))`.
+#'
+#' A fixed term is a function of the year, age and levels of each row, such
+#' as `cut(year, breaks)`, so a vector of blocks in row order stops. To set
+#' blocks from your own years, such as regime shifts, add a 0/1 covariate to
+#' the data. `log(q) ~ 1 + late`, with `late` 1 after year 15, fits the same
+#' as `log(q) ~ cut(year, c(-Inf, 15, Inf))`.
+#'
+#' A covariate, such as sea surface temperature (SST), has 1 value per year,
+#' given as data rows with `type = "covariate"` and its name in `fleet` (see
+#' [FIMSFrame()]). It adds 1 coefficient row, labeled by its name, on the
+#' scale of the target and starting at 0:
+#' - `log(q) ~ 1 + SST`: log q in each year is its mean plus the coefficient
+#'   times the SST of that year.
+#' - `log(q) ~ 1 + SST + ar1(1 | year)`: the same, plus an AR1 deviation by
+#'   year for the variation SST does not explain.
+#' - `log_devs ~ 0 + SST + (1 | year)` with `module_name = "Recruitment"`:
+#'   each recruitment deviation is the coefficient times SST plus an iid
+#'   deviation with mean 0.
+#'
+#' The target then has 1 `derived` row per year, and its deviations are rows
+#' of their own (`deviation`), as in rule 4. The coefficient's
+#' `target_label` names the target, such as `log_q`. Several covariates add
+#' 1 coefficient each, as in `log(q) ~ 1 + SST + NAO`. FIMS uses the values
+#' as given. Standardized values, with mean 0 and sd 1, make the
+#' coefficient the change in the target, on its scale, for 1 sd of the
+#' covariate. A covariate is a bare name: transform it, as `log(SST)` or
+#' `scale(SST)`, in the data. The values are exact, so [initialize_fims()]
+#' stops when a year of the target has none. With Equilibrium initial
+#' numbers, `log_devs` start before the first model year, so the covariate
+#' needs those years too. A covariate cannot be used with `rw()` or
+#' `cbind()`, on a target with some constant values, on a growth parameter,
+#' or on a target whose mean the model sets: `log_r`, `log_numbers_at_age`
+#' and `log_survival_devs`. Covariates by age, and covariates with missing
+#' years or measurement error, are not implemented.
+#'
+#' A process on `log_devs` with `module_name = "Recruitment"`, such as
+#' `log_devs ~ 0 + ar1(1 | year)` or `log_devs ~ 0 + SST + (1 | year)`,
+#' replaces the default recruitment process, with a message. The default is
+#' an iid process with mean 0 and the default recruitment `sd` row. As for
+#' `log_r`, the new process keeps the value and estimation type of that row
+#' unless `sd` is given. With no random term, as `log_devs ~ 0 + SST`, the
+#' process has no sd: the row is removed, and each deviation is the
+#' covariate's effect alone. A prior on that row stops. Add it after
+#' `add_process()`, as `add_priors(log(log_devs_sd) ~ normal(...),
+#' module_name = "Recruitment")`.
 #'
 #' `cbind()` on the left puts 1 process on several parameters of 1 module
 #' and fleet, whose deviations in each year are correlated:
@@ -434,6 +481,23 @@
 #'   add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
 #'     module_name = "Selectivity", fleet = "fleet1"
 #'   )
+#' # A covariate, here made-up standardized SST. It starts in year -9, the
+#' # first recruitment deviation of the Equilibrium initial numbers.
+#' sst <- data.frame(
+#'   type = "covariate", fleet = "SST", timing = -9:30,
+#'   observed = as.vector(scale(sin(-9:30 / 3)))
+#' )
+#' data_sst <- FIMSFrame(dplyr::bind_rows(data_big, sst))
+#' # Survey log q that changes with SST, with AR1 deviations by year
+#' setup_default_parameters(data_sst) |>
+#'   add_process(log(q) ~ 1 + SST + ar1(1 | year),
+#'     module_name = "Catchability", fleet = "survey1"
+#'   ) |>
+#'   initialize_fims(data_sst) |>
+#'   fit_fims()
+#' # Recruitment deviations that change with SST
+#' setup_default_parameters(data_sst) |>
+#'   add_process(log_devs ~ 0 + SST + (1 | year), module_name = "Recruitment")
 #' }
 add_process <- function(parameters,
                         formula,
@@ -473,24 +537,25 @@ add_process <- function(parameters,
   }
   # Survival deviations and the states of numbers at age have no default
   # rows, and log_r replaces the default log_devs, so their processes write
-  # their rows.
+  # their rows. The axes are formula variables, not covariates.
+  axes <- partition_axes(parameters)
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
-      parameters, parse_process_formula(formula), data
+      parameters, parse_process_formula(formula, axes), data
     )
   }
   if (identical(module_name, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_numbers_at_age"))) {
     parameters <- add_log_numbers_at_age_rows(
-      parameters, parse_process_formula(formula), data
+      parameters, parse_process_formula(formula, axes), data
     )
   }
   if (identical(module_name, "Recruitment") && length(formula) == 3 &&
-    identical(formula[[2]], as.name("log_r"))) {
+    deparse1(formula[[2]]) %in% c("log_r", "log_devs")) {
     # log_devs and log_r are 2 ways to write 1 model with 1 recruitment sd.
-    # Without `sd`, the process on log_r keeps the sd of the default
-    # recruitment sd row, which add_log_r_rows() removes.
+    # Without `sd`, a process on either keeps the sd of the default
+    # recruitment sd row, which it removes.
     is_default_sd <- parameters[["module_name"]] %in% "Recruitment" &
       parameters[["label"]] %in% "sd" & is.na(parameters[["target_label"]])
     keeps_sd <- !is_sd_given && sum(is_default_sd) == 1
@@ -500,9 +565,16 @@ add_process <- function(parameters,
         estimation_type = parameters[["estimation_type"]][is_default_sd]
       )
     }
-    parameters <- add_log_r_rows(
-      parameters, parse_process_formula(formula), data, keeps_sd
-    )
+    parameters <- if (identical(formula[[2]], as.name("log_r"))) {
+      add_log_r_rows(
+        parameters, parse_process_formula(formula, axes), data, keeps_sd
+      )
+    } else {
+      replace_default_log_devs_process(
+        parameters, keeps_sd,
+        has_random = !is.null(parse_process_formula(formula, axes)[["random"]])
+      )
+    }
   }
   # The target is its label, with the link of the scale it is estimated on,
   # such as log(q) (check_process_link()). The scale of a growth parameter
@@ -547,7 +619,7 @@ check_process <- function(parameters, formula, module_name, fleet,
                           estimation_type, sd, rho,
                           transition_name = NA_character_, data = NULL,
                           link = NULL) {
-  formula_terms <- parse_process_formula(formula)
+  formula_terms <- parse_process_formula(formula, partition_axes(parameters))
   # The sd is estimated on the log scale and rho on the logit scale, which
   # are finite only for an sd above 0 and a rho between -1 and 1. They are
   # checked only when the formula uses them.
@@ -603,6 +675,36 @@ check_process <- function(parameters, formula, module_name, fleet,
   count_by_estimation_type <- "Count the values by estimation type with
     {.code dplyr::filter(parameters, module_name == \"{module_name}\",
     label == \"{target}\") |> dplyr::count(fleet, estimation_type)}."
+  covariates <- formula_terms[["covariates"]]
+  if (length(covariates) > 0) {
+    check_covariate_terms(
+      covariates, target, random_term, target_rules[["process_mean"]]
+    )
+  }
+  # growth_process_rows() starts each growth mean from the target's values on
+  # the scale the model estimates them, which a covariate makes derived.
+  if (length(covariates) > 0 && identical(module_name, "Growth")) {
+    cli::cli_abort(c(
+      "x" = "The formula for {.val {target}} has {cli::qty(length(covariates))}
+      the covariate{?s} {.val {covariates}}.",
+      "i" = "A covariate on a growth parameter is not implemented. Use a
+      process with no covariate, such as
+      {.code log(growth_coefficient) ~ 1 + (1 | year)}."
+    ))
+  }
+  # A covariate makes every value derived: its mean plus the covariate's
+  # effect, plus a deviation with a random term (write_deviation_process()).
+  # So a constant value would not keep its value.
+  if (length(covariates) > 0 && has_mixed_rows) {
+    cli::cli_abort(c(
+      "x" = "{.val {target}} has some constant values and some estimated, and
+      its formula has a covariate.",
+      "i" = "With a covariate, each value is its mean plus the covariate's
+      effect, so a constant value would not keep its value. Constant values
+      with a covariate are not implemented.",
+      "i" = count_by_estimation_type
+    ))
+  }
   if (is.null(random_term) && has_mixed_rows) {
     cli::cli_abort(c(
       "x" = "{.val {target}} has some constant values and some estimated.",
@@ -685,9 +787,10 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   key_columns <- c(names(categories), if (is_transition) "to")
   # A formula in age only (e.g., age blocks on init_naa) keeps the rows
-  # as they are. A formula in year needs 1 row per year.
+  # as they are. A formula in year, or with a covariate, which has 1 value
+  # per year, needs 1 row per year.
   rows <- old_rows
-  if ("year" %in% variables) {
+  if ("year" %in% variables || length(covariates) > 0) {
     if (target_rules[["by_year"]] %in% "no") {
       cli::cli_abort(c(
         "x" = "{.val {target}} is not indexed by year in the model.",
@@ -714,7 +817,9 @@ check_process <- function(parameters, formula, module_name, fleet,
   # of their own. On M at age and year, (1 | year) gives 1 deviation per
   # year shared by every age, which scales M at every age by the same factor.
   # A label whose process mean is a model quantity, such as the states of
-  # numbers at age, has 1 value per row, as the quantity has.
+  # numbers at age, has 1 value per row, as the quantity has. A covariate
+  # makes each value its mean plus the covariate's effect plus its
+  # deviation, so its deviations are rows of their own too.
   has_levels <- length(used_axes) > 0 || is_transition ||
     any(!is.na(as.matrix(rows[intersect(key_columns, names(rows))])))
   shares_ages <- !"age" %in% formula_terms[["random_variables"]] &&
@@ -722,7 +827,7 @@ check_process <- function(parameters, formula, module_name, fleet,
   has_quantity_mean <- !parameter_rules(rows[1, ])[["process_mean"]] %in%
     c(NA, "zero")
   is_deviation <- !is.null(random_term) && !has_quantity_mean &&
-    (has_levels || shares_ages)
+    (has_levels || shares_ages || length(covariates) > 0)
   # An AR1 process across ages scores the target as 1 [year, age] matrix
   # (check_age_year_grid()).
   is_across_ages <- isTRUE(
@@ -868,10 +973,12 @@ check_process <- function(parameters, formula, module_name, fleet,
 #'
 #' Time blocks alone become rows that share 1 estimate through `map_group`.
 #' A random term makes the target's rows the process values and adds the
-#' process's own rows (sd, expected_mean, rho). The process is on the scale
-#' the model estimates the target on, so each mean is on that scale, such as
-#' the mean of log q, and the own rows name the target by its working label
-#' (`process_label`, such as log_q). The sd and rho rows hold natural values.
+#' process's own rows (sd, expected_mean, rho). A covariate makes the
+#' target's rows derived (write_deviation_process()). The process is on the
+#' scale the model estimates the target on, so each mean is on that scale,
+#' such as the mean of log q, and the own rows name the target by its
+#' working label (`process_label`, such as log_q). The sd and rho rows hold
+#' natural values.
 #'
 #' @inheritParams add_process
 #' @param process The output of check_process().
@@ -891,6 +998,13 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   block_mean <- stats::ave(working_value, group)
 
   if (is.null(process[["formula_terms"]][["random"]])) {
+    # With a covariate, each value is its block's mean plus the covariate's
+    # effect, which differs by year, so the rows cannot share 1 estimate.
+    if (length(process[["formula_terms"]][["covariates"]]) > 0) {
+      return(write_deviation_process(
+        parameters, process, estimation_type, sd, rho, block_mean
+      ))
+    }
     # Fixed only: rows in the same group share 1 estimate.
     rows[["estimation_type"]] <- "fixed_effects"
     rows[["map_group"]] <- shared_groups(group)
@@ -1001,36 +1115,67 @@ process_template <- function(rows, target) {
   template
 }
 
-#' Write a process whose deviations are shared across rows
+#' Write a process whose values are derived
 #'
-#' The target's rows become derived: each value is its expected_mean plus
-#' the deviation of its group (derive_parameters()). The model computes each
-#' derived value, so its row's value is NA, and a number there would be
-#' ignored (check_derived_rows()). The deviations are 1 row per group of the
-#' random term, such as 1 per year or 1 per area, with NA on the year, age
-#' and axes the group does not split, so a deviation covers every value of
-#' them. The deviations have mean 0, and sd (and rho for an AR1) are the
-#' process's own rows, as for any process.
+#' A random term shared across rows, or a covariate, makes the target's rows
+#' derived: each value is its expected_mean, plus each covariate's
+#' coefficient times the covariate in its year, plus the deviation of its
+#' group (derive_parameters()). The model computes each derived value, so
+#' its row's value is NA, and a number there would be ignored
+#' (check_derived_rows()). The deviations are 1 row per group of the random
+#' term, such as 1 per year or 1 per area, with NA on the year, age and axes
+#' the group does not split, so a deviation covers every value of them. The
+#' deviations have mean 0, and sd (and rho for an AR1) are the process's own
+#' rows, as for any process. With covariates and no random term there are no
+#' deviations, and each value is its mean plus the covariates' effects.
+#'
+#' Each covariate's coefficient is 1 row labeled by the covariate's name,
+#' with the target in `target_label`, so its flat label is such as
+#' log_q_SST. It starts at 0, where the covariate has no effect, and is a
+#' fixed effect.
 #' @noRd
 write_deviation_process <- function(parameters, process, estimation_type,
                                     sd, rho, block_mean) {
   target <- process[["process_label"]]
   rows <- process[["rows"]]
   random <- process[["formula_terms"]][["random"]]
-  # With 0 in the formula, each value is its deviation, around a constant 0.
+  covariates <- process[["formula_terms"]][["covariates"]]
+  # With covariates and no random term, the means are not part of a process
+  # density.
+  own_distribution_type <- if (is.null(random)) NA_character_ else "process"
+  own_distribution <- if (is.null(random)) NA_character_ else "Dnorm"
+  # With 0 in the formula, each value is its deviation and the covariates'
+  # effects, around a constant 0.
   has_mean <- process[["formula_terms"]][["has_mean"]]
   means <- dplyr::mutate(rows,
     label = "expected_mean", value = if (has_mean) block_mean else 0,
     estimation_type = if (has_mean) "fixed_effects" else "constant",
     map_group = shared_groups(process[["group"]]),
     re_structure = NA_character_, target_label = target,
-    distribution_type = "process", distribution = "Dnorm"
+    distribution_type = own_distribution_type,
+    distribution = own_distribution
   )
   rows <- dplyr::mutate(rows,
     value = NA_real_, estimation_type = "derived",
     map_group = NA_integer_, re_structure = NA_character_,
     distribution_type = NA_character_, distribution = NA_character_
   )
+  template <- process_template(rows, target)
+  # The template's axis columns are all NA, which bind to any type, but
+  # not when no row is left, so a formula with no covariate writes no
+  # coefficient rows.
+  coefficients <- if (length(covariates) > 0) {
+    dplyr::mutate(template[rep(1, length(covariates)), ],
+      label = covariates, value = 0, estimation_type = "fixed_effects",
+      distribution_type = NA_character_, distribution = NA_character_
+    )
+  }
+  if (is.null(random)) {
+    return(replace_rows(
+      parameters, process[["is_target"]],
+      dplyr::bind_rows(rows, means, coefficients)
+    ))
+  }
   # Each grouping variable is a column of the rows: year is timing
   # (process_index_columns), and from is the axis the transition moves along.
   grouping <- strsplit(random[["grouping"]], ":")[[1]]
@@ -1039,7 +1184,6 @@ write_deviation_process <- function(parameters, process, estimation_type,
   grouping_columns[is_index] <- process_index_columns[grouping[is_index]]
   grouping_columns[grouping == "from"] <- process[["flow_axis"]]
   groups <- dplyr::distinct(rows[grouping_columns])
-  template <- process_template(rows, target)
   deviations <- template[rep(1, nrow(groups)), ]
   deviations[grouping_columns] <- groups
   deviations <- dplyr::mutate(deviations,
@@ -1049,6 +1193,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
   )
   hyperparameters <- list(
     means,
+    coefficients,
     deviations,
     dplyr::mutate(template,
       label = "sd", value = sd[["value"]],
@@ -1056,7 +1201,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
     )
   )
   if (random[["structure"]] == "ar1") {
-    hyperparameters[[4]] <- dplyr::mutate(template,
+    hyperparameters[[5]] <- dplyr::mutate(template,
       label = "rho", value = rho[["value"]],
       estimation_type = rho[["estimation_type"]]
     )
@@ -1081,7 +1226,9 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
                                    data) {
   target_terms <- as.list(formula[[2]])[-1]
   targets <- vapply(target_terms, deparse1, character(1))
-  check_correlated_formula(formula, target_terms, targets)
+  check_correlated_formula(
+    formula, target_terms, targets, partition_axes(parameters)
+  )
   check_one_correlated_process(parameters, module_name, fleet, transition_name)
   is_growth <- identical(module_name, "Growth")
   # Each target is its label, with the link of the scale it is estimated on,
@@ -1158,8 +1305,9 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
 #' year on at least 2 different labels
 #' @param target_terms The arguments of cbind().
 #' @param targets The arguments of cbind() as text.
+#' @param axes The axes of the partition, which are formula variables.
 #' @noRd
-check_correlated_formula <- function(formula, target_terms, targets) {
+check_correlated_formula <- function(formula, target_terms, targets, axes) {
   is_label <- vapply(target_terms, function(term) {
     is.name(term) || identical(term, length_difference) ||
       (is.call(term) && length(term) == 2 && is.name(term[[2]]))
@@ -1173,8 +1321,15 @@ check_correlated_formula <- function(formula, target_terms, targets) {
       written {.code {deparse1(length_difference)}}."
     ))
   }
-  formula_terms <- parse_process_formula(formula)
+  formula_terms <- parse_process_formula(formula, axes)
   random_term <- formula_terms[["random"]]
+  if (length(formula_terms[["covariates"]]) > 0) {
+    cli::cli_abort(c(
+      "x" = "A correlated process with the covariate{?s}
+      {.val {formula_terms[['covariates']]}} is not supported.",
+      "i" = "Give each target its own call to add a covariate."
+    ))
+  }
   if (!formula_terms[["has_mean"]]) {
     cli::cli_abort(c(
       "x" = "A correlated process with 0 is not supported.",
@@ -2412,9 +2567,20 @@ standard_estimation_type <- function(estimation_type) {
   dplyr::if_else(estimation_type == "not_estimated", "constant", estimation_type)
 }
 
-#' Split a process formula into its target, fixed term and random term
+#' Split a process formula into its target, fixed term, covariates and random
+#' term
+#'
+#' A bare name on the right that is not a formula variable (year, age, an
+#' axis of the partition, or the from and to levels of a transition) is a
+#' covariate, such as `SST` in `log(q) ~ 1 + SST + (1 | year)`. Each
+#' covariate adds its coefficient times its value in each year to the mean.
+#' The fixed term is then the rest: `1`, or 1 term that sets blocks.
+#'
+#' @param formula The process formula.
+#' @param level_variables The axes of the partition, which are formula
+#'   variables, not covariates.
 #' @noRd
-parse_process_formula <- function(formula) {
+parse_process_formula <- function(formula, level_variables = character(0)) {
   if (length(formula) != 3) {
     cli::cli_abort(c(
       "x" = "The formula has no target on the left.",
@@ -2440,12 +2606,27 @@ parse_process_formula <- function(formula) {
       "i" = "Use 1 random term per parameter."
     ))
   }
-  fixed <- right_terms[!is_random]
+  formula_variables <- c(
+    names(process_index_columns), "from", "to", level_variables
+  )
+  is_covariate <- !is_random & vapply(right_terms, function(term) {
+    is.name(term) && !as.character(term) %in% formula_variables
+  }, logical(1))
+  covariates <- vapply(right_terms[is_covariate], as.character, character(1))
+  if (anyDuplicated(covariates) > 0) {
+    cli::cli_abort(c(
+      "x" = "The formula names the covariate
+      {.val {unique(covariates[duplicated(covariates)])}} more than once.",
+      "i" = "Name each covariate once."
+    ))
+  }
+  fixed <- right_terms[!is_random & !is_covariate]
   if (length(fixed) > 1) {
     cli::cli_abort(c(
       "x" = "Additive fixed terms (e.g., {.code cut(age) + cut(year)}) need a
       design matrix, not a map, and are not supported.",
-      "i" = "Use an interaction ({.code :})."
+      "i" = "Use an interaction ({.code :}).",
+      "i" = covariate_name_hint
     ))
   }
   has_mean <- !any(is_zero)
@@ -2457,7 +2638,7 @@ parse_process_formula <- function(formula) {
       one or the other."
     ))
   }
-  if (!has_mean && !any(is_random)) {
+  if (!has_mean && !any(is_random) && length(covariates) == 0) {
     cli::cli_abort(c(
       "x" = "The formula has 0 and no random term.",
       "i" = "0 leaves out the mean of a process, such as
@@ -2471,6 +2652,7 @@ parse_process_formula <- function(formula) {
     has_mean = has_mean,
     fixed = fixed,
     fixed_variables = all.vars(fixed),
+    covariates = covariates,
     random = random,
     random_variables = if (!is.null(random)) strsplit(random[["grouping"]], ":")[[1]]
   )
@@ -2660,6 +2842,84 @@ check_shared_random_term <- function(random_term, target, level_variables) {
   }
   invisible(grouping)
 }
+
+#' Stop for a covariate term the model cannot fit
+#'
+#' A covariate's coefficient is a row labeled by the covariate's name, with
+#' the target's working label in `target_label`, as a process's own rows
+#' are (write_deviation_process()). So a covariate cannot share a name with
+#' those rows or with a column FIMS reserves.
+#'
+#' @param covariates The covariate names in the formula.
+#' @param target The target label.
+#' @param random_term The parsed random term, or NULL.
+#' @param process_mean The `process_mean` of the target's label.
+#' @noRd
+check_covariate_terms <- function(covariates, target, random_term,
+                                  process_mean) {
+  reserved <- intersect(
+    covariates, c(process_own_labels, partition_reserved_names)
+  )
+  if (length(reserved) > 0) {
+    cli::cli_abort(c(
+      "x" = "The covariate name{?s} {.val {reserved}} {?is/are} a name FIMS
+      reserves.",
+      "i" = "A covariate's coefficient is a row labeled by its name, beside
+      the process's own rows, such as {.val sd}. Give the covariate another
+      name, in the data and in the formula."
+    ))
+  }
+  # log_r varies around the stock-recruit curve, the states of numbers at
+  # age around the numbers predicted from the year before, and survival
+  # deviations around 0, as a mean would be confounded with M.
+  if (!is.na(process_mean)) {
+    cli::cli_abort(c(
+      "x" = "The formula for {.val {target}} has
+      {cli::qty(length(covariates))}the covariate{?s} {.val {covariates}},
+      but the model sets its mean.",
+      "i" = switch(target,
+        log_r = "Put the covariate on the recruitment deviations instead, as
+        {.code log_devs ~ 0 + SST + (1 | year)}.",
+        log_survival_devs = "Survival deviations vary around 0. A covariate
+        on survival is a covariate on M, as {.code log(M) ~ 1 + SST}.",
+        "A covariate adds to a mean that is a parameter."
+      )
+    ))
+  }
+  # A random walk has no mean, and its deviations are not shared across
+  # rows (check_shared_random_term()).
+  if (isTRUE(random_term[["structure"]] == "rw")) {
+    cli::cli_abort(c(
+      "x" = "The formula for {.val {target}} has a covariate and a random
+      walk.",
+      "i" = "A random walk with a covariate is not implemented. Use
+      {.code (1 | year)} or {.code ar1(1 | year)} for the variation the
+      covariate does not explain."
+    ))
+  }
+  invisible(covariates)
+}
+
+# A process's own rows on the scale the user writes and the scale the model
+# estimates (process_rules), and its mean and deviations. A covariate's
+# coefficient shares their target_label, so no covariate can have these
+# names.
+process_own_labels <- c(
+  "expected_mean", "deviation", "sd", "rho", "rho_age", "rho_year",
+  "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year",
+  "cholesky_correlation"
+)
+
+# The stops on a fixed term that may hold a covariate, such as log(SST),
+# end with this hint, as only a bare name is a covariate.
+covariate_name_hint <- "A covariate is a bare name, such as {.code SST} in
+{.code log(q) ~ 1 + SST}. Transform it in the data, before {.fn FIMSFrame}."
+
+# The stops on a fixed term that reads a vector of its own, such as
+# factor(block_id), end with this hint. Blocks given as 0/1 covariate rows
+# are tied to the years in the data, not to the order of the rows.
+block_covariate_hint <- "To set blocks from your own years, add a 0/1
+covariate to the data, such as {.code late} in {.code log(q) ~ 1 + late}."
 
 #' The flow levels of each transition row: the axis it moves along, and its
 #' `from` and `to` levels
@@ -2876,21 +3136,66 @@ evaluate_fixed_term <- function(fixed, rows, formula_environment,
       ))
     }
   }
-  # `year`, `age` and the axes come from the rows. Axes are factors with
-  # their levels in partition order, so `factor(year):area` is their
-  # interaction. Other names, such as a vector of breaks, come from where the
-  # formula was written.
-  axis_values <- lapply(stats::setNames(axes, axes), function(axis) {
-    factor(rows[[axis]], levels = unique(categories[[axis]]))
-  })
-  groups <- eval(
-    fixed,
-    c(
-      list(year = rows[["timing"]], age = rows[["age"]]), axis_values,
-      flow_levels[c("from", "to")]
-    ),
-    formula_environment
-  )
+  # `year`, `age` and the axes come from the rows, in the given order. Axes
+  # are factors with their levels in partition order, so `factor(year):area`
+  # is their interaction. Other names, such as a vector of breaks, come from
+  # where the formula was written.
+  evaluate_on <- function(order) {
+    axis_values <- lapply(stats::setNames(axes, axes), function(axis) {
+      factor(rows[[axis]][order], levels = unique(categories[[axis]]))
+    })
+    flows <- lapply(flow_levels[c("from", "to")], function(flow) flow[order])
+    tryCatch(
+      eval(
+        fixed,
+        c(
+          list(year = rows[["timing"]][order], age = rows[["age"]][order]),
+          axis_values, flows
+        ),
+        formula_environment
+      ),
+      error = function(condition) {
+        cli::cli_abort(c(
+          "x" = "The fixed term {.code {deparse1(fixed)}} stops:
+          {conditionMessage(condition)}",
+          "i" = covariate_name_hint
+        ))
+      }
+    )
+  }
+  groups <- evaluate_on(seq_len(nrow(rows)))
+  if (length(groups) != nrow(rows)) {
+    cli::cli_abort(c(
+      "x" = "The fixed term {.code {deparse1(fixed)}} gives {length(groups)}
+      value{?s} for {nrow(rows)} parameter row{?s}.",
+      "i" = "A fixed term sets blocks from year, age and the axes, as
+      {.code cut(year, c(-Inf, 10, Inf))}.",
+      "i" = block_covariate_hint,
+      "i" = covariate_name_hint
+    ))
+  }
+  # A term of each row's year, age and levels, such as cut(year, breaks),
+  # gives each row its group in any row order. A term that reads a vector
+  # from where the formula was written, such as factor(block_id) or
+  # year * SST, does not, and would set blocks with no tie to the rows. The
+  # rows are reordered 2 ways. A reversal misses a vector that reads the
+  # same reversed, and a shift by 1 misses a vector that row values hide in
+  # places, as in sex == "male" & late.
+  n_rows <- nrow(rows)
+  reorders <- list(rev(seq_len(n_rows)), c(seq_len(n_rows)[-1], 1L))
+  reads_own_values <- any(vapply(reorders, function(order) {
+    !identical(as.character(evaluate_on(order)), as.character(groups[order]))
+  }, logical(1)))
+  if (reads_own_values) {
+    cli::cli_abort(c(
+      "x" = "The fixed term {.code {deparse1(fixed)}} reads values that are
+      not the year, age or levels of each row.",
+      "i" = "A fixed term sets blocks from year, age and the axes, as
+      {.code cut(year, c(-Inf, 10, Inf))}.",
+      "i" = block_covariate_hint,
+      "i" = covariate_name_hint
+    ))
+  }
   if (anyNA(groups)) {
     cli::cli_abort(c(
       "x" = "The fixed term gives NA for {sum(is.na(groups))} row{?s}.",

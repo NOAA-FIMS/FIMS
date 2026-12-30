@@ -68,7 +68,9 @@ Details).
 \item Formula variables are the target's index columns: \code{year} (from
 \code{timing}) and \code{age}. A random term groups by \code{year}, \code{age} or
 \code{age:year}. With a partition, it can also group by axis levels, such as
-\code{(1 | area)} or \code{(1 | sex:year)} (see Details).
+\code{(1 | area)} or \code{(1 | sex:year)} (see Details). Any other name in the
+fixed term, such as \code{SST} in \code{log(q) ~ 1 + SST}, is a covariate (see
+Details).
 \item With no random term, the fixed term says which rows share 1 estimate.
 With a random term, it defines the \code{expected_mean} the process values
 vary around, and each estimated row is its own process value. \verb{0 +},
@@ -202,6 +204,52 @@ smaller sd pulls them closer together.
 These breaks fit data with years 1 to 30, as in \code{data_big}. When the data
 use calendar years, \code{year} is a calendar year, e.g.,
 \code{cut(year, c(-Inf, 2000, Inf))}.
+
+A fixed term is a function of the year, age and levels of each row, such
+as \code{cut(year, breaks)}, so a vector of blocks in row order stops. To set
+blocks from your own years, such as regime shifts, add a 0/1 covariate to
+the data. \code{log(q) ~ 1 + late}, with \code{late} 1 after year 15, fits the same
+as \code{log(q) ~ cut(year, c(-Inf, 15, Inf))}.
+
+A covariate, such as sea surface temperature (SST), has 1 value per year,
+given as data rows with \code{type = "covariate"} and its name in \code{fleet} (see
+\code{\link[=FIMSFrame]{FIMSFrame()}}). It adds 1 coefficient row, labeled by its name, on the
+scale of the target and starting at 0:
+\itemize{
+\item \code{log(q) ~ 1 + SST}: log q in each year is its mean plus the coefficient
+times the SST of that year.
+\item \code{log(q) ~ 1 + SST + ar1(1 | year)}: the same, plus an AR1 deviation by
+year for the variation SST does not explain.
+\item \code{log_devs ~ 0 + SST + (1 | year)} with \code{module_name = "Recruitment"}:
+each recruitment deviation is the coefficient times SST plus an iid
+deviation with mean 0.
+}
+
+The target then has 1 \code{derived} row per year, and its deviations are rows
+of their own (\code{deviation}), as in rule 4. The coefficient's
+\code{target_label} names the target, such as \code{log_q}. Several covariates add
+1 coefficient each, as in \code{log(q) ~ 1 + SST + NAO}. FIMS uses the values
+as given. Standardized values, with mean 0 and sd 1, make the
+coefficient the change in the target, on its scale, for 1 sd of the
+covariate. A covariate is a bare name: transform it, as \code{log(SST)} or
+\code{scale(SST)}, in the data. The values are exact, so \code{\link[=initialize_fims]{initialize_fims()}}
+stops when a year of the target has none. With Equilibrium initial
+numbers, \code{log_devs} start before the first model year, so the covariate
+needs those years too. A covariate cannot be used with \code{rw()} or
+\code{cbind()}, on a target with some constant values, on a growth parameter,
+or on a target whose mean the model sets: \code{log_r}, \code{log_numbers_at_age}
+and \code{log_survival_devs}. Covariates by age, and covariates with missing
+years or measurement error, are not implemented.
+
+A process on \code{log_devs} with \code{module_name = "Recruitment"}, such as
+\code{log_devs ~ 0 + ar1(1 | year)} or \code{log_devs ~ 0 + SST + (1 | year)},
+replaces the default recruitment process, with a message. The default is
+an iid process with mean 0 and the default recruitment \code{sd} row. As for
+\code{log_r}, the new process keeps the value and estimation type of that row
+unless \code{sd} is given. With no random term, as \code{log_devs ~ 0 + SST}, the
+process has no sd: the row is removed, and each deviation is the
+covariate's effect alone. A prior on that row stops. Add it after
+\code{add_process()}, as \code{add_priors(log(log_devs_sd) ~ normal(...), module_name = "Recruitment")}.
 
 \code{cbind()} on the left puts 1 process on several parameters of 1 module
 and fleet, whose deviations in each year are correlated:
@@ -451,6 +499,23 @@ parameters |>
   add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
     module_name = "Selectivity", fleet = "fleet1"
   )
+# A covariate, here made-up standardized SST. It starts in year -9, the
+# first recruitment deviation of the Equilibrium initial numbers.
+sst <- data.frame(
+  type = "covariate", fleet = "SST", timing = -9:30,
+  observed = as.vector(scale(sin(-9:30 / 3)))
+)
+data_sst <- FIMSFrame(dplyr::bind_rows(data_big, sst))
+# Survey log q that changes with SST, with AR1 deviations by year
+setup_default_parameters(data_sst) |>
+  add_process(log(q) ~ 1 + SST + ar1(1 | year),
+    module_name = "Catchability", fleet = "survey1"
+  ) |>
+  initialize_fims(data_sst) |>
+  fit_fims()
+# Recruitment deviations that change with SST
+setup_default_parameters(data_sst) |>
+  add_process(log_devs ~ 0 + SST + (1 | year), module_name = "Recruitment")
 }
 }
 \keyword{setup_default_parameters}

@@ -37,7 +37,7 @@ The input data for a FIMS model is a single long data frame with the following c
 
 Two drawbacks of the long format are (1) some information is duplicated, and (2) the long format is harder to read and understand by looking at the raw data frame. To meet this second challenge, the FIMS team is working on functions to summarize, visualize, and check for errors in the input data.
 
-The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "fecundity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
+The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "fecundity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length. "covariate" rows are not in the likelihood either. A process formula reads them, as described in the covariates section below.
 
 An optional `disposition` column is described in [Retained and discarded catch](#retained-and-discarded-catch) below.
 
@@ -671,4 +671,24 @@ FIMS::data_big |>
   ggplot2::scale_x_continuous(breaks = get_ages(data_4_model)) +
   geom_hline(yintercept = 0) +
   ggtitle("Age-to-length conversion for the data_big example data set")
+```
+
+## Covariates (`type == "covariate"`)
+
+A covariate is a value by year that a parameter can change with, such as sea surface temperature. Each row has the covariate's name in `fleet`, the year in `timing` and the value in `observed`, with `NA` in `age`, `length` and `uncertainty`. A covariate is not a fleet and is not in the likelihood. A process formula names it, such as `log(q) ~ 1 + SST + (1 | year)` (see `?add_process`).
+
+The name starts with a letter and has only letters, numbers and `_`, and no fleet can have it. A covariate does not set the model years, so its rows can start before the first model year. With the default Equilibrium initial numbers, the recruitment deviations of the cohorts in the first year start before it, so a covariate on them needs those years too. The values are exact. A year with `-999`, `NA` or no row is missing, and `initialize_fims()` stops when a parameter that reads the covariate needs that year. FIMS uses the values as given, so standardize them first if needed.
+
+`data_big` does not include covariates. The example below gives made-up values of sea surface temperature from year -9 to the last model year.
+
+```{r covariate}
+sst <- data.frame(
+  type = "covariate", fleet = "SST", timing = -9:30,
+  observed = as.vector(scale(sin(-9:30 / 3)))
+)
+data_with_sst <- FIMSFrame(dplyr::bind_rows(FIMS::data_big, sst))
+get_fleets(data_with_sst)
+get_data(data_with_sst) |>
+  dplyr::filter(type == "covariate") |>
+  head(3)
 ```

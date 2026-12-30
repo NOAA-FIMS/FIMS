@@ -129,7 +129,7 @@ initialize_fims <- function(parameters, data) {
   model_data[["jacobian"]] <- FALSE
   # Only a model with derived values has them, so the inputs of other models,
   # such as the packaged fits, do not change.
-  derived_parameters <- derived_parameter_specs(parameter_table, axes)
+  derived_parameters <- derived_parameter_specs(parameter_table, axes, data)
   if (length(derived_parameters) > 0) {
     model_data[["derived_parameters"]] <- derived_parameters
   }
@@ -158,7 +158,8 @@ initialize_fims <- function(parameters, data) {
   ))
   check_density_parameters(density_specs, parameter_table)
   # A parameter is used if a density reads it, if a prior scores it or its
-  # natural value, or if it is the mean of derived values.
+  # natural value, or if it is the mean or a covariate's coefficient of
+  # derived values.
   prior_targets <- unlist(lapply(density_specs, function(spec) {
     if (spec[["distribution_type"]] == "prior") spec[["target"]]
   }))
@@ -168,7 +169,8 @@ initialize_fims <- function(parameters, data) {
     parameter_table[["name"]][
       parameter_table[["natural_name"]] %in% prior_targets
     ],
-    unlist(lapply(derived_parameters, `[[`, "mean"))
+    unlist(lapply(derived_parameters, `[[`, "mean")),
+    unlist(lapply(derived_parameters, `[[`, "coefficients"))
   )))
   # Rows with a target_label belong to a prior or process, not a module. This
   # includes a process removed from its target, whose rows

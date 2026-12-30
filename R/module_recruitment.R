@@ -251,6 +251,79 @@ recruitment_declaration <- list(
   )
 )
 
+#' Clear the default recruitment process from the log_devs rows
+#'
+#' setup_default_Recruitment() writes log_devs as an iid normal process with
+#' mean 0 and an sd row that has no target_label. add_process() on log_devs
+#' writes a process of its own, such as `log_devs ~ 0 + ar1(1 | year)` or
+#' `log_devs ~ 0 + SST + (1 | year)`, so it clears the process columns of
+#' the log_devs rows and removes that sd row, with a message. The values and
+#' estimation types of log_devs are kept. The new process keeps the sd of
+#' the default row when add_process() is given no `sd` (`keeps_sd`), as for
+#' log_r. With no random term, as `log_devs ~ 0 + SST`, the process has no
+#' sd, and each log_devs value is the covariates' effect alone. A prior on
+#' the removed sd row stops, as it would have no target. log_devs with a
+#' process from add_process() are left as they are, so check_new_target()
+#' stops on a second call.
+#'
+#' @inheritParams add_process
+#' @param keeps_sd TRUE when the process takes the sd of the default
+#'   recruitment sd row, for the message.
+#' @param has_random TRUE when the formula has a random term, so the process
+#'   has an sd, for the message.
+#' @return The parameter tibble with the default process removed.
+#' @noRd
+replace_default_log_devs_process <- function(parameters, keeps_sd,
+                                             has_random) {
+  parameters <- add_process_columns(parameters)
+  is_recruitment <- parameters[["module_name"]] %in% "Recruitment"
+  is_log_devs <- is_recruitment & parameters[["label"]] %in% "log_devs" &
+    is.na(parameters[["target_label"]])
+  is_default_sd <- is_recruitment & parameters[["label"]] %in% "sd" &
+    is.na(parameters[["target_label"]])
+  has_own_rows <- any(is_recruitment &
+    parameters[["target_label"]] %in% "log_devs" &
+    !parameters[["distribution_type"]] %in% "prior")
+  is_default_process <- any(is_log_devs) && !has_own_rows &&
+    all(parameters[["distribution_type"]][is_log_devs] %in% "process") &&
+    all(is.na(parameters[["re_structure"]][is_log_devs])) &&
+    all(is.na(parameters[["map_group"]][is_log_devs]))
+  if (!is_default_process) {
+    return(parameters)
+  }
+  # A prior names the default sd row by its natural or working label, sd or
+  # log_sd (add_priors()).
+  has_sd_prior <- any(
+    is_recruitment & parameters[["distribution_type"]] %in% "prior" &
+      parameters[["target_label"]] %in% c("sd", "log_sd")
+  )
+  if (has_sd_prior) {
+    cli::cli_abort(c(
+      "x" = "The prior on the default recruitment {.val sd} would have no
+      target, as the process on {.val log_devs} replaces the default
+      process.",
+      "i" = "Remove the prior, and add it after {.fn add_process}, on the sd
+      of the process, as {.code add_priors(log(log_devs_sd) ~ normal(...),
+      module_name = \"Recruitment\")}."
+    ))
+  }
+  parameters[["distribution_type"]][is_log_devs] <- NA_character_
+  parameters[["distribution"]][is_log_devs] <- NA_character_
+  cli::cli_inform(c(
+    "i" = "Replaced the default recruitment process on {.val log_devs}.",
+    "i" = if (any(is_default_sd) && !has_random) {
+      "The process has no random term, so it has no sd, and the default
+      recruitment {.val sd} row is removed."
+    } else if (any(is_default_sd) && keeps_sd) {
+      "The process keeps the sd and estimation type of the default
+      recruitment {.val sd} row."
+    } else if (any(is_default_sd)) {
+      "The sd of the process comes from {.arg sd}."
+    }
+  ))
+  parameters[!is_default_sd, ]
+}
+
 #' Write the rows of log recruitment for its process
 #'
 #' log_r is log recruitment by year as a random effect, normal around the log
@@ -293,13 +366,19 @@ add_log_r_rows <- function(parameters, formula_terms, data,
       "i" = "Use {.code log_r ~ (1 | year)} or {.code log_r ~ ar1(1 | year)}."
     ))
   }
-  structures <- declared_rules() |>
-    dplyr::filter(
-      .data[["module_name"]] == "Recruitment",
-      .data[["label"]] == "log_r"
-    ) |>
-    dplyr::pull("process_structures") |>
-    unlist()
+  log_r_rules <- dplyr::filter(
+    declared_rules(),
+    .data[["module_name"]] == "Recruitment", .data[["label"]] == "log_r"
+  )
+  # A covariate stops here, before the log_devs rows are removed with a
+  # message.
+  if (length(formula_terms[["covariates"]]) > 0) {
+    check_covariate_terms(
+      formula_terms[["covariates"]], "log_r", random_term,
+      log_r_rules[["process_mean"]]
+    )
+  }
+  structures <- unlist(log_r_rules[["process_structures"]])
   is_by_year <- isTRUE(random_term[["structure"]] %in% structures) &&
     identical(formula_terms[["random_variables"]], "year")
   if (!is_by_year || !identical(formula_terms[["fixed"]], 1)) {

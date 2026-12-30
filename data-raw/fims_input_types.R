@@ -5,6 +5,7 @@ fims_input_types <- c(
   "index",
   "catch",
   "conditional_age_at_length",
+  "covariate",
   "fecundity_at_age",
   "length_bin",
   "length_comp",

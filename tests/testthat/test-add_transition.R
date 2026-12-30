@@ -645,7 +645,8 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = initialize_fims(held_flow, FIMSFrame(three_area_data)),
     regexp = paste0(
-      "\"Transition.Movement.logit_probability\"\\s+has\\s+a\\s+random(.|\n)*",
+      "\"Transition.Movement.logit_probability\"\\s+has\\s+derived\\s+",
+      "values(.|\n)*",
       "module_name\\s+==\\s+\"Transition\",\\s+transition_name\\s+==\\s+",
       "\"Movement\",\\s+label\\s+==\\s+\"logit_probability\""
     )

@@ -1063,15 +1063,17 @@ assemble_split_parameters <- function(parameters, splits) {
   parameters
 }
 
-#' Stop when a row of a target with shared deviations is not derived
+#' Stop when a row of a target with shared deviations or a covariate is not
+#' derived
 #'
 #' A process whose random effects are shared across rows by axis level or
-#' flow (add_process()) writes its deviations as rows of their own, and
-#' makes every row of its target derived: its mean plus the deviation of its
-#' group (derive_parameters()). A target row with another estimation type
-#' was edited afterward. The model would replace its value, or, when no row
-#' is derived, leave the process's deviations with nothing that reads them.
-#' So the check starts from the deviation rows, not from the derived rows.
+#' flow, or a formula with a covariate (add_process()), makes every row of
+#' its target derived: its mean plus each covariate's effect plus the
+#' deviation of its group (derive_parameters()). A target row with another
+#' estimation type was edited afterward. The model would replace its value,
+#' or, when no row is derived, leave the process's deviations and
+#' coefficients with nothing that reads them. So the check starts from the
+#' deviation and coefficient rows, not from the derived rows.
 #' A derived row holds NA, as the model computes its value. A number there
 #' would be ignored, so it stops too.
 #'
@@ -1082,12 +1084,16 @@ assemble_split_parameters <- function(parameters, splits) {
 check_derived_rows <- function(parameters, axes) {
   parameters <- add_process_columns(parameters)
   owner <- parameter_owner(parameters)
-  is_deviation <- parameters[["label"]] %in% "deviation" &
-    !is.na(parameters[["target_label"]])
+  # A covariate's coefficient is a process's own row that is not its mean,
+  # deviations, sd, rho or a prior (derived_value_sources()).
+  is_source <- !is.na(parameters[["target_label"]]) &
+    !parameters[["distribution_type"]] %in% "prior" &
+    (parameters[["label"]] %in% "deviation" |
+      !parameters[["label"]] %in% process_own_labels)
   processes <- dplyr::distinct(tibble::tibble(
-    module_name = parameters[["module_name"]][is_deviation],
-    owner = owner[is_deviation],
-    target = parameters[["target_label"]][is_deviation]
+    module_name = parameters[["module_name"]][is_source],
+    owner = owner[is_source],
+    target = parameters[["target_label"]][is_source]
   ))
   key_columns <- c("timing", "age", axes, intersect("to", names(parameters)))
   # The deviations name their target by the scale the model estimates it on,
@@ -1133,14 +1139,14 @@ check_derived_rows <- function(parameters, axes) {
     )
     if (nrow(edited) > 0) {
       cli::cli_abort(c(
-        "x" = "{.val {name}} has a random term shared across rows by axis
-        level or flow, and {cli::qty(nrow(edited))}{?a row is/rows are}
-        {.val {unique(edited[['estimation_type']])}}, not {.val derived}:
-        {.val {row_names(edited)}}.",
-        "i" = "{.fn add_process} sets these rows. Each value of a shared
-        random term is its mean plus a deviation, so a value edited
-        afterward would not keep its value. Constant values under a shared
-        random term are not implemented.",
+        "x" = "{.val {name}} has derived values, from a random term shared
+        across rows or a covariate, and {cli::qty(nrow(edited))}{?a row
+        is/rows are} {.val {unique(edited[['estimation_type']])}}, not
+        {.val derived}: {.val {row_names(edited)}}.",
+        "i" = "{.fn add_process} sets these rows. Each derived value is its
+        mean plus a deviation or a covariate's effect, so a value edited
+        afterward would not keep its value. Constant values among derived
+        values are not implemented.",
         "i" = "Count the rows by estimation type with
         {.code dplyr::count(dplyr::filter(parameters, module_name ==
         \"{module_name}\"{owner_filter}, label == \"{label}\"),
@@ -1148,13 +1154,14 @@ check_derived_rows <- function(parameters, axes) {
       ))
     }
     cli::cli_abort(c(
-      "x" = "{.val {name}} has a random term shared across rows by axis
-      level or flow, and {nrow(valued)} derived row{?s} {?has/have} a
-      number as {?its/their} value: {.val {row_names(valued)}}.",
-      "i" = "Each derived value is its mean plus a deviation, computed in
-      the model, so {.fn add_process} writes {.val NA} as the value of a
-      derived row. A number there would be ignored. Set start values on the
-      {.val expected_mean} or {.val deviation} rows instead.",
+      "x" = "{.val {name}} has derived values, from a random term shared
+      across rows or a covariate, and {nrow(valued)} derived row{?s}
+      {?has/have} a number as {?its/their} value: {.val {row_names(valued)}}.",
+      "i" = "Each derived value is its mean plus a deviation or a covariate's
+      effect, computed in the model, so {.fn add_process} writes {.val NA} as
+      the value of a derived row. A number there would be ignored. Set start
+      values on the {.val expected_mean}, {.val deviation} or coefficient
+      rows instead.",
       "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
       == \"{module_name}\"{owner_filter}, label == \"{label}\",
       !is.na(value))}."
@@ -1165,20 +1172,25 @@ check_derived_rows <- function(parameters, axes) {
 
 #' Where the values of each derived parameter come from
 #'
-#' A process whose random effects are shared across rows (add_process())
-#' makes its target's rows derived. Each is its mean plus its deviation
-#' (derived_value_sources()), so 1 deviation by year can be shared by every
-#' category. check_derived_rows() has checked that every row of such a
-#' target is derived.
+#' A process whose random effects are shared across rows, or a formula with
+#' a covariate (add_process()), makes its target's rows derived. Each is its
+#' mean, plus each covariate's coefficient times the covariate in its year,
+#' plus its deviation (derived_value_sources()). So 1 deviation by year can
+#' be shared by every category. check_derived_rows() has checked that every
+#' row of such a target is derived.
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param axes The axes of the partition.
+#' @param data The FIMSFrame, whose covariate rows give each covariate's
+#'   value by year.
 #' @return A list by derived parameter name. Each has the flat names of its
-#'   `mean` and `deviation`, the positions of each value's mean and
-#'   deviation in them, and the derived parameter's `positions`, `length`
-#'   and `dim` (NULL for a vector).
+#'   `mean`, its `deviation` (NULL with no random term) and its covariate
+#'   `coefficients`, the positions of each value's mean and deviation in
+#'   them, the `covariate_values` (1 row per value, 1 column per
+#'   coefficient), and the derived parameter's `positions`, `length` and
+#'   `dim` (NULL for a vector).
 #' @noRd
-derived_parameter_specs <- function(parameter_table, axes) {
+derived_parameter_specs <- function(parameter_table, axes, data) {
   is_derived <- parameter_table[["estimation_type"]] %in% "derived"
   names <- unique(parameter_table[["name"]][is_derived])
   lapply(stats::setNames(names, names), function(name) {
@@ -1188,25 +1200,32 @@ derived_parameter_specs <- function(parameter_table, axes) {
     deviations <- sources[["deviations"]]
     mean_of <- sources[["mean_of"]]
     deviation_of <- sources[["deviation_of"]]
-    if (length(unique(means[["name"]])) != 1 ||
-      length(unique(deviations[["name"]])) != 1 ||
-      anyNA(mean_of) || anyNA(deviation_of)) {
+    has_deviations <- nrow(deviations) > 0
+    if (length(unique(means[["name"]])) != 1 || anyNA(mean_of) ||
+      (has_deviations &&
+        (length(unique(deviations[["name"]])) != 1 || anyNA(deviation_of))) ||
+      (!has_deviations && nrow(sources[["coefficients"]]) == 0)) {
       cli::cli_abort(c(
         "x" = "The derived values of {.val {name}} do not each have 1
-        {.val expected_mean} row and 1 {.val deviation} row.",
+        {.val expected_mean} row, and 1 {.val deviation} row or a covariate.",
         "i" = "Each derived value is its mean plus the deviation of its
-        group. {.fn add_process} writes these rows. Check rows edited after
-        it."
+        group or a covariate's effect. {.fn add_process} writes these rows.
+        Check rows edited after it."
       ))
     }
+    coefficients <- sources[["coefficients"]]
     value <- shape_parameter(rows)
     list(
       mean = means[["name"]][1],
       mean_positions = value_position(means, shape_parameter(means))[mean_of],
-      deviation = deviations[["name"]][1],
-      deviation_positions = value_position(
-        deviations, shape_parameter(deviations)
-      )[deviation_of],
+      deviation = if (has_deviations) deviations[["name"]][1],
+      deviation_positions = if (has_deviations) {
+        value_position(deviations, shape_parameter(deviations))[deviation_of]
+      },
+      coefficients = coefficients[["name"]],
+      covariate_values = covariate_values(
+        data, coefficients[["original_label"]], rows[["timing"]], name
+      ),
       positions = value_position(rows, value),
       length = nrow(rows),
       dim = dim(value)
@@ -1214,18 +1233,79 @@ derived_parameter_specs <- function(parameter_table, axes) {
   })
 }
 
-#' The mean and deviation rows of each derived value
+#' The value of each covariate in each year
+#'
+#' @param data The FIMSFrame.
+#' @param covariates The covariate names.
+#' @param years The year of each derived value.
+#' @param name The derived parameter's flat name, for messages.
+#' @return A matrix with 1 row per year and 1 column per covariate.
+#' @noRd
+covariate_values <- function(data, covariates, years, name) {
+  rows <- dplyr::filter(get_data(data), .data[["type"]] %in% "covariate")
+  values <- matrix(
+    NA_real_,
+    nrow = length(years), ncol = length(covariates),
+    dimnames = list(NULL, covariates)
+  )
+  for (covariate in covariates) {
+    covariate_rows <- rows[rows[["fleet"]] %in% covariate, ]
+    if (nrow(covariate_rows) == 0) {
+      cli::cli_abort(c(
+        "x" = "The formula for {.val {name}} names the covariate
+        {.val {covariate}}, which the data do not have.",
+        "i" = "Give its values as data rows with
+        {.code type = \"covariate\"}, {.code fleet = \"{covariate}\"}, the
+        year in {.var timing} and the value in {.var observed}.",
+        "i" = "List the covariates in the data with
+        {.code dplyr::distinct(dplyr::filter(get_data(data), type ==
+        \"covariate\"), fleet)}."
+      ))
+    }
+    value <- covariate_rows[["observed"]][
+      match(years, covariate_rows[["timing"]])
+    ]
+    value[value %in% -999] <- NA
+    is_missing <- !is.finite(value)
+    if (any(is_missing)) {
+      missing_years <- unique(years[is_missing])
+      cli::cli_abort(c(
+        "x" = "The covariate {.val {covariate}} has no value in
+        {cli::qty(length(missing_years))}year{?s} {.val {missing_years}},
+        which {.val {name}} needs.",
+        "i" = "A covariate is exact, so it needs a value in every year of the
+        parameter its formula is on.",
+        "i" = if (any(missing_years < get_start_year(data))) {
+          "Years before the first model year are those of the cohorts in the
+          first year's numbers at age, whose recruitment deviations
+          Equilibrium initial numbers read. Give the covariate in those years
+          too."
+        },
+        "i" = "Find the rows with {.code dplyr::filter(get_data(data), type ==
+        \"covariate\", fleet == \"{covariate}\")}."
+      ))
+    }
+    values[, covariate] <- value
+  }
+  values
+}
+
+#' The mean, coefficient and deviation rows of each derived value
 #'
 #' Each derived row reads the expected_mean row with the same year, age and
 #' levels, and the deviation row whose year, age and levels it has. A
-#' deviation with NA on an axis or on `to` covers every level of it.
+#' deviation with NA on an axis or on `to` covers every level of it. A
+#' covariate's coefficient is 1 row of the process labeled by the
+#' covariate's name, so it is any of the process's own rows that is not its
+#' mean, deviations, sd, rho or a prior (process_own_labels).
 #'
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param rows The rows of 1 derived parameter.
 #' @param axes The axes of the partition.
-#' @return A list with the `means` and `deviations` rows of the process,
-#'   and for each derived row the row of its mean (`mean_of`) and of its
-#'   deviation (`deviation_of`), NA where there is not exactly 1.
+#' @return A list with the `means`, `deviations` and covariate
+#'   `coefficients` rows of the process, and for each derived row the row of
+#'   its mean (`mean_of`) and of its deviation (`deviation_of`), NA where
+#'   there is not exactly 1.
 #' @noRd
 derived_value_sources <- function(parameter_table, rows, axes) {
   owner <- parameter_owner(parameter_table)
@@ -1234,16 +1314,18 @@ derived_value_sources <- function(parameter_table, rows, axes) {
   )
   # A process's own rows name its target by the scale the model estimates
   # it on, such as log_q.
+  is_own <- parameter_table[["target_label"]] %in% rows[["label"]][1] &
+    parameter_table[["module_name"]] == rows[["module_name"]][1] &
+    owner %in% parameter_owner(rows)[1]
   process_rows <- function(label) {
-    parameter_table[
-      parameter_table[["original_label"]] %in% label &
-        parameter_table[["target_label"]] %in% rows[["label"]][1] &
-        parameter_table[["module_name"]] == rows[["module_name"]][1] &
-        owner %in% parameter_owner(rows)[1],
-    ]
+    parameter_table[is_own & parameter_table[["original_label"]] %in% label, ]
   }
   means <- process_rows("expected_mean")
   deviations <- process_rows("deviation")
+  coefficients <- parameter_table[
+    is_own & !parameter_table[["original_label"]] %in% process_own_labels &
+      !parameter_table[["distribution_type"]] %in% "prior",
+  ]
   row_keys <- function(table) do.call(paste, unname(as.list(table[key_columns])))
   deviation_of <- vapply(seq_len(nrow(rows)), function(row) {
     is_match <- rep(TRUE, nrow(deviations))
@@ -1256,12 +1338,14 @@ derived_value_sources <- function(parameter_table, rows, axes) {
   list(
     means = means,
     deviations = deviations,
+    coefficients = coefficients,
     mean_of = match(row_keys(rows), row_keys(means)),
     deviation_of = deviation_of
   )
 }
 
-#' Compute the values of each derived parameter: its mean plus deviation
+#' Compute the values of each derived parameter: its mean, plus each
+#' covariate's effect, plus its deviation
 #'
 #' @param parameters The flat parameter list, with split parameters put
 #'   back together.
@@ -1280,9 +1364,17 @@ derive_parameters <- function(parameters, model_data) {
   for (name in names(derived)) {
     spec <- derived[[name]]
     whole <- numeric(spec[["length"]])
-    whole[spec[["positions"]]] <-
-      parameters[[spec[["mean"]]]][spec[["mean_positions"]]] +
-      parameters[[spec[["deviation"]]]][spec[["deviation_positions"]]]
+    value <- parameters[[spec[["mean"]]]][spec[["mean_positions"]]]
+    if (!is.null(spec[["deviation"]])) {
+      value <- value +
+        parameters[[spec[["deviation"]]]][spec[["deviation_positions"]]]
+    }
+    # The covariates are data, so each effect is linear in its coefficient.
+    for (index in seq_along(spec[["coefficients"]])) {
+      value <- value + parameters[[spec[["coefficients"]][index]]] *
+        spec[["covariate_values"]][, index]
+    }
+    whole[spec[["positions"]]] <- value
     if (!is.null(spec[["dim"]])) {
       whole <- RTMB::matrix(whole, spec[["dim"]][1], spec[["dim"]][2])
     }
