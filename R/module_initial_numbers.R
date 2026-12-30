@@ -99,11 +99,11 @@ initial_numbers_forms <- list(
       tibble::tibble(
         label = "init_naa",
         age = get_ages(data),
-        value = exp(setup_default_log_init_naa(
+        value = setup_default_init_naa(
           n_ages = get_n_ages(data),
-          log_rzero = log(rzero),
-          log_M = log(natural_mortality)
-        )),
+          R0 = rzero,
+          M = natural_mortality
+        ),
         estimation_type = "fixed_effects"
       )
     },
