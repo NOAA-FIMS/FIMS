@@ -806,8 +806,9 @@ methods::setValidity(
       composition_types, data_types_with("layout", c("year_age", "year_length"))
     )
     for (present_type in intersect(by_year_compositions, present_types)) {
+      # NA rows are kept, so validate_composition_data() can name them.
       test <- object@data |>
-        dplyr::filter(.data$type == present_type, .data$observed != -999) |>
+        dplyr::filter(.data$type == present_type, !.data$observed %in% -999) |>
         dplyr::group_by(
           dplyr::across(dplyr::all_of(composition_columns)),
           .drop = FALSE
@@ -1152,6 +1153,11 @@ validate_uncertainty <- function(data) {
 
 validate_composition_data <- function(data) {
   composition_type <- pretty_type(unique(data[["type"]]))
+  # An NA bin is not read (inst/architecture/inputs.md). Its rows are set
+  # apart and only named when the other proportions do not sum to 1.
+  na_rows <- data[is.na(data[["observed"]]), ]
+  data <- data[!is.na(data[["observed"]]), ]
+  # A composition with no values is missing in that year.
   if (all(data[["observed"]] == -999)) {
     return(0)
   }
@@ -1173,10 +1179,27 @@ validate_composition_data <- function(data) {
   }
   sum_of_observed <- sum(data[["observed"]])
   if (all(units == "proportion") && abs(sum_of_observed - 1.0) > 1e-3) {
-    errors <- c(
-      errors,
-      "x" = "The sum is equal to {sum_of_observed}, not 1.0."
-    )
+    # An NA that leaves the other proportions short of 1 is named as the
+    # cause. A sum above 1 has another cause.
+    if (nrow(na_rows) > 0 && sum_of_observed < 1) {
+      is_length <- data[["type"]][1] %in%
+        data_types_with("layout", "year_length")
+      bin <- if (is_length) "length" else "age"
+      na_bins <- na_rows[[bin]]
+      errors <- c(
+        errors,
+        "x" = "{.var observed} is {.code NA} at
+        {bin}{cli::qty(length(na_bins))}{?s} {.val {na_bins}}, so the other
+        proportions sum to {round(sum_of_observed, 3)}, not 1.0. Give a
+        value at every {bin}, or -999 at every {bin} when the composition is
+        missing."
+      )
+    } else {
+      errors <- c(
+        errors,
+        "x" = "The sum is equal to {sum_of_observed}, not 1.0."
+      )
+    }
   }
   if (length(errors) > 0) {
     cli::cli_bullets(c(

@@ -592,6 +592,22 @@ test_that("`FIMSFrame()` returns correct outputs for edge cases", {
   #' @description Test that `FIMSFrame()` accepts 2 catch rows for a fleet and timing that differ in a column FIMS does not read, such as area.
   expect_no_error(FIMSFrame(data_catch_by_area))
 
+  missing_year <- dplyr::mutate(
+    data_big,
+    observed = dplyr::if_else(
+      type == "age_comp" & fleet == "fleet1" & timing == 1, NA_real_, observed
+    )
+  )
+  #' @description Test that `FIMSFrame()` accepts a composition that is NA at every age, as missing in that year.
+  expect_no_error(FIMSFrame(missing_year))
+  # Proportions from counts of 0 in a year are 0 / 0, which is NaN.
+  nan_year <- dplyr::mutate(
+    missing_year,
+    observed = dplyr::if_else(is.na(observed), NaN, observed)
+  )
+  #' @description Test that `FIMSFrame()` accepts a composition that is NaN at every age, as missing in that year.
+  expect_no_error(FIMSFrame(nan_year))
+
   #' @description Test that `get_data()` retrieves the data slot as a data frame when passed a data frame rather than a FIMSFrame object.
   expect_s3_class(get_data(data_big), "data.frame")
 
@@ -1600,6 +1616,60 @@ test_that("`FIMSFrame()` returns errors for `timing` and `timing_end` that break
       )
     )),
     regexp = "not the fishing window of its catch"
+  )
+})
+
+test_that("`FIMSFrame()` names an NA that leaves a composition short of 1", {
+  is_age_year <- data_big[["type"]] == "age_comp" &
+    data_big[["fleet"]] == "fleet1" & data_big[["timing"]] == 1
+  na_at_age_3 <- dplyr::mutate(
+    data_big,
+    observed = dplyr::if_else(is_age_year & age == 3, NA_real_, observed)
+  )
+  # Each bullet of the composition with the NA is a message.
+  bullets <- capture_messages(expect_error(
+    FIMSFrame(na_at_age_3),
+    regexp = "found\\s+in\\s+your\\s+age_comp"
+  ))
+  #' @description Test that `FIMSFrame()` names the age of an NA in a composition in proportions.
+  expect_match(
+    bullets, "`observed` is `NA` at age 3, so the other",
+    all = FALSE
+  )
+  #' @description Test that `FIMSFrame()` gives the NA message in place of the message on the sum.
+  expect_no_match(bullets, "sum is equal")
+  # Age 4 doubled, so the other proportions sum above 1 whatever the NA was.
+  above_1 <- dplyr::mutate(
+    na_at_age_3,
+    observed = dplyr::if_else(is_age_year & age == 4, 2 * observed, observed)
+  )
+  bullets <- capture_messages(expect_error(
+    FIMSFrame(above_1),
+    regexp = "found\\s+in\\s+your\\s+age_comp"
+  ))
+  #' @description Test that `FIMSFrame()` gives the message on the sum, not the NA message, when the other proportions sum above 1.
+  expect_match(bullets, "sum is equal", all = FALSE)
+  is_length_year <- data_big[["type"]] == "length_comp" &
+    data_big[["fleet"]] == "fleet1" & data_big[["timing"]] == 2
+  # The length bin with the largest proportion, so its NA leaves the others
+  # short of 1.
+  largest_bin <- data_big[["length"]][is_length_year][
+    which.max(data_big[["observed"]][is_length_year])
+  ]
+  na_at_length <- dplyr::mutate(
+    data_big,
+    observed = dplyr::if_else(
+      is_length_year & length == largest_bin, NA_real_, observed
+    )
+  )
+  bullets <- capture_messages(expect_error(
+    FIMSFrame(na_at_length),
+    regexp = "found\\s+in\\s+your\\s+length_comp"
+  ))
+  #' @description Test that `FIMSFrame()` names the length of an NA in a length composition.
+  expect_match(
+    bullets, paste0("`observed` is `NA` at length ", largest_bin),
+    all = FALSE
   )
 })
 
