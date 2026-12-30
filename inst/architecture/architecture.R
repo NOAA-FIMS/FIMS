@@ -373,7 +373,8 @@ draw <- function() {
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
       "key and disposition columns, timing and a survey's fraction of the",
-      "year, and inputs such as weight, maturity and fecundity at age."
+      "year, and inputs such as weight, maturity and fecundity at age, and",
+      "covariates."
     ),
     col = user
   )
@@ -1277,7 +1278,8 @@ draw_structure <- function() {
     file = "FIMSFrame() in R/fimsframe.R, and 1 R/data_type_<type>.R per type",
     note = paste(
       "Inputs read as data: weight, maturity and fecundity at age, ageing",
-      "error, length bins and the age\u00adto\u00adlength conversion."
+      "error, length bins, the age\u00adto\u00adlength conversion and",
+      "covariates."
     )
   )
   box_row(3, 97, 82.9, 89.8, list(
@@ -1351,7 +1353,7 @@ draw_structure <- function() {
       title = "Priors and processes", file = "R/setup_processes.R",
       body = paste(
         "Priors, penalties on quantities, and processes of values or states:",
-        "iid, AR1, 2D AR1 or random walk. cbind() correlates several",
+        "iid, AR1, 2D AR1 or random walk, with covariates. cbind() correlates",
         "values."
       )
     )
