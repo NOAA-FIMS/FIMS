@@ -13,20 +13,14 @@ data_4_model <- FIMSFrame(data_big)
 n_years <- get_n_years(data_4_model)
 start_year <- get_start_year(data_4_model)
 equilibrium <- setup_default_parameters(data_4_model)
-free <- setup_default_parameters(data_4_model, initial_numbers = "Free")
+free <- setup_default_parameters(data_4_model) |>
+  with_form(data_4_model, "InitialNumbers", "Free")
 switch_to_log_r <- function(parameters, formula = log_r ~ (1 | year), ...) {
   add_process(
     parameters, formula,
     module_name = "Recruitment", data = data_4_model, ...
   )
 }
-# Equilibrium with log_devs, the cohort rows up to the first year constant at
-# 0: the same model as Equilibrium under log_r, written with log_devs.
-is_cohort_row <- equilibrium[["label"]] %in% "log_devs" &
-  equilibrium[["timing"]] <= start_year
-zero_cohorts <- equilibrium
-zero_cohorts[["value"]][is_cohort_row] <- 0
-zero_cohorts[["estimation_type"]][is_cohort_row] <- "constant"
 # The report at the start values on 1 core, with numbers at age as a
 # [year, age] matrix.
 report_on <- function(parameters, core) {
@@ -47,13 +41,10 @@ report_on <- function(parameters, core) {
   report
 }
 # log_r at the stock-recruit curve of a log_devs model plus its deviations in
-# years 2 to 30, where log_devs and log_r give the same recruitment. With the
-# cohort rows constant, initialize_fims() warns that they do not inform the
-# estimated sd, which is the point of that model.
+# years 2 to 30, where log_devs and log_r give the same recruitment.
 with_log_r_values <- function(log_r_parameters, log_devs_parameters, core) {
-  log_devs_report <- suppressWarnings(report_on(log_devs_parameters, core))
-  is_deviation <- log_devs_parameters[["label"]] %in% "log_devs" &
-    log_devs_parameters[["timing"]] > start_year
+  log_devs_report <- report_on(log_devs_parameters, core)
+  is_deviation <- log_devs_parameters[["label"]] %in% "log_devs"
   is_log_r <- log_r_parameters[["label"]] %in% "log_r"
   log_r_parameters[["value"]][is_log_r] <-
     log_devs_report[["log_expected_recruitment"]] +
@@ -63,9 +54,16 @@ with_log_r_values <- function(log_r_parameters, log_devs_parameters, core) {
 # Distinct deviations in years 2 to 30.
 deviations <- seq(-0.4, 0.4, length.out = n_years - 1)
 with_deviations <- function(parameters) {
-  is_deviation <- parameters[["label"]] %in% "log_devs" &
-    parameters[["timing"]] > start_year
+  is_deviation <- parameters[["label"]] %in% "log_devs"
   parameters[["value"]][is_deviation] <- deviations
+  parameters
+}
+# Distinct deviations of the 11 cohorts below the plus group in the
+# first-year numbers at age of Equilibrium initial numbers.
+cohort_deviations <- seq(-0.3, 0.2, length.out = get_n_ages(data_4_model) - 1)
+with_cohort_deviations <- function(parameters) {
+  is_cohort <- parameters[["label"]] %in% "log_cohort_devs"
+  parameters[["value"]][is_cohort] <- cohort_deviations
   parameters
 }
 
@@ -160,51 +158,48 @@ test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is give
   )
 })
 
-test_that("`add_process()` removes the cohort deviations of Equilibrium initial numbers with a message", {
+test_that("`add_process()` keeps the cohort deviations of Equilibrium initial numbers", {
   withr::local_options(rlib_message_verbosity = "default")
-  #' @description Test that the switch under Equilibrium says it removed the 11 cohort log_devs rows.
+  #' @description Test that the switch says it removes the default recruitment sd row.
   expect_message(
     object = parameters <- switch_to_log_r(equilibrium),
-    regexp = "Removed the 11 .*log_devs.* rows up to the first model year"
+    regexp = "Removed the default recruitment .*sd.* row"
   )
-  #' @description Test that the switch under Equilibrium says how to estimate the first-year numbers at age.
-  expect_message(
-    object = switch_to_log_r(equilibrium),
-    regexp = "initial_numbers = \"Free\""
+  #' @description Test that the switch under Equilibrium keeps the 11 cohort deviation rows of InitialNumbers as they are.
+  expect_equal(
+    object = dplyr::filter(parameters, label == "log_cohort_devs"),
+    expected = dplyr::filter(
+      FIMS:::add_process_columns(equilibrium), label == "log_cohort_devs"
+    )
   )
   #' @description Test that log_r under Equilibrium starts in the 2nd model year, as under Free.
   expect_equal(
     object = parameters[["timing"]][parameters[["label"]] %in% "log_r"],
     expected = (start_year + 1):get_end_year(data_4_model)
   )
-  #' @description Test that the switch says it removes the default recruitment sd row.
-  expect_message(
-    object = switch_to_log_r(free),
-    regexp = "Removed the default recruitment .*sd.* row"
-  )
-  #' @description Test that the switch under Free says nothing of cohort rows, as Free initial numbers read no cohort deviations.
-  expect_no_message(
-    object = switch_to_log_r(free),
-    message = "up to the"
-  )
 })
 
-test_that("Equilibrium under log_r is log_devs with the cohort rows constant at 0, on both cores", {
-  # With no `sd`, log_r keeps the recruitment sd of log_devs.
-  log_r_parameters <- suppressMessages(switch_to_log_r(equilibrium))
-  log_devs_parameters <- with_deviations(zero_cohorts)
+test_that("Equilibrium gives the same model under log_r and log_devs, on both cores", {
+  # With no `sd`, log_r keeps the recruitment sd of log_devs, which also
+  # scores the cohort deviations.
+  log_r_parameters <- suppressMessages(switch_to_log_r(equilibrium)) |>
+    with_cohort_deviations()
+  log_devs_parameters <- equilibrium |>
+    with_deviations() |>
+    with_cohort_deviations()
   for (core in c("catch_at_age", "schedule")) {
-    log_devs_report <- suppressWarnings(report_on(log_devs_parameters, core))
+    log_devs_report <- report_on(log_devs_parameters, core)
     log_r_report <- log_r_parameters |>
       with_log_r_values(log_devs_parameters, core) |>
       report_on(core)
-    #' @description Test that Equilibrium under log_r starts the first year at the unfished numbers at age, on both cores.
+    #' @description Test that Equilibrium under log_r starts the first year at the unfished numbers at age times exp(cohort deviation), with none on the plus group, on both cores.
     expect_equal(
       object = log_r_report[["numbers_at_age"]][1, ],
-      expected = log_r_report[["unfished_numbers_at_age"]][1, ],
+      expected = log_r_report[["unfished_numbers_at_age"]][1, ] *
+        exp(c(cohort_deviations, 0)),
       label = core
     )
-    #' @description Test that log_r at the curve plus the deviations gives the numbers at age of log_devs with the cohort rows constant at 0, on both cores.
+    #' @description Test that log_r at the curve plus the deviations gives the numbers at age of log_devs, on both cores.
     expect_equal(
       object = log_r_report[["numbers_at_age"]],
       expected = log_devs_report[["numbers_at_age"]],
@@ -251,12 +246,11 @@ test_that("`log_r ~ ar1(1 | year)` keeps the stock-recruit curve as its mean", {
   )
 })
 
-test_that("a fitted Equilibrium model under log_r matches log_devs with the cohort rows constant at 0", {
+test_that("a fitted Equilibrium model under log_r matches log_devs", {
   skip_if(Sys.getenv("RUN_SLOW_TESTS") != "true", "Skipping: RUN_SLOW_TESTS is not set to true.")
   log_r_parameters <- suppressMessages(switch_to_log_r(equilibrium))
   for (core in c("catch_at_age", "schedule")) {
-    # initialize_fims() warns that constant cohort rows do not inform the
-    # sd, and fit_fims() may warn that the largest gradient is above 0.001.
+    # fit_fims() may warn that the largest gradient is above 0.001.
     objective_of <- function(parameters) {
       suppressWarnings(withr::with_options(
         list(fims.core = core),
@@ -265,16 +259,17 @@ test_that("a fitted Equilibrium model under log_r matches log_devs with the coho
           get_opt()
       ))[["objective"]]
     }
-    log_devs_objective <- objective_of(zero_cohorts)
+    log_devs_objective <- objective_of(equilibrium)
     log_r_objective <- log_r_parameters |>
-      with_log_r_values(zero_cohorts, core) |>
+      with_log_r_values(equilibrium, core) |>
       objective_of()
     # Each fit stops at the optimizer's tolerance, so they agree to 1e-8, not
-    # to the last digit.
-    #' @description Test that the fitted objective of Equilibrium under log_r is 3245.4455, as log_devs with the cohort rows constant at 0, on both cores.
+    # to the last digit. 3254.445812 is the fitted objective of the default
+    # Equilibrium model under log_devs.
+    #' @description Test that the fitted objective of Equilibrium is 3254.4458 under log_r and under log_devs, on both cores.
     expect_equal(
       object = c(log_r_objective, log_devs_objective),
-      expected = c(3245.445548, 3245.445548),
+      expected = c(3254.445812, 3254.445812),
       tolerance = 1e-8,
       label = core
     )
@@ -314,12 +309,6 @@ test_that("`add_process()` keeps log_r rows already in the tibble", {
       kept[["module_name"]] %in% "Recruitment" & kept[["label"]] %in% "sd"
     ],
     expected = "log_r"
-  )
-  withr::local_options(rlib_message_verbosity = "default")
-  #' @description Test that `add_process()` with log_r rows and no `data` finds the first model year from the other rows, for the message on cohort rows.
-  expect_message(
-    object = add_process(both, log_r ~ (1 | year), module_name = "Recruitment"),
-    regexp = "Removed the 11 .*log_devs.* rows up to the first model year"
   )
 })
 
@@ -373,14 +362,17 @@ test_that("`add_process()` on log_r returns correct error messages", {
     object = add_process(free, log_r ~ (1 | year), module_name = "Recruitment"),
     regexp = "no .*log_r.* rows, and `data` is not given"
   )
-  # Every log_devs row relabeled by hand, cohort rows included.
-  relabeled <- dplyr::mutate(
+  # log_r rows from the first model year, 1 more than the model reads.
+  from_first_year <- dplyr::mutate(
     equilibrium,
     label = dplyr::if_else(label == "log_devs", "log_r", label)
   )
-  #' @description Test that `initialize_fims()` stops on log_r rows before the 2nd model year under Equilibrium.
+  first_year_row <- dplyr::filter(from_first_year, label == "log_r")[1, ]
+  first_year_row[["timing"]] <- start_year
+  from_first_year <- dplyr::bind_rows(first_year_row, from_first_year)
+  #' @description Test that `initialize_fims()` stops on a log_r row in the first model year.
   expect_error(
-    object = initialize_fims(relabeled, data_4_model),
+    object = initialize_fims(from_first_year, data_4_model),
     regexp = "from the 2nd model year"
   )
 })

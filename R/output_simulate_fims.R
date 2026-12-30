@@ -70,27 +70,41 @@ simulate_fims <- function(fit, number_of_simulations = 1,
 
 #' New random effects from their process densities
 #'
-#' Only processes whose values are random effects are redrawn. A penalized
-#' process (fixed effects) keeps its fitted values, as do all other
-#' parameters. Constant values keep theirs (see process_densities()), and so
-#' does the first estimated value of a random walk, a fixed effect.
+#' Only random effects are redrawn. A penalized process (fixed effects) keeps
+#' its fitted values, as do all other parameters. Constant values keep theirs
+#' (see process_densities()), and so does the first estimated value of a
+#' random walk, a fixed effect.
 #'
 #' A process whose mean is a model quantity, such as log_r around the
 #' stock-recruit curve, is redrawn after the others, as its mean reads the
 #' population they drive. Its residuals are drawn at mean 0 with its own
-#' draw, iid or AR1. Then each value is set to its mean plus its residual,
-#' year by year, as the curve reads the recruitment of the years before
-#' (fill_process_means()).
+#' draw, iid or AR1. The cohort deviations joined to it
+#' (join_cohort_deviations()) are set at their draw first, as the curve
+#' reads the first-year numbers. Then each value is set to its mean plus its
+#' residual, year by year, as the curve reads the recruitment of the years
+#' before (fill_process_means()).
 #' @noRd
 redraw_random_effects <- function(parameters, input) {
   splits <- input[["model_data"]][["split_parameters"]]
   whole <- assemble_split_parameters(parameters, splits)
+  # Puts a target's redrawn values into the parameter list: its random part
+  # when it is split, or all of it when it is a random effect.
+  set_random_values <- function(parameters, target, value) {
+    if (utils::hasName(splits, target)) {
+      parameters[[paste0(target, "|random")]] <-
+        as.vector(value)[splits[[target]][["random"]]]
+    } else if (target %in% input[["random"]]) {
+      parameters[[target]] <- value
+    }
+    parameters
+  }
   population_mean_densities <- list()
   for (density in input[["model_data"]][["densities"]]) {
     if (density[["distribution_type"]] != "process") {
       next
     }
-    # A process scores 1 parameter, or several whose values are correlated.
+    # A process scores 1 parameter, several whose values are correlated, or
+    # the cohort deviations and the recruitment process values.
     targets <- density_targets(density)
     # Which of each target's values are random effects. A target split into
     # random and fixed values has its random positions in `splits`.
@@ -106,7 +120,7 @@ redraw_random_effects <- function(parameters, input) {
     }
     # A correlated process draws each year's values of its targets together,
     # so a year cannot have a random value whose partner is a fixed effect.
-    if (length(unique(is_random)) > 1) {
+    if (density[["family"]] == "dmvnorm" && length(unique(is_random)) > 1) {
       cli::cli_abort(c(
         "x" = "Cannot redraw the random effects of {.val {targets}}.",
         "i" = "They are 1 correlated process, which draws each year's values
@@ -115,7 +129,7 @@ redraw_random_effects <- function(parameters, input) {
         "i" = "Use {.code simulate_fims(fit, random_effects = \"keep\")}."
       ))
     }
-    if (density[["expected"]][[1]][["kind"]] == "population") {
+    if (any(is_population_mean(density))) {
       population_mean_densities <- c(population_mean_densities, list(density))
       next
     }
@@ -127,24 +141,14 @@ redraw_random_effects <- function(parameters, input) {
         inputs[["hyperparameters"]]
       )
     )
-    # Only a process on 1 target can leave constant values out (positions).
-    positions <- density[["observed"]][[1]][["positions"]]
-    if (!is.null(positions)) {
-      drawn <- replace(whole[[targets[[1]]]], positions, drawn)
-    }
-    # Several targets' values are joined target by target (density_inputs()),
-    # so the draws are split back the same way.
-    target_of_value <- rep(seq_along(targets), lengths(whole[targets]))
-    for (index in seq_along(targets)) {
-      target <- targets[[index]]
+    # The values of several targets are joined target by target
+    # (density_inputs()), so the draws are split back the same way.
+    for (target_values in density_target_values(density, whole)) {
+      target <- target_values[["name"]]
       value <- whole[[target]]
-      value[] <- as.vector(drawn)[target_of_value == index]
-      if (utils::hasName(splits, target)) {
-        parameters[[paste0(target, "|random")]] <-
-          as.vector(value)[splits[[target]][["random"]]]
-      } else {
-        parameters[[target]] <- value
-      }
+      value[target_values[["positions"]]] <-
+        as.vector(drawn)[target_values[["index"]]]
+      parameters <- set_random_values(parameters, target, value)
     }
   }
   if (length(population_mean_densities) == 0) {
@@ -154,21 +158,31 @@ redraw_random_effects <- function(parameters, input) {
   model <- model_predictions(parameters, model_data)
   residuals <- list()
   for (density in population_mean_densities) {
-    target <- density_targets(density)
     inputs <- density_inputs(density, model[["parameters"]], model, model_data)
-    residuals[[target]] <- do.call(
+    residual <- as.vector(do.call(
       density_draw(density),
       c(
         list(inputs[["observed"]], 0 * inputs[["expected"]]),
         inputs[["hyperparameters"]]
       )
-    )
-    # fill_process_means() sets the missing values, so the random effects are
-    # NA here and the fixed values are kept.
-    if (utils::hasName(splits, target)) {
-      parameters[[paste0(target, "|random")]][] <- NA
-    } else {
-      parameters[[target]][] <- NA
+    ))
+    target_values <- density_target_values(density, whole)
+    is_mean_filled <- is_population_mean(density)
+    for (index in seq_along(target_values)) {
+      target <- target_values[[index]][["name"]]
+      positions <- target_values[[index]][["positions"]]
+      value_index <- target_values[[index]][["index"]]
+      value <- whole[[target]]
+      if (is_mean_filled[[index]]) {
+        # fill_process_means() sets the missing values, so the random
+        # effects are NA here and the fixed values are kept.
+        residuals[[target]] <- residual[value_index]
+        value[positions] <- NA
+      } else {
+        value[positions] <- residual[value_index] +
+          as.vector(inputs[["expected"]])[value_index]
+      }
+      parameters <- set_random_values(parameters, target, value)
     }
   }
   fill_process_means(parameters, model_data, residuals)

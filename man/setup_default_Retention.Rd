@@ -117,7 +117,9 @@ models default to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
-\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}). Choose another
+form by replacing the InitialNumbers rows, as for any other module (see
+the examples of \code{\link[=setup_default_parameters]{setup_default_parameters()}}).
 
 No fleet has retention rows, so every fleet keeps every fish it catches.
 Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.

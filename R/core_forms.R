@@ -17,8 +17,10 @@
 # - by_age: "each" when the model reads 1 value per age, so each age needs a
 #   row. "each_or_all" when it takes 1 row per age or 1 row with no age for
 #   every age. "each_after_first" when it reads 1 value per age above the
-#   youngest, such as survival deviations. NA otherwise: the label is 1 value
-#   for every age, and initialize_fims() stops on its rows with an age.
+#   youngest, such as survival deviations. "each_before_last" when it reads
+#   1 value per age below the plus group, such as the cohort deviations of
+#   Equilibrium initial numbers. NA otherwise: the label is 1 value for every
+#   age, and initialize_fims() stops on its rows with an age.
 # - by_year: "no" when the model reads 1 value for all years. "after_first"
 #   when it reads 1 value per model year from the 2nd, such as survival
 #   deviations. NA when the label may vary by year.
@@ -47,7 +49,9 @@
 # The values each rule column can take. The bounds are checked with the
 # transformation (labels_with_wrong_bounds()).
 rule_values <- list(
-  by_age = c("each", "each_or_all", "each_after_first", NA),
+  by_age = c(
+    "each", "each_or_all", "each_after_first", "each_before_last", NA
+  ),
   by_year = c("no", "after_first", NA),
   per_category = c(TRUE, FALSE),
   transformation = c("identity", "log", "logit")

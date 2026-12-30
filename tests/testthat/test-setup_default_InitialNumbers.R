@@ -15,18 +15,21 @@ n_ages <- get_n_ages(data_4_model)
 
 ## IO correctness ----
 test_that("setup_default_InitialNumbers() works with correct inputs", {
-  #' @description Test that the default initial numbers are the Equilibrium form, with 1 constant log_init_rzero_offset of 0 and no age.
+  #' @description Test that the default initial numbers are the Equilibrium form, with 1 constant log_init_rzero_offset of 0 and no age, then 1 log_cohort_devs random effect of 0 per age below the plus group.
   expect_equal(
     object = setup_default_InitialNumbers(data_4_model)[
       c(
         "module_name", "module_type", "label", "age", "value",
-        "estimation_type"
+        "estimation_type", "distribution_type", "distribution"
       )
     ],
     expected = tibble::tibble(
       module_name = "InitialNumbers", module_type = "Equilibrium",
-      label = "log_init_rzero_offset", age = NA_real_, value = 0,
-      estimation_type = "constant"
+      label = c("log_init_rzero_offset", rep("log_cohort_devs", n_ages - 1)),
+      age = c(NA_real_, as.numeric(ages[-n_ages])), value = 0,
+      estimation_type = c("constant", rep("random_effects", n_ages - 1)),
+      distribution_type = c(NA_character_, rep("process", n_ages - 1)),
+      distribution = c(NA_character_, rep("Dnorm", n_ages - 1))
     )
   )
   free <- setup_default_InitialNumbers(data_4_model, "Free")
@@ -56,11 +59,10 @@ test_that("setup_default_InitialNumbers() works with correct inputs", {
     object = free,
     expected = names(FIMS:::setup_default_parameters_template())
   )
-  #' @description Test that setup_default_parameters() with Free initial numbers writes the Free InitialNumbers rows and no Population init_naa rows.
+  #' @description Test that setup_default_parameters() writes no init_naa rows in any module, as its default initial numbers are Equilibrium.
   expect_equal(
-    object = setup_default_parameters(data_4_model, initial_numbers = "Free") |>
-      dplyr::filter(label == "init_naa"),
-    expected = free
+    object = sum(setup_default_parameters(data_4_model)[["label"]] == "init_naa"),
+    expected = 0
   )
 })
 

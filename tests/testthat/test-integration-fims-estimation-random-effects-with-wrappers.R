@@ -21,10 +21,8 @@ test_that("1. estimation test with recruitment re on log_r", {
 
   # The initial numbers at age are set from the operating model below, so
   # they are Free.
-  parameters <- setup_default_parameters(
-    data = fims_data,
-    initial_numbers = "Free"
-  ) |>
+  parameters <- setup_default_parameters(fims_data) |>
+    with_form(fims_data, "InitialNumbers", "Free") |>
     dplyr::mutate(
       label = dplyr::if_else(
         module_name == "Recruitment" & label == "log_devs",
@@ -112,10 +110,8 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
   clear()
   # The initial numbers at age are set from the operating model below, so
   # they are Free.
-  parameters_log_devs <- setup_default_parameters(
-    data = fims_data,
-    initial_numbers = "Free"
-  ) |>
+  parameters_log_devs <- setup_default_parameters(fims_data) |>
+    with_form(fims_data, "InitialNumbers", "Free") |>
     dplyr::rows_update(
       y = tibble::tibble(
         module_name = "Fleet",

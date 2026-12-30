@@ -102,7 +102,7 @@ initialize_fims <- function(parameters, data) {
     check_catch_and_index_rows_by_year(data)
   }
   check_parameters_not_by_year(parameters)
-  check_parameter_years(parameters, years, get_ages(data), axes)
+  check_parameter_years(parameters, years, axes)
   # With axes, check_parameter_axes() checked the ages of each category's
   # rows when it read the partition.
   if (length(axes) == 0) {
@@ -662,9 +662,10 @@ parameter_row_names <- function(rows) {
 #' in each year. Rows at other ages would be read against the wrong ages, or
 #' recycled with no error. A label with the by_age rule "each_after_first",
 #' such as log_survival_devs, needs a row for each age above the youngest
-#' instead. A row with no age gives 1 value for every age,
-#' which only labels with the by_age rule "each_or_all" can have, such as
-#' M and proportion_female. A label with no by_age rule is not read by
+#' instead, and one with "each_before_last", such as log_cohort_devs, a row
+#' for each age below the plus group. A row with no age gives 1 value for
+#' every age, which only labels with the by_age rule "each_or_all" can have,
+#' such as M and proportion_female. A label with no by_age rule is not read by
 #' age, and check_values_not_by_age() has already stopped its rows with an
 #' age. The model reads all of 1 category's values with no age or all by age,
 #' and all with no year or all by year. 2 rows at the same age and year are
@@ -675,14 +676,14 @@ parameter_row_names <- function(rows) {
 #' @param ages The ages of the model.
 #' @param name The parameter's name (parameter_row_names()).
 #' @param by_age The parameter's by_age rule: "each", "each_or_all",
-#'   "each_after_first" or NA (parameter_rules()).
+#'   "each_after_first", "each_before_last", or NA (parameter_rules()).
 #' @param category The category's label, or NULL with no axes.
 #' @return NULL, or the bullets of a cli message: the problem ("x"), what the
 #'   parameter needs ("i"), and how to find its rows ("i").
 #' @noRd
 check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
   label <- rows[["label"]][1]
-  is_by_age <- by_age %in% c("each", "each_after_first")
+  is_by_age <- by_age %in% c("each", "each_after_first", "each_before_last")
   if (is.na(by_age)) {
     return(NULL)
   }
@@ -692,6 +693,12 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
   if (by_age %in% "each_after_first") {
     ages <- ages[-1]
     which_ages <- "ages above the youngest"
+  }
+  # Cohort deviations have no row at the plus group, which holds many
+  # cohorts.
+  if (by_age %in% "each_before_last") {
+    ages <- ages[-length(ages)]
+    which_ages <- "ages below the plus group"
   }
   of_category <- if (is.null(category)) {
     ""
@@ -814,8 +821,9 @@ check_parameter_ages <- function(parameters, ages) {
   parameters <- add_process_columns(parameters)
   by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's own rows (with a target_label) are not values by age.
-  is_by_age <- by_age_rule %in% c("each", "each_or_all", "each_after_first") &
-    is.na(parameters[["target_label"]])
+  is_by_age <- by_age_rule %in% c(
+    "each", "each_or_all", "each_after_first", "each_before_last"
+  ) & is.na(parameters[["target_label"]])
   by_age <- parameters[is_by_age, ]
   by_age_rule <- by_age_rule[is_by_age]
   names <- parameter_row_names(by_age)
@@ -856,7 +864,9 @@ check_values_not_by_age <- function(parameters) {
     names <- unique(parameter_row_names(by_age))
     rules <- declared_rules()
     read_by_age <- unique(rules[["label"]][
-      rules[["by_age"]] %in% c("each", "each_or_all", "each_after_first")
+      rules[["by_age"]] %in% c(
+        "each", "each_or_all", "each_after_first", "each_before_last"
+      )
     ])
     is_ewaa <- by_age[["module_name"]] == "Growth" &
       by_age[["label"]] == "weight_at_age"
@@ -925,17 +935,12 @@ check_parameters_not_by_year <- function(parameters) {
 #' timing. A penalty on a model quantity, such as spawning biomass, has rows
 #' only in the years it scores, which quantity_prior_density() checks.
 #'
-#' Recruitment deviations (log_devs) start in the 2nd model year with Free
-#' initial numbers, whose values include the first year's recruits. With
-#' Equilibrium initial numbers, log_devs also cover the cohorts in the
-#' first-year numbers at age except the plus group, from up to n_ages - 2
-#' years before the first year.
-#'
-#' Labels with the by_year rule "after_first" start in the 2nd model year
-#' with either InitialNumbers form, as the first year's numbers at age come
-#' from the initial numbers: log recruitment (log_r), whose mean, the
-#' stock-recruit curve, reads the spawning biomass of the year before, and
-#' survival deviations (log_survival_devs).
+#' Recruitment deviations (log_devs) start in the 2nd model year, as the
+#' first year's recruits are in the initial numbers. Labels with the by_year
+#' rule "after_first" start in the 2nd model year for the same reason: log
+#' recruitment (log_r), whose mean, the stock-recruit curve, reads the
+#' spawning biomass of the year before, and survival deviations
+#' (log_survival_devs).
 #'
 #' The deviations need their years even when no other parameter is given by
 #' year. The rows of their process or prior, such as a log_sd by year, have
@@ -943,12 +948,10 @@ check_parameters_not_by_year <- function(parameters) {
 #'
 #' @inheritParams initialize_fims
 #' @param years The model years.
-#' @param ages The model ages.
 #' @param axes The axes of the partition. Each set of levels needs its own
 #'   years.
 #' @noRd
-check_parameter_years <- function(parameters, years, ages,
-                                  axes = character(0)) {
+check_parameter_years <- function(parameters, years, axes = character(0)) {
   parameters <- add_process_columns(parameters)
   # The by_year rule of each row's label, or of its target_label for the rows
   # of a process or prior, which have the years of their target. A row with a
@@ -959,24 +962,7 @@ check_parameter_years <- function(parameters, years, ages,
     label = dplyr::coalesce(.data[["target_label"]], .data[["label"]]),
     target_label = NA_character_
   ))[["by_year"]]
-  cohort_form <- Filter(
-    initial_numbers_reads_cohort_devs,
-    module_type(parameters, "InitialNumbers")
-  )
-  reads_cohort_devs <- length(cohort_form) > 0
   deviation_years <- years[-1]
-  if (reads_cohort_devs) {
-    log_devs_years <- parameters[["timing"]][
-      parameters[["module_name"]] %in% "Recruitment" &
-        parameters[["label"]] %in% "log_devs" &
-        is.na(parameters[["target_label"]])
-    ]
-    first_deviation_year <- max(
-      min(c(log_devs_years, years[1]), na.rm = TRUE),
-      years[1] - (length(ages) - 2)
-    )
-    deviation_years <- first_deviation_year:years[length(years)]
-  }
   parameters[["name"]] <- dplyr::if_else(
     is.na(parameters[["fleet"]]),
     paste(parameters[["module_name"]], flat_label(parameters), sep = "."),
@@ -1085,27 +1071,21 @@ check_parameter_years <- function(parameters, years, ages,
     if (anyNA(rows[["timing"]]) ||
       !identical(as.numeric(given_years), as.numeric(expected_years))) {
       no_timing <- if (anyNA(rows[["timing"]])) ", some with no timing" else ""
-      first_year <- if (is_after_first) {
-        "the 2nd model year"
-      } else if (!is_deviation) {
-        "model year"
-      } else if (!reads_cohort_devs) {
+      first_year <- if (is_after_first || is_deviation) {
         "the 2nd model year"
       } else {
-        "year"
+        "model year"
       }
       why <- if (is_after_first) {
-        " The first year's numbers at age come from the initial numbers."
-      } else if (!is_deviation) {
-        ""
-      } else if (!reads_cohort_devs) {
-        " Recruitment in the first year comes from the initial numbers at
+        "The first year's numbers at age come from the initial numbers."
+      } else if (is_deviation && any(given_years <= years[1])) {
+        "Recruitment in the first year comes from the initial numbers at
+        age. The deviations of the cohorts in them are the
+        {.val log_cohort_devs} rows of InitialNumbers, 1 per age below the
+        plus group (see {.fn setup_default_InitialNumbers})."
+      } else if (is_deviation) {
+        "Recruitment in the first year comes from the initial numbers at
         age."
-      } else {
-        cli::format_inline(" With {cohort_form[1]} initial numbers, log_devs
-        start in the first model year or up to {.val {length(ages) - 2}}
-        years before it, 1 for each cohort in the first-year numbers at age
-        except the plus group.")
       }
       cli::cli_abort(c(
         "x" = "{.val {name}} has {.val {nrow(rows)}} row{?s} for the
@@ -1113,7 +1093,8 @@ check_parameter_years <- function(parameters, years, ages,
         "i" = "It needs rows for each year from {first_year}
         {.val {expected_years[1]}} to
         {.val {expected_years[length(expected_years)]}}, with the year in
-        {.var timing}.{why}",
+        {.var timing}.",
+        "i" = why,
         "i" = "Count the rows by year with {.code dplyr::filter(parameters,
         module_name == \"{rows[['module_name']][1]}\",
         label == \"{rows[['label']][1]}\") |> dplyr::count(fleet,
@@ -1367,7 +1348,7 @@ check_initialize_inputs <- function(parameters, data) {
     ))
   }
 
-  check_recruitment_process(parameters)
+  check_recruitment_process(parameters, get_n_years(data))
   check_steep_max(parameters)
   check_module_rows(parameters)
 
@@ -1623,11 +1604,32 @@ check_steep_max <- function(parameters) {
 
 #' Check that the recruitment process and its parameters agree
 #'
+#' Recruitment after the first year needs log_devs or log_r rows. A 1-year
+#' model has none, as its recruits are in the initial numbers.
+#'
 #' @inheritParams initialize_fims
+#' @param n_years The number of model years.
 #' @noRd
-check_recruitment_process <- function(parameters) {
+check_recruitment_process <- function(parameters, n_years) {
   check_recruitment_rows <- "Check the Recruitment rows with
     {.code dplyr::filter(parameters, module_name == \"Recruitment\")}."
+  has_process_rows <- any(
+    parameters[["module_name"]] == "Recruitment" &
+      parameters[["label"]] %in% names(recruitment_process_functions)
+  )
+  if (!has_process_rows && n_years > 1) {
+    cli::cli_abort(c(
+      "x" = "The parameters have no Recruitment {.val log_devs} or
+      {.val log_r} rows.",
+      "i" = "Recruitment after the first year needs 1 of them for each year
+      from the 2nd model year. {.code setup_default_Recruitment(data)}
+      gives the {.val log_devs} rows.",
+      "i" = check_recruitment_rows
+    ))
+  }
+  if (!has_process_rows) {
+    return(invisible(TRUE))
+  }
   process_rows <- dplyr::filter(
     parameters,
     .data[["module_name"]] == "Recruitment",

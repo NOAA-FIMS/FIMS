@@ -50,8 +50,12 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
       ) |>
       dplyr::distinct(module_name, label),
     expected = tibble::tibble(
-      module_name = c("NaturalMortality", "InitialNumbers", "Population"),
-      label = c("M", "log_init_rzero_offset", "proportion_female")
+      module_name = c(
+        "NaturalMortality", "InitialNumbers", "InitialNumbers", "Population"
+      ),
+      label = c(
+        "M", "log_init_rzero_offset", "log_cohort_devs", "proportion_female"
+      )
     )
   )
 })

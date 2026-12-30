@@ -64,10 +64,8 @@ with_values <- function(parameters, values) {
 # The same model in 2 sexes, the 1-sex model split evenly
 # (uniform_partition()), with M estimated. M and growth are shared by both
 # sexes, so each is 1 value.
-two_sex <- setup_default_parameters(
-  data_von_bertalanffy,
-  initial_numbers = "Free"
-) |>
+two_sex <- setup_default_parameters(data_von_bertalanffy) |>
+  with_form(data_von_bertalanffy, "InitialNumbers", "Free") |>
   uniform_partition() |>
   dplyr::mutate(estimation_type = dplyr::if_else(
     label == "M", "fixed_effects", estimation_type
@@ -75,7 +73,8 @@ two_sex <- setup_default_parameters(
 # The 2-sex model with M by sex: 0.2 for females and 0.3 for males.
 # Growth is shared by both sexes. The sexes are given in `levels` order.
 two_sex_parameters <- function(levels = c("female", "male")) {
-  setup_default_parameters(data_von_bertalanffy, initial_numbers = "Free") |>
+  setup_default_parameters(data_von_bertalanffy) |>
+    with_form(data_von_bertalanffy, "InitialNumbers", "Free") |>
     uniform_partition(levels = levels) |>
     add_process(log(M) ~ sex, module_name = "NaturalMortality") |>
     dplyr::mutate(value = dplyr::if_else(
@@ -647,10 +646,8 @@ test_that("a multivariate normal prior on values at 3 levels scores each value g
     c(1, 0.3, -0.2, 0.3, 1, 0.5, -0.2, 0.5, 1), 3
   )
   level_sigma <- level_correlation * outer(level_sd, level_sd)
-  three_levels <- setup_default_parameters(
-    area_data,
-    initial_numbers = "Free"
-  ) |>
+  three_levels <- setup_default_parameters(area_data) |>
+    with_form(area_data, "InitialNumbers", "Free") |>
     uniform_partition(axis = "area", levels = areas) |>
     add_process(log(M) ~ area, module_name = "NaturalMortality") |>
     add_process(
@@ -993,10 +990,8 @@ test_that("`initialize_fims()` errors for a multivariate normal prior on targets
   area_data <- FIMSFrame(data_with_axis(
     axis = "area", fecundity = list(north = 1, middle = 1, south = 1)
   ))
-  area_prior <- setup_default_parameters(
-    area_data,
-    initial_numbers = "Free"
-  ) |>
+  area_prior <- setup_default_parameters(area_data) |>
+    with_form(area_data, "InitialNumbers", "Free") |>
     uniform_partition(axis = "area", levels = areas) |>
     add_process(log(M) ~ area, module_name = "NaturalMortality") |>
     add_process(

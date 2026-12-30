@@ -162,12 +162,17 @@ owned_module_types <- function(parameters, owner, fleet = NA) {
 
 #' The recruitment process: log_devs or log_r
 #'
-#' When the tibble has both, the model uses log_devs and says so.
+#' When the tibble has both, the model uses log_devs and says so. A 1-year
+#' model has neither (check_recruitment_process()), so it takes log_devs,
+#' which no year reads.
 #'
 #' @param recruitment_labels The labels of the Recruitment rows.
 #' @noRd
 recruitment_process_type <- function(recruitment_labels) {
   process <- intersect(names(recruitment_process_functions), recruitment_labels)
+  if (length(process) == 0) {
+    return("log_devs")
+  }
   if (all(c("log_devs", "log_r") %in% process)) {
     cli::cli_warn(c(
       "!" = "Both {.val log_devs} and {.val log_r} are in the Recruitment

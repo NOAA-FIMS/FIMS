@@ -1315,44 +1315,46 @@ derive_parameters <- function(parameters, model_data) {
 #' @noRd
 fill_process_means <- function(parameters, model_data, residuals = list()) {
   splits <- model_data[["split_parameters"]]
-  # A process whose mean is a model quantity scores 1 target, such as
-  # Recruitment.log_r.
+  # A process whose mean is a model quantity, such as Recruitment.log_r. The
+  # cohort deviations joined to it (join_cohort_deviations()) have mean 0,
+  # so only log_r is filled.
   densities <- Filter(function(density) {
     density[["distribution_type"]] == "process" &&
-      density[["expected"]][[1]][["kind"]] == "population"
+      any(is_population_mean(density))
   }, model_data[["densities"]])
-  targets <- vapply(densities, density_targets, character(1))
   whole <- assemble_split_parameters(parameters, splits)
+  filled <- lapply(densities, function(density) {
+    density_target_values(density, whole)[is_population_mean(density)]
+  })
+  targets <- unique(unlist(lapply(filled, function(target_values) {
+    lapply(target_values, `[[`, "name")
+  })))
   is_missing <- lapply(whole[targets], is.na)
   for (pass in seq_len(model_data[["n_years"]] - 1)) {
     model <- model_predictions(parameters, model_data)
     for (index in seq_along(densities)) {
-      target <- targets[[index]]
       inputs <- density_inputs(
         densities[[index]], model[["parameters"]], model, model_data
       )
-      value <- model[["parameters"]][[target]]
-      # The process scores the values at its positions, or every value.
-      positions <- densities[[index]][["observed"]][[1]][["positions"]]
-      if (is.null(positions)) {
-        positions <- seq_along(value)
-      }
-      residual <- residuals[[target]]
-      if (is.null(residual)) {
-        residual <- 0
-      }
-      mean <- value
-      mean[positions] <- inputs[["expected"]] + residual
-      value[is_missing[[index]]] <- mean[is_missing[[index]]]
-      # A split target keeps its random and fixed values in 2 parts, in row
-      # order (assemble_split_parameters()).
-      if (utils::hasName(splits, target)) {
-        for (part in c("random", "fixed")) {
-          parameters[[paste0(target, "|", part)]] <-
-            as.vector(value)[splits[[target]][[part]]]
+      for (target_values in filled[[index]]) {
+        target <- target_values[["name"]]
+        value <- model[["parameters"]][[target]]
+        residual <- residuals[[target]] %||% 0
+        mean <- value
+        # The process scores the values at their positions.
+        mean[target_values[["positions"]]] <-
+          inputs[["expected"]][target_values[["index"]]] + residual
+        value[is_missing[[target]]] <- mean[is_missing[[target]]]
+        # A split target keeps its random and fixed values in 2 parts, in
+        # row order (assemble_split_parameters()).
+        if (utils::hasName(splits, target)) {
+          for (part in c("random", "fixed")) {
+            parameters[[paste0(target, "|", part)]] <-
+              as.vector(value)[splits[[target]][[part]]]
+          }
+        } else {
+          parameters[[target]][] <- value
         }
-      } else {
-        parameters[[target]][] <- value
       }
     }
   }

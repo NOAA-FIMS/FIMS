@@ -196,13 +196,11 @@ test_that("`add_process()` writes the rows of an AR1 process around time blocks"
 })
 
 test_that("`add_process()` writes expected_mean rows around time blocks on recruitment deviations", {
-  # Free initial numbers give log_devs from the 2nd model year. The default
-  # recruitment process, its sd row and the process columns of log_devs, is
-  # removed, so add_process() writes the only process on them.
-  parameters <- setup_default_parameters(
-    FIMSFrame(data_big),
-    initial_numbers = "Free"
-  ) |>
+  # The default recruitment process, its sd row and the process columns of
+  # log_devs, is removed, so add_process() writes the only process on them.
+  # Free initial numbers have no cohort deviations to read that sd.
+  parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
+    with_form(FIMSFrame(data_big), "InitialNumbers", "Free") |>
     dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
     dplyr::mutate(
       is_log_devs = label == "log_devs",
@@ -712,7 +710,8 @@ test_that("`add_process()` with `cbind()` takes growth parameters with the link 
 
 test_that("`add_process()` writes 1 state of numbers at age per row, by category", {
   # uniform_partition() is in helper-partition.R.
-  log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
+  log_r <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free") |>
     add_process(log_r ~ (1 | year),
       module_name = "Recruitment", data = data_10_years
     )
@@ -1086,7 +1085,17 @@ test_that("`add_process()` returns correct error messages", {
     object = add_process(no_ages, log(M) ~ 1 + (1 | age),
       module_name = "NaturalMortality"
     ),
-    regexp = "uses\\s+age,\\s+but\\s+no\\s+row\\s+of\\s+the\\s+tibble\\s+has\\s+an\\s+age"
+    regexp = "uses\\s+age,\\s+but\\s+no\\s+row\\s+of\\s+the\\s+tibble\\s+gives"
+  )
+  # The cohort deviations of Equilibrium initial numbers leave out the plus
+  # group, so their ages are not the model's ages.
+  #' @description Test that `add_process()` errors for a formula in age on the 1 row of M when only the cohort deviations, which leave out the plus group, have ages.
+  expect_error(
+    object = add_process(
+      setup_default_parameters(FIMSFrame(data_big)), log(M) ~ 1 + (1 | age),
+      module_name = "NaturalMortality"
+    ),
+    regexp = "uses\\s+age,\\s+but\\s+no\\s+row\\s+of\\s+the\\s+tibble\\s+gives"
   )
   # Some years are constant (no catch) and some are estimated.
   mixed <- small_parameters |>
@@ -1807,7 +1816,8 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
 
 test_that("`add_process()` and `initialize_fims()` stop on states of numbers at age they cannot fit", {
   # uniform_partition() is in helper-partition.R.
-  log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
+  log_r <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free") |>
     add_process(log_r ~ (1 | year),
       module_name = "Recruitment", data = data_10_years
     )

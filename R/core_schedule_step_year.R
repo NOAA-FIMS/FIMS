@@ -519,8 +519,7 @@ unfished_numbers_by_category <- function(biology, schedule, labels, ages) {
 #' Numbers at age in the first year, [category, age]
 #'
 #' From the InitialNumbers form with the category's set of values.
-#' Equilibrium reads the category's unfished numbers and the deviations of
-#' the cohorts, which every category shares.
+#' Equilibrium reads the category's unfished numbers.
 #'
 #' @inheritParams category_biology
 #' @inheritParams unfished_numbers_by_category
@@ -531,9 +530,6 @@ initial_numbers_by_category <- function(module_parameters, model_data,
                                         labels) {
   ages <- model_data[["ages"]]
   initial <- by_set(module_parameters[["InitialNumbers"]], "InitialNumbers")
-  cohort_devs <- cohort_log_devs(
-    biology[["recruitment"]][["initial_devs"]], length(ages)
-  )
   n_categories <- length(biology[["categories"]])
   initial_numbers <- lapply(seq_len(n_categories), function(category) {
     initial_numbers_at_age(
@@ -541,8 +537,7 @@ initial_numbers_by_category <- function(module_parameters, model_data,
       initial[["by_category"]][[category]],
       list(
         age = ages,
-        unfished_numbers_at_age = biology[["unfished_numbers"]][category, ],
-        cohort_log_devs = cohort_devs
+        unfished_numbers_at_age = biology[["unfished_numbers"]][category, ]
       )
     )
   })
@@ -790,11 +785,12 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
   recruitment_parameters <- module_parameters[["Recruitment"]]
   recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
-  # Equilibrium initial numbers read the log_devs up to the first year, 1 per
-  # cohort in the first-year numbers at age (check_parameter_years()).
-  # Recruitment reads those of the later years, 1 per year from year 2.
-  process_values <- recruitment_parameters[[recruitment_process]]
-  n_initial_devs <- length(process_values) - (biology[["n_years"]] - 1)
+  # The process holds 1 value per year from year 2 (check_parameter_years()).
+  # A 1-year model has none.
+  process_values <- NULL
+  if (utils::hasName(recruitment_parameters, recruitment_process)) {
+    process_values <- recruitment_parameters[[recruitment_process]]
+  }
   spawning_fraction <- schedule[["spawning_fraction"]][1]
   # Spawning output of 1 fish at age, at the first year's spawning fraction.
   spawning_at_age <- function(by_category) {
@@ -833,10 +829,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
       names(recruitment_parameters),
       c(names(recruitment_process_functions), "sd")
     )],
-    process_values = process_values[
-      n_initial_devs + seq_len(biology[["n_years"]] - 1)
-    ],
-    initial_devs = process_values[seq_len(n_initial_devs)],
+    process_values = process_values,
     phi_0 = Reduce(`+`, per_category)
   )
 }

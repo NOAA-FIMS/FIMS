@@ -1335,8 +1335,9 @@ draw_structure <- function() {
     list(
       title = "Initial numbers", file = "R/module_initial_numbers.R",
       body = paste(
-        "Equilibrium, from R0 and first\u00adyear M, or free numbers at",
-        "age. With log_r, Equilibrium starts at the unfished age structure."
+        "Equilibrium, from R0 and first\u00adyear M with a deviation for",
+        "each cohort, the start of the recruitment process, or free",
+        "numbers at age."
       )
     ),
     list(

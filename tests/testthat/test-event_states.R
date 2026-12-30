@@ -21,10 +21,16 @@ start_year <- get_start_year(data_10_years)
 cores <- c("catch_at_age", "schedule")
 state_sd <- 0.1
 # The model without process error, with log recruitment as random effects.
+# The cohort deviations of the initial numbers are held at 0, so the first
+# year starts at the unfished age structure and each random effect has a
+# year.
 log_r <- setup_default_parameters(data_10_years) |>
   add_process(log_r ~ (1 | year),
     module_name = "Recruitment", data = data_10_years
   ) |>
+  dplyr::mutate(estimation_type = dplyr::if_else(
+    label == "log_cohort_devs", "constant", estimation_type
+  )) |>
   suppressMessages()
 with_states <- function(parameters,
                         formula = log_numbers_at_age ~ (1 | age:year),
@@ -168,7 +174,8 @@ test_that("each category's numbers are exp(state) in a model with axes", {
     dplyr::mutate(sex = NA_character_, area = NA_character_) |>
     dplyr::bind_rows(fecundity) |>
     FIMSFrame()
-  four <- setup_default_parameters(data_four, initial_numbers = "Free") |>
+  four <- setup_default_parameters(data_four) |>
+    with_form(data_four, "InitialNumbers", "Free") |>
     add_partition(sex = c("female", "male"), area = c("west", "east")) |>
     add_recruitment_split(
       sex = c(female = 0.6, male = 0.4), area = c(west = 0.7, east = 0.3)
@@ -415,7 +422,8 @@ test_that("initialize_fims() stops on a state whose prediction is not finite", {
     data_with_axis(axis = "sex", data = _) |>
     FIMSFrame()
   no_males <- data_two_sex |>
-    setup_default_parameters(initial_numbers = "Free") |>
+    setup_default_parameters() |>
+    with_form(data_two_sex, "InitialNumbers", "Free") |>
     uniform_partition() |>
     add_process(log_r ~ (1 | year),
       module_name = "Recruitment", data = data_two_sex

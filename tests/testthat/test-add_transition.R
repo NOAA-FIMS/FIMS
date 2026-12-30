@@ -493,7 +493,23 @@ test_that("add_transition() returns correct error messages", {
   #' @description Test that add_transition() refuses a Logistic transition with no values when neither `data` nor the tibble gives the model ages.
   expect_error(
     object = add_transition(two_sex, "SexChange", "sex", "female", "male", "Logistic"),
-    regexp = "no\\s+row\\s+of\\s+the\\s+tibble\\s+has\\s+an\\s+age"
+    regexp = "no\\s+row\\s+of\\s+the\\s+tibble\\s+gives\\s+the\\s+model's\\s+ages"
+  )
+  # Survival deviations leave out the youngest age, so their ages are not
+  # the model's ages.
+  with_survival_deviations <- default_parameters |>
+    add_process(
+      log_survival_devs ~ (1 | age:year),
+      module_name = "Population", data = data_4_model
+    ) |>
+    uniform_partition()
+  #' @description Test that add_transition() refuses a Logistic transition with no values when only survival deviations, which leave out the youngest age, have ages.
+  expect_error(
+    object = add_transition(
+      with_survival_deviations, "SexChange", "sex", "female", "male",
+      "Logistic"
+    ),
+    regexp = "no\\s+row\\s+of\\s+the\\s+tibble\\s+gives\\s+the\\s+model's\\s+ages"
   )
   #' @description Test that add_transition() refuses a second transition with the same name.
   expect_error(

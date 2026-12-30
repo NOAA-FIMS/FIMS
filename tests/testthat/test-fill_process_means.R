@@ -11,7 +11,8 @@
 ## Setup ----
 data_4_model <- FIMSFrame(data_big)
 start_year <- get_start_year(data_4_model)
-free <- setup_default_parameters(data_4_model, initial_numbers = "Free")
+free <- setup_default_parameters(data_4_model) |>
+  with_form(data_4_model, "InitialNumbers", "Free")
 equilibrium <- setup_default_parameters(data_4_model)
 switch_to_log_r <- function(parameters) {
   suppressMessages(add_process(

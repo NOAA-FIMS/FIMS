@@ -165,8 +165,8 @@ test_that("both cores give the same numbers at age with the same survival deviat
 })
 
 test_that("the objective and gradient with a survival deviation agree on both cores and with a finite difference", {
-  # The deviations and recruitment deviations as fixed effects, so the
-  # objective is the joint negative log-likelihood with no Laplace
+  # The survival, recruitment, and cohort deviations as fixed effects, so
+  # the objective is the joint negative log-likelihood with no Laplace
   # approximation. 1 deviation is 0.3, and the rest are 0.
   parameters <- add_process(
     default_parameters, survival_formula,
@@ -176,7 +176,8 @@ test_that("the objective and gradient with a survival deviation agree on both co
   ) |>
     with_deviation(10, 5, 0.3) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label %in% "log_devs", "fixed_effects", estimation_type
+      label %in% c("log_devs", "log_cohort_devs"), "fixed_effects",
+      estimation_type
     ))
   obj_on <- function(core) {
     withr::with_options(

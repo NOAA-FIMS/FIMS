@@ -220,7 +220,8 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
   # The known values below are for Free initial numbers, the default
   # multinomial offsets of 1e-5 and a recruitment sd of exp(0.1).
   total_and_sexes <- uniform_partition(
-    setup_default_parameters(total_and_sexes_data, initial_numbers = "Free") |>
+    setup_default_parameters(total_and_sexes_data) |>
+      with_form(total_and_sexes_data, "InitialNumbers", "Free") |>
       dplyr::rows_update(
         tibble::tibble(
           module_name = "Recruitment", label = "sd", value = exp(0.1)

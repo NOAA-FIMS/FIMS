@@ -7,8 +7,7 @@
 setup_default_Recruitment(
   data,
   module_type = "BevertonHolt",
-  distribution = c("Dnorm", NA_character_),
-  initial_numbers = "Equilibrium"
+  distribution = c("Dnorm", NA_character_)
 )
 }
 \arguments{
@@ -23,14 +22,6 @@ BevertonHolt.}
 The available options are
 Dnorm, NA.
 With \code{NA}, \code{log_devs} are constant and have no process.}
-
-\item{initial_numbers}{A string specifying the form of the initial numbers
-at age. Allowable forms include
-Equilibrium, Free and the default is
-Equilibrium.
-\code{"Equilibrium"} writes \code{log_devs} from \code{n_ages - 2} years before the
-first model year, and \code{"Free"} from the 2nd model year (see
-\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).}
 }
 \value{
 A tibble containing default recruitment parameters. See \code{\link{setup_default_parameters}}
@@ -62,10 +53,12 @@ constant.
 Every form has \code{R0}, because the unfished population starts from R0.
 
 The process is \code{log_devs}, the log deviations of recruitment from the
-form, as random effects. Their years follow \code{initial_numbers}.
+form, as random effects, 1 per year from the 2nd model year. The first
+year's recruits are in the initial numbers at age
+(\code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
 \code{add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)}
 replaces them with \code{log_r}, log recruitment as random effects around the
-form. With Free initial numbers, these are 2 ways to write the same model.
+form. These are 2 ways to write the same model.
 }
 \details{
 The function builds module-specific defaults by calling helper
@@ -85,7 +78,9 @@ models default to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
-\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}). Choose another
+form by replacing the InitialNumbers rows, as for any other module (see
+the examples of \code{\link[=setup_default_parameters]{setup_default_parameters()}}).
 
 No fleet has retention rows, so every fleet keeps every fish it catches.
 Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.

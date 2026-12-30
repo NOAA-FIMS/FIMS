@@ -26,20 +26,21 @@ that year's recruits. The forms are:
 \item \code{"Equilibrium"}, the default: the unfished numbers at age
 \eqn{N^U_a}, from unfished recruitment \eqn{R_0} and natural mortality
 in the first year, scaled by an offset and by the recruitment deviation
-\eqn{\epsilon} of each cohort:
-\deqn{N_a = N^U_a \exp\left(\delta + \epsilon_{y_1 - (a - a_1)}\right),}
-where \eqn{\delta} is \code{log_init_rzero_offset}, \eqn{a_1} is the
-youngest age and \eqn{y_1} is the first year. The deviations are the
-\code{log_devs} rows of \code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}, so they share its
-process and \code{sd}. Ages whose cohort has no \code{log_devs} row, and the
-plus group, use \eqn{\epsilon = 0}. To give the oldest cohorts no
-deviation, remove their \code{log_devs} rows, starting with the earliest
-\code{timing}. \eqn{\delta} starts constant at 0. The population starts
-unfished, with no fishing before the first year. With recruitment as
-\code{log_r} (\code{\link[=add_process]{add_process()}}), every \eqn{\epsilon} is 0, so the first year
-starts at the unfished age structure. \code{log_r} starts in the 2nd year,
-because the stock-recruit curve reads the spawning biomass of the year
-before.
+\eqn{\epsilon_a} of each cohort:
+\deqn{N_a = N^U_a \exp\left(\delta + \epsilon_a\right),}
+where \eqn{\delta} is \code{log_init_rzero_offset} and \eqn{\epsilon_a} is
+\code{log_cohort_devs} at age \eqn{a}. The cohort of age \eqn{a} recruited
+\eqn{a - a_1} years before the first year, where \eqn{a_1} is the
+youngest age, so the youngest age holds the first year's recruits.
+\code{log_cohort_devs} has 1 row per age below the plus group, and the plus
+group, which holds many cohorts, has no deviation. The deviations are
+random effects, the earliest values of the recruitment process
+(\code{\link[=setup_default_Recruitment]{setup_default_Recruitment()}}), oldest cohort first. So an iid process
+gives each its \code{sd}, and an AR1 process runs through them
+(\code{\link[=add_process]{add_process()}}). Under \code{log_r} their mean is 0. To start a cohort at
+its unfished number, set its row constant at 0. \eqn{\delta} starts
+constant at 0. The population starts unfished, with no fishing before
+the first year.
 \item \code{"Free"}: \code{init_naa} has 1 estimated value per age, estimated on the
 log scale. The values are
 the unfished equilibrium of the default unfished recruitment \eqn{R_0}
@@ -70,7 +71,9 @@ models default to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the
-\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}).
+\code{"Equilibrium"} form of \code{\link[=setup_default_InitialNumbers]{setup_default_InitialNumbers()}}). Choose another
+form by replacing the InitialNumbers rows, as for any other module (see
+the examples of \code{\link[=setup_default_parameters]{setup_default_parameters()}}).
 
 No fleet has retention rows, so every fleet keeps every fish it catches.
 Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
@@ -80,6 +83,12 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 default_initial_numbers_parameters <- setup_default_InitialNumbers(
   data = FIMSFrame(data_big)
 )
+
+# Start ages 9 to 11 at their unfished numbers
+equilibrium_old_cohorts <- default_initial_numbers_parameters |>
+  dplyr::mutate(estimation_type = dplyr::if_else(
+    label == "log_cohort_devs" & age >= 9, "constant", estimation_type
+  ))
 }
 }
 \seealso{

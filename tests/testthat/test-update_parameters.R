@@ -56,7 +56,8 @@ test_that("update_parameters() matches rows by their axis levels", {
     FIMSFrame()
   # Each sex's initial numbers are their own estimates here, so the 2 sexes
   # can start from different values.
-  two_sex <- setup_default_parameters(data_two_sex, initial_numbers = "Free") |>
+  two_sex <- setup_default_parameters(data_two_sex) |>
+    with_form(data_two_sex, "InitialNumbers", "Free") |>
     uniform_partition() |>
     dplyr::mutate(map_group = dplyr::if_else(
       label %in% "init_naa", NA_integer_, map_group
@@ -91,7 +92,8 @@ test_that("update_parameters() matches rows by their axis levels", {
       rows[["timing"]], rows[["age"]]
     )
   }
-  one_sex <- setup_default_parameters(data_10_years, initial_numbers = "Free")
+  one_sex <- setup_default_parameters(data_10_years) |>
+    with_form(data_10_years, "InitialNumbers", "Free")
   one_sex_fit <- one_sex |>
     initialize_fims(data_10_years) |>
     fit_fims(get_sd = FALSE)
@@ -138,10 +140,8 @@ test_that("update_parameters() matches rows of a model with movement added", {
       axis = "area", fecundity = list(west = 1, east = 1), data = _
     ) |>
     FIMSFrame()
-  two_area <- setup_default_parameters(
-    data_two_area,
-    initial_numbers = "Free"
-  ) |>
+  two_area <- setup_default_parameters(data_two_area) |>
+    with_form(data_two_area, "InitialNumbers", "Free") |>
     uniform_partition(axis = "area", levels = c("west", "east"))
   fit <- two_area |>
     initialize_fims(data_two_area) |>
@@ -194,7 +194,9 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   # A fit with constant recruitment deviations and no recruitment process,
   # as in a fit without process error that starts a fit with it. It is a fit
   # at its start values, whose estimates are those start values.
-  is_log_devs <- parameters[["label"]] %in% "log_devs"
+  # The recruitment deviations, with those of the cohorts in the initial
+  # numbers, which read the same sd.
+  is_log_devs <- parameters[["label"]] %in% c("log_devs", "log_cohort_devs")
   is_sd <- parameters[["module_name"]] %in% "Recruitment" &
     parameters[["label"]] %in% "sd"
   is_rzero <- parameters[["label"]] %in% "R0"

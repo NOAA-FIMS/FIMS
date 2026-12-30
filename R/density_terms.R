@@ -688,7 +688,9 @@ quantity_prior_density <- function(rows, quantity, model_data) {
 #' logit_rho_year for an AR1 process across ages) with the target's label
 #' in `target_label`. The recruitment process rows from
 #' setup_default_parameters() have no target_label: their log_sd belongs to
-#' log_devs or log_r.
+#' log_devs or log_r. The cohort deviations of Equilibrium initial numbers
+#' (log_cohort_devs) with no process of their own are joined to the
+#' recruitment process (join_cohort_deviations()).
 #'
 #' An iid process is normal, each value on its own (the dnorm density). An
 #' AR1 process or random walk is the density its `re_structure` names. An
@@ -732,6 +734,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
     is_process & !.data[["label"]] %in% hyperparameter_labels
   )
   densities <- list()
+  cohort_target <- NULL
   owner <- parameter_owner(parameter_table)
   for (target in unique(targets[["name"]])) {
     rows <- dplyr::filter(targets, .data[["name"]] == target)
@@ -788,6 +791,18 @@ process_densities <- function(parameter_table, axes = character(0)) {
           parameter_table[["module_name"]] == "Recruitment" &
           label %in% names(recruitment_process_functions)))
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
+    # The cohort deviations of Equilibrium initial numbers with no process of
+    # their own are the earliest values of the recruitment process, so they
+    # join its density after the loop. Held constant, at equilibrium, they
+    # have no density.
+    is_cohort_deviation <- rows[["module_name"]][1] == "InitialNumbers" &&
+      label == "log_cohort_devs" && nrow(hyperparameter_rows) == 0
+    if (is_cohort_deviation) {
+      if (any(target_rows[["estimation_type"]] != "constant")) {
+        cohort_target <- target
+      }
+      next
+    }
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
     check_estimated_process(
       target_rows, hyperparameter_rows, target, parameter_table, axes
@@ -917,7 +932,15 @@ process_densities <- function(parameter_table, axes = character(0)) {
       fleet = NA_character_
     )
   }
-  join_correlated_densities(densities, correlated_processes(parameter_table))
+  densities <- join_correlated_densities(
+    densities, correlated_processes(parameter_table)
+  )
+  if (!is.null(cohort_target)) {
+    densities <- join_cohort_deviations(
+      densities, cohort_target, parameter_table
+    )
+  }
+  densities
 }
 
 #' The targets of correlation rows, in the order RTMB::unstructured() reads
@@ -1093,6 +1116,186 @@ correlated_processes <- function(parameter_table) {
       correlations = rows[["name"]][match(pair_labels, rows[["target_label"]])]
     )
   })
+}
+
+#' Join the cohort deviations of Equilibrium initial numbers to the
+#' recruitment process
+#'
+#' The cohort deviations are the recruitment deviations of the cohorts in the
+#' first-year numbers at age, which recruited before the 2nd model year. With no
+#' process of their own, they are the earliest values of the recruitment
+#' process: 1 density scores them, oldest cohort first, then the process
+#' values from the 2nd model year. An iid process scores each with the same
+#' sd. An AR1 starts at the oldest cohort, from its stationary distribution,
+#' and steps across cohorts and years held constant. Under log_r the process
+#' runs on log recruitment minus the stock-recruit curve, which the cohort
+#' deviations already are, so their mean is 0. Under log_devs they take its
+#' mean.
+#'
+#' The process mean, sd, and rho must each be 1 value, as the model gives
+#' none by year before the first year. A random walk has no mean to start
+#' from. Each cohort is 1 value, so its rows have no axis level.
+#'
+#' @param densities The process density specs, 1 per target.
+#' @param cohort_target The flat name of the cohort deviations.
+#' @param parameter_table The parameter table from initialize_parameters().
+#' @return The densities, with the recruitment process density scoring the
+#'   cohort deviations too.
+#' @noRd
+join_cohort_deviations <- function(densities, cohort_target,
+                                   parameter_table) {
+  hold_constant <- "Set the {.var estimation_type} of the
+    {.val log_cohort_devs} rows to {.val constant}, which at 0 starts each
+    cohort at its unfished number, or give them their own process with
+    {.fn add_process}."
+  find_recruitment_rows <- "Find the rows with {.code dplyr::filter(parameters,
+    module_name == \"Recruitment\")}."
+  cohort_rows <- dplyr::filter(
+    parameter_table, .data[["name"]] == cohort_target
+  )
+  is_estimated <- cohort_rows[["estimation_type"]] != "constant"
+  position <- value_position(cohort_rows, shape_parameter(cohort_rows))
+  # The cohort of age a recruited a - a_1 years before the first year, where
+  # a_1 is the youngest age, so the oldest cohort is first in time.
+  ages <- cohort_rows[["age"]][is_estimated]
+  # Each cohort recruited once, as 1 value of the recruitment process, so it
+  # has 1 deviation for every category, also when only some of its rows are
+  # estimated.
+  all_ages <- cohort_rows[["age"]]
+  repeated_ages <- intersect(unique(all_ages[duplicated(all_ages)]), ages)
+  if (length(repeated_ages) > 0) {
+    cli::cli_abort(c(
+      "x" = "The cohort deviations {.val {cohort_target}} have more than 1
+      row at {cli::qty(length(repeated_ages))}age{?s} {.val {repeated_ages}}.",
+      "i" = "Each cohort is 1 value of the recruitment process, so its
+      {.val log_cohort_devs} row has no axis level.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters,
+      label == \"log_cohort_devs\")}."
+    ))
+  }
+  oldest_first <- order(ages, decreasing = TRUE)
+  cohort_positions <- position[is_estimated][oldest_first]
+  years_before <- (ages - min(cohort_rows[["age"]]))[oldest_first]
+  n_cohorts <- length(cohort_positions)
+
+  # The process the model uses: log_devs, or log_r when there is no log_devs
+  # (recruitment_process_type()).
+  process_labels <- names(recruitment_process_functions)
+  recruitment_names <- parameter_table |>
+    dplyr::filter(
+      .data[["module_name"]] %in% "Recruitment",
+      .data[["label"]] %in% process_labels
+    ) |>
+    dplyr::arrange(match(.data[["label"]], process_labels)) |>
+    dplyr::pull(.data[["name"]])
+  # A process correlated with other targets is 1 dmvnorm density, so the
+  # density is found by any of its targets, and its family stops below.
+  index <- Position(function(density) {
+    recruitment_names[1] %in% density[["target"]]
+  }, densities)
+
+  if (is.na(index)) {
+    cli::cli_abort(c(
+      "x" = "The estimated cohort deviations {.val {cohort_target}} are the
+      earliest values of the recruitment process, but the Recruitment rows
+      have no process.",
+      "i" = hold_constant,
+      "i" = find_recruitment_rows
+    ))
+  }
+
+  recruitment <- densities[[index]]
+  recruitment_target <- recruitment[["target"]]
+  if (!recruitment[["family"]] %in% c("dnorm", "ar1")) {
+    reason <- if (recruitment[["family"]] == "rw") {
+      "A random walk has no mean to start the oldest cohort from."
+    } else {
+      "A process correlated with other values has none of them before the
+      first year."
+    }
+    cli::cli_abort(c(
+      "x" = "The recruitment process is {.val {recruitment[['family']]}},
+      and it also scores the estimated cohort deviations
+      {.val {cohort_target}}.",
+      "i" = paste("The cohort deviations follow an iid or AR1 recruitment
+      process.", reason),
+      "i" = hold_constant,
+      "i" = find_recruitment_rows
+    ))
+  }
+  by_year <- setdiff(recruitment[["by_value"]], "expected")
+  mean_name <- recruitment[["expected"]]
+  is_parameter_mean <- is.character(mean_name) &&
+    mean_name %in% parameter_table[["name"]]
+  if (is_parameter_mean && "expected" %in% recruitment[["by_value"]]) {
+    mean_rows <- dplyr::filter(parameter_table, .data[["name"]] == mean_name)
+    # 1 estimate shared by every row, or 1 constant value.
+    is_one_mean <- dplyr::n_distinct(mean_rows[["rtmb_level"]]) == 1 &&
+      dplyr::n_distinct(mean_rows[["value"]]) == 1
+    if (!is_one_mean) {
+      by_year <- c("expected_mean", by_year)
+    }
+  }
+  if (length(by_year) > 0) {
+    # The labels users write, such as sd for log_sd.
+    by_year <- dplyr::coalesce(
+      renamed_labels[["label"]][match(by_year, renamed_labels[["old_label"]])],
+      by_year
+    )
+    cli::cli_abort(c(
+      "x" = "The recruitment process has {.val {by_year}} by year, and it
+      also scores the estimated cohort deviations {.val {cohort_target}}.",
+      "i" = "The model has no values by year before the first year, so the
+      cohort deviations follow a recruitment process with 1 mean, 1 sd, and
+      1 rho.",
+      "i" = hold_constant,
+      "i" = find_recruitment_rows
+    ))
+  }
+
+  # Under log_devs the cohorts take the process mean, read once per cohort.
+  # Under log_r the mean is the stock-recruit curve of the later years, or
+  # an expected_mean row written by hand, and the cohort deviations are
+  # deviations from the unfished numbers, with mean 0.
+  is_log_devs <- recruitment_names[1] %in%
+    parameter_table[["name"]][parameter_table[["label"]] == "log_devs"]
+  cohort_mean <- if (is_parameter_mean && is_log_devs) mean_name else 0
+  recruitment_mean_positions <- if ("expected" %in% recruitment[["by_value"]]) {
+    recruitment[["positions"]]
+  } else {
+    rep(1L, recruitment[["n_values"]])
+  }
+  hyperparameters <- recruitment[["hyperparameters"]]
+  hyperparameters[["steps"]] <- NULL
+  if (isTRUE(density_functions[[recruitment[["family"]]]][["steps"]])) {
+    recruitment_rows <- dplyr::filter(
+      parameter_table, .data[["name"]] == recruitment_target
+    )
+    recruitment_years <- sort(recruitment_rows[["timing"]][
+      recruitment_rows[["estimation_type"]] != "constant"
+    ])
+    # The youngest cohort is the first year's recruits, the year before the
+    # first process value.
+    first_year <- min(recruitment_rows[["timing"]]) - 1
+    steps <- diff(c(first_year - years_before, recruitment_years))
+    if (any(steps != 1)) {
+      hyperparameters[["steps"]] <- steps
+    }
+  }
+  recruitment[["target"]] <- c(cohort_target, recruitment_target)
+  recruitment[["target_positions"]] <- list(
+    cohort_positions, recruitment[["positions"]]
+  )
+  recruitment[["positions"]] <- NULL
+  recruitment[["expected"]] <- list(cohort_mean, recruitment[["expected"]])
+  recruitment[["expected_positions"]] <- list(
+    rep(1L, n_cohorts), recruitment_mean_positions
+  )
+  recruitment[["n_values"]] <- n_cohorts + recruitment[["n_values"]]
+  recruitment[["hyperparameters"]] <- hyperparameters
+  recruitment[["by_value"]] <- character(0)
+  densities[[index]] <- recruitment
+  densities
 }
 
 #' Replace the iid densities of correlated targets with 1 dmvnorm density
@@ -1708,7 +1911,10 @@ density_name_table <- function(parameter_names, model_type, fleets,
 #' read once for each value it scores (`n_values`). A correlated process on
 #' several parameters has no positions and reads each source whole. A
 #' multivariate normal prior reads each target at its `target_positions`,
-#' the values its categories read. A data set with 1 value per year reads a
+#' the values its categories read. The cohort deviations joined to the
+#' recruitment process read each target at its `target_positions` and each
+#' target's mean at its `expected_positions` (join_cohort_deviations()). A
+#' data set with 1 value per year reads a
 #' population quantity by year (population_quantities_by_year) at the model
 #' years (`model_years`).
 #'
@@ -1737,10 +1943,16 @@ resolve_densities <- function(specs, name_table) {
         rep(1L, spec[["n_values"]])
       }
     }
-    expected <- resolve_sources(
-      spec[["expected"]], "expected value", spec, name_table,
-      positions_of("expected")
-    )
+    expected <- if (!is.null(spec[["expected_positions"]])) {
+      unlist(Map(function(value, positions) {
+        resolve_sources(value, "expected value", spec, name_table, positions)
+      }, spec[["expected"]], spec[["expected_positions"]]), recursive = FALSE)
+    } else {
+      resolve_sources(
+        spec[["expected"]], "expected value", spec, name_table,
+        positions_of("expected")
+      )
+    }
     if (!is.null(spec[["model_years"]])) {
       expected <- lapply(expected, function(density_source) {
         if (density_source[["kind"]] == "population" &&
@@ -1756,14 +1968,18 @@ resolve_densities <- function(specs, name_table) {
     # A multivariate normal prior reads each target at its own positions,
     # and the target's 1 mean once for each of them.
     if (!is.null(spec[["target_positions"]])) {
+      # `[[<-` would drop a NULL element, so a target read whole keeps its
+      # NULL `positions` this way.
       observed <- Map(function(density_source, positions) {
-        density_source[["positions"]] <- positions
+        density_source["positions"] <- list(positions)
         density_source
       }, observed, spec[["target_positions"]])
-      expected <- Map(function(density_source, positions) {
-        density_source[["positions"]] <- rep(1L, length(positions))
-        density_source
-      }, expected, spec[["target_positions"]])
+      if (is.null(spec[["expected_positions"]])) {
+        expected <- Map(function(density_source, positions) {
+          density_source[["positions"]] <- rep(1L, length(positions))
+          density_source
+        }, expected, spec[["target_positions"]])
+      }
     }
     list(
       distribution_type = spec[["distribution_type"]],
@@ -2042,4 +2258,44 @@ density_targets <- function(density) {
     observed, function(density_source) density_source[["name"]],
     character(1)
   )
+}
+
+#' Where each target's values are among the values a process density scores
+#'
+#' A density reads each target at its positions, or whole, and joins them
+#' target by target (density_inputs()), as for the cohort deviations joined
+#' to the recruitment process or correlated targets.
+#'
+#' @param density 1 process density of `model_data$densities`.
+#' @param parameters The flat parameter list, with split parameters whole.
+#' @return 1 list per target, with its flat `name`, the `positions` of its
+#'   values in the target and their `index` among the joined values.
+#' @noRd
+density_target_values <- function(density, parameters) {
+  positions <- lapply(density[["observed"]], function(density_source) {
+    density_source[["positions"]] %||%
+      seq_along(parameters[[density_source[["name"]]]])
+  })
+  ends <- cumsum(lengths(positions))
+  Map(function(density_source, target_positions, end) {
+    list(
+      name = density_source[["name"]],
+      positions = target_positions,
+      index = end - length(target_positions) + seq_along(target_positions)
+    )
+  }, density[["observed"]], positions, ends)
+}
+
+#' Which targets of a process density have a model quantity as their mean
+#'
+#' The mean of log_r is the stock-recruit curve, a population quantity. The
+#' cohort deviations joined to it have mean 0 (join_cohort_deviations()).
+#'
+#' @param density 1 process density of `model_data$densities`.
+#' @return 1 logical per target, in the order of density_target_values().
+#' @noRd
+is_population_mean <- function(density) {
+  vapply(density[["expected"]], function(density_source) {
+    density_source[["kind"]] == "population"
+  }, logical(1))
 }
