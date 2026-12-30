@@ -14,18 +14,21 @@
 # a pulse, an event that takes its catch at once. Each fleet's catch is
 # recorded at the end of its window.
 #
-# Ageing, recruitment and the states of numbers at age happen at the year
-# boundary. The code runs them as the last events of the year before, and
-# get_schedule() prints them at fraction 0, the start of the year they begin.
+# Ageing and the states of numbers at age happen at the year boundary, and so
+# do recruitment and transitions at time 0. The code runs them as the last
+# events of the year before, and get_schedule() prints them at fraction 0, the
+# start of the year they begin. Recruitment and transitions with a later time
+# happen at that time within the year.
 
 # Events at the same time follow this order of process phases, never the order
 # the user wrote things in. At the year boundary: ageing, transitions, then
 # recruitment, so new recruits do not move in their first year, then the
 # states of numbers at age, whose mean is the numbers after the other 3.
 # Within the year: rates, then observations of numbers, then pulses, then the
-# record of each fleet's catch. So a survey at the time of a pulse counts the
-# fish before it, and a fleet's catch includes its pulse. Change this 1 line
-# to change the rule.
+# record of each fleet's catch, then transitions and recruitment. So a survey
+# at the time of a pulse counts the fish before it, a fleet's catch includes
+# its pulse, and a survey at the time recruits enter does not count them.
+# Change this 1 line to change the rule.
 event_phase_order <- c(
   "rates", "observe", "pulse", "catch", "ageing", "transition", "recruitment",
   "states"
@@ -33,15 +36,24 @@ event_phase_order <- c(
 
 #' Read the schedule inputs from the parameter tibble
 #'
+#' A transition's time is a Transition row with the label
+#' `transition_fraction`, which add_transition() writes. Transitions have no
+#' module declaration, so this 1 label is named here.
+#'
 #' @param parameters The parameter tibble.
 #' @param years The model years.
 #' @return A list with `spawning_fraction` (1 value per model year),
-#'   `recruitment_lag` and the `parameters` without the input rows.
+#'   `recruitment_lag`, the `recruitment_fraction` rows, which the build
+#'   reads by category (recruitment_fractions()), `transition_fraction` (by
+#'   transition name, 1 value per model year), and the `parameters` without
+#'   the input rows.
 #' @noRd
 read_schedule_inputs <- function(parameters, years) {
   # Rows declared `is_input` place events in the year, so the build reads
   # them and leaves them out of the RTMB parameters.
-  is_input <- parameter_rules(parameters)[["is_input"]]
+  is_transition_time <- parameters[["module_name"]] %in% "Transition" &
+    parameters[["label"]] %in% "transition_fraction"
+  is_input <- parameter_rules(parameters)[["is_input"]] | is_transition_time
   rules <- dplyr::filter(declared_rules(), .data[["is_input"]])
   # A row with an input label and another module name is read by nothing, so
   # its value would be lost with no message.
@@ -84,38 +96,39 @@ read_schedule_inputs <- function(parameters, years) {
       c(\"constant\", NA))}."
     ))
   }
+  # Recruitment times can differ by category, such as a spring and a fall
+  # settlement.
   axes_used <- setdiff(names(inputs), partition_reserved_names)
-  if (any(!is.na(as.matrix(inputs[axes_used])))) {
+  has_levels <- !is.na(as.matrix(inputs[axes_used]))
+  if (any(has_levels[inputs[["label"]] != "recruitment_fraction", ])) {
     cli::cli_abort(c(
-      "x" = "Schedule inputs have axis levels.",
-      "i" = "Spawning and recruitment are read for the whole population, so
-      their rows have {.code NA} on every axis."
+      "x" = "Schedule inputs other than {.val recruitment_fraction} have axis
+      levels.",
+      "i" = "Spawning, the recruitment lag, and transition times are read
+      for the whole population, so their rows have {.code NA} on every
+      axis."
     ))
   }
-  fraction_rows <- dplyr::filter(inputs, .data[["label"]] == "spawning_fraction")
-  spawning_fraction <- rep(0, length(years))
-  if (nrow(fraction_rows) == 1 && is.na(fraction_rows[["timing"]])) {
-    spawning_fraction[] <- fraction_rows[["value"]]
-  } else if (nrow(fraction_rows) > 0) {
-    if (!setequal(fraction_rows[["timing"]], years) ||
-      anyDuplicated(fraction_rows[["timing"]]) > 0) {
-      cli::cli_abort(c(
-        "x" = "{.val spawning_fraction} has rows for the years
-        {.val {fraction_rows[['timing']]}}.",
-        "i" = "Give 1 row with a {.var timing} of {.code NA}, or 1 row for
-        each model year."
-      ))
+  spawning_fraction <- fraction_by_year(
+    dplyr::filter(inputs, .data[["label"]] == "spawning_fraction"),
+    cli::format_inline("{.val spawning_fraction}"), years
+  )
+  transition_rows <- dplyr::filter(
+    inputs, .data[["module_name"]] %in% "Transition"
+  )
+  transition_fraction <- lapply(
+    split(transition_rows, transition_rows[["transition_name"]]),
+    function(rows) {
+      fraction_by_year(
+        rows,
+        cli::format_inline(
+          "{.val transition_fraction} of the transition
+          {.val {rows[['transition_name']][1]}}"
+        ),
+        years
+      )
     }
-    spawning_fraction <- fraction_rows[["value"]][match(years, fraction_rows[["timing"]])]
-  }
-  if (any(spawning_fraction < 0 | spawning_fraction >= 1)) {
-    cli::cli_abort(c(
-      "x" = "{.val spawning_fraction} has values outside 0 to 1:
-      {.val {unique(spawning_fraction)}}.",
-      "i" = "It is a fraction of the year, from 0 up to but not including
-      1."
-    ))
-  }
+  )
   lag_rows <- dplyr::filter(inputs, .data[["label"]] == "recruitment_lag")
   recruitment_lag <- 1L
   if (nrow(lag_rows) > 0) {
@@ -131,8 +144,45 @@ read_schedule_inputs <- function(parameters, years) {
   list(
     spawning_fraction = spawning_fraction,
     recruitment_lag = recruitment_lag,
+    recruitment_fraction = dplyr::filter(
+      inputs, .data[["label"]] == "recruitment_fraction"
+    ),
+    transition_fraction = transition_fraction,
     parameters = parameters[!is_input, ]
   )
+}
+
+#' A fraction of the year in each model year, from its input rows
+#'
+#' @param rows The rows of 1 input, such as the `spawning_fraction` rows: 1
+#'   row with a `timing` of `NA`, or 1 row for each model year.
+#' @param name The input's name as message text (cli::format_inline()).
+#' @param years The model years.
+#' @return 1 fraction per model year, 0 with no rows.
+#' @noRd
+fraction_by_year <- function(rows, name, years) {
+  fraction <- rep(0, length(years))
+  if (nrow(rows) == 1 && is.na(rows[["timing"]])) {
+    fraction[] <- rows[["value"]]
+  } else if (nrow(rows) > 0) {
+    if (!setequal(rows[["timing"]], years) ||
+      anyDuplicated(rows[["timing"]]) > 0) {
+      cli::cli_abort(c(
+        "x" = "{name} has rows for the years {.val {rows[['timing']]}}.",
+        "i" = "Give 1 row with a {.var timing} of {.code NA}, or 1 row for
+        each model year."
+      ))
+    }
+    fraction <- rows[["value"]][match(years, rows[["timing"]])]
+  }
+  if (any(fraction < 0 | fraction >= 1)) {
+    cli::cli_abort(c(
+      "x" = "{name} has values outside 0 to 1: {.val {unique(fraction)}}.",
+      "i" = "It is a fraction of the year, from 0 up to but not including
+      1."
+    ))
+  }
+  fraction
 }
 
 #' 1 event of the schedule
@@ -153,17 +203,25 @@ read_schedule_inputs <- function(parameters, years) {
 #'   pulse, 0 for each fleet that takes its catch.
 #' @param read For a survey event, the label of its read
 #'   (survey_read_label()).
+#' @param survival_deviations For ageing, TRUE to apply the survival
+#'   deviations of the year the fish age into.
+#' @param from_curve For recruitment, TRUE when the event computes the
+#'   year's recruits from the stock-recruit curve and records them for every
+#'   category, FALSE when it reads the recruits recorded for its year
+#'   (event_recruitment()).
 #' @noRd
 schedule_event <- function(fraction, kind, name, run, phase, categories,
                            needs = character(0), makes = character(0),
                            fleet = NA_character_, boundary = FALSE,
                            flows = character(0), fishing = numeric(0),
-                           read = NA_character_) {
+                           read = NA_character_, survival_deviations = FALSE,
+                           from_curve = FALSE) {
   list(
     fraction = fraction, order = NA_integer_, kind = kind, name = name,
     run = run, phase = phase, categories = categories, needs = needs,
     makes = makes, fleet = fleet, boundary = boundary, flows = flows,
-    fishing = fishing, read = read
+    fishing = fishing, read = read,
+    survival_deviations = survival_deviations, from_curve = from_curve
   )
 }
 
@@ -716,6 +774,100 @@ recruitment_categories <- function(parameters, categories) {
   }, logical(1)))
 }
 
+#' The fraction of the year at which recruits enter each category
+#'
+#' Each set of axis levels of the `recruitment_fraction` rows, such as
+#' `settlement = "fall"`, has 1 row with a `timing` of `NA` or 1 row per
+#' model year (fraction_by_year()). `NA` on an axis covers every level of it.
+#' With no rows, recruits enter every category at 0, the year boundary.
+#' Otherwise each category that recruits enter is covered by exactly 1 set of
+#' levels, and each set covers at least 1 such category, as a row that covers
+#' none is read by nothing.
+#'
+#' @param rows The `recruitment_fraction` rows (read_schedule_inputs()).
+#' @param categories The category table.
+#' @param recruits_enter The categories recruits enter.
+#' @param years The model years.
+#' @return A [category, year] matrix of fractions of the year, 0 in the
+#'   categories recruits do not enter.
+#' @noRd
+recruitment_fractions <- function(rows, categories, recruits_enter, years) {
+  fractions <- matrix(0, nrow(categories), length(years))
+  if (nrow(rows) == 0) {
+    return(fractions)
+  }
+  axes <- names(categories)
+  row_keys <- axis_key(rows, axes)
+  labels <- category_labels(categories)
+  find_rows <- "Find the rows with {.code dplyr::filter(parameters, label ==
+  \"recruitment_fraction\")}."
+  covered_by <- vector("list", nrow(categories))
+  for (key in unique(row_keys)) {
+    key_rows <- rows[row_keys %in% key, ]
+    levels <- stats::na.omit(unlist(key_rows[1, axes]))
+    name <- if (length(levels) > 0) {
+      cli::format_inline("{.val recruitment_fraction} for {.val {levels}}")
+    } else if (length(axes) > 0) {
+      cli::format_inline(
+        "{.val recruitment_fraction} with {.code NA} on every axis"
+      )
+    } else {
+      cli::format_inline("{.val recruitment_fraction}")
+    }
+    covered <- intersect(
+      categories_covered(categories, key_rows[1, axes]), recruits_enter
+    )
+    if (length(covered) == 0) {
+      cli::cli_abort(c(
+        "x" = "{name} covers no category that recruits enter.",
+        "i" = "Recruits enter {.val {labels[recruits_enter]}}.",
+        "i" = find_rows
+      ))
+    }
+    for (category in covered) {
+      covered_by[[category]] <- c(covered_by[[category]], name)
+    }
+    fractions[covered, ] <- matrix(
+      fraction_by_year(key_rows, name, years), length(covered), length(years),
+      byrow = TRUE
+    )
+  }
+  hint <- "Give 1 time to each category that recruits enter: 1 row, or 1 row
+  per year, with its levels. A row with {.code NA} on an axis covers every
+  level of that axis."
+  n_times <- lengths(covered_by)
+  if (any(n_times[recruits_enter] == 0)) {
+    category <- recruits_enter[n_times[recruits_enter] == 0][1]
+    cli::cli_abort(c(
+      "x" = "Recruits enter {.val {labels[category]}}, and no
+      {.val recruitment_fraction} row covers it.",
+      "i" = hint,
+      "i" = find_rows
+    ))
+  }
+  if (any(n_times[recruits_enter] > 1)) {
+    category <- recruits_enter[n_times[recruits_enter] > 1][1]
+    cli::cli_abort(c(
+      "x" = "{.val {labels[category]}} has {n_times[category]} recruitment
+      times, from {covered_by[[category]]}.",
+      "i" = hint,
+      "i" = find_rows
+    ))
+  }
+  # The recruits of the year after the last enter with the last year's
+  # events, and in a 1-year model those read the initial numbers, not the
+  # stock-recruit curve.
+  if (length(years) == 1 && any(fractions > 0)) {
+    cli::cli_abort(c(
+      "x" = "Recruits enter within the year in a model with 1 year.",
+      "i" = "A model with 1 year takes its recruits at the year boundary, a
+      {.val recruitment_fraction} of 0.",
+      "i" = find_rows
+    ))
+  }
+  fractions
+}
+
 #' Build the schedule: 1 list of events per model year
 #'
 #' @param n_years The number of model years.
@@ -742,6 +894,7 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
   # data fishes none (fleet_reach()), so its catch is 0.
   fishing_fleets <- names(Filter(length, reach))
   lag <- inputs[["recruitment_lag"]]
+  recruitment_fraction <- inputs[["recruitment_fraction"]]
   lapply(seq_len(n_years), function(year) {
     rates <- paste0("rates[", year, "]")
     in_year <- windows[windows[["year"]] == year, ]
@@ -815,28 +968,40 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
         needs = rates, makes = catch_name(fleet, year), fleet = fleet
       )
     }
-    # Each transition is 1 event. transition_flows() refuses 2 on a shared
-    # category, so their order does not change the result.
+    # Events at the year boundary are those of time 0 of the next year. The
+    # year after the last model year has the times of the last.
+    next_year <- min(year + 1, n_years)
+    # Each transition is 1 event, at its time in the year or at the year
+    # boundary. transition_flows() refuses 2 on a shared category at the
+    # same time, so the order of 2 transitions at 1 time does not change the
+    # result.
     for (transition in transitions) {
       flows <- transition[["flows"]]
-      events[[length(events) + 1]] <- schedule_event(
-        1, "change", transition[["name"]], "transition", "transition",
-        sort(unique(c(flows[["from"]], flows[["to"]]))),
-        needs = "numbers", makes = "numbers", boundary = TRUE,
-        flows = unique(flows[["label"]])
-      )
+      transition_event <- function(fraction, boundary) {
+        schedule_event(
+          fraction, "change", transition[["name"]], "transition",
+          "transition", sort(unique(c(flows[["from"]], flows[["to"]]))),
+          needs = "numbers", makes = "numbers", boundary = boundary,
+          flows = unique(flows[["label"]])
+        )
+      }
+      if (transition[["fraction"]][year] > 0) {
+        events[[length(events) + 1]] <- transition_event(
+          transition[["fraction"]][year], FALSE
+        )
+      }
+      if (transition[["fraction"]][next_year] == 0) {
+        events[[length(events) + 1]] <- transition_event(1, TRUE)
+      }
     }
-    events <- c(events, list(
-      schedule_event(1, "change", "ageing", "ageing", "ageing",
-        all_categories,
-        needs = "numbers", makes = "numbers", boundary = TRUE
-      ),
-      schedule_event(1, "change",
-        paste0("recruitment (spawning y - ", lag, ")"),
-        "recruitment", "recruitment", recruits_enter,
-        needs = paste0("spawning_output[", year + 1 - lag, "]"),
-        makes = "numbers", boundary = TRUE
-      )
+    events[[length(events) + 1]] <- schedule_event(
+      1, "change", "ageing", "ageing", "ageing", all_categories,
+      needs = "numbers", makes = "numbers", boundary = TRUE,
+      survival_deviations = TRUE
+    )
+    events <- c(events, recruitment_events(
+      year, recruitment_fraction[recruits_enter, , drop = FALSE],
+      recruits_enter, lag
     ))
     # The year after the last model year has no states.
     if (has_states && year < n_years) {
@@ -846,6 +1011,95 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
       )
     }
     sort_events(events)
+  })
+}
+
+#' The recruitment events of 1 year
+#'
+#' Recruits are labeled by the year they enter. Those of year y + 1 that enter
+#' at time 0 enter at the end of year y, at the year boundary. Those of year
+#' y that enter within the year enter at their time in year y, 1 event per
+#' time. The first event of a year's recruits computes them from the
+#' stock-recruit curve, at the spawning output `lag` years before that year,
+#' and records each category's share. A later event reads the record. The
+#' first year's recruits come from the initial numbers: those that enter at
+#' time 0 are in them, and the others are recorded from their youngest age
+#' and enter at their time (new_state() in R/core_schedule_step_year.R).
+#'
+#' @param year The model year.
+#' @param fractions The [category, year] fractions of the categories
+#'   recruits enter (recruitment_fractions()).
+#' @param recruits_enter The categories recruits enter.
+#' @param lag The recruitment lag in years.
+#' @return A list of events.
+#' @noRd
+recruitment_events <- function(year, fractions, recruits_enter, lag) {
+  n_years <- ncol(fractions)
+  next_year <- min(year + 1, n_years)
+  name <- paste0("recruitment (spawning y - ", lag, ")")
+  recruits <- function(year) paste0("recruits[", year, "]")
+  events <- list()
+  # Recruits of this year that entered at its start were computed at the
+  # end of the year before.
+  is_computed <- year == 1 || any(fractions[, year] == 0)
+  for (time in sort(unique(fractions[fractions[, year] > 0, year]))) {
+    events[[length(events) + 1]] <- schedule_event(
+      time, "change",
+      if (year == 1) "recruitment (initial numbers)" else name,
+      "recruitment", "recruitment", recruits_enter[fractions[, year] == time],
+      needs = if (is_computed) {
+        recruits(year)
+      } else {
+        paste0("spawning_output[", year - lag, "]")
+      },
+      makes = c("numbers", recruits(year)), from_curve = !is_computed
+    )
+    is_computed <- TRUE
+  }
+  at_boundary <- recruits_enter[fractions[, next_year] == 0]
+  if (length(at_boundary) > 0) {
+    events[[length(events) + 1]] <- schedule_event(
+      1, "change", name, "recruitment", "recruitment", at_boundary,
+      needs = paste0("spawning_output[", year + 1 - lag, "]"),
+      makes = c("numbers", recruits(year + 1)), boundary = TRUE,
+      from_curve = TRUE
+    )
+  }
+  events
+}
+
+#' The unfished schedule: the years of the schedule with no fishing
+#'
+#' M is the only mortality, so the year has 1 rates event, at 0. Spawning,
+#' transitions, ageing, and recruitment keep their times. Ageing has no
+#' survival deviations, and recruitment reads the recruits recorded for each
+#' year, which the unfished history sets to R0 times each category's share
+#' (run_history() in R/core_schedule_step_year.R). The schedule has no
+#' surveys, catch, or states.
+#'
+#' @param schedule The output of build_schedule().
+#' @return A list with 1 sorted list of events per model year.
+#' @noRd
+unfished_schedule <- function(schedule) {
+  lapply(schedule, function(events) {
+    kept <- Filter(function(event) {
+      event[["run"]] %in%
+        c("spawning_output", "transition", "ageing", "recruitment") ||
+        (event[["run"]] == "mortality" && event[["fraction"]] == 0)
+    }, events)
+    kept <- lapply(kept, function(event) {
+      if (event[["run"]] == "mortality") {
+        event[["name"]] <- "mortality (no fishing)"
+        event[["fishing"]] <- numeric(0)
+      } else if (event[["run"]] == "ageing") {
+        event[["survival_deviations"]] <- FALSE
+      } else if (event[["run"]] == "recruitment") {
+        event[["name"]] <- "recruitment (R0)"
+        event[["from_curve"]] <- FALSE
+      }
+      event
+    })
+    sort_events(kept)
   })
 }
 
@@ -861,7 +1115,8 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
 #' @return TRUE, invisibly, or an error listing every missing input.
 #' @noRd
 check_schedule <- function(schedule, components) {
-  made <- c("M", "F", "numbers")
+  # The initial numbers hold the first year's recruits.
+  made <- c("M", "F", "numbers", "recruits[1]")
   problems <- character(0)
   for (year in seq_along(schedule)) {
     for (event in schedule[[year]]) {
@@ -895,9 +1150,10 @@ check_schedule <- function(schedule, components) {
   if (length(problems) > 0) {
     cli::cli_abort(c(
       stats::setNames(problems, rep("x", length(problems))),
-      "i" = "Spawning output with a lag of 0 must come before the
-      recruitment that reads it, and a lag longer than 1 year reads spawning
-      before the first model year, which the model does not have.",
+      "i" = "With a lag of 0, spawning must come at or before every
+      recruitment time, as recruits read the spawning output of the year
+      they enter. A lag longer than 1 year reads spawning before the first
+      model year, which the model does not have.",
       "i" = "Print the schedule with {.fn get_schedule}."
     ))
   }
@@ -1032,9 +1288,11 @@ year_ranges <- function(years) {
 #'
 #' @param parameters The parameter tibble.
 #' @param data A FIMSFrame.
-#' @return A list with the `categories`, `axes`, `years`, schedule `inputs`,
+#' @return A list with the `categories`, `axes`, `years`, schedule `inputs`
+#'   (with the recruitment fraction by category, recruitment_fractions()),
 #'   data `components`, `reach` by fleet, the categories recruits enter, the
-#'   `transitions`, the `events` of each year, the fishing `windows`
+#'   `transitions`, the `events` of each year and those of the unfished
+#'   schedule (unfished_schedule()), the fishing `windows`
 #'   (catch_windows()), and the `parameters` without Partition and
 #'   schedule-input rows.
 #' @noRd
@@ -1062,7 +1320,12 @@ schedule_build <- function(parameters, data) {
   }
   check_f_finer_than_catch(parameters, components, categories, reach)
   recruits_enter <- recruitment_categories(parameters, categories)
-  transitions <- transition_flows(parameters, categories)
+  inputs[["recruitment_fraction"]] <- recruitment_fractions(
+    inputs[["recruitment_fraction"]], categories, recruits_enter, years
+  )
+  transitions <- transition_flows(
+    parameters, categories, inputs[["transition_fraction"]], years
+  )
   has_states <- any(parameters[["module_name"]] %in% "Population" &
     parameters[["label"]] %in% "log_numbers_at_age")
   windows <- catch_windows(get_data(data)) |>
@@ -1074,9 +1337,12 @@ schedule_build <- function(parameters, data) {
   check_schedule(events, components)
   list(
     categories = categories, axes = partition[["axes"]], years = years,
-    inputs = inputs[c("spawning_fraction", "recruitment_lag")],
+    inputs = inputs[c(
+      "spawning_fraction", "recruitment_lag", "recruitment_fraction"
+    )],
     components = components, reach = reach, recruits_enter = recruits_enter,
-    transitions = transitions, events = events, windows = windows,
+    transitions = transitions, events = events,
+    unfished_events = unfished_schedule(events), windows = windows,
     parameters = parameters
   )
 }
@@ -1111,7 +1377,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param data A FIMSFrame.
 #' @return The `schedule` element of the model data: the categories, the
-#'   events of each year, the schedule inputs, each fleet's reach, the
+#'   events of each year in the schedule and the unfished schedule, the
+#'   schedule inputs, each fleet's reach, the
 #'   categories recruits enter, the survey reads, the time each event reads
 #'   biology at (event_times()), the transitions with the
 #'   positions of their values (transition_positions()), the parameter sets
@@ -1192,8 +1459,10 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     population = "population",
     years = build[["years"]],
     events = build[["events"]],
+    unfished_events = build[["unfished_events"]],
     spawning_fraction = build[["inputs"]][["spawning_fraction"]],
     recruitment_lag = build[["inputs"]][["recruitment_lag"]],
+    recruitment_fraction = build[["inputs"]][["recruitment_fraction"]],
     reach = build[["reach"]],
     recruits_enter = build[["recruits_enter"]],
     survey_reads = reads,

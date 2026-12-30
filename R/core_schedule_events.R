@@ -21,7 +21,8 @@
 #   between events, event_pulse() takes the catch of a window of length 0,
 #   and event_catch() records each fleet's catch at the end of its window.
 # - Recruitment: event_recruitment(), from the stock-recruit and recruitment
-#   process modules (R/module_recruitment.R).
+#   process modules (R/module_recruitment.R), at the year boundary or at each
+#   category's time in the year.
 # - Ageing: event_ageing().
 # - Transitions between categories: event_transition(), from the forms in
 #   R/setup_transitions.R.
@@ -34,17 +35,13 @@
 #' has F at age divided by the length of its fishing window, so its F over
 #' the window is the F of the year, and its window takes the year's catch.
 #' Z is M plus the removal F of those fleets. The year after the last model
-#' year uses the last year's rates. With no fishing (the unfished history),
-#' Z is M. The schedule sets the rates of every category at once
-#' (build_schedule()), so Z is the whole [category, age] matrix, and each
-#' fleet's F has 1 row per category it fishes.
+#' year uses the last year's rates. With no fishing, as in the unfished
+#' schedule (unfished_schedule()), Z is M. The schedule sets the rates of
+#' every category at once (build_schedule()), so Z is the whole [category,
+#' age] matrix, and each fleet's F has 1 row per category it fishes.
 #' @noRd
 event_mortality <- function(state, event, biology) {
   rates <- biology[["by_year"]][[state[["year"]]]]
-  if (state[["unfished"]]) {
-    state[["Z"]] <- rates[["mortality_M"]]
-    return(state)
-  }
   removal <- fishing_removal(event[["fishing"]], rates, biology)
   state[["Z"]] <- rates[["mortality_M"]] + removal
   state[["F"]] <- list()
@@ -194,7 +191,8 @@ event_catch <- function(state, event, biology) {
 #' Each age moves up 1. The oldest age is a plus group that also keeps its
 #' own survivors. The youngest age is empty until recruitment. Survival
 #' deviations of the next year, if any, then multiply each age, plus group
-#' included. The unfished history and the year after the last have none.
+#' included. The year after the last has none, and the unfished schedule
+#' leaves them out (`event[["survival_deviations"]]` is FALSE).
 #' @noRd
 event_ageing <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -210,30 +208,37 @@ event_ageing <- function(state, event, biology) {
   deviation <- biology[["by_year"]][[state[["year"]] + 1]][[
     "survival_deviation"
   ]]
-  if (!is.null(deviation) && !state[["unfished"]]) {
+  if (!is.null(deviation) && event[["survival_deviations"]]) {
     aged <- aged * exp(deviation[rows, , drop = FALSE])
   }
   state[["numbers"]][rows, ] <- aged
   state
 }
 
-#' Recruitment at the end of the year, into the youngest age of next year
+#' Recruitment into the youngest age
 #'
-#' Recruits come from the stock-recruit curve, at the spawning output of the
-#' year `recruitment_lag` years before the year they enter, and the
-#' recruitment process value of the year they enter. They are split among
-#' categories by recruitment_proportion. Recruits after the last model year
-#' have no process value. In the unfished history, recruits are R0.
+#' Recruits are labeled by the year they enter. At the year boundary, the end
+#' of year y, they enter year y + 1. Within the year they enter year y at
+#' the event's time. Each year has 1 number of recruits, split among
+#' categories by recruitment_proportion, and each category's recruits enter
+#' at its time (recruitment_events() in R/build_schedule.R).
+#'
+#' The first event of a year's recruits computes them from the stock-recruit
+#' curve, at the spawning output of the year `recruitment_lag` years before
+#' the year they enter, and the recruitment process value of that year. It
+#' records each category's share. Recruits after the last model year have no
+#' process value. Every event adds the recorded recruits of its categories.
+#' The first year's recruits are recorded from the initial numbers, and the
+#' unfished history's are R0 times each category's share (run_history() in
+#' R/core_schedule_step_year.R).
 #' @noRd
 event_recruitment <- function(state, event, biology) {
   "[<-" <- RTMB::ADoverload("[<-")
   recruitment <- biology[["recruitment"]]
-  entering <- state[["year"]] + 1
-  if (state[["unfished"]]) {
-    recruits <- recruitment[["rzero"]]
-  } else {
+  year <- if (event[["boundary"]]) state[["year"]] + 1 else state[["year"]]
+  if (event[["from_curve"]]) {
     spawning_output <- state[["records"]][["spawning_output"]][
-      entering - recruitment[["lag"]]
+      year - recruitment[["lag"]]
     ]
     stock_recruit_functions <- lapply(recruitment_forms, `[[`, "evaluate")
     from_curve <- call_module(
@@ -241,49 +246,57 @@ event_recruitment <- function(state, event, biology) {
       spawning_biomass = spawning_output, phi_0 = recruitment[["phi_0"]],
       parameters = recruitment[["stock_recruit_parameters"]]
     )
-    if (entering <= biology[["n_years"]]) {
+    if (year <= biology[["n_years"]]) {
       log_expected_recruitment <- log(from_curve)
-      state[["records"]][["log_expected_recruitment"]][entering - 1] <-
+      state[["records"]][["log_expected_recruitment"]][year - 1] <-
         log_expected_recruitment
       recruits <- exp(call_module(
         recruitment_process_functions, recruitment[["process"]],
         log_expected_recruitment = log_expected_recruitment,
-        process_value = recruitment[["process_values"]][entering - 1]
+        process_value = recruitment[["process_values"]][year - 1]
       ))
     } else {
       recruits <- from_curve
     }
+    state[["records"]][["expected_recruitment"]][year] <- recruits
+    for (category in recruitment[["categories"]]) {
+      share <- biology[["categories"]][[category]][["recruitment_proportion"]]
+      state[["records"]][["expected_recruitment_by_category"]][[category]][
+        year
+      ] <- recruits * share
+    }
   }
-  state[["records"]][["expected_recruitment"]][entering] <- recruits
   for (category in event[["categories"]]) {
-    share <- biology[["categories"]][[category]][["recruitment_proportion"]]
-    state[["numbers"]][category, 1] <- recruits * share
+    state[["numbers"]][category, 1] <- state[["numbers"]][category, 1] +
+      state[["records"]][["expected_recruitment_by_category"]][[category]][year]
   }
   state
 }
 
-#' A transition at the year boundary: fish move along its flows
+#' A transition: fish move along its flows
 #'
 #' Every flow takes its proportion of the numbers before any fish move, so
 #' the flows of 1 transition act at once (R/setup_transitions.R). Numbers are
 #' moved, not lost: the fish a flow takes from 1 category are added to
 #' another.
 #'
-#' The event runs at the end of year y, as the fish enter year y + 1, and
-#' get_schedule() shows it at the start of year y + 1. Its proportions are
-#' those of the year the fish enter, as recruits take the recruitment
-#' process value of the year they enter. After the last year, and for a
-#' transition constant over years, they are the last proportions.
+#' A transition within the year reads the proportions of its year. A
+#' transition at the year boundary runs at the end of year y, as the fish
+#' enter year y + 1, and get_schedule() shows it at the start of year y + 1.
+#' Its proportions are those of the year the fish enter, as recruits take
+#' the recruitment process value of the year they enter. After the last
+#' year, and for a transition constant over years, they are the last
+#' proportions.
 #' @noRd
 event_transition <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   transition <- biology[["transitions"]][[event[["name"]]]]
   flows <- transition[["flows"]]
-  entering <- state[["year"]] + 1
+  year <- if (event[["boundary"]]) state[["year"]] + 1 else state[["year"]]
   # [flow, age]
   proportions <- transition[["proportions"]][[
-    min(entering, length(transition[["proportions"]]))
+    min(year, length(transition[["proportions"]]))
   ]]
   # Every flow reads the numbers before any fish move, so the result does not
   # depend on the order of the flows.
@@ -309,14 +322,11 @@ event_transition <- function(state, event, biology) {
 #' (log_predicted_numbers_at_age). The numbers then become exp(state). The
 #' youngest age keeps its recruits. The schedule has the event only in a
 #' model with states, and not at the end of the last model year, as the year
-#' after it has no state. The unfished history has no states.
+#' after it has no state. The unfished schedule has no states.
 #' @noRd
 event_states <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
-  if (state[["unfished"]]) {
-    return(state)
-  }
   entering <- state[["year"]] + 1
   for (category in event[["categories"]]) {
     state[["records"]][["log_predicted_numbers_at_age"]][[category]][

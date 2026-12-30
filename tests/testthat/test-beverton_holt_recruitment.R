@@ -53,25 +53,3 @@ test_that("`beverton_holt_recruitment()` returns correct outputs for edge cases"
 
 ## Error handling ----
 # No built-in errors to test.
-
-# numbers_per_recruit ----
-## Setup ----
-# No setup required.
-
-## IO correctness ----
-test_that("`numbers_per_recruit()` works with correct inputs", {
-  # With the same M at every age, the numbers per recruit at the ages below
-  # the plus group and the plus group's geometric series together are the
-  # sum of survival to every age, 1 / (1 - exp(-M)).
-  #' @description Test that `numbers_per_recruit()` sums to 1 / (1 - exp(-M)) over 12 ages, including the plus group, when M is 0.2 at every age.
-  expect_equal(
-    object = sum(FIMS:::numbers_per_recruit(rep(0.2, 12))),
-    expected = 1 / (1 - exp(-0.2))
-  )
-})
-
-## Edge handling ----
-# No edge cases to test.
-
-## Error handling ----
-# No built-in errors to test.

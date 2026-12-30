@@ -19,7 +19,8 @@ free_initial_numbers <- function(age, init_naa) {
 
 #' Equilibrium initial numbers at age
 #'
-#' The unfished numbers at age, from R0 and first-year M, scaled by an offset
+#' The unfished numbers at age, R0 times 1 recruit stepped through the first
+#' year (per_recruit() in R/core_per_recruit.R), scaled by an offset
 #' on log R0 and by the recruitment deviation of each cohort:
 #' `N_a = N_unfished_a exp(log_init_rzero_offset + dev_a)`. `dev_a` is the
 #' log_devs value of the year the cohort of age `a` recruited, `a - a_1`

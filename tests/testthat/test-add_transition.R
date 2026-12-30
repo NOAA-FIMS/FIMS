@@ -179,14 +179,75 @@ test_that("add_transition() works with correct inputs", {
   )
   rzero <- exp(protogynous_obj[["env"]][["parList"]]()[["Recruitment.log_R0"]])
   mortality_M <- protogynous_start[["biology"]][["mortality_M"]][1, ]
+  # With no sexes, numbers per recruit are survival to each age, and the plus
+  # group adds its own survivors, a geometric series.
+  survival <- c(1, exp(-cumsum(mortality_M[-length(ages)])))
+  survival[length(ages)] <- survival[length(ages)] /
+    (1 - exp(-mortality_M[length(ages)]))
   #' @description Test that unfished numbers summed over sexes with a sex change equal unfished numbers with no sexes, as the change moves fish between sexes.
   expect_equal(
     object = female[1, ] + male[1, ],
-    expected = rzero * FIMS:::numbers_per_recruit(mortality_M),
+    expected = rzero * survival,
     tolerance = 1e-12
   )
   #' @description Test that the share of males grows with age when females change to males.
   expect_true(all(diff(male[1, ] / (female[1, ] + male[1, ])) > 0))
+})
+
+test_that("a transition within the year moves fish at its time", {
+  # The same sex change at 0.25 of the year. Recruits enter at the year
+  # boundary, so they can change sex in their first year.
+  quarter <- protogynous |>
+    dplyr::filter(!module_name %in% "Transition") |>
+    add_transition(
+      transition_name = "SexChange", axis = "sex", from = "female",
+      to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
+      estimation_type = "constant", transition_fraction = 0.25
+    )
+  #' @description Test that add_transition() writes the time of the transition as 1 constant Transition row with the label fraction.
+  expect_equal(
+    object = dplyr::filter(quarter, label %in% "transition_fraction")[
+      c("module_name", "transition_name", "value", "estimation_type")
+    ],
+    expected = tibble::tibble(
+      module_name = "Transition", transition_name = "SexChange", value = 0.25,
+      estimation_type = "constant"
+    )
+  )
+  quarter_input <- initialize_fims(quarter, FIMSFrame(data_with_axis()))
+  start <- FIMS:::model_predictions(
+    quarter_input[["parameters"]], quarter_input[["model_data"]]
+  )
+  female <- by_category(start, "numbers_at_age", 1)
+  male <- by_category(start, "numbers_at_age", 2)
+  # Both sexes have the same M and F, so the share of males at age 2 at the
+  # start of the year is the share that changed at age 1.25.
+  #' @description Test that a Logistic transition at 0.25 of the year moves p(a + 0.25) of the fish of age a, here recruits at age 1 in their first year.
+  expect_equal(
+    object = (male / (female + male))[-1, 2],
+    expected = rep(stats::plogis(1.25 - 6), get_n_years(data_4_model)),
+    tolerance = 1e-12
+  )
+  #' @description Test that recruits that enter at the year boundary have not changed sex at the start of the year, before a transition at 0.25.
+  expect_equal(
+    object = male[, 1],
+    expected = rep(0, get_n_years(data_4_model) + 1)
+  )
+
+  # Males change back to females at the year boundary, and females to males
+  # at 0.25 of the year.
+  both_ways <- add_transition(
+    quarter, "ChangeBack", "sex",
+    from = "male", to = "female", module_type = "Logistic",
+    inflection_point = 8, slope = 1, estimation_type = "constant"
+  )
+  #' @description Test that the build takes 2 transitions on 1 category at different times.
+  expect_equal(
+    object = names(initialize_fims(both_ways, FIMSFrame(data_with_axis()))[[
+      "model_data"
+    ]][["schedule"]][["transitions"]]),
+    expected = c("SexChange", "ChangeBack")
+  )
 })
 
 test_that("add_transition() fills the flows of a matrix form and starts from default values", {
@@ -414,7 +475,7 @@ test_that("add_transition() returns correct outputs for edge cases", {
   expect_equal(
     object = names(FIMS:::transition_flows(
       dplyr::filter(by_area, module_name != "Partition"),
-      FIMS:::category_table(by_area)
+      FIMS:::category_table(by_area), list(), 1
     )),
     expected = c("SexChangeWest", "SexChangeEast")
   )
@@ -511,7 +572,7 @@ test_that("add_transition() returns correct error messages", {
   expect_error(
     object = FIMS:::transition_flows(
       dplyr::filter(two_out, module_name != "Partition"),
-      FIMS:::category_table(two_out)
+      FIMS:::category_table(two_out), list(), 1
     ),
     regexp = "AdditiveLogistic"
   )
@@ -528,9 +589,53 @@ test_that("add_transition() returns correct error messages", {
   expect_error(
     object = FIMS:::transition_flows(
       dplyr::filter(moving_and_changing, module_name != "Partition"),
-      FIMS:::category_table(moving_and_changing)
+      FIMS:::category_table(moving_and_changing), list(), 1
     ),
     regexp = "\"Movement\" and \"SexChange\" both act on"
+  )
+})
+
+test_that("add_transition() and the build refuse transition times they cannot use", {
+  two_sex <- uniform_partition(default_parameters)
+  sex_change <- function(parameters, name, fraction, from = "female",
+                         to = "male") {
+    add_transition(
+      parameters, name, "sex",
+      from = from, to = to, module_type = "Logistic",
+      inflection_point = 6, slope = 1, estimation_type = "constant",
+      transition_fraction = fraction
+    )
+  }
+  #' @description Test that add_transition() refuses a fraction of 1, which is the next year's boundary.
+  expect_error(
+    object = sex_change(two_sex, "SexChange", 1),
+    regexp = "`transition_fraction` is 1"
+  )
+  #' @description Test that add_transition() refuses more than 1 fraction with no years as names.
+  expect_error(
+    object = sex_change(two_sex, "SexChange", c(0.2, 0.3)),
+    regexp = "1 per model\\s+year named by year"
+  )
+  #' @description Test that the build refuses 2 transitions on a shared category at the same time within the year, and names the time and the year.
+  expect_error(
+    object = get_schedule(
+      two_sex |>
+        sex_change("SexChange", 0.25) |>
+        sex_change("ChangeBack", 0.25, from = "male", to = "female"),
+      FIMSFrame(data_with_axis())
+    ),
+    regexp = "at fraction\\s+0.25\\s+of\\s+year\\s+1"
+  )
+  #' @description Test that the build refuses a fraction row for a transition with no flows.
+  expect_error(
+    object = get_schedule(
+      dplyr::bind_rows(two_sex, tibble::tibble(
+        module_name = "Transition", transition_name = "Maturing",
+        label = "transition_fraction", value = 0.5, estimation_type = "constant"
+      )),
+      FIMSFrame(data_with_axis())
+    ),
+    regexp = "transition .Maturing., which has no flows"
   )
 })
 
@@ -546,7 +651,8 @@ test_that("transition_flows() reads the more specific row of a flow", {
   )
   categories <- FIMS:::category_table(females_own)
   movement <- FIMS:::transition_flows(
-    dplyr::filter(females_own, module_name != "Partition"), categories
+    dplyr::filter(females_own, module_name != "Partition"), categories,
+    list(), 1
   )[["Movement"]]
   # Categories are female west, female east, male west and male east.
   from_west <- movement[["flows"]][movement[["flows"]][["from"]] %in% c(1, 3), ]
@@ -574,7 +680,7 @@ test_that("transition_flows() reads the more specific row of a flow", {
   expect_error(
     object = FIMS:::transition_flows(
       dplyr::filter(unclear, module_name != "Partition"),
-      FIMS:::category_table(unclear)
+      FIMS:::category_table(unclear), list(), 1
     ),
     regexp = "none is more specific"
   )
