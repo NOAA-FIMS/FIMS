@@ -1480,14 +1480,16 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' - By year and age: `numbers_at_age` and `unfished_numbers_at_age`, which
 #'   also need the ages in `ages`.
 #'
-#' Each year, or each year and age, is 1 value, with its own expected_mean
-#' and log_sd rows that hold it in `timing` and `age`. The penalty reads the
-#' total over every category, such as both sexes, so its rows have no fleet or
-#' axis level. A 2nd call on the same quantity adds other values with their
-#' own mean and sd. For a quantity by age, the rows of all calls form 1 grid
-#' of years and ages, so a 2nd call gives the same ages in other years, or
-#' the same years at other ages. [initialize_fims()] stops on a year that is
-#' not a model year.
+#' Each year, or each year and age, is 1 value, with its own rows that hold
+#' it in `timing` and `age`. The `expected_mean` row holds the mean, or
+#' `meanlog` for `dlnorm()`. A `log_sd` row holds the log of the sd, or of
+#' `sdlog` for `dlnorm()`, and a `log_precision` row the log of the
+#' precision. The penalty reads the total over every category, such as both
+#' sexes, so its rows have no fleet or axis level. A quantity by age is scored
+#' at each age in `ages` in each year in `years`. A 2nd call on the same
+#' quantity stops, as a 2nd prior on a parameter does. To give a year its own
+#' values, change the `value` of its rows. [initialize_fims()] stops on a year
+#' that is not a model year.
 #'
 #' [run_modified_data_fims()] drops the rows after a retrospective peel's last
 #' year, so the peel drops the penalty in those years. In [get_estimates()],
@@ -1673,55 +1675,34 @@ add_quantity_prior <- function(parameters, target, prior, years, ages) {
       {.val {population_quantities_by_year_age}} take {.arg ages}."
     ))
   }
-  values <- expand.grid(
-    timing = as.integer(years), age = if (is_by_age) ages else NA_real_
+  has_penalty <- any(
+    parameters[["distribution_type"]] %in% "prior" &
+      parameters[["module_name"]] %in% "Population" &
+      parameters[["target_label"]] %in% target
   )
-  is_mean_row <- parameters[["distribution_type"]] %in% "prior" &
-    parameters[["module_name"]] %in% "Population" &
-    parameters[["target_label"]] %in% target &
-    parameters[["label"]] %in% "expected_mean"
-  scored <- dplyr::semi_join(
-    values, parameters[is_mean_row, ],
-    by = c("timing", "age")
-  )
-  if (nrow(scored) > 0) {
+  if (has_penalty) {
     cli::cli_abort(c(
-      "x" = "{.val {target}} already has a penalty in
-      {cli::qty(nrow(scored))}year{?s} {.val {unique(scored[['timing']])}}.",
-      "i" = "Each value of a model quantity takes 1 penalty. Give the other
-      years, or remove the rows with {.code dplyr::filter(parameters,
+      "x" = "{.val {target}} already has a penalty.",
+      "i" = if (is_by_age) {
+        "Give every year in {.arg years}, and every age in {.arg ages}, in 1
+        {.fn add_priors} call."
+      } else {
+        "Give every year in {.arg years} in 1 {.fn add_priors} call."
+      },
+      "i" = "To give a year its own values, change the {.var value} of its
+      rows. The {.val expected_mean} row holds the mean, or {.arg meanlog}
+      for {.fn dlnorm}. A {.val log_sd} row holds the log of the sd, or of
+      {.arg sdlog} for {.fn dlnorm}, and a {.val log_precision} row the log
+      of the precision.",
+      "i" = "Remove the earlier penalty with {.code dplyr::filter(parameters,
       !target_label %in% \"{target}\")}."
     ))
   }
-  earlier_distribution <- unique(parameters[["distribution"]][is_mean_row])
-  if (!all(earlier_distribution %in% prior[["distribution"]])) {
-    cli::cli_abort(c(
-      "x" = "The penalty on {.val {target}} is {.code {prior[['family']]}},
-      and an earlier call's is {.val {earlier_distribution}}.",
-      "i" = "Every call on 1 quantity uses the same distribution."
-    ))
-  }
-  # The mean and sd of a quantity by age are read as 1 matrix by year and age
-  # (shape_parameter()), so the rows of every call need each age in each
-  # year.
-  cells <- dplyr::bind_rows(
-    parameters[is_mean_row, c("timing", "age")], values
+  # Each year with each age, which quantity_prior_density() reads as 1 matrix
+  # by year and age (shape_parameter()).
+  values <- expand.grid(
+    timing = as.integer(years), age = if (is_by_age) ages else NA_real_
   )
-  is_grid <- nrow(cells) == length(unique(cells[["timing"]])) *
-    length(unique(cells[["age"]]))
-  if (is_by_age && !is_grid) {
-    earlier <- parameters[is_mean_row, ]
-    cli::cli_abort(c(
-      "x" = "The penalty on {.val {target}} would score years
-      {.val {sort(unique(cells[['timing']]))}} and ages
-      {.val {sort(unique(cells[['age']]))}}, but not each age in each
-      year.",
-      "i" = "The rows of every call on a quantity by age form 1 grid of
-      years and ages. Give the ages {.val {sort(unique(earlier[['age']]))}}
-      in other years, or the years
-      {.val {sort(unique(earlier[['timing']]))}} at other ages."
-    ))
-  }
   # The mean, then each density parameter, such as log_sd, for every value.
   row_values <- c(list(expected_mean = prior[["mean"]]), prior[["rows"]])
   rows <- lapply(row_values, function(value) {

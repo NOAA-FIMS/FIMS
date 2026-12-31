@@ -147,14 +147,16 @@ spawning biomass over the unfished spawning biomass of the first year),
 also need the ages in \code{ages}.
 }
 
-Each year, or each year and age, is 1 value, with its own expected_mean
-and log_sd rows that hold it in \code{timing} and \code{age}. The penalty reads the
-total over every category, such as both sexes, so its rows have no fleet or
-axis level. A 2nd call on the same quantity adds other values with their
-own mean and sd. For a quantity by age, the rows of all calls form 1 grid
-of years and ages, so a 2nd call gives the same ages in other years, or
-the same years at other ages. \code{\link[=initialize_fims]{initialize_fims()}} stops on a year that is
-not a model year.
+Each year, or each year and age, is 1 value, with its own rows that hold
+it in \code{timing} and \code{age}. The \code{expected_mean} row holds the mean, or
+\code{meanlog} for \code{dlnorm()}. A \code{log_sd} row holds the log of the sd, or of
+\code{sdlog} for \code{dlnorm()}, and a \code{log_precision} row the log of the
+precision. The penalty reads the total over every category, such as both
+sexes, so its rows have no fleet or axis level. A quantity by age is scored
+at each age in \code{ages} in each year in \code{years}. A 2nd call on the same
+quantity stops, as a 2nd prior on a parameter does. To give a year its own
+values, change the \code{value} of its rows. \code{\link[=initialize_fims]{initialize_fims()}} stops on a year
+that is not a model year.
 
 \code{\link[=run_modified_data_fims]{run_modified_data_fims()}} drops the rows after a retrospective peel's last
 year, so the peel drops the penalty in those years. In \code{\link[=get_estimates]{get_estimates()}},

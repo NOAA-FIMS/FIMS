@@ -434,18 +434,21 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
 test_that("`add_priors()` puts a penalty on a model quantity in chosen years and ages", {
   data_4_model <- FIMSFrame(data_big)
   n_years <- get_n_years(data_4_model)
-  # 2 calls on spawning biomass, each with its own mean and sd.
+  # 1 call on spawning biomass in 2 years, then year 12 gets its own mean and
+  # sd in its rows.
   quantity_priors <- parameters_big |>
     add_priors(
       spawning_biomass ~ normal(mean = 5000, sd = 1000),
       module_name = "Population",
-      years = 10
+      years = c(10, 12)
     ) |>
-    add_priors(
-      spawning_biomass ~ normal(mean = 7000, sd = 500),
-      module_name = "Population",
-      years = 12
-    ) |>
+    dplyr::mutate(value = dplyr::case_when(
+      target_label %in% "spawning_biomass" & timing %in% 12 &
+        label == "expected_mean" ~ 7000,
+      target_label %in% "spawning_biomass" & timing %in% 12 &
+        label == "log_sd" ~ log(500),
+      .default = value
+    )) |>
     add_priors(
       numbers_at_age ~ normal(mean = 1000, sd = 300),
       module_name = "Population",
@@ -455,14 +458,14 @@ test_that("`add_priors()` puts a penalty on a model quantity in chosen years and
   spawning_biomass_rows <- quantity_priors |>
     dplyr::filter(target_label %in% "spawning_biomass") |>
     dplyr::select("label", "timing", "age", "value")
-  #' @description Test that 2 penalties on spawning biomass, in years 10 and 12, write an expected_mean and a log_sd row for each year, with the year in timing.
+  #' @description Test that a penalty on spawning biomass in years 10 and 12 writes an expected_mean and a log_sd row for each year, with the year in timing, and that a row's value can be changed.
   expect_equal(
     object = spawning_biomass_rows,
     expected = tibble::tibble(
-      label = rep(c("expected_mean", "log_sd"), 2),
-      timing = c(10, 10, 12, 12),
+      label = rep(c("expected_mean", "log_sd"), each = 2),
+      timing = c(10, 12, 10, 12),
       age = NA_real_,
-      value = c(5000, log(1000), 7000, log(500))
+      value = c(5000, 7000, log(1000), log(500))
     )
   )
   #' @description Test that a penalty on numbers at age in 2 years and 2 ages writes an expected_mean and a log_sd row for each of the 4 values.
@@ -494,7 +497,7 @@ test_that("`add_priors()` puts a penalty on a model quantity in chosen years and
     numbers_at_age[c(5, 6), c(3, 7)], 1000, 300,
     log = TRUE
   ))
-  #' @description Test that the penalty on spawning biomass is the normal negative log density of the model's spawning biomass in year 10, with the 1st call's mean and sd, plus year 12, with the 2nd call's.
+  #' @description Test that the penalty on spawning biomass is the normal negative log density of the model's spawning biomass in year 10, plus year 12, each with the mean and sd of its rows.
   expect_equal(
     object = report[["nll_components"]][["Population.spawning_biomass"]],
     expected = spawning_biomass_nll
@@ -1115,17 +1118,17 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
     ),
     regexp = "a\\s+parameter"
   )
-  #' @description Test that `add_priors()` stops on a 2nd penalty on a year that already has 1.
+  #' @description Test that `add_priors()` stops on a 2nd penalty on spawning biomass in other years, as it does on a 2nd prior on a parameter.
   expect_error(
-    object = add_spawning_biomass_prior(years = c(10, 12)) |>
+    object = add_spawning_biomass_prior(years = 10) |>
       add_priors(
-        spawning_biomass ~ normal(mean = 6000, sd = 1000),
+        spawning_biomass ~ normal(mean = 7000, sd = 500),
         module_name = "Population",
-        years = c(12, 14)
+        years = 12
       ),
-    regexp = "already\\s+has\\s+a\\s+penalty\\s+in\\s+year\\s+12"
+    regexp = "\"spawning_biomass\"\\s+already\\s+has\\s+a\\s+penalty"
   )
-  #' @description Test that `add_priors()` stops on a 2nd penalty on numbers at age whose ages and years do not form 1 grid with the 1st.
+  #' @description Test that `add_priors()` stops on a 2nd penalty on numbers at age at another age in the same year.
   expect_error(
     object = add_spawning_biomass_prior(
       numbers_at_age ~ normal(mean = 1000, sd = 300),
@@ -1135,20 +1138,10 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
       add_priors(
         numbers_at_age ~ normal(mean = 1000, sd = 300),
         module_name = "Population",
-        years = 6,
+        years = 5,
         ages = 7
       ),
-    regexp = "not\\s+each\\s+age\\s+in\\s+each"
-  )
-  #' @description Test that `add_priors()` stops on a 2nd penalty on a quantity with another distribution than the 1st.
-  expect_error(
-    object = add_spawning_biomass_prior(years = 10) |>
-      add_priors(
-        spawning_biomass ~ dlnorm(meanlog = log(5000), sdlog = 0.2),
-        module_name = "Population",
-        years = 12
-      ),
-    regexp = "same\\s+distribution"
+    regexp = "\"numbers_at_age\"\\s+already\\s+has\\s+a\\s+penalty"
   )
 
   data_4_model <- FIMSFrame(data_big)
