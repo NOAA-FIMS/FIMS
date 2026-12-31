@@ -12,11 +12,12 @@
 # apply_mortality_and_catch() applies M and F: numbers decline by exp(-Z * dt),
 # and each fleet takes its Baranov catch for the interval.
 #
-# The numbers at age of a population are 1 [category, age] matrix, with 1
-# row per row of the category table and dimnames `category` and `age`. Each
-# by-age input of the year step is a matrix of the same shape, made once
+# The numbers of a population are 1 [category, bin] matrix, with 1 row per
+# row of the category table and 1 column per bin. The bins are the ages
+# (`model_data[["bins"]]`), and the dimnames are `category` and `age`. Each
+# by-bin input of the year step is a matrix of the same shape, made once
 # before the first year (year_step_inputs()), so numbers only meet matrices
-# of their own shape. A vector by age times a [category, age] matrix would be
+# of their own shape. A vector by bin times a [category, bin] matrix would be
 # recycled down its columns with no error, and with 1 category the result
 # would still be right. Every row or column taken from the numbers keeps
 # `drop = FALSE`, so 1 category stays a matrix.
@@ -133,11 +134,11 @@ new_state <- function(biology, schedule, numbers, recruits = NULL) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   n_years <- biology[["n_years"]]
-  n_ages <- biology[["n_ages"]]
+  n_bins <- biology[["n_bins"]]
   n_categories <- length(biology[["categories"]])
   by_category <- function(n_rows) {
     lapply(seq_len(n_categories), function(category) {
-      matrix(0, n_rows, n_ages)
+      matrix(0, n_rows, n_bins)
     })
   }
   read_labels <- schedule[["survey_reads"]][["read"]]
@@ -193,7 +194,7 @@ new_state <- function(biology, schedule, numbers, recruits = NULL) {
       # year and the 2nd age (event_states()), with states only.
       log_predicted_numbers_at_age = if (has_states) {
         lapply(seq_len(n_categories), function(category) {
-          matrix(0, n_years - 1, n_ages - 1)
+          matrix(0, n_years - 1, n_bins - 1)
         })
       }
     ))
@@ -251,7 +252,7 @@ run_history <- function(biology, schedule, events, numbers, recruits = NULL) {
 #'
 #' @param module_parameters Parameters grouped by module (group_parameters()).
 #' @param model_data The `model_data` element of initialize_fims().
-#' @return A list with `n_years`, `n_ages`, `categories` (by category: rates
+#' @return A list with `n_years`, `n_bins`, `categories` (by category: rates
 #'   and biology by year and age, and the recruitment share), `fleets` (by
 #'   fleet: selectivity, F and q by category), the `growth` of each growth
 #'   set at the start of the year, and by event time (event_times()) the
@@ -269,7 +270,7 @@ schedule_biology <- function(module_parameters, model_data) {
   "[<-" <- RTMB::ADoverload("[<-")
   schedule <- model_data[["schedule"]]
   n_years <- model_data[["n_years"]]
-  ages <- model_data[["ages"]]
+  bins <- model_data[["bins"]]
   n_categories <- schedule[["n_categories"]]
   population_data <- model_data[["populations"]][[1]]
   module_types <- population_data[["module_types"]]
@@ -288,7 +289,7 @@ schedule_biology <- function(module_parameters, model_data) {
   }
   proportion_mature_by_set <- lapply(maturity[["values"]], function(values) {
     maturity_by_year(
-      module_types[["maturity"]], values, ages, n_years,
+      module_types[["maturity"]], values, bins, n_years,
       population_data[["maturity_inputs"]],
       schedule[["event_times"]][["spawning"]][seq_len(n_years)]
     )
@@ -307,7 +308,7 @@ schedule_biology <- function(module_parameters, model_data) {
         n_years, fractions
       )
       check_growth_output(
-        output, module_types[["growth"]], length(ages), n_years
+        output, module_types[["growth"]], length(bins), n_years
       )
       output
     })
@@ -321,7 +322,7 @@ schedule_biology <- function(module_parameters, model_data) {
   # Weight at age by category, [year, age] with the year after the last.
   category_weight <- function(growth_by_set) {
     lapply(growth_by_set, function(output) {
-      weight_by_year(output[["weight_at_age"]], n_years, length(ages))
+      weight_by_year(output[["weight_at_age"]], n_years, length(bins))
     })[growth_parameters[["set"]]]
   }
   weight_at_age <- category_weight(growth)
@@ -335,7 +336,7 @@ schedule_biology <- function(module_parameters, model_data) {
   mortality_M <- lapply(seq_len(n_categories), function(category) {
     natural_mortality_at_age(
       module_types[["natural_mortality"]],
-      mortality[["by_category"]][[category]], ages, n_years,
+      mortality[["by_category"]][[category]], bins, n_years,
       weight_at_age[[category]],
       population_data[["natural_mortality_inputs"]]
     )
@@ -355,23 +356,23 @@ schedule_biology <- function(module_parameters, model_data) {
   labels <- category_labels(schedule[["categories"]])
   # 1 value or 1 per age (check_rows_by_age()).
   proportion_female <- lapply(categories, function(by_category) {
-    rep(by_category[["proportion_female"]], length.out = length(ages))
+    rep(by_category[["proportion_female"]], length.out = length(bins))
   })
   biology <- list(
     n_years = n_years,
-    n_ages = length(ages),
+    n_bins = length(bins),
     categories = categories,
     fleets = fleets,
     growth = growth,
     event_times = schedule[["event_times"]],
     growth_at_time = growth_at_time,
     weight_at_time = weight_at_time,
-    transitions = transitions_by_year(module_parameters, schedule, ages),
+    transitions = transitions_by_year(module_parameters, schedule, bins),
     proportion_female = category_age_matrix(
-      proportion_female, labels, ages, "proportion_female",
+      proportion_female, labels, bins, "proportion_female",
       'dplyr::filter(parameters, label == "proportion_female")'
     ),
-    by_year = year_step_inputs(categories, fleets, n_years, labels, ages)
+    by_year = year_step_inputs(categories, fleets, n_years, labels, bins)
   )
   shares <- numeric(n_categories)
   for (category in schedule[["recruits_enter"]]) {
@@ -422,14 +423,14 @@ at_event_times <- function(times, at_start, growth_of_sets) {
 #' @param weight_at_age A growth module's weight at age: 1 value per age,
 #'   the same in every year, or a [year, age] matrix.
 #' @param n_years The number of model years.
-#' @param n_ages The number of ages.
+#' @param n_bins The number of bins.
 #' @return A [year, age] matrix with the year after the last model year.
 #' @noRd
-weight_by_year <- function(weight_at_age, n_years, n_ages) {
+weight_by_year <- function(weight_at_age, n_years, n_bins) {
   if (is.matrix(weight_at_age)) {
     return(weight_at_age)
   }
-  RTMB::matrix(weight_at_age, n_years + 1, n_ages, byrow = TRUE)
+  RTMB::matrix(weight_at_age, n_years + 1, n_bins, byrow = TRUE)
 }
 
 #' The rates and biology of each category
@@ -540,11 +541,11 @@ category_biology <- function(module_parameters, schedule, by_set,
 #' a + t, so a Logistic transition moves p(a + t) of the fish of age a.
 #'
 #' @inheritParams category_biology
-#' @param ages The ages.
+#' @param bins The value of each bin, the age in years.
 #' @return The schedule's transitions, each with `proportions`, a list by
 #'   year.
 #' @noRd
-transitions_by_year <- function(module_parameters, schedule, ages) {
+transitions_by_year <- function(module_parameters, schedule, bins) {
   lapply(schedule[["transitions"]], function(transition) {
     values <- module_parameters[["Transition"]][[transition[["name"]]]]
     fraction <- transition[["fraction"]]
@@ -554,7 +555,7 @@ transitions_by_year <- function(module_parameters, schedule, ages) {
     }
     transition[["proportions"]] <- lapply(seq_len(n_value_years), function(year) {
       time <- fraction[min(year, length(fraction))]
-      transition_proportions(transition, values, ages + time, year)
+      transition_proportions(transition, values, bins + time, year)
     })
     transition
   })
@@ -575,10 +576,10 @@ transitions_by_year <- function(module_parameters, schedule, ages) {
 initial_numbers_by_category <- function(module_parameters, model_data,
                                         population_data, biology, by_set,
                                         labels) {
-  ages <- model_data[["ages"]]
+  bins <- model_data[["bins"]]
   initial <- by_set(module_parameters[["InitialNumbers"]], "InitialNumbers")
   cohort_devs <- cohort_log_devs(
-    biology[["recruitment"]][["initial_devs"]], length(ages)
+    biology[["recruitment"]][["initial_devs"]], length(bins)
   )
   n_categories <- length(biology[["categories"]])
   initial_numbers <- lapply(seq_len(n_categories), function(category) {
@@ -586,14 +587,14 @@ initial_numbers_by_category <- function(module_parameters, model_data,
       population_data[["module_types"]][["initial_numbers"]],
       initial[["by_category"]][[category]],
       list(
-        age = ages,
+        x = bins,
         unfished_numbers_at_age = biology[["unfished_numbers"]][category, ],
         cohort_log_devs = cohort_devs
       )
     )
   })
   category_age_matrix(
-    initial_numbers, labels, ages, "initial_numbers",
+    initial_numbers, labels, bins, "initial_numbers",
     'dplyr::filter(parameters, module_name == "InitialNumbers")'
   )
 }
@@ -607,27 +608,27 @@ initial_numbers_by_category <- function(module_parameters, model_data,
 #' @param by_category A list with 1 vector by age per category, in the order
 #'   of the category table.
 #' @param labels The category labels (category_labels()).
-#' @param ages The ages.
+#' @param bins The value of each bin, the age in years.
 #' @param name The name of the values, such as "mortality_M".
 #' @param find_rows Code that finds the parameter or data rows the values
 #'   come from, for the message.
 #' @return A matrix with 1 row per category and 1 column per age, with
 #'   dimnames `category` and `age`.
 #' @noRd
-category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
+category_age_matrix <- function(by_category, labels, bins, name, find_rows) {
   n_values <- lengths(by_category)
-  wrong <- match(TRUE, n_values != length(ages))
+  wrong <- match(TRUE, n_values != length(bins))
   if (!is.na(wrong)) {
     cli::cli_abort(c(
       "x" = "{.val {name}} has {.val {n_values[wrong]}} value{?s} by age for
       the category {.val {labels[wrong]}}.",
       "i" = "Every category has 1 value for each of the model's
-      {.val {length(ages)}} ages.",
+      {.val {length(bins)}} ages.",
       "i" = "Check the rows with {.code {find_rows}}."
     ))
   }
   values <- do.call(rbind, by_category)
-  dimnames(values) <- list(category = labels, age = ages)
+  dimnames(values) <- list(category = labels, age = bins)
   values
 }
 
@@ -640,7 +641,7 @@ category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
 #' @param fleets The biology by fleet (fleet_biology()).
 #' @param n_years The number of model years.
 #' @param labels The category labels (category_labels()).
-#' @param ages The ages.
+#' @param bins The value of each bin, the age in years.
 #' @return A list by year, the model years then the year after the last.
 #'   Each has `mortality_M`, and at the spawning fraction
 #'   `proportion_mature_at_age`, `spawning_weight_at_age`, and
@@ -655,7 +656,7 @@ category_age_matrix <- function(by_category, labels, ages, name, find_rows) {
 #'   model year from the 2nd to the last, 0 at the youngest age, and NULL in
 #'   the 1st year and the year after the last.
 #' @noRd
-year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
+year_step_inputs <- function(categories, fleets, n_years, labels, bins) {
   # RTMB: lets c(0, value) keep AD values.
   "c" <- RTMB::ADoverload("c")
   fishing_fleets <- Filter(function(fleet) length(fleet[["reach"]]) > 0, fleets)
@@ -681,7 +682,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
     in_year <- function(name, row) {
       category_age_matrix(
         lapply(categories, function(by_category) by_category[[name]][row, ]),
-        labels, ages, name, rows_of[[name]]
+        labels, bins, name, rows_of[[name]]
       )
     }
     # Row `rate_year` of each fishing fleet's F at age `name`, for the
@@ -691,7 +692,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
         rows <- fleet[["reach"]]
         category_age_matrix(
           lapply(fleet[[name]][rows], function(at_age) at_age[rate_year, ]),
-          labels[rows], ages, name, of_fleet(fleet_name, "")
+          labels[rows], bins, name, of_fleet(fleet_name, "")
         )
       }, fishing_fleets, names(fishing_fleets))
     }
@@ -707,7 +708,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
           lapply(categories, function(by_category) {
             c(0, by_category[["log_survival_devs"]][year - 1, ])
           }),
-          labels, ages, "log_survival_devs",
+          labels, bins, "log_survival_devs",
           'dplyr::filter(parameters, label == "log_survival_devs")'
         )
       },
@@ -717,16 +718,16 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
       catchability = Map(function(fleet, name) {
         category_age_matrix(
           lapply(fleet[["catchability"]], function(by_year) {
-            rep(by_year[rate_year], length(ages))
+            rep(by_year[rate_year], length(bins))
           }),
-          labels, ages, "catchability",
+          labels, bins, "catchability",
           of_fleet(name, ', module_name == "Catchability"')
         )
       }, fleets, names(fleets)),
       selectivity = Map(function(fleet, name) {
         category_age_matrix(
           lapply(fleet[["selectivity"]], function(at_age) at_age[rate_year, ]),
-          labels, ages, "selectivity",
+          labels, bins, "selectivity",
           of_fleet(name, ', module_name == "Selectivity"')
         )
       }, fleets, names(fleets))
@@ -748,7 +749,7 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
 fleet_biology <- function(fleet, module_parameters, model_data, by_set,
                           n_categories) {
   n_years <- model_data[["n_years"]]
-  ages <- model_data[["ages"]]
+  bins <- model_data[["bins"]]
   fleet_data <- model_data[["fleets"]][[fleet]]
   selectivity_type <- fleet_data[["module_types"]][["selectivity"]]
   fleet_parameters <- module_parameters[["Fleet"]][[fleet]]
@@ -758,7 +759,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     paste("Selectivity", fleet, sep = ".")
   )
   selectivity_by_set <- lapply(selectivity_sets[["values"]], function(values) {
-    evaluate_by_year(selectivity_forms, selectivity_type, ages, values, n_years)
+    evaluate_by_year(selectivity_forms, selectivity_type, bins, values, n_years)
   })
   annual_f <- by_set(fleet_parameters["Fmort"], prefix)
   reads_index <- catchability_reads_index(
@@ -798,7 +799,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
       paste("Retention", fleet, sep = ".")
     )
     retention_by_set <- lapply(retention_sets[["values"]], function(values) {
-      fleet_retention(retention_type, values, ages, n_years)
+      fleet_retention(retention_type, values, bins, n_years)
     })
     retention <- retention_by_set[retention_sets[["set"]]]
     removal_mortality <- Map(function(at_age, by_category) {
@@ -1241,7 +1242,7 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     )
   }
   # A fleet that fishes none of the categories catches 0.
-  no_catch <- matrix(0, n_years, biology[["n_ages"]])
+  no_catch <- matrix(0, n_years, biology[["n_bins"]])
   catch_and_index <- fleet_totals(
     catch_numbers_at_age = if (length(fished) > 0) {
       Reduce(`+`, catch_by_category)

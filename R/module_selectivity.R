@@ -1,7 +1,8 @@
 # Selectivity modules
 #
-# Each function returns selectivity at age, a value between 0 and 1, for 1
-# fleet. `age` is the age in years (e.g., 1:12), not an index. Parameters are
+# Each function returns selectivity at each bin, a value between 0 and 1, for
+# 1 fleet. `x` is the value of each bin, the age in years (e.g., 1:12), not
+# an index (bin_inputs in R/core_forms.R). Parameters are
 # named as in the `label` column of the parameter tibble, on the natural
 # scale. Selectivity is not rescaled to a maximum of 1, so a dome may peak
 # below 1.
@@ -10,30 +11,30 @@
 
 #' Logistic selectivity
 #'
-#' S(a) = 1 / (1 + exp(-slope * (a - inflection_point)))
+#' S(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param age Ages in years.
-#' @param inflection_point Age at which selectivity is 0.5.
+#' @param x The value of each bin, the age in years.
+#' @param inflection_point The x at which selectivity is 0.5.
 #' @param slope Steepness of the curve at the inflection point.
 #' @noRd
-logistic_selectivity <- function(age, inflection_point, slope) {
-  logistic(inflection_point, slope, age)
+logistic_selectivity <- function(x, inflection_point, slope) {
+  logistic(inflection_point, slope, x)
 }
 
 #' Double logistic (dome-shaped) selectivity
 #'
 #' An ascending logistic times a descending one:
-#' S(a) = 1 / (1 + exp(-slope_asc (a - inflection_point_asc))) *
-#'        1 / (1 + exp(slope_desc (a - inflection_point_desc)))
+#' S(x) = 1 / (1 + exp(-slope_asc (x - inflection_point_asc))) *
+#'        1 / (1 + exp(slope_desc (x - inflection_point_desc)))
 #'
-#' @param age Ages in years.
+#' @param x The value of each bin, the age in years.
 #' @param inflection_point_asc,slope_asc Ascending limb.
 #' @param inflection_point_desc,slope_desc Descending limb.
 #' @noRd
-double_logistic_selectivity <- function(age, inflection_point_asc, slope_asc,
+double_logistic_selectivity <- function(x, inflection_point_asc, slope_asc,
                                         inflection_point_desc, slope_desc) {
-  ascending <- logistic(inflection_point_asc, slope_asc, age)
-  descending <- logistic(inflection_point_desc, -slope_desc, age)
+  ascending <- logistic(inflection_point_asc, slope_asc, x)
+  descending <- logistic(inflection_point_desc, -slope_desc, x)
   ascending * descending
 }
 
@@ -42,18 +43,18 @@ double_logistic_selectivity <- function(age, inflection_point_asc, slope_asc,
 #' 1 value per age, between 0 and 1, estimated on the logit scale. 1 value
 #' can also be given for all ages.
 #'
-#' @param age Ages in years.
+#' @param x The value of each bin, the age in years.
 #' @param sel_at_age Selectivity: 1 value per age, or 1 value for all ages.
 #' @noRd
-age_specific_selectivity <- function(age, sel_at_age) {
+age_specific_selectivity <- function(x, sel_at_age) {
   if (length(sel_at_age) == 1) {
-    sel_at_age <- sel_at_age[rep(1, length(age))]
+    sel_at_age <- sel_at_age[rep(1, length(x))]
   }
-  if (length(sel_at_age) != length(age)) {
+  if (length(sel_at_age) != length(x)) {
     cli::cli_abort(c(
       "x" = "Age-specific selectivity has {.val {length(sel_at_age)}}
       value{?s} of {.var sel_at_age}.",
-      "i" = "It needs 1 value per age ({.val {length(age)}}), or 1 for all
+      "i" = "It needs 1 value per age ({.val {length(x)}}), or 1 for all
       ages.",
       "i" = "Count the values with {.code dplyr::count(parameters, fleet,
       label, timing)}."

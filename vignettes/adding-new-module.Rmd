@@ -64,23 +64,23 @@ Write the function in the file of its module type, here `R/module_selectivity.R`
 ```{r, eval = FALSE}
 #' Logistic selectivity
 #'
-#' S(a) = 1 / (1 + exp(-slope * (a - inflection_point)))
+#' S(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param age Ages in years.
-#' @param inflection_point Age at which selectivity is 0.5.
+#' @param x The value of each bin, the age in years.
+#' @param inflection_point The x at which selectivity is 0.5.
 #' @param slope Steepness of the curve at the inflection point.
-#' @return Selectivity at each age.
+#' @return Selectivity at each bin.
 #' @noRd
-logistic_selectivity <- function(age, inflection_point, slope) {
-  1 / (1 + exp(-slope * (age - inflection_point)))
+logistic_selectivity <- function(x, inflection_point, slope) {
+  1 / (1 + exp(-slope * (x - inflection_point)))
 }
 ```
 
-- Inputs that are not parameters come first (`age`). Then come the parameters, named exactly as the `label` values in the parameter tibble.
+- Inputs that are not parameters come first. A form with 1 value per bin reads the bins first, as `x`, so the same curve can work on any bin. A form that only makes sense at age, such as von Bertalanffy growth, names it `age`. Then come the parameters, named exactly as the `label` values in the parameter tibble.
 - Name each parameter for its scale. Plain names are on the natural scale. `log_*` and `logit_*` are transformed.
-- Use ordinary R arithmetic. Do not branch on a parameter's value with `if`, `ifelse()`, `pmax()` or `pmin()`. RTMB stops on these with "Comparison is generally unsafe for AD types". Branching on data, such as `age`, is fine.
+- Use ordinary R arithmetic. Do not branch on a parameter's value with `if`, `ifelse()`, `pmax()` or `pmin()`. RTMB stops on these with "Comparison is generally unsafe for AD types". Branching on data, such as `x`, is fine.
 - `max()` and `abs()` work on AD values, but the derivative of `max(a, b)` jumps where `a` equals `b`, and that of `abs(x)` jumps at 0. Where an estimated value can reach that point in a fit, use the smooth `ad_max()` or `ad_fabs()` from `R/core_math.R`, as the growth code does with `ad_max()` for its 1e-8 floor on a length.
-- Write the function for 1 year: scalar parameters and a vector over ages. `evaluate_by_year()` calls it with each year's values when a parameter varies by year. The function must return 1 value for each value of its first input (each age here), and `call_module()` stops if it does not.
+- Write the function for 1 year: scalar parameters and a vector over bins. `evaluate_by_year()` calls it with each year's values when a parameter varies by year. The function must return 1 value for each value of its first input (each bin here), and `call_module()` stops if it does not.
 - Values that depend on parameters are RTMB "AD" values. Some base R functions stop with an error on them, and a few give wrong results. Inside a package function:
   - add `"c" <- RTMB::ADoverload("c")` at the top of a function that combines numbers and AD values, e.g. `c(1, exp(-cumsum(M)))`
   - add `"[<-" <- RTMB::ADoverload("[<-")` when AD values are assigned into a vector or matrix that starts as numbers, e.g. `x <- numeric(n)` then `x[i] <- ...`
@@ -91,7 +91,7 @@ logistic_selectivity <- function(age, inflection_point, slope) {
 The function works on ordinary numbers, so it can be checked at the console:
 
 ```{r}
-FIMS:::logistic_selectivity(age = 1:12, inflection_point = 4, slope = 1)
+FIMS:::logistic_selectivity(x = 1:12, inflection_point = 4, slope = 1)
 ```
 
 ## Step 2: add it to the table, with its default rows and rules

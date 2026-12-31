@@ -9,11 +9,11 @@
 #'
 #' 1 value of numbers for each age, as given, estimated on the log scale.
 #'
-#' @param age Ages in years.
+#' @param x The value of each bin, the age in years.
 #' @param init_naa Numbers at age in the first year.
 #' @return Numbers at age.
 #' @noRd
-free_initial_numbers <- function(age, init_naa) {
+free_initial_numbers <- function(x, init_naa) {
   init_naa
 }
 

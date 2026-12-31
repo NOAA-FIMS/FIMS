@@ -44,6 +44,12 @@
 # fims_form() exists when a module type's table of forms calls it as the
 # package loads.
 
+# The names a form's 1st input can take to read the value of each bin of the
+# population: `x` for a form that works on any bin, such as a logistic
+# curve, and `age` for a form that reads only ages, such as von Bertalanffy
+# growth. The model passes the bin values under the name the form gives.
+bin_inputs <- c("x", "age")
+
 # The values each rule column can take. The bounds are checked with the
 # transformation (labels_with_wrong_bounds()).
 rule_values <- list(
@@ -61,15 +67,16 @@ rule_columns <- c("label", names(rule_values), "lower", "upper")
 #' @param evaluate The form's function. Its first arguments are its
 #'   `inputs`, and its other arguments are named after the labels of its
 #'   parameter rows. It returns 1 value per element of its first input, such
-#'   as 1 value per age, or, with no inputs, 1 value per value of its
+#'   as 1 value per bin, or, with no inputs, 1 value per value of its
 #'   parameters. It has no default values and no `...`, so a label with no
 #'   rows stops the model rather than taking a value the user cannot see.
 #' @param parameters A function of `data`, a FIMSFrame, that returns the
 #'   form's default parameter rows: `label`, `value` and `estimation_type`,
 #'   and `age` for a label with 1 value per age.
 #' @param inputs The names of the arguments that are not parameters, in
-#'   order: `age`, the ages in years, for an at-age form such as a
-#'   selectivity curve. The model passes these by name.
+#'   order. A form with 1 value per bin, such as a selectivity curve, reads
+#'   the bins first, as `x` or `age` (`bin_inputs`). The model passes these
+#'   by name.
 #' @param rules A tibble with the columns `label`, `by_age`, `by_year`,
 #'   `per_category`, `transformation`, `lower` and `upper`, described above,
 #'   with 1 row for each label of the default rows. Each parameter of
@@ -77,7 +84,7 @@ rule_columns <- c("label", names(rule_values), "lower", "upper")
 #'   its parameters.
 #' @return A list with `evaluate`, `parameters`, `inputs` and `rules`.
 #' @noRd
-fims_form <- function(evaluate, parameters, inputs = "age", rules) {
+fims_form <- function(evaluate, parameters, inputs = "x", rules) {
   # A short name for the function, such as logistic_selectivity, so an error
   # when the package is built says which form it is about.
   function_name <- rlang::as_label(rlang::enexpr(evaluate))

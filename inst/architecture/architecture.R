@@ -1025,8 +1025,8 @@ row_steps <- list(
     file = "evaluate_by_year() in R/module_registry.R",
     table = c(
       "module_sets(): 2 sets of inflection_point and slope",
-      "set 1, female: logistic_selectivity(age, 2, 1.5)",
-      "set 2, male:   logistic_selectivity(age, 2, 1.0)"
+      "set 1, female: logistic_selectivity(x, 2, 1.5)",
+      "set 2, male:   logistic_selectivity(x, 2, 1.0)"
     ),
     text = paste(
       "fleet_biology() runs the Logistic form once per set, through",

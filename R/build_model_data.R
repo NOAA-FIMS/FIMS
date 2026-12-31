@@ -129,6 +129,8 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     start_year = get_start_year(data),
     ages = get_ages(data),
     n_ages = get_n_ages(data),
+    # The population's bins: the ages. The year step reads these.
+    bins = get_ages(data),
     populations = populations,
     fleets = fleets,
     # Report settings, which fit_fims() sets from its arguments.

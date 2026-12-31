@@ -197,14 +197,14 @@ event_catch <- function(state, event, biology) {
 event_ageing <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
   "[<-" <- RTMB::ADoverload("[<-")
-  n_ages <- biology[["n_ages"]]
+  n_bins <- biology[["n_bins"]]
   rows <- event[["categories"]]
   survivors <- state[["numbers"]][rows, , drop = FALSE]
   aged <- survivors
-  aged[, -1] <- survivors[, -n_ages, drop = FALSE]
+  aged[, -1] <- survivors[, -n_bins, drop = FALSE]
   aged[, 1] <- 0
-  aged[, n_ages] <- aged[, n_ages, drop = FALSE] +
-    survivors[, n_ages, drop = FALSE]
+  aged[, n_bins] <- aged[, n_bins, drop = FALSE] +
+    survivors[, n_bins, drop = FALSE]
   deviation <- biology[["by_year"]][[state[["year"]] + 1]][[
     "survival_deviation"
   ]]

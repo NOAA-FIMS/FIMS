@@ -11,8 +11,8 @@
 ## Setup ----
 # A dome-shaped selectivity form that FIMS does not have: its function and its
 # default rows.
-dome_normal <- function(age, peak, log_width) {
-  exp(-(age - peak)^2 / (2 * exp(log_width)^2))
+dome_normal <- function(x, peak, log_width) {
+  exp(-(x - peak)^2 / (2 * exp(log_width)^2))
 }
 dome_normal_rows <- function(data) {
   tibble::tibble(
@@ -33,11 +33,11 @@ test_that("`fims_form()` works with correct inputs", {
     evaluate = dome_normal, parameters = dome_normal_rows,
     rules = dome_normal_rules
   )
-  #' @description Test that `fims_form()` returns the form's function, its default rows, its input, the ages, and its rules.
+  #' @description Test that `fims_form()` returns the form's function, its default rows, its input `x`, and its rules.
   expect_identical(
     object = form,
     expected = list(
-      evaluate = dome_normal, parameters = dome_normal_rows, inputs = "age",
+      evaluate = dome_normal, parameters = dome_normal_rows, inputs = "x",
       rules = dome_normal_rules
     )
   )
@@ -124,7 +124,7 @@ test_that("`fims_form()` returns correct error messages", {
   #' @description Test that `fims_form()` errors when an argument of the form's function has a default value.
   expect_error(
     object = FIMS:::fims_form(
-      function(age, peak, log_width = 1) age, dome_normal_rows
+      function(x, peak, log_width = 1) x, dome_normal_rows
     ),
     regexp = "has the arguments"
   )
@@ -143,7 +143,7 @@ test_that("`fims_form()` returns correct error messages", {
   )
   #' @description Test that `fims_form()` errors when the form's function has `...`.
   expect_error(
-    object = FIMS:::fims_form(function(age, ...) age, dome_normal_rows),
+    object = FIMS:::fims_form(function(x, ...) x, dome_normal_rows),
     regexp = "has the arguments"
   )
   #' @description Test that `fims_form()` errors when the default rows are a tibble, not a function of `data`.
