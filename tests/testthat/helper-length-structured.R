@@ -45,7 +45,8 @@ bin_shift_growth <- function(stay, weight) {
 #' The length model fits the same catch and index, and the age compositions
 #' as length compositions at the bin of each age. It reads the same
 #' parameters, without the recruitment deviations of the cohorts in the
-#' first-year numbers, which a length-structured model does not have.
+#' first-year numbers, which a length-structured model does not have, and
+#' with its selectivity curves read by length bin.
 #'
 #' @return A list with `ages`, `weight`, and by model (`age`, `length`) its
 #'   `data` (a FIMSFrame) and `parameters`.
@@ -75,9 +76,12 @@ length_structured_twin <- function() {
   length_parameters <- age_parameters |>
     dplyr::filter(!(module_name == "Recruitment" & label == "log_devs" &
       timing <= get_start_year(age_data))) |>
-    dplyr::mutate(module_type = dplyr::if_else(
-      module_name == "Growth", "BinShift", module_type
-    ))
+    dplyr::mutate(
+      module_type = dplyr::if_else(
+        module_name == "Growth", "BinShift", module_type
+      ),
+      dimension = dplyr::if_else(is.na(dimension), NA, "length")
+    )
   list(
     ages = ages,
     weight = weight,

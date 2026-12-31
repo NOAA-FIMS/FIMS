@@ -4,7 +4,12 @@
 \alias{setup_default_Retention}
 \title{Set up default retention parameters}
 \usage{
-setup_default_Retention(data, fleet, module_type = "Logistic")
+setup_default_Retention(
+  data,
+  fleet,
+  module_type = "Logistic",
+  dimension = NULL
+)
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
@@ -16,6 +21,11 @@ your long input data.}
 selectivity forms. Allowable forms include
 Logistic, DoubleLogistic, AgeSpecific and the default is
 Logistic.}
+
+\item{dimension}{The bins the form reads, written in the \code{dimension}
+column of every row: "age" or "length". \code{NULL}, the default, gives the
+model's own bins, ages in an age-structured model and length bins in a
+length-structured model.}
 }
 \value{
 A tibble containing the default retention parameters. See

@@ -89,6 +89,7 @@ initialize_fims <- function(parameters, data) {
   # The rules of a form's rows are found by its name (parameter_rules()), so
   # a form that is not in its table is named before any rule is read.
   check_form_names(parameters)
+  check_dimension_rows(parameters, model_type)
   check_model_type_pieces(parameters, data)
   check_values_not_by_age(parameters, bin_column)
   # schedule_build() reads the partition and the schedule inputs, and leaves
@@ -734,6 +735,90 @@ check_parameter_ages <- function(parameters, ages, bin_column = "age") {
     )
     if (!is.null(problem)) {
       cli::cli_abort(problem)
+    }
+  }
+  invisible(TRUE)
+}
+
+#' Stop when a fleet's selectivity or retention rows do not name 1 dimension
+#'
+#' The `dimension` of a Selectivity or Retention row names the bins its form
+#' reads, "age" or "length" (`curve_dimensions` in model_bins). The model
+#' reads 1 curve per fleet and module type, so all of its rows name the same
+#' dimension. A row of any other module type names none, as it would be
+#' ignored. A process's or prior's own rows (with a target_label) follow
+#' their target, so they are not checked.
+#'
+#' @inheritParams initialize_fims
+#' @param model_type The model type, from get_model_type().
+#' @noRd
+check_dimension_rows <- function(parameters, model_type) {
+  bins <- model_bins[[model_type]]
+  allowed <- bins[["curve_dimensions"]]
+  if (!utils::hasName(parameters, "dimension")) {
+    cli::cli_abort(c(
+      "x" = "The parameters have no {.var dimension} column.",
+      "i" = "Each Selectivity and Retention row names the bins its curve
+      reads in {.var dimension}: {.or {.val {allowed}}}.
+      {.fn setup_default_Selectivity} and {.fn setup_default_Retention}
+      write it.",
+      "i" = "Add it with {.code dplyr::mutate(parameters, dimension =
+      dplyr::if_else(module_name %in% c(\"Selectivity\", \"Retention\"),
+      \"{bins[['column']]}\", NA))}."
+    ))
+  }
+  parameters <- add_process_columns(parameters)
+  rows <- parameters[is.na(parameters[["target_label"]]), ]
+  reads_dimension <- rows[["module_name"]] %in% dimension_module_names
+  others <- unique(rows[["module_name"]][
+    !reads_dimension & !is.na(rows[["dimension"]])
+  ])
+  if (length(others) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {others}} rows have a {.var dimension}.",
+      "i" = "Only {.val {dimension_module_names}} rows read
+      {.var dimension}, so the others need {.code NA}.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters,
+      !module_name %in% c(\"Selectivity\", \"Retention\"),
+      !is.na(dimension))}."
+    ))
+  }
+  curves <- rows[reads_dimension, ]
+  modules <- unique(curves[c("module_name", "fleet")])
+  for (i in seq_len(nrow(modules))) {
+    module_name <- modules[["module_name"]][i]
+    fleet <- modules[["fleet"]][i]
+    dimensions <- unique(curves[["dimension"]][
+      curves[["module_name"]] %in% module_name & curves[["fleet"]] %in% fleet
+    ])
+    find_rows <- cli::format_inline(
+      "Find the rows with {.code dplyr::filter(parameters, module_name ==
+      \"{module_name}\", fleet == \"{fleet}\")}."
+    )
+    problem <- if (anyNA(dimensions)) {
+      cli::format_inline(
+        "Some {module_name} rows of fleet {.val {fleet}} have no
+        {.var dimension}."
+      )
+    } else if (length(dimensions) > 1) {
+      cli::format_inline(
+        "The {module_name} rows of fleet {.val {fleet}} name more than 1
+        {.var dimension}: {.val {dimensions}}."
+      )
+    } else if (!dimensions %in% allowed) {
+      cli::format_inline(
+        "The {module_name} rows of fleet {.val {fleet}} have the
+        {.var dimension} {.val {dimensions}}, but the curves of a
+        {.val {model_type}} model read {.or {.val {allowed}}}."
+      )
+    }
+    if (!is.null(problem)) {
+      cli::cli_abort(c(
+        "x" = problem,
+        "i" = "{.var dimension} names the bins the curve reads, 1 of
+        {.or {.val {allowed}}} on every row of the fleet's {module_name}.",
+        "i" = find_rows
+      ))
     }
   }
   invisible(TRUE)

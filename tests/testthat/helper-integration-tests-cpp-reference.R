@@ -13,7 +13,8 @@
 #' InitialNumbers module, with the same rows. C++ FIMS also names and gives
 #' each parameter on the scale it is estimated on, such as log_q. Here each
 #' `parameters` row has its natural label and value, such as q = exp(log_q),
-#' so the RTMB model reads the same values. Each `values` row has its natural
+#' so the RTMB model reads the same values, and each Selectivity row reads
+#' its curve by age (`dimension`). Each `values` row has its natural
 #' label, as rtmb_parameter_keys() keys the RTMB values, and keeps its value
 #' and gradient, as both models estimate on the same scale. The fixture
 #' itself keeps what C++ FIMS was given.
@@ -71,6 +72,16 @@ with_module_types <- function(cpp_reference) {
           table[["value"]][is_renamed]
         )
       }
+    }
+    # C++ FIMS reads every curve by age, so it has no dimension column.
+    if (is_parameters) {
+      table <- dplyr::mutate(
+        table,
+        dimension = dplyr::if_else(
+          module_name %in% c("Selectivity", "Retention"), "age", NA_character_
+        ),
+        .after = "module_type"
+      )
     }
     table
   }

@@ -69,13 +69,17 @@ model_functions <- list(
 # boundary, and their age at time t of the year is the age plus t, which
 # maturity and transitions read. In a length-structured model fish grow at
 # the boundary, by the growth matrix of their category and year, and keep
-# their bin until then.
+# their bin until then. `curve_dimensions` are the bins a fleet's
+# selectivity or retention curve can read, named by the `dimension` of its
+# rows (check_dimension_rows()). A length-structured model has no ages.
 model_bins <- list(
   AgeStructured = list(
-    column = "age", boundary_event = "ageing", grows_within_year = TRUE
+    column = "age", boundary_event = "ageing", grows_within_year = TRUE,
+    curve_dimensions = "age"
   ),
   LengthStructured = list(
-    column = "length", boundary_event = "growth", grows_within_year = FALSE
+    column = "length", boundary_event = "growth", grows_within_year = FALSE,
+    curve_dimensions = "length"
   )
 )
 

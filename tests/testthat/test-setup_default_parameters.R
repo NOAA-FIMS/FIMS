@@ -22,7 +22,7 @@ test_that("`setup_default_parameters()` works with correct inputs", {
   expect_equal(
     colnames(result),
     c(
-      "module_name", "fleet", "module_type", "label",
+      "module_name", "fleet", "module_type", "dimension", "label",
       "age", "length", "timing", "value", "estimation_type",
       "distribution_type", "distribution"
     )

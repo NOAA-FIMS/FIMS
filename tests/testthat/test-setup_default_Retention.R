@@ -33,6 +33,8 @@ test_that("setup_default_Retention() works with correct inputs", {
     object = logistic,
     expected = names(FIMS:::setup_default_parameters_template())
   )
+  #' @description Test that every Retention row of an age-structured model reads ages by default, including the 2 Retention rows that are not the form's.
+  expect_equal(object = logistic[["dimension"]], expected = rep("age", 4))
   #' @description Test that the AgeSpecific form has the selectivity rows of that form, 1 per age, and the 2 Retention rows.
   expect_equal(
     object = setup_default_Retention(data_4_model, "fleet1", "AgeSpecific") |>
@@ -62,5 +64,13 @@ test_that("setup_default_Retention() returns correct error messages", {
   expect_error(
     object = setup_default_Retention(data_4_model, "fleet2"),
     regexp = "fleet2"
+  )
+  #' @description Test that setup_default_Retention() stops for a dimension that is not "age" or "length".
+  expect_error(
+    object = setup_default_Retention(
+      data_4_model, "fleet1",
+      dimension = "weight"
+    ),
+    regexp = "is \"weight\".*read \"age\""
   )
 })

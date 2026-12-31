@@ -99,17 +99,17 @@ FIMS:::logistic_selectivity(x = 1:12, inflection_point = 4, slope = 1)
 At the bottom of the same file, add 1 entry to the module type's table of forms. The name is the `module_type` in the parameter tibble. `fims_form()` takes 3 things:
 
 - `evaluate`: the function.
-- `parameters`: a function of the data that returns the form's default parameter rows, with their labels, starting values and estimation types.
+- `parameters`: a function of the data that returns the form's default parameter rows, with their labels, starting values and estimation types. Rows that depend on the bins the form reads take them as a 2nd argument, `bins`. `bins[["rows"]]` names each bin in an `age` or `length` column, and `bins[["x"]]` is the value the form reads in each bin. The selectivity forms start from them, so a curve on length bins starts at the middle bin, with a slope of 1 over the bin width (`length_curve_start()`).
 - `rules`: 1 row per label of those rows, saying how the model reads it.
 
 ```{r, eval = FALSE}
 selectivity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_selectivity,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = c(2, 1),
+        value = length_curve_start(bins) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },

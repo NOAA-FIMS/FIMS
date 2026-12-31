@@ -92,7 +92,7 @@ initial_numbers_forms <- list(
   # numbers.
   Free = fims_form(
     evaluate = free_initial_numbers,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       rzero <- setup_default_Recruitment(data) |>
         dplyr::filter(.data[["label"]] == "R0") |>
         dplyr::pull(.data[["value"]])
@@ -100,7 +100,6 @@ initial_numbers_forms <- list(
       natural_mortality <- setup_default_NaturalMortality(data) |>
         dplyr::filter(.data[["label"]] == "M") |>
         dplyr::pull(.data[["value"]])
-      bins <- form_bins(data)
       dplyr::bind_cols(
         tibble::tibble(label = "init_naa"),
         bins[["rows"]],

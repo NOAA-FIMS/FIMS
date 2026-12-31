@@ -25,7 +25,8 @@ partition_reserved_names <- c(
   "rtmb_level", "input", "estimated", "expected", "input_type", "lpdf",
   "likelihood", "log_sd", "log_like_cv", "fitted_uncertainty", "gradient",
   "axis_key", "category", "year", "season", "population", "joint", "from",
-  "to", "fraction", "transition_name", "disposition", "timing_end"
+  "to", "fraction", "transition_name", "disposition", "timing_end",
+  "dimension"
 )
 
 # The data columns FIMS reads. `disposition` is the part of the catch a
