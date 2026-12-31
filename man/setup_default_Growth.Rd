@@ -10,7 +10,7 @@ setup_default_Growth(data = NULL, form = c("EWAA", "VonBertalanffySchnute"))
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data. Required when \code{form = "VonBertalanffySchnute"}.}
 
-\item{form}{A character string specifying the type of growth module.
+\item{form}{A character string specifying the form of growth.
 The default is \code{"EWAA"}.}
 }
 \value{

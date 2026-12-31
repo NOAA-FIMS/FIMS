@@ -410,7 +410,7 @@ choose_default_Growth_form <- function(data) {
 #' when no fish shrink.
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
 #'   your long input data. Required when `form = "VonBertalanffySchnute"`.
-#' @param form A character string specifying the type of growth module.
+#' @param form A character string specifying the form of growth.
 #'   The default is `"EWAA"`.
 #' @return
 #' A tibble containing default growth parameters. See \code{\link{setup_default_parameters}}
@@ -1195,7 +1195,7 @@ setup_default_InitialNumbers <- function(
 #'
 #' @description
 #' This function sets up default parameters for a maturity module.
-#' @param form A string specifying the type of maturity module. The
+#' @param form A string specifying the form of maturity. The
 #'   available options are `r toString(names(maturity_forms))`.
 #'   `"Empirical"` reads the proportion mature at age from the
 #'   `maturity_at_age` rows in `data`. It has no parameters, so it returns 1

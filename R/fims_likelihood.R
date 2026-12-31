@@ -198,7 +198,7 @@ run_fims_likelihood <- function(
 
   if (nrow(parameter_row) > 1) {
     if (is.null(module)) {
-      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {nrow(parameter_row)}. Try adding a {.arg module}.")
+      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {nrow(parameter_row)}. Specify {.arg module}.")
     }
     cli::cli_abort(
       "{nrow(parameter_row)} parameters in module {.val {module}} have

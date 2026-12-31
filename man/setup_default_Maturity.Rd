@@ -10,7 +10,7 @@ setup_default_Maturity(data, form = "Logistic")
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{form}{A string specifying the type of maturity module. The
+\item{form}{A string specifying the form of maturity. The
 available options are Logistic, Empirical.
 \code{"Empirical"} reads the proportion mature at age from the
 \code{maturity_at_age} rows in \code{data}. It has no parameters, so it returns 1

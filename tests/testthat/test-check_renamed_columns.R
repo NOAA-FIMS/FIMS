@@ -63,6 +63,7 @@ test_that("check_renamed_columns() returns correct error messages", {
     initialize_fims(old_parameters, data = data_4_model),
     error = conditionMessage
   )
+  expect_match(message, "old\\s+names\\s+\"module_name\",\\s+\"module_type\",\\s+and\\s+\"constant\"")
   expect_match(message, "`module_name`\\s+is\\s+now\\s+`module`")
   expect_match(message, "`module_type`\\s+is\\s+now\\s+`form`")
   expect_match(message, "\"constant\"\\s+is\\s+now\\s+\"not_estimated\"")

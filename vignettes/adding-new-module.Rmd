@@ -273,7 +273,7 @@ Growth needs inputs that are not parameters (weight data, ages, reference ages),
 - `models_length`: `TRUE` if it gives length at age, so fleets' age-to-length keys come from growth.
 - `working_scale`: a function giving the scale each tibble row is estimated on (`"log"`, `"logit"`, `"log_difference"` or `NA`).
 
-Add the form to the `form` choices in `setup_default_Growth()`, with its default rows. `tests/testthat/test-call_module.R` runs every entry in `growth_modules` and checks the tape of each one that has parameters. `tests/testthat/test-integration-retape.R` fails when a growth type has no case, so add one for a new type.
+Add the growth type to the `form` choices in `setup_default_Growth()`, with its default rows. `tests/testthat/test-call_module.R` runs every entry in `growth_modules` and checks the tape of each one that has parameters. `tests/testthat/test-integration-retape.R` fails when a growth type has no case, so add one for a new type.
 
 # Adding a model type
 
