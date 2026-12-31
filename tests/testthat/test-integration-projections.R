@@ -90,13 +90,13 @@ compare_hindcast <- function(projection_fit) {
     )
 }
 
-no_projection_fit <- fit_projection(FIMSFrame(base_data), "constant")
+no_projection_fit <- fit_projection(FIMSFrame(base_data), "not_estimated")
 
 ## IO correctness ----
 test_that("projection years with no data do not change the hindcast estimates", {
   hindcast <- fit_projection(
     projection_data(rep(-999, n_projection_years)),
-    projected_f_type = "constant"
+    projected_f_type = "not_estimated"
   ) |>
     compare_hindcast()
   #' @description Test that every fixed effect of the model without projections is in the model with 5 projection years.
