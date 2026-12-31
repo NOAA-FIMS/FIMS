@@ -22,7 +22,7 @@ test_that("`setup_default_parameters()` works with correct inputs", {
   expect_equal(
     colnames(result),
     c(
-      "module_name", "fleet", "module_type", "label",
+      "module", "fleet", "form", "label",
       "age", "length", "timing", "value", "estimation_type",
       "distribution_type", "distribution"
     )
@@ -31,7 +31,7 @@ test_that("`setup_default_parameters()` works with correct inputs", {
   #' @description Test that key modules are included in the output.
   expect_true(all(c(
     "Fleet", "Selectivity", "Recruitment", "Maturity", "Growth", "Population"
-  ) %in% unique(result[["module_name"]])))
+  ) %in% unique(result[["module"]])))
 
   #' @description Test that output includes at least one configured parameter row.
   expect_gt(nrow(result), 0)
@@ -50,8 +50,8 @@ test_that("`setup_default_parameters()` defaults to EWAA when empirical weight-a
   result <- setup_default_parameters(data = data)
 
   growth_type <- result |>
-    dplyr::filter(.data[["module_name"]] == "Growth") |>
-    dplyr::pull(.data[["module_type"]]) |>
+    dplyr::filter(.data[["module"]] == "Growth") |>
+    dplyr::pull(.data[["form"]]) |>
     unique()
 
   #' @description Test that empirical weight-at-age data keep the default Growth module as EWAA.
@@ -80,16 +80,16 @@ test_that("`setup_default_parameters()` defaults to Empirical maturity when matu
   )
   expect_equal(
     object = result |>
-      dplyr::filter(module_name == "Maturity") |>
-      dplyr::pull("module_type") |>
+      dplyr::filter(module == "Maturity") |>
+      dplyr::pull("form") |>
       unique(),
     expected = "Empirical"
   )
   #' @description Test that the data without maturity-at-age rows keep Logistic maturity.
   expect_equal(
     object = setup_default_parameters(data = data) |>
-      dplyr::filter(module_name == "Maturity") |>
-      dplyr::pull("module_type") |>
+      dplyr::filter(module == "Maturity") |>
+      dplyr::pull("form") |>
       unique(),
     expected = "Logistic"
   )
@@ -105,8 +105,8 @@ test_that("`setup_default_parameters()` defaults to VonBertalanffySchnute when w
   result <- setup_default_parameters(data = data_without_weight_at_age)
 
   growth_type <- result |>
-    dplyr::filter(.data[["module_name"]] == "Growth") |>
-    dplyr::pull(.data[["module_type"]]) |>
+    dplyr::filter(.data[["module"]] == "Growth") |>
+    dplyr::pull(.data[["form"]]) |>
     unique()
 
   #' @description Test that length-composition data trigger VonBertalanffySchnute when empirical weight-at-age data are absent.
@@ -128,8 +128,8 @@ test_that("`setup_default_parameters()` warns when the only weight-at-age rows h
     regexp = "all\\s+have\\s+a\\s+fleet\\s+name"
   )
   growth_type <- result |>
-    dplyr::filter(.data[["module_name"]] == "Growth") |>
-    dplyr::pull(.data[["module_type"]]) |>
+    dplyr::filter(.data[["module"]] == "Growth") |>
+    dplyr::pull(.data[["form"]]) |>
     unique()
   #' @description Test that weight-at-age rows only under a fleet name, with length compositions, give the default VonBertalanffySchnute growth.
   expect_equal(growth_type, "VonBertalanffySchnute")
@@ -205,7 +205,7 @@ test_that("`setup_default_parameters()` configures an additional fleet", {
 
   mock_fleet_modules <- parameters_with_additional_fleet |>
     dplyr::filter(.data$fleet == "fleet_mock") |>
-    dplyr::pull(.data$module_name) |>
+    dplyr::pull(.data$module) |>
     unique()
   #' @description Test that the added fleet has Catchability, Fleet and Selectivity parameters.
   expect_setequal(mock_fleet_modules, c("Catchability", "Fleet", "Selectivity"))
@@ -358,7 +358,7 @@ test_that("`setup_default_parameters()` works with edge cases", {
     dplyr::pull(.data[["estimation_type"]]) |>
     unique()
 
-  expect_equal(log_devs_value, "constant")
+  expect_equal(log_devs_value, "not_estimated")
 
   #' @description Test that `log_devs` distribution_type is `NA` when distribution is not specified.
   log_devs_distribution_type <- recruitment_without_distribution |>
@@ -382,7 +382,7 @@ test_that("`setup_default_parameters()` works with edge cases", {
   expect_equal(
     dplyr::filter(fmort_defaults, .data[["timing"]] == 3) |>
       dplyr::select("value", "estimation_type"),
-    tibble::tibble(value = exp(-200), estimation_type = "constant")
+    tibble::tibble(value = exp(-200), estimation_type = "not_estimated")
   )
   #' @description Test that `Fmort` stays estimated in years with catch.
   expect_equal(

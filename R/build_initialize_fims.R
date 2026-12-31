@@ -62,6 +62,7 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  check_renamed_columns(parameters)
   # An old label holds a value on the working scale, so it stops before any
   # value is read.
   check_renamed_labels(parameters)
@@ -283,7 +284,7 @@ initialize_fims <- function(parameters, data) {
         "i" = "Give each row a value, or remove the {.val expected_mean}
         rows.",
         "i" = "Find the rows with {.code dplyr::filter(parameters,
-        is.na(value), !estimation_type %in% c(\"constant\", \"derived\"))}."
+        is.na(value), !estimation_type %in% c(\"not_estimated\", \"derived\"))}."
       ))
     }
     # get_estimates() reports original_value, the value before any change of
@@ -325,7 +326,7 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
     ) &
     !parameter_table[["distribution_type"]] %in% "prior" &
     !parameter_table[["name"]] %in% used_names &
-    parameter_table[["estimation_type"]] != "constant"
+    parameter_table[["estimation_type"]] != "not_estimated"
   if (!any(is_unused)) {
     return(list(map = map, parameter_table = parameter_table))
   }
@@ -334,12 +335,12 @@ hold_unused_process_parameters <- function(map, parameter_table, used_names) {
     "i" = "{.val {unused_names}} {?is/are} not used by any process, so
     {?it is/they are} held at {?its/their} starting value{?s}.",
     "i" = "Add the process back with {.fn add_process}, or set
-    {.var estimation_type} to {.val constant}."
+    {.var estimation_type} to {.val not_estimated}."
   ))
   for (rtmb_name in unique(parameter_table[["rtmb_name"]][is_unused])) {
     map[[rtmb_name]] <- factor(rep(NA, length(map[[rtmb_name]])))
   }
-  parameter_table[["estimation_type"]][is_unused] <- "constant"
+  parameter_table[["estimation_type"]][is_unused] <- "not_estimated"
   parameter_table[["rtmb_level"]][is_unused] <- NA_integer_
   list(map = map, parameter_table = parameter_table)
 }
@@ -365,17 +366,17 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
   # the module.
   is_value <- is.na(add_process_columns(parameters)[["target_label"]])
   for (fleet in stats::na.omit(unique(parameters[["fleet"]]))) {
-    count <- function(label, module_name = "Fleet") {
+    count <- function(label, module = "Fleet") {
       is_label <- parameters[["fleet"]] %in% fleet & is_value &
         parameters[["label"]] == label &
-        parameters[["module_name"]] == module_name
+        parameters[["module"]] == module
       if (!any(is_label)) {
         return(0L)
       }
       as.vector(table(keys[is_label], useNA = "ifany"))
     }
     is_catchability <- parameters[["fleet"]] %in% fleet & is_value &
-      parameters[["module_name"]] %in% "Catchability"
+      parameters[["module"]] %in% "Catchability"
     for (label in unique(parameters[["label"]][is_catchability])) {
       n_values <- count(label, "Catchability")
       if (!all(n_values %in% c(1, n_years))) {
@@ -385,7 +386,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
           "i" = "{label} needs 1 value, or 1 value per year
           ({.val {n_years}}).",
           "i" = "Count the rows with {.code dplyr::count(parameters,
-          module_name, fleet, label)}."
+          module, fleet, label)}."
         ))
       }
     }
@@ -400,7 +401,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         "i" = "asymptote scales every age of its year, so it needs 1
         value, or 1 value per year ({.val {n_years}}), with no age.",
         "i" = "Count the rows with {.code dplyr::count(parameters,
-        module_name, fleet, label, age)}."
+        module, fleet, label, age)}."
       ))
     }
     n_fmort <- count("Fmort")
@@ -413,7 +414,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
         "i" = "Every fleet needs Fmort rows. A fleet without catch, such
         as a survey, keeps the constant Fmort rows that
         {.fn setup_default_parameters} writes, 1 per year.",
-        "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
+        "i" = "Count the rows with {.code dplyr::count(parameters, module,
         fleet, label)}."
       ))
     }
@@ -423,7 +424,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
     if (length(axes) == 0 && any(n_fmort != n_years)) {
       is_fmort <- parameters[["fleet"]] %in% fleet &
         parameters[["label"]] == "Fmort" &
-        parameters[["module_name"]] == "Fleet"
+        parameters[["module"]] == "Fleet"
       # A data column gives a year more than 1 row through
       # setup_default_parameters(), as in tied_fishing_rows(). A column only
       # in the parameters did not come from the data.
@@ -447,7 +448,7 @@ check_fleet_parameter_sizes <- function(parameters, n_years,
           {.val {level_columns}}, as an axis. Remove the column from the data
           if it is not one."
         },
-        "i" = "Count the rows with {.code dplyr::count(parameters, module_name,
+        "i" = "Count the rows with {.code dplyr::count(parameters, module,
         fleet, label)}."
       ))
     }
@@ -540,8 +541,8 @@ check_catch_and_index_rows_by_year <- function(data) {
 parameter_row_names <- function(rows) {
   dplyr::if_else(
     is.na(rows[["fleet"]]),
-    paste(rows[["module_name"]], rows[["label"]], sep = "."),
-    paste(rows[["module_name"]], rows[["fleet"]], rows[["label"]], sep = ".")
+    paste(rows[["module"]], rows[["label"]], sep = "."),
+    paste(rows[["module"]], rows[["fleet"]], rows[["label"]], sep = ".")
   )
 }
 
@@ -748,7 +749,7 @@ check_values_not_by_age <- function(parameters) {
     read_by_age <- unique(rules[["label"]][
       rules[["by_age"]] %in% c("each", "each_or_all", "each_after_first")
     ])
-    is_ewaa <- by_age[["module_name"]] == "Growth" &
+    is_ewaa <- by_age[["module"]] == "Growth" &
       by_age[["label"]] == "weight_at_age"
     cli::cli_abort(c(
       "x" = "{.val {names}} {?has/have} rows with an {.var age}, but the
@@ -760,7 +761,7 @@ check_values_not_by_age <- function(parameters) {
         rows."
       },
       "i" = "Find the rows with {.code dplyr::filter(parameters,
-      module_name == \"{by_age[['module_name']][1]}\",
+      module == \"{by_age[['module']][1]}\",
       label == \"{by_age[['label']][1]}\", !is.na(age))}."
     ))
   }
@@ -789,7 +790,7 @@ check_parameters_not_by_year <- function(parameters) {
     by_year_rule %in% "no"
   )
   if (nrow(by_year) > 0) {
-    labels <- unique(paste(by_year[["module_name"]], by_year[["label"]],
+    labels <- unique(paste(by_year[["module"]], by_year[["label"]],
       sep = "."
     ))
     cli::cli_abort(c(
@@ -797,7 +798,7 @@ check_parameters_not_by_year <- function(parameters) {
       model does not read {?it/them} by year.",
       "i" = "Give these rows a {.var timing} of {.code NA}.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
-      module_name == \"{by_year[['module_name']][1]}\",
+      module == \"{by_year[['module']][1]}\",
       label == \"{by_year[['label']][1]}\", !is.na(timing))}."
     ))
   }
@@ -851,13 +852,13 @@ check_parameter_years <- function(parameters, years, ages,
   ))[["by_year"]]
   cohort_form <- Filter(
     initial_numbers_reads_cohort_devs,
-    module_type(parameters, "InitialNumbers")
+    module_form(parameters, "InitialNumbers")
   )
   reads_cohort_devs <- length(cohort_form) > 0
   deviation_years <- years[-1]
   if (reads_cohort_devs) {
     log_devs_years <- parameters[["timing"]][
-      parameters[["module_name"]] %in% "Recruitment" &
+      parameters[["module"]] %in% "Recruitment" &
         parameters[["label"]] %in% "log_devs" &
         is.na(parameters[["target_label"]])
     ]
@@ -869,8 +870,8 @@ check_parameter_years <- function(parameters, years, ages,
   }
   parameters[["name"]] <- dplyr::if_else(
     is.na(parameters[["fleet"]]),
-    paste(parameters[["module_name"]], flat_label(parameters), sep = "."),
-    paste(parameters[["module_name"]], parameters[["fleet"]],
+    paste(parameters[["module"]], flat_label(parameters), sep = "."),
+    paste(parameters[["module"]], parameters[["fleet"]],
       flat_label(parameters),
       sep = "."
     )
@@ -890,7 +891,7 @@ check_parameter_years <- function(parameters, years, ages,
     # such as sd, is the target here. They belong to log_devs
     # (process_densities()).
     target <- dplyr::coalesce(rows[["target_label"]][1], rows[["label"]][1])
-    is_deviation <- rows[["module_name"]][1] == "Recruitment" &&
+    is_deviation <- rows[["module"]][1] == "Recruitment" &&
       target %in% c("log_devs", "expected_mean", "sd", "rho")
     is_deviation_value <- is_deviation && is.na(rows[["target_label"]][1]) &&
       target == "log_devs"
@@ -913,12 +914,12 @@ check_parameter_years <- function(parameters, years, ages,
     # data_density_specs()).
     is_density_parameter <- !is.na(rows[["target_label"]][1]) ||
       (is_deviation && !is_deviation_value) ||
-      rows[["module_name"]][1] == "Data"
+      rows[["module"]][1] == "Data"
     is_one_value <- all(is.na(rows[["timing"]])) ||
       (nrow(rows) == 1 && is_density_parameter)
     # A penalty on a model quantity, such as spawning biomass, has rows only
     # in the years it scores (quantity_prior_density()).
-    is_quantity_prior <- rows[["module_name"]][1] == "Population" &&
+    is_quantity_prior <- rows[["module"]][1] == "Population" &&
       any(rows[["distribution_type"]] %in% "prior") &&
       rows[["target_label"]][1] %in% prior_quantities
     if (is_fmort_by_level || is_quantity_prior ||
@@ -960,7 +961,7 @@ check_parameter_years <- function(parameters, years, ages,
         {.val {rows[['timing']]}}.",
         "i" = fix,
         "i" = "Find the row with {.code dplyr::filter(parameters,
-        module_name == \"{rows[['module_name']]}\",{fleet_condition}
+        module == \"{rows[['module']]}\",{fleet_condition}
         label == \"{rows[['label']]}\", !is.na(timing))}."
       ))
     }
@@ -1005,7 +1006,7 @@ check_parameter_years <- function(parameters, years, ages,
         {.val {expected_years[length(expected_years)]}}, with the year in
         {.var timing}.{why}",
         "i" = "Count the rows by year with {.code dplyr::filter(parameters,
-        module_name == \"{rows[['module_name']][1]}\",
+        module == \"{rows[['module']][1]}\",
         label == \"{rows[['label']][1]}\") |> dplyr::count(fleet,
         timing)}."
       ))
@@ -1042,7 +1043,7 @@ check_values_after_data <- function(parameters, data) {
   if (!any(is_after)) {
     return(invisible(TRUE))
   }
-  owner <- paste(parameters[["module_name"]], parameter_owner(parameters))
+  owner <- paste(parameters[["module"]], parameter_owner(parameters))
   estimate <- paste(
     owner, parameters[["label"]],
     map_levels(is_fixed, parameters[["map_group"]])
@@ -1075,12 +1076,12 @@ check_values_after_data <- function(parameters, data) {
       years = paste(year_runs(sort(unique(.data[["timing"]]))),
         collapse = ", "
       ),
-      .by = c("module_name", "label", "fleet")
+      .by = c("module", "label", "fleet")
     ) |>
     dplyr::mutate(value = paste0(
       .data[["label"]], " of ",
       dplyr::if_else(
-        is.na(.data[["fleet"]]), .data[["module_name"]], .data[["fleet"]]
+        is.na(.data[["fleet"]]), .data[["module"]], .data[["fleet"]]
       ),
       dplyr::if_else(.data[["n_years"]] == 1, " in year ", " in years "),
       .data[["years"]]
@@ -1091,7 +1092,7 @@ check_values_after_data <- function(parameters, data) {
     year with data: {values}.",
     "i" = "No data, process or prior inform these values, so their likelihood
     is flat and the Hessian is singular.",
-    "i" = "Set their {.var estimation_type} to {.val constant} before
+    "i" = "Set their {.var estimation_type} to {.val not_estimated} before
     {.fn initialize_fims}, as the Model dimensions section of
     {.code vignette(\"fims-input-data\", package = \"FIMS\")} does.",
     "i" = "Find the rows with {.code dplyr::filter(parameters,
@@ -1120,7 +1121,7 @@ check_random_effect_densities <- function(random, densities) {
       with no process or prior.",
       "i" = "A random effect needs a density to integrate over. Add a
       process with {.fn add_process}, or set {.var estimation_type} to
-      {.val fixed_effects} or {.val constant}.",
+      {.val fixed_effects} or {.val not_estimated}.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       estimation_type == \"random_effects\")}."
     ))
@@ -1138,7 +1139,7 @@ check_estimation_types <- function(parameters) {
   # Derived values are computed from a process's mean and deviations
   # (add_process()).
   valid_estimation_types <- c(
-    "constant", "fixed_effects", "random_effects", "derived"
+    "not_estimated", "fixed_effects", "random_effects", "derived"
   )
   invalid_estimation_types <- parameters |>
     dplyr::filter(!.data[["estimation_type"]] %in% valid_estimation_types) |>
@@ -1169,7 +1170,7 @@ check_prior_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
   is_not_constant <- parameters[["distribution_type"]] %in% "prior" &
     !is.na(parameters[["target_label"]]) &
-    !parameters[["estimation_type"]] %in% c("constant", NA)
+    !parameters[["estimation_type"]] %in% c("not_estimated", NA)
   if (!any(is_not_constant)) {
     return(invisible(TRUE))
   }
@@ -1177,8 +1178,8 @@ check_prior_rows <- function(parameters) {
   # The names in the model, as in the parameter table.
   prior_names <- unique(dplyr::if_else(
     is.na(rows[["fleet"]]),
-    paste(rows[["module_name"]], flat_label(rows), sep = "."),
-    paste(rows[["module_name"]], rows[["fleet"]], flat_label(rows), sep = ".")
+    paste(rows[["module"]], flat_label(rows), sep = "."),
+    paste(rows[["module"]], rows[["fleet"]], flat_label(rows), sep = ".")
   ))
   cli::cli_abort(c(
     "x" = "The prior {cli::qty(length(prior_names))}row{?s}
@@ -1188,7 +1189,7 @@ check_prior_rows <- function(parameters) {
     the sd would shrink toward 0, and the objective would have no minimum. To
     estimate a mean and sd shared by many values, use {.fn add_process}.",
     "i" = "Find the rows with {.code dplyr::filter(parameters,
-    distribution_type == \"prior\", !estimation_type %in% c(\"constant\",
+    distribution_type == \"prior\", !estimation_type %in% c(\"not_estimated\",
     NA))}."
   ))
 }
@@ -1206,7 +1207,7 @@ check_initialize_inputs <- function(parameters, data) {
   # share of the catch is not an amount, so it says nothing about whether the
   # fleet fished.
   retention_fleets <- parameters[["fleet"]][
-    parameters[["module_name"]] %in% "Retention"
+    parameters[["module"]] %in% "Retention"
   ]
   # Fmort rows are by year, so each catch row is matched by its year, not
   # the start of its fishing window.
@@ -1241,7 +1242,7 @@ check_initialize_inputs <- function(parameters, data) {
   estimated_zero_catch_fmort <- parameters |>
     dplyr::filter(
       .data[["label"]] == "Fmort",
-      .data[["estimation_type"]] != "constant"
+      .data[["estimation_type"]] != "not_estimated"
     ) |>
     dplyr::inner_join(zero_catch, by = join_columns)
   zero_part_fmort <- dplyr::filter(
@@ -1307,10 +1308,10 @@ check_initialize_inputs <- function(parameters, data) {
         catch of 0 is a catch of 0."
       },
       "i" = "Set the {.var estimation_type} of those {.var Fmort} rows to
-      {.val constant} and their {.var value} to exp(-200), as
+      {.val not_estimated} and their {.var value} to exp(-200), as
       {.fn setup_default_parameters} does for a catch of 0.",
       "i" = "Use {.code dplyr::filter(parameters, label == 'Fmort',
-      estimation_type != 'constant')} to find the rows."
+      estimation_type != 'not_estimated')} to find the rows."
     ))
   }
 
@@ -1341,9 +1342,9 @@ check_initialize_inputs <- function(parameters, data) {
   check_steep_max(parameters)
   check_module_rows(parameters)
 
-  growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
+  growth <- dplyr::filter(parameters, .data[["module"]] == "Growth")
   check_growth_process_labels(growth)
-  if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {
+  if ("VonBertalanffySchnute" %in% growth[["form"]]) {
     validate_von_bertalanffy_schnute_growth_inputs(growth)
   }
   invisible(TRUE)
@@ -1361,7 +1362,7 @@ check_initialize_inputs <- function(parameters, data) {
 validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
   value <- function(label) growth[["value"]][growth[["label"]] == label]
   check_growth_rows <- "Check the Growth rows with
-    {.code dplyr::filter(parameters, module_name == \"Growth\")}."
+    {.code dplyr::filter(parameters, module == \"Growth\")}."
   missing_reference_labels <- setdiff(
     c("reference_age_for_length_young", "reference_age_for_length_old"),
     growth[["label"]]
@@ -1565,18 +1566,18 @@ validate_von_bertalanffy_schnute_growth_inputs <- function(growth) {
 #' @noRd
 check_steep_max <- function(parameters) {
   rows <- parameters[
-    parameters[["module_name"]] %in% "Recruitment" &
-      parameters[["module_type"]] %in% "Ricker" &
+    parameters[["module"]] %in% "Recruitment" &
+      parameters[["form"]] %in% "Ricker" &
       parameters[["label"]] %in% "steep_max",
   ]
   find_rows <- "Find the row with {.code dplyr::filter(parameters,
-    module_name == \"Recruitment\", label == \"steep_max\")}."
-  if (any(!rows[["estimation_type"]] %in% c("constant", NA))) {
+    module == \"Recruitment\", label == \"steep_max\")}."
+  if (any(!rows[["estimation_type"]] %in% c("not_estimated", NA))) {
     cli::cli_abort(c(
       "x" = "The Recruitment {.val steep_max} is
       {.val {rows[['estimation_type']]}}.",
       "i" = "steep_max is the upper bound of Ricker steepness, so it cannot be
-      estimated. Set its {.var estimation_type} to {.val constant}, and
+      estimated. Set its {.var estimation_type} to {.val not_estimated}, and
       estimate {.val steepness}.",
       "i" = find_rows
     ))
@@ -1597,17 +1598,17 @@ check_steep_max <- function(parameters) {
 #' @noRd
 check_recruitment_process <- function(parameters) {
   check_recruitment_rows <- "Check the Recruitment rows with
-    {.code dplyr::filter(parameters, module_name == \"Recruitment\")}."
+    {.code dplyr::filter(parameters, module == \"Recruitment\")}."
   process_rows <- dplyr::filter(
     parameters,
-    .data[["module_name"]] == "Recruitment",
+    .data[["module"]] == "Recruitment",
     .data[["distribution_type"]] %in% "process",
     !is.na(.data[["distribution"]])
   )
   if (nrow(process_rows) == 0) {
     process_parameter <- dplyr::filter(
       parameters,
-      .data[["module_name"]] == "Recruitment",
+      .data[["module"]] == "Recruitment",
       .data[["label"]] %in% c("log_devs", "log_r")
     )
     process_parameter_name <- unique(process_parameter[["label"]])
@@ -1621,7 +1622,7 @@ check_recruitment_process <- function(parameters) {
         {.var distribution} to {.val Dnorm} on its rows and on the
         Recruitment {.val sd} row of the parameter tibble, or add a
         process with {.fn add_process}. Otherwise set its
-        {.var estimation_type} to {.val constant}.",
+        {.var estimation_type} to {.val not_estimated}.",
         "i" = check_recruitment_rows
       ))
     }
@@ -1641,11 +1642,11 @@ check_recruitment_process <- function(parameters) {
       "i" = check_recruitment_rows
     ))
   }
-  if (all(process_rows[["estimation_type"]][process_rows[["label"]] != "sd"] %in% "constant")) {
+  if (all(process_rows[["estimation_type"]][process_rows[["label"]] != "sd"] %in% "not_estimated")) {
     cli::cli_abort(c(
       "x" = "Missing required inputs for recruitment process random or
       fixed effects. {.val {process_label}} has a process, but its
-      {.var estimation_type} is {.val constant}.",
+      {.var estimation_type} is {.val not_estimated}.",
       "i" = "A process needs estimated values. Set the
       {.var estimation_type} of {.val {process_label}} to
       {.val random_effects} or {.val fixed_effects}, or set

@@ -34,7 +34,7 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' for the model years only. Empirical maturity is data with its own row for
 #' the year after the last, as weight at age is (maturity_inputs()).
 #'
-#' @param module_type The Maturity form.
+#' @param form The Maturity form.
 #' @param parameters The Maturity parameters by label, or 1 set of them with
 #'   axes. An empty list for Empirical maturity, which has none.
 #' @param ages Ages in years.
@@ -42,15 +42,15 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' @param inputs The inputs read when the model is built (maturity_inputs()).
 #' @return Matrix, years (n_years + 1) by ages.
 #' @noRd
-maturity_by_year <- function(module_type, parameters, ages, n_years, inputs) {
+maturity_by_year <- function(form, parameters, ages, n_years, inputs) {
   if (length(inputs) > 0) {
     return(evaluate_by_year(
-      maturity_forms, module_type, ages, parameters, n_years + 1,
+      maturity_forms, form, ages, parameters, n_years + 1,
       inputs = inputs
     ))
   }
   maturity <- evaluate_by_year(
-    maturity_forms, module_type, ages, parameters, n_years
+    maturity_forms, form, ages, parameters, n_years
   )
   rbind(maturity, maturity[n_years, ])
 }
@@ -64,12 +64,12 @@ maturity_by_year <- function(module_type, parameters, ages, n_years, inputs) {
 #' (validate_at_age_input()).
 #'
 #' @param data A FIMSFrame.
-#' @param module_type The Maturity form.
+#' @param form The Maturity form.
 #' @return A list with `maturity_at_age`, years (n_years + 1) by ages, or an
 #'   empty list when the form reads no data.
 #' @noRd
-maturity_inputs <- function(data, module_type) {
-  if (!"maturity_at_age" %in% maturity_forms[[module_type]][["inputs"]]) {
+maturity_inputs <- function(data, form) {
+  if (!"maturity_at_age" %in% maturity_forms[[form]][["inputs"]]) {
     return(list())
   }
   rows <- dplyr::filter(get_data(data), .data[["type"]] == "maturity_at_age")
@@ -77,7 +77,7 @@ maturity_inputs <- function(data, module_type) {
     cli::cli_abort(c(
       "x" = "The data have no {.code type = \"maturity_at_age\"} rows.",
       "i" = "{.val Empirical} maturity needs these rows. Add them, or use
-      {.code setup_default_Maturity(data, module_type = \"Logistic\")}.",
+      {.code setup_default_Maturity(data, form = \"Logistic\")}.",
       "i" = "Use {.code dplyr::count(get_data(data), type)} to see the types
       in the data."
     ))
@@ -113,14 +113,14 @@ maturity_inputs <- function(data, module_type) {
 #' @param parameters The parameter tibble.
 #' @noRd
 check_maturity_rows <- function(parameters) {
-  rows <- dplyr::filter(parameters, .data[["module_name"]] %in% "Maturity")
-  forms <- unique(stats::na.omit(rows[["module_type"]]))
+  rows <- dplyr::filter(parameters, .data[["module"]] %in% "Maturity")
+  forms <- unique(stats::na.omit(rows[["form"]]))
   if (length(forms) > 1) {
     cli::cli_abort(c(
       "x" = "The Maturity rows have {length(forms)} forms: {.val {forms}}.",
       "i" = "The model uses 1 Maturity form. Keep the rows of 1 of them.",
       "i" = "For Logistic maturity, replace the Maturity rows:
-      {.code dplyr::filter(parameters, module_name != \"Maturity\") |>
+      {.code dplyr::filter(parameters, module != \"Maturity\") |>
       dplyr::bind_rows(setup_default_Maturity(data, \"Logistic\"))}."
     ))
   }
@@ -133,17 +133,17 @@ check_maturity_rows <- function(parameters) {
   is_placeholder <- NROW(rows) == 1 &&
     rows[["label"]] %in% "maturity_at_age" &&
     is.na(rows[["value"]]) &&
-    rows[["estimation_type"]] %in% c(NA, "constant")
+    rows[["estimation_type"]] %in% c(NA, "not_estimated")
   if (!is_placeholder) {
     cli::cli_abort(c(
       "x" = "{.val {forms}} maturity has {NROW(rows)} Maturity
       row{?s}, but it needs 1 placeholder row with
       {.code label = \"maturity_at_age\"}, {.code value = NA} and
-      {.code estimation_type = \"constant\"}.",
+      {.code estimation_type = \"not_estimated\"}.",
       "i" = "{.val {forms}} maturity reads the proportion mature at age from
       the {.code maturity_at_age} data rows, so it has no values to set or
       estimate. Change maturity in the data instead.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module
       == \"Maturity\")}, and replace them with
       {.code setup_default_Maturity(data, \"{forms}\")}."
     ))
@@ -151,7 +151,7 @@ check_maturity_rows <- function(parameters) {
   invisible(TRUE)
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function,
+# Forms, by the `form` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R).
 # setup_default_Maturity() makes every maturity parameter constant.
 maturity_forms <- list(
@@ -180,7 +180,7 @@ maturity_forms <- list(
       tibble::tibble(
         label = "maturity_at_age",
         value = NA_real_,
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
     },
     inputs = c("age", "maturity_at_age"),

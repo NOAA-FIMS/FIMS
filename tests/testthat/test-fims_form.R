@@ -82,11 +82,11 @@ test_that("`fims_form()` works with correct inputs", {
     object = rows,
     expected = names(FIMS:::setup_default_parameters_template())
   )
-  #' @description Test that `form_rows()` names the form in `module_type` and keeps the form's labels and values.
+  #' @description Test that `form_rows()` names the form in `form` and keeps the form's labels and values.
   expect_equal(
-    object = rows[c("module_type", "label", "value")],
+    object = rows[c("form", "label", "value")],
     expected = tibble::tibble(
-      module_type = "DomeNormal",
+      form = "DomeNormal",
       label = c("peak", "log_width"),
       value = c(8, log(4))
     )
@@ -95,15 +95,15 @@ test_that("`fims_form()` works with correct inputs", {
 
 test_that("every form in FIMS has a rule for each label of its default rows", {
   data <- FIMSFrame(data_big)
-  for (module_name in names(FIMS:::declared_forms())) {
-    forms <- FIMS:::declared_forms()[[module_name]]
-    for (module_type in names(forms)) {
-      labels <- forms[[module_type]][["parameters"]](data)[["label"]]
+  for (module in names(FIMS:::declared_forms())) {
+    forms <- FIMS:::declared_forms()[[module]]
+    for (form in names(forms)) {
+      labels <- forms[[form]][["parameters"]](data)[["label"]]
       #' @description Test that every label a form's default rows write has a rule in the form, so the form states how each is read.
       expect_equal(
-        object = setdiff(labels, forms[[module_type]][["rules"]][["label"]]),
+        object = setdiff(labels, forms[[form]][["rules"]][["label"]]),
         expected = character(0),
-        label = paste(module_name, module_type, "labels with no rule")
+        label = paste(module, form, "labels with no rule")
       )
     }
   }

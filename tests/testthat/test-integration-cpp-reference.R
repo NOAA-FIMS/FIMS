@@ -101,7 +101,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
   # C++ FIMS starts the recruitment sd at exp(0.1), a log_sd of 0.1. The
   # default here is 1.
   with_sd_of_1 <- function(parameters) {
-    is_sd <- parameters[["module_name"]] %in% "Recruitment" &
+    is_sd <- parameters[["module"]] %in% "Recruitment" &
       parameters[["label"]] %in% "sd"
     parameters[["value"]][is_sd] <- 1
     parameters
@@ -110,7 +110,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     cpp <- cpp_reference[[configuration]]
     cpp_sd <- dplyr::filter(
       cpp[["parameters"]],
-      module_name == "Recruitment", label == "sd"
+      module == "Recruitment", label == "sd"
     )
     #' @description Test that C++ FIMS was given a recruitment sd of exp(0.1), a log_sd of 0.1.
     expect_equal(
@@ -122,7 +122,7 @@ test_that("setup_default_parameters() gives the C++ FIMS defaults", {
     #' @description Test that C++ FIMS was given a constant log_M of log(0.2) in every row, an M of 0.2, the value of the 1 default M row.
     expect_equal(
       object = dplyr::distinct(cpp_M, value, estimation_type),
-      expected = tibble::tibble(value = 0.2, estimation_type = "constant"),
+      expected = tibble::tibble(value = 0.2, estimation_type = "not_estimated"),
       label = configuration
     )
     # C++ FIMS has Free initial numbers.

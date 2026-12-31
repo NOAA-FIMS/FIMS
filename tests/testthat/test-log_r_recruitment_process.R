@@ -40,7 +40,7 @@ is_log_devs <- log_devs_parameters[["label"]] %in% "log_devs"
 deviations <- seq(-0.5, 0.5, length.out = sum(is_log_devs))
 log_devs_parameters[["value"]][is_log_devs] <- deviations
 recruitment_sd <- log_devs_parameters |>
-  dplyr::filter(module_name == "Recruitment", label == "sd") |>
+  dplyr::filter(module == "Recruitment", label == "sd") |>
   dplyr::pull(value)
 log_devs_report <- log_devs_parameters |>
   initialize_fims(data = data_4_model) |>

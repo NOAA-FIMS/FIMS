@@ -21,7 +21,7 @@
 #' spans from 2 units below to 2 units above the estimated value. The profiled
 #' values are evenly spaced on the parameter scale (not log scale).
 #'
-#' Models are run in parallel for computational efficiency. Use `module_name`
+#' Models are run in parallel for computational efficiency. Use `module`
 #' when the same parameter label exists in more than 1 module. Parameters with
 #' more than 1 row in a module (for example, 1 per fleet, year, or age) cannot
 #' be profiled yet.
@@ -33,8 +33,8 @@
 #'   and initial parameter values,
 #' @param data A data frame, tibble, or FIMSFrame object containing the model
 #'   data. This should include all data types required by FIMS.
-#' @param module_name A character string specifying the module containing the
-#'   parameter to profile, as in the `module_name` column of `parameters`.
+#' @param module A character string specifying the module containing the
+#'   parameter to profile, as in the `module` column of `parameters`.
 #'   Default is `NULL`. Required when the parameter label exists in more than 1
 #'   module, e.g., `"Maturity"` or `"Selectivity"` for `inflection_point`.
 #' @param parameter_name A character string specifying the parameter to profile.
@@ -127,7 +127,7 @@ run_fims_likelihood <- function(
   model,
   parameters,
   data,
-  module_name = NULL,
+  module = NULL,
   parameter_name = "R0",
   n_cores = NULL,
   min = -2,
@@ -151,6 +151,7 @@ run_fims_likelihood <- function(
   if (!inherits(model, "FIMSFit")) {
     cli::cli_abort("Input model needs to be a FIMSFit object.")
   }
+  check_renamed_columns(parameters)
   # calculate vector
   values <- seq(min, max, length = length)
 
@@ -158,28 +159,28 @@ run_fims_likelihood <- function(
     cli::cli_warn("Inputs min and max don't span 0. Are you sure this is right?")
   }
 
-  if (!is.null(module_name)) {
-    module_names <- parameters |>
-      dplyr::pull(.data[["module_name"]]) |>
+  if (!is.null(module)) {
+    modules <- parameters |>
+      dplyr::pull(.data[["module"]]) |>
       unique()
-    if (!module_name %in% module_names) {
+    if (!module %in% modules) {
       cli::cli_abort(c(
-        "x" = "{.arg module_name} {.val {module_name}} not found in
+        "x" = "{.arg module} {.val {module}} not found in
         {.arg parameters}.",
-        "i" = "Module names in {.arg parameters}: {.val {module_names}}."
+        "i" = "Module names in {.arg parameters}: {.val {modules}}."
       ))
     }
   }
 
   # Match the label get_estimates() shows, so the sd of a process on log(q)
   # is "log_q_sd" and a prior's own rows are not matched.
-  # `module_name == NULL` has length 0, which filter() rejects. `%in%` gives
-  # FALSE for each row, so `is.null(module_name) |` keeps every module.
+  # `module == NULL` has length 0, which filter() rejects. `%in%` gives
+  # FALSE for each row, so `is.null(module) |` keeps every module.
   module_rows <- parameters |>
     dplyr::mutate(label = flat_label(add_process_columns(parameters))) |>
     dplyr::filter(
-      is.null(.env[["module_name"]]) |
-        .data[["module_name"]] %in% .env[["module_name"]]
+      is.null(.env[["module"]]) |
+        .data[["module"]] %in% .env[["module"]]
     )
   parameter_row <- dplyr::filter(
     module_rows, .data[["label"]] == .env[["parameter_name"]]
@@ -187,7 +188,7 @@ run_fims_likelihood <- function(
 
   if (nrow(parameter_row) == 0) {
     available_labels <- unique(module_rows[["label"]])
-    where <- if (is.null(module_name)) "" else paste0(" in ", module_name)
+    where <- if (is.null(module)) "" else paste0(" in ", module)
     cli::cli_abort(c(
       "x" = "{.arg parameter_name} {.val {parameter_name}} did not match any
       rows in {.arg parameters}.",
@@ -196,11 +197,11 @@ run_fims_likelihood <- function(
   }
 
   if (nrow(parameter_row) > 1) {
-    if (is.null(module_name)) {
-      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {nrow(parameter_row)}. Try adding a module_name.")
+    if (is.null(module)) {
+      cli::cli_abort("Input parameter_name matched too many rows in parameter tibble: {nrow(parameter_row)}. Specify {.arg module}.")
     }
     cli::cli_abort(
-      "{nrow(parameter_row)} parameters in module {.val {module_name}} have
+      "{nrow(parameter_row)} parameters in module {.val {module}} have
       label {.val {parameter_name}} (for example, 1 per fleet or year);
       {.fn run_fims_likelihood} cannot select one of them."
     )
@@ -211,8 +212,8 @@ run_fims_likelihood <- function(
   init <- FIMS::get_estimates(model) |>
     dplyr::filter(
       .data[["label"]] == .env$parameter_name,
-      is.null(.env$module_name) |
-        .data[["module_name"]] %in% .env$module_name
+      is.null(.env$module) |
+        .data[["module"]] %in% .env$module
     ) |>
     dplyr::pull(.data[["estimated"]])
   if (length(init) != 1) {
@@ -228,7 +229,7 @@ run_fims_likelihood <- function(
   # there, not "log_q_sd".
   row <- which(
     flat_label(add_process_columns(parameters)) == parameter_name &
-      (is.null(module_name) | parameters[["module_name"]] %in% module_name)
+      (is.null(module) | parameters[["module"]] %in% module)
   )
   rules <- parameter_rules(parameters[row, ])
   lower <- bound_value(parameters, row, rules[["lower"]][[1]])
@@ -275,12 +276,12 @@ run_fims_likelihood <- function(
   # run FIMS in parallel for each of the likelihood profile values
   estimates_list <- furrr::future_map(
     .x = vec,
-    .f = function(value, parameter_name, module_name, parameters, data) {
+    .f = function(value, parameter_name, module, parameters, data) {
       # Run the model
       fit <- run_modified_pars_fims(
         new_value = value,
         parameter_name = parameter_name,
-        module_name = module_name,
+        module = module,
         parameters = parameters,
         data = data
       )
@@ -288,7 +289,7 @@ run_fims_likelihood <- function(
       FIMS::get_estimates(fit)
     },
     parameter_name = parameter_name,
-    module_name = module_name,
+    module = module,
     parameters = parameters,
     data = data,
     .options = furrr::furrr_options(seed = TRUE, globals = TRUE)

@@ -48,30 +48,30 @@ read_schedule_inputs <- function(parameters, years) {
   is_misplaced <- parameters[["label"]] %in% rules[["label"]] & !is_input
   if (any(is_misplaced)) {
     misplaced <- dplyr::distinct(
-      parameters[is_misplaced, ], .data[["label"]], .data[["module_name"]]
+      parameters[is_misplaced, ], .data[["label"]], .data[["module"]]
     )
-    needed <- rules[["module_name"]][
+    needed <- rules[["module"]][
       match(misplaced[["label"]], rules[["label"]])
     ]
     misplaced_message <- purrr::pmap_chr(
-      list(misplaced[["label"]], misplaced[["module_name"]], needed),
-      function(label, module_name, needed) {
+      list(misplaced[["label"]], misplaced[["module"]], needed),
+      function(label, module, needed) {
         cli::format_inline(
-          "{.val {label}} has the {.var module_name} {.val {module_name}},
+          "{.val {label}} has the {.var module} {.val {module}},
           not {.val {needed}}."
         )
       }
     )
     names(misplaced_message) <- rep("*", length(misplaced_message))
     cli::cli_abort(c(
-      "x" = "Schedule input rows have the wrong {.var module_name}.",
+      "x" = "Schedule input rows have the wrong {.var module}.",
       misplaced_message
     ))
   }
   inputs <- parameters[is_input, ]
   # A row with no estimation_type is constant (initialize_parameters()). A
   # derived row would be read as a fixed value too.
-  not_constant <- inputs[!inputs[["estimation_type"]] %in% c("constant", NA), ]
+  not_constant <- inputs[!inputs[["estimation_type"]] %in% c("not_estimated", NA), ]
   if (nrow(not_constant) > 0) {
     cli::cli_abort(c(
       "x" = "{.val {unique(not_constant[['label']])}} {?is/are} not constant:
@@ -81,7 +81,7 @@ read_schedule_inputs <- function(parameters, years) {
       built, so they are constant.",
       "i" = "Find the rows with {.code dplyr::filter(parameters, label ==
       \"{not_constant[['label']][1]}\", !estimation_type %in%
-      c(\"constant\", NA))}."
+      c(\"not_estimated\", NA))}."
     ))
   }
   axes_used <- setdiff(names(inputs), partition_reserved_names)
@@ -365,7 +365,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     parameters,
     .data[["label"]] %in% "Fmort",
     !.data[["fleet"]] %in% fishing_fleets,
-    !.data[["estimation_type"]] %in% c("constant", NA)
+    !.data[["estimation_type"]] %in% c("not_estimated", NA)
   )
   if (nrow(unused_f_rows) > 0) {
     unused_f_fleets <- unique(unused_f_rows[["fleet"]])
@@ -385,7 +385,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     parameters,
     .data[["label"]] %in% "Fmort",
     !.data[["fleet"]] %in% fishing_fleets,
-    .data[["estimation_type"]] %in% c("constant", NA),
+    .data[["estimation_type"]] %in% c("not_estimated", NA),
     !dplyr::near(.data[["value"]] / exp(-200), 1)
   )
   if (nrow(ignored_f_rows) > 0) {
@@ -418,14 +418,14 @@ check_fishing_rows <- function(parameters, components, categories, reach,
     ))
   }
   # A row with no estimation_type is constant (initialize_parameters()).
-  is_estimated <- !multiplier_rows[["estimation_type"]] %in% c("constant", NA)
+  is_estimated <- !multiplier_rows[["estimation_type"]] %in% c("not_estimated", NA)
   if (any(is_estimated)) {
     problems <- c(problems, cli::format_inline(
       "{.val Fmort_multiplier} is estimated for
       {.val {unique(multiplier_rows[['fleet']][is_estimated])}}. It is a fixed
       number. For F that differs by level, give {.val Fmort} rows by
       level, such as with {.code add_process(log(Fmort) ~ factor(year):area,
-      module_name = \"Fleet\", fleet = ...)}."
+      module = \"Fleet\", fleet = ...)}."
     ))
   }
   has_timing <- !is.na(multiplier_rows[["timing"]])
@@ -520,7 +520,7 @@ check_fishing_rows <- function(parameters, components, categories, reach,
         function(category) row %in% read[[category]], seq_along(read)
       )
       readers <- intersect(covers, fished)
-      is_estimated <- !rows[["estimation_type"]][row] %in% c("constant", NA)
+      is_estimated <- !rows[["estimation_type"]][row] %in% c("not_estimated", NA)
       if (length(readers) == 0 && is_estimated) {
         problems <- c(problems, cli::format_inline(
           "Fleet {.val {fleet}} has an estimated {.val Fmort} value in
@@ -632,7 +632,7 @@ check_f_finer_than_catch <- function(parameters, components, categories,
       parameters,
       .data[["fleet"]] %in% .env[["fleet"]],
       .data[["label"]] == "Fmort",
-      .data[["estimation_type"]] != "constant"
+      .data[["estimation_type"]] != "not_estimated"
     )
     coverage <- lapply(row_coverage(rows, categories), intersect, fished)
     is_finer <- vapply(coverage, function(f_categories) {
@@ -889,6 +889,7 @@ get_schedule <- function(x, data = NULL) {
     }
     # Before the build, whose F checks read the estimation types, as in
     # initialize_fims().
+    check_renamed_columns(x)
     check_estimation_types(x)
     schedule_build(dplyr::ungroup(x), data)
   } else if (utils::hasName(x, "model_data") &&
@@ -1016,7 +1017,7 @@ schedule_build <- function(parameters, data) {
   check_f_finer_than_catch(parameters, components, categories, reach)
   recruits_enter <- recruitment_categories(parameters, categories)
   transitions <- transition_flows(parameters, categories)
-  has_states <- any(parameters[["module_name"]] %in% "Population" &
+  has_states <- any(parameters[["module"]] %in% "Population" &
     parameters[["label"]] %in% "log_numbers_at_age")
   windows <- catch_windows(get_data(data)) |>
     dplyr::mutate(year = .data[["year"]] - years[1] + 1)
@@ -1072,7 +1073,7 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 schedule_model_inputs <- function(build, parameter_table, data) {
   categories <- build[["categories"]]
   recruitment_rows <- parameter_table[
-    parameter_table[["module_name"]] %in% "Recruitment",
+    parameter_table[["module"]] %in% "Recruitment",
     build[["axes"]]
   ]
   if (any(!is.na(as.matrix(recruitment_rows)))) {

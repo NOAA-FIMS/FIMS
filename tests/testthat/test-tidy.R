@@ -17,7 +17,7 @@ test_that("tidy() works with correct inputs", {
   #' @description Test that generics::tidy(fit) returns a tibble with expected broom and FIMS columns.
   expect_true(all(c(
     "term", "estimate", "std.error", "statistic", "p.value",
-    "module_name", "module_id", "estimation_type"
+    "module", "module_id", "estimation_type"
   ) %in% names(generics::tidy(fit))))
 
   #' @description Test that generics::tidy(fit) defaults to fixed and random effects rows only.

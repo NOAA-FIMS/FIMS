@@ -38,7 +38,7 @@ von_bertalanffy_parameters <- setup_default_parameters(
 ) |>
   dplyr::mutate(
     estimation_type = dplyr::if_else(
-      module_name == "Growth" & !startsWith(label, "reference_age"),
+      module == "Growth" & !startsWith(label, "reference_age"),
       "fixed_effects", estimation_type
     )
   )
@@ -150,15 +150,15 @@ test_that("each form's tape is valid away from the start", {
   # is given to every fleet with an estimated value of it, so a selectivity
   # form is checked for a fishery and a survey.
   forms <- FIMS:::declared_forms()
-  for (module_name in names(forms)) {
-    for (module_type in names(forms[[module_name]])) {
-      data <- FIMSFrame(with_form_data(data_big, module_name, module_type))
+  for (module in names(forms)) {
+    for (form in names(forms[[module]])) {
+      data <- FIMSFrame(with_form_data(data_big, module, form))
       parameters <- with_form(
-        default_parameters, data, module_name, module_type
+        default_parameters, data, module, form
       )
       estimated <- dplyr::filter(
         parameters,
-        module_name == .env$module_name,
+        module == .env$module,
         estimation_type == "fixed_effects"
       )
       retape <- retape_difference(parameters, data)
@@ -171,13 +171,13 @@ test_that("each form's tape is valid away from the start", {
         retape,
         nonzero_gradient = unique(dplyr::if_else(
           is.na(estimated[["fleet"]]),
-          paste(module_name, working_labels, sep = "."),
+          paste(module, working_labels, sep = "."),
           paste(
-            module_name, estimated[["fleet"]], working_labels,
+            module, estimated[["fleet"]], working_labels,
             sep = "."
           )
         )),
-        label = paste(module_name, module_type)
+        label = paste(module, form)
       )
     }
   }
@@ -196,7 +196,7 @@ test_that("each stock-recruit type's tape is valid away from the start", {
         )
       )
     retape <- default_parameters |>
-      dplyr::filter(module_name != "Recruitment") |>
+      dplyr::filter(module != "Recruitment") |>
       dplyr::bind_rows(recruitment) |>
       retape_difference(data_4_model)
 
@@ -258,35 +258,35 @@ test_that("each add_process() structure's tape is valid away from the start", {
   process_cases <- list(
     iid = list(
       formula = inflection_point ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ),
     ar1 = list(
       formula = log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ),
     rw = list(
       formula = slope ~ rw(1 | year),
-      module_name = "Selectivity", fleet = "survey1"
+      module = "Selectivity", fleet = "survey1"
     ),
     iid_by_age_and_year = list(
       formula = log(M) ~ 1 + (1 | age:year),
-      module_name = "NaturalMortality", fleet = NA_character_
+      module = "NaturalMortality", fleet = NA_character_
     ),
     rw_by_age = list(
       formula = log(init_naa) ~ rw(1 | age),
-      module_name = "InitialNumbers", fleet = NA_character_
+      module = "InitialNumbers", fleet = NA_character_
     ),
     ar1_across_ages = list(
       formula = log(M) ~ 1 + ar1(0 + age | year),
-      module_name = "NaturalMortality", fleet = NA_character_
+      module = "NaturalMortality", fleet = NA_character_
     ),
     ar1_by_age_and_year = list(
       formula = log_survival_devs ~ ar1(ar1(0 + age | year)),
-      module_name = "Population", fleet = NA_character_, data = data_4_model
+      module = "Population", fleet = NA_character_, data = data_4_model
     ),
     correlated = list(
       formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Maturity", fleet = NA_character_
+      module = "Maturity", fleet = NA_character_
     )
   )
   structures <- character(0)
@@ -300,7 +300,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     parameters <- free_parameters |>
       add_process(
         process_case[["formula"]],
-        module_name = process_case[["module_name"]],
+        module = process_case[["module"]],
         fleet = process_case[["fleet"]],
         data = process_case[["data"]]
       )
@@ -314,7 +314,7 @@ test_that("each add_process() structure's tape is valid away from the start", {
     # the correlation's. A target with a link is named by its working label,
     # such as log_q for log(q).
     owner <- paste(
-      stats::na.omit(c(process_case[["module_name"]], process_case[["fleet"]])),
+      stats::na.omit(c(process_case[["module"]], process_case[["fleet"]])),
       collapse = "."
     )
     working_left <- gsub(
@@ -358,11 +358,11 @@ test_that("each add_process() structure's tape is valid away from the start", {
     parameters <- default_parameters |>
       add_process(
         constant_year_cases[[case]],
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ))
     #' @description Test that initialize_fims() warns for an AR1 process or random walk with constant years and an estimated sd.
     expect_warning(
@@ -470,8 +470,8 @@ test_that("each growth option's tape is valid away from the start", {
   growth_types <- growth_cases |>
     purrr::map(\(growth_case) {
       growth_case[["parameters"]] |>
-        dplyr::filter(module_name == "Growth") |>
-        dplyr::pull(module_type)
+        dplyr::filter(module == "Growth") |>
+        dplyr::pull(form)
     }) |>
     unlist()
   #' @description Test that the growth cases that run use every growth type.
@@ -656,41 +656,41 @@ test_that("the tape with priors is valid away from the start", {
   retape <- von_bertalanffy_parameters |>
     add_process(
       log(q) ~ 1 + ar1(1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
       log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       slope ~ normal(mean = 1, sd = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(Fmort) ~ normal(mean = -3, sd = 1),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(
       log(sd) ~ normal(mean = log(0.4), sd = 0.2),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ) |>
     add_priors(
       log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     add_priors(
       log(mean_length_old - mean_length_young) ~
         normal(mean = log(440), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     retape_difference(data_von_bertalanffy)
 
@@ -743,7 +743,7 @@ test_that("each likelihood family's tape is valid away from the start", {
   # precision.
   estimated_sd <- function(fleet, label, value = log(0.2)) {
     tibble::tibble(
-      module_name = "Data",
+      module = "Data",
       fleet = fleet,
       label = label,
       value = value,

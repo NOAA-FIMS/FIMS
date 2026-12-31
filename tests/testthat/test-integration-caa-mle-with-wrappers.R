@@ -255,7 +255,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     ) |>
       dplyr::mutate(
         value = dplyr::if_else(
-          estimation_type != "constant",
+          estimation_type != "not_estimated",
           value / initial_value_scale,
           value
         )
@@ -267,7 +267,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       dplyr::mutate(
         estimation_type = dplyr::if_else(
           fleet == "fleet1" & label == "Fmort" & timing %in% 1:10,
-          "constant",
+          "not_estimated",
           estimation_type
         )
       ) |>
@@ -279,8 +279,9 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       dplyr::filter(label == "Fmort", module_id == 1)
     #' @description Test that there are 10 years of constant fishing mortality values and 20 years of fixed effects for the fishing fleet.
     expect_equal(
-      dplyr::pull(dplyr::count(mixed_output, estimation_type)),
-      c(10, 20)
+      dplyr::count(mixed_output, estimation_type) |>
+        dplyr::pull(n, name = estimation_type),
+      c(fixed_effects = 20, not_estimated = 10)
     )
     #' @description Test that there are 20 years of estimates with standard errors because they are estimated as fixed effects.
     expect_equal(
@@ -307,7 +308,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     parameters <- readRDS(
       testthat::test_path("fixtures", "parameters_model_comparison_project.RDS")
     )
-    # Set all non-NA estimation types to "constant" and initialize the model
+    # Set all non-NA estimation types to "not_estimated" and initialize the model
     initialized_model <- parameters |>
       dplyr::rows_update(
         # log_devs has a special error when set to constant
@@ -322,17 +323,17 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
       dplyr::rows_update(
         # sd has a special error when there isn't a log_devs or log_r parameter set
         y = tibble::tibble(
-          module_name = "Recruitment",
+          module = "Recruitment",
           label = "sd",
           distribution_type = NA_character_,
           distribution = NA_character_,
         ),
-        by = c("module_name", "label")
+        by = c("module", "label")
       ) |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
           !is.na(estimation_type),
-          "constant",
+          "not_estimated",
           estimation_type
         )
       ) |>
@@ -382,7 +383,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
         y = tibble::tibble(
           label = "log_devs",
           timing = 2:get_n_years(data_age_length_comp),
-          estimation_type = "constant"
+          estimation_type = "not_estimated"
         ),
         by = c("label", "timing")
       )
@@ -437,7 +438,7 @@ if (Sys.getenv("RUN_SLOW_TESTS") == "true") {
     initialized_parameters <- parameters |>
       dplyr::mutate(
         distribution = dplyr::if_else(
-          module_name == "Recruitment" & !is.na(distribution),
+          module == "Recruitment" & !is.na(distribution),
           NA_character_,
           distribution
         )

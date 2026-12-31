@@ -8,7 +8,7 @@
 #'
 #' @details
 #' A row of `parameters` takes the estimate of the fitted row with the same
-#' module, form (`module_type`), fleet or transition, label, target label,
+#' module, form, fleet or transition, label, target label,
 #' levels on each axis, year (`timing`) and age. The form is part of the
 #' match because a label can mean different things in 2 forms. For example,
 #' `steepness` of BevertonHolt is at most 1, and that of Ricker can be up to
@@ -46,7 +46,7 @@
 #' \dontrun{
 #' data <- FIMSFrame(data_big)
 #' parameters <- setup_default_parameters(data) |>
-#'   add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+#'   add_process(log_r ~ (1 | year), module = "Recruitment", data = data)
 #' # Fit without survival process error
 #' fit <- parameters |>
 #'   initialize_fims(data) |>
@@ -55,14 +55,15 @@
 #' # data_big has almost no survival process error, so the sd is held.
 #' parameters |>
 #'   add_process(log_numbers_at_age ~ (1 | age:year),
-#'     module_name = "Population", data = data,
-#'     sd = list(value = 0.1, estimation_type = "constant")
+#'     module = "Population", data = data,
+#'     sd = list(value = 0.1, estimation_type = "not_estimated")
 #'   ) |>
 #'   update_parameters(fit) |>
 #'   initialize_fims(data) |>
 #'   fit_fims()
 #' }
 update_parameters <- function(parameters, fit) {
+  check_renamed_columns(parameters)
   if (!is.FIMSFit(fit)) {
     cli::cli_abort(c(
       "x" = "{.arg fit} must be a {.cls FIMSFit} object, not
@@ -95,7 +96,7 @@ update_parameters <- function(parameters, fit) {
       rows[[axis]] <- NA_character_
     }
     paste(
-      rows[["module_name"]], rows[["module_type"]], parameter_owner(rows),
+      rows[["module"]], rows[["form"]], parameter_owner(rows),
       flat_label(rows), axis_key(rows, axes), rows[["timing"]], rows[["age"]]
     )
   }

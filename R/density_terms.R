@@ -74,26 +74,26 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     .data[["label"]] != "cholesky_correlation"
   )
   groups <- dplyr::distinct(
-    prior_rows, .data[["module_name"]], .data[["fleet"]], .data[["target_label"]]
+    prior_rows, .data[["module"]], .data[["fleet"]], .data[["target_label"]]
   )
   densities <- lapply(seq_len(nrow(groups)), function(group) {
-    module_name <- groups[["module_name"]][group]
+    module <- groups[["module"]][group]
     fleet <- groups[["fleet"]][group]
     target_label <- groups[["target_label"]][group]
     rows <- dplyr::filter(
       prior_rows,
-      .data[["module_name"]] == .env[["module_name"]],
+      .data[["module"]] == .env[["module"]],
       .data[["fleet"]] %in% .env[["fleet"]],
       .data[["target_label"]] == .env[["target_label"]]
     )
-    if (module_name == "Population" && target_label %in% prior_quantities &&
+    if (module == "Population" && target_label %in% prior_quantities &&
       !is.null(model_data)) {
       return(quantity_prior_density(rows, target_label, model_data))
     }
     target <- if (is.na(fleet)) {
-      paste(module_name, target_label, sep = ".")
+      paste(module, target_label, sep = ".")
     } else {
-      paste(module_name, fleet, target_label, sep = ".")
+      paste(module, fleet, target_label, sep = ".")
     }
     is_natural <- !target %in% parameter_table[["name"]]
     target_rows <- dplyr::filter(
@@ -113,7 +113,7 @@ prior_densities <- function(parameter_table, model_data = NULL) {
     # once, and each constant value is scored too. Positions are in the
     # parameter's own order (by column).
     shared_key <- dplyr::if_else(
-      target_rows[["estimation_type"]] == "constant",
+      target_rows[["estimation_type"]] == "not_estimated",
       paste0("row_", seq_len(nrow(target_rows))),
       paste(target_rows[["rtmb_name"]], target_rows[["rtmb_level"]])
     )
@@ -313,7 +313,7 @@ multivariate_prior_density <- function(parameter_table, rows, target_rows,
     # 1 value. Each constant row is a value of its own, as in
     # prior_densities().
     key <- dplyr::if_else(
-      values[["estimation_type"]] == "constant",
+      values[["estimation_type"]] == "not_estimated",
       paste0("row_", seq_len(nrow(values))),
       paste(values[["rtmb_name"]], values[["rtmb_level"]])
     )[row]
@@ -780,11 +780,11 @@ process_densities <- function(parameter_table, axes = character(0)) {
       parameter_table[["label"]] %in% setdiff(
         hyperparameter_labels, if (is_deviation) "expected_mean"
       ) &
-      parameter_table[["module_name"]] == rows[["module_name"]][1] &
+      parameter_table[["module"]] == rows[["module"]][1] &
       owner %in% target_owner &
       (parameter_table[["target_label"]] %in% label |
         (is.na(parameter_table[["target_label"]]) &
-          parameter_table[["module_name"]] == "Recruitment" &
+          parameter_table[["module"]] == "Recruitment" &
           label %in% names(recruitment_process_functions)))
     hyperparameter_rows <- dplyr::filter(parameter_table, is_hyperparameter)
     check_density_parameter_rows(hyperparameter_rows, target_rows, target)
@@ -859,7 +859,7 @@ process_densities <- function(parameter_table, axes = character(0)) {
       if (is_mean_by_value) "expected",
       names(Filter(has_target_rows, density_parameters))
     )
-    is_estimated <- target_rows[["estimation_type"]] != "constant"
+    is_estimated <- target_rows[["estimation_type"]] != "not_estimated"
     positions <- NULL
     if (!all(is_estimated)) {
       position <- value_position(target_rows, shape_parameter(target_rows))
@@ -897,8 +897,8 @@ process_densities <- function(parameter_table, axes = character(0)) {
         "i" = "Set the constant rows, then run {.fn add_process}. Or set the
         {.var estimation_type} of this row to {.val fixed_effects}.",
         "i" = "Check the estimation types with
-        {.code dplyr::filter(parameters, module_name ==
-        \"{first_row[['module_name']]}\", label ==
+        {.code dplyr::filter(parameters, module ==
+        \"{first_row[['module']]}\", label ==
         \"{first_row[['original_label']]}\") |> dplyr::count(fleet, timing,
         age, estimation_type)}."
       ))
@@ -983,7 +983,7 @@ correlated_processes <- function(parameter_table) {
       prior, with {.val prior}. {.fn add_process} and {.fn add_priors} write
       them from {.code cbind()}.",
       "i" = "Check them with {.code dplyr::filter(parameters, label ==
-      \"cholesky_correlation\") |> dplyr::count(module_name, fleet,
+      \"cholesky_correlation\") |> dplyr::count(module, fleet,
       target_label, distribution_type)}."
     ))
   }
@@ -994,17 +994,17 @@ correlated_processes <- function(parameter_table) {
   # The module and owner, as in flat names: "Selectivity.fleet1", or
   # "Maturity" for a module with no fleet.
   group_of_row <- dplyr::if_else(
-    is.na(owner), correlation_rows[["module_name"]],
-    paste(correlation_rows[["module_name"]], owner, sep = ".")
+    is.na(owner), correlation_rows[["module"]],
+    paste(correlation_rows[["module"]], owner, sep = ".")
   )
   lapply(unique(group_of_row), function(group) {
     rows <- correlation_rows[group_of_row == group, ]
     pair_order <- correlation_order(rows[["target_label"]])
     labels <- pair_order[["targets"]]
     pair_labels <- pair_order[["pairs"]]
-    module_name <- rows[["module_name"]][1]
+    module <- rows[["module"]][1]
     count_rows <- "Count the rows with {.code dplyr::filter(parameters,
-      module_name == \"{module_name}\", distribution_type == \"process\") |>
+      module == \"{module}\", distribution_type == \"process\") |>
       dplyr::count(fleet, label, target_label, re_structure,
       estimation_type)}."
     if (!pair_order[["is_complete"]]) {
@@ -1021,7 +1021,7 @@ correlated_processes <- function(parameter_table) {
     target_rows <- lapply(labels, function(label) {
       dplyr::filter(
         parameter_table,
-        .data[["module_name"]] == .env[["module_name"]],
+        .data[["module"]] == .env[["module"]],
         parameter_owner(parameter_table) %in% parameter_owner(rows)[1],
         .data[["label"]] == .env[["label"]],
         is.na(.data[["target_label"]])
@@ -1042,7 +1042,7 @@ correlated_processes <- function(parameter_table) {
       ))
     }
     has_constant <- vapply(target_rows, function(target) {
-      any(target[["estimation_type"]] == "constant")
+      any(target[["estimation_type"]] == "not_estimated")
     }, logical(1))
     if (any(has_constant)) {
       cli::cli_abort(c(
@@ -1065,11 +1065,11 @@ correlated_processes <- function(parameter_table) {
     }, logical(1))
     has_correlation_prior <- vapply(seq_len(nrow(rows)), function(row) {
       has_prior(
-        parameter_table, flat_label(rows[row, ]), module_name,
+        parameter_table, flat_label(rows[row, ]), module,
         rows[["fleet"]][row]
       )
     }, logical(1))
-    is_unbounded <- rows[["estimation_type"]] != "constant" &
+    is_unbounded <- rows[["estimation_type"]] != "not_estimated" &
       !has_correlation_prior
     if (sum(is_penalized) > 1 && any(is_unbounded)) {
       cli::cli_warn(c(
@@ -1082,7 +1082,7 @@ correlated_processes <- function(parameter_table) {
       ))
     }
     check_correlated_rows(
-      target_rows, labels, c("axis_key", "timing", "age"), module_name
+      target_rows, labels, c("axis_key", "timing", "age"), module
     )
     list(
       nll_label = paste(group, paste(labels, collapse = ":"), sep = "."),
@@ -1163,8 +1163,8 @@ process_steps <- function(target_rows, is_estimated, target) {
     logical(1)
   )
   count_rows <- "Count the rows by fleet, year and age with
-    {.code dplyr::filter(parameters, module_name ==
-    \"{target_rows[['module_name']][1]}\", label ==
+    {.code dplyr::filter(parameters, module ==
+    \"{target_rows[['module']][1]}\", label ==
     \"{target_rows[['original_label']][1]}\") |> dplyr::count(fleet, timing,
     age)}."
   # Values by year and age have no single order to step along.
@@ -1210,7 +1210,7 @@ process_steps <- function(target_rows, is_estimated, target) {
 #' @inheritParams process_steps
 #' @noRd
 check_age_year_grid <- function(target_rows, target) {
-  is_estimated <- target_rows[["estimation_type"]] != "constant"
+  is_estimated <- target_rows[["estimation_type"]] != "not_estimated"
   cells <- target_rows[c("timing", "age")]
   is_grid <- !anyNA(cells) && anyDuplicated(cells) == 0 &&
     nrow(cells) == dplyr::n_distinct(cells[["timing"]]) *
@@ -1227,8 +1227,8 @@ check_age_year_grid <- function(target_rows, target) {
     "x" = "The AR1 process across ages on {.val {target}} has {problem}.",
     "i" = "It scores the values as 1 matrix by year and age, so it needs 1
     estimated value for each year and age.",
-    "i" = "Count the rows with {.code dplyr::filter(parameters, module_name ==
-    \"{target_rows[['module_name']][1]}\", label ==
+    "i" = "Count the rows with {.code dplyr::filter(parameters, module ==
+    \"{target_rows[['module']][1]}\", label ==
     \"{target_rows[['original_label']][1]}\") |> dplyr::count(timing, age,
     estimation_type)}."
   ))
@@ -1257,14 +1257,14 @@ check_age_year_grid <- function(target_rows, target) {
 #' @noRd
 check_estimated_process <- function(rows, hyperparameter_rows, target,
                                     parameter_table, axes) {
-  is_estimated <- rows[["estimation_type"]] != "constant"
+  is_estimated <- rows[["estimation_type"]] != "not_estimated"
   n_estimated <- sum(is_estimated)
   estimated_hyperparameters <- hyperparameter_rows |>
-    dplyr::filter(.data[["estimation_type"]] != "constant") |>
+    dplyr::filter(.data[["estimation_type"]] != "not_estimated") |>
     dplyr::pull(.data[["label"]]) |>
     unique()
   count_process_rows <- "Count the rows with {.code dplyr::filter(parameters,
-    distribution_type == \"process\") |> dplyr::count(module_name, fleet,
+    distribution_type == \"process\") |> dplyr::count(module, fleet,
     label, estimation_type)}."
   if (n_estimated == 0) {
     cli::cli_abort(c(
@@ -1274,7 +1274,7 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
       estimates, and an estimated process sd can go to 0. Estimate the
       values or remove the process.",
       "i" = "Check the estimation types with
-      {.code dplyr::distinct(parameters, module_name, fleet, label,
+      {.code dplyr::distinct(parameters, module, fleet, label,
       estimation_type)}."
     ))
   }
@@ -1287,7 +1287,7 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
   spread_rows <- dplyr::filter(
     hyperparameter_rows,
     .data[["label"]] %in% c("log_sd", "logit_rho"),
-    .data[["estimation_type"]] != "constant"
+    .data[["estimation_type"]] != "not_estimated"
   )
   # A prior names the sd or rho by its natural or working flat label, such
   # as log_q_sd or log_q_log_sd, and the message names the natural label.
@@ -1301,7 +1301,7 @@ check_estimated_process <- function(rows, hyperparameter_rows, target,
           label = .data[["original_label"]]
         ))
       ),
-      spread_rows[["module_name"]][row], spread_rows[["fleet"]][row]
+      spread_rows[["module"]][row], spread_rows[["fleet"]][row]
     )
   }, logical(1))
   estimated_spread <- unique(
@@ -1380,7 +1380,7 @@ has_own_means <- function(rows, hyperparameter_rows, parameter_table, axes) {
     derived_rows <- parameter_table[
       parameter_table[["estimation_type"]] %in% "derived" &
         parameter_table[["label"]] %in% rows[["target_label"]][1] &
-        parameter_table[["module_name"]] == rows[["module_name"]][1] &
+        parameter_table[["module"]] == rows[["module"]][1] &
         owner %in% parameter_owner(rows)[1],
     ]
     sources <- derived_value_sources(parameter_table, derived_rows, axes)
@@ -1391,7 +1391,7 @@ has_own_means <- function(rows, hyperparameter_rows, parameter_table, axes) {
     }
     # Every derived value reads its mean, whether its deviation is estimated
     # or not.
-    is_estimated <- sources[["deviations"]][["estimation_type"]] != "constant"
+    is_estimated <- sources[["deviations"]][["estimation_type"]] != "not_estimated"
     value_of <- sources[["deviation_of"]]
     block <- sources[["means"]][["rtmb_level"]][sources[["mean_of"]]]
   } else {
@@ -1405,7 +1405,7 @@ has_own_means <- function(rows, hyperparameter_rows, parameter_table, axes) {
     }
     # Constant values are left out of the process, so they do not read the
     # mean.
-    is_estimated <- rows[["estimation_type"]] != "constant"
+    is_estimated <- rows[["estimation_type"]] != "not_estimated"
     value_of <- which(is_estimated)
     block <- mean_rows[["rtmb_level"]][is_estimated]
   }
@@ -1461,7 +1461,7 @@ check_density_parameter_rows <- function(rows, target_rows, target) {
       each value of its target with the same {.var timing} and {.var age}.
       {target_timing}",
       "i" = "Compare the rows by year with {.code dplyr::filter(parameters,
-      module_name == \"{parameter_rows[['module_name']][1]}\") |>
+      module == \"{parameter_rows[['module']][1]}\") |>
       dplyr::count(fleet, label, timing)}."
     ))
   }
@@ -1525,7 +1525,7 @@ check_prior_values <- function(rows, target_rows, target, family) {
 #' name) against the predicted quantity named in its uncertainty formula
 #' (`expected`, the `link`). Its own parameters (e.g., log_sd) come from the
 #' uncertainty column, unless the parameter tibble has a row with
-#' module_name "Data", the fleet, and label "<data set type>_<parameter>"
+#' module "Data", the fleet, and label "<data set type>_<parameter>"
 #' (e.g., "index_log_sd", or "catch_retained_log_sd" for retained catch, see
 #' data_set_type()), which replaces it so it can be estimated. A row for a
 #' parameter the log density takes but a fit never changes, such as a
@@ -1567,7 +1567,7 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
           "i" = "{.var {name}} comes from the {.var uncertainty} formulas.
           Remove the row and give {.var {name}} in the formulas.",
           "i" = "Find the row with {.code dplyr::filter(parameters,
-          module_name == \"Data\", label == \"{label}\")}."
+          module == \"Data\", label == \"{label}\")}."
         ))
       }
       hyperparameters[[name]] <- flat_name
@@ -2001,7 +2001,7 @@ check_shared_expected_rows <- function(densities, components = NULL) {
 #' @noRd
 check_density_parameters <- function(specs, parameter_table) {
   is_module_row <- is.na(parameter_table[["target_label"]]) &
-    !parameter_table[["module_name"]] %in% "Data" &
+    !parameter_table[["module"]] %in% "Data" &
     !parameter_table[["label"]] %in% c(
       "expected_mean", "log_sd", "logit_rho", "logit_rho_age", "logit_rho_year"
     )

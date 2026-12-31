@@ -84,9 +84,9 @@ two_sex <- setup_default_parameters(data_two_sex) |>
   add_recruitment_split(sex = c(female = 0.5, male = 0.5))
 two_sex |>
   dplyr::filter(
-    module_name == "Partition" | label == "recruitment_proportion"
+    module == "Partition" | label == "recruitment_proportion"
   ) |>
-  dplyr::select(module_name, label, sex, value, estimation_type)
+  dplyr::select(module, label, sex, value, estimation_type)
 ```
 
 The core needs 1 more kind of row, and 2 with Free initial numbers, which no FIMS function writes:
@@ -124,7 +124,7 @@ two_sex <- write_category_rows(two_sex, axes = "sex")
 get_schedule(two_sex, data_two_sex)
 ```
 
-2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later. The build reads both rows as fixed inputs, so their `estimation_type` is `"constant"` and they have `NA` on every axis.
+2 parameter rows place spawning and recruitment in the year. A `Population` row with the label `spawning_fraction` is the fraction of the year, from 0 up to but not including 1, at which spawning output is read. Give 1 row with a `timing` of `NA`, or 1 row for each model year. A `Recruitment` row with the label `recruitment_lag` is the whole number of years from spawning to the recruits it gives. Without these rows, spawning output is read at the start of the year and its recruits come 1 year later. The build reads both rows as fixed inputs, so their `estimation_type` is `"not_estimated"` and they have `NA` on every axis.
 
 ### Spawning output
 
@@ -193,15 +193,15 @@ sex_area <- setup_default_parameters(data_sex_area) |>
   write_category_rows(axes = c("sex", "area")) |>
   add_transition(
     transition_name = "Movement", axis = "area",
-    module_type = "AdditiveLogistic"
+    form = "AdditiveLogistic"
   )
 sex_area |>
   dplyr::filter(label == "recruitment_proportion") |>
   dplyr::select(label, sex, area, value)
 movement_rows <- sex_area |>
-  dplyr::filter(module_name == "Transition") |>
+  dplyr::filter(module == "Transition") |>
   dplyr::select(
-    module_name, transition_name, label, sex, area, to, value, estimation_type
+    module, transition_name, label, sex, area, to, value, estimation_type
   )
 movement_rows
 ```
@@ -288,8 +288,8 @@ A fleet fishes only the categories its catch rows cover with a value other than 
 
 ```{r multiplier}
 half_females <- dplyr::bind_rows(area_catch, tibble::tibble(
-  module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
-  sex = "female", value = 0.5, estimation_type = "constant"
+  module = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+  sex = "female", value = 0.5, estimation_type = "not_estimated"
 ))
 half_females |>
   dplyr::filter(label == "Fmort_multiplier") |>
@@ -313,9 +313,9 @@ With axes, the random term of an `add_process()` formula can group values more c
 ```{r shared-random-effect}
 add_process(
   sex_area, inflection_point ~ sex + (1 | year),
-  module_name = "Selectivity", fleet = "fleet1"
+  module = "Selectivity", fleet = "fleet1"
 ) |>
-  dplyr::filter(module_name == "Selectivity", fleet == "fleet1") |>
+  dplyr::filter(module == "Selectivity", fleet == "fleet1") |>
   dplyr::count(label, sex, area, estimation_type)
 ```
 
@@ -328,8 +328,8 @@ The sd then acts much like a prior on how far the 2 areas differ: a smaller sd p
 ```{r random-effect-by-level}
 add_process(
   sex_area, log(q) ~ 1 + (1 | area),
-  module_name = "Catchability", fleet = "survey1",
-  sd = list(value = 0.3, estimation_type = "constant")
+  module = "Catchability", fleet = "survey1",
+  sd = list(value = 0.3, estimation_type = "not_estimated")
 ) |>
   dplyr::filter(fleet == "survey1", label == "q" | target_label %in% "log_q") |>
   dplyr::select(label, sex, area, value, estimation_type)

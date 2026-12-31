@@ -86,23 +86,23 @@ modified_parameters <- purrr::map(1:sim_num, \(iter_id) {
     # log recruitment deviations, the value the sd row takes.
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "sd",
         value = om_input_list[[iter_id]][["logR_sd"]]
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     # Update inflection point and slope parameters in the Maturity module
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Maturity",
+        module = "Maturity",
         label = c("inflection_point", "slope"),
         value = c(
           om_input_list[[iter_id]][["A50.mat"]],
           om_input_list[[iter_id]][["slope.mat"]]
         )
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     # Update init_naa values in the InitialNumbers module
     dplyr::rows_update(

@@ -93,7 +93,7 @@ test_that("`ricker_recruitment()` returns correct outputs for edge cases", {
 test_that("`initialize_fims()` returns errors for a wrong steep_max", {
   data <- FIMSFrame(data_big)
   ricker <- setup_default_parameters(data) |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(data, "Ricker"))
   #' @description Test that `initialize_fims()` stops for an estimated steep_max, which would give 2 parameters for 1 steepness.
   expect_error(

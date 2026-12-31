@@ -21,15 +21,15 @@ two_sex_frame <- FIMSFrame(data_with_axis(
 
 # The parameter tibble with the NaturalMortality rows replaced by a form, in
 # the same place, so the parameters keep their order.
-with_natural_mortality <- function(module_type,
+with_natural_mortality <- function(form,
                                    parameters = default_parameters,
                                    data = data_4_model) {
-  is_natural_mortality <- parameters[["module_name"]] %in% "NaturalMortality"
+  is_natural_mortality <- parameters[["module"]] %in% "NaturalMortality"
   position <- seq_len(nrow(parameters))
   first <- min(position[is_natural_mortality])
   dplyr::bind_rows(
     parameters[position < first, ],
-    setup_default_NaturalMortality(data, module_type),
+    setup_default_NaturalMortality(data, form),
     parameters[position > first & !is_natural_mortality, ]
   )
 }
@@ -107,24 +107,24 @@ test_that("the default 1 M is the same model as M given by age and year", {
 })
 
 test_that("a process on the default M gives M by year, by age, or scales M at age", {
-  constant_sd <- list(value = 0.1, estimation_type = "constant")
+  constant_sd <- list(value = 0.1, estimation_type = "not_estimated")
   years <- get_start_year(data_4_model):get_end_year(data_4_model)
   # 1 M per year for every age, with known values.
   log_m_by_year <- log(0.2) + 0.05 * sin(seq_len(n_years))
   by_year <- add_process(default_parameters, log(M) ~ 1 + (1 | year),
-    module_name = "NaturalMortality", sd = constant_sd
+    module = "NaturalMortality", sd = constant_sd
   ) |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "NaturalMortality" & label == "M",
+      module == "NaturalMortality" & label == "M",
       exp(log_m_by_year[match(timing, years)]), value
     ))
   # 1 M per age for every year.
   log_m_by_age <- log(0.2) + 0.1 * (max(ages) - ages) / max(ages)
   by_age <- add_process(default_parameters, log(M) ~ 1 + (1 | age),
-    module_name = "NaturalMortality", sd = constant_sd, data = data_4_model
+    module = "NaturalMortality", sd = constant_sd, data = data_4_model
   ) |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "NaturalMortality" & label == "M",
+      module == "NaturalMortality" & label == "M",
       exp(log_m_by_age[match(age, ages)]), value
     ))
   # M at age given by age and year and held constant, scaled in each year by
@@ -141,15 +141,15 @@ test_that("a process on the default M gives M by year, by age, or scales M at ag
       )
   )
   scaled <- add_process(m_at_age, log(M) ~ factor(age) + (1 | year),
-    module_name = "NaturalMortality", sd = constant_sd
+    module = "NaturalMortality", sd = constant_sd
   ) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        module_name == "NaturalMortality" & label == "expected_mean",
-        "constant", estimation_type
+        module == "NaturalMortality" & label == "expected_mean",
+        "not_estimated", estimation_type
       ),
       value = dplyr::if_else(
-        module_name == "NaturalMortality" & label == "deviation",
+        module == "NaturalMortality" & label == "deviation",
         deviation_by_year[match(timing, years)], value
       )
     )
@@ -224,9 +224,9 @@ test_that("WeightBased natural mortality with an exponent of 0 is AgeSpecific na
   weight_based <- with_natural_mortality("WeightBased") |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "NaturalMortality", label = "weight_exponent", value = 0
+        module = "NaturalMortality", label = "weight_exponent", value = 0
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     joint_objective()
   moved <- age_specific[["par"]] +
@@ -265,7 +265,7 @@ test_that("WeightBased natural mortality gives M from weight at age", {
   # against central differences.
   estimated <- with_natural_mortality("WeightBased") |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name %in% "NaturalMortality" &
+      module %in% "NaturalMortality" &
         label %in% c("M_ref", "weight_exponent"),
       "fixed_effects", estimation_type
     ))
@@ -287,13 +287,13 @@ test_that("WeightBased natural mortality gives M from weight at age", {
 
 test_that("WeightBased natural mortality gives 1 M at the reference age per sex", {
   by_sex <- uniform_partition(with_natural_mortality("WeightBased")) |>
-    add_process(log(M_ref) ~ sex, module_name = "NaturalMortality") |>
+    add_process(log(M_ref) ~ sex, module = "NaturalMortality") |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "NaturalMortality", label = "M_ref",
+        module = "NaturalMortality", label = "M_ref",
         sex = c("female", "male"), value = c(0.2, 0.3)
       ),
-      by = c("module_name", "label", "sex")
+      by = c("module", "label", "sex")
     )
   obj <- joint_objective(by_sex, two_sex_frame)
   # The report's population groups are the pooled population, then each
@@ -317,10 +317,10 @@ test_that("`weight_based_natural_mortality()` returns correct outputs for edge c
   youngest <- with_natural_mortality("WeightBased") |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "NaturalMortality", label = "reference_age",
+        module = "NaturalMortality", label = "reference_age",
         value = min(ages)
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     )
   #' @description Test that WeightBased natural mortality with the youngest reference age gives M of M_ref at that age in each year.
   expect_equal(
@@ -365,14 +365,14 @@ test_that("`weight_based_natural_mortality()` returns correct outputs for edge c
 ## Error handling ----
 test_that("WeightBased natural mortality returns correct error messages", {
   weight_based <- with_natural_mortality("WeightBased")
-  set_reference_age <- function(value, estimation_type = "constant") {
+  set_reference_age <- function(value, estimation_type = "not_estimated") {
     dplyr::rows_update(
       weight_based,
       tibble::tibble(
-        module_name = "NaturalMortality", label = "reference_age",
+        module = "NaturalMortality", label = "reference_age",
         value = value, estimation_type = estimation_type
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     )
   }
   #' @description Test that initialize_fims() stops for an estimated reference age, which picks an age.

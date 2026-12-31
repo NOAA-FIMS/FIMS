@@ -4,13 +4,13 @@
 \alias{setup_default_Maturity}
 \title{Set up default maturity parameters}
 \usage{
-setup_default_Maturity(data, module_type = "Logistic")
+setup_default_Maturity(data, form = "Logistic")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{module_type}{A string specifying the type of maturity module. The
+\item{form}{A string specifying the form of maturity. The
 available options are Logistic, Empirical.
 \code{"Empirical"} reads the proportion mature at age from the
 \code{maturity_at_age} rows in \code{data}. It has no parameters, so it returns 1
@@ -54,7 +54,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 \dontrun{
 default_maturity_parameters <- setup_default_Maturity(
   data = FIMSFrame(data_big),
-  module_type = "Logistic"
+  form = "Logistic"
 )
 }
 }

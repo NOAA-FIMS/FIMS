@@ -36,15 +36,15 @@ data_age_comp_by_sex <- survey_by_sex("age_comp")
 
 # The parameter tibble with survey1's Catchability rows replaced by a form,
 # in the same place, so the parameters keep their order.
-with_survey_q <- function(module_type, parameters = default_parameters,
+with_survey_q <- function(form, parameters = default_parameters,
                           data = data_4_model) {
-  is_survey_q <- parameters[["module_name"]] %in% "Catchability" &
+  is_survey_q <- parameters[["module"]] %in% "Catchability" &
     parameters[["fleet"]] %in% "survey1"
   position <- seq_len(nrow(parameters))
   first <- min(position[is_survey_q])
   dplyr::bind_rows(
     parameters[position < first, ],
-    setup_default_Catchability(data, "survey1", module_type),
+    setup_default_Catchability(data, "survey1", form),
     parameters[position > first & !is_survey_q, ]
   )
 }
@@ -53,10 +53,10 @@ with_power_values <- function(parameters) {
   dplyr::rows_update(
     parameters,
     tibble::tibble(
-      module_name = "Catchability", fleet = "survey1",
+      module = "Catchability", fleet = "survey1",
       label = c("q", "power"), value = c(exp(-1), 0.5)
     ),
-    by = c("module_name", "fleet", "label")
+    by = c("module", "fleet", "label")
   )
 }
 # The objective of a model, with every value treated as fixed, so the
@@ -84,15 +84,15 @@ test_that("a prior on Linear log(q) is scored", {
   parameters <- default_parameters |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Catchability", fleet = "survey1", label = "q",
+        module = "Catchability", fleet = "survey1", label = "q",
         value = exp(-2)
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     )
   with_prior <- add_priors(
     parameters,
     log(q) ~ normal(mean = -1, sd = 0.5),
-    module_name = "Catchability", fleet = "survey1"
+    module = "Catchability", fleet = "survey1"
   )
   without <- joint_objective(parameters)
   with <- joint_objective(with_prior)
@@ -107,19 +107,19 @@ test_that("a prior on Linear log(q) is scored", {
 
 test_that("Linear catchability gives 1 q per sex for an index by sex", {
   same_q <- uniform_partition(setup_default_parameters(data_index_by_sex)) |>
-    add_process(log(q) ~ sex, module_name = "Catchability", fleet = "survey1")
+    add_process(log(q) ~ sex, module = "Catchability", fleet = "survey1")
   by_sex <- same_q |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Catchability", fleet = "survey1", label = "q",
+        module = "Catchability", fleet = "survey1", label = "q",
         sex = c("female", "male"), value = exp(c(-1, -2))
       ),
-      by = c("module_name", "fleet", "label", "sex")
+      by = c("module", "fleet", "label", "sex")
     )
   with_prior <- add_priors(
     by_sex,
     log(q) ~ normal(mean = -1.5, sd = 0.5),
-    module_name = "Catchability", fleet = "survey1"
+    module = "Catchability", fleet = "survey1"
   )
   obj <- joint_objective(by_sex, data_index_by_sex)
   is_log_q <- names(obj[["par"]]) == "Catchability.survey1.log_q"
@@ -231,7 +231,7 @@ test_that("Power catchability gives q * E^(1 + power)", {
   power_estimated <- dplyr::mutate(
     power_rows,
     estimation_type = dplyr::if_else(
-      module_name %in% "Catchability" & label %in% "power",
+      module %in% "Catchability" & label %in% "power",
       "fixed_effects", estimation_type
     )
   )
@@ -255,7 +255,7 @@ test_that("Power catchability works with compositions by sex in the schedule cor
   linear_rows <- setup_default_parameters(data_age_comp_by_sex) |>
     uniform_partition()
   power_rows <- setup_default_parameters(data_age_comp_by_sex) |>
-    with_survey_q(module_type = "Power", data = data_age_comp_by_sex) |>
+    with_survey_q(form = "Power", data = data_age_comp_by_sex) |>
     with_power_values() |>
     uniform_partition()
   linear <- joint_objective(linear_rows, data_age_comp_by_sex)
@@ -282,7 +282,7 @@ test_that("`power_catchability()` returns correct outputs for edge cases", {
   #' @description Test that Power catchability with q by year gives 1 q per year.
   expect_equal(
     object = FIMS:::fleet_catchability(
-      list(module_types = list(catchability = "Power")),
+      list(forms = list(catchability = "Power")),
       list(q = matrix(1:3, 3, 1), power = 0.5), 3,
       index_without_q = c(4, 9, 16)
     ),
@@ -295,17 +295,17 @@ test_that("Power catchability returns correct error messages", {
   #' @description Test that initialize_fims() stops for 2 values of power, neither 1 nor 1 per year.
   expect_error(
     object = with_survey_q("Power") |>
-      dplyr::filter(!(module_name == "Catchability" & label == "power")) |>
+      dplyr::filter(!(module == "Catchability" & label == "power")) |>
       dplyr::bind_rows(tibble::tibble(
-        module_name = "Catchability", fleet = "survey1", module_type = "Power",
-        label = "power", timing = 1:2, value = 0, estimation_type = "constant"
+        module = "Catchability", fleet = "survey1", form = "Power",
+        label = "power", timing = 1:2, value = 0, estimation_type = "not_estimated"
       )) |>
       initialize_fims(data_4_model),
     regexp = "power size mismatch"
   )
   #' @description Test that the schedule core stops for Power catchability with rows by axis level.
   two_sex_power <- uniform_partition(with_survey_q("Power")) |>
-    add_process(log(q) ~ sex, module_name = "Catchability", fleet = "survey1")
+    add_process(log(q) ~ sex, module = "Catchability", fleet = "survey1")
   expect_error(
     object = initialize_fims(two_sex_power, data_age_comp_by_sex),
     regexp = "Catchability rows with axis levels"

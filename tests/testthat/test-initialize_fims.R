@@ -40,9 +40,9 @@ get_fleet_report <- function(data) {
 # Default parameters with von Bertalanffy growth, which gives length at age.
 setup_vonb_parameters <- function(frame) {
   setup_default_parameters(frame) |>
-    dplyr::filter(module_name != "Growth") |>
+    dplyr::filter(module != "Growth") |>
     dplyr::bind_rows(
-      setup_default_Growth(data = frame, module_type = "VonBertalanffySchnute")
+      setup_default_Growth(data = frame, form = "VonBertalanffySchnute")
     )
 }
 
@@ -96,20 +96,20 @@ test_that("`initialize_fims()` sets up the modules named in `parameters`", {
   population <- input[["model_data"]][["populations"]][["population"]]
   #' @description Test that `initialize_fims()` sets up Beverton-Holt recruitment with `log_devs` as the recruitment process.
   expect_equal(
-    population[["module_types"]][c("recruitment", "recruitment_process")],
+    population[["forms"]][c("recruitment", "recruitment_process")],
     list(recruitment = "BevertonHolt", recruitment_process = "log_devs")
   )
   #' @description Test that `initialize_fims()` sets up empirical weight-at-age growth.
-  expect_equal(population[["module_types"]][["growth"]], "EWAA")
+  expect_equal(population[["forms"]][["growth"]], "EWAA")
   #' @description Test that `initialize_fims()` sets up logistic maturity.
-  expect_equal(population[["module_types"]][["maturity"]], "Logistic")
+  expect_equal(population[["forms"]][["maturity"]], "Logistic")
   #' @description Test that `initialize_fims()` links both fleets to the population.
   expect_equal(population[["fleets"]], c("fleet1", "survey1"))
   #' @description Test that `initialize_fims()` sets up logistic selectivity for each fleet.
   expect_equal(
     purrr::map_chr(
       input[["model_data"]][["fleets"]],
-      \(fleet) fleet[["module_types"]][["selectivity"]]
+      \(fleet) fleet[["forms"]][["selectivity"]]
     ),
     c(fleet1 = "Logistic", survey1 = "Logistic")
   )
@@ -127,7 +127,7 @@ test_that("`initialize_fims()` reads parameter rows in any order", {
     dplyr::slice_sample(
       default_parameters,
       prop = 1,
-      by = c(module_name, fleet, label)
+      by = c(module, fleet, label)
     )
   )
   shuffled_report <- shuffled_parameters |>
@@ -212,7 +212,7 @@ test_that("`initialize_fims()` reads the recruitment sd rows in any order", {
   log_devs <- dplyr::filter(parameters, label == "log_devs")
   sd_by_year <- seq(0.3, 0.9, length.out = nrow(log_devs))
   sd_rows <- parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::filter(module == "Recruitment", label == "sd") |>
     dplyr::slice(rep(1, nrow(log_devs))) |>
     dplyr::mutate(
       timing = log_devs[["timing"]],
@@ -220,7 +220,7 @@ test_that("`initialize_fims()` reads the recruitment sd rows in any order", {
     )
   get_sd_report <- function(sd_rows) {
     parameters |>
-      dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
+      dplyr::filter(!(module == "Recruitment" & label == "sd")) |>
       dplyr::bind_rows(sd_rows) |>
       initialize_fims(data = data) |>
       fit_fims(optimize = FALSE) |>
@@ -382,7 +382,7 @@ test_that("`initialize_fims()` gives each disposition of catch its own data set 
   # The sd of the retained catch as a Data row, 3 times the sdlog of its
   # formula.
   retained_sd <- tibble::tibble(
-    module_name = "Data", fleet = "fleet1", label = "catch_retained_log_sd",
+    module = "Data", fleet = "fleet1", label = "catch_retained_log_sd",
     value = log(0.3), estimation_type = "fixed_effects"
   )
   # run_deterministic() is in helper-integration-tests-properties.R.
@@ -501,7 +501,7 @@ test_that("`initialize_fims()` uses a fleet's own age-to-length conversion rows"
 test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently of row order", {
   growth <- setup_default_Growth(
     data = growth_frame,
-    module_type = "VonBertalanffySchnute"
+    form = "VonBertalanffySchnute"
   ) |>
     dplyr::mutate(
       value = dplyr::case_when(
@@ -514,7 +514,7 @@ test_that("`initialize_fims()` assigns named von Bertalanffy SDs independently o
     ) |>
     dplyr::slice(dplyr::n():1)
   parameters <- growth_default_parameters |>
-    dplyr::filter(module_name != "Growth") |>
+    dplyr::filter(module != "Growth") |>
     dplyr::bind_rows(growth)
 
   #' @description Test that named SD inputs initialize without warnings after changing reference ages and reversing row order.
@@ -655,7 +655,7 @@ test_that("`initialize_fims()` gives weight at age as the mean weight over the n
     growth_frame, setup_vonb_parameters(growth_frame)
   )
   growth_rows <- dplyr::filter(
-    setup_vonb_parameters(growth_frame), module_name == "Growth"
+    setup_vonb_parameters(growth_frame), module == "Growth"
   )
   length_weight_a <- growth_rows[["value"]][growth_rows[["label"]] == "length_weight_a"]
   #' @description Test that the default length-weight exponent is 3, for which the mean weight at age has a closed form.
@@ -694,7 +694,7 @@ test_that("`initialize_fims()` gives length and weight at age when there are no 
   no_length_frame <- FIMSFrame(no_length_data)
   vonb_parameters <- no_length_parameters
   report <- get_population_report(no_length_frame, vonb_parameters)
-  growth_rows <- dplyr::filter(vonb_parameters, module_name == "Growth")
+  growth_rows <- dplyr::filter(vonb_parameters, module == "Growth")
   growth_value <- function(label) {
     growth_rows[["value"]][growth_rows[["label"]] == label]
   }
@@ -735,7 +735,7 @@ test_that("`initialize_fims()` gives length and weight at age when there are no 
   # Growth is constant, because no length data inform it.
   fit <- vonb_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name == "Growth", "constant", estimation_type
+      module == "Growth", "not_estimated", estimation_type
     )) |>
     initialize_fims(data = no_length_frame) |>
     fit_fims(optimize = TRUE)
@@ -765,7 +765,7 @@ test_that("`initialize_fims()` scores a penalized random walk by year", {
   jnll_without_process <- default_parameters_10_years |>
     add_process(
       log(q) ~ factor(year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     set_q() |>
@@ -773,10 +773,10 @@ test_that("`initialize_fims()` scores a penalized random walk by year", {
   jnll_with_process <- default_parameters_10_years |>
     add_process(
       log(q) ~ rw(1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1",
       estimation_type = "fixed_effects",
-      sd = list(value = process_sd, estimation_type = "constant")
+      sd = list(value = process_sd, estimation_type = "not_estimated")
     ) |>
     set_q() |>
     get_jnll(data_10_years)
@@ -803,14 +803,14 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
   parameters <- setup_default_parameters(no_catch_data) |>
     dplyr::mutate(value = dplyr::if_else(
       label == "Fmort" & fleet %in% "fleet1" &
-        estimation_type != "constant",
+        estimation_type != "not_estimated",
       exp(-3 + 0.2 * sin(timing)),
       value
     ))
   fmort <- dplyr::filter(
     parameters, label == "Fmort", fleet %in% "fleet1"
   )
-  is_fished <- fmort[["estimation_type"]] != "constant"
+  is_fished <- fmort[["estimation_type"]] != "not_estimated"
   fished_years <- fmort[["timing"]][is_fished]
   fished_log_fmort <- log(fmort[["value"]][is_fished])
   process_sd <- 0.3
@@ -819,11 +819,11 @@ test_that("`initialize_fims()` steps a process across years with no catch", {
     add_process(
       parameters,
       formula,
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",
-      sd = list(value = process_sd, estimation_type = "constant"),
-      rho = list(value = rho, estimation_type = "constant")
+      sd = list(value = process_sd, estimation_type = "not_estimated"),
+      rho = list(value = rho, estimation_type = "not_estimated")
     )
   }
   # An AR1 process seen only in the fished years: Cov(x_s, x_t) =
@@ -872,17 +872,17 @@ test_that("`initialize_fims()` scores processes by age without constant ages", {
   )
   ages <- get_ages(data_10_years)
   parameters <- setup_default_parameters(data_10_years) |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(
       setup_default_Selectivity(
         data = data_10_years,
         fleet = "survey1",
-        module_type = "AgeSpecific"
+        form = "AgeSpecific"
       ) |>
         dplyr::mutate(
           value = stats::plogis(logit_selectivity_start),
           estimation_type = dplyr::if_else(
-            age == 6, "constant", estimation_type
+            age == 6, "not_estimated", estimation_type
           )
         )
     )
@@ -896,14 +896,14 @@ test_that("`initialize_fims()` scores processes by age without constant ages", {
     with_process <- add_process(
       parameters,
       formula,
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "survey1",
       estimation_type = estimation_type,
-      sd = list(value = process_sd, estimation_type = "constant"),
-      rho = list(value = rho, estimation_type = "constant")
+      sd = list(value = process_sd, estimation_type = "not_estimated"),
+      rho = list(value = rho, estimation_type = "not_estimated")
     ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "expected_mean", "constant", estimation_type
+        label == "expected_mean", "not_estimated", estimation_type
       ))
     get_jnll(with_process, data_10_years) - jnll_without_process
   }
@@ -965,17 +965,17 @@ test_that("`initialize_fims()` splits a random walk by age into random and fixed
   age_specific <- setup_default_Selectivity(
     data = data,
     fleet = "survey1",
-    module_type = "AgeSpecific"
+    form = "AgeSpecific"
   )
   n_ages <- nrow(age_specific)
   input <- default_parameters |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(age_specific) |>
     add_process(
       logit(sel_at_age) ~ rw(1 | age),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "survey1",
-      sd = list(value = 0.4, estimation_type = "constant")
+      sd = list(value = 0.4, estimation_type = "not_estimated")
     ) |>
     initialize_fims(data = data)
   target <- "Selectivity.survey1.logit_sel_at_age"
@@ -1025,7 +1025,7 @@ test_that("`initialize_fims()` leaves constant recruitment deviations out of the
       is_no_distribution = label == "log_devs" & timing %in% 2:4,
       estimation_type = dplyr::if_else(
         is_no_distribution | (label == "log_devs" & timing %in% 10),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ),
       distribution_type = dplyr::if_else(
         is_no_distribution, NA_character_, distribution_type
@@ -1067,7 +1067,7 @@ test_that("`initialize_fims()` works with edge cases", {
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         timing <= 11,
-        "constant",
+        "not_estimated",
         estimation_type
       ),
       distribution_type = dplyr::if_else(
@@ -1107,7 +1107,7 @@ test_that("`initialize_fims()` works with edge cases", {
   parameters_na_types <- parameters_multiple_types |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "log_devs" & estimation_type == "constant",
+        label == "log_devs" & estimation_type == "not_estimated",
         NA_character_,
         estimation_type
       )
@@ -1119,7 +1119,7 @@ test_that("`initialize_fims()` works with edge cases", {
   )
 
   missing_recruitment_distribution <- setup_default_parameters(data = data) |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(
       setup_default_Recruitment(
         data = data,
@@ -1169,7 +1169,7 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
   parameters <- default_parameters |>
     add_process(
       log(q) ~ 1 + (1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   parameters <- parameters |>
@@ -1202,7 +1202,7 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
   # With no recruitment process, a prior on the recruitment sd is its only
   # use, so the sd is still estimated.
   is_recruitment_process <- function(parameters) {
-    parameters[["module_name"]] == "Recruitment" &
+    parameters[["module"]] == "Recruitment" &
       parameters[["label"]] %in% c("log_devs", "sd")
   }
   no_process <- default_parameters |>
@@ -1216,14 +1216,14 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
         distribution
       ),
       estimation_type = dplyr::case_when(
-        module_name == "Recruitment" & label == "log_devs" ~ "constant",
-        module_name == "Recruitment" & label == "sd" ~ "fixed_effects",
+        module == "Recruitment" & label == "log_devs" ~ "not_estimated",
+        module == "Recruitment" & label == "sd" ~ "fixed_effects",
         .default = estimation_type
       )
     ) |>
     add_priors(
       log(sd) ~ normal(mean = log(0.4), sd = 0.2),
-      module_name = "Recruitment"
+      module = "Recruitment"
     )
   prior_input <- initialize_fims(parameters = no_process, data = data)
   #' @description Test that `initialize_fims()` keeps estimating a parameter whose only use is a prior.
@@ -1234,11 +1234,11 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
   selectivity_parameters <- default_parameters |>
     add_process(
       inflection_point ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::mutate(
-      is_target = module_name == "Selectivity" &
+      is_target = module == "Selectivity" &
         label == "inflection_point" & fleet %in% "fleet1",
       dplyr::across(
         c("distribution_type", "distribution", "re_structure"),
@@ -1309,7 +1309,7 @@ test_that("`initialize_fims()` treats a catch of 0 as a year with no fishing", {
         ),
         estimation_type = dplyr::if_else(
           .data[["fix_year"]],
-          "constant",
+          "not_estimated",
           .data[["estimation_type"]]
         )
       ) |>
@@ -1487,7 +1487,7 @@ test_that("`initialize_fims()` reads Fmort rows by a data column with 1 catch ro
   with_prior <- setup_default_parameters(comment_frame) |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 1),
-      module_name = "Fleet", fleet = "fleet1"
+      module = "Fleet", fleet = "fleet1"
     )
   #' @description Test that a prior on log(Fmort), whose rows copy the column's level, builds too.
   expect_warning(
@@ -1508,7 +1508,7 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   dated_slope <- dplyr::mutate(
     one_year_parameters,
     timing = dplyr::if_else(
-      module_name == "Selectivity" & fleet %in% "fleet1" & label == "slope",
+      module == "Selectivity" & fleet %in% "fleet1" & label == "slope",
       1L, timing
     )
   )
@@ -1523,7 +1523,7 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   dated_sd <- dplyr::mutate(
     default_parameters,
     timing = dplyr::if_else(
-      module_name == "Recruitment" & label == "sd", 5L, timing
+      module == "Recruitment" & label == "sd", 5L, timing
     )
   )
   #' @description Test that `initialize_fims()` reads 1 recruitment sd row with a timing as the 1 sd of the process.
@@ -1533,7 +1533,7 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   )
   # An estimated sd of the survey index is the data density's own sd.
   index_sd <- tibble::tibble(
-    module_name = "Data", fleet = "survey1", label = "index_log_sd",
+    module = "Data", fleet = "survey1", label = "index_log_sd",
     value = log(0.2), estimation_type = "fixed_effects"
   )
   #' @description Test that `initialize_fims()` reads 1 estimated data sd row with a timing as the 1 sd of the data set.
@@ -1560,7 +1560,7 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   }
   q_prior <- add_priors(
     default_parameters, log(q) ~ normal(mean = 0, sd = 1),
-    module_name = "Catchability", fleet = "survey1"
+    module = "Catchability", fleet = "survey1"
   )
   #' @description Test that `initialize_fims()` reads each row of a prior with a timing as 1 value of the prior.
   expect_equal(
@@ -1571,9 +1571,9 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
   )
   q_process <- add_process(
     default_parameters, log(q) ~ (1 | year),
-    module_name = "Catchability", fleet = "survey1",
+    module = "Catchability", fleet = "survey1",
     estimation_type = "fixed_effects",
-    sd = list(value = 0.3, estimation_type = "constant")
+    sd = list(value = 0.3, estimation_type = "not_estimated")
   )
   #' @description Test that `initialize_fims()` reads each own row of a process with a timing as 1 value of the process.
   expect_equal(
@@ -1618,13 +1618,13 @@ test_that("`initialize_fims()` takes 1 row with a timing in a 1-year model, for 
 
 test_that("`initialize_fims()` reads a module type's own label written with no form", {
   # recruitment_lag is a label of the Recruitment module type, not of a
-  # stock-recruit form, so a hand-written row needs no module_type.
+  # stock-recruit form, so a hand-written row needs no form.
   with_lag <- default_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Recruitment",
+      module = "Recruitment",
       label = "recruitment_lag",
       value = 1,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     ))
   #' @description Test that `initialize_fims()` builds a model with a recruitment_lag row that names no form.
   expect_no_error(
@@ -1656,10 +1656,10 @@ test_that("`initialize_fims()` returns correct error messages", {
 
   parameters_unknown_form <- default_parameters |>
     dplyr::mutate(
-      module_type = dplyr::if_else(
-        module_name == "Selectivity" & fleet == "fleet1",
+      form = dplyr::if_else(
+        module == "Selectivity" & fleet == "fleet1",
         "DomeNormal",
-        module_type
+        form
       )
     )
   #' @description Test that `initialize_fims()` stops on a selectivity form FIMS does not have.
@@ -1668,10 +1668,10 @@ test_that("`initialize_fims()` returns correct error messages", {
     "\"DomeNormal\" is not a form of Selectivity"
   )
   parameters_misspelled_by_age <- default_parameters |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet == "fleet1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet == "fleet1")) |>
     dplyr::bind_rows(
       setup_default_Selectivity(data, "fleet1", "AgeSpecific") |>
-        dplyr::mutate(module_type = "Agespecific")
+        dplyr::mutate(form = "Agespecific")
     )
   #' @description Test that `initialize_fims()` names a misspelled form with rows by age, rather than stopping on the ages its rules would allow.
   expect_error(
@@ -1679,8 +1679,8 @@ test_that("`initialize_fims()` returns correct error messages", {
     "\"Agespecific\" is not a form of Selectivity"
   )
   parameters_no_form <- default_parameters |>
-    dplyr::mutate(module_type = dplyr::if_else(
-      module_name == "InitialNumbers", NA_character_, module_type
+    dplyr::mutate(form = dplyr::if_else(
+      module == "InitialNumbers", NA_character_, form
     ))
   #' @description Test that `initialize_fims()` stops on a row of a module type with forms that names no form, whose rules it could not find.
   expect_error(
@@ -1689,8 +1689,8 @@ test_that("`initialize_fims()` returns correct error messages", {
   )
   parameters_unknown_maturity <- default_parameters |>
     dplyr::mutate(
-      module_type = dplyr::if_else(
-        module_name == "Maturity", "KnifeEdge", module_type
+      form = dplyr::if_else(
+        module == "Maturity", "KnifeEdge", form
       )
     )
   #' @description Test that `initialize_fims()` stops on a maturity form FIMS does not have.
@@ -1699,7 +1699,7 @@ test_that("`initialize_fims()` returns correct error messages", {
     "\"KnifeEdge\" is not a form of Maturity"
   )
   parameters_no_growth <- default_parameters |>
-    dplyr::filter(module_name != "Growth")
+    dplyr::filter(module != "Growth")
   #' @description Test that `initialize_fims()` stops on a model with no Growth rows before it builds the model data.
   expect_error(
     initialize_fims(parameters = parameters_no_growth, data = data),
@@ -1717,22 +1717,21 @@ test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` correctly returns an error on an unknown estimation_type.
   expect_error(
     initialize_fims(parameters = parameters_wrong_type, data = data),
-    "The `estimation_type` must be one of: constant, fixed_effects, random_effects, and derived."
+    "The `estimation_type` must be one of: not_estimated, fixed_effects, random_effects, and derived."
   )
-  # "not_estimated" is a name add_process() takes, not the parameter tibble.
-  not_estimated_multiplier <- uniform_partition(default_parameters) |>
+  unknown_multiplier <- uniform_partition(default_parameters) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "Fmort_multiplier", "not_estimated", estimation_type
+      label == "Fmort_multiplier", "fixed", estimation_type
     ))
   #' @description Test that the schedule core stops for an unknown estimation_type on an Fmort_multiplier row with the message for an unknown type, before the F checks of the build read it as estimated.
   expect_error(
     object = initialize_fims(
-      not_estimated_multiplier,
+      unknown_multiplier,
       FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "must\\s+be\\s+one\\s+of(.|\n)*Invalid\\s+values\\s+found:\\s+",
-      "\"not_estimated\""
+      "\"fixed\""
     )
   )
 
@@ -1778,7 +1777,7 @@ test_that("`initialize_fims()` returns correct error messages", {
   missing_year <- default_parameters |>
     add_process(
       inflection_point ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::filter(
@@ -1795,7 +1794,7 @@ test_that("`initialize_fims()` returns correct error messages", {
     dplyr::mutate(
       default_parameters,
       timing = dplyr::if_else(
-        module_name == module & fleet %in% fleet_name & label == label_name,
+        module == .env$module & fleet %in% fleet_name & label == label_name,
         5L, timing
       )
     )
@@ -1824,7 +1823,7 @@ test_that("`initialize_fims()` returns correct error messages", {
   # value in every year. 1 female row with a timing overrides 1 year, and a
   # timing of NA would give females 2 values a year.
   two_sex <- uniform_partition(default_parameters)
-  is_inflection_point <- two_sex[["module_name"]] == "Selectivity" &
+  is_inflection_point <- two_sex[["module"]] == "Selectivity" &
     two_sex[["fleet"]] %in% "fleet1" & two_sex[["label"]] == "inflection_point"
   inflection_point <- two_sex[is_inflection_point, ]
   female_override <- dplyr::bind_rows(
@@ -1958,7 +1957,7 @@ test_that("`initialize_fims()` returns correct error messages", {
   offset_row <- dplyr::bind_rows(
     default_parameters,
     tibble::tibble(
-      module_name = "Data", fleet = "survey1",
+      module = "Data", fleet = "survey1",
       label = "age_comp_offset_expected", value = 1e-3,
       estimation_type = "fixed_effects"
     )
@@ -2012,10 +2011,10 @@ test_that("`initialize_fims()` returns correct error messages", {
   age_specific <- setup_default_Selectivity(
     data = data,
     fleet = "survey1",
-    module_type = "AgeSpecific"
+    form = "AgeSpecific"
   )
   repeated_selectivity <- default_parameters |>
-    dplyr::filter(!(fleet %in% "survey1" & module_name == "Selectivity")) |>
+    dplyr::filter(!(fleet %in% "survey1" & module == "Selectivity")) |>
     dplyr::bind_rows(age_specific, age_specific)
   #' @description Test that `initialize_fims()` errors when 2 rows of a parameter have the same timing and age.
   expect_error(
@@ -2040,7 +2039,7 @@ test_that("`initialize_fims()` returns correct error messages", {
 
 test_that("`initialize_fims()` returns correct error messages for the recruitment process", {
   missing_recruitment_distribution <- default_parameters |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(
       setup_default_Recruitment(
         data = data,
@@ -2051,12 +2050,12 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
     missing_recruitment_distribution |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "log_devs",
         timing = 2:get_n_years(data),
         estimation_type = "random_effects"
       ),
-      by = c("module_name", "label", "timing")
+      by = c("module", "label", "timing")
     )
 
   #' @description Test that `initialize_fims()` returns correct error with distribution estimation type mismatch.
@@ -2069,12 +2068,12 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
   mismatch_error <- default_parameters |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "log_devs",
         timing = 2:get_n_years(data),
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       ),
-      by = c("module_name", "label", "timing")
+      by = c("module", "label", "timing")
     )
 
   #' @description Test that `initialize_fims()` handles missing distribution for recruitment correctly.
@@ -2158,10 +2157,10 @@ test_that("`initialize_fims()` returns correct error messages for the recruitmen
   # each deviation would be scored with the sd of the year before.
   years <- get_start_year(data):get_end_year(data)
   sd_every_year <- default_parameters |>
-    dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
+    dplyr::filter(!(module == "Recruitment" & label == "sd")) |>
     dplyr::bind_rows(
       default_parameters |>
-        dplyr::filter(module_name == "Recruitment", label == "sd") |>
+        dplyr::filter(module == "Recruitment", label == "sd") |>
         dplyr::slice(rep(1, length(years))) |>
         dplyr::mutate(timing = years)
     )
@@ -2178,15 +2177,15 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   parameters <- setup_default_parameters(data_10_years) |>
     add_process(
       log(M) ~ 1 + (1 | age:year),
-      module_name = "NaturalMortality",
-      sd = list(value = 0.3, estimation_type = "constant"),
+      module = "NaturalMortality",
+      sd = list(value = 0.3, estimation_type = "not_estimated"),
       data = data_10_years
     ) |>
     dplyr::mutate(
-      is_m = label == "M" & module_name == "NaturalMortality",
+      is_m = label == "M" & module == "NaturalMortality",
       re_structure = dplyr::if_else(is_m, "rw", re_structure),
       estimation_type = dplyr::if_else(
-        is_m & timing == 1 & age == 1, "constant", estimation_type
+        is_m & timing == 1 & age == 1, "not_estimated", estimation_type
       )
     ) |>
     dplyr::select(-"is_m")
@@ -2201,12 +2200,12 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     initial_numbers = "Free"
   ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_devs" & timing > 2, "constant", estimation_type
+      label == "log_devs" & timing > 2, "not_estimated", estimation_type
     ))
   estimated_sd <- dplyr::mutate(
     one_estimated_dev,
     estimation_type = dplyr::if_else(
-      module_name == "Recruitment" & label == "sd",
+      module == "Recruitment" & label == "sd",
       "fixed_effects", estimation_type
     )
   )
@@ -2224,8 +2223,8 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   constant_sd <- dplyr::mutate(
     one_estimated_dev,
     estimation_type = dplyr::if_else(
-      module_name == "Recruitment" & label == "sd",
-      "constant", estimation_type
+      module == "Recruitment" & label == "sd",
+      "not_estimated", estimation_type
     )
   )
   warnings <- testthat::capture_warnings(
@@ -2245,14 +2244,14 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     setup_default_parameters(data_10_years) |>
       add_process(
         formula,
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1",
         sd = sd
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" &
           !timing %in% estimated_years,
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ))
   }
   own_mean <- "estimated\\s+mean\\s+for\\s+each\\s+of\\s+its\\s+2\\s+estimated\\s+values"
@@ -2279,7 +2278,7 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     block_means(c(1, 6)) |>
       add_priors(
         log(log_q_sd) ~ normal(mean = log(0.3), sd = 0.5),
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       initialize_fims(data = data_10_years)
   )
@@ -2292,7 +2291,7 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     block_means(
       c(1, 6),
       formula = log(q) ~ cut(year, c(-Inf, 5, Inf)) + ar1(1 | year),
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     ) |>
       initialize_fims(data = data_10_years)
   )
@@ -2313,7 +2312,7 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     setup_default_parameters(data_10_years) |>
       add_process(
         log(M) ~ cut(age, c(-Inf, 5, Inf)) + (1 | year),
-        module_name = "NaturalMortality", data = data_10_years,
+        module = "NaturalMortality", data = data_10_years,
         sd = list(value = 0.3, estimation_type = "fixed_effects")
       ) |>
       initialize_fims(data = data_10_years)
@@ -2329,15 +2328,15 @@ test_that("`initialize_fims()` returns correct error messages for a process with
     add_process(
       parameters,
       log(Fmort) ~ rw(1 | year),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1",
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     )
   }
   hold_year_1 <- function(parameters) {
     dplyr::mutate(parameters, estimation_type = dplyr::if_else(
       label == "Fmort" & fleet %in% "fleet1" & timing == 1,
-      "constant", estimation_type
+      "not_estimated", estimation_type
     ))
   }
   #' @description Test that `initialize_fims()` errors for a random walk whose first year is set constant after `add_process()`, because year 2 is then a random effect with no density term.
@@ -2363,11 +2362,11 @@ test_that("`initialize_fims()` returns correct error messages for a process with
   ) |>
     add_process(
       log(init_naa) ~ rw(1 | age),
-      module_name = "InitialNumbers",
-      sd = list(value = 0.3, estimation_type = "constant")
+      module = "InitialNumbers",
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "init_naa" & age == 1, "constant", estimation_type
+      label == "init_naa" & age == 1, "not_estimated", estimation_type
     ))
   #' @description Test that `initialize_fims()` errors for a random walk by age whose first age is set constant after `add_process()`, because age 2 is then a random effect with no density term.
   expect_error(
@@ -2383,13 +2382,13 @@ test_that("`initialize_fims()` warns about constant process values only when the
     setup_default_parameters(data_10_years) |>
       add_process(
         log(q) ~ rw(1 | year),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1",
         sd = list(value = 0.3, estimation_type = sd_estimation_type)
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" & timing %in% c(5, 6),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ))
   }
   #' @description Test that `initialize_fims()` warns when a process with constant values estimates its sd, because the constant values do not inform it.
@@ -2399,7 +2398,7 @@ test_that("`initialize_fims()` warns about constant process values only when the
   )
   #' @description Test that `initialize_fims()` does not warn about constant values when the process estimates none of its own parameters, because leaving them out then adds only a constant to the objective.
   expect_no_warning(
-    initialize_fims(log_q_walk("constant"), data = data_10_years)
+    initialize_fims(log_q_walk("not_estimated"), data = data_10_years)
   )
 })
 
@@ -2429,7 +2428,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
   fmort_constant_after_data <- parameters_with_added_years |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "Fmort" & timing %in% 31:35, "constant", estimation_type
+        label == "Fmort" & timing %in% 31:35, "not_estimated", estimation_type
       )
     )
   #' @description Test that `initialize_fims()` does not warn for recruitment deviations as fixed effects in years after the last year with data when their process scores them, as a penalty.
@@ -2438,7 +2437,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
       dplyr::mutate(
         estimation_type = dplyr::case_when(
           label == "log_devs" ~ "fixed_effects",
-          module_name == "Recruitment" & label == "sd" ~ "constant",
+          module == "Recruitment" & label == "sd" ~ "not_estimated",
           .default = estimation_type
         )
       ) |>
@@ -2459,7 +2458,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
     parameters_with_added_years |>
       add_priors(
         log(Fmort) ~ normal(mean = log(0.2), sd = 0.5),
-        module_name = "Fleet",
+        module = "Fleet",
         fleet = "fleet1"
       ) |>
       initialize_fims(data = frame_with_added_years)
@@ -2470,7 +2469,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
       dplyr::mutate(
         estimation_type = dplyr::if_else(
           timing %in% 31:35 & estimation_type == "fixed_effects",
-          "constant", estimation_type
+          "not_estimated", estimation_type
         )
       ) |>
       initialize_fims(data = frame_with_added_years)
@@ -2480,7 +2479,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
     parameters_with_added_years |>
       add_process(
         log(Fmort) ~ cut(year, c(-Inf, 30, Inf)) + (1 | year),
-        module_name = "Fleet",
+        module = "Fleet",
         fleet = "fleet1"
       ) |>
       initialize_fims(data = frame_with_added_years),
@@ -2492,10 +2491,10 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
   growth_by_year <- setup_default_parameters(growth_frame) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "Fmort" & timing %in% 31:35, "constant", estimation_type
+        label == "Fmort" & timing %in% 31:35, "not_estimated", estimation_type
       )
     ) |>
-    add_process(log(growth_coefficient) ~ factor(year), module_name = "Growth")
+    add_process(log(growth_coefficient) ~ factor(year), module = "Growth")
   #' @description Test that `initialize_fims()` warns for a population module's value by year after the last year with data, and names it by its module.
   expect_warning(
     initialize_fims(growth_by_year, data = growth_frame),
@@ -2506,7 +2505,7 @@ test_that("`initialize_fims()` warns on fixed effects in years after the last ye
     growth_by_year |>
       add_priors(
         log(growth_coefficient) ~ normal(mean = log(0.2), sd = 0.5),
-        module_name = "Growth"
+        module = "Growth"
       ) |>
       initialize_fims(data = growth_frame)
   )
@@ -2654,7 +2653,7 @@ test_that("`initialize_fims()` errors for a fleet with catch of -999 in every ye
     survey_catch,
     estimation_type = dplyr::if_else(
       label %in% "Fmort" & fleet %in% "survey1",
-      "constant", estimation_type
+      "not_estimated", estimation_type
     )
   )
   #' @description Test that `initialize_fims()` stops for a fleet whose catch is -999 in every year when its Fmort is constant, as it still fishes no category.
@@ -2803,7 +2802,7 @@ test_that("`initialize_fims()` warns on rows that growth does not read and stops
 test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs", {
   growth <- setup_default_Growth(
     data = growth_frame,
-    module_type = "VonBertalanffySchnute"
+    form = "VonBertalanffySchnute"
   )
   young <- which(growth[["label"]] == "length_at_age_sd_young")
   old <- which(growth[["label"]] == "length_at_age_sd_old")
@@ -2820,7 +2819,7 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
   #' @description Test that interpolation requires rows of both SDs.
   for (case in names(cases)) {
     parameters <- growth_default_parameters |>
-      dplyr::filter(module_name != "Growth") |>
+      dplyr::filter(module != "Growth") |>
       dplyr::bind_rows(cases[[case]])
     expect_error(
       initialize_fims(parameters = parameters, data = growth_frame),
@@ -2833,7 +2832,7 @@ test_that("`initialize_fims()` rejects malformed named von Bertalanffy SD inputs
 test_that("`initialize_fims()` errors for rows with an age of a value not read by age", {
   growth <- setup_default_Growth(
     data = data,
-    module_type = "VonBertalanffySchnute"
+    form = "VonBertalanffySchnute"
   )
   is_k <- growth[["label"]] == "growth_coefficient"
   # k given as 1 value per model age, the layout of a value by age.
@@ -2847,7 +2846,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
   ))
   with_growth <- function(growth_rows) {
     default_parameters |>
-      dplyr::filter(module_name != "Growth") |>
+      dplyr::filter(module != "Growth") |>
       dplyr::bind_rows(growth_rows)
   }
   cases <- list(
@@ -2860,7 +2859,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
     # EWAA reads weight at age from the data, so its 1 row is a placeholder.
     ewaa_at_age = list(
       parameters = dplyr::mutate(default_parameters, age = dplyr::if_else(
-        module_name == "Growth", 4, age
+        module == "Growth", 4, age
       )),
       label = "weight_at_age"
     )
@@ -2878,7 +2877,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
   }
   # A selectivity value is 1 value for every age, so rows by age stop, as 1
   # row at 1 age does.
-  is_inflection <- default_parameters[["module_name"]] == "Selectivity" &
+  is_inflection <- default_parameters[["module"]] == "Selectivity" &
     default_parameters[["fleet"]] %in% "fleet1" &
     default_parameters[["label"]] == "inflection_point"
   inflection_by_age <- dplyr::bind_rows(
@@ -2905,7 +2904,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
   # With 2 sexes, the stop comes before the check of the rows each category
   # reads.
   two_sex_ewaa_at_age <- uniform_partition(default_parameters) |>
-    dplyr::mutate(age = dplyr::if_else(module_name == "Growth", 4, age))
+    dplyr::mutate(age = dplyr::if_else(module == "Growth", 4, age))
   #' @description Test that with 2 sexes `initialize_fims()` says a Growth row with an age is not read by age.
   expect_error(
     object = initialize_fims(
@@ -2921,11 +2920,11 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
   sex_change_at_age <- uniform_partition(default_parameters) |>
     add_transition(
       transition_name = "SexChange", axis = "sex", from = "female",
-      to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
-      estimation_type = "constant"
+      to = "male", form = "Logistic", inflection_point = 6, slope = 1,
+      estimation_type = "not_estimated"
     ) |>
     dplyr::mutate(age = dplyr::if_else(
-      module_name == "Transition" & label == "inflection_point", 4, age
+      module == "Transition" & label == "inflection_point", 4, age
     ))
   #' @description Test that `initialize_fims()` errors for a transition parameter row with an age.
   expect_error(
@@ -2940,7 +2939,7 @@ test_that("`initialize_fims()` errors for rows with an age of a value not read b
 test_that("`initialize_fims()` rejects growth correlations that are not a correlation matrix", {
   growth <- setup_default_Growth(
     data = growth_frame,
-    module_type = "VonBertalanffySchnute"
+    form = "VonBertalanffySchnute"
   )
   interpolation_rows <- growth[["label"]] %in%
     c("length_at_age_sd_young", "length_at_age_sd_old")
@@ -2957,12 +2956,12 @@ test_that("`initialize_fims()` rejects growth correlations that are not a correl
           "mean_length_old_growth_coefficient_logit_corr"
         ),
         value = c(log(c(0.05, 0.05, 0.05)), logit(-1, 1, correlations)),
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
   }
   parameters_with <- function(correlations) {
     growth_default_parameters |>
-      dplyr::filter(module_name != "Growth") |>
+      dplyr::filter(module != "Growth") |>
       dplyr::bind_rows(growth[!interpolation_rows, ], delta_rows(correlations))
   }
   #' @description Test that `initialize_fims()` accepts growth correlations that form a valid correlation matrix.
@@ -3004,8 +3003,8 @@ test_that("`initialize_fims()` errors for a Fleet q row, or a process or prior o
   #' @description Test that `initialize_fims()` stops for a q row of the Fleet module and names setup_default_Catchability().
   expect_error(
     object = default_parameters |>
-      dplyr::mutate(module_name = dplyr::if_else(
-        label == "q", "Fleet", module_name
+      dplyr::mutate(module = dplyr::if_else(
+        label == "q", "Fleet", module
       )) |>
       initialize_fims(data),
     regexp = "setup_default_Catchability"
@@ -3014,28 +3013,28 @@ test_that("`initialize_fims()` errors for a Fleet q row, or a process or prior o
   # on survey1's log q, whose target_label is log_q, are given to the Fleet
   # module.
   to_fleet <- function(parameters) {
-    dplyr::mutate(parameters, module_name = dplyr::if_else(
-      target_label %in% "log_q", "Fleet", module_name
+    dplyr::mutate(parameters, module = dplyr::if_else(
+      target_label %in% "log_q", "Fleet", module
     ))
   }
-  #' @description Test that `initialize_fims()` stops for a process on log(q) with module_name Fleet and names setup_default_Catchability().
+  #' @description Test that `initialize_fims()` stops for a process on log(q) with module Fleet and names setup_default_Catchability().
   expect_error(
     object = default_parameters |>
       add_process(
         log(q) ~ rw(1 | year),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ) |>
       to_fleet() |>
       initialize_fims(data),
     regexp = "setup_default_Catchability"
   )
-  #' @description Test that `initialize_fims()` stops for a prior on log(q) with module_name Fleet and names setup_default_Catchability().
+  #' @description Test that `initialize_fims()` stops for a prior on log(q) with module Fleet and names setup_default_Catchability().
   expect_error(
     object = default_parameters |>
       add_priors(
         log(q) ~ normal(mean = -1, sd = 0.5),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ) |>
       to_fleet() |>
@@ -3048,8 +3047,8 @@ test_that("`initialize_fims()` errors for a Population M row, or a process or pr
   #' @description Test that `initialize_fims()` stops for an M row of the Population module and names setup_default_NaturalMortality().
   expect_error(
     object = default_parameters |>
-      dplyr::mutate(module_name = dplyr::if_else(
-        label == "M", "Population", module_name
+      dplyr::mutate(module = dplyr::if_else(
+        label == "M", "Population", module
       )) |>
       initialize_fims(data),
     regexp = "setup_default_NaturalMortality"
@@ -3058,27 +3057,27 @@ test_that("`initialize_fims()` errors for a Population M row, or a process or pr
   # prior on log M, whose target_label is log_M, are given to the Population
   # module.
   to_population <- function(parameters) {
-    dplyr::mutate(parameters, module_name = dplyr::if_else(
-      target_label %in% "log_M", "Population", module_name
+    dplyr::mutate(parameters, module = dplyr::if_else(
+      target_label %in% "log_M", "Population", module
     ))
   }
-  #' @description Test that `initialize_fims()` stops for a process on log(M) with module_name Population and names setup_default_NaturalMortality().
+  #' @description Test that `initialize_fims()` stops for a process on log(M) with module Population and names setup_default_NaturalMortality().
   expect_error(
     object = default_parameters |>
       add_process(
         log(M) ~ 1 + (1 | age:year),
-        module_name = "NaturalMortality"
+        module = "NaturalMortality"
       ) |>
       to_population() |>
       initialize_fims(data),
     regexp = "setup_default_NaturalMortality"
   )
-  #' @description Test that `initialize_fims()` stops for a prior on log(M) with module_name Population and names setup_default_NaturalMortality().
+  #' @description Test that `initialize_fims()` stops for a prior on log(M) with module Population and names setup_default_NaturalMortality().
   expect_error(
     object = default_parameters |>
       add_priors(
         log(M) ~ normal(mean = log(0.2), sd = 0.1),
-        module_name = "NaturalMortality"
+        module = "NaturalMortality"
       ) |>
       to_population() |>
       initialize_fims(data),
@@ -3090,8 +3089,8 @@ test_that("`initialize_fims()` errors for a Population init_naa row, or a proces
   #' @description Test that `initialize_fims()` stops for an init_naa row of the Population module and names the Free form of setup_default_InitialNumbers(), which has init_naa.
   expect_error(
     object = default_parameters |>
-      dplyr::mutate(module_name = dplyr::if_else(
-        label == "init_naa", "Population", module_name
+      dplyr::mutate(module = dplyr::if_else(
+        label == "init_naa", "Population", module
       )) |>
       initialize_fims(data),
     regexp = 'setup_default_InitialNumbers\\(data,\\s+"Free"\\)'
@@ -3100,27 +3099,27 @@ test_that("`initialize_fims()` errors for a Population init_naa row, or a proces
   # or prior on log init_naa, whose target_label is log_init_naa, are given
   # to the Population module.
   to_population <- function(parameters) {
-    dplyr::mutate(parameters, module_name = dplyr::if_else(
-      target_label %in% "log_init_naa", "Population", module_name
+    dplyr::mutate(parameters, module = dplyr::if_else(
+      target_label %in% "log_init_naa", "Population", module
     ))
   }
-  #' @description Test that `initialize_fims()` stops for a process on log(init_naa) with module_name Population and names setup_default_InitialNumbers().
+  #' @description Test that `initialize_fims()` stops for a process on log(init_naa) with module Population and names setup_default_InitialNumbers().
   expect_error(
     object = default_parameters |>
       add_process(
         log(init_naa) ~ 1 + ar1(1 | age),
-        module_name = "InitialNumbers"
+        module = "InitialNumbers"
       ) |>
       to_population() |>
       initialize_fims(data),
     regexp = "setup_default_InitialNumbers"
   )
-  #' @description Test that `initialize_fims()` stops for a prior on log(init_naa) with module_name Population and names setup_default_InitialNumbers().
+  #' @description Test that `initialize_fims()` stops for a prior on log(init_naa) with module Population and names setup_default_InitialNumbers().
   expect_error(
     object = default_parameters |>
       add_priors(
         log(init_naa) ~ normal(mean = 10, sd = 1),
-        module_name = "InitialNumbers"
+        module = "InitialNumbers"
       ) |>
       to_population() |>
       initialize_fims(data),

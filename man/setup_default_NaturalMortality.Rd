@@ -4,13 +4,13 @@
 \alias{setup_default_NaturalMortality}
 \title{Set up default natural mortality parameters}
 \usage{
-setup_default_NaturalMortality(data, module_type = "AgeSpecific")
+setup_default_NaturalMortality(data, form = "AgeSpecific")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{module_type}{A string specifying the form of natural mortality.
+\item{form}{A string specifying the form of natural mortality.
 Allowable forms include AgeSpecific, WeightBased and
 the default is
 AgeSpecific.}
@@ -76,7 +76,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 \dontrun{
 default_natural_mortality_parameters <- setup_default_NaturalMortality(
   data = FIMSFrame(data_big),
-  module_type = "WeightBased"
+  form = "WeightBased"
 )
 }
 }

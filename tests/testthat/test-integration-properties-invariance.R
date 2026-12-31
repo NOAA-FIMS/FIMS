@@ -70,10 +70,10 @@ test_that("the order of the categories does not change the model when their biol
     uniform_partition(default_parameters, levels = levels) |>
       split_population_rows("M", "sex", \(value, level) {
         if (level == "male") value * 1.2 else value
-      }, module_name = "NaturalMortality") |>
+      }, module = "NaturalMortality") |>
       split_population_rows("inflection_point", "sex", \(value, level) {
         if (level == "male") value * 1.5 else value
-      }, module_name = "Selectivity") |>
+      }, module = "Selectivity") |>
       dplyr::mutate(value = dplyr::case_when(
         label == "recruitment_proportion" & sex == "female" ~ 0.6,
         label == "recruitment_proportion" & sex == "male" ~ 0.4,
@@ -115,7 +115,7 @@ test_that("inputs repeated in every year match the inputs given once", {
   # by year, and the end of this test checks the fleet1 selectivity inflection
   # point.
   repeated_inputs <- tibble::tribble(
-    ~module_name, ~label, ~fleet,
+    ~module, ~label, ~fleet,
     "Maturity", "inflection_point", NA,
     "Maturity", "slope", NA,
     "Selectivity", "inflection_point", "fleet1",
@@ -124,7 +124,7 @@ test_that("inputs repeated in every year match the inputs given once", {
   )
   # The dplyr joins match a missing fleet to a missing fleet, as %in% does
   # below.
-  input_columns <- c("module_name", "label", "fleet")
+  input_columns <- c("module", "label", "fleet")
   input_rows <- dplyr::semi_join(
     default_parameters, repeated_inputs,
     by = input_columns
@@ -142,7 +142,7 @@ test_that("inputs repeated in every year match the inputs given once", {
   expect_equal(
     object = parameters |>
       dplyr::semi_join(repeated_inputs, by = input_columns) |>
-      dplyr::count(module_name, label, fleet) |>
+      dplyr::count(module, label, fleet) |>
       dplyr::pull(n),
     expected = rep(n_years, nrow(repeated_inputs))
   )
@@ -159,7 +159,7 @@ test_that("inputs repeated in every year match the inputs given once", {
   changed_parameters <- parameters |>
     dplyr::mutate(
       value = dplyr::if_else(
-        module_name == "Selectivity" & label == "inflection_point" &
+        module == "Selectivity" & label == "inflection_point" &
           fleet %in% "fleet1" & timing %in% changed_year,
         value + 0.5,
         value

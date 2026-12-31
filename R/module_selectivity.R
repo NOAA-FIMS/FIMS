@@ -62,7 +62,7 @@ age_specific_selectivity <- function(age, sel_at_age) {
   sel_at_age
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function,
+# Forms, by the `form` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R). To add a
 # form, write its function above and add 1 entry here.
 selectivity_forms <- list(
@@ -118,7 +118,7 @@ selectivity_forms <- list(
         # Capped at plogis(20), 1 - 2e-9, because plogis() rounds to 1 above
         # age 38, which is on the upper bound.
         value = stats::plogis(pmin(ages - 2, 20)),
-        estimation_type = c(rep("fixed_effects", length(ages) - 1), "constant")
+        estimation_type = c(rep("fixed_effects", length(ages) - 1), "not_estimated")
       )
     },
     rules = tibble::tribble(

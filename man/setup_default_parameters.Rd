@@ -22,13 +22,13 @@ first model year, and \code{"Free"} from the 2nd model year (see
 A \code{tibble} containing default parameter values and metadata for your model.
 Key columns are listed below:
 \describe{
-\item{\code{module_name}:}{The name of the FIMS module (e.g.,
+\item{\code{module}:}{The name of the FIMS module (e.g.,
 "Data", "Selectivity", "Recruitment", "Growth", "Maturity"). These
 entries are always written in PascalCase to match the names used in the
 model code.}
 \item{\code{fleet}:}{The name of the fleet the module applies to. This
 will be \code{NA} for non-fleet-specific modules like "Recruitment".}
-\item{\code{module_type}:}{The specific type of the module (e.g.,
+\item{\code{form}:}{The equation the module uses (e.g.,
 "Logistic" for a "Selectivity" module). This column will always be written
 in PascalCase to match the names used in the model code.}
 \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
@@ -40,7 +40,7 @@ value for every age. Only values the model reads by age, such as
 \code{NA} gives 1 value for every year. A parameter that varies by year
 needs 1 row for each model year.}
 \item{\code{value}:}{The initial value of the parameter.}
-\item{\code{estimation_type}:}{The estimation type (e.g., "constant",
+\item{\code{estimation_type}:}{The estimation type (e.g., "not_estimated",
 "fixed_effects", "random_effects").}
 \item{\code{distribution_type}:}{The type of distribution (e.g., "data",
 "process"), where a process distribution can refer to a fixed effect or a
@@ -113,14 +113,14 @@ updated_parameters <- default_parameters |>
 
 # Do the same as above except, model fleet1 with double logistic selectivity
 # To see the parameters double logistic selectivity needs, run
-# setup_default_parameters() with module_type = "DoubleLogistic" as below
+# setup_default_parameters() with form = "DoubleLogistic" as below
 parameters_with_double_logistic <- updated_parameters |>
-  dplyr::filter(!(fleet == "fleet1" & module_name == "Selectivity")) |>
+  dplyr::filter(!(fleet == "fleet1" & module == "Selectivity")) |>
   dplyr::bind_rows(
     setup_default_Selectivity(
       data = fims_frame,
       fleet = "fleet1",
-      module_type = "DoubleLogistic"
+      form = "DoubleLogistic"
     )
   )
 }

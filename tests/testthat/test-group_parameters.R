@@ -38,7 +38,7 @@ input_with_slope_prior <- function(data, fleet) {
   setup_default_parameters(frame) |>
     add_priors(
       slope ~ normal(mean = 2, sd = 1),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = fleet
     ) |>
     initialize_fims(data = frame)

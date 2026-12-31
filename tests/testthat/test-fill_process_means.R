@@ -16,7 +16,7 @@ equilibrium <- setup_default_parameters(data_4_model)
 switch_to_log_r <- function(parameters) {
   suppressMessages(add_process(
     parameters, log_r ~ (1 | year),
-    module_name = "Recruitment", data = data_4_model
+    module = "Recruitment", data = data_4_model
   ))
 }
 # The inputs, and the population the model predicts at their start values.
@@ -166,7 +166,7 @@ test_that("`initialize_fims()` starts missing log_r values around a constant yea
     log_r[["timing"]] %in% (start_year + 9)
   log_r[["value"]][is_constant] <-
     deterministic[["population"]][["log_expected_recruitment"]][9] + 0.5
-  log_r[["estimation_type"]][is_constant] <- "constant"
+  log_r[["estimation_type"]][is_constant] <- "not_estimated"
   # initialize_fims() warns that the constant year does not inform the
   # estimated sd.
   input <- suppressWarnings(start_on(log_r))
@@ -213,7 +213,7 @@ test_that("`initialize_fims()` starts missing log_r values beside derived rows",
   log_r <- switch_to_log_r(free) |>
     add_process(
       log(M) ~ cut(age, c(-Inf, 5, Inf)) + (1 | year),
-      module_name = "NaturalMortality", data = data_4_model
+      module = "NaturalMortality", data = data_4_model
     )
   #' @description Test that the process on log(M) makes 360 derived rows with NA, 1 per year and age.
   expect_equal(
@@ -236,7 +236,7 @@ test_that("`initialize_fims()` returns correct error messages for missing start 
   constant_na <- log_r
   is_first <- constant_na[["label"]] %in% "log_r" &
     constant_na[["timing"]] %in% (start_year + 1)
-  constant_na[["estimation_type"]][is_first] <- "constant"
+  constant_na[["estimation_type"]][is_first] <- "not_estimated"
   #' @description Test that a constant log_r row with NA returns an error, as a constant has no mean to start at.
   expect_error(
     object = initialize_fims(constant_na, data_4_model),
@@ -245,7 +245,7 @@ test_that("`initialize_fims()` returns correct error messages for missing start 
   #' @description Test that the error's filter leaves out the estimated NA log_r rows, which start at the curve.
   expect_error(
     object = initialize_fims(constant_na, data_4_model),
-    regexp = "estimation_type != \"constant\" &\\s+label %in% [^)]*\"log_r\""
+    regexp = "estimation_type != \"not_estimated\" &\\s+label %in% [^)]*\"log_r\""
   )
   # log_r as fixed effects with its process rows removed.
   no_process <- log_r |>

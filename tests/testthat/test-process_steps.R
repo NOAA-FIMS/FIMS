@@ -13,7 +13,7 @@
 # initialize_densities() gives them to process_steps(). original_label is the
 # tibble label, M, and the target is named by its working label, log_M.
 target_rows <- tibble::tibble(
-  module_name = "NaturalMortality", original_label = "M",
+  module = "NaturalMortality", original_label = "M",
   timing = 1:10, age = NA_real_
 )
 target <- "NaturalMortality.log_M"

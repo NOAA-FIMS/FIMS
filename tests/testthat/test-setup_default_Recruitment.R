@@ -17,20 +17,20 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
 
   #' @description Test that recruitment defaults include recruitment module rows and process sd.
   expect_true(tibble::is_tibble(result))
-  expect_true(all(result[["module_name"]] == "Recruitment"))
+  expect_true(all(result[["module"]] == "Recruitment"))
   expect_true("sd" %in% result[["label"]])
 
   #' @description Test that the default form is BevertonHolt, which starts at R0 of 1e6, estimated, and steepness of 0.75, constant, with log deviations of 0 and an estimated sd of 1.
   expect_equal(
     object = dplyr::distinct(
-      result, module_type, label, value, estimation_type
+      result, form, label, value, estimation_type
     ),
     expected = tibble::tibble(
-      module_type = "BevertonHolt",
+      form = "BevertonHolt",
       label = c("R0", "steepness", "log_devs", "sd"),
       value = c(1e6, 0.75, 0, 1),
       estimation_type = c(
-        "fixed_effects", "constant", "random_effects", "fixed_effects"
+        "fixed_effects", "not_estimated", "random_effects", "fixed_effects"
       )
     )
   )
@@ -54,10 +54,10 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
     expected = names(FIMS:::setup_default_parameters_template())
   )
   #' @description Test that every stock-recruit form has R0, the unfished recruitment the model starts from.
-  for (module_type in names(FIMS:::recruitment_forms)) {
+  for (form in names(FIMS:::recruitment_forms)) {
     expect_contains(
       object = FIMS:::form_rows(
-        FIMS:::recruitment_forms, module_type, data
+        FIMS:::recruitment_forms, form, data
       )[["label"]],
       expected = "R0"
     )
@@ -65,9 +65,9 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
   #' @description Test that Mean starts at R0 of 1e6, estimated, with the same process rows.
   expect_equal(
     object = setup_default_Recruitment(data, "Mean") |>
-      dplyr::distinct(module_type, label, value, estimation_type),
+      dplyr::distinct(form, label, value, estimation_type),
     expected = tibble::tibble(
-      module_type = "Mean",
+      form = "Mean",
       label = c("R0", "log_devs", "sd"),
       value = c(1e6, 0, 1),
       estimation_type = c("fixed_effects", "random_effects", "fixed_effects")
@@ -76,13 +76,13 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
   #' @description Test that Ricker starts at R0 of 1e6, estimated, and steepness of 0.75 on a logit scale from 0.2 to a steep_max of 5, both constant, with the same process rows.
   expect_equal(
     object = setup_default_Recruitment(data, "Ricker") |>
-      dplyr::distinct(module_type, label, value, estimation_type),
+      dplyr::distinct(form, label, value, estimation_type),
     expected = tibble::tibble(
-      module_type = "Ricker",
+      form = "Ricker",
       label = c("R0", "steepness", "steep_max", "log_devs", "sd"),
       value = c(1e6, 0.75, 5, 0, 1),
       estimation_type = c(
-        "fixed_effects", "constant", "constant", "random_effects",
+        "fixed_effects", "not_estimated", "not_estimated", "random_effects",
         "fixed_effects"
       )
     )
@@ -105,7 +105,7 @@ test_that("`setup_default_Recruitment()` works with edge cases", {
       dplyr::filter(.data[["label"]] == "log_devs") |>
       dplyr::pull(.data[["estimation_type"]]) |>
       unique(),
-    "constant"
+    "not_estimated"
   )
 
   #' @description Test that `log_devs` distribution_type is `NA` when distribution is `NA`.
@@ -129,7 +129,7 @@ test_that("`setup_default_Recruitment()` returns correct error messages", {
   )
   #' @description Test that setup_default_Recruitment() stops for a form that is not a stock-recruit form.
   expect_error(
-    object = setup_default_Recruitment(data, module_type = "Logistic"),
+    object = setup_default_Recruitment(data, form = "Logistic"),
     regexp = "must be one of"
   )
   #' @description Test that setup_default_Recruitment() stops for initial numbers that are not an InitialNumbers form.

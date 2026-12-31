@@ -7,7 +7,7 @@
 #' @param new_value The new value to be changed in the FIMS model.
 #' @param parameter_name A string specifying the parameter name to modify.
 #' This should match a label shown by [get_estimates()].
-#' @param module_name The name of module associated with the parameter to be changed. Default is NULL.
+#' @param module The name of module associated with the parameter to be changed. Default is NULL.
 #' @param parameters The tibble of input parameters for a FIMS model
 #' @param data A data frame of input data for FIMS model, or a FIMSFrame.
 #'
@@ -33,7 +33,7 @@
 run_modified_pars_fims <- function(
   new_value,
   parameter_name,
-  module_name = NULL,
+  module = NULL,
   parameters,
   data
 ) {
@@ -54,34 +54,35 @@ run_modified_pars_fims <- function(
     parameters_to_use <- parameters
   }
   parameters_to_use <- dplyr::ungroup(parameters_to_use)
+  check_renamed_columns(parameters_to_use)
 
   # Find the parameter by the label get_estimates() shows, so a prior's own
-  # rows are not matched. `module_name == NULL` has length 0, which mutate()
-  # rejects. `%in%` gives FALSE for each row, so `is.null(module_name) |`
+  # rows are not matched. `module == NULL` has length 0, which mutate()
+  # rejects. `%in%` gives FALSE for each row, so `is.null(module) |`
   # keeps every module.
   parameters_to_use <- parameters_to_use |>
     dplyr::mutate(
       is_profiled = flat_label(add_process_columns(parameters_to_use)) %in%
         .env[["parameter_name"]] &
-        (is.null(.env[["module_name"]]) |
-          .data[["module_name"]] %in% .env[["module_name"]])
+        (is.null(.env[["module"]]) |
+          .data[["module"]] %in% .env[["module"]])
     )
   parameter_row <- dplyr::filter(parameters_to_use, .data[["is_profiled"]])
   if (nrow(parameter_row) == 0) {
     cli::cli_abort(c(
       "Parameter with label {.val {parameter_name}}
       not found in parameters object.",
-      "i" = if (!is.null(module_name)) "Searched module {.val {module_name}}."
+      "i" = if (!is.null(module)) "Searched module {.val {module}}."
     ))
   }
   if (nrow(parameter_row) > 1) {
     cli::cli_abort(c(
       "{nrow(parameter_row)} parameters have label {.val {parameter_name}};
       select a single parameter.",
-      "i" = if (is.null(module_name)) {
-        "Specify {.arg module_name} if the label is in more than 1 module."
+      "i" = if (is.null(module)) {
+        "Specify {.arg module} if the label is in more than 1 module."
       } else {
-        "Module {.val {module_name}} has more than 1 row with this label (for
+        "Module {.val {module}} has more than 1 row with this label (for
         example, 1 per fleet or year)."
       }
     ))
@@ -94,7 +95,7 @@ run_modified_pars_fims <- function(
         .data[["is_profiled"]], new_value, .data[["value"]]
       ),
       estimation_type = dplyr::if_else(
-        .data[["is_profiled"]], "constant", .data[["estimation_type"]]
+        .data[["is_profiled"]], "not_estimated", .data[["estimation_type"]]
       )
     ) |>
     dplyr::select(-"is_profiled")

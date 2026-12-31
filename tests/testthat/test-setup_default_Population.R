@@ -18,9 +18,9 @@ test_that("`setup_default_Population()` works with correct inputs", {
   #' @description Test that output is a tibble with 1 proportion female row, and no natural mortality or initial numbers.
   expect_s3_class(result, "tbl_df")
   expect_equal(
-    object = result[c("module_name", "label", "age", "value")],
+    object = result[c("module", "label", "age", "value")],
     expected = tibble::tibble(
-      module_name = "Population", label = "proportion_female",
+      module = "Population", label = "proportion_female",
       age = NA_real_, value = 0.5
     )
   )

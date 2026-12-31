@@ -52,7 +52,7 @@ test_that("the Hessian of the random effects does not link the log(q) of 2 years
   parameters <- setup_default_parameters(data_4_model) |>
     add_process(
       log(q) ~ 1 + (1 | year),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     )
   obj <- initialize_fims(parameters, data = data_4_model) |>
     fit_fims(optimize = FALSE, get_sd = FALSE) |>

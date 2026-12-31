@@ -9,15 +9,14 @@
 # target_label (on the hyperparameter rows expected_mean, sd, rho, rho_age,
 # rho_year and cholesky_correlation).
 #
-# Estimation status: "not_estimated" is accepted as another name for
-# "constant", and `estimation_status` for `estimation_type`. Both are
-# written as estimation_type.
+# Estimation status: `estimation_status` is accepted as another name for
+# `estimation_type`, and is written as estimation_type.
 
 #' Add blocks or a process to 1 parameter
 #'
 #' Rules:
 #' 1. The left side of the formula is the target `label`, keyed by
-#'    `module_name` and `fleet`, on the scale the model estimates it: `log(q)`
+#'    `module` and `fleet`, on the scale the model estimates it: `log(q)`
 #'    for q, which is estimated on the log scale, `logit(sel_at_age)` for
 #'    selectivity at age, and `inflection_point` for a label that is not
 #'    transformed. Any other scale stops. The process, its `expected_mean`
@@ -110,9 +109,9 @@
 #' - `logit(sel_at_age) ~ rw(1 | age)`: a random walk from each age to the
 #'   next, for `AgeSpecific` selectivity. `(1 | age)` and `ar1(1 | age)`
 #'   give iid and AR1 processes by age.
-#' - `log(growth_coefficient) ~ (1 | year)` with `module_name = "Growth"`,
+#' - `log(growth_coefficient) ~ (1 | year)` with `module = "Growth"`,
 #'   `estimation_type = "fixed_effects"` and a constant `sd`, as
-#'   `sd = list(value = 0.1, estimation_type = "constant")`: log k of von
+#'   `sd = list(value = 0.1, estimation_type = "not_estimated")`: log k of von
 #'   Bertalanffy growth by year around 1 mean, with length carried along
 #'   cohorts (see [setup_default_Growth()]). The mean and sd are on the log
 #'   scale. As random effects, k by year can take a lot of memory to build,
@@ -155,7 +154,7 @@
 #'
 #' With 2 or 3 levels, the data say little about the sd of their
 #' deviations, and an estimated sd can go to 0. Hold it constant, for
-#' example with `sd = list(value = 0.3, estimation_type = "constant")`. The
+#' example with `sd = list(value = 0.3, estimation_type = "not_estimated")`. The
 #' process then acts much like a prior on how far the levels differ: a
 #' smaller sd pulls them closer together.
 #'
@@ -171,7 +170,7 @@
 #'   Each parameter has its own mean and its own `sd` row, as with 1 call
 #'   per parameter.
 #' - `cbind(log(mean_length_young), log(mean_length_old - mean_length_young),
-#'   log(growth_coefficient)) ~ (1 | year)` with `module_name = "Growth"`:
+#'   log(growth_coefficient)) ~ (1 | year)` with `module = "Growth"`:
 #'   correlated deviations of L1, L2 and k, each on the scale the model
 #'   estimates it on (rule 1). L1 by year needs L2 by year, so the process on
 #'   L2 is written first.
@@ -220,7 +219,7 @@
 #' A process by age is for a target with 1 row per age and no years, such as
 #' `sel_at_age`, `init_naa`, or the default `M`, which it gives 1 row per
 #' age. Give `data` for the model's ages, e.g.,
-#' `add_process(parameters, log(M) ~ 1 + (1 | age), module_name =
+#' `add_process(parameters, log(M) ~ 1 + (1 | age), module =
 #' "NaturalMortality", data = data)`. Use `(1 | age:year)` for an iid process
 #' by age and year.
 #' With `estimation_type = "fixed_effects"` and a constant SD, a random walk
@@ -246,7 +245,7 @@
 #' numbers at age as the random effects. Each alternative gives the same model
 #' as its default only in the cases below.
 #'
-#' `log_survival_devs ~ (1 | age:year)` with `module_name = "Population"` and
+#' `log_survival_devs ~ (1 | age:year)` with `module = "Population"` and
 #' `data` adds survival process error. The survival of each cohort from 1
 #' year to the next is exp(-Z) times exp(deviation), with Z the total
 #' mortality. The deviations are normal with mean 0 and the process sd.
@@ -271,7 +270,7 @@
 #' `data_big` settled at a worse optimum.
 #'
 #' Experimental: `log_r` and its inputs may change before FIMS 1.0.
-#' `log_r ~ (1 | year)` with `module_name = "Recruitment"` and `data` writes
+#' `log_r ~ (1 | year)` with `module = "Recruitment"` and `data` writes
 #' recruitment another way. By default the random effects are `log_devs`, the
 #' log deviations of recruitment from the stock-recruit curve, normal with
 #' mean 0 and the process sd. Recruitment is the curve times exp(`log_devs`).
@@ -285,7 +284,7 @@
 #' `log_r` share 1 recruitment sd, so without `sd` the new row keeps the
 #' value and estimation type of the default row. A given `sd` replaces them.
 #' A prior on a removed row stops. Add it after `add_process()`, as
-#' `add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")`.
+#' `add_priors(log(log_r_sd) ~ normal(...), module = "Recruitment")`.
 #' There is no `expected_mean` row: the curve is the mean, also with
 #' `ar1(1 | year)`. `rw(1 | year)` stops, because a random walk has no mean
 #' and would not follow the curve.
@@ -307,7 +306,7 @@
 #'
 #' Experimental: the states of numbers at age and their inputs may change
 #' before FIMS 1.0. `log_numbers_at_age ~ (1 | age:year)` with
-#' `module_name = "Population"` and `data` writes survival process error as
+#' `module = "Population"` and `data` writes survival process error as
 #' the states of a state-space model, as in SAM (Nielsen and Berg 2014) and
 #' WHAM (Stock and Miller 2021). The log numbers at each age above the
 #' youngest, from the 2nd model year, are random effects, the states. Each
@@ -358,15 +357,15 @@
 #' An estimated process SD on `sel_at_age` needs selectivity that is
 #' not near 1 at most ages. Near 1, the data hardly inform the logit values,
 #' so the SD and those values can drift together. For such a curve, hold the
-#' SD constant with `sd = list(value = 0.5, estimation_type = "constant")`.
+#' SD constant with `sd = list(value = 0.5, estimation_type = "not_estimated")`.
 #'
 #' @param parameters The parameter tibble.
 #' @param formula `target ~ fixed term + random term`, or
 #'   `cbind(target_1, target_2) ~ (1 | year)` for correlated deviations.
 #'   See Details for the forms.
-#' @param module_name,fleet Which module the target belongs to.
+#' @param module,fleet Which module the target belongs to.
 #' @param transition_name The transition the target belongs to, when
-#'   `module_name` is `"Transition"`.
+#'   `module` is `"Transition"`.
 #' @param estimation_type,estimation_status Estimation type of the target's
 #'   rows when there is a random term, or of its estimated rows when some are
 #'   constant.
@@ -404,28 +403,28 @@
 #' # An AR1 process on survey catchability
 #' parameters |>
 #'   add_process(log(q) ~ 1 + ar1(1 | year),
-#'     module_name = "Catchability", fleet = "survey1"
+#'     module = "Catchability", fleet = "survey1"
 #'   )
 #' # Fishing mortality in 2 time blocks
 #' parameters |>
 #'   add_process(log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
-#'     module_name = "Fleet", fleet = "fleet1"
+#'     module = "Fleet", fleet = "fleet1"
 #'   )
 #' # Smooth age-specific survey selectivity: a penalized random walk by age.
 #' # The oldest age stays constant and is left out of the random walk. The
 #' # other ages can settle below it, and q then takes up the scale.
 #' parameters |>
-#'   dplyr::filter(!(module_name == "Selectivity" & fleet == "survey1")) |>
+#'   dplyr::filter(!(module == "Selectivity" & fleet == "survey1")) |>
 #'   dplyr::bind_rows(
 #'     setup_default_Selectivity(
 #'       data = FIMSFrame(data_big), fleet = "survey1",
-#'       module_type = "AgeSpecific"
+#'       form = "AgeSpecific"
 #'     )
 #'   ) |>
 #'   add_process(logit(sel_at_age) ~ rw(1 | age),
-#'     module_name = "Selectivity", fleet = "survey1",
+#'     module = "Selectivity", fleet = "survey1",
 #'     estimation_type = "fixed_effects",
-#'     sd = list(value = 0.5, estimation_type = "constant")
+#'     sd = list(value = 0.5, estimation_type = "not_estimated")
 #'   )
 #' # A survey in 2 areas: each area's log q is a shared mean plus an area
 #' # deviation. The constant sd sets how far the 2 are expected to differ on
@@ -433,47 +432,47 @@
 #' parameters |>
 #'   add_partition(area = c("west", "east")) |>
 #'   add_process(log(q) ~ 1 + (1 | area),
-#'     module_name = "Catchability", fleet = "survey1",
-#'     sd = list(value = 0.3, estimation_type = "constant")
+#'     module = "Catchability", fleet = "survey1",
+#'     sd = list(value = 0.3, estimation_type = "not_estimated")
 #'   )
 #' # Survival process error on numbers at age, with an sd of 0.2
 #' parameters |>
 #'   add_process(log_survival_devs ~ (1 | age:year),
-#'     module_name = "Population", data = FIMSFrame(data_big),
-#'     sd = list(value = 0.2, estimation_type = "constant")
+#'     module = "Population", data = FIMSFrame(data_big),
+#'     sd = list(value = 0.2, estimation_type = "not_estimated")
 #'   )
 #' # Survival process error as the states of numbers at age, with log
 #' # recruitment as the random effects, started from a fit without process
 #' # error. data_big has almost no survival process error, so the sd is held.
 #' data <- FIMSFrame(data_big)
 #' with_log_r <- parameters |>
-#'   add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+#'   add_process(log_r ~ (1 | year), module = "Recruitment", data = data)
 #' fit <- with_log_r |>
 #'   initialize_fims(data) |>
 #'   fit_fims()
 #' with_log_r |>
 #'   add_process(log_numbers_at_age ~ (1 | age:year),
-#'     module_name = "Population", data = data,
-#'     sd = list(value = 0.1, estimation_type = "constant")
+#'     module = "Population", data = data,
+#'     sd = list(value = 0.1, estimation_type = "not_estimated")
 #'   ) |>
 #'   update_parameters(fit)
 #' # Log recruitment as random effects around the stock-recruit curve, with
 #' # an AR1 process by year
 #' parameters |>
 #'   add_process(log_r ~ ar1(1 | year),
-#'     module_name = "Recruitment", data = FIMSFrame(data_big),
+#'     module = "Recruitment", data = FIMSFrame(data_big),
 #'     sd = list(value = 0.5, estimation_type = "fixed_effects")
 #'   )
 #' # Fishery selectivity whose inflection point and slope vary by year with
 #' # correlated deviations. The correlation is estimated from 0.
 #' parameters |>
 #'   add_process(cbind(inflection_point, slope) ~ (1 | year),
-#'     module_name = "Selectivity", fleet = "fleet1"
+#'     module = "Selectivity", fleet = "fleet1"
 #'   )
 #' }
 add_process <- function(parameters,
                         formula,
-                        module_name,
+                        module,
                         fleet = NA_character_,
                         transition_name = NA_character_,
                         estimation_type = "random_effects",
@@ -481,6 +480,7 @@ add_process <- function(parameters,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
                         rho = list(value = 0, estimation_type = "fixed_effects"),
                         data = NULL) {
+  check_renamed_columns(parameters)
   # Read before sd is changed below, as missing() is only reliable until then.
   is_sd_given <- !missing(sd)
   if (!is.null(estimation_status)) {
@@ -489,45 +489,44 @@ add_process <- function(parameters,
   if (!is.null(data) && !methods::is(data, "FIMSFrame")) {
     data <- FIMSFrame(data)
   }
-  estimation_type <- standard_estimation_type(estimation_type)
   # The sd and rho lists take estimation_status or estimation_type, with
   # fixed effects by default.
-  sd[["estimation_type"]] <- standard_estimation_type(
-    sd[["estimation_status"]] %||% sd[["estimation_type"]] %||% "fixed_effects"
-  )
-  rho[["estimation_type"]] <- standard_estimation_type(
-    rho[["estimation_status"]] %||% rho[["estimation_type"]] %||%
-      "fixed_effects"
-  )
+  sd[["estimation_type"]] <- sd[["estimation_status"]] %||%
+    sd[["estimation_type"]] %||% "fixed_effects"
+  rho[["estimation_type"]] <- rho[["estimation_status"]] %||%
+    rho[["estimation_type"]] %||% "fixed_effects"
+  check_renamed_estimation_type(estimation_type, "estimation_type")
+  check_renamed_estimation_type(sd[["estimation_type"]], "sd")
+  check_renamed_estimation_type(rho[["estimation_type"]], "rho")
   parameters <- add_process_columns(parameters)
   left <- if (length(formula) == 3) formula[[2]]
   if (is.call(left) && identical(left[[1]], as.name("cbind"))) {
     return(add_correlated_process(
-      parameters, formula, module_name, fleet, transition_name,
+      parameters, formula, module, fleet, transition_name,
       estimation_type, sd, rho, data
     ))
   }
   # Survival deviations and the states of numbers at age have no default
   # rows, and log_r replaces the default log_devs, so their processes write
   # their rows.
-  if (identical(module_name, "Population") && length(formula) == 3 &&
+  if (identical(module, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_survival_devs"))) {
     parameters <- add_survival_deviation_rows(
       parameters, parse_process_formula(formula), data
     )
   }
-  if (identical(module_name, "Population") && length(formula) == 3 &&
+  if (identical(module, "Population") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_numbers_at_age"))) {
     parameters <- add_log_numbers_at_age_rows(
       parameters, parse_process_formula(formula), data
     )
   }
-  if (identical(module_name, "Recruitment") && length(formula) == 3 &&
+  if (identical(module, "Recruitment") && length(formula) == 3 &&
     identical(formula[[2]], as.name("log_r"))) {
     # log_devs and log_r are 2 ways to write 1 model with 1 recruitment sd.
     # Without `sd`, the process on log_r keeps the sd of the default
     # recruitment sd row, which add_log_r_rows() removes.
-    is_default_sd <- parameters[["module_name"]] %in% "Recruitment" &
+    is_default_sd <- parameters[["module"]] %in% "Recruitment" &
       parameters[["label"]] %in% "sd" & is.na(parameters[["target_label"]])
     keeps_sd <- !is_sd_given && sum(is_default_sd) == 1
     if (keeps_sd) {
@@ -549,7 +548,7 @@ add_process <- function(parameters,
     target <- formula_target(formula[[2]], "process")
     formula[[2]] <- as.name(target[["label"]])
     link <- target[["link"]]
-    if (identical(module_name, "Growth")) {
+    if (identical(module, "Growth")) {
       working_label <- growth_process_label(
         parameters, target[["label"]], link
       )
@@ -557,7 +556,7 @@ add_process <- function(parameters,
     }
   }
   process <- check_process(
-    parameters, formula, module_name, fleet, estimation_type, sd, rho,
+    parameters, formula, module, fleet, estimation_type, sd, rho,
     transition_name, data, link
   )
   parameters <- write_process(parameters, process, estimation_type, sd, rho)
@@ -579,7 +578,7 @@ add_process <- function(parameters,
 #'   year when the formula uses year) and the `group` (time block) of each
 #'   row.
 #' @noRd
-check_process <- function(parameters, formula, module_name, fleet,
+check_process <- function(parameters, formula, module, fleet,
                           estimation_type, sd, rho,
                           transition_name = NA_character_, data = NULL,
                           link = NULL) {
@@ -608,7 +607,7 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   target <- formula_terms[["target"]]
   is_target <- target_rows(
-    parameters, target, module_name, fleet, transition_name
+    parameters, target, module, fleet, transition_name
   )
   old_rows <- dplyr::filter(parameters, is_target)
   check_new_target(old_rows, target)
@@ -634,10 +633,10 @@ check_process <- function(parameters, formula, module_name, fleet,
   # catch). Blocks would estimate the constant ones. A process keeps them
   # constant (see process_densities()). When every value is constant (e.g.,
   # the default M), the call is a request to estimate them.
-  is_old_constant <- old_rows[["estimation_type"]] == "constant"
+  is_old_constant <- old_rows[["estimation_type"]] == "not_estimated"
   has_mixed_rows <- any(is_old_constant) && !all(is_old_constant)
   count_by_estimation_type <- "Count the values by estimation type with
-    {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+    {.code dplyr::filter(parameters, module == \"{module}\",
     label == \"{target}\") |> dplyr::count(fleet, estimation_type)}."
   if (is.null(random_term) && has_mixed_rows) {
     cli::cli_abort(c(
@@ -648,7 +647,7 @@ check_process <- function(parameters, formula, module_name, fleet,
     ))
   }
   if (has_prior(
-    parameters, c(target, process_label), module_name,
+    parameters, c(target, process_label), module,
     unique(old_rows[["fleet"]])
   )) {
     cli::cli_abort(c(
@@ -862,7 +861,7 @@ check_process <- function(parameters, formula, module_name, fleet,
         {.var timing} to {.code NA}."
       },
       "i" = "Count the rows by fleet, year and age with
-      {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+      {.code dplyr::filter(parameters, module == \"{module}\",
       label == \"{target}\") |> dplyr::count(fleet, timing, age)}."
     ))
   }
@@ -875,7 +874,7 @@ check_process <- function(parameters, formula, module_name, fleet,
   }
   # The density leaves constant values out, so a block of only constant
   # values would have a mean that nothing informs.
-  is_constant <- rows[["estimation_type"]] == "constant"
+  is_constant <- rows[["estimation_type"]] == "not_estimated"
   if (process_structure != "rw" && any(!is_constant) &&
     !all(group %in% group[!is_constant])) {
     cli::cli_abort(c(
@@ -884,12 +883,12 @@ check_process <- function(parameters, formula, module_name, fleet,
       of that block would not be estimable. Every block needs an estimated
       value.",
       "i" = "Compare the blocks with the estimation types with
-      {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+      {.code dplyr::filter(parameters, module == \"{module}\",
       label == \"{target}\") |> dplyr::count(fleet, timing, age,
       estimation_type)}."
     ))
   }
-  if (estimation_type == "fixed_effects" && sd[["estimation_type"]] != "constant") {
+  if (estimation_type == "fixed_effects" && sd[["estimation_type"]] != "not_estimated") {
     cli::cli_warn(c(
       "!" = "The process on {.val {target}} is penalized (fixed effects) and
       its sd is estimated.",
@@ -945,7 +944,7 @@ write_process <- function(parameters, process, estimation_type, sd, rho) {
   # Constant rows stay constant when some rows are estimated (see
   # process_densities()). When every row is constant, the call is a request
   # to estimate them all.
-  is_constant <- rows[["estimation_type"]] == "constant"
+  is_constant <- rows[["estimation_type"]] == "not_estimated"
   if (all(is_constant)) {
     is_constant[] <- FALSE
   }
@@ -1056,7 +1055,7 @@ write_deviation_process <- function(parameters, process, estimation_type,
   has_mean <- process[["formula_terms"]][["has_mean"]]
   means <- dplyr::mutate(rows,
     label = "expected_mean", value = if (has_mean) block_mean else 0,
-    estimation_type = if (has_mean) "fixed_effects" else "constant",
+    estimation_type = if (has_mean) "fixed_effects" else "not_estimated",
     map_group = shared_groups(process[["group"]]),
     re_structure = NA_character_, target_label = target,
     distribution_type = "process", distribution = "Dnorm"
@@ -1111,14 +1110,14 @@ write_deviation_process <- function(parameters, process, estimation_type,
 #' targets have separate iid processes.
 #' @inheritParams add_process
 #' @noRd
-add_correlated_process <- function(parameters, formula, module_name, fleet,
+add_correlated_process <- function(parameters, formula, module, fleet,
                                    transition_name, estimation_type, sd, rho,
                                    data) {
   target_terms <- as.list(formula[[2]])[-1]
   targets <- vapply(target_terms, deparse1, character(1))
   check_correlated_formula(formula, target_terms, targets)
-  check_one_correlated_process(parameters, module_name, fleet, transition_name)
-  is_growth <- identical(module_name, "Growth")
+  check_one_correlated_process(parameters, module, fleet, transition_name)
+  is_growth <- identical(module, "Growth")
   # Each target is its label, with the link of the scale it is estimated on,
   # such as log(q). The process rows, and so the correlation rows, name it by
   # its working label. growth_process_label() checks a growth parameter.
@@ -1126,7 +1125,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
   labels <- vapply(target_parts, `[[`, character(1), "label")
   links <- lapply(target_parts, `[[`, "link")
   if (!is_growth) {
-    check_correlated_module(parameters, labels, module_name, fleet)
+    check_correlated_module(parameters, labels, module, fleet)
   }
   processes <- vector("list", length(targets))
   # Each target is written as 1 call would write it. L1 by year needs L2 by
@@ -1143,7 +1142,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     target_formula <- formula
     target_formula[[2]] <- as.name(labels[[index]])
     process <- check_process(
-      parameters, target_formula, module_name, fleet, estimation_type, sd,
+      parameters, target_formula, module, fleet, estimation_type, sd,
       rho, transition_name, data, link
     )
     if (!is_growth) {
@@ -1158,7 +1157,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
       parameters <- growth_process_rows(parameters, process, targets[[index]])
     }
   }
-  owner <- check_correlated_targets(processes, module_name)
+  owner <- check_correlated_targets(processes, module)
   # 1 row per pair of targets, in the order RTMB::unstructured() reads its
   # free values: the lower triangle of the correlation matrix, by column.
   # Each starts at 0, no correlation.
@@ -1168,7 +1167,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     sep = ":"
   )
   last_target <- target_rows(
-    parameters, labels[length(labels)], module_name, fleet, transition_name
+    parameters, labels[length(labels)], module, fleet, transition_name
   )
   template <- process_template(
     dplyr::filter(parameters, last_target), NA_character_
@@ -1177,7 +1176,7 @@ add_correlated_process <- function(parameters, formula, module_name, fleet,
     label = "cholesky_correlation", value = 0, target_label = pair_labels
   )
   # The correlation rows go after the last row of the process.
-  is_process_row <- parameters[["module_name"]] == module_name &
+  is_process_row <- parameters[["module"]] == module &
     parameter_owner(parameters) %in% owner &
     (parameters[["target_label"]] %in% targets |
       (is.na(parameters[["target_label"]]) &
@@ -1251,13 +1250,13 @@ check_correlated_formula <- function(formula, target_terms, targets) {
 #' (correlated_processes()), so a 2nd call with cbind() would make rows that
 #' cannot be read.
 #' @noRd
-check_one_correlated_process <- function(parameters, module_name, fleet,
+check_one_correlated_process <- function(parameters, module, fleet,
                                          transition_name) {
   owner <- dplyr::coalesce(fleet, transition_name)
   # A multivariate normal prior's correlation rows are not a process.
   is_correlation <- parameters[["label"]] %in% "cholesky_correlation" &
     parameters[["distribution_type"]] %in% "process" &
-    parameters[["module_name"]] %in% module_name &
+    parameters[["module"]] %in% module &
     parameter_owner(parameters) %in% owner
   if (!any(is_correlation)) {
     return(invisible(parameters))
@@ -1272,7 +1271,7 @@ check_one_correlated_process <- function(parameters, module_name, fleet,
     cli::format_inline(" on {.val {owner}}")
   }
   cli::cli_abort(c(
-    "x" = "{.val {module_name}}{on_owner} already has a correlated process, on
+    "x" = "{.val {module}}{on_owner} already has a correlated process, on
     {.val {paired}}.",
     "i" = "A module and fleet can have 1 correlated process. Name all of its
     targets in 1 {.code cbind()}.",
@@ -1287,8 +1286,8 @@ check_one_correlated_process <- function(parameters, module_name, fleet,
 #' 1 call names 1 module and fleet, so a correlation across modules, such as
 #' selectivity and catchability, cannot be written.
 #' @noRd
-check_correlated_module <- function(parameters, targets, module_name, fleet) {
-  in_module <- parameters[["module_name"]] == module_name &
+check_correlated_module <- function(parameters, targets, module, fleet) {
+  in_module <- parameters[["module"]] == module &
     (is.na(fleet) | parameters[["fleet"]] %in% fleet) &
     is.na(parameters[["target_label"]])
   not_found <- setdiff(targets, parameters[["label"]][in_module])
@@ -1302,12 +1301,12 @@ check_correlated_module <- function(parameters, targets, module_name, fleet) {
   }
   cli::cli_abort(c(
     "x" = "{.val {not_found}} {?is not a parameter/are not parameters} of
-    {.val {module_name}}{on_fleet}.",
+    {.val {module}}{on_fleet}.",
     "i" = "The targets of {.code cbind()} must be parameters of 1 module and
-    fleet, given by {.arg module_name} and {.arg fleet}. A correlation across
+    fleet, given by {.arg module} and {.arg fleet}. A correlation across
     modules is not supported.",
     "i" = "Check the labels with {.code dplyr::distinct(parameters,
-    module_name, fleet, label)}."
+    module, fleet, label)}."
   ))
 }
 
@@ -1321,7 +1320,7 @@ check_correlated_module <- function(parameters, targets, module_name, fleet) {
 #'   `owner` (parameter_owner()) of its rows.
 #' @return The targets' owner.
 #' @noRd
-check_correlated_targets <- function(processes, module_name) {
+check_correlated_targets <- function(processes, module) {
   targets <- vapply(processes, `[[`, character(1), "target")
   owners <- vapply(processes, `[[`, character(1), "owner")
   if (length(unique(owners)) > 1) {
@@ -1341,7 +1340,7 @@ check_correlated_targets <- function(processes, module_name) {
     ))
   }
   is_mixed <- vapply(processes, function(process) {
-    is_constant <- process[["rows"]][["estimation_type"]] == "constant"
+    is_constant <- process[["rows"]][["estimation_type"]] == "not_estimated"
     any(is_constant) && !all(is_constant)
   }, logical(1))
   if (any(is_mixed)) {
@@ -1351,13 +1350,13 @@ check_correlated_targets <- function(processes, module_name) {
       "i" = "A correlated process pairs the targets' values year by year, so
       every value must be estimated.",
       "i" = "Count the values by estimation type with
-      {.code dplyr::filter(parameters, module_name == \"{module_name}\",
+      {.code dplyr::filter(parameters, module == \"{module}\",
       label %in% {deparse1(targets)}) |> dplyr::count(label,
       estimation_type)}."
     ))
   }
   check_correlated_rows(
-    lapply(processes, `[[`, "rows"), targets, c("timing", "age"), module_name
+    lapply(processes, `[[`, "rows"), targets, c("timing", "age"), module
   )
   owners[[1]]
 }
@@ -1369,7 +1368,7 @@ check_correlated_targets <- function(processes, module_name) {
 #' @param targets The targets' labels.
 #' @param columns The columns that say which value a row is.
 #' @noRd
-check_correlated_rows <- function(target_rows, targets, columns, module_name) {
+check_correlated_rows <- function(target_rows, targets, columns, module) {
   keys <- lapply(target_rows, function(rows) {
     do.call(paste, c(unname(as.list(rows[columns])), sep = "|"))
   })
@@ -1383,7 +1382,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
     "i" = "A correlated process pairs the targets' values year by year, so
     each target needs 1 value in each of the same years.",
     "i" = "Count the values by year with {.code dplyr::filter(parameters,
-    module_name == \"{module_name}\", label %in% {deparse1(targets)}) |>
+    module == \"{module}\", label %in% {deparse1(targets)}) |>
     dplyr::count(label, timing, age)}."
   ))
 }
@@ -1448,7 +1447,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' and the von Bertalanffy growth coefficient k, with a mean and covariance
 #' from FishLife (Thorson et al. 2017):
 #' `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean,
-#' sigma = prior_sigma)`, with `module_name = c("NaturalMortality",
+#' sigma = prior_sigma)`, with `module = c("NaturalMortality",
 #' "Growth")`. Each target is named as above, and `mean` and `sigma` are on
 #' the scales `cbind()` names. Their values are in the order of `cbind()`.
 #'
@@ -1492,7 +1491,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'
 #' `add_priors()` also adds a penalty on a model quantity: a term in the
 #' objective that pulls the quantity toward the mean you give. Give
-#' `module_name = "Population"` and the years it scores in `years`, such as
+#' `module = "Population"` and the years it scores in `years`, such as
 #' `spawning_biomass ~ normal(mean = 50000, sd = 10000)` with `years = 2010`.
 #' The quantities are:
 #' - By year: `spawning_biomass`, `spawning_biomass_ratio` (depletion, the
@@ -1533,7 +1532,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   distribution scores the target on the scale the left side names. Or
 #'   `cbind(target_1, target_2) ~ dmvnorm(mean = , sigma = )`, with 1 mean
 #'   per target and a covariance matrix.
-#' @param module_name,fleet Which module and fleet the target belongs to.
+#' @param module,fleet Which module and fleet the target belongs to.
 #'   For a prior with `cbind()`, 1 value shared by all targets, or 1 per
 #'   target in the order of `cbind()`.
 #' @param years,ages For a penalty, the years it scores, and for a quantity
@@ -1555,18 +1554,18 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #' # A normal prior on steepness
 #' parameters |>
 #'   add_priors(steepness ~ normal(mean = 0.75, sd = 0.1),
-#'     module_name = "Recruitment"
+#'     module = "Recruitment"
 #'   )
 #' # A normal prior on steepness on the logit scale it is estimated on
 #' parameters |>
 #'   add_priors(
 #'     logit(steepness) ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
-#'     module_name = "Recruitment"
+#'     module = "Recruitment"
 #'   )
 #' # A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05
 #' parameters |>
 #'   add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
-#'     module_name = "Population", years = 30
+#'     module = "Population", years = 30
 #'   )
 #' # A multivariate normal prior on log M and log k, such as from FishLife.
 #' # Data with no weight at age give von Bertalanffy growth.
@@ -1583,11 +1582,12 @@ check_correlated_rows <- function(target_rows, targets, columns, module_name) {
 #'   add_priors(
 #'     cbind(log(M), log(growth_coefficient)) ~
 #'       dmvnorm(mean = prior_mean, sigma = prior_sigma),
-#'     module_name = c("NaturalMortality", "Growth")
+#'     module = c("NaturalMortality", "Growth")
 #'   )
 #' }
-add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
+add_priors <- function(parameters, formula, module, fleet = NA_character_,
                        years = NULL, ages = NULL) {
+  check_renamed_columns(parameters)
   parameters <- add_process_columns(parameters)
   if (length(formula) == 3 && is.call(formula[[2]]) &&
     identical(formula[[2]][[1]], as.name("cbind"))) {
@@ -1600,13 +1600,13 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
         values."
       ))
     }
-    return(add_multivariate_prior(parameters, formula, module_name, fleet))
+    return(add_multivariate_prior(parameters, formula, module, fleet))
   }
   # The target is its natural label, or its link on the scale it is
   # estimated on, such as log(M).
   left <- formula_target(formula[[2]], "prior")
   target <- left[["label"]]
-  if (module_name %in% "Population" && target %in% prior_quantities) {
+  if (module %in% "Population" && target %in% prior_quantities) {
     if (left[["link"]] != "identity") {
       cli::cli_abort(c(
         "x" = "The prior is on {.code {deparse1(formula[[2]])}}.",
@@ -1635,9 +1635,9 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
       values."
     ))
   }
-  target <- prior_target(parameters, left, module_name, fleet)
+  target <- prior_target(parameters, left, module, fleet)
   prior <- read_prior(formula[[3]], target[["label"]], environment(formula))
-  check_new_prior(parameters, target, module_name)
+  check_new_prior(parameters, target, module)
   template <- prior_template(parameters, target, prior[["distribution"]])
   parameter_rows <- Map(function(row_label, row_value) {
     dplyr::mutate(template, label = row_label, value = row_value)
@@ -1649,7 +1649,7 @@ add_priors <- function(parameters, formula, module_name, fleet = NA_character_,
   )
 }
 
-# The model quantities a prior can name, with module_name "Population": the
+# The model quantities a prior can name, with module "Population": the
 # population quantities by year, and by year and age (R/core_model.R).
 prior_quantities <- c(
   population_quantities_by_year, population_quantities_by_year_age
@@ -1699,7 +1699,7 @@ add_quantity_prior <- function(parameters, target, prior, years, ages) {
   }
   has_penalty <- any(
     parameters[["distribution_type"]] %in% "prior" &
-      parameters[["module_name"]] %in% "Population" &
+      parameters[["module"]] %in% "Population" &
       parameters[["target_label"]] %in% target
   )
   if (has_penalty) {
@@ -1732,7 +1732,7 @@ add_quantity_prior <- function(parameters, target, prior, years, ages) {
   })
   rows <- dplyr::bind_rows(rows, .id = "label") |>
     dplyr::mutate(
-      module_name = "Population", estimation_type = "constant",
+      module = "Population", estimation_type = "not_estimated",
       distribution_type = "prior", distribution = prior[["distribution"]],
       target_label = target
     )
@@ -1854,9 +1854,9 @@ read_prior <- function(prior, target, environment) {
 #'   target's rows, `labels`, the target's natural and working flat labels,
 #'   and `fleets`, the fleets of its rows.
 #' @noRd
-prior_target <- function(parameters, left, module_name, fleet) {
+prior_target <- function(parameters, left, module, fleet) {
   target <- left[["label"]]
-  is_target <- prior_target_rows(parameters, target, module_name, fleet)
+  is_target <- prior_target_rows(parameters, target, module, fleet)
   first_row <- dplyr::slice(parameters, which(is_target)[1])
   transformation <- target_transformation(parameters, first_row)
   check_prior_link(target, left[["link"]], transformation)
@@ -1883,11 +1883,11 @@ prior_target <- function(parameters, left, module_name, fleet) {
 #'
 #' @param parameters The parameter tibble.
 #' @param target The output of prior_target().
-#' @param module_name The target's module.
+#' @param module The target's module.
 #' @noRd
-check_new_prior <- function(parameters, target, module_name) {
+check_new_prior <- function(parameters, target, module) {
   is_repeated <- has_prior(
-    parameters, target[["labels"]], module_name, target[["fleets"]]
+    parameters, target[["labels"]], module, target[["fleets"]]
   )
   if (is_repeated) {
     cli::cli_abort(c(
@@ -1907,7 +1907,7 @@ check_new_prior <- function(parameters, target, module_name) {
 prior_template <- function(parameters, target, distribution) {
   template <- dplyr::slice(parameters, which(target[["is_target"]])[1]) |>
     dplyr::mutate(
-      age = NA, timing = NA, estimation_type = "constant",
+      age = NA, timing = NA, estimation_type = "not_estimated",
       map_group = NA_integer_, re_structure = NA_character_,
       target_label = target[["label"]], distribution_type = "prior",
       distribution = .env[["distribution"]]
@@ -1932,7 +1932,7 @@ prior_template <- function(parameters, target, distribution) {
 #' as 1 density.
 #' @inheritParams add_priors
 #' @noRd
-add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
+add_multivariate_prior <- function(parameters, formula, module, fleet) {
   target_terms <- as.list(formula[[2]])[-1]
   terms <- vapply(target_terms, deparse1, character(1))
   n_targets <- length(terms)
@@ -1943,22 +1943,22 @@ add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
       target, write {.code {terms} ~ normal(mean = , sd = )}."
     ))
   }
-  if (!length(module_name) %in% c(1, n_targets) ||
+  if (!length(module) %in% c(1, n_targets) ||
     !length(fleet) %in% c(1, n_targets)) {
     cli::cli_abort(c(
       "x" = "{.code cbind()} names {n_targets} targets, with
-      {length(module_name)} {.arg module_name} and {length(fleet)}
+      {length(module)} {.arg module} and {length(fleet)}
       {.arg fleet} value{?s}.",
-      "i" = "Give 1 {.arg module_name} and 1 {.arg fleet} shared by all
+      "i" = "Give 1 {.arg module} and 1 {.arg fleet} shared by all
       targets, or 1 per target in the order of {.code cbind()}."
     ))
   }
-  module_name <- rep_len(module_name, n_targets)
+  module <- rep_len(module, n_targets)
   fleet <- rep_len(fleet, n_targets)
   targets <- lapply(seq_len(n_targets), function(index) {
     target <- prior_target(
       parameters, formula_target(target_terms[[index]], "prior"),
-      module_name[index], fleet[index]
+      module[index], fleet[index]
     )
     # Each category reads 1 value of each target. A target with values by
     # year or age has several values in a category, and the prior would
@@ -1974,7 +1974,7 @@ add_multivariate_prior <- function(parameters, formula, module_name, fleet) {
         {.fn add_process}, such as {.code log(M) ~ 1 + (1 | year)}."
       ))
     }
-    check_new_prior(parameters, target, module_name[index])
+    check_new_prior(parameters, target, module[index])
     target
   })
   # 1 parameter named twice, such as cbind(M, log(M)), would be scored as 2
@@ -2151,8 +2151,8 @@ check_multivariate_prior_values <- function(mean, sigma, terms) {
 #' See add_priors() for how targets are named. A target that has its own
 #' process (e.g., log_devs) cannot also take a prior.
 #' @noRd
-prior_target_rows <- function(parameters, target, module_name, fleet) {
-  in_module <- parameters[["module_name"]] == module_name &
+prior_target_rows <- function(parameters, target, module, fleet) {
+  in_module <- parameters[["module"]] == module &
     (is.na(fleet) | parameters[["fleet"]] %in% fleet)
   is_prior_row <- parameters[["distribution_type"]] %in% "prior" &
     !is.na(parameters[["target_label"]])
@@ -2163,22 +2163,22 @@ prior_target_rows <- function(parameters, target, module_name, fleet) {
   # Labels are natural, so a prior on k is `growth_coefficient ~ ...` on k,
   # or `log(growth_coefficient) ~ ...` on the log scale it is estimated on,
   # not `log_growth_coefficient ~ ...`. EWAA has no growth parameters.
-  if (module_name == "Growth") {
+  if (module == "Growth") {
     growth <- dplyr::filter(
       parameters, in_module, is.na(.data[["target_label"]])
     )
-    growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+    growth_type <- unique(stats::na.omit(growth[["form"]]))
     check_growth_has_parameters(growth_type, target, "prior")
     check_old_growth_label(target, growth_scales(growth), "prior")
   }
-  check_target_rows(parameters, is_target, target, module_name, fleet)
+  check_target_rows(parameters, is_target, target, module, fleet)
   # The process on the target names it by its working label (add_process()).
   first_row <- dplyr::slice(parameters, which(is_target)[1])
   process_label <- working_label(
     first_row, target_transformation(parameters, first_row)
   )
   # A transition is found by its name, which add_priors() does not take.
-  if (module_name == "Transition") {
+  if (module == "Transition") {
     cli::cli_abort(c(
       "x" = "Priors on transition parameters are not supported.",
       "i" = "Fix the transition's values, or estimate them with no prior."
@@ -2279,7 +2279,7 @@ check_prior_link <- function(target, link, transformation) {
 #' @return "identity", "log", "logit" or "log_difference".
 #' @noRd
 target_transformation <- function(parameters, row) {
-  if (row[["module_name"]] %in% "Growth" && is.na(row[["target_label"]])) {
+  if (row[["module"]] %in% "Growth" && is.na(row[["target_label"]])) {
     return(growth_scales(parameters)[[row[["label"]]]])
   }
   parameter_rules(row)[["transformation"]]
@@ -2426,12 +2426,6 @@ check_process_link <- function(target, link, transformation) {
 #' @noRd
 is_single_number <- function(value) {
   is.numeric(value) && length(value) == 1 && is.finite(value)
-}
-
-#' "not_estimated" is another name for "constant"
-#' @noRd
-standard_estimation_type <- function(estimation_type) {
-  dplyr::if_else(estimation_type == "not_estimated", "constant", estimation_type)
 }
 
 #' Split a process formula into its target, fixed term and random term
@@ -2620,13 +2614,13 @@ parse_random_term <- function(formula_term) {
 #' The tibble rows of a process's target, by label, module and fleet or
 #' transition
 #' @noRd
-target_rows <- function(parameters, target, module_name, fleet,
+target_rows <- function(parameters, target, module, fleet,
                         transition_name = NA_character_) {
   is_target <- parameters[["label"]] == target &
-    parameters[["module_name"]] == module_name &
+    parameters[["module"]] == module &
     (is.na(fleet) | parameters[["fleet"]] %in% fleet) &
     is.na(parameters[["target_label"]])
-  if (module_name == "Transition") {
+  if (module == "Transition") {
     names <- unique(parameters[["transition_name"]][is_target])
     if (is.na(transition_name) && length(names) > 1) {
       cli::cli_abort(c(
@@ -2638,7 +2632,7 @@ target_rows <- function(parameters, target, module_name, fleet,
     is_target <- is_target & (is.na(transition_name) |
       parameters[["transition_name"]] %in% transition_name)
   }
-  check_target_rows(parameters, is_target, target, module_name, fleet)
+  check_target_rows(parameters, is_target, target, module, fleet)
   is_target
 }
 
@@ -2719,27 +2713,27 @@ flow_level_values <- function(rows, categories) {
 #' Stop when a target names no rows, or rows in more than 1 fleet when no
 #' fleet is given
 #' @noRd
-check_target_rows <- function(parameters, is_target, target, module_name,
+check_target_rows <- function(parameters, is_target, target, module,
                               fleet) {
   if (!any(is_target)) {
-    where <- if (is.na(fleet)) module_name else c(module_name, fleet)
+    where <- if (is.na(fleet)) module else c(module, fleet)
     # q, M and init_naa are parameters of their own module types, not of the
     # fleet or the population.
     own_module <- c(
       q = "Catchability", M = "NaturalMortality",
       init_naa = "InitialNumbers"
     )[target]
-    if (module_name %in% c("Fleet", "Population") && !is.na(own_module)) {
+    if (module %in% c("Fleet", "Population") && !is.na(own_module)) {
       cli::cli_abort(c(
         "x" = "There are no {.val {target}} rows for {.val {where}}.",
         "i" = "{.val {target}} is a parameter of the {own_module} module. Use
-        {.code module_name = \"{own_module}\"}."
+        {.code module = \"{own_module}\"}."
       ))
     }
     cli::cli_abort(c(
       "x" = "There are no {.val {target}} rows for {.val {where}}.",
-      "i" = "Check the label, {.arg module_name} and {.arg fleet}, e.g., with
-      {.code dplyr::distinct(parameters, module_name, fleet, label)}."
+      "i" = "Check the label, {.arg module} and {.arg fleet}, e.g., with
+      {.code dplyr::distinct(parameters, module, fleet, label)}."
     ))
   }
   target_fleets <- unique(stats::na.omit(parameters[["fleet"]][is_target]))
@@ -2757,11 +2751,11 @@ check_target_rows <- function(parameters, is_target, target, module_name,
 #' @param fleets The fleets of the target's rows (NA for a population
 #'   module).
 #' @noRd
-has_prior <- function(parameters, target, module_name, fleets) {
+has_prior <- function(parameters, target, module, fleets) {
   any(
     parameters[["distribution_type"]] %in% "prior" &
       parameters[["target_label"]] %in% target &
-      parameters[["module_name"]] == module_name &
+      parameters[["module"]] == module &
       parameters[["fleet"]] %in% fleets
   )
 }
@@ -2790,7 +2784,7 @@ check_new_target <- function(rows, target) {
 #' @noRd
 all_years <- function(parameters) {
   timing <- stats::na.omit(parameters[["timing"]][
-    !parameters[["module_name"]] %in% "Recruitment"
+    !parameters[["module"]] %in% "Recruitment"
   ])
   seq(min(timing), max(timing))
 }

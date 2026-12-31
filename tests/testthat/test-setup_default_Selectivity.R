@@ -24,7 +24,7 @@ test_that("`setup_default_Selectivity()` works with correct inputs", {
   #' @description Test that default selectivity is logistic with two parameters.
   expect_s3_class(result, "tbl_df")
   expect_equal(nrow(result), 2)
-  expect_true(all(result[["module_name"]] == "Selectivity"))
+  expect_true(all(result[["module"]] == "Selectivity"))
   #' @description Test that default logistic selectivity has its labels and starting values.
   expect_equal(result[["label"]], c("inflection_point", "slope"))
   expect_equal(result[["value"]], c(2, 1))
@@ -42,7 +42,7 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
   result <- setup_default_Selectivity(
     data = data,
     fleet = fleet,
-    module_type = "DoubleLogistic"
+    form = "DoubleLogistic"
   )
 
   #' @description Test that DoubleLogistic returns four selectivity parameters.
@@ -61,7 +61,7 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
   result <- setup_default_Selectivity(
     data = data,
     fleet = fleet,
-    module_type = "AgeSpecific"
+    form = "AgeSpecific"
   )
 
   #' @description Test that AgeSpecific returns n_ages selectivity parameters.
@@ -72,7 +72,7 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
   expect_equal(result[["value"]], stats::plogis(get_ages(data) - 2))
   expect_equal(
     result[["estimation_type"]],
-    c(rep("fixed_effects", n_ages - 1), "constant")
+    c(rep("fixed_effects", n_ages - 1), "not_estimated")
   )
 
   clear()
@@ -101,7 +101,7 @@ test_that("`setup_default_Selectivity()` gives finite AgeSpecific values at old 
   #' @description Test that AgeSpecific gives values below 1 at old ages, so their logit, the scale the model estimates them on, is finite where the logit of a rounded logistic curve would be Inf.
   expect_true(all(is.finite(stats::qlogis(
     setup_default_Selectivity(
-      data = data_40_ages, fleet = fleet, module_type = "AgeSpecific"
+      data = data_40_ages, fleet = fleet, form = "AgeSpecific"
     )[["value"]]
   ))))
 })
@@ -116,7 +116,7 @@ test_that("`setup_default_Selectivity()` returns correct error messages", {
   #' @description Test that a form FIMS does not have returns an error that lists the forms.
   expect_error(
     object = setup_default_Selectivity(
-      data = data, fleet = fleet, module_type = "DomeNormal"
+      data = data, fleet = fleet, form = "DomeNormal"
     ),
     regexp = "Logistic.*DoubleLogistic.*AgeSpecific"
   )

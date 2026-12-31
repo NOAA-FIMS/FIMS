@@ -4,16 +4,13 @@
 \alias{setup_default_Growth}
 \title{Set up default growth parameters}
 \usage{
-setup_default_Growth(
-  data = NULL,
-  module_type = c("EWAA", "VonBertalanffySchnute")
-)
+setup_default_Growth(data = NULL, form = c("EWAA", "VonBertalanffySchnute"))
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
-your long input data. Required when \code{module_type = "VonBertalanffySchnute"}.}
+your long input data. Required when \code{form = "VonBertalanffySchnute"}.}
 
-\item{module_type}{A character string specifying the type of growth module.
+\item{form}{A character string specifying the form of growth.
 The default is \code{"EWAA"}.}
 }
 \value{
@@ -23,7 +20,7 @@ for full column descriptions.
 \description{
 This function creates default growth parameters for a Fisheries Integrated
 Modeling System (FIMS) model. It generates a tibble with fields for
-module name, module type, label, value, and estimation type.
+module, form, label, value, and estimation type.
 }
 \details{
 \code{"VonBertalanffySchnute"} is von Bertalanffy growth through the mean

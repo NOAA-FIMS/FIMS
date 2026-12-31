@@ -16,7 +16,7 @@ like_fit <- list(
   estimates = data.frame(
     value_log_rzero = rep(13:15, each = 2),
     label = rep(c("catch_expected", "log_devs"), 3),
-    module_name = rep(c("Fleet", "Recruitment"), 3),
+    module = rep(c("Fleet", "Recruitment"), 3),
     lpdf = c(-8, -3, -5, -1, -7, -2)
   )
 )
@@ -36,9 +36,9 @@ test_that("plot_likelihood() works with correct inputs", {
     expected = data.frame(x = 13:15, y = c(5, 0, 3)),
     ignore_attr = TRUE
   )
-  #' @description Test that plot_likelihood() draws the same total when the components are grouped by module_name.
+  #' @description Test that plot_likelihood() draws the same total when the components are grouped by module.
   expect_equal(
-    object = total_rows("module_name"),
+    object = total_rows("module"),
     expected = total_rows("label")
   )
 })

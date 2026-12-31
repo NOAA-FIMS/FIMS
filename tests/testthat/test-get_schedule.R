@@ -14,10 +14,10 @@ default_parameters <- setup_default_parameters(data = data_4_model)
 n_years <- get_n_years(data_4_model)
 
 #' A schedule input row
-schedule_input <- function(module_name, label, value, timing = NA_real_) {
+schedule_input <- function(module, label, value, timing = NA_real_) {
   tibble::tibble(
-    module_name = module_name, label = label, value = value,
-    timing = timing, estimation_type = "constant"
+    module = module, label = label, value = value,
+    timing = timing, estimation_type = "not_estimated"
   )
 }
 
@@ -162,9 +162,9 @@ test_that("get_schedule() returns correct outputs for edge cases", {
   male_unfished <- two_sex |>
     dplyr::filter(!(label %in% "Fmort_multiplier" & fleet %in% "fleet1")) |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+      module = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
       sex = c("female", "male"), value = c(1, 0),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     ))
   schedule <- get_schedule(male_unfished, two_sex_data) |>
     expect_output()
@@ -264,7 +264,7 @@ test_that("get_schedule() returns correct error messages", {
       ),
       data_4_model
     ),
-    regexp = "module_name.*\"Population\""
+    regexp = "module.*\"Population\""
   )
   #' @description Test that get_schedule() refuses a spawning fraction for some years only.
   expect_error(
@@ -325,17 +325,16 @@ test_that("get_schedule() returns correct error messages", {
     object = get_schedule(list(model_data = list())),
     regexp = "has no schedule"
   )
-  # "not_estimated" is a name add_process() takes, not the parameter tibble.
-  not_estimated_multiplier <- two_sex |>
+  unknown_multiplier <- two_sex |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "Fmort_multiplier", "not_estimated", estimation_type
+      label == "Fmort_multiplier", "fixed", estimation_type
     ))
   #' @description Test that get_schedule() stops for an unknown estimation_type on an Fmort_multiplier row with the message for an unknown type, as initialize_fims() does, before the F checks of the build read it as estimated.
   expect_error(
-    object = get_schedule(not_estimated_multiplier, two_sex_data),
+    object = get_schedule(unknown_multiplier, two_sex_data),
     regexp = paste0(
       "must\\s+be\\s+one\\s+of(.|\n)*Invalid\\s+values\\s+found:\\s+",
-      "\"not_estimated\""
+      "\"fixed\""
     )
   )
 })

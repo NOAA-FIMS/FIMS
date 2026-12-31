@@ -18,8 +18,8 @@ test_that("`setup_default_Growth()` works with correct inputs", {
   #' @description Test that output is a one-row tibble for Growth/EWAA defaults.
   expect_s3_class(result, "tbl_df")
   expect_equal(nrow(result), 1)
-  expect_equal(unique(result[["module_name"]]), "Growth")
-  expect_equal(unique(result[["module_type"]]), "EWAA")
+  expect_equal(unique(result[["module"]]), "Growth")
+  expect_equal(unique(result[["form"]]), "EWAA")
 
   clear()
 })
@@ -33,7 +33,7 @@ test_that("`setup_default_Growth()` requires empirical weight-at-age data for EW
   expect_error(
     setup_default_Growth(
       data = data_without_weight_at_age,
-      module_type = "EWAA"
+      form = "EWAA"
     ),
     regexp = "requires empirical weight-at-age data"
   )
@@ -45,7 +45,7 @@ test_that("`setup_default_Growth()` requires empirical weight-at-age data for EW
     FIMSFrame()
   #' @description Test that explicit EWAA setup errors when the only weight-at-age rows have a fleet name, as they are not the population weight at age.
   expect_error(
-    setup_default_Growth(data = fleet_only_frame, module_type = "EWAA"),
+    setup_default_Growth(data = fleet_only_frame, form = "EWAA"),
     regexp = "rows\\s+with\\s+`fleet = NA`"
   )
 
@@ -58,9 +58,9 @@ test_that("`setup_default_Growth()` requires empirical weight-at-age data for EW
 
 ## Error handling ----
 test_that("`setup_default_Growth()` returns correct error messages", {
-  #' @description Test that unsupported module_type returns expected error.
+  #' @description Test that unsupported form returns expected error.
   expect_error(
-    object = setup_default_Growth(module_type = "invalid"),
+    object = setup_default_Growth(form = "invalid"),
     regexp = "not \"invalid\""
   )
 

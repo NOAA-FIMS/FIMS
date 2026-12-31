@@ -19,18 +19,18 @@ data_von_bertalanffy <- data_big_growth |>
 growth_parameters <- setup_default_parameters(data = data_von_bertalanffy) |>
   dplyr::mutate(
     estimation_type = dplyr::if_else(
-      module_name == "Growth", estimation_type, "constant"
+      module == "Growth", estimation_type, "not_estimated"
     ),
     distribution_type = dplyr::if_else(
-      module_name == "Recruitment", NA_character_, distribution_type
+      module == "Recruitment", NA_character_, distribution_type
     ),
     distribution = dplyr::if_else(
-      module_name == "Recruitment", NA_character_, distribution
+      module == "Recruitment", NA_character_, distribution
     ),
     value = dplyr::case_when(
-      module_name == "Growth" & label == "mean_length_young" ~ 289,
-      module_name == "Growth" & label == "mean_length_old" ~ 835,
-      module_name == "Growth" & label == "growth_coefficient" ~ 0.236,
+      module == "Growth" & label == "mean_length_young" ~ 289,
+      module == "Growth" & label == "mean_length_old" ~ 835,
+      module == "Growth" & label == "growth_coefficient" ~ 0.236,
       .default = value
     )
   )
@@ -60,7 +60,7 @@ mean_length_old_at_start <- function(parameters) {
     row = get_estimates(
       FIMSFit(input = input, obj = obj, sdreport = sdreport)
     ) |>
-      dplyr::filter(module_name == "Growth", label == "mean_length_old"),
+      dplyr::filter(module == "Growth", label == "mean_length_old"),
     draw_sd = stats::sd(
       mean_length_young + exp(draws[, "Growth.log_difference_mean_length_old"])
     )
@@ -69,10 +69,10 @@ mean_length_old_at_start <- function(parameters) {
 
 ## IO correctness ----
 test_that("`parameter_rows()` works with correct inputs", {
-  for (young in c("fixed_effects", "constant")) {
+  for (young in c("fixed_effects", "not_estimated")) {
     mean_length_old <- growth_parameters |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        module_name == "Growth" & label == "mean_length_young",
+        module == "Growth" & label == "mean_length_young",
         young, estimation_type
       )) |>
       mean_length_old_at_start()

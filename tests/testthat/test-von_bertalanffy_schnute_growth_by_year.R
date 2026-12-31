@@ -66,7 +66,7 @@ von_bertalanffy_parameters <- setup_default_parameters(
   data = data_von_bertalanffy
 ) |>
   dplyr::mutate(estimation_type = dplyr::if_else(
-    module_name == "Growth" & !startsWith(label, "reference_age"),
+    module == "Growth" & !startsWith(label, "reference_age"),
     "fixed_effects", estimation_type
   ))
 
@@ -78,7 +78,7 @@ von_bertalanffy_parameters <- setup_default_parameters(
 #' @param map_group The map group of each year, or NA.
 with_growth_by_year <- function(parameters, label, value,
                                 map_group = NA_integer_) {
-  is_label <- parameters[["module_name"]] %in% "Growth" &
+  is_label <- parameters[["module"]] %in% "Growth" &
     parameters[["label"]] == label
   dplyr::bind_rows(
     parameters[!is_label, ],
@@ -304,7 +304,7 @@ test_that("a model with growth by year gives the known objective and lengths", {
     initialize_fims(data = data_von_bertalanffy) |>
     fit_fims(optimize = FALSE)
   estimates <- get_estimates(old_fit) |>
-    dplyr::filter(module_name == "Growth", label == "mean_length_old")
+    dplyr::filter(module == "Growth", label == "mean_length_old")
   #' @description Test that `get_estimates()` reports L2 by year on the natural scale, from its estimates of log(L2 - L1).
   expect_equal(
     object = estimates[["estimated"]][order(estimates[["year"]])],
@@ -320,7 +320,7 @@ test_that("a model with growth by year gives the known objective and lengths", {
     initialize_fims(data = data_von_bertalanffy) |>
     fit_fims(optimize = FALSE)
   estimates <- get_estimates(young_fit) |>
-    dplyr::filter(module_name == "Growth", label == "mean_length_young")
+    dplyr::filter(module == "Growth", label == "mean_length_young")
   #' @description Test that `get_estimates()` reports L1 by year on the natural scale, from its estimates on the logit scale below a constant L2.
   expect_equal(
     object = estimates[["estimated"]][order(estimates[["year"]])],
@@ -479,7 +479,7 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` returns correct error mess
   expect_error(
     object = von_bertalanffy_parameters |>
       dplyr::mutate(timing = dplyr::if_else(
-        module_name == "Growth" & label == "growth_coefficient", 5, timing
+        module == "Growth" & label == "growth_coefficient", 5, timing
       )) |>
       initialize_fims(data = data_von_bertalanffy),
     regexp = "Growth.growth_coefficient\"\\s+has\\s+1\\s+row.*timing.*of\\s+5"

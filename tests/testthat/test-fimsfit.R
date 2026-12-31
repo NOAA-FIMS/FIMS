@@ -399,11 +399,11 @@ test_that("fit_fims() errors when optimization fails to converge", {
     ) |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "sd",
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     )
 
   initialized_model <- parameters_4_model |>
@@ -458,12 +458,12 @@ test_that("fit_fims() errors when optimization fails to converge", {
   ) |>
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "InitialNumbers",
+        module = "InitialNumbers",
         label = "init_naa",
         age = 1,
         value = 1e308
       ),
-      by = c("module_name", "label", "age")
+      by = c("module", "label", "age")
     ) |>
     initialize_fims(data = data_4_model)
   test_results <- suppressWarnings(suppressMessages(
@@ -504,7 +504,7 @@ default_parameters <- setup_default_parameters(data_10_years)
 blocked_fit <- default_parameters |>
   add_process(
     log(Fmort) ~ cut(year, c(-Inf, 2, Inf)),
-    module_name = "Fleet",
+    module = "Fleet",
     fleet = "fleet1"
   ) |>
   initialize_fims(data = data_10_years) |>
@@ -514,7 +514,7 @@ blocked_estimates <- get_estimates(blocked_fit)
 # Every value held constant. The recruitment deviations have no process
 # distribution, because a process needs an estimated value to score.
 all_constant_input <- default_parameters |>
-  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::filter(module != "Recruitment") |>
   dplyr::bind_rows(
     setup_default_Recruitment(
       data = data_10_years,
@@ -524,7 +524,7 @@ all_constant_input <- default_parameters |>
   dplyr::mutate(
     estimation_type = dplyr::if_else(
       estimation_type %in% c("fixed_effects", "random_effects"),
-      "constant",
+      "not_estimated",
       estimation_type
     )
   ) |>
@@ -534,7 +534,7 @@ all_constant_input <- default_parameters |>
 test_that("`fit_fims()` gives values that share a map_group 1 estimate", {
   fleet1_fmort <- blocked_estimates |>
     dplyr::filter(
-      module_name == "Fleet",
+      module == "Fleet",
       fleet == "fleet1",
       label == "Fmort"
     )
@@ -567,7 +567,7 @@ test_that("`fit_fims()` gives values that share a map_group 1 estimate", {
 
 test_that("`fit_fims()` holds constant values at their starting values", {
   constant_rows <- blocked_estimates |>
-    dplyr::filter(estimation_type == "constant")
+    dplyr::filter(estimation_type == "not_estimated")
   #' @description Test that `fit_fims()` gives every constant value an NA standard error.
   expect_true(all(is.na(constant_rows[["uncertainty"]])))
   #' @description Test that `fit_fims()` keeps every constant value at its starting value.
@@ -593,7 +593,7 @@ test_that("`fit_fims()` gives standard errors when only a later fleet has length
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         estimation_type == "fixed_effects" & label != "R0",
-        "constant",
+        "not_estimated",
         estimation_type
       )
     ) |>
@@ -639,7 +639,7 @@ test_that("`fit_fims()` reads shared and constant values from a map edited by na
   #' @description Test that `fit_fims()` lists a value mapped to NA by name as constant.
   expect_equal(
     object = rzero[["estimation_type"]],
-    expected = "constant"
+    expected = "not_estimated"
   )
 
   # Setting 1 element to NA keeps its level in the factor's levels.
@@ -683,10 +683,10 @@ test_that("`fit_fims()` gives a process the same objective with values shared in
   process_parameters <- default_parameters |>
     add_process(
       log(Fmort) ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",
-      sd = list(value = 1, estimation_type = "constant")
+      sd = list(value = 1, estimation_type = "not_estimated")
     )
   hand_shared_input <- initialize_fims(
     process_parameters,
@@ -876,12 +876,12 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
   # Default AgeSpecific survey selectivity, whose oldest age is constant at
   # plogis(10). The process sd is held constant (see ?add_process).
   age_specific_parameters <- default_parameters |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(
       setup_default_Selectivity(
         data = data_10_years,
         fleet = "survey1",
-        module_type = "AgeSpecific"
+        form = "AgeSpecific"
       )
     )
   get_selectivity <- function(fit) {
@@ -891,7 +891,7 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
   # Squared differences between the logits of neighboring estimated ages.
   roughness <- function(selectivity) {
     estimated <- selectivity[["estimated"]][
-      selectivity[["estimation_type"]] != "constant"
+      selectivity[["estimation_type"]] != "not_estimated"
     ]
     sum(diff(stats::qlogis(estimated))^2)
   }
@@ -908,15 +908,15 @@ test_that("`fit_fims()` fits a random walk by age on age-specific selectivity", 
     fit <- age_specific_parameters |>
       add_process(
         logit(sel_at_age) ~ rw(1 | age),
-        module_name = "Selectivity",
+        module = "Selectivity",
         fleet = "survey1",
         estimation_type = estimation_type,
-        sd = list(value = 0.5, estimation_type = "constant")
+        sd = list(value = 0.5, estimation_type = "not_estimated")
       ) |>
       initialize_fims(data = data_10_years) |>
       fit_fims()
     selectivity <- get_selectivity(fit)
-    estimated_ages <- selectivity[["estimation_type"]] != "constant"
+    estimated_ages <- selectivity[["estimation_type"]] != "not_estimated"
     estimated_selectivity <- selectivity[["estimated"]]
     #' @description Test that `fit_fims()` gives no FAIL in `get_convergence()` with a penalized or integrated random walk by age on age-specific selectivity.
     expect_false(any(get_convergence(fit)[["severity"]] == "FAIL"))
@@ -957,7 +957,7 @@ test_that("`fit_fims()` returns correct outputs for edge cases", {
     dplyr::mutate(
       estimation_type = dplyr::if_else(
         estimation_type == "fixed_effects",
-        "constant",
+        "not_estimated",
         estimation_type
       )
     ) |>
@@ -1028,7 +1028,7 @@ test_that("`fit_fims()` returns correct error messages", {
   prior_input <- default_parameters |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 0.5),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     initialize_fims(data = data_10_years)
@@ -1047,14 +1047,14 @@ test_that("`fit_fims()` returns correct error messages", {
   process_parameters <- default_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "Fmort" & fleet %in% "fleet1" & timing == 2,
-      "constant", estimation_type
+      "not_estimated", estimation_type
     )) |>
     add_process(
       log(Fmort) ~ 1 + (1 | year),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1",
       estimation_type = "fixed_effects",
-      sd = list(value = 1, estimation_type = "constant")
+      sd = list(value = 1, estimation_type = "not_estimated")
     )
   process_input <- suppressWarnings(
     initialize_fims(process_parameters, data = data_10_years)
@@ -1128,7 +1128,7 @@ test_that("`fit_fims()` stops when a hidden coercion warning leaves a wrong obje
   parameters <- default_parameters |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        module_name == "Maturity", "fixed_effects", estimation_type
+        module == "Maturity", "fixed_effects", estimation_type
       )
     )
   #' @description Test that `fit_fims()` errors when the objective on the tape differs from the plain-R report because R's coercion warning was hidden.
@@ -1151,7 +1151,7 @@ test_that("`fit_fims()` stops when the model turns a constant parameter into an 
   constant_selectivity <- default_parameters |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        module_name == "Selectivity", "constant", estimation_type
+        module == "Selectivity", "not_estimated", estimation_type
       )
     )
   #' @description Test that `fit_fims()` errors when the model turns a constant parameter into an ordinary number, which gives no warning.

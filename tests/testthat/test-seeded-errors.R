@@ -43,11 +43,11 @@ record_model <- function(input) {
 
 #' The selectivity forms with the function of 1 form replaced
 #'
-#' @param module_type The module type, e.g., "Logistic".
+#' @param form The module type, e.g., "Logistic".
 #' @param module_function The function to use for it.
-with_selectivity_function <- function(module_type, module_function) {
+with_selectivity_function <- function(form, module_function) {
   forms <- original_selectivity_forms
-  forms[[module_type]][["evaluate"]] <- module_function
+  forms[[form]][["evaluate"]] <- module_function
   forms
 }
 
@@ -197,7 +197,7 @@ test_that("initial numbers at an age the model does not have stop the model", {
 test_that("a missing age among more than 20 ages is named", {
   # cli shortens a list of more than 20 values, which would hide age 22.
   init_30 <- tibble::tibble(
-    module_name = "InitialNumbers", module_type = "Free",
+    module = "InitialNumbers", form = "Free",
     fleet = NA_character_, label = "init_naa",
     timing = NA_real_, age = c(setdiff(1:30, 22), 40), value = 1
   )
@@ -213,8 +213,8 @@ test_that("M by age in only some years stops the model", {
   m_row <- dplyr::filter(default_parameters, label == "M")
   m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
     dplyr::mutate(
-      module_name = "NaturalMortality", module_type = m_row[["module_type"]],
-      label = "M", value = m_row[["value"]], estimation_type = "constant"
+      module = "NaturalMortality", form = m_row[["form"]],
+      label = "M", value = m_row[["value"]], estimation_type = "not_estimated"
     )
   without_m <- dplyr::filter(default_parameters, label != "M")
   some_years <- dplyr::bind_rows(
@@ -256,8 +256,8 @@ test_that("M with no age in some years and by age in others stops the model", {
   m_row <- dplyr::filter(default_parameters, label == "M")
   m_by_age_and_year <- tidyr::expand_grid(timing = years, age = ages) |>
     dplyr::mutate(
-      module_name = "NaturalMortality", module_type = m_row[["module_type"]],
-      label = "M", value = m_row[["value"]], estimation_type = "constant"
+      module = "NaturalMortality", form = m_row[["form"]],
+      label = "M", value = m_row[["value"]], estimation_type = "not_estimated"
     )
   # 1 row with no age in year 1, and rows by age in the other years.
   no_age_in_year_1 <- dplyr::bind_rows(
@@ -494,7 +494,7 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
     ) |>
       dplyr::bind_rows()
     double_logistic_input <- default_parameters |>
-      dplyr::filter(module_name != "Selectivity") |>
+      dplyr::filter(module != "Selectivity") |>
       dplyr::bind_rows(double_logistic) |>
       initialize_fims(data = data_4_model)
     #' @description Test that fit_fims() stops with its own message when a module function uses which.max() on an estimated value.

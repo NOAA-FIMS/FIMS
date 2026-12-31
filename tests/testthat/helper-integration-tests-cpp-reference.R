@@ -15,8 +15,10 @@
 #' `parameters` row has its natural label and value, such as q = exp(log_q),
 #' so the RTMB model reads the same values. Each `values` row has its natural
 #' label, as rtmb_parameter_keys() keys the RTMB values, and keeps its value
-#' and gradient, as both models estimate on the same scale. The fixture
-#' itself keeps what C++ FIMS was given.
+#' and gradient, as both models estimate on the same scale. The C++ columns
+#' module_name and module_type are module and form here, and the C++
+#' estimation type "constant" is "not_estimated". The fixture itself keeps
+#' what C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
@@ -55,12 +57,18 @@ with_module_types <- function(cpp_reference) {
     log_sd = list(label = "sd", natural = exp)
   )
   convert <- function(table, is_parameters) {
+    table <- dplyr::rename(table, module = "module_name")
+    if (is_parameters) {
+      table <- dplyr::rename(table, form = "module_type")
+      is_constant <- table[["estimation_type"]] %in% "constant"
+      table[["estimation_type"]][is_constant] <- "not_estimated"
+    }
     for (move in moves) {
-      is_moved <- table[["module_name"]] %in% move[["from"]] &
+      is_moved <- table[["module"]] %in% move[["from"]] &
         table[["label"]] %in% move[["label"]]
-      table[["module_name"]][is_moved] <- move[["to"]]
+      table[["module"]][is_moved] <- move[["to"]]
       if (is_parameters) {
-        table[["module_type"]][is_moved] <- move[["form"]]
+        table[["form"]][is_moved] <- move[["form"]]
       }
     }
     for (old_label in names(renamed)) {
@@ -111,7 +119,7 @@ rtmb_objective <- function(parameters, data, laplace = FALSE, get_sd = FALSE) {
 #'
 #' Gives the keys of cpp_parameter_keys() in
 #' data-raw/integration_cpp_reference.R, with the natural labels of
-#' with_module_types(): `module_name`, `fleet`, the natural tibble `label`,
+#' with_module_types(): `module`, `fleet`, the natural tibble `label`,
 #' such as q (growth parameters keep their natural-scale label, as in C++),
 #' and the position among the estimated values of that parameter in tibble
 #' row order.
@@ -129,14 +137,14 @@ rtmb_parameter_keys <- function(par_names, parameter_table) {
     paste(parameter_table[["rtmb_name"]], parameter_table[["rtmb_level"]])
   )
   tibble::tibble(
-    module_name = parameter_table[["module_name"]][row],
+    module = parameter_table[["module"]][row],
     fleet = parameter_table[["fleet"]][row],
     label = parameter_table[["original_label"]][row],
     parameter_id = parameter_table[["parameter_id"]][row]
   ) |>
     dplyr::mutate(
       position = rank(parameter_id),
-      .by = c("module_name", "fleet", "label")
+      .by = c("module", "fleet", "label")
     )
 }
 
@@ -147,7 +155,7 @@ rtmb_parameter_keys <- function(par_names, parameter_table) {
 #' @return An integer vector, `NA` where a C++ value has no RTMB value.
 order_like_cpp <- function(rtmb_keys, cpp_values) {
   key <- function(x) {
-    paste(x[["module_name"]], x[["fleet"]], x[["label"]], x[["position"]])
+    paste(x[["module"]], x[["fleet"]], x[["label"]], x[["position"]])
   }
   match(key(cpp_values), key(rtmb_keys))
 }

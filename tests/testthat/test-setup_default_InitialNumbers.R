@@ -19,24 +19,24 @@ test_that("setup_default_InitialNumbers() works with correct inputs", {
   expect_equal(
     object = setup_default_InitialNumbers(data_4_model)[
       c(
-        "module_name", "module_type", "label", "age", "value",
+        "module", "form", "label", "age", "value",
         "estimation_type"
       )
     ],
     expected = tibble::tibble(
-      module_name = "InitialNumbers", module_type = "Equilibrium",
+      module = "InitialNumbers", form = "Equilibrium",
       label = "log_init_rzero_offset", age = NA_real_, value = 0,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   )
   free <- setup_default_InitialNumbers(data_4_model, "Free")
   #' @description Test that the Free form has 1 estimated init_naa per age.
   expect_equal(
     object = free[
-      c("module_name", "module_type", "label", "age", "estimation_type")
+      c("module", "form", "label", "age", "estimation_type")
     ],
     expected = tibble::tibble(
-      module_name = "InitialNumbers", module_type = "Free",
+      module = "InitialNumbers", form = "Free",
       label = "init_naa", age = as.numeric(ages),
       estimation_type = "fixed_effects"
     )

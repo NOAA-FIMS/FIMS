@@ -17,7 +17,7 @@ fit_big_unoptimized <- FIMS:::fit_big_unoptimized
 ## IO correctness ----
 # Define the expected column names for the estimates tibble
 expected_colnames <- c(
-  "module_name", "module_id", "module_type", "label", "type", "type_id",
+  "module", "module_id", "form", "label", "type", "type_id",
   "parameter_id", "fleet", "population", "year", "age", "length",
   "input", "estimated", "expected", "observed",
   "estimation_type", "uncertainty",
@@ -72,7 +72,7 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        .data$module_name == "Recruitment" & .data$label == "sd",
+        .data$module == "Recruitment" & .data$label == "sd",
         "fixed_effects",
         .data$estimation_type
       )
@@ -84,7 +84,7 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   # The parameter table labels the sd by the log scale it is estimated on.
   sd_id <- get_input(fit)[["parameter_table"]] |>
     dplyr::filter(
-      .data[["module_name"]] == "Recruitment",
+      .data[["module"]] == "Recruitment",
       .data[["label"]] == "log_sd"
     ) |>
     dplyr::pull(.data[["parameter_id"]])
@@ -94,17 +94,17 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   #' @description Test that `get_estimates()` reports the recruitment `sd` under the module that owns the recruitment deviations.
   log_devs_module_id <- estimates |>
     dplyr::filter(
-      .data$module_name == "Recruitment",
+      .data$module == "Recruitment",
       .data$label == "log_devs"
     ) |>
     dplyr::pull(.data$module_id) |>
     unique()
   expect_equal(
     object = unlist(sd_rows[c(
-      "module_name", "module_id", "label", "distribution", "estimation_type"
+      "module", "module_id", "label", "distribution", "estimation_type"
     )]),
     expected = c(
-      module_name = "Recruitment",
+      module = "Recruitment",
       module_id = as.character(log_devs_module_id),
       label = "sd",
       distribution = "normal",
@@ -115,7 +115,7 @@ test_that("`get_estimates()` reports distribution parameters by id", {
   expect_equal(
     object = sum(
       estimates[["label"]] %in% c("sd", "log_sd") &
-        estimates[["module_name"]] != "Recruitment",
+        estimates[["module"]] != "Recruitment",
       na.rm = TRUE
     ),
     expected = 0
@@ -132,7 +132,7 @@ test_that("`get_estimates()` reports the log density of each value", {
   deviations <- seq(-1, 1, length.out = sum(is_log_devs))
   parameters[["value"]][is_log_devs] <- deviations
   recruitment_sd <- parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::filter(module == "Recruitment", label == "sd") |>
     dplyr::pull(value)
   fit <- parameters |>
     initialize_fims(data = data_4_model) |>
@@ -179,7 +179,7 @@ test_that("`get_estimates()` gives each data row's fitted uncertainty, which ref
   # The survey index sd is estimated, from its Data row.
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Data", fleet = "survey1", label = "index_log_sd",
+      module = "Data", fleet = "survey1", label = "index_log_sd",
       value = log(0.2), estimation_type = "fixed_effects"
     ))
   fit <- parameters |>
@@ -187,7 +187,7 @@ test_that("`get_estimates()` gives each data row's fitted uncertainty, which ref
     fit_fims(optimize = TRUE, get_sd = FALSE)
   estimates <- get_estimates(fit)
   estimated_sd <- estimates |>
-    dplyr::filter(module_name == "Data", label == "index_log_sd") |>
+    dplyr::filter(module == "Data", label == "index_log_sd") |>
     dplyr::pull(estimated) |>
     exp()
   #' @description Test that each survey index row's fitted uncertainty has the estimated sdlog, at 6 significant digits.
@@ -230,7 +230,7 @@ test_that("`get_estimates()` gives each data row's fitted uncertainty, which ref
   # The index sd is now fixed at its estimate in the data, so the Data row
   # is left out.
   refit <- parameters |>
-    dplyr::filter(module_name != "Data") |>
+    dplyr::filter(module != "Data") |>
     initialize_fims(data = FIMSFrame(refit_data)) |>
     fit_fims(optimize = TRUE, get_sd = FALSE)
   #' @description Test that the fit to the data with the fitted uncertainty, and the index sd fixed there, has the objective of the fit that estimated the sd.
@@ -260,10 +260,10 @@ test_that("`get_estimates()` keeps fleet names with spaces and quotes", {
   estimates <- get_estimates(fit)
   #' @description Test that `get_estimates()` returns fleet names with spaces and quotes exactly as given in the data.
   expect_setequal(
-    object = unique(estimates[["fleet"]][estimates[["module_name"]] == "Fleet"]),
+    object = unique(estimates[["fleet"]][estimates[["module"]] == "Fleet"]),
     expected = unname(fleet_names)
   )
-  selectivity_rows <- estimates[["module_name"]] == "Selectivity"
+  selectivity_rows <- estimates[["module"]] == "Selectivity"
   # Each fleet gets its own selectivity module, created in fleet order
   #' @description Test that `get_estimates()` gives each selectivity row the name of its own fleet.
   expect_equal(
@@ -396,18 +396,18 @@ test_that("`get_estimates()` works for a model without random effects", {
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        .data$module_name == "Recruitment" & .data$label == "log_devs",
-        "constant",
+        .data$module == "Recruitment" & .data$label == "log_devs",
+        "not_estimated",
         .data$estimation_type
       ),
       distribution_type = dplyr::if_else(
-        .data$module_name == "Recruitment" &
+        .data$module == "Recruitment" &
           .data$label %in% recruitment_deviations,
         NA_character_,
         .data$distribution_type
       ),
       distribution = dplyr::if_else(
-        .data$module_name == "Recruitment" &
+        .data$module == "Recruitment" &
           .data$label %in% recruitment_deviations,
         NA_character_,
         .data$distribution
@@ -432,7 +432,7 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
   age_specific <- setup_default_Selectivity(
     data = data_4_model,
     fleet = "survey1",
-    module_type = "AgeSpecific"
+    form = "AgeSpecific"
   )
   # 1 set of values per year, in year-major order, with a different value for
   # each year and age so the labels can be checked against the values
@@ -446,11 +446,11 @@ test_that("`get_estimates()` works with time-varying age-specific selectivity", 
       ),
       value = stats::plogis(rep(seq_len(n_years), each = n_ages) / 10 +
         rep(seq_len(n_ages), times = n_years) / 100),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::filter(
-      !(.data$fleet == "survey1" & .data$module_name == "Selectivity")
+      !(.data$fleet == "survey1" & .data$module == "Selectivity")
     ) |>
     dplyr::bind_rows(age_specific_by_year)
   fit <- parameters |>
@@ -820,7 +820,7 @@ test_that("`get_estimates()` lists a process sd and conditional age-at-length", 
   process_fit <- setup_default_parameters(data_4_model) |>
     add_process(
       log(q) ~ 1 + (1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     initialize_fims(data = data_4_model) |>
@@ -886,19 +886,19 @@ test_that("`get_estimates()` leaves the process columns NA on constant process v
   # estimates its sd, so initialize_fims() warns.
   parameters <- setup_default_parameters(data_10_years) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "log_devs" & timing == 10, "constant", estimation_type
+      label == "log_devs" & timing == 10, "not_estimated", estimation_type
     ))
   is_log_devs <- parameters[["label"]] %in% "log_devs"
   deviations <- seq(-0.5, 0.5, length.out = sum(is_log_devs))
   parameters[["value"]][is_log_devs] <- deviations
   recruitment_sd <- parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::filter(module == "Recruitment", label == "sd") |>
     dplyr::pull(value)
   input <- suppressWarnings(initialize_fims(parameters, data = data_10_years))
   log_devs <- fit_fims(input, optimize = FALSE) |>
     get_estimates() |>
     dplyr::filter(label == "log_devs")
-  is_constant <- log_devs[["estimation_type"]] == "constant"
+  is_constant <- log_devs[["estimation_type"]] == "not_estimated"
   log_density <- stats::dnorm(deviations, 0, recruitment_sd, log = TRUE)
   #' @description Test that `get_estimates()` gives each estimated recruitment deviation its Normal(0, sd) log density when another deviation is constant.
   expect_equal(

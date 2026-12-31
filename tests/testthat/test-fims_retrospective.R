@@ -152,10 +152,10 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
   )
   bins_frame <- FIMSFrame(bins_data)
   growth_parameters <- setup_default_parameters(bins_frame) |>
-    dplyr::filter(module_name != "Growth") |>
+    dplyr::filter(module != "Growth") |>
     dplyr::bind_rows(setup_default_Growth(
       data = bins_frame,
-      module_type = "VonBertalanffySchnute"
+      form = "VonBertalanffySchnute"
     ))
   # Peeling 1 year removes every row after year 29, including catch, except the
   # weight at age for year 30. It keeps the length_bin rows, which have no
@@ -168,10 +168,10 @@ test_that("run_modified_data_fims() removes catch and keeps length_bin rows", {
   )
   peeled_frame <- FIMSFrame(peeled_data)
   peeled_parameters <- setup_default_parameters(peeled_frame) |>
-    dplyr::filter(module_name != "Growth") |>
+    dplyr::filter(module != "Growth") |>
     dplyr::bind_rows(setup_default_Growth(
       data = peeled_frame,
-      module_type = "VonBertalanffySchnute"
+      form = "VonBertalanffySchnute"
     ))
 
   # setup_default_parameters() needs the population weight at age to choose

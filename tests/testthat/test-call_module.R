@@ -180,16 +180,16 @@ taped_form_inputs <- c(
   "cohort_log_devs"
 )
 declared_forms <- FIMS:::declared_forms()
-form_tables <- Map(function(forms, module_name) {
+form_tables <- Map(function(forms, module) {
   input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))
   list(
     functions = lapply(forms, `[[`, "evaluate"),
     # The model calls a form 1 year at a time (evaluate_by_year()), so a
     # label by year, such as AgeSpecific M, gives its first year.
-    default_rows = function(module_type) {
-      FIMS:::form_rows(forms, module_type, data_4_model) |>
+    default_rows = function(form) {
+      FIMS:::form_rows(forms, form, data_4_model) |>
         dplyr::filter(is.na(timing) | timing == get_start_year(data_4_model)) |>
-        dplyr::mutate(module_name = .env$module_name)
+        dplyr::mutate(module = .env$module)
     },
     data_inputs = form_inputs[setdiff(input_names, taped_form_inputs)],
     taped_inputs = form_inputs[intersect(input_names, taped_form_inputs)]
@@ -216,13 +216,13 @@ module_tables <- c(form_tables, list(
 test_that("every module type in the `call_module()` tables runs, and its tape matches plain R", {
   for (module_family in names(module_tables)) {
     module_table <- module_tables[[module_family]]
-    for (module_type in names(module_table[["functions"]])) {
-      module <- paste(module_family, module_type)
-      module_function <- module_table[["functions"]][[module_type]]
+    for (form in names(module_table[["functions"]])) {
+      module <- paste(module_family, form)
+      module_function <- module_table[["functions"]][[form]]
       data_inputs <- inputs_of(module_function, module_table[["data_inputs"]])
       taped_inputs <- inputs_of(module_function, module_table[["taped_inputs"]])
       inputs <- inputs_of(module_function, c(data_inputs, taped_inputs))
-      parameters <- module_table[["default_rows"]](module_type) |>
+      parameters <- module_table[["default_rows"]](form) |>
         parameters_by_label()
       #' @description Test that the arguments of each module function, other than its inputs, are the labels setup_default_*() writes for its module type.
       expect_equal(
@@ -234,7 +234,7 @@ test_that("every module type in the `call_module()` tables runs, and its tape ma
       output <- do.call(
         FIMS:::call_module,
         c(
-          list(module_table[["functions"]], module_type), inputs,
+          list(module_table[["functions"]], form), inputs,
           list(parameters = parameters)
         )
       )
@@ -289,7 +289,7 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
 
   for (growth_case in names(growth_cases)) {
     rows <- growth_cases[[growth_case]]
-    growth_module <- FIMS:::growth_modules[[unique(rows[["module_type"]])]]
+    growth_module <- FIMS:::growth_modules[[unique(rows[["form"]])]]
     parameters <- parameters_by_label(rows)
     inputs <- growth_module[["inputs"]](data_4_model, rows)
     # evaluate_growth() calls growth with do.call(), not call_module().
@@ -569,8 +569,8 @@ test_that("no module function, or package function it calls, changes state outsi
     used
   }
   for (table_name in names(module_functions)) {
-    for (module_type in names(module_functions[[table_name]])) {
-      used <- names_used(module_functions[[table_name]][[module_type]])
+    for (form in names(module_functions[[table_name]])) {
+      used <- names_used(module_functions[[table_name]][[form]])
       is_package_environment <- vapply(used, function(name) {
         is.environment(get0(name, envir = package, inherits = FALSE))
       }, logical(1))
@@ -580,7 +580,7 @@ test_that("no module function, or package function it calls, changes state outsi
           intersect(state_changers, used), used[is_package_environment]
         ),
         expected = character(0),
-        label = paste(table_name, module_type, "state changers")
+        label = paste(table_name, form, "state changers")
       )
     }
   }

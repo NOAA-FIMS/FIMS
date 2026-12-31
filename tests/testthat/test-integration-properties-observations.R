@@ -35,9 +35,9 @@ set_shared_inputs <- function(parameters) {
     dplyr::mutate(
       value = dplyr::case_when(
         label == "q" & fleet == "survey1" ~ 2.5,
-        module_name == "Selectivity" & fleet == "survey1" &
+        module == "Selectivity" & fleet == "survey1" &
           label == "inflection_point" ~ 5,
-        module_name == "Selectivity" & fleet == "survey1" &
+        module == "Selectivity" & fleet == "survey1" &
           label == "slope" ~ 2,
         label == "log_devs" & timing <= n_years ~ 0.3 * sin(timing),
         .default = value
@@ -211,7 +211,7 @@ test_that("projection years leave the hindcast unchanged", {
         .default = value
       ),
       estimation_type = dplyr::case_when(
-        label == "Fmort" & fleet == "fleet1" & timing > n_years ~ "constant",
+        label == "Fmort" & fleet == "fleet1" & timing > n_years ~ "not_estimated",
         .default = estimation_type
       )
     )

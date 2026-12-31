@@ -514,7 +514,7 @@ ewaa_growth_inputs <- function(data, parameters) {
 von_bertalanffy_schnute_growth_inputs <- function(data, parameters) {
   reference_rows <- parameters |>
     dplyr::filter(
-      .data[["module_name"]] == "Growth",
+      .data[["module"]] == "Growth",
       .data[["label"]] %in% c(
         "reference_age_for_length_young", "reference_age_for_length_old"
       )
@@ -527,7 +527,7 @@ von_bertalanffy_schnute_growth_inputs <- function(data, parameters) {
       {.val {reference_rows[['label']][is_estimated]}} {?is/are} estimated.",
       "i" = "Length at age switches form at the young reference age, and the
       switch cannot depend on an estimated value.",
-      "i" = "Check them with {.code dplyr::filter(parameters, module_name ==
+      "i" = "Check them with {.code dplyr::filter(parameters, module ==
       \"Growth\", grepl(\"reference_age\", label))}."
     ))
   }
@@ -600,7 +600,7 @@ check_growth_has_parameters <- function(growth_type, target, kind) {
     "i" = "It reads weight at age from the {.val weight_at_age} data rows,
     which can differ by year.",
     "i" = "To estimate growth parameters, replace the Growth rows with
-    {.code setup_default_Growth(data, module_type =
+    {.code setup_default_Growth(data, form =
     \"VonBertalanffySchnute\")}."
   ))
 }
@@ -616,9 +616,9 @@ check_growth_has_parameters <- function(growth_type, target, kind) {
 growth_scales <- function(parameters) {
   growth <- dplyr::filter(
     parameters,
-    .data[["module_name"]] %in% "Growth", is.na(.data[["target_label"]])
+    .data[["module"]] %in% "Growth", is.na(.data[["target_label"]])
   )
-  growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+  growth_type <- unique(stats::na.omit(growth[["form"]]))
   scale <- growth_modules[[growth_type]][["working_scale"]](growth)
   stats::setNames(dplyr::coalesce(scale, "identity"), growth[["label"]])
 }
@@ -665,9 +665,9 @@ check_old_growth_label <- function(target, scales, formula_type) {
 growth_process_label <- function(parameters, target, link) {
   growth <- dplyr::filter(
     parameters,
-    .data[["module_name"]] %in% "Growth", is.na(.data[["target_label"]])
+    .data[["module"]] %in% "Growth", is.na(.data[["target_label"]])
   )
-  growth_type <- unique(stats::na.omit(growth[["module_type"]]))
+  growth_type <- unique(stats::na.omit(growth[["form"]]))
   # With no Growth rows, check_process() says so.
   if (length(growth_type) != 1) {
     return(target)
@@ -712,8 +712,7 @@ growth_process_label <- function(parameters, target, link) {
   # (validate_von_bertalanffy_schnute_growth_inputs()).
   old_rows <- growth[growth[["label"]] == "mean_length_old", ]
   if (target == "mean_length_young" && nrow(old_rows) == 1 &&
-    !standard_estimation_type(old_rows[["estimation_type"]]) %in%
-      c("constant", NA)) {
+    !old_rows[["estimation_type"]] %in% c("not_estimated", NA)) {
     cli::cli_abort(c(
       "x" = "A process or blocks by year on {.val {target}} need
       {.val mean_length_old} by year, because an estimated mean_length_old is
@@ -745,7 +744,7 @@ growth_process_label <- function(parameters, target, link) {
 #' @return The parameter tibble.
 #' @noRd
 growth_process_rows <- function(parameters, process, working_label) {
-  is_own_row <- parameters[["module_name"]] %in% "Growth" &
+  is_own_row <- parameters[["module"]] %in% "Growth" &
     parameters[["target_label"]] %in% process[["target"]]
   parameters[["target_label"]][is_own_row] <- working_label
   is_mean <- is_own_row & parameters[["label"]] == "expected_mean"
@@ -756,12 +755,12 @@ growth_process_rows <- function(parameters, process, working_label) {
   # order of its blocks and of the expected_mean rows.
   target_rows <- growth_to_working_scale(parameters) |>
     dplyr::filter(
-      .data[["module_name"]] %in% "Growth",
+      .data[["module"]] %in% "Growth",
       .data[["original_label"]] == process[["target"]],
       is.na(.data[["target_label"]])
     )
   estimated_value <- dplyr::if_else(
-    target_rows[["estimation_type"]] == "constant", NA_real_,
+    target_rows[["estimation_type"]] == "not_estimated", NA_real_,
     target_rows[["value"]]
   )
   parameters[["value"]][is_mean] <- stats::ave(
@@ -795,7 +794,7 @@ check_growth_process_labels <- function(growth) {
     !(growth[["distribution_type"]] %in% "prior" &
       growth[["label"]] %in% "cholesky_correlation")
   target_rows <- dplyr::filter(growth, is.na(.data[["target_label"]]))
-  growth_type <- unique(stats::na.omit(target_rows[["module_type"]]))
+  growth_type <- unique(stats::na.omit(target_rows[["form"]]))
   if (!any(is_own_row) || length(growth_type) != 1) {
     return(invisible(TRUE))
   }
@@ -857,7 +856,7 @@ check_growth_process_labels <- function(growth) {
 #' @return A list by natural name, as natural_parameter_specs() gives.
 #' @noRd
 growth_natural_specs <- function(parameter_table) {
-  is_growth <- parameter_table[["module_name"]] %in% "Growth"
+  is_growth <- parameter_table[["module"]] %in% "Growth"
   is_prior <- is_growth &
     parameter_table[["distribution_type"]] %in% "prior" &
     !is.na(parameter_table[["target_label"]])
@@ -896,11 +895,11 @@ growth_natural_specs <- function(parameter_table) {
 #' without an error.
 #'
 #' @param growth The list the growth module returned.
-#' @param module_type The growth module, such as "EWAA".
+#' @param form The growth module, such as "EWAA".
 #' @param n_ages Number of ages.
 #' @param n_years Number of model years.
 #' @noRd
-check_growth_output <- function(growth, module_type, n_ages, n_years) {
+check_growth_output <- function(growth, form, n_ages, n_years) {
   # Size of each output: its number of values, or its rows and columns for a
   # matrix. An output by year has n_years + 1 rows or values (see the top of
   # this file).
@@ -922,7 +921,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
       found_size <- paste(found, collapse = " x ")
       needed_size <- paste(needed[[output]], collapse = " x ")
       cli::cli_abort(c(
-        "x" = "The growth module {.val {module_type}} returned
+        "x" = "The growth module {.val {form}} returned
         {.code {output}} of size {found_size}.",
         "i" = "It needs size {needed_size}. The model has {.val {n_ages}} ages
         and {.val {n_years}} years.",

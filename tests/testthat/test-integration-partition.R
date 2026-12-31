@@ -228,7 +228,7 @@ test_that("the tape of a model with a partition matches plain R", {
   two_sex <- uniform_partition(default_parameters) |>
     split_population_rows("M", "sex", \(value, level) {
       value * c(female = 1, male = 1.2)[[level]]
-    }, module_name = "NaturalMortality")
+    }, module = "NaturalMortality")
   pooled_data <- data_with_axis()
   survey_index <- dplyr::filter(pooled_data, type == "index", fleet == "survey1")
   index_by_sex <- dplyr::bind_rows(

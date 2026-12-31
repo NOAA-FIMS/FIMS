@@ -36,7 +36,7 @@ power_catchability <- function(index_without_q, q, power) {
   q * index_without_q^power
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function,
+# Forms, by the `form` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R).
 # setup_default_Catchability() makes every row constant for a fleet with no
 # index data.
@@ -63,7 +63,7 @@ catchability_forms <- list(
       tibble::tibble(
         label = c("q", "power"),
         value = c(1, 0),
-        estimation_type = c("fixed_effects", "constant")
+        estimation_type = c("fixed_effects", "not_estimated")
       )
     },
     inputs = "index_without_q",
@@ -87,10 +87,10 @@ catchability_declaration <- list(
 
 #' Does a fleet's catchability form read its expected index without q?
 #'
-#' @param module_type The fleet's Catchability form.
+#' @param form The fleet's Catchability form.
 #' @noRd
-catchability_reads_index <- function(module_type) {
-  "index_without_q" %in% catchability_forms[[module_type]][["inputs"]]
+catchability_reads_index <- function(form) {
+  "index_without_q" %in% catchability_forms[[form]][["inputs"]]
 }
 
 #' q of 1 fleet in each year
@@ -105,14 +105,14 @@ catchability_reads_index <- function(module_type) {
 #' @noRd
 fleet_catchability <- function(fleet_data, parameters, n_years,
                                index_without_q = NULL) {
-  module_type <- fleet_data[["module_types"]][["catchability"]]
-  inputs <- if (catchability_reads_index(module_type)) {
+  form <- fleet_data[["forms"]][["catchability"]]
+  inputs <- if (catchability_reads_index(form)) {
     list(index_without_q = index_without_q)
   }
   functions <- lapply(catchability_forms, `[[`, "evaluate")
   q <- do.call(
     call_module,
-    c(list(functions, module_type), inputs, list(parameters = parameters))
+    c(list(functions, form), inputs, list(parameters = parameters))
   )
   per_year(q, n_years)
 }
@@ -132,23 +132,23 @@ check_catchability_rows <- function(parameters, axes = character(0)) {
   if (length(axes) == 0) {
     return(invisible(TRUE))
   }
-  is_catchability <- parameters[["module_name"]] %in% "Catchability"
+  is_catchability <- parameters[["module"]] %in% "Catchability"
   fleets <- stats::na.omit(unique(parameters[["fleet"]][is_catchability]))
   for (fleet in fleets) {
     rows <- parameters[is_catchability & parameters[["fleet"]] %in% fleet, ]
-    module_type <- unique(stats::na.omit(rows[["module_type"]]))
-    if (length(module_type) != 1 || !catchability_reads_index(module_type)) {
+    form <- unique(stats::na.omit(rows[["form"]]))
+    if (length(form) != 1 || !catchability_reads_index(form)) {
       next
     }
     if (any(!is.na(as.matrix(rows[intersect(axes, names(rows))])))) {
       cli::cli_abort(c(
-        "x" = "Fleet {.val {fleet}} has {module_type} catchability and
+        "x" = "Fleet {.val {fleet}} has {form} catchability and
         Catchability rows with axis levels.",
-        "i" = "{module_type} catchability reads the fleet's expected index
+        "i" = "{form} catchability reads the fleet's expected index
         summed over every category, so it has 1 set of rows with no axis
         levels. Use {.val Linear} catchability for a q by level.",
         "i" = "Find the rows with {.code dplyr::filter(parameters,
-        module_name == \"Catchability\", fleet == \"{fleet}\")}."
+        module == \"Catchability\", fleet == \"{fleet}\")}."
       ))
     }
   }
@@ -171,17 +171,17 @@ check_index_catchability_components <- function(model_data) {
   for (component in model_data[["schedule"]][["components"]]) {
     fleet <- component[["fleet"]]
     fleet_data <- model_data[["fleets"]][[fleet]]
-    module_type <- fleet_data[["module_types"]][["catchability"]]
+    form <- fleet_data[["forms"]][["catchability"]]
     source <- observation_types()[[component[["data_type"]]]][["source"]]
     if (source != "survey" ||
       component[["is_fleet_level"]] ||
-      !catchability_reads_index(module_type)) {
+      !catchability_reads_index(form)) {
       next
     }
     cli::cli_abort(c(
-      "x" = "Fleet {.val {fleet}} has {module_type} catchability and the
+      "x" = "Fleet {.val {fleet}} has {form} catchability and the
       survey data set {.val {component[['name']]}} with axis levels.",
-      "i" = "{module_type} catchability reads the fleet's expected index
+      "i" = "{form} catchability reads the fleet's expected index
       summed over every category, so its survey data cannot have axis
       levels. Use {.val Linear} catchability for survey data by level.",
       "i" = "Check the levels of the fleet's data with {.code

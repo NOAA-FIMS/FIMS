@@ -98,7 +98,7 @@ The parameters that are in the model will depend on which modules are used from 
 
 ### `setup_default_parameters()`
 
-Each module type in FIMS, e.g., logistic selectivity, is an R function, chosen by the `module_type` column of the parameter tibble. Several module types exist and more will be added in the future. A new module type is used by naming it in the tibble, so no control file changes.
+Each form in FIMS, e.g., logistic selectivity, is an R function, chosen by the `form` column of the parameter tibble. Several forms exist and more will be added in the future. A new form is used by naming it in the tibble, so no control file changes.
 
 By just passing the data to `setup_default_parameters()`, the default values for parameters that relate to fleet(s), recruitment, growth, and maturity modules can be created. For example,
 
@@ -123,9 +123,9 @@ default_parameters
 
 ### Modules and their forms
 
-Each row of the parameter tibble belongs to 1 module, named in `module_name`, such as Selectivity. A form is 1 equation a module can use, such as logistic selectivity. A module with forms names its form in `module_type`, such as `"Logistic"`, and its rows hold the parameters of that form. To change a form, replace the module's rows with the rows of the new form, as the sections below show.
+Each row of the parameter tibble belongs to 1 module, named in `module`, such as Selectivity. A form is 1 equation a module can use, such as logistic selectivity. A module with forms names its form in `form`, such as `"Logistic"`, and its rows hold the parameters of that form. To change a form, replace the module's rows with the rows of the new form, as the sections below show.
 
-| `module_name` | Belongs to | Forms (`module_type`), default first | Help |
+| `module` | Belongs to | Forms (`form`), default first | Help |
 |---|---|---|---|
 | Selectivity | each fleet | Logistic, DoubleLogistic, AgeSpecific | `?setup_default_Selectivity` |
 | Catchability | each fleet | Linear, Power (experimental) | `?setup_default_Catchability` |
@@ -142,7 +142,7 @@ Each row of the parameter tibble belongs to 1 module, named in `module_name`, su
 
 ### Update parameters
 
-The default parameters created above include a mix of parameters that are fixed at their starting values, i.e., "constant"; estimated as fixed effects, i.e., "fixed_effects"; and estimated as random effects, i.e., "random_effects". Additionally, the parameter table can include specifications for empirical relationships that actually are not parameters at all, such as empirical weight at age. These empirical relationships will have an "estimation_type" of `NA`. Below is a summary of how many fall into each category.
+The default parameters created above include a mix of parameters that are fixed at their starting values, i.e., "not_estimated"; estimated as fixed effects, i.e., "fixed_effects"; and estimated as random effects, i.e., "random_effects". Additionally, the parameter table can include specifications for empirical relationships that actually are not parameters at all, such as empirical weight at age. These empirical relationships will have an "estimation_type" of `NA`. Below is a summary of how many fall into each category.
 
 ```{r explore-parameters}
 dplyr::count(default_parameters, estimation_type)
@@ -150,26 +150,26 @@ dplyr::count(default_parameters, estimation_type)
 
 Using `dplyr::count()` to summarize parameter labels by module names is a good way to understand what default parameters have been defined based on the data in your FIMSFrame. Because there is empirical weight-at-age data in `data_big`, the default is to model growth empirically rather than with parameters, and thus, the label for the growth module is `NA`. See the [vignette on growth](fims-growth-vonb-schnute.html) for an example of how to estimate growth internally.
 ```{r parameter-labels}
-dplyr::count(default_parameters, module_name, label)
+dplyr::count(default_parameters, module, label)
 ```
 
 The most important parameters to update will typically be those which are constant rather than estimated because, at this point, the default values are generic and not tailored to the species being modeled. For example, maturity parameters are assumed to follow a logistic relationship with a slope of 1.0 and an inflection point of 2.0. In the future, species-specific defaults may be available thanks to the [`{fishprior}` project](https://github.com/NOAA-FIMS/fishprior).
 
-Counting the constant parameters by `module_name`, `fleet`, `label`, and `value` helps identify which parameters to focus on first. Knowing how many years and ages are in your data will help you make sense of the parameter counts.
+Counting the constant parameters by `module`, `fleet`, `label`, and `value` helps identify which parameters to focus on first. Knowing how many years and ages are in your data will help you make sense of the parameter counts.
 ```{r parameter-values}
 (n_years <- FIMS::get_n_years(data_4_model))
 (n_ages <- FIMS::get_n_ages(data_4_model))
 
 default_parameters |>
-  dplyr::filter(estimation_type == "constant") |>
-  dplyr::count(module_name, fleet, label, value)
+  dplyr::filter(estimation_type == "not_estimated") |>
+  dplyr::count(module, fleet, label, value)
 ```
 
 Here we can see that the defaults for the constant parameters include 1 `M` value of 0.2 for all `r n_ages` ages and `r n_years` years, maturity intercept and slope values with values of 2.0 and 1.0, respectively, and the stock-recruit parameter `steepness = 0.75`. These are all parameters which would be good to update to species- or stock-specific values in a real-world application.
 
 Module parameters in the tibble are on the natural scale, such as 0.2 for M and 0.75 for steepness. Labels that start with `log_` or `logit_`, such as `log_devs`, keep that scale. FIMS estimates some natural values on a log or logit scale, so each has bounds: M must be above 0, and Beverton-Holt steepness must be above 0.2 and below 1. `initialize_fims()` stops on a value outside its bounds. `get_estimates()` reports each value on the natural scale too. A prior is on the scale its formula names: `M ~ normal(mean = 0.2, sd = 0.05)` scores M, and `log(M) ~ normal(mean = log(0.2), sd = 0.2)` scores log M (see `?add_priors`).
 
-Parameters of 1 or more modules can share 1 multivariate normal prior, such as a mean and covariance from FishLife ([Thorson et al. 2017](https://www.doi.org/10.1002/eap.1606)) for log M and the log of the von Bertalanffy growth coefficient k: `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)`, with `module_name = c("NaturalMortality", "Growth")`. The means in `prior_mean` and the covariance in `prior_sigma` are in the order of `cbind()`. `get_estimates()` reports the correlation the prior implies (see `?add_priors`).
+Parameters of 1 or more modules can share 1 multivariate normal prior, such as a mean and covariance from FishLife ([Thorson et al. 2017](https://www.doi.org/10.1002/eap.1606)) for log M and the log of the von Bertalanffy growth coefficient k: `cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)`, with `module = c("NaturalMortality", "Growth")`. The means in `prior_mean` and the covariance in `prior_sigma` are in the order of `cbind()`. `get_estimates()` reports the correlation the prior implies (see `?add_priors`).
 
 Other constant parameters will likely be fine at the default values for most models, including in this case the `Fmort = exp(-200)` parameters for the `survey1` fleet which has no associated catch for all of `r n_years` years in the model, where a tiny value is used to effectively set the fishing mortality to zero. Likewise `q = 1` parameter for the `fleet1` fishing fleet, which does not have an index of abundance, is also fine as a default. And for many stocks, a default of `proportion_female = 0.5` will be fine.
 
@@ -229,20 +229,20 @@ parameters_4_model <- default_parameters |>
   # model's sigmaR
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Recruitment",
+      module = "Recruitment",
       label = "sd",
       value = 0.4
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   # Update inflection point and slope parameters in the Maturity module
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Maturity",
+      module = "Maturity",
       label = c("inflection_point", "slope"),
       value = c(2.25, 3)
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   # Update init_naa values in the InitialNumbers module
   dplyr::rows_update(
@@ -258,7 +258,7 @@ parameters_4_model <- default_parameters |>
   )
 ```
 
-The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form, used here, estimates `init_naa`, 1 value per age. The default form is described in [Initial numbers](#initial-numbers) below.
+The initial numbers at age are a module of the population, with `module = "InitialNumbers"`. The `"Free"` form, used here, estimates `init_naa`, 1 value per age. The default form is described in [Initial numbers](#initial-numbers) below.
 
 If you are unsure of starting values for the Free `init_naa`, our internal helper calculates them from natural mortality and unfished recruitment.
 ```{r initial-numbers-at-age}
@@ -272,7 +272,7 @@ FIMS:::setup_default_init_naa(
 
 ### Time-varying parameters
 
-Catchability (`q`) can vary by year, with 1 value specified for each year instead of using a single value for all years. Give 1 row per year, with the year in `timing`. FIMS sorts the rows by `timing`, so their order in the tibble does not matter. Years without index data for that fleet do not inform `q`, so set those rows to `estimation_type = "constant"`. The value does not change the fit, because `q` in a year without index data is not included in the likelihood. It only affects the expected index for that year. Estimating them would make the Hessian singular, and then no parameter gets a standard error. In the output from `get_estimates()`, each `q` value is labeled with its year. `add_process()` can share 1 estimated value across a block of years, as described below.
+Catchability (`q`) can vary by year, with 1 value specified for each year instead of using a single value for all years. Give 1 row per year, with the year in `timing`. FIMS sorts the rows by `timing`, so their order in the tibble does not matter. Years without index data for that fleet do not inform `q`, so set those rows to `estimation_type = "not_estimated"`. The value does not change the fit, because `q` in a year without index data is not included in the likelihood. It only affects the expected index for that year. Estimating them would make the Hessian singular, and then no parameter gets a standard error. In the output from `get_estimates()`, each `q` value is labeled with its year. `add_process()` can share 1 estimated value across a block of years, as described below.
 
 ```{r time-varying-log-q}
 # 1 q per year for survey1, estimated only in years with index data
@@ -286,7 +286,7 @@ q_by_year <- parameters_4_model |>
   dplyr::mutate(
     timing = years,
     estimation_type = dplyr::if_else(
-      timing %in% index_years, "fixed_effects", "constant"
+      timing %in% index_years, "fixed_effects", "not_estimated"
     )
   ) |>
   dplyr::arrange(timing)
@@ -308,7 +308,7 @@ In `data_big` the survey has index data in every year, so every `q` for `survey1
 correlated_parameters <- parameters_4_model |>
   add_process(
     cbind(inflection_point, slope) ~ (1 | year),
-    module_name = "Selectivity",
+    module = "Selectivity",
     fleet = "fleet1"
   )
 correlated_parameters |>
@@ -322,16 +322,16 @@ Only `(1 | year)` is supported. In simulation tests with 30 years of data, yearl
 
 ### Catchability
 
-Catchability is a module of each fleet. Its rows, and any process or prior on `q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `q` times the expected index without q. `"Power"` gives `q` times that index raised to the power `1 + power`. Experimental: the Power form and its inputs may change before FIMS 1.0. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:
+Catchability is a module of each fleet. Its rows, and any process or prior on `q`, use `module = "Catchability"`. Its form is in `form`. `"Linear"`, the default, gives an expected index of `q` times the expected index without q. `"Power"` gives `q` times that index raised to the power `1 + power`. Experimental: the Power form and its inputs may change before FIMS 1.0. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:
 
 ```{r catchability-power}
 parameters_power_q <- parameters_4_model |>
-  dplyr::filter(!(module_name == "Catchability" & fleet == "survey1")) |>
+  dplyr::filter(!(module == "Catchability" & fleet == "survey1")) |>
   dplyr::bind_rows(
     setup_default_Catchability(data_4_model, "survey1", "Power")
   )
 parameters_power_q |>
-  dplyr::filter(module_name == "Catchability")
+  dplyr::filter(module == "Catchability")
 ```
 
 ### Retention
@@ -353,7 +353,7 @@ parameters_retention <- parameters_4_model |>
       ))
   )
 parameters_retention |>
-  dplyr::filter(module_name == "Retention")
+  dplyr::filter(module == "Retention")
 ```
 
 `discard_mortality` has 1 row for all ages, as here, or 1 per age. For a share that changes over time, give it 1 row per year with `timing`.
@@ -368,29 +368,29 @@ Experimental: the `disposition` column may change before FIMS 1.0. With `discard
 
 ### Natural mortality
 
-Natural mortality is a module of the population, so its rows, and any process or prior on `M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M at each age in each year. Its default `M` is 1 value of 0.2 for every age and year. `add_process(log(M) ~ 1 + (1 | year), module_name = "NaturalMortality")` gives 1 M per year, with deviations on the log scale. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`). Experimental: the WeightBased form and its inputs may change before FIMS 1.0.
+Natural mortality is a module of the population, so its rows, and any process or prior on `M`, use `module = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M at each age in each year. Its default `M` is 1 value of 0.2 for every age and year. `add_process(log(M) ~ 1 + (1 | year), module = "NaturalMortality")` gives 1 M per year, with deviations on the log scale. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`). Experimental: the WeightBased form and its inputs may change before FIMS 1.0.
 
 To change the form, replace the NaturalMortality rows:
 
 ```{r natural-mortality-weight-based}
 parameters_weight_based_M <- parameters_4_model |>
-  dplyr::filter(module_name != "NaturalMortality") |>
+  dplyr::filter(module != "NaturalMortality") |>
   dplyr::bind_rows(
     setup_default_NaturalMortality(data_4_model, "WeightBased")
   )
 parameters_weight_based_M |>
-  dplyr::filter(module_name == "NaturalMortality")
+  dplyr::filter(module == "NaturalMortality")
 ```
 
 ### Stock-recruit forms
 
-The stock-recruit form is in `module_type` of the Recruitment rows. `"BevertonHolt"`, the default, and `"Ricker"` are curves with steepness h, the recruitment at 20% of unfished spawning biomass relative to R0. Ricker h can be above 1, so it runs from 0.2 to `steep_max`, 5 by default. Experimental: the Ricker form and its inputs may change before FIMS 1.0. `"Mean"` has no stock-recruit relationship, so recruitment is R0 times exp of each year's deviation (see `?setup_default_Recruitment`).
+The stock-recruit form is in `form` of the Recruitment rows. `"BevertonHolt"`, the default, and `"Ricker"` are curves with steepness h, the recruitment at 20% of unfished spawning biomass relative to R0. Ricker h can be above 1, so it runs from 0.2 to `steep_max`, 5 by default. Experimental: the Ricker form and its inputs may change before FIMS 1.0. `"Mean"` has no stock-recruit relationship, so recruitment is R0 times exp of each year's deviation (see `?setup_default_Recruitment`).
 
 To change the form, replace the Recruitment rows. This also resets the deviations and their `sd` to their defaults:
 
 ```{r recruitment-ricker}
 parameters_ricker <- parameters_4_model |>
-  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::filter(module != "Recruitment") |>
   dplyr::bind_rows(
     setup_default_Recruitment(data_4_model, "Ricker", initial_numbers = "Free")
   )
@@ -407,7 +407,7 @@ The 1 `log_init_rzero_offset` row scales every age in the first year and is 0 by
 ```{r initial-numbers-equilibrium}
 parameters_equilibrium <- setup_default_parameters(data = data_4_model)
 parameters_equilibrium |>
-  dplyr::filter(module_name == "InitialNumbers")
+  dplyr::filter(module == "InitialNumbers")
 # The 3 earliest years are the cohorts of ages 9 to 11 in the first year
 oldest_cohorts <- parameters_equilibrium |>
   dplyr::filter(label == "log_devs") |>
@@ -435,7 +435,7 @@ The list returned from `initialize_fims()` can be passed to the parameter of `fi
 
 ### Fixed and shared parameters
 
-Which values are estimated, held constant or shared comes from the parameter tibble. Set `estimation_type` to `"constant"` to hold a value at its starting value. Rows of the same parameter (module, fleet and label) with the same integer in the `map_group` column share 1 estimate, so they must have the same starting value. The same integer in 2 parameters does not share a value between them. `add_process()` writes `map_group` for time blocks.
+Which values are estimated, held constant or shared comes from the parameter tibble. Set `estimation_type` to `"not_estimated"` to hold a value at its starting value. Rows of the same parameter (module, fleet and label) with the same integer in the `map_group` column share 1 estimate, so they must have the same starting value. The same integer in 2 parameters does not share a value between them. `add_process()` writes `map_group` for time blocks.
 
 For example, estimate 1 fishing mortality for fleet1 in years 1 and 2 and another for the remaining years:
 
@@ -443,7 +443,7 @@ For example, estimate 1 fishing mortality for fleet1 in years 1 and 2 and anothe
 blocked_parameters <- parameters_4_model |>
   add_process(
     log(Fmort) ~ cut(year, c(-Inf, 2, Inf)),
-    module_name = "Fleet",
+    module = "Fleet",
     fleet = "fleet1"
   )
 blocked_fit <- blocked_parameters |>
@@ -533,8 +533,10 @@ The results can be plotted with either base R, {ggplot2}, or {stockplotr}. Where
 
 ```{r fit-output, eval = FALSE}
 # Temporary manipulation to the returned estimates to get them
-# to work with stockplotr
+# to work with stockplotr. Until stockplotr reads module, give it
+# module_name
 output <- get_estimates(fit) |>
+  dplyr::rename(module_name = module) |>
   dplyr::mutate(
     uncertainty_label = "se",
     estimate = estimated
@@ -544,7 +546,9 @@ output <- get_estimates(fit) |>
 
 ```{r load-precomputed-estimates, echo=FALSE}
 data("estimates_big_optimized", package = "FIMS")
-output <- stockplotr::convert_output(estimates_big_optimized, model = "fims")
+output <- estimates_big_optimized |>
+  dplyr::rename(module_name = module) |>
+  stockplotr::convert_output(model = "fims")
 ```
 
 ```{r fit-plot-spawning-biomass}
@@ -614,7 +618,7 @@ parameters_high_slope <- parameters_4_model |>
   # Update the slope value of the logistic selectivity for the survey
   dplyr::mutate(
     value = dplyr::if_else(
-      module_name == "Selectivity" &
+      module == "Selectivity" &
         fleet == "survey1" &
         label == "slope",
       2.5,
@@ -625,7 +629,7 @@ parameters_high_slope <- parameters_4_model |>
 parameters_low_slope <- parameters_4_model |>
   dplyr::mutate(
     value = dplyr::if_else(
-      module_name == "Selectivity" &
+      module == "Selectivity" &
         fleet == "survey1" &
         label == "slope",
       1,
@@ -652,18 +656,18 @@ One could also change the default selectivity configuration for the survey, upda
 age_specific_selectivity_default <- setup_default_Selectivity(
   data = data_4_model,
   fleet = "survey1",
-  module_type = "AgeSpecific"
+  form = "AgeSpecific"
 )
 age_specific_selectivity_default
 
 parameters_age_specific_selectivity <- parameters_4_model |>
-  dplyr::filter(!(fleet == "survey1" & module_name == "Selectivity")) |>
+  dplyr::filter(!(fleet == "survey1" & module == "Selectivity")) |>
   dplyr::bind_rows(age_specific_selectivity_default)
 
 # Look at updated default parameters
 parameters_age_specific_selectivity |>
-  dplyr::filter(fleet == "survey1", module_name == "Selectivity") |>
-  dplyr::select(module_type, fleet, label, age, value, estimation_type)
+  dplyr::filter(fleet == "survey1", module == "Selectivity") |>
+  dplyr::select(form, fleet, label, age, value, estimation_type)
 
 # Update the age-specific selectivity parameterization to facilitate estimation
 # Values for first two ages are set to generic initial values of 0.5 and
@@ -681,7 +685,7 @@ parameters_age_specific_selectivity <- parameters_age_specific_selectivity |>
         8.999956, 11.000085, 12.982599, 15.019483, 18.420681,
         18.420681, 18.420681
       )),
-      estimation_type = c(rep("fixed_effects", 2), rep("constant", 10))
+      estimation_type = c(rep("fixed_effects", 2), rep("not_estimated", 10))
     ),
     by = c("fleet", "label", "age")
   )
@@ -693,7 +697,7 @@ age_specific_selectivity_fit <- parameters_age_specific_selectivity |>
   initialize_fims(data = data_4_model) |>
   fit_fims(optimize = TRUE)
 get_estimates(age_specific_selectivity_fit) |>
-  dplyr::filter(module_name == "Selectivity", module_type == "AgeSpecific")
+  dplyr::filter(module == "Selectivity", form == "AgeSpecific")
 ```
 
 #### Age only
@@ -726,9 +730,12 @@ length_only_fit <- parameters_4_model |>
 #|   Plot of spawning biomass for each sensitivity model.
 stockplotr::plot_biomass(
   stockplotr::convert_output(
+    # Until stockplotr reads module, give it module_name
     list(
-      "age" = get_estimates(age_only_fit),
-      "length" = get_estimates(length_only_fit)
+      "age" = get_estimates(age_only_fit) |>
+        dplyr::rename(module_name = module),
+      "length" = get_estimates(length_only_fit) |>
+        dplyr::rename(module_name = module)
     ),
     models = rep("fims", 2)
   )

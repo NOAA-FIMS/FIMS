@@ -7,7 +7,7 @@
 run_modified_pars_fims(
   new_value,
   parameter_name,
-  module_name = NULL,
+  module = NULL,
   parameters,
   data
 )
@@ -18,7 +18,7 @@ run_modified_pars_fims(
 \item{parameter_name}{A string specifying the parameter name to modify.
 This should match a label shown by \code{\link[=get_estimates]{get_estimates()}}.}
 
-\item{module_name}{The name of module associated with the parameter to be changed. Default is NULL.}
+\item{module}{The name of module associated with the parameter to be changed. Default is NULL.}
 
 \item{parameters}{The tibble of input parameters for a FIMS model}
 

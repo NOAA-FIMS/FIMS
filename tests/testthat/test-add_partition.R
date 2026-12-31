@@ -51,7 +51,7 @@ test_that("add_partition() works with correct inputs", {
   #' @description Test that add_partition() adds 1 column per axis, NA on every row that is not a Partition row.
   expect_true(
     object = all(is.na(as.matrix(
-      dplyr::filter(crossed, module_name != "Partition")[c("sex", "maturity", "shell")]
+      dplyr::filter(crossed, module != "Partition")[c("sex", "maturity", "shell")]
     )))
   )
   #' @description Test that a model with no partition has 1 category and no axes.
@@ -95,13 +95,13 @@ test_that("add_recruitment_split() multiplies shares by axis", {
   expect_equal(object = sum(shares[["value"]]), expected = 1)
   #' @description Test that add_recruitment_split() writes constant rows with a level on every axis.
   expect_true(
-    object = all(shares[["estimation_type"]] == "constant") &&
+    object = all(shares[["estimation_type"]] == "not_estimated") &&
       !anyNA(shares[c("sex", "area")])
   )
 })
 
 test_that("add_process() takes axes as formula variables", {
-  parameters <- add_process(two_sex, log(M) ~ sex, module_name = "NaturalMortality")
+  parameters <- add_process(two_sex, log(M) ~ sex, module = "NaturalMortality")
   m_rows <- dplyr::filter(parameters, label == "M")
   #' @description Test that add_process(log(M) ~ sex) on the default 1 M row writes 1 row for each sex, with no age or year.
   expect_equal(
@@ -114,7 +114,7 @@ test_that("add_process() takes axes as formula variables", {
     expected = tibble::tibble(sex = c("female", "male"), map_group = NA_integer_, estimation_type = "fixed_effects")
   )
   fmort <- add_partition(default_parameters, area = c("west", "east")) |>
-    add_process(log(Fmort) ~ factor(year):area, module_name = "Fleet", fleet = "fleet1") |>
+    add_process(log(Fmort) ~ factor(year):area, module = "Fleet", fleet = "fleet1") |>
     dplyr::filter(label == "Fmort", fleet == "fleet1")
   #' @description Test that log(Fmort) ~ factor(year):area gives its own F each year in each area.
   expect_equal(
@@ -136,10 +136,10 @@ test_that("add_process() takes axes as formula variables", {
 })
 
 test_that("add_priors() covers every level of a target by category", {
-  prior_rows <- add_process(two_sex, log(M) ~ sex, module_name = "NaturalMortality") |>
+  prior_rows <- add_process(two_sex, log(M) ~ sex, module = "NaturalMortality") |>
     add_priors(
       log(M) ~ normal(mean = log(0.2), sd = 0.1),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ) |>
     dplyr::filter(distribution_type %in% "prior")
   #' @description Test that add_priors() writes its rows with NA on every axis, as the prior scores the values of every category.
@@ -168,7 +168,7 @@ test_that("a category reads the more specific of 2 rows that cover it", {
 
 test_that("add_process() shares random effects across levels", {
   n_deviations <- function(formula) {
-    add_process(two_sex, formula, module_name = "Selectivity", fleet = "fleet1") |>
+    add_process(two_sex, formula, module = "Selectivity", fleet = "fleet1") |>
       dplyr::filter(label == "deviation") |>
       dplyr::count(sex, estimation_type)
   }
@@ -187,7 +187,7 @@ test_that("add_process() shares random effects across levels", {
 
   shared <- add_process(
     two_sex, inflection_point ~ sex + (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   )
   input <- initialize_fims(shared, data_two_sex)
   values <- input[["parameters"]]
@@ -212,7 +212,7 @@ test_that("add_process() shares random effects across levels", {
   )
   derived_estimates <- get_estimates(fit_fims(input, optimize = FALSE)) |>
     dplyr::filter(
-      module_name == "Selectivity", fleet == "fleet1",
+      module == "Selectivity", fleet == "fleet1",
       label == "inflection_point"
     )
   #' @description Test that get_estimates() shows NA as the input of each derived value and its mean plus deviation as the estimate.
@@ -253,7 +253,7 @@ test_that("add_process() shares year deviations across pooled and by-area Fmort"
     uniform_partition(axis = "area", levels = c("west", "east")) |>
     add_process(
       log(Fmort) ~ 1 + (1 | year),
-      module_name = "Fleet", fleet = "fleet1"
+      module = "Fleet", fleet = "fleet1"
     )
   #' @description Test that initialize_fims() builds a process with 1 mean and 1 deviation per year on Fmort rows that are pooled over areas in some years and by area in others.
   expect_no_error(object = input <- initialize_fims(shared_f, area_frame))
@@ -297,7 +297,7 @@ test_that("add_process() shares a process by age across levels", {
   ))
   shared <- add_process(
     init_naa_by_sex, log(init_naa) ~ 1 + ar1(1 | age),
-    module_name = "InitialNumbers"
+    module = "InitialNumbers"
   )
   deviation_rows <- dplyr::filter(shared, label == "deviation")
   #' @description Test that ar1(1 | age) on a parameter by sex writes 1 AR1 deviation per age, with NA on sex, so both sexes share it.
@@ -325,10 +325,10 @@ test_that("add_process() shares a process by age across levels", {
 })
 
 test_that("add_process() gives each axis level its own iid deviation", {
-  sd_constant <- list(value = 0.3, estimation_type = "constant")
+  sd_constant <- list(value = 0.3, estimation_type = "not_estimated")
   by_sex <- add_process(
     two_sex, log(M) ~ 1 + (1 | sex),
-    module_name = "NaturalMortality", sd = sd_constant
+    module = "NaturalMortality", sd = sd_constant
   )
   deviation_rows <- dplyr::filter(by_sex, label == "deviation")
   #' @description Test that (1 | sex) writes 1 iid deviation per sex, as a random effect, with NA on year and age, so it covers every year and age of that sex.
@@ -422,10 +422,10 @@ test_that("add_process() gives each category its own deviation with (1 | sex:are
       sex = c(female = 0.5, male = 0.5), area = c(west = 0.5, east = 0.5)
     ) |>
     split_population_rows("init_naa", "sex", \(value, level) value * 0.5,
-      module_name = "InitialNumbers"
+      module = "InitialNumbers"
     ) |>
     split_population_rows("init_naa", "area", \(value, level) value * 0.5,
-      module_name = "InitialNumbers"
+      module = "InitialNumbers"
     ) |>
     split_population_rows("proportion_female", "sex", \(value, level) value) |>
     split_population_rows("proportion_female", "area", \(value, level) value)
@@ -441,8 +441,8 @@ test_that("add_process() gives each category its own deviation with (1 | sex:are
   sex_area_data <- FIMSFrame(dplyr::bind_rows(pooled_data, fecundity_rows))
   crossed <- add_process(
     sex_area, log(q) ~ 1 + (1 | sex:area),
-    module_name = "Catchability", fleet = "survey1",
-    sd = list(value = 0.3, estimation_type = "constant")
+    module = "Catchability", fleet = "survey1",
+    sd = list(value = 0.3, estimation_type = "not_estimated")
   )
   #' @description Test that (1 | sex:area) writes 1 random deviation per category, with a level on both axes.
   expect_equal(
@@ -497,26 +497,26 @@ test_that("a smaller process sd pulls the q of the 2 sexes together", {
   held <- two_sex |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        module_name %in% "Partition", estimation_type, "constant"
+        module %in% "Partition", estimation_type, "not_estimated"
       ),
       distribution_type = dplyr::if_else(
-        module_name %in% "Recruitment", NA_character_, distribution_type
+        module %in% "Recruitment", NA_character_, distribution_type
       ),
       distribution = dplyr::if_else(
-        module_name %in% "Recruitment", NA_character_, distribution
+        module %in% "Recruitment", NA_character_, distribution
       )
     )
   log_q_by_sex <- function(sd) {
     estimates <- held |>
       add_process(
         log(q) ~ 1 + (1 | sex),
-        module_name = "Catchability", fleet = "survey1",
-        sd = list(value = sd, estimation_type = "constant")
+        module = "Catchability", fleet = "survey1",
+        sd = list(value = sd, estimation_type = "not_estimated")
       ) |>
       initialize_fims(index_by_sex) |>
       fit_fims(optimize = TRUE) |>
       get_estimates() |>
-      dplyr::filter(module_name == "Catchability", fleet %in% "survey1")
+      dplyr::filter(module == "Catchability", fleet %in% "survey1")
     by_sex <- function(label) {
       rows <- dplyr::filter(estimates, label == .env[["label"]])
       rows[["estimated"]][match(c("female", "male"), rows[["sex"]])]
@@ -560,7 +560,7 @@ test_that("add_process() keeps the ages of 1 sex's M rows when the other sex has
     dplyr::mutate(m_default, sex = "male")
   )
   by_year <- add_process(mixed, log(M) ~ 1 + (1 | year),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   m_rows <- dplyr::filter(by_year, label == "M")
   #' @description Test that add_process() with (1 | year) writes the female M rows by age in each year and 1 male row per year.
@@ -582,7 +582,7 @@ test_that("initialize_partition() takes data whose axis column is all NA", {
     object = partition <- FIMS:::initialize_partition(two_sex, data_two_sex)
   )
   #' @description Test that initialize_partition() removes the Partition rows from the parameter tibble.
-  expect_false(object = any(partition[["parameters"]][["module_name"]] == "Partition"))
+  expect_false(object = any(partition[["parameters"]][["module"]] == "Partition"))
 })
 
 test_that("initialize_partition() takes recruitment shares written with no estimation_type", {
@@ -599,7 +599,7 @@ test_that("initialize_partition() takes recruitment shares written with no estim
 test_that("initialize_fims() builds a mean and a deviation per level", {
   by_sex <- add_process(
     two_sex, log(q) ~ sex + (1 | sex),
-    module_name = "Catchability", fleet = "survey1"
+    module = "Catchability", fleet = "survey1"
   )
   #' @description Test that log(q) ~ sex + (1 | sex) writes 1 estimated mean and 1 random deviation for each sex.
   expect_equal(
@@ -627,7 +627,7 @@ test_that("initialize_fims() builds a mean and a deviation per level", {
     two_sex |>
       add_process(
         log(q) ~ 1 + (1 | sex),
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       initialize_fims(data_two_sex)
   )
@@ -673,12 +673,12 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   )
   #' @description Test that add_process() refuses a level that is not in the partition, which would otherwise match no row.
   expect_error(
-    object = add_process(two_sex, log(M) ~ I(sex == "mal"), module_name = "NaturalMortality"),
+    object = add_process(two_sex, log(M) ~ I(sex == "mal"), module = "NaturalMortality"),
     regexp = "not a level"
   )
   #' @description Test that add_process() refuses a random walk on a parameter by axis level.
   expect_error(
-    object = add_process(two_sex, inflection_point ~ sex + rw(1 | year), module_name = "Selectivity", fleet = "fleet1"),
+    object = add_process(two_sex, inflection_point ~ sex + rw(1 | year), module = "Selectivity", fleet = "fleet1"),
     regexp = "random walk across levels"
   )
   #' @description Test that add_process() refuses a random walk by age on a parameter by axis level, which would need 1 random walk per level.
@@ -686,34 +686,34 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(
       dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "init_naa", NA_integer_, map_group)),
       log(init_naa) ~ rw(1 | age),
-      module_name = "InitialNumbers"
+      module = "InitialNumbers"
     ),
     regexp = "random walk across levels"
   )
   #' @description Test that add_process() refuses a random term by an axis the model does not have, and names the axes it has.
   expect_error(
-    object = add_process(two_sex, log(q) ~ 1 + (1 | area), module_name = "Catchability", fleet = "survey1"),
+    object = add_process(two_sex, log(q) ~ 1 + (1 | area), module = "Catchability", fleet = "survey1"),
     regexp = "\"area\"\\s+is\\s+not\\s+year,\\s+age\\s+or\\s+an\\s+axis(.|\n)*model.s\\s+axes\\s+are\\s+\"sex\""
   )
   #' @description Test that add_process() refuses a random term by axis level in a model with no axes, and says how to add them.
   expect_error(
-    object = add_process(default_parameters, log(q) ~ 1 + (1 | sex), module_name = "Catchability", fleet = "survey1"),
+    object = add_process(default_parameters, log(q) ~ 1 + (1 | sex), module = "Catchability", fleet = "survey1"),
     regexp = "model\\s+has\\s+no\\s+axes(.|\n)*add_partition"
   )
   #' @description Test that add_process() refuses a random term by fleet with no hint to add an axis, as fleet cannot be an axis.
   error <- expect_error(
-    object = add_process(default_parameters, log(q) ~ 1 + (1 | fleet), module_name = "Catchability", fleet = "survey1"),
+    object = add_process(default_parameters, log(q) ~ 1 + (1 | fleet), module = "Catchability", fleet = "survey1"),
     regexp = "\"fleet\"\\s+is\\s+not\\s+year,\\s+age\\s+or\\s+an\\s+axis"
   )
   expect_no_match(object = conditionMessage(error), regexp = "add_partition")
   #' @description Test that add_process() refuses an AR1 process by axis level alone, as levels have no order.
   expect_error(
-    object = add_process(two_sex, log(q) ~ 1 + ar1(1 | sex), module_name = "Catchability", fleet = "survey1"),
+    object = add_process(two_sex, log(q) ~ 1 + ar1(1 | sex), module = "Catchability", fleet = "survey1"),
     regexp = "Levels\\s+have\\s+no\\s+order(.|\n)*\\(1 \\| sex\\)"
   )
   #' @description Test that add_process() refuses a random walk by axis level alone, as levels have no order.
   expect_error(
-    object = add_process(two_sex, log(q) ~ rw(1 | sex), module_name = "Catchability", fleet = "survey1"),
+    object = add_process(two_sex, log(q) ~ rw(1 | sex), module = "Catchability", fleet = "survey1"),
     regexp = "Levels\\s+have\\s+no\\s+order"
   )
   #' @description Test that add_process() refuses an AR1 process by sex and age, which is 1 AR1 series per sex.
@@ -721,39 +721,39 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = add_process(
       dplyr::mutate(two_sex, map_group = dplyr::if_else(label %in% "init_naa", NA_integer_, map_group)),
       log(init_naa) ~ 1 + ar1(1 | sex:age),
-      module_name = "InitialNumbers"
+      module = "InitialNumbers"
     ),
     regexp = "cannot\\s+group\\s+by"
   )
   # fleet1 has no catch in year 3, so its Fmort is constant that year.
   no_catch_year <- dplyr::mutate(two_sex, estimation_type = dplyr::if_else(
     label == "Fmort" & fleet %in% "fleet1" & timing %in% 3,
-    "constant", estimation_type
+    "not_estimated", estimation_type
   ))
   #' @description Test that add_process() refuses a constant value under a random term shared across levels, because each value would become its mean plus a deviation and lose its constant value.
   expect_error(
-    object = add_process(no_catch_year, log(Fmort) ~ sex + (1 | year), module_name = "Fleet", fleet = "fleet1"),
+    object = add_process(no_catch_year, log(Fmort) ~ sex + (1 | year), module = "Fleet", fleet = "fleet1"),
     regexp = "shared\\s+across\\s+rows"
   )
   #' @description Test that add_process() refuses a constant value under a random term by level and year.
   expect_error(
-    object = add_process(no_catch_year, log(Fmort) ~ 1 + (1 | sex:year), module_name = "Fleet", fleet = "fleet1"),
+    object = add_process(no_catch_year, log(Fmort) ~ 1 + (1 | sex:year), module = "Fleet", fleet = "fleet1"),
     regexp = "shared\\s+across\\s+rows"
   )
   #' @description Test that add_process() refuses a random term grouped by a variable that is not year, age or an axis.
   expect_error(
-    object = add_process(two_sex, inflection_point ~ sex + (1 | area:year), module_name = "Selectivity", fleet = "fleet1"),
+    object = add_process(two_sex, inflection_point ~ sex + (1 | area:year), module = "Selectivity", fleet = "fleet1"),
     regexp = "groups by"
   )
-  shared <- add_process(two_sex, inflection_point ~ sex + (1 | year), module_name = "Selectivity", fleet = "fleet1")
+  shared <- add_process(two_sex, inflection_point ~ sex + (1 | year), module = "Selectivity", fleet = "fleet1")
   #' @description Test that add_process() refuses a second process on derived values, whose first process's rows would be left behind.
   expect_error(
-    object = add_process(shared, inflection_point ~ sex, module_name = "Selectivity", fleet = "fleet1"),
+    object = add_process(shared, inflection_point ~ sex, module = "Selectivity", fleet = "fleet1"),
     regexp = "1 call per target"
   )
   #' @description Test that add_priors() refuses a prior on derived values, which are a mean plus a deviation.
   expect_error(
-    object = add_priors(shared, inflection_point ~ normal(6, 1), module_name = "Selectivity", fleet = "fleet1"),
+    object = add_priors(shared, inflection_point ~ normal(6, 1), module = "Selectivity", fleet = "fleet1"),
     regexp = "derived"
   )
   # The female inflection point of year 5 held at 99 after add_process().
@@ -761,7 +761,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     dplyr::mutate(
       is_held = label == "inflection_point" & fleet %in% "fleet1" &
         sex %in% "female" & timing %in% 5,
-      estimation_type = dplyr::if_else(is_held, "constant", estimation_type),
+      estimation_type = dplyr::if_else(is_held, "not_estimated", estimation_type),
       value = dplyr::if_else(is_held, 99, value)
     ) |>
     dplyr::select(-is_held)
@@ -770,7 +770,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
     object = initialize_fims(held, data_two_sex),
     regexp = paste0(
       "\"Selectivity.fleet1.inflection_point\"\\s+has\\s+a\\s+random\\s+term",
-      "(.|\n)*\"constant\",\\s+not\\s+\"derived\":\\s+\"timing\\s+5,\\s+sex\\s+",
+      "(.|\n)*\"not_estimated\",\\s+not\\s+\"derived\":\\s+\"timing\\s+5,\\s+sex\\s+",
       "female\""
     )
   )
@@ -778,7 +778,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   # add_process(), as a user would write to estimate them all, so no row of
   # fleet1 is derived.
   all_estimated <- dplyr::mutate(shared, estimation_type = dplyr::if_else(
-    label == "inflection_point" & module_name == "Selectivity",
+    label == "inflection_point" & module == "Selectivity",
     "fixed_effects", estimation_type
   ))
   #' @description Test that initialize_fims() stops when every row of a target with deviations shared across levels was set to another estimation type after add_process(), which would leave the deviations with nothing that reads them.
@@ -793,7 +793,7 @@ test_that("add_partition() and add_recruitment_split() return correct error mess
   expect_match(
     object = conditionMessage(error),
     regexp = paste0(
-      "module_name\\s+==\\s+\"Selectivity\",\\s+fleet\\s+==\\s+\"fleet1\",",
+      "module\\s+==\\s+\"Selectivity\",\\s+fleet\\s+==\\s+\"fleet1\",",
       "\\s+label\\s+==\\s+\"inflection_point\"\\),\\s+estimation_type\\)"
     )
   )
@@ -838,12 +838,12 @@ test_that("initialize_partition() reads Fmort rows by a data column FIMS does no
   parameters <- setup_default_parameters(data_region) |>
     add_process(
       log(Fmort) ~ 1 + ar1(1 | year),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(log_Fmort_sd) ~ normal(mean = -1, sd = 1),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     )
   #' @description Test that initialize_partition() builds a model with Fmort rows by a data column FIMS does not read, a process on log(Fmort) and a prior on the process sd.
@@ -893,7 +893,7 @@ test_that("initialize_partition() returns correct error messages", {
   )
   derived_male <- two_sex |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name == "Partition" & sex %in% "male", "derived", estimation_type
+      module == "Partition" & sex %in% "male", "derived", estimation_type
     ))
   #' @description Test that initialize_partition() stops for a Partition row that is not constant, as the row names a category and the model reads no value from it, and names the category.
   expect_error(
@@ -1000,7 +1000,7 @@ test_that("initialize_partition() returns correct error messages", {
     data = FIMSFrame(data_big_growth)
   ) |>
     uniform_partition() |>
-    dplyr::mutate(sex = dplyr::if_else(module_name == "Growth", "female", sex))
+    dplyr::mutate(sex = dplyr::if_else(module == "Growth", "female", sex))
   #' @description Test that initialize_partition() stops for growth rows by category, as growth is shared by every category.
   expect_error(
     object = FIMS:::initialize_partition(growth_by_sex, data_two_sex),

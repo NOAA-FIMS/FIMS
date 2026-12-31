@@ -877,7 +877,7 @@ fit_fims <- function(input,
     cli::cli_abort(c(
       "x" = "{.code input[[\"map\"]]} has {.val {not_parameters}}, which
       {?is not a model parameter/are not model parameters}.",
-      "i" = "Hold values constant with {.var estimation_type} {.val constant}
+      "i" = "Hold values constant with {.var estimation_type} {.val not_estimated}
       in the parameter tibble, and share 1 estimate with the {.var map_group}
       column, e.g., {.fn add_process} with {.code cut(year, ...)} for time
       blocks.",

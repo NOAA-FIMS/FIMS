@@ -25,10 +25,10 @@ the log scale. Catchability is a module of its own (see
 Fleets with catch data (\code{catch} rows of any \code{disposition}) have Fmort set
 to "fixed_effects" at exp(-3), even if they also have index data. Fleets
 without catch data, including composition-only fleets, have Fmort set to
-"constant" at exp(-200).
+"not_estimated" at exp(-200).
 
 In a year and level in which the fleet caught nothing, a catch of 0 or
-retained and discarded catch both 0, Fmort is also "constant" at
+retained and discarded catch both 0, Fmort is also "not_estimated" at
 exp(-200), so fishing mortality is effectively 0 there. A retained or
 discarded catch of 0 alone keeps Fmort estimated, because the fleet may
 still have fished, as a bycatch fleet that keeps nothing does.
@@ -37,7 +37,7 @@ year.
 
 A fleet with no Retention parameters (rows from \code{\link[=setup_default_Retention]{setup_default_Retention()}})
 keeps every fish, so its retained catch is its catch. Set its Fmort in a
-year with a retained catch of 0 to "constant" at exp(-200) by hand.
+year with a retained catch of 0 to "not_estimated" at exp(-200) by hand.
 
 A fleet gets 1 Fmort for each year and set of levels, such as a sex or an
 area, in its total catch rows (\code{catch} rows with \code{disposition} \code{NA}). Each

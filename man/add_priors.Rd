@@ -8,7 +8,7 @@ model quantity}
 add_priors(
   parameters,
   formula,
-  module_name,
+  module,
   fleet = NA_character_,
   years = NULL,
   ages = NULL
@@ -23,7 +23,7 @@ distribution scores the target on the scale the left side names. Or
 \code{cbind(target_1, target_2) ~ dmvnorm(mean = , sigma = )}, with 1 mean
 per target and a covariance matrix.}
 
-\item{module_name, fleet}{Which module and fleet the target belongs to.
+\item{module, fleet}{Which module and fleet the target belongs to.
 For a prior with \code{cbind()}, 1 value shared by all targets, or 1 per
 target in the order of \code{cbind()}.}
 
@@ -94,7 +94,7 @@ or logit of a length.
 A multivariate normal prior scores 2 or more targets together, such as M
 and the von Bertalanffy growth coefficient k, with a mean and covariance
 from FishLife (Thorson et al. 2017):
-\code{cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)}, with \code{module_name = c("NaturalMortality", "Growth")}. Each target is named as above, and \code{mean} and \code{sigma} are on
+\code{cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean, sigma = prior_sigma)}, with \code{module = c("NaturalMortality", "Growth")}. Each target is named as above, and \code{mean} and \code{sigma} are on
 the scales \code{cbind()} names. Their values are in the order of \code{cbind()}.
 
 A constant target is scored too, as in a prior on 1 target. With M
@@ -137,7 +137,7 @@ value the prior scores, such as M of each sex in
 
 \code{add_priors()} also adds a penalty on a model quantity: a term in the
 objective that pulls the quantity toward the mean you give. Give
-\code{module_name = "Population"} and the years it scores in \code{years}, such as
+\code{module = "Population"} and the years it scores in \code{years}, such as
 \code{spawning_biomass ~ normal(mean = 50000, sd = 10000)} with \code{years = 2010}.
 The quantities are:
 \itemize{
@@ -183,18 +183,18 @@ parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
 # A normal prior on steepness
 parameters |>
   add_priors(steepness ~ normal(mean = 0.75, sd = 0.1),
-    module_name = "Recruitment"
+    module = "Recruitment"
   )
 # A normal prior on steepness on the logit scale it is estimated on
 parameters |>
   add_priors(
     logit(steepness) ~ normal(mean = logit(0.2, 1, 0.75), sd = 0.5),
-    module_name = "Recruitment"
+    module = "Recruitment"
   )
 # A penalty on depletion in the last year, 30, at 0.4 with an sd of 0.05
 parameters |>
   add_priors(spawning_biomass_ratio ~ normal(mean = 0.4, sd = 0.05),
-    module_name = "Population", years = 30
+    module = "Population", years = 30
   )
 # A multivariate normal prior on log M and log k, such as from FishLife.
 # Data with no weight at age give von Bertalanffy growth.
@@ -211,7 +211,7 @@ setup_default_parameters(data_von_bertalanffy) |>
   add_priors(
     cbind(log(M), log(growth_coefficient)) ~
       dmvnorm(mean = prior_mean, sigma = prior_sigma),
-    module_name = c("NaturalMortality", "Growth")
+    module = c("NaturalMortality", "Growth")
   )
 }
 }

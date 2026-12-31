@@ -33,7 +33,7 @@ retention_labels <- c("asymptote", "discard_mortality")
 
 #' Retention at age and discard mortality of 1 fleet in each year
 #'
-#' @param module_type The fleet's Retention form, a selectivity form such as
+#' @param form The fleet's Retention form, a selectivity form such as
 #'   "Logistic".
 #' @param parameters The fleet's Retention parameters by label, or 1 set of
 #'   them with axes: the form's labels, `asymptote` and
@@ -43,15 +43,15 @@ retention_labels <- c("asymptote", "discard_mortality")
 #' @return A list of years-by-ages matrices: `retention_at_age` and
 #'   `discard_mortality_at_age`.
 #' @noRd
-fleet_retention <- function(module_type, parameters, ages, n_years) {
-  form <- evaluate_by_year(
-    selectivity_forms, module_type, ages,
+fleet_retention <- function(form, parameters, ages, n_years) {
+  shape <- evaluate_by_year(
+    selectivity_forms, form, ages,
     parameters[setdiff(names(parameters), retention_labels)], n_years
   )
   # 1 value per year, which scales every age of its year (row).
   asymptote <- per_year(parameters[["asymptote"]], n_years)
   list(
-    retention_at_age = asymptote * form,
+    retention_at_age = asymptote * shape,
     discard_mortality_at_age = discard_mortality_at_age(
       parameters[["discard_mortality"]], n_years, length(ages)
     )
@@ -282,7 +282,7 @@ retained_and_discarded_compositions <- function(fleet_data, catch_and_index,
 
 #' Check the Retention rows
 #'
-#' Each fleet with Retention rows needs 1 form, named by `module_type` in
+#' Each fleet with Retention rows needs 1 form, named by `form` in
 #' every row, and 1 set of `asymptote` and `discard_mortality` rows
 #' besides its form's. The model finds a fleet's retention by its fleet and
 #' form, so a row with no fleet or no form would be left out with no message.
@@ -317,7 +317,7 @@ check_retention_rows <- function(parameters,
                                  categories = tibble::tibble(.rows = 1),
                                  data = NULL) {
   parameters <- add_process_columns(parameters)
-  rows <- parameters[parameters[["module_name"]] %in% "Retention", ]
+  rows <- parameters[parameters[["module"]] %in% "Retention", ]
   if (any(is.na(rows[["fleet"]]))) {
     cli::cli_abort(c(
       "x" = "{sum(is.na(rows[['fleet']]))} Retention row{?s} {?has/have} no
@@ -325,11 +325,11 @@ check_retention_rows <- function(parameters,
       "i" = "Retention belongs to 1 fleet. Make its rows with
       {.code setup_default_Retention(data, fleet)}.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
-      module_name == \"Retention\", is.na(fleet))}."
+      module == \"Retention\", is.na(fleet))}."
     ))
   }
   is_value <- is.na(rows[["target_label"]])
-  is_estimated <- !rows[["estimation_type"]] %in% c("constant", NA)
+  is_estimated <- !rows[["estimation_type"]] %in% c("not_estimated", NA)
   # Retained and discarded data that inform retention: rows with a
   # disposition. An amount of 0 is left out of the likelihood (read_catch()),
   # so it informs nothing, and a composition with no count above 0 adds
@@ -367,13 +367,13 @@ check_retention_rows <- function(parameters,
   }
   for (fleet in unique(rows[["fleet"]])) {
     find_rows <- "Find the rows with {.code dplyr::filter(parameters,
-      module_name == \"Retention\", fleet == \"{fleet}\")}."
+      module == \"Retention\", fleet == \"{fleet}\")}."
     of_fleet <- rows[["fleet"]] %in% fleet
-    module_type <- unique(rows[["module_type"]][of_fleet])
-    if (length(module_type) != 1 || is.na(module_type)) {
+    form <- unique(rows[["form"]][of_fleet])
+    if (length(form) != 1 || is.na(form)) {
       cli::cli_abort(c(
         "x" = "Fleet {.val {fleet}} has Retention rows with
-        {.var module_type} {.val {module_type}}.",
+        {.var form} {.val {form}}.",
         "i" = "Retention has 1 form for each fleet, such as {.val Logistic},
         and every Retention row of the fleet names it.",
         "i" = find_rows
@@ -401,7 +401,7 @@ check_retention_rows <- function(parameters,
         gives it a process or prior.",
         "i" = "{.val discard_mortality} comes from studies outside the model,
         so it is constant. Set its {.var estimation_type} to
-        {.val constant}.",
+        {.val not_estimated}.",
         "i" = find_rows
       ))
     }
@@ -511,7 +511,7 @@ check_retention_rows <- function(parameters,
         "i" = "With {.val discard_mortality} 1, every discard dies, so
         retention does not change Z or any prediction the data are fit to.
         The gradient is 0.",
-        "i" = "Set {.var estimation_type} to {.val constant}, set
+        "i" = "Set {.var estimation_type} to {.val not_estimated}, set
         {.val discard_mortality} below 1 from a study of discard survival,
         or fit retained or discarded catch or compositions: rows with the
         {.var disposition} {.val retained} or {.val discarded}.",
@@ -578,7 +578,7 @@ check_retention_rows <- function(parameters,
 #' @noRd
 check_discard_data <- function(parameters, data) {
   parameters <- add_process_columns(parameters)
-  retention_rows <- parameters[parameters[["module_name"]] %in% "Retention", ]
+  retention_rows <- parameters[parameters[["module"]] %in% "Retention", ]
   # The rows of a year are compared with each other and with the Retention
   # rows by year, so each is read by its year, not its time within it.
   data_rows <- dplyr::mutate(get_data(data), timing = .data[["year"]])
@@ -890,7 +890,7 @@ check_discard_data <- function(parameters, data) {
         when some discards live. Keep it at 1 when the discarded catch counts
         only the discards that die.",
         "i" = "Find the rows with {.code dplyr::filter(parameters,
-        module_name == \"Retention\", fleet == \"{fleet}\",
+        module == \"Retention\", fleet == \"{fleet}\",
         label == \"discard_mortality\")}."
       ))
     }
@@ -940,7 +940,7 @@ check_discard_compositions <- function(parameters, data) {
     return(invisible(TRUE))
   }
   retention_fleets <- parameters[["fleet"]][
-    parameters[["module_name"]] %in% "Retention"
+    parameters[["module"]] %in% "Retention"
   ]
   composition_rows <- data_rows[
     data_rows[["type"]] %in% data_types_with("composition"),

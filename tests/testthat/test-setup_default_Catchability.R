@@ -17,12 +17,12 @@ test_that("setup_default_Catchability() works with correct inputs", {
   #' @description Test that the default catchability of a fleet with index data is the Linear form, with q estimated from 1.
   expect_equal(
     object = linear[c(
-      "module_name", "fleet", "module_type", "label", "value",
+      "module", "fleet", "form", "label", "value",
       "estimation_type"
     )],
     expected = tibble::tibble(
-      module_name = "Catchability", fleet = "survey1",
-      module_type = "Linear", label = "q", value = 1,
+      module = "Catchability", fleet = "survey1",
+      form = "Linear", label = "q", value = 1,
       estimation_type = "fixed_effects"
     )
   )
@@ -38,16 +38,16 @@ test_that("setup_default_Catchability() works with correct inputs", {
     ],
     expected = tibble::tibble(
       label = c("q", "power"), value = c(1, 0),
-      estimation_type = c("fixed_effects", "constant")
+      estimation_type = c("fixed_effects", "not_estimated")
     )
   )
   #' @description Test that setup_default_parameters() writes each fleet's Catchability rows just before its Fleet rows.
   expect_equal(
     object = setup_default_parameters(data_4_model) |>
-      dplyr::filter(module_name %in% c("Catchability", "Fleet")) |>
-      dplyr::distinct(module_name, fleet),
+      dplyr::filter(module %in% c("Catchability", "Fleet")) |>
+      dplyr::distinct(module, fleet),
     expected = tibble::tibble(
-      module_name = c("Catchability", "Fleet", "Catchability", "Fleet"),
+      module = c("Catchability", "Fleet", "Catchability", "Fleet"),
       fleet = c("fleet1", "fleet1", "survey1", "survey1")
     )
   )
@@ -61,7 +61,7 @@ test_that("setup_default_Catchability() returns correct outputs for edge cases",
       c("label", "value", "estimation_type")
     ],
     expected = tibble::tibble(
-      label = c("q", "power"), value = c(1, 0), estimation_type = "constant"
+      label = c("q", "power"), value = c(1, 0), estimation_type = "not_estimated"
     )
   )
 })

@@ -60,7 +60,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
     expected = c("M", "proportion_female", "discard_mortality")
   )
   rows <- tibble::tribble(
-    ~module_name, ~module_type, ~label,
+    ~module, ~form, ~label,
     "Growth", "VonBertalanffySchnute", "reference_age_for_length_young",
     "Growth", "VonBertalanffySchnute", "log_sd_growth_coefficient",
     "Recruitment", "BevertonHolt", "R0",
@@ -87,7 +87,7 @@ test_that("`check_module_declarations()` works with correct inputs", {
     )
   )
   process_rows <- tibble::tribble(
-    ~module_name, ~module_type, ~label,
+    ~module, ~form, ~label,
     "Recruitment", "BevertonHolt", "log_devs",
     "Population", NA, "log_survival_devs",
     "Recruitment", "BevertonHolt", "log_r",
@@ -145,22 +145,22 @@ test_that("`check_module_declarations()` works with correct inputs", {
   #' @description Test that the rule of a label is that of its form, so Retention's age-specific form reads 1 value per age as Selectivity's does.
   expect_equal(
     object = FIMS:::parameter_rules(tibble::tibble(
-      module_name = c("Selectivity", "Retention"),
-      module_type = "AgeSpecific", label = "sel_at_age"
+      module = c("Selectivity", "Retention"),
+      form = "AgeSpecific", label = "sel_at_age"
     ))[["by_age"]],
     expected = c("each", "each")
   )
   owned <- c(
-    FIMS:::module_names_owned_by("fleet"),
-    FIMS:::module_names_owned_by("population")
+    FIMS:::modules_owned_by("fleet"),
+    FIMS:::modules_owned_by("population")
   )
   #' @description Test that each fleet has a selectivity and a catchability module, and the population a natural mortality, initial numbers, maturity, growth and recruitment module.
   expect_contains(
-    object = FIMS:::module_names_owned_by("fleet"),
+    object = FIMS:::modules_owned_by("fleet"),
     expected = c("Selectivity", "Catchability")
   )
   expect_contains(
-    object = FIMS:::module_names_owned_by("population"),
+    object = FIMS:::modules_owned_by("population"),
     expected = c(
       "NaturalMortality", "InitialNumbers", "Maturity", "Growth", "Recruitment"
     )
@@ -203,8 +203,8 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   expect_true(FIMS:::check_module_declarations(with_example))
   local_mocked_bindings(module_declarations = function() with_example)
   rows <- tibble::tibble(
-    module_name = c("Selectivity", "Example"),
-    module_type = c("AgeSpecific", NA),
+    module = c("Selectivity", "Example"),
+    form = c("AgeSpecific", NA),
     label = "sel_at_age"
   )
   #' @description Test that each row of a label shared by 2 module types gets the rules of its own module type, not those found by label alone.
@@ -215,7 +215,7 @@ test_that("`check_module_declarations()` returns correct outputs for edge cases"
   #' @description Test that a row with a label that has no rule, such as a misspelled label, takes the defaults.
   expect_equal(
     object = FIMS:::parameter_rules(tibble::tibble(
-      module_name = "Selectivity", module_type = "Logistic", label = "slop"
+      module = "Selectivity", form = "Logistic", label = "slop"
     )),
     expected = tibble::tibble(
       by_age = NA_character_, by_year = NA_character_, per_category = FALSE,

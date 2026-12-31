@@ -31,7 +31,7 @@ test_that("`check_initial_numbers_rows()` works with correct inputs", {
   expect_true(
     object = suppressMessages(add_process(
       default_parameters, log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_4_model
+      module = "Recruitment", data = data_4_model
     )) |>
       FIMS:::check_initial_numbers_rows(ages)
   )

@@ -251,7 +251,7 @@ schedule_biology <- function(module_parameters, model_data) {
   ages <- model_data[["ages"]]
   n_categories <- schedule[["n_categories"]]
   population_data <- model_data[["populations"]][[1]]
-  module_types <- population_data[["module_types"]]
+  forms <- population_data[["forms"]]
   by_set <- function(values, prefix) {
     module_sets(values, prefix, schedule[["sets"]], n_categories)
   }
@@ -266,7 +266,7 @@ schedule_biology <- function(module_parameters, model_data) {
   }
   proportion_mature_by_set <- lapply(maturity[["values"]], function(values) {
     maturity_by_year(
-      module_types[["maturity"]], values, ages, n_years,
+      forms[["maturity"]], values, ages, n_years,
       population_data[["maturity_inputs"]]
     )
   })
@@ -279,10 +279,10 @@ schedule_biology <- function(module_parameters, model_data) {
   }
   growth <- lapply(growth_parameters[["values"]], function(values) {
     output <- evaluate_growth(
-      module_types[["growth"]], population_data[["growth_inputs"]], values,
+      forms[["growth"]], population_data[["growth_inputs"]], values,
       n_years
     )
-    check_growth_output(output, module_types[["growth"]], length(ages), n_years)
+    check_growth_output(output, forms[["growth"]], length(ages), n_years)
     output
   })
   # Weight at age by year, the same in every year when growth gives 1 value
@@ -305,7 +305,7 @@ schedule_biology <- function(module_parameters, model_data) {
   )
   mortality_M <- lapply(seq_len(n_categories), function(category) {
     natural_mortality_at_age(
-      module_types[["natural_mortality"]],
+      forms[["natural_mortality"]],
       mortality[["by_category"]][[category]], ages, n_years,
       weight_at_age[[category]],
       population_data[["natural_mortality_inputs"]]
@@ -531,7 +531,7 @@ unfished_numbers_by_category <- function(biology, schedule, labels, ages) {
   })
   category_age_matrix(
     unfished_numbers, labels, ages, "unfished_numbers_at_age",
-    'dplyr::filter(parameters, module_name == "NaturalMortality")'
+    'dplyr::filter(parameters, module == "NaturalMortality")'
   )
 }
 
@@ -556,7 +556,7 @@ initial_numbers_by_category <- function(module_parameters, model_data,
   n_categories <- length(biology[["categories"]])
   initial_numbers <- lapply(seq_len(n_categories), function(category) {
     initial_numbers_at_age(
-      population_data[["module_types"]][["initial_numbers"]],
+      population_data[["forms"]][["initial_numbers"]],
       initial[["by_category"]][[category]],
       list(
         age = ages,
@@ -567,7 +567,7 @@ initial_numbers_by_category <- function(module_parameters, model_data,
   })
   category_age_matrix(
     initial_numbers, labels, ages, "initial_numbers",
-    'dplyr::filter(parameters, module_name == "InitialNumbers")'
+    'dplyr::filter(parameters, module == "InitialNumbers")'
   )
 }
 
@@ -636,9 +636,9 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
   # of category_age_matrix().
   rows_of <- c(
     mortality_M =
-      'dplyr::filter(parameters, module_name == "NaturalMortality")',
+      'dplyr::filter(parameters, module == "NaturalMortality")',
     proportion_mature_at_age =
-      'dplyr::filter(parameters, module_name == "Maturity")',
+      'dplyr::filter(parameters, module == "Maturity")',
     weight_at_age = 'dplyr::filter(get_data(data), type == "weight_at_age")',
     fecundity_at_age =
       'dplyr::filter(get_data(data), type == "fecundity_at_age")'
@@ -691,14 +691,14 @@ year_step_inputs <- function(categories, fleets, n_years, labels, ages) {
             rep(by_year[rate_year], length(ages))
           }),
           labels, ages, "catchability",
-          of_fleet(name, ', module_name == "Catchability"')
+          of_fleet(name, ', module == "Catchability"')
         )
       }, fleets, names(fleets)),
       selectivity = Map(function(fleet, name) {
         category_age_matrix(
           lapply(fleet[["selectivity"]], function(at_age) at_age[rate_year, ]),
           labels, ages, "selectivity",
-          of_fleet(name, ', module_name == "Selectivity"')
+          of_fleet(name, ', module == "Selectivity"')
         )
       }, fleets, names(fleets))
     )
@@ -721,7 +721,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   n_years <- model_data[["n_years"]]
   ages <- model_data[["ages"]]
   fleet_data <- model_data[["fleets"]][[fleet]]
-  selectivity_type <- fleet_data[["module_types"]][["selectivity"]]
+  selectivity_type <- fleet_data[["forms"]][["selectivity"]]
   fleet_parameters <- module_parameters[["Fleet"]][[fleet]]
   prefix <- paste("Fleet", fleet, sep = ".")
   selectivity_sets <- by_set(
@@ -733,7 +733,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   })
   annual_f <- by_set(fleet_parameters["Fmort"], prefix)
   reads_index <- catchability_reads_index(
-    fleet_data[["module_types"]][["catchability"]]
+    fleet_data[["forms"]][["catchability"]]
   )
   catchability <- if (!reads_index) {
     by_set(
@@ -760,7 +760,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   })
   # Retention by category, from the category's set of Retention values, and
   # removal F at age (R/module_retention.R).
-  retention_type <- fleet_data[["module_types"]][["retention"]]
+  retention_type <- fleet_data[["forms"]][["retention"]]
   retention <- NULL
   removal_mortality <- fishing_mortality_at_age
   if (length(retention_type) > 0) {
@@ -809,7 +809,7 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
 recruitment_inputs <- function(module_parameters, population_data, schedule,
                                biology) {
   recruitment_parameters <- module_parameters[["Recruitment"]]
-  recruitment_process <- population_data[["module_types"]][["recruitment_process"]]
+  recruitment_process <- population_data[["forms"]][["recruitment_process"]]
   # Equilibrium initial numbers read the log_devs up to the first year, 1 per
   # cohort in the first-year numbers at age (check_parameter_years()).
   # Recruitment reads those of the later years, 1 per year from year 2.
@@ -845,7 +845,7 @@ recruitment_inputs <- function(module_parameters, population_data, schedule,
     })
   }
   list(
-    type = population_data[["module_types"]][["recruitment"]],
+    type = population_data[["forms"]][["recruitment"]],
     process = recruitment_process,
     lag = schedule[["recruitment_lag"]],
     rzero = recruitment_parameters[["R0"]],
@@ -1341,8 +1341,8 @@ apply_index_catchability <- function(module_parameters, model_data, biology,
   categories <- seq_along(biology[["categories"]])
   for (fleet in names(model_data[["fleets"]])) {
     fleet_data <- model_data[["fleets"]][[fleet]]
-    module_type <- fleet_data[["module_types"]][["catchability"]]
-    if (!catchability_reads_index(module_type)) {
+    form <- fleet_data[["forms"]][["catchability"]]
+    if (!catchability_reads_index(form)) {
       next
     }
     fleet_reads <- reads[reads[["fleet"]] == fleet, ]

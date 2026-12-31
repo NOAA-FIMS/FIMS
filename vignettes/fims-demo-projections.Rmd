@@ -171,7 +171,7 @@ parameters_projection <- setup_default_parameters(
       label = "Fmort",
       timing = (get_end_year(data_4_projections) - years_of_projection + 1):
       get_end_year(data_4_projections),
-      estimation_type = rep("constant", years_of_projection)
+      estimation_type = rep("not_estimated", years_of_projection)
     ),
     by = c("label", "timing")
   ) |>
@@ -208,21 +208,21 @@ parameters_projection <- setup_default_parameters(
   # model's sigmaR
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Recruitment",
+      module = "Recruitment",
       label = "sd",
       value = 0.4,
       estimation_type = "fixed_effects"
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   # Update inflection point and slope parameters in the Maturity module
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Maturity",
+      module = "Maturity",
       label = c("inflection_point", "slope"),
       value = c(2.25, 3)
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   # Update init_naa values in the InitialNumbers module
   dplyr::rows_update(
@@ -259,7 +259,9 @@ We use {stockplotr} to plot the model results. In the code below, we pass a sing
 #|   Plot of spawning biomass for projection model.
 stockplotr::plot_biomass(
   stockplotr::convert_output(
-    get_estimates(projection_fit),
+    # Until stockplotr reads module, give it module_name
+    get_estimates(projection_fit) |>
+      dplyr::rename(module_name = module),
     model = "fims"
   )
 )

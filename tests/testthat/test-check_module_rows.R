@@ -50,21 +50,21 @@ test_that("`check_module_rows()` returns correct error messages", {
   expect_error(
     object = FIMS:::check_module_rows(dplyr::filter(
       default_parameters,
-      !(module_name == "Selectivity" & fleet == "survey1")
+      !(module == "Selectivity" & fleet == "survey1")
     )),
     regexp = "Fleet \"survey1\" has no Selectivity rows"
   )
   #' @description Test that 2 fleets with no Selectivity rows return an error that names both.
   expect_error(
     object = FIMS:::check_module_rows(
-      dplyr::filter(default_parameters, module_name != "Selectivity")
+      dplyr::filter(default_parameters, module != "Selectivity")
     ),
     regexp = "Fleets \"fleet1\" and \"survey1\" have no Selectivity rows"
   )
   #' @description Test that a model with no Maturity rows returns an error.
   expect_error(
     object = FIMS:::check_module_rows(
-      dplyr::filter(default_parameters, module_name != "Maturity")
+      dplyr::filter(default_parameters, module != "Maturity")
     ),
     regexp = "has no Maturity rows"
   )

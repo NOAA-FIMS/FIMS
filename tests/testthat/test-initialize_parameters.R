@@ -16,7 +16,7 @@ test_that("`initialize_parameters()` works with correct inputs", {
   parameters <- small_parameters |>
     add_priors(
       log(q) ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   parameter_table <- FIMS:::initialize_parameters(
@@ -110,8 +110,8 @@ test_that("`map_levels()` works with correct inputs", {
 # combination of estimated and constant.
 reference_lengths <- function(young, old) {
   tibble::tibble(
-    module_name = "Growth",
-    module_type = "VonBertalanffySchnute",
+    module = "Growth",
+    form = "VonBertalanffySchnute",
     label = c("mean_length_young", "mean_length_old"),
     value = c(275, 725),
     estimation_type = c(young, old)
@@ -120,7 +120,7 @@ reference_lengths <- function(young, old) {
 
 ## IO correctness ----
 test_that("`growth_to_working_scale()` works with correct inputs", {
-  for (young in c("constant", "fixed_effects", "random_effects")) {
+  for (young in c("not_estimated", "fixed_effects", "random_effects")) {
     for (old in c("fixed_effects", "random_effects")) {
       working <- FIMS:::growth_to_working_scale(reference_lengths(young, old))
       #' @description Test that `growth_to_working_scale()` gives an estimated L2 as log(L2 - L1), labeled log_difference_mean_length_old, and L1 as log(L1), whether L1 is estimated or constant.
@@ -136,7 +136,7 @@ test_that("`growth_to_working_scale()` works with correct inputs", {
   }
   for (young in c("fixed_effects", "random_effects")) {
     working <- FIMS:::growth_to_working_scale(
-      reference_lengths(young, "constant")
+      reference_lengths(young, "not_estimated")
     )
     #' @description Test that `growth_to_working_scale()` gives an estimated L1 with a constant L2 on a logit scale bounded by 0 and L2, and keeps L2 on the log scale.
     expect_equal(
@@ -149,7 +149,7 @@ test_that("`growth_to_working_scale()` works with correct inputs", {
     )
   }
   working <- FIMS:::growth_to_working_scale(
-    reference_lengths("constant", "constant")
+    reference_lengths("not_estimated", "not_estimated")
   )
   #' @description Test that `growth_to_working_scale()` keeps constant reference lengths on the log scale.
   expect_equal(

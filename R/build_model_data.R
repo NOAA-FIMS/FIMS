@@ -29,13 +29,13 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     unique() |>
     stats::na.omit() |>
     as.character()
-  growth_type <- module_type(parameters, "Growth")
+  growth_type <- module_form(parameters, "Growth")
   if (is.null(growth_modules[[growth_type]])) {
     cli::cli_abort(c(
       "x" = "There is no growth module {.val {growth_type}}.",
       "i" = "The growth modules are {.val {names(growth_modules)}}.",
-      "i" = "Check the {.var module_type} column with
-      {.code dplyr::distinct(parameters, module_name, module_type)}."
+      "i" = "Check the {.var form} column with
+      {.code dplyr::distinct(parameters, module, form)}."
     ))
   }
   # When growth models length, fleets' age-to-length keys come from growth,
@@ -89,7 +89,7 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
         },
         "i" = if (has_population_weight) {
           "To read them, use EWAA growth:
-          {.code setup_default_Growth(data, module_type = \"EWAA\")}."
+          {.code setup_default_Growth(data, form = \"EWAA\")}."
         },
         "i" = "Use {.code dplyr::count(get_data(data), type, fleet)} to find
         the rows."
@@ -97,14 +97,14 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     }
   }
   recruitment_labels <- parameters |>
-    dplyr::filter(.data[["module_name"]] == "Recruitment") |>
+    dplyr::filter(.data[["module"]] == "Recruitment") |>
     dplyr::pull(.data[["label"]])
 
   growth_inputs <- growth_modules[[growth_type]][["inputs"]](data, parameters)
   populations <- list(population = list(
     # The recruitment process is a choice of Recruitment, not a module type.
-    module_types = c(
-      owned_module_types(parameters, "population"),
+    forms = c(
+      owned_forms(parameters, "population"),
       list(recruitment_process = recruitment_process_type(recruitment_labels))
     ),
     growth_inputs = growth_inputs,
@@ -112,7 +112,7 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
       parameters, get_ages(data), growth_inputs
     ),
     maturity_inputs = maturity_inputs(
-      data, module_type(parameters, "Maturity")
+      data, module_form(parameters, "Maturity")
     ),
     fleets = fleet_names
   ))
@@ -140,15 +140,15 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
 #' The form of a module type (and fleet) in the parameter tibble
 #'
 #' @param parameters The parameter tibble.
-#' @param module_name The module type, such as "Selectivity".
+#' @param module The module type, such as "Selectivity".
 #' @param fleet The fleet, or NA for population modules.
 #' @noRd
-module_type <- function(parameters, module_name, fleet = NA) {
-  rows <- dplyr::filter(parameters, .data[["module_name"]] == .env[["module_name"]])
+module_form <- function(parameters, module, fleet = NA) {
+  rows <- dplyr::filter(parameters, .data[["module"]] == .env[["module"]])
   if (!is.na(fleet)) {
     rows <- dplyr::filter(rows, .data[["fleet"]] %in% .env[["fleet"]])
   }
-  unique(stats::na.omit(rows[["module_type"]]))
+  unique(stats::na.omit(rows[["form"]]))
 }
 
 #' The form of each module type of a fleet or of the population
@@ -159,15 +159,15 @@ module_type <- function(parameters, module_name, fleet = NA) {
 #' @param parameters The parameter tibble.
 #' @param owner "fleet" or "population".
 #' @param fleet The fleet, or NA for the population.
-#' @return A list of forms, such as "Logistic", named by `module_name` in
+#' @return A list of forms, such as "Logistic", named by `module` in
 #'   snake case, such as `selectivity`, as the model code reads them.
 #' @noRd
-owned_module_types <- function(parameters, owner, fleet = NA) {
-  module_names <- module_names_owned_by(owner)
-  module_types <- lapply(module_names, function(module_name) {
-    module_type(parameters, module_name, fleet)
+owned_forms <- function(parameters, owner, fleet = NA) {
+  modules <- modules_owned_by(owner)
+  forms <- lapply(modules, function(module) {
+    module_form(parameters, module, fleet)
   })
-  stats::setNames(module_types, pascal_to_snake(module_names))
+  stats::setNames(forms, pascal_to_snake(modules))
 }
 
 #' The recruitment process: log_devs or log_r
@@ -185,7 +185,7 @@ recruitment_process_type <- function(recruitment_labels) {
       {.val log_devs}.",
       "i" = "When fitting an AR1 to recruitment, use {.val log_r} for
       improved performance. {.code add_process(log_r ~ (1 | year),
-      module_name = \"Recruitment\", data = data)} replaces the
+      module = \"Recruitment\", data = data)} replaces the
       {.val log_devs} rows with {.val log_r} rows.",
       "i" = "Remove the unused rows. Find them with
       {.code dplyr::filter(parameters, label %in% c(\"log_devs\",
@@ -221,7 +221,7 @@ initialize_fleet <- function(data, parameters, fleet, length_bins,
   observed_types <- unique(data_set_type(observed_rows))
   check_composition_sizes(fleet_rows, fleet)
   fleet_data <- list(
-    module_types = owned_module_types(parameters, "fleet", fleet),
+    forms = owned_forms(parameters, "fleet", fleet),
     has_catch = "catch" %in% fleet_rows[["type"]],
     observed_catch_units = fleet_units(fleet_rows, "catch"),
     observed_index_units = fleet_units(fleet_rows, "index"),

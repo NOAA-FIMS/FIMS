@@ -4,7 +4,7 @@
 # category to the category that differs from it on 1 axis, such as females in
 # the west to females in the east.
 # add_transition() writes 1 parameter row per flow and label, with
-# module_name "Transition" and the user's name for the transition in
+# module "Transition" and the user's name for the transition in
 # `transition_name`, as `fleet` names a fleet's selectivity. The from level
 # is in the axis column and the to level in the `to` column. NA on another
 # axis applies the flow to every level of that axis.
@@ -53,7 +53,7 @@ additive_logistic_transition <- function(logit_probability) {
   exp(logit_probability) / (1 + sum(exp(logit_probability)))
 }
 
-# The transition forms, by module_type: the labels of their parameter rows,
+# The transition forms, by form: the labels of their parameter rows,
 # 1 row per flow and label.
 transition_forms <- list(
   Logistic = c("inflection_point", "slope"),
@@ -86,7 +86,7 @@ transition_forms <- list(
 #'   so on, which is the order of values given in `...`.
 #'
 #' The parameter tibble gains 1 row per flow and parameter, with
-#' `module_name` "Transition", the name in `transition_name`, the from level
+#' `module` "Transition", the name in `transition_name`, the from level
 #' in the axis column and the to level in the `to` column. The rows can be
 #' edited like any other row. [add_process()] finds them by
 #' `transition_name`, and its formulas can use `from` and `to`, such as
@@ -98,13 +98,13 @@ transition_forms <- list(
 #' @param from,to The levels fish move from and to, 1 flow per position, for
 #'   a flow form such as Logistic. A matrix form such as AdditiveLogistic
 #'   takes neither.
-#' @param module_type The form: `"Logistic"` or `"AdditiveLogistic"`.
+#' @param form The form: `"Logistic"` or `"AdditiveLogistic"`.
 #' @param ... The form's parameters, named, each with 1 value or 1 per flow.
 #'   With none, each starts from a default: half the fish move at the middle
 #'   age of the model with a slope of 1 (Logistic), or 1 fish in 10 takes a
 #'   flow (AdditiveLogistic, logit_probability = log(0.1 / 0.9)).
 #' @param estimation_type The estimation type of the new rows. They are
-#'   estimated by default. Use `"constant"` to fix them at the values given.
+#'   estimated by default. Use `"not_estimated"` to fix them at the values given.
 #' @param data A FIMSFrame or a data frame that FIMSFrame() accepts, read
 #'   for the model's middle age, the starting inflection point of a Logistic
 #'   transition given no values. Without it, the ages come from the rows of
@@ -120,28 +120,29 @@ transition_forms <- list(
 #'   add_partition(sex = c("female", "male")) |>
 #'   add_transition(
 #'     transition_name = "SexChange", axis = "sex", from = "female",
-#'     to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
-#'     estimation_type = "constant"
+#'     to = "male", form = "Logistic", inflection_point = 6, slope = 1,
+#'     estimation_type = "not_estimated"
 #'   )
 #' # Movement between every pair of areas, by from area and year
 #' parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
 #'   add_partition(area = c("west", "east")) |>
 #'   add_transition(
 #'     transition_name = "Movement", axis = "area",
-#'     module_type = "AdditiveLogistic"
+#'     form = "AdditiveLogistic"
 #'   ) |>
 #'   add_process(
 #'     logit_probability ~ from + (1 | from:year),
-#'     module_name = "Transition", transition_name = "Movement"
+#'     module = "Transition", transition_name = "Movement"
 #'   )
 #' }
 add_transition <- function(parameters, transition_name, axis, from = NULL,
                            to = NULL,
-                           module_type = c("Logistic", "AdditiveLogistic"),
+                           form = c("Logistic", "AdditiveLogistic"),
                            ..., estimation_type = "fixed_effects",
                            data = NULL) {
-  module_type <- rlang::arg_match(module_type)
-  estimation_type <- standard_estimation_type(estimation_type)
+  check_renamed_columns(parameters)
+  form <- rlang::arg_match(form)
+  check_renamed_estimation_type(estimation_type, "estimation_type")
   values <- rlang::list2(...)
   categories <- category_table(parameters)
   if (length(axis) != 1 || !axis %in% names(categories)) {
@@ -152,7 +153,7 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
     ))
   }
   levels <- unique(categories[[axis]])
-  is_matrix_form <- module_type == "AdditiveLogistic"
+  is_matrix_form <- form == "AdditiveLogistic"
   if (is_matrix_form && !(is.null(from) && is.null(to))) {
     cli::cli_abort(c(
       "x" = "The AdditiveLogistic transition {.val {transition_name}} was
@@ -185,13 +186,13 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
       position."
     ))
   }
-  labels <- transition_forms[[module_type]]
+  labels <- transition_forms[[form]]
   if (length(values) == 0) {
     if (!is.null(data) && !methods::is(data, "FIMSFrame")) {
       data <- FIMSFrame(data)
     }
     ages <- if (is.null(data)) all_ages(parameters) else get_ages(data)
-    if (module_type == "Logistic" && length(ages) == 0) {
+    if (form == "Logistic" && length(ages) == 0) {
       cli::cli_abort(c(
         "x" = "The default inflection point of the Logistic transition
         {.val {transition_name}} is the middle age of the model, but no row
@@ -203,7 +204,7 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
     # A Logistic flow starts with half the fish moving at the middle age of
     # the model and a slope of 1. An AdditiveLogistic flow starts at
     # log(0.1 / 0.9), so with 1 flow out of a level, 1 fish in 10 moves.
-    values <- switch(module_type,
+    values <- switch(form,
       Logistic = list(inflection_point = stats::median(ages), slope = 1),
       AdditiveLogistic = list(logit_probability = log(0.1 / 0.9))
     )
@@ -211,7 +212,7 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
   if (!setequal(names(values), labels) ||
     !all(lengths(values) %in% c(1, length(from)))) {
     cli::cli_abort(c(
-      "x" = "The {.val {module_type}} form was given
+      "x" = "The {.val {form}} form was given
       {.val {names(values)}}.",
       "i" = "Give {.val {labels}}, each with 1 value or 1 per flow, or none
       for the starting values."
@@ -226,8 +227,8 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
   }
   rows <- purrr::map(labels, function(label) {
     tibble::tibble(
-      module_name = "Transition", transition_name = transition_name,
-      module_type = module_type, label = label,
+      module = "Transition", transition_name = transition_name,
+      form = form, label = label,
       value = rep(values[[label]], length.out = length(from)),
       estimation_type = estimation_type, "{axis}" := from, to = to
     )
@@ -270,17 +271,17 @@ transition_flows <- function(parameters, categories) {
   }
   if (nrow(rows) > 0 && (!"transition_name" %in% names(rows) ||
     anyNA(rows[["transition_name"]]) ||
-    any(rows[["module_name"]] != "Transition"))) {
+    any(rows[["module"]] != "Transition"))) {
     cli::cli_abort(c(
       "x" = "Some rows with a {.var to} level are not transition rows.",
-      "i" = "A transition's rows have {.var module_name} {.val Transition}
+      "i" = "A transition's rows have {.var module} {.val Transition}
       and a {.var transition_name}. {.fn add_transition} writes them."
     ))
   }
   names <- unique(rows[["transition_name"]])
   transitions <- lapply(stats::setNames(names, names), function(name) {
     module_rows <- rows[rows[["transition_name"]] == name, ]
-    form <- unique(module_rows[["module_type"]])
+    form <- unique(module_rows[["form"]])
     if (length(form) != 1 || !form %in% names(transition_forms)) {
       cli::cli_abort(c(
         "x" = "The transition {.val {name}} has the forms {.val {form}}.",
@@ -348,7 +349,7 @@ transition_flows <- function(parameters, categories) {
           order. Give each transition its own categories, or keep 1 of
           them.",
           "i" = "Check the flows with {.code dplyr::filter(parameters,
-          module_name == \"Transition\") |> dplyr::count({flow_columns})}."
+          module == \"Transition\") |> dplyr::count({flow_columns})}."
         ))
       }
     }

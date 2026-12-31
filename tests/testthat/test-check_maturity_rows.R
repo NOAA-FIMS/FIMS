@@ -42,7 +42,7 @@ test_that("`check_maturity_rows()` returns correct outputs for edge cases", {
     object = empirical_parameters |>
       dplyr::mutate(
         estimation_type = dplyr::if_else(
-          module_name == "Maturity", NA_character_, estimation_type
+          module == "Maturity", NA_character_, estimation_type
         )
       ) |>
       FIMS:::check_maturity_rows()
@@ -51,7 +51,7 @@ test_that("`check_maturity_rows()` returns correct outputs for edge cases", {
 
 ## Error handling ----
 test_that("`check_maturity_rows()` returns correct error messages", {
-  is_maturity <- empirical_parameters[["module_name"]] == "Maturity"
+  is_maturity <- empirical_parameters[["module"]] == "Maturity"
   with_value <- empirical_parameters
   with_value[["value"]][is_maturity] <- 0.5
   #' @description Test that `check_maturity_rows()` stops on a value in the Empirical row, which the model would ignore.
@@ -98,7 +98,7 @@ test_that("`check_maturity_rows()` returns correct error messages", {
     object = empirical_parameters |>
       dplyr::bind_rows(
         dplyr::filter(logistic_parameters, label == "inflection_point") |>
-          dplyr::mutate(module_type = "Empirical")
+          dplyr::mutate(form = "Empirical")
       ) |>
       initialize_fims(data = data_with_maturity),
     regexp = "Empirical.* maturity has 2 Maturity\\s+rows"

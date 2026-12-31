@@ -42,8 +42,8 @@ vonb_by_year <- FIMS:::von_bertalanffy_schnute_growth_by_year(
 ewaa_growth <- FIMS:::ewaa_growth(
   weight_at_age = matrix(1, n_years + 1, length(ages))
 )
-check <- function(growth, module_type = "VonBertalanffySchnute") {
-  FIMS:::check_growth_output(growth, module_type, length(ages), n_years)
+check <- function(growth, form = "VonBertalanffySchnute") {
+  FIMS:::check_growth_output(growth, form, length(ages), n_years)
 }
 
 ## IO correctness ----

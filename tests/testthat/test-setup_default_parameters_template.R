@@ -21,7 +21,7 @@ test_that("`setup_default_parameters_template()` works with correct inputs", {
 
   #' @description Test that output contains expected columns.
   expect_true(all(c(
-    "module_name", "fleet", "module_type", "label",
+    "module", "fleet", "form", "label",
     "age", "length", "timing", "value", "estimation_type",
     "distribution_type", "distribution"
   ) %in% names(result)))
@@ -34,7 +34,7 @@ test_that("`setup_default_parameters_template()` works with edge cases", {
   #' @description Test that zero parameters creates an empty tibble with expected columns.
   expect_equal(nrow(result), 0)
   expect_true(all(c(
-    "module_name", "fleet", "module_type", "label",
+    "module", "fleet", "form", "label",
     "age", "length", "timing", "value", "estimation_type",
     "distribution_type", "distribution"
   ) %in% names(result)))

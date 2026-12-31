@@ -128,9 +128,9 @@ test_that("catch at age follows the Baranov equation with 2 fishing fleets", {
         label == "Fmort" & fleet == "fleet1" ~
           seq(0.05, 0.6, length.out = n_years)[timing],
         label == "Fmort" & fleet == "survey1" ~ 0.1,
-        module_name == "Selectivity" & fleet == "survey1" &
+        module == "Selectivity" & fleet == "survey1" &
           label == "inflection_point" ~ 5,
-        module_name == "Selectivity" & fleet == "survey1" &
+        module == "Selectivity" & fleet == "survey1" &
           label == "slope" ~ 2,
         .default = value
       )
@@ -249,8 +249,8 @@ test_that("biomass is N times weight, and SB when all are mature females", {
   parameters <- default_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        module_name == "Maturity" & label == "inflection_point" ~ 0,
-        module_name == "Maturity" & label == "slope" ~ 50,
+        module == "Maturity" & label == "inflection_point" ~ 0,
+        module == "Maturity" & label == "slope" ~ 50,
         label == "proportion_female" ~ 1,
         .default = value
       )

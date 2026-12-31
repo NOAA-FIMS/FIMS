@@ -47,7 +47,7 @@ test_that("posterior equals prior with no data", {
     FIMSFrame()
 
   selectivity_input <- tibble::tibble(
-    module_name = "Selectivity",
+    module = "Selectivity",
     fleet = c("fleet1", "fleet1", "survey1", "survey1"),
     label = c("inflection_point", "slope", "inflection_point", "slope"),
     value = c(
@@ -63,17 +63,17 @@ test_that("posterior equals prior with no data", {
   parameters <- setup_default_parameters(data = data_4_model) |>
     dplyr::rows_update(
       selectivity_input,
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        module_name == "Selectivity", "fixed_effects", "constant"
+        module == "Selectivity", "fixed_effects", "not_estimated"
       ),
       distribution_type = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution_type
+        module == "Recruitment", NA_character_, distribution_type
       ),
       distribution = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution
+        module == "Recruitment", NA_character_, distribution
       )
     )
 
@@ -90,26 +90,26 @@ test_that("posterior equals prior with no data", {
   parameters <- parameters |>
     add_priors(
       slope ~ normal(mean = slope_mean, sd = slope_sd),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     add_priors(
       slope ~ normal(mean = slope_mean, sd = slope_sd),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "survey1"
     ) |>
     add_priors(
       inflection_point ~ normal(
         mean = inflection_point_mean, sd = inflection_point_sd
       ),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     add_priors(
       inflection_point ~ normal(
         mean = inflection_point_mean, sd = inflection_point_sd
       ),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "survey1"
     )
 
@@ -169,7 +169,7 @@ test_that("posterior equals prior with no data", {
     fit_fims(optimize = TRUE) |>
     get_estimates() |>
     dplyr::filter(
-      module_name == "Selectivity",
+      module == "Selectivity",
       label %in% c("inflection_point", "slope")
     )
   inflection_point_mode <- dplyr::filter(

@@ -164,23 +164,23 @@ prepare_test_data <- function() {
     # log recruitment deviations, the value the sd row takes.
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "sd",
         value = om_input_list[[iter_id]][["logR_sd"]]
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     # Update inflection point and slope parameters in the Maturity module
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Maturity",
+        module = "Maturity",
         label = c("inflection_point", "slope"),
         value = c(
           om_input_list[[iter_id]][["A50.mat"]],
           om_input_list[[iter_id]][["slope.mat"]]
         )
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     # Update init_naa values in the InitialNumbers module
     dplyr::rows_update(
@@ -217,7 +217,7 @@ prepare_test_data <- function() {
   modified_parameters_fixed_effects <- modified_parameters |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        label == "log_devs" & module_type == "BevertonHolt",
+        label == "log_devs" & form == "BevertonHolt",
         "fixed_effects",
         estimation_type
       )
@@ -227,12 +227,12 @@ prepare_test_data <- function() {
     # log recruitment deviations, the value the sd row takes.
     dplyr::rows_update(
       tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = "sd",
-        estimation_type = "constant",
+        estimation_type = "not_estimated",
         value = om_input_list[[iter_id]][["logR_sd"]]
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     )
 
   saveRDS(
@@ -289,7 +289,7 @@ prepare_test_data <- function() {
   )
 
   # Update the initial parameter values so estimation tests do not start
-  # at the true values. Only modify parameters with estimation_type != "constant".
+  # at the true values. Only modify parameters with estimation_type != "not_estimated".
   # Rationale:
   # - Starting at the true values may hide problems with the estimation
   #   procedure, such as whether the optimizer can recover the true values from
@@ -305,7 +305,7 @@ prepare_test_data <- function() {
   modified_parameters <- modified_parameters |>
     dplyr::mutate(
       value = dplyr::if_else(
-        estimation_type != "constant",
+        estimation_type != "not_estimated",
         value * initial_value_scale,
         value
       )

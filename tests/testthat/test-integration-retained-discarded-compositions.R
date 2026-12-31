@@ -46,12 +46,12 @@ test_that("a fit to retained and discarded length compositions recovers retentio
   # Every value but the inflection point and asymptote of retention is fixed
   # at its true value, with no recruitment process. The asymptote starts 1
   # below its true value on the logit scale it is estimated on.
-  is_estimated <- truth[["module_name"]] == "Retention" &
+  is_estimated <- truth[["module"]] == "Retention" &
     truth[["label"]] %in% c("inflection_point", "asymptote")
   start <- truth |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        is_estimated, "fixed_effects", "constant"
+        is_estimated, "fixed_effects", "not_estimated"
       ),
       value = dplyr::case_when(
         !is_estimated ~ value,
@@ -59,17 +59,17 @@ test_that("a fit to retained and discarded length compositions recovers retentio
         .default = value - 1
       ),
       distribution_type = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution_type
+        module == "Recruitment", NA_character_, distribution_type
       ),
       distribution = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution
+        module == "Recruitment", NA_character_, distribution
       )
     )
   fit <- fit_fims(initialize_fims(start, data))
   estimates <- get_estimates(fit)
   retention_estimates <- dplyr::filter(
     estimates,
-    module_name == "Retention", estimation_type != "constant"
+    module == "Retention", estimation_type != "not_estimated"
   )
   #' @description Test that a fit to retained and discarded length compositions has a gradient of almost 0.
   expect_lt(object = get_max_gradient(fit), expected = 1e-3)

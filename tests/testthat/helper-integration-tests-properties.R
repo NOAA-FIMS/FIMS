@@ -16,7 +16,7 @@
 pull_input <- function(parameters, module, input_label, fleet_name = NA) {
   parameters |>
     dplyr::filter(
-      module_name == .env$module,
+      module == .env$module,
       label == .env$input_label,
       is.na(.env$fleet_name) | fleet == .env$fleet_name
     ) |>
