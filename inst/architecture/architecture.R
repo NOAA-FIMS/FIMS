@@ -754,9 +754,10 @@ adding_rows <- list(
   list(
     layer = "Tests to write", band = "tests",
     form = c(edit = paste(
-      "A test file of known values, such as 0.5 at the inflection point. A",
-      "value that must not be estimated, as Ricker's steep_max, is kept",
-      "constant in the 2 tape tests."
+      "A test file of known values, such as 0.5 at the inflection point.",
+      "Ricker's steep_max, never estimated, stays constant in the 2 tape",
+      "tests. DoubleNormal's kinked first_bin and last_bin are off the tape",
+      "in test-call_module.R."
     )),
     density = c(edit = paste(
       "Known values and a fit. A case in test-integration-retape.R and",
@@ -813,8 +814,8 @@ adding_rows <- list(
   list(
     layer = "Recent example", band = "tests",
     form = c(fact = paste(
-      "Ricker and Mean (#2067): 3 R files, with help text in",
-      "setup_default_Recruitment() and check_steep_max()."
+      "DoubleNormal selectivity: 3 R files and 4 test files, with",
+      "check_double_normal_rows()."
     )),
     density = c(fact = paste(
       "dbeta, the beta for shares of the catch: 3 R files and 7 test",
@@ -1332,12 +1333,9 @@ draw_structure <- function() {
     ),
     list(
       title = "Fleets",
-      file = paste(
-        "R/module_fleet.R, R/module_selectivity.R, R/module_catchability.R,",
-        "R/module_retention.R"
-      ),
+      file = "R/module_<type>.R",
       body = paste(
-        "F by year. Selectivity: Logistic, DoubleLogistic, or",
+        "F by year. Selectivity: Logistic, DoubleLogistic, DoubleNormal, or",
         "AgeSpecific, by age or length. q: Linear or Power."
       )
     )
