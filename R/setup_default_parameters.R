@@ -656,7 +656,8 @@ setup_default_Selectivity <- function(
 #'   than the population (hyperstability), and `power > 0` faster
 #'   (hyperdepletion). `power` starts at 0 and is constant, so the form
 #'   starts as `"Linear"`. Set its `estimation_type` to `"fixed_effects"` to
-#'   estimate it.
+#'   estimate it. Experimental: the Power form and its inputs may change
+#'   before FIMS 1.0.
 #'
 #' A fleet with no survey data, such as an index, has every catchability row
 #' constant, as its q scales no data.
@@ -1080,7 +1081,8 @@ fishing_cells <- function(cell_rows, amount_rows) {
 #'   is `M_ref`, and a `weight_exponent` of 0 gives the same M at every age.
 #'   `M_ref` starts at 0.2 and is estimated on the log scale,
 #'   `weight_exponent` starts at -0.288 (Lorenzen 1996) and `reference_age`
-#'   at the oldest age.
+#'   at the oldest age. Experimental: the WeightBased form and its inputs may
+#'   change before FIMS 1.0.
 #'
 #' Every row is constant. Set the `estimation_type` of `M`, `M_ref` or
 #' `weight_exponent` to `"fixed_effects"` to estimate it. `reference_age` is
@@ -1354,7 +1356,8 @@ setup_default_DlnormDistribution <- function(
 #'   estimated on the log scale. Ricker steepness can be above 1, so it runs
 #'   from 0.2 to `steep_max`, a constant that starts at 5, and is estimated
 #'   on the logit scale with those bounds. `steepness` starts at 0.75 and is
-#'   constant.
+#'   constant. Experimental: the Ricker form and its inputs may change before
+#'   FIMS 1.0.
 #'
 #' Every form has `R0`, because the unfished population starts from R0.
 #'
@@ -1363,6 +1366,8 @@ setup_default_DlnormDistribution <- function(
 #' `add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)`
 #' replaces them with `log_r`, log recruitment as random effects around the
 #' form. With Free initial numbers, these are 2 ways to write the same model.
+#' Experimental: `log_r` and its inputs may change before FIMS 1.0 (see
+#' [add_process()]).
 #'
 #' @param module_type A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is

@@ -48,6 +48,8 @@ data_columns <- c(
 #' Only the categories in the result are modeled, so an excluded combination
 #' never holds fish.
 #'
+#' Experimental: areas and their inputs may change before FIMS 1.0.
+#'
 #' The parameter tibble gains 1 column per axis, `NA` on every row, and 1
 #' Partition row per category. `NA` on an axis means every level: a shared
 #' value for a parameter and a sum for an observation. The data need the same

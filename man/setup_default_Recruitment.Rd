@@ -58,7 +58,8 @@ relationship. \code{R0}, whose log is the mean of log recruitment, starts at
 estimated on the log scale. Ricker steepness can be above 1, so it runs
 from 0.2 to \code{steep_max}, a constant that starts at 5, and is estimated
 on the logit scale with those bounds. \code{steepness} starts at 0.75 and is
-constant.
+constant. Experimental: the Ricker form and its inputs may change before
+FIMS 1.0.
 }
 
 Every form has \code{R0}, because the unfished population starts from R0.
@@ -68,6 +69,8 @@ form, as random effects. Their years follow \code{initial_numbers}.
 \code{add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)}
 replaces them with \code{log_r}, log recruitment as random effects around the
 form. With Free initial numbers, these are 2 ways to write the same model.
+Experimental: \code{log_r} and its inputs may change before FIMS 1.0 (see
+\code{\link[=add_process]{add_process()}}).
 }
 \details{
 The function builds module-specific defaults by calling helper

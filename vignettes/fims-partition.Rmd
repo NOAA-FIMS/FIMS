@@ -162,6 +162,8 @@ The pooled 2-sex spawning biomass is `r round(biomass_ratio, 2)` times the value
 
 ## Sexes and areas, with movement
 
+Experimental: areas, transitions, and their inputs may change before FIMS 1.0.
+
 `add_partition()` takes every axis in 1 call, so a model with sexes and areas starts again from the default parameters. The data need an `area` column, and fecundity for each of the 4 categories.
 
 ```{r sex-area-data}

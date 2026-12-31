@@ -121,6 +121,25 @@ default_parameters <- setup_default_parameters(
 default_parameters
 ```
 
+### Modules and their forms
+
+Each row of the parameter tibble belongs to 1 module, named in `module_name`, such as Selectivity. A form is 1 equation a module can use, such as logistic selectivity. A module with forms names its form in `module_type`, such as `"Logistic"`, and its rows hold the parameters of that form. To change a form, replace the module's rows with the rows of the new form, as the sections below show.
+
+| `module_name` | Belongs to | Forms (`module_type`), default first | Help |
+|---|---|---|---|
+| Selectivity | each fleet | Logistic, DoubleLogistic, AgeSpecific | `?setup_default_Selectivity` |
+| Catchability | each fleet | Linear, Power (experimental) | `?setup_default_Catchability` |
+| Retention | a fleet that discards, optional | Logistic, DoubleLogistic, AgeSpecific | `?setup_default_Retention` |
+| Fleet | each fleet | none: `Fmort` and `Fmort_multiplier` | `?setup_default_Fleet` |
+| Recruitment | the population | BevertonHolt, Ricker (experimental), Mean | `?setup_default_Recruitment` |
+| NaturalMortality | the population | AgeSpecific, WeightBased (experimental) | `?setup_default_NaturalMortality` |
+| Maturity | the population | Logistic, Empirical (the default with maturity-at-age data) | `?setup_default_Maturity` |
+| Growth | the population | EWAA (empirical weight at age), VonBertalanffySchnute (the default with length compositions and no weight-at-age data) | `?setup_default_Growth` |
+| InitialNumbers | the population | Equilibrium, Free | `?setup_default_InitialNumbers` |
+| Population | the population | none: rows such as `spawning_fraction` | `?setup_default_Population` |
+| Partition | each category | none: 1 row per category | `?add_partition` |
+| Transition (experimental) | each transition | Logistic, AdditiveLogistic | `?add_transition` |
+
 ### Update parameters
 
 The default parameters created above include a mix of parameters that are fixed at their starting values, i.e., "constant"; estimated as fixed effects, i.e., "fixed_effects"; and estimated as random effects, i.e., "random_effects". Additionally, the parameter table can include specifications for empirical relationships that actually are not parameters at all, such as empirical weight at age. These empirical relationships will have an "estimation_type" of `NA`. Below is a summary of how many fall into each category.
@@ -290,7 +309,7 @@ In `data_big` the survey has index data in every year, so every `q` for `survey1
 ```{r correlated-selectivity}
 correlated_parameters <- parameters_4_model |>
   add_process(
-    cbind(inflection_point, slope) ~ 1 + (1 | year),
+    cbind(inflection_point, slope) ~ (1 | year),
     module_name = "Selectivity",
     fleet = "fleet1"
   )
@@ -299,11 +318,13 @@ correlated_parameters |>
   dplyr::count(label, target_label, estimation_type)
 ```
 
-The `cholesky_correlation` row sets the correlation. It starts at 0, the same as 1 iid process per parameter. Its value x is not the correlation itself: with 2 parameters the correlation is `x / sqrt(1 + x^2)`, so x = 0.75 is a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`). `get_estimates()` reports x on that row, and the correlation with its standard error on the `inflection_point:slope_correlation` row. Only `(1 | year)` is supported. In simulation tests with 30 years of data, yearly fixed effects of other parameters, such as `Fmort`, pulled the estimate of a correlation toward 1. Check an estimated correlation by simulation, and give it a prior or hold it constant.
+Read the estimated correlation, with its standard error, from the `inflection_point:slope_correlation` row of `get_estimates()`. The model estimates it through the `cholesky_correlation` row, which starts at 0, the same as 1 iid process per parameter. That row's value x is not the correlation: to start 2 parameters at a correlation r, set x to r / sqrt(1 - r^2), such as 0.75 for a correlation of 0.6. With 3 or more parameters, each pair's correlation depends on every row (see `?add_process`).
+
+Only `(1 | year)` is supported. In simulation tests with 30 years of data, yearly fixed effects of other parameters, such as `Fmort`, pulled the estimate of a correlation toward 1. Check an estimated correlation by simulation, and give it a prior or hold it constant.
 
 ### Catchability
 
-Catchability is a module of each fleet. Its rows, and any process or prior on `q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `q` times the expected index without q. `"Power"` gives `q` times that index raised to the power `1 + power`. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:
+Catchability is a module of each fleet. Its rows, and any process or prior on `q`, use `module_name = "Catchability"`. Its form is in `module_type`. `"Linear"`, the default, gives an expected index of `q` times the expected index without q. `"Power"` gives `q` times that index raised to the power `1 + power`. Experimental: the Power form and its inputs may change before FIMS 1.0. See `?setup_default_Catchability`. To change the form, replace the fleet's Catchability rows:
 
 ```{r catchability-power}
 parameters_power_q <- parameters_4_model |>
@@ -343,13 +364,13 @@ Capture F is the rate at which the fleet catches fish, and the catch data are fi
 
 Removal F is the rate at which the fleet kills fish, which is less when some discards survive. Total mortality Z adds removal F.
 
-With `discard_mortality` 1, total catch data say nothing about retention. Below 1, they inform it only through Z, so the example keeps every Retention row constant. Catch rows with the `disposition` `"retained"` or `"discarded"`, as amounts or as shares of the catch, and composition rows with those dispositions inform retention directly, and with them the Retention rows can be estimated (see `vignette("fims-input-data", package = "FIMS")`). Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions.
+Experimental: the `disposition` column may change before FIMS 1.0. With `discard_mortality` 1, total catch data say nothing about retention. Below 1, they inform it only through Z, so the example keeps every Retention row constant. Catch rows with the `disposition` `"retained"` or `"discarded"`, as amounts or as shares of the catch, and composition rows with those dispositions inform retention directly, and with them the Retention rows can be estimated (see `vignette("fims-input-data", package = "FIMS")`). Retained compositions alone do not inform `asymptote`, which scales retention at every age and so cancels in their proportions.
 
 `get_estimates()` reports removal F as `mortality_F`, capture F as `mortality_F_capture`, and each fleet's retained, discarded and dead discarded catch.
 
 ### Natural mortality
 
-Natural mortality is a module of the population, so its rows, and any process or prior on `M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M at each age in each year. Its default `M` is 1 value of 0.2 for every age and year. `add_process(log(M) ~ 1 + (1 | year), module_name = "NaturalMortality")` gives 1 M per year, with deviations on the log scale. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`).
+Natural mortality is a module of the population, so its rows, and any process or prior on `M`, use `module_name = "NaturalMortality"`. `"AgeSpecific"`, the default form, gives M at each age in each year. Its default `M` is 1 value of 0.2 for every age and year. `add_process(log(M) ~ 1 + (1 | year), module_name = "NaturalMortality")` gives 1 M per year, with deviations on the log scale. `(1 | age:year)` gives 1 M per age and year. It needs the model's ages, so also give `data = data_4_model`. `"WeightBased"` scales M with weight at age, so lighter fish have the higher M (Lorenzen 1996, see `?setup_default_NaturalMortality`). Experimental: the WeightBased form and its inputs may change before FIMS 1.0.
 
 To change the form, replace the NaturalMortality rows:
 
@@ -365,7 +386,7 @@ parameters_weight_based_M |>
 
 ### Stock-recruit forms
 
-The stock-recruit form is in `module_type` of the Recruitment rows. `"BevertonHolt"`, the default, and `"Ricker"` are curves with steepness h, the recruitment at 20% of unfished spawning biomass relative to R0. Ricker h can be above 1, so it runs from 0.2 to `steep_max`, 5 by default. `"Mean"` has no stock-recruit relationship, so recruitment is R0 times exp of each year's deviation (see `?setup_default_Recruitment`).
+The stock-recruit form is in `module_type` of the Recruitment rows. `"BevertonHolt"`, the default, and `"Ricker"` are curves with steepness h, the recruitment at 20% of unfished spawning biomass relative to R0. Ricker h can be above 1, so it runs from 0.2 to `steep_max`, 5 by default. Experimental: the Ricker form and its inputs may change before FIMS 1.0. `"Mean"` has no stock-recruit relationship, so recruitment is R0 times exp of each year's deviation (see `?setup_default_Recruitment`).
 
 To change the form, replace the Recruitment rows. This also resets the deviations and their `sd` to their defaults:
 
