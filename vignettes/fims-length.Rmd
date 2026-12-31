@@ -1,0 +1,181 @@
+---
+title: "Length in FIMS models"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Length in FIMS models}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "intermediate-user"
+summary: "How to read a fleet's selectivity or retention by length in an age-structured model, and what it gives at each age"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# Set local options so vignette output is clean and consistent
+# (avoids color codes and subtle formatting in rendered docs)
+withr::local_options(list(
+  cli.num_colors = 1,
+  crayon.enabled = FALSE,
+  pillar.subtle = FALSE,
+  width = 100
+))
+```
+
+This vignette shows how FIMS models use length, starting with a fleet's selectivity and retention by length in a model of numbers at age.
+
+## Selectivity by length in an age model
+
+Fishing gear often selects fish by their length, such as through the mesh size of a trawl or the size of a hook. A fleet's selectivity is then a curve of length.
+
+An age-structured model reads such a curve through growth. The fish of an age have a normal spread of lengths, and their selectivity is the mean of the curve over those lengths. The model still tracks numbers by age only, so it needs no population length bins.
+
+Growth must give length at age, so this example uses `data_big` without its population weight at age and its fixed age-to-length conversion. FIMS then uses its default `VonBertalanffySchnute` growth, as the message from `setup_default_parameters()` says.
+
+The `dimension` column of each Selectivity row names what its curve reads, `"age"` or `"length"`. Here fleet1's Logistic curve reads length.
+
+```{r length-selectivity}
+library(FIMS)
+data_growth <- data_big |>
+  dplyr::filter(
+    !(type == "weight_at_age" & is.na(fleet)),
+    type != "age_to_length_conversion"
+  )
+data_4_model <- FIMSFrame(data_growth)
+other_rows <- setup_default_parameters(data_4_model) |>
+  dplyr::filter(!(module_name == "Selectivity" & fleet == "fleet1"))
+selectivity_by_length <- setup_default_Selectivity(
+  data_4_model, "fleet1", "Logistic",
+  dimension = "length"
+)
+dplyr::select(selectivity_by_length, "fleet", "dimension", "label", "value")
+```
+
+The starting values come from fleet1's 23 length bins, which are 50 mm wide with lower edges from 0 to 1,100 mm. The inflection point is the midpoint of the middle bin, 575 mm, and the slope is 1 over the bin width, 0.02 per mm. The starting values by age, an inflection at age 2 and a slope of 1, would give a curve that is flat over these lengths.
+
+The selectivity at age is the mean of the curve over the lengths of each age:
+
+$$s_a = \int_0^\infty s(L) f(L \mid a) \, dL \approx \sum_{k=1}^{40} w_k \, s(\mu_a + \sigma_a z_k)$$
+
+where:
+
+- $s_a$ is the selectivity at age $a$.
+- $s(L)$ is the selectivity curve at length $L$, here Logistic.
+- $f(L \mid a)$ is the normal density of length at age $a$ from growth, with mean $\mu_a$ and SD $\sigma_a$.
+- $z_k$ and $w_k$ are the 40 Gauss-Hermite nodes and weights for a standard normal. For a curve as smooth as this one, the sum is within about 1e-10 of the integral.
+
+Fish grow during the year, so a fleet reads its curve at the time it fishes. fleet1 fishes over the whole year, so its F reads the lengths at the middle of the year. A survey reads its curve at the time of its index.
+
+A curve with 1 value per length bin, such as `AgeSpecific` with `length` rows, steps at the bin edges. Its selectivity at age is the sum over the fleet's bins of each bin's value times the share of the age's fish in that bin.
+
+Only fleet1 fishes, so F at age is fleet1's F times its selectivity at age. F at age over fleet1's F gives its selectivity at age in year 1, at the starting values:
+
+```{r selectivity-at-age}
+fit_length <- initialize_fims(
+  dplyr::bind_rows(other_rows, selectivity_by_length), data_4_model
+) |>
+  fit_fims(optimize = FALSE)
+estimates_length <- get_estimates(fit_length)
+mortality_at_age <- estimates_length |>
+  dplyr::filter(label == "mortality_F", year == 1)
+fleet1_fmort <- estimates_length |>
+  dplyr::filter(label == "Fmort", fleet == "fleet1", year == 1)
+selectivity_at_age <- mortality_at_age[["estimated"]] /
+  fleet1_fmort[["estimated"]]
+round(selectivity_at_age, 3)
+```
+
+Few fish of ages 1 to 3 are selected, as most are shorter than the 575 mm inflection point.
+
+### The fish a curve by length catches
+
+A curve by age with these same values gives the same catch at age. But it catches a random draw of the lengths of each age. A curve by length catches more of the longer fish of each age, so the caught fish of an age are longer and heavier than the average fish of that age.
+
+To show this, here is the same model with an `AgeSpecific` curve by age that has the selectivity at age above.
+
+```{r by-age}
+selectivity_by_age <- setup_default_Selectivity(
+  data_4_model, "fleet1", "AgeSpecific"
+) |>
+  dplyr::mutate(value = selectivity_at_age)
+fit_age <- initialize_fims(
+  dplyr::bind_rows(other_rows, selectivity_by_age), data_4_model
+) |>
+  fit_fims(optimize = FALSE)
+estimates_age <- get_estimates(fit_age)
+
+# fleet1's estimates in year 1 from both models.
+fleet1_year1 <- function(name) {
+  dplyr::bind_rows(
+    by_length = estimates_length,
+    by_age = estimates_age,
+    .id = "curve"
+  ) |>
+    dplyr::filter(label == name, fleet == "fleet1", year == 1) |>
+    dplyr::select("curve", "age", "length", "estimated")
+}
+catch_at_age <- fleet1_year1("catch_numbers_at_age") |>
+  tidyr::pivot_wider(names_from = "curve", values_from = "estimated")
+all.equal(catch_at_age[["by_length"]], catch_at_age[["by_age"]])
+```
+
+The catch at age is the same. The mean weight of the caught fish of each age is the catch weight at age over the catch numbers at age.
+
+With the curve by length, the caught fish of ages 1 to 3 weigh 20% to 24% more than the average fish of their age. The difference falls to 3% by age 11, as most older fish are longer than the inflection point.
+
+```{r caught-weight}
+catch_weight_at_age <- fleet1_year1("catch_weight_at_age") |>
+  tidyr::pivot_wider(names_from = "curve", values_from = "estimated")
+mean_weight_by_length <- catch_weight_at_age[["by_length"]] /
+  catch_at_age[["by_length"]]
+mean_weight_by_age <- catch_weight_at_age[["by_age"]] /
+  catch_at_age[["by_age"]]
+tibble::tibble(
+  age = catch_at_age[["age"]],
+  weight_ratio = round(mean_weight_by_length / mean_weight_by_age, 3)
+)
+```
+
+The expected length composition of the catch moves to longer lengths too.
+
+```{r length-composition}
+#| fig.width: 7
+#| fig.height: 4
+#| fig.cap: >
+#|   Expected length composition of fleet1's catch in year 1, with
+#|   selectivity by length and with the same selectivity at age read by age.
+#| fig.alt: >
+#|   Line plot of the proportion of fleet1's catch in each 50 mm length bin
+#|   in year 1 for 2 models. The curve by length gives more of the catch at
+#|   600 to 750 mm and less at 300 to 550 mm than the curve by age.
+fleet1_year1("lengthcomp_proportion") |>
+  ggplot2::ggplot(ggplot2::aes(x = length, y = estimated, colour = curve)) +
+  ggplot2::geom_line() +
+  ggplot2::scale_colour_discrete(
+    labels = c(by_age = "By age", by_length = "By length")
+  ) +
+  ggplot2::labs(
+    x = "Length bin, lower edge (mm)",
+    y = "Proportion of the catch",
+    colour = "Selectivity"
+  ) +
+  ggplot2::theme_bw()
+```
+
+Each fleet with selectivity by length has its own age-to-length key for the fish it catches. Its length compositions and conditional age-at-length read that key. With `fit_fims(report_age_to_length_conversion_derived = TRUE)`, the report has the key of the caught fish in `age_to_length_conversion_selected`, beside the key of every fish of an age in `age_to_length_conversion_derived`.
+
+### Retention by length
+
+A Retention curve can read length the same way, with `setup_default_Retention(data, fleet, dimension = "length")`. Retention at age is then the share of the caught fish of an age that are kept.
+
+When retention rises with length, the kept fish of an age are the longer ones. So the retained and discarded catch each have their own weight at age and length composition. Discard mortality is still read by age.
+
+### Checks
+
+`initialize_fims()` stops when:
+
+- a curve reads length but growth gives no length at age, such as `EWAA` growth
+- a curve has 1 value per length bin, but its fleet has no length bins
+- a curve by length bin has no row for 1 of its fleet's length bins
+- a process or prior targets the values of a curve by length bin
+
+Questions and ideas are welcome on the [FIMS Discussion Board](https://github.com/orgs/NOAA-FIMS/discussions). Please report bugs on the [Issues page](https://github.com/NOAA-FIMS/FIMS/issues).

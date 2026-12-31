@@ -28,6 +28,8 @@ test_that("`setup_default_Selectivity()` works with correct inputs", {
   #' @description Test that default logistic selectivity has its labels and starting values.
   expect_equal(result[["label"]], c("inflection_point", "slope"))
   expect_equal(result[["value"]], c(2, 1))
+  #' @description Test that the curve of an age-structured model reads ages by default, on every row.
+  expect_equal(result[["dimension"]], c("age", "age"))
   #' @description Test that the rows have every column of the parameter tibble, in its order.
   expect_named(
     object = result,
@@ -106,8 +108,86 @@ test_that("`setup_default_Selectivity()` gives finite AgeSpecific values at old 
   ))))
 })
 
+test_that("`setup_default_Selectivity()` starts a curve in a length-structured model from its bins", {
+  # 23 population length bins 50 mm wide, the last from 1100 to 1150 mm.
+  length_frame <- FIMSFrame(
+    dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
+  logistic <- setup_default_Selectivity(length_frame, fleet = fleet)
+  #' @description Test that the curve of a length-structured model reads length bins by default.
+  expect_equal(logistic[["dimension"]], c("length", "length"))
+  #' @description Test that a logistic curve on length bins starts at the midpoint of the middle bin, 575 mm, with a slope of 1 over the bin width.
+  expect_equal(logistic[["value"]], c(575, 1 / 50))
+  bin_specific <- setup_default_Selectivity(
+    length_frame,
+    fleet = fleet, module_type = "AgeSpecific"
+  )
+  #' @description Test that AgeSpecific in a length-structured model has 1 row per length bin, at its lower edge, starting at the Logistic curve at the bin midpoints.
+  expect_equal(bin_specific[["length"]], seq(0, 1100, by = 50))
+  expect_equal(
+    bin_specific[["value"]],
+    stats::plogis((seq(25, 1125, by = 50) - 575) / 50)
+  )
+
+  clear()
+})
+
+test_that("`setup_default_Selectivity()` starts a curve by length in an age-structured model from the fleet's bins", {
+  # fleet1's length compositions have 23 bins 50 mm wide, from 0 to 1150 mm.
+  logistic <- setup_default_Selectivity(data, fleet = "fleet1", dimension = "length")
+  #' @description Test that a curve by length in an age-structured model writes "length" in every row.
+  expect_equal(logistic[["dimension"]], c("length", "length"))
+  #' @description Test that a logistic curve by length in an age-structured model starts at the midpoint of the fleet's middle bin, 575 mm, with a slope of 1 over the bin width.
+  expect_equal(logistic[["value"]], c(575, 1 / 50))
+  bin_specific <- setup_default_Selectivity(
+    data,
+    fleet = "fleet1", module_type = "AgeSpecific", dimension = "length"
+  )
+  #' @description Test that AgeSpecific by length in an age-structured model has 1 row per length bin of the fleet, at its lower edge, with no age.
+  expect_equal(bin_specific[["length"]], seq(0, 1100, by = 50))
+  expect_true(all(is.na(bin_specific[["age"]])))
+
+  clear()
+})
+
 ## Error handling ----
 test_that("`setup_default_Selectivity()` returns correct error messages", {
+  #' @description Test that a dimension other than "age" or "length" returns an error that names the dimensions the model reads.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = data, fleet = fleet, dimension = "weight"
+    ),
+    regexp = "is \"weight\".*read \"age\""
+  )
+  #' @description Test that more than 1 dimension returns an error, rather than taking the first.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = data, fleet = fleet, dimension = c("age", "length")
+    ),
+    regexp = "dimension"
+  )
+  length_frame <- FIMSFrame(
+    dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
+  #' @description Test that a curve by age in a length-structured model, which has no ages, returns an error.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = length_frame, fleet = fleet, dimension = "age"
+    ),
+    regexp = "LengthStructured.*read \"length\""
+  )
+  no_bins <- FIMSFrame(dplyr::filter(
+    data_big, !(fleet == "fleet1" & type == "length_comp")
+  ))
+  #' @description Test that a curve by length for a fleet with no length bins in an age-structured model returns an error.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = no_bins, fleet = "fleet1", dimension = "length"
+    ),
+    regexp = "Fleet \"fleet1\" has no length bins"
+  )
   #' @description Test that unknown fleet names return expected error.
   expect_error(
     object = setup_default_Selectivity(data = data, fleet = "not_a_fleet"),

@@ -77,6 +77,7 @@ logistic_selectivity <- function(x, inflection_point, slope) {
 ```
 
 - Inputs that are not parameters come first. A form with 1 value per bin reads the bins first, as `x`, so the same curve can work on any bin. A form that only makes sense at age, such as von Bertalanffy growth, names its 1st input `age` and stops in a length-structured model. Then come the parameters, named exactly as the `label` values in the parameter tibble.
+- A selectivity form is also read by length in an age-structured model, when its rows have the `dimension` `"length"`. `x` is then the lengths of the fish of each age, and a label with 1 value per bin gives each length its bin's value (`R/core_length_curves.R`). So a new selectivity form works by length, and as a retention curve, with no more code.
 - Name each parameter for its scale. Plain names are on the natural scale. `log_*` and `logit_*` are transformed.
 - Use ordinary R arithmetic. Do not branch on a parameter's value with `if`, `ifelse()`, `pmax()` or `pmin()`. RTMB stops on these with "Comparison is generally unsafe for AD types". Branching on data, such as `x`, is fine.
 - `max()` and `abs()` work on AD values, but the derivative of `max(a, b)` jumps where `a` equals `b`, and that of `abs(x)` jumps at 0. Where an estimated value can reach that point in a fit, use the smooth `ad_max()` or `ad_fabs()` from `R/core_math.R`, as the growth code does with `ad_max()` for its 1e-8 floor on a length.
@@ -99,17 +100,17 @@ FIMS:::logistic_selectivity(x = 1:12, inflection_point = 4, slope = 1)
 At the bottom of the same file, add 1 entry to the module type's table of forms. The name is the `module_type` in the parameter tibble. `fims_form()` takes 3 things:
 
 - `evaluate`: the function.
-- `parameters`: a function of the data that returns the form's default parameter rows, with their labels, starting values and estimation types.
+- `parameters`: a function of the data that returns the form's default parameter rows, with their labels, starting values and estimation types. Rows that depend on the bins the form reads take them as a 2nd argument, `bins`. `bins[["rows"]]` names each bin in an `age` or `length` column, and `bins[["x"]]` is the value the form reads in each bin. The selectivity forms start from them, so a curve on length bins starts at the middle bin, with a slope of 1 over the bin width (`length_curve_start()`).
 - `rules`: 1 row per label of those rows, saying how the model reads it.
 
 ```{r, eval = FALSE}
 selectivity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_selectivity,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = c(2, 1),
+        value = length_curve_start(bins) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },
@@ -267,7 +268,7 @@ A share of a part, such as the share discarded, is a catch row of that dispositi
 
 Growth needs inputs that are not parameters (weight data, ages, reference ages), so a growth type is 1 entry in `growth_modules` at the bottom of `R/module_growth.R`:
 
-- `evaluate`: the module function. It returns a list with `weight_at_age` (1 value per age, or a matrix with 1 row per year plus the year after the last model year). A type that models length also returns `mean_length_at_age` and `sd_length_at_age`. Each fleet's age-to-length key is read from the mean and SD of length at age at that fleet's own bins. An input named `age` gets the exact ages of the fish at each event's time, the ages plus the fraction of the year, so a type computed from `age` moves with the time. `check_growth_output()` stops the model if an output has the wrong size.
+- `evaluate`: the module function. It returns a list with `weight_at_age` (1 value per age, or a matrix with 1 row per year plus the year after the last model year). A type that models length returns `mean_length_at_age` and `sd_length_at_age` instead, with `length_weight_a` and `length_weight_b`, the alpha and beta of weight at length, W = alpha L^beta (1 value each, or 1 per year plus the year after the last). The model gives its weight at age, the mean weight of the fish of each age, from these, and stops if it returns `weight_at_age` too. Each fleet's age-to-length key is read from the mean and SD of length at age at that fleet's own bins. An input named `age` gets the exact ages of the fish at each event's time, the ages plus the fraction of the year, so a type computed from `age` moves with the time. `check_growth_output()` stops the model if an output has the wrong size.
 - `by_year`: the function the model calls instead of `evaluate` when a growth parameter has 1 value per year, or `NULL` for a type with no parameters. It takes the inputs, the parameters (a matrix with 1 row per model year for a parameter that varies), the number of years, and the fraction of the year to read growth at in each year and the year after the last. It returns the same outputs with 1 row or value per year plus the year after the last model year, at those fractions.
 - `inputs`: a function of the FIMSFrame and the parameter tibble that returns the module's other arguments.
 - `models_length`: `TRUE` if it gives length at age, so fleets' age-to-length keys come from growth.

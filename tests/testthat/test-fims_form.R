@@ -98,7 +98,7 @@ test_that("every form in FIMS has a rule for each label of its default rows", {
   for (module_name in names(FIMS:::declared_forms())) {
     forms <- FIMS:::declared_forms()[[module_name]]
     for (module_type in names(forms)) {
-      labels <- forms[[module_type]][["parameters"]](data)[["label"]]
+      labels <- FIMS:::form_rows(forms, module_type, data)[["label"]]
       #' @description Test that every label a form's default rows write has a rule in the form, so the form states how each is read.
       expect_equal(
         object = setdiff(labels, forms[[module_type]][["rules"]][["label"]]),

@@ -4,9 +4,14 @@
 # growth is the same every year, or a matrix with 1 row per year (n_years + 1
 # rows, including the start of the year after the last model year) when it is
 # data that change by year, or when growth parameters vary by year. Weight is
-# in the units of the weight-at-age data (mt per fish in data_big). Modules
-# that model length also return the mean and SD of length at age, from which
-# each fleet's age-to-length key is read at the fleet's own length bins.
+# in the units of the weight-at-age data (mt per fish in data_big). A module
+# that models length (`models_length` in growth_modules) returns the mean and
+# SD of length at age, from which each fleet's age-to-length key is read at
+# the fleet's own length bins, and alpha and beta of weight at length,
+# W = alpha L^beta (`length_weight_a` and `length_weight_b`), each 1 value or
+# 1 per year. It does not return weight at age. evaluate_growth() adds it as
+# the mean weight of the fish of each age (add_weight_at_age()), so every
+# module that models length has the weight of its own lengths.
 #
 # A growth module of a length-structured model returns, by population length
 # bin, weight at length (`weight_at_length`), the growth matrix
@@ -55,8 +60,8 @@ ewaa_growth <- function(weight_at_age) {
 #' - delta method: SD = L(a) * sd(log L(a)), where the variance of log L(a)
 #'   comes from a covariance matrix of log L1, log L2 and log k
 #'   (delta_method_length_sd()).
-#' Weight at length is W = alpha L^beta. Weight at age is W averaged over
-#' the normal length at age (growth_at_length()).
+#' Weight at length is W = alpha L^beta. evaluate_growth() gives weight at
+#' age, W averaged over the normal length at age (add_weight_at_age()).
 #'
 #' These parameters are estimated on a log, logit or log-difference scale,
 #' which keeps each in its valid range and L2 above L1, while the parameter
@@ -84,7 +89,8 @@ ewaa_growth <- function(weight_at_age) {
 #'   and 1.
 #' @param reference_ages Data: c(a1, a2). Fixed because the formula switches
 #'   form at a1, and the switch cannot depend on an estimated value.
-#' @return A list with weight at age and the mean and SD of length at age.
+#' @return A list with the mean and SD of length at age, and alpha and beta
+#'   of weight at length.
 #' @noRd
 von_bertalanffy_schnute_growth <- function(age,
                                            log_growth_coefficient,
@@ -110,8 +116,6 @@ von_bertalanffy_schnute_growth <- function(age,
   mean_length_young <- reference_lengths[["young"]]
   mean_length_old <- reference_lengths[["old"]]
   growth_coefficient <- exp(log_growth_coefficient)
-  length_weight_a <- exp(log_length_weight_a)
-  length_weight_b <- exp(log_length_weight_b)
 
   mean_length <- von_bertalanffy_length_at_age(
     age, mean_length_young, mean_length_old, growth_coefficient,
@@ -148,7 +152,12 @@ von_bertalanffy_schnute_growth <- function(age,
     )
   }
 
-  growth_at_length(mean_length, sd_length, length_weight_a, length_weight_b)
+  list(
+    mean_length_at_age = mean_length,
+    sd_length_at_age = sd_length,
+    length_weight_a = exp(log_length_weight_a),
+    length_weight_b = exp(log_length_weight_b)
+  )
 }
 
 #' L1 and L2 from the scales they are estimated on
@@ -176,51 +185,6 @@ von_bertalanffy_reference_lengths <- function(log_mean_length_old,
     mean_length_old <- mean_length_young + exp(log_difference_mean_length_old)
   }
   list(young = mean_length_young, old = mean_length_old)
-}
-
-#' Weight at age from the normal length at age
-#'
-#' Weight at age is the mean weight of the fish of each age,
-#'   E[W | a] = integral of alpha L^beta f(L | a) dL,
-#' where f(L | a) is the normal density of length at age, with mean mu_a and
-#' SD sigma_a. W is convex in L for beta above 1, so this is above the weight
-#' at mean length. For beta = 3 it is alpha mu_a^3 (1 + 3 CV_a^2), 3% above it
-#' at a CV of 0.1. Gauss-Hermite quadrature computes it as the sum over 10
-#' nodes z_k, with weights w_k, of
-#'   w_k alpha (mu_a + sigma_a z_k)^beta,
-#' which is exact for whole-number beta up to 19 when every node is above 0
-#' length. Weight at age reads no
-#' length bins, so a fleet's length bins do not change it.
-#'
-#' At a CV above about 0.2, the lowest nodes are below 0 length. They count
-#' as length 0, by the smooth positive part (L + sqrt(L^2 + (1e-4 sigma)^2))
-#' / 2. It is scaled to the SD, so it does not depend on the length unit, and
-#' it has derivatives everywhere, unlike max(L, 0). It moves a length of 1
-#' SD or more by less than 3e-9 SD.
-#'
-#' @param mean_length,sd_length Mean and SD of length at each age.
-#' @param length_weight_a,length_weight_b alpha and beta of W = alpha L^beta,
-#'   on the natural scale.
-#' @return The growth outputs that von_bertalanffy_schnute_growth()
-#'   describes.
-#' @noRd
-growth_at_length <- function(mean_length, sd_length, length_weight_a,
-                             length_weight_b) {
-  quadrature <- normal_quadrature(10)
-  weight_at_age <- 0
-  for (k in seq_along(quadrature[["node"]])) {
-    node_length <- mean_length + sd_length * quadrature[["node"]][k]
-    positive_length <- (node_length +
-      sqrt(node_length^2 + (1e-4 * sd_length)^2)) / 2
-    weight_at_age <- weight_at_age + quadrature[["weight"]][k] *
-      length_weight_a * positive_length^length_weight_b
-  }
-
-  list(
-    weight_at_age = weight_at_age,
-    mean_length_at_age = mean_length,
-    sd_length_at_age = sd_length
-  )
 }
 
 #' von Bertalanffy growth with parameters that vary by year, carried along
@@ -295,7 +259,9 @@ growth_at_length <- function(mean_length, sd_length, length_weight_a,
 #'   model year and the year after the last (n_years + 1 values), or 1 value
 #'   for every year. 0 is the start of the year.
 #' @return The outputs of von_bertalanffy_schnute_growth(), with 1 row per
-#'   year (n_years + 1 rows) for weight, mean and SD of length at age.
+#'   year (n_years + 1 rows) for the mean and SD of length at age. alpha and
+#'   beta of weight at length are 1 value, or 1 per year when they vary by
+#'   year.
 #' @noRd
 von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
                                                    n_years, fractions = 0) {
@@ -313,7 +279,6 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
   # age reads itself, which is not used.
   previous_age <- c(1, seq_len(n_ages - 1))
 
-  weight_at_age <- matrix(0, n_rows, n_ages)
   # Mean length at the start of each year, which the cohorts carry, and at
   # the year's fraction, which the outputs give.
   start_length <- matrix(0, n_rows, n_ages)
@@ -411,19 +376,18 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
         ))
       )
     }
-
-    at_length <- growth_at_length(
-      mean_length[year, ], sd_length[year, ],
-      exp(values[["log_length_weight_a"]]),
-      exp(values[["log_length_weight_b"]])
-    )
-    weight_at_age[year, ] <- at_length[["weight_at_age"]]
   }
 
+  # 1 row per year has 1 value per year, and the year after the last has the
+  # last year's.
+  year_rows <- function(value) {
+    if (is.matrix(value)) value[pmin(seq_len(n_rows), n_years), 1] else value
+  }
   list(
-    weight_at_age = weight_at_age,
     mean_length_at_age = mean_length,
-    sd_length_at_age = sd_length
+    sd_length_at_age = sd_length,
+    length_weight_a = exp(year_rows(parameters[["log_length_weight_a"]])),
+    length_weight_b = exp(year_rows(parameters[["log_length_weight_b"]]))
   )
 }
 
@@ -970,10 +934,16 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
   } else {
     c(n_ages, n_ages)
   }
+  # alpha and beta of weight at length are 1 value or 1 per year.
+  size_by_year <- function(output) {
+    if (length(growth[[output]]) > 1) n_years + 1 else 1
+  }
   needed <- list(
     weight_at_age = by_age("weight_at_age"),
     mean_length_at_age = by_age("mean_length_at_age"),
     sd_length_at_age = by_age("sd_length_at_age"),
+    length_weight_a = size_by_year("length_weight_a"),
+    length_weight_b = size_by_year("length_weight_b"),
     weight_at_length = by_age("weight_at_length"),
     growth_matrix = growth_matrix_size,
     recruit_size = n_ages
@@ -1013,7 +983,8 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
 #' the year, once for each fraction. Its outputs are the same in every year
 #' with the same fraction. Otherwise its `by_year` function gives every year's
 #' growth at that year's fraction. A type whose inputs have no `age`, such as
-#' EWAA, gives the same growth at any time.
+#' EWAA, gives the same growth at any time. A type that models length gets
+#' its weight at age from its lengths here (add_weight_at_age()).
 #'
 #' @param growth_type The growth module, such as "VonBertalanffySchnute".
 #' @param inputs Its inputs that are not parameters.
@@ -1022,7 +993,8 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
 #' @param fractions The fraction of the year growth is read at, in each model
 #'   year and the year after the last (n_years + 1 values), or 1 value for
 #'   every year. 0 is the start of the year.
-#' @return The growth module's outputs (see the top of this file).
+#' @return The growth module's outputs (see the top of this file), with
+#'   weight at age.
 #' @noRd
 evaluate_growth <- function(growth_type, inputs, parameters, n_years,
                             fractions = 0) {
@@ -1030,7 +1002,10 @@ evaluate_growth <- function(growth_type, inputs, parameters, n_years,
   "[<-" <- RTMB::ADoverload("[<-")
   growth_module <- growth_modules[[growth_type]]
   if (any(vapply(parameters, is.matrix, logical(1)))) {
-    return(growth_module[["by_year"]](inputs, parameters, n_years, fractions))
+    return(add_weight_at_age(
+      growth_module[["by_year"]](inputs, parameters, n_years, fractions),
+      growth_type
+    ))
   }
   at_fraction <- function(fraction) {
     if (utils::hasName(inputs, "age")) {
@@ -1040,20 +1015,79 @@ evaluate_growth <- function(growth_type, inputs, parameters, n_years,
   }
   each_fraction <- unique(fractions)
   if (length(each_fraction) == 1 || !utils::hasName(inputs, "age")) {
-    return(at_fraction(fractions[1]))
+    return(add_weight_at_age(at_fraction(fractions[1]), growth_type))
   }
-  # The fraction changes by year, so each output has 1 row per year, from
-  # the evaluation at that year's fraction.
+  # The fraction changes by year, so each output by age has 1 row per year,
+  # from the evaluation at that year's fraction. alpha and beta of weight at
+  # length do not change within the year.
   by_fraction <- lapply(each_fraction, at_fraction)
   which_fraction <- match(rep_len(fractions, n_years + 1), each_fraction)
   outputs <- names(by_fraction[[1]])
-  lapply(stats::setNames(outputs, outputs), function(output) {
+  growth <- lapply(stats::setNames(outputs, outputs), function(output) {
+    if (output %in% length_weight_outputs) {
+      return(by_fraction[[1]][[output]])
+    }
     by_year <- matrix(0, n_years + 1, length(inputs[["age"]]))
     for (year in seq_len(n_years + 1)) {
       by_year[year, ] <- by_fraction[[which_fraction[year]]][[output]]
     }
     by_year
   })
+  add_weight_at_age(growth, growth_type)
+}
+
+# The outputs of a growth module that models length that give weight at
+# length, W = alpha L^beta: 1 value, or 1 per year.
+length_weight_outputs <- c("length_weight_a", "length_weight_b")
+
+#' Weight at age of a growth module that models length
+#'
+#' Weight at age is the mean weight of the fish of each age,
+#'   E[W | a] = integral of alpha L^beta f(L | a) dL,
+#' where f(L | a) is the normal density of length at age, with mean mu_a and
+#' SD sigma_a, by 10 Gauss-Hermite nodes (expected_at_length()). W is convex
+#' in L for beta above 1, so this is above the weight at mean length. For
+#' beta = 3 it is alpha mu_a^3 (1 + 3 CV_a^2), 3% above it at a CV of 0.1. 10
+#' nodes are exact for whole-number beta up to 19 when every node is above 0
+#' length. Weight at age reads no length bins, so a fleet's length bins do
+#' not change it.
+#'
+#' It is added here for every module that models length, so a new module gets
+#' the weight of its own lengths without code of its own. Such a module that
+#' returns its own weight at age stops, as its weight and lengths could
+#' disagree.
+#'
+#' @param growth The outputs of the growth module.
+#' @param growth_type The growth module, such as "VonBertalanffySchnute".
+#' @return `growth`, with `weight_at_age` when the module models length.
+#' @noRd
+add_weight_at_age <- function(growth, growth_type) {
+  if (!growth_modules[[growth_type]][["models_length"]]) {
+    return(growth)
+  }
+  if (utils::hasName(growth, "weight_at_age")) {
+    cli::cli_abort(c(
+      "x" = "The growth module {.val {growth_type}} models length and returns
+      {.code weight_at_age}.",
+      "i" = "A module that models length returns the mean and SD of length at
+      age and {.code length_weight_a} and {.code length_weight_b}. The model
+      gives its weight at age, the mean weight of the fish of each age, from
+      them.",
+      "i" = "Remove {.code weight_at_age} from what its {.code evaluate} and
+      {.code by_year} functions in {.code growth_modules} in
+      {.file R/module_growth.R} return."
+    ))
+  }
+  length_weight_a <- growth[["length_weight_a"]]
+  length_weight_b <- growth[["length_weight_b"]]
+  # 1 value, or 1 per year, which multiplies each row of a [year, age]
+  # matrix of lengths.
+  growth[["weight_at_age"]] <- expected_at_length(
+    function(fish_length) length_weight_a * fish_length^length_weight_b,
+    growth[["mean_length_at_age"]], growth[["sd_length_at_age"]],
+    n_nodes = 10
+  )
+  growth
 }
 
 # Growth modules --------------------------------------------------------------

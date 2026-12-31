@@ -65,6 +65,10 @@
 #'   \item{\code{module_type}:}{The specific type of the module (e.g.,
 #'     "Logistic" for a "Selectivity" module). This column will always be written
 #'     in PascalCase to match the names used in the model code.}
+#'   \item{\code{dimension}:}{The bins a "Selectivity" or "Retention" curve
+#'     reads: "age" or "length". A length-structured model reads only
+#'     "length". Every row of a fleet's module gives the same value. It is
+#'     `NA` for every other module.}
 #'   \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
 #'   \item{\code{age}:}{The age the parameter applies to. `NA` gives 1
 #'     value for every age. Only values the model reads by age, such as
@@ -288,6 +292,7 @@ setup_default_parameters_template <- function(n_parameters = 1) {
     module_name = NA_character_,
     fleet = NA_character_,
     module_type = NA_character_,
+    dimension = NA_character_,
     label = NA_character_,
     age = NA_real_,
     length = NA_real_,
@@ -620,6 +625,13 @@ setup_default_Population <- function(
 #'   forms include `r toString(names(selectivity_forms))` and the default is
 #'   `r formals(setup_default_Selectivity)[["module_type"]]`.
 #' See \code{\link{setup_default_parameters}} for full column descriptions.
+#' @param dimension The bins the curve reads, written in the `dimension`
+#'   column of every row: "age" or "length". `NULL`, the default, gives the
+#'   model's own bins, ages in an age-structured model and length bins in a
+#'   length-structured model. In an age-structured model, a curve by length
+#'   is read through the length at age of growth, such as
+#'   `"VonBertalanffySchnute"`, and its defaults start from the fleet's own
+#'   length bins.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
@@ -638,7 +650,8 @@ setup_default_Population <- function(
 setup_default_Selectivity <- function(
   data,
   fleet,
-  module_type = "Logistic"
+  module_type = "Logistic",
+  dimension = NULL
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -647,11 +660,36 @@ setup_default_Selectivity <- function(
   # The forms and their default rows are in selectivity_forms in
   # R/module_selectivity.R.
   module_type <- rlang::arg_match(module_type, names(selectivity_forms))
-  default <- form_rows(selectivity_forms, module_type, data) |>
+  dimension <- curve_dimension(data, dimension)
+  default <- form_rows(
+    selectivity_forms, module_type, data, form_bins(data, dimension, fleet)
+  ) |>
     dplyr::mutate(
       module_name = "Selectivity",
-      fleet = .env$fleet
+      fleet = .env$fleet,
+      dimension = .env$dimension
     )
+}
+
+#' The bins a fleet's selectivity or retention curve reads
+#'
+#' @inheritParams setup_default_Selectivity
+#' @return The dimension: "age" or "length".
+#' @noRd
+curve_dimension <- function(data, dimension) {
+  model_type <- get_model_type(data)
+  bins <- model_bins[[model_type]]
+  dimension <- dimension %||% bins[["column"]]
+  allowed <- bins[["curve_dimensions"]]
+  if (!rlang::is_string(dimension) || !dimension %in% allowed) {
+    cli::cli_abort(c(
+      "x" = "{.arg dimension} is {.val {dimension}}, but the curves of a
+      {.val {model_type}} model read {.or {.val {allowed}}}.",
+      "i" = "{.arg dimension} names the bins the curve reads. Leave it
+      {.code NULL} for the model's own bins."
+    ))
+  }
+  dimension
 }
 
 #' Set up default catchability parameters
@@ -809,6 +847,12 @@ setup_default_Catchability <- function(
 #'   selectivity forms. Allowable forms include
 #'   `r toString(names(selectivity_forms))` and the default is
 #'   `r formals(setup_default_Retention)[["module_type"]]`.
+#' @param dimension The bins the form reads, written in the `dimension`
+#'   column of every row: "age" or "length". `NULL`, the default, gives the
+#'   model's own bins, ages in an age-structured model and length bins in a
+#'   length-structured model. In an age-structured model, retention by length
+#'   is read through the length at age of growth, its defaults start from the
+#'   fleet's own length bins, and `discard_mortality` is still read by age.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default retention parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -828,7 +872,8 @@ setup_default_Catchability <- function(
 setup_default_Retention <- function(
   data,
   fleet,
-  module_type = "Logistic"
+  module_type = "Logistic",
+  dimension = NULL
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -837,6 +882,7 @@ setup_default_Retention <- function(
   # The forms and their default rows are in selectivity_forms in
   # R/module_selectivity.R. The Retention labels are in R/module_retention.R.
   module_type <- rlang::arg_match(module_type, names(selectivity_forms))
+  dimension <- curve_dimension(data, dimension)
   retention_rows <- setup_default_parameters_template(
     n_parameters = length(retention_labels)
   ) |>
@@ -851,12 +897,15 @@ setup_default_Retention <- function(
       )
     )
   dplyr::bind_rows(
-    form_rows(selectivity_forms, module_type, data),
+    form_rows(
+      selectivity_forms, module_type, data, form_bins(data, dimension, fleet)
+    ),
     retention_rows
   ) |>
     dplyr::mutate(
       module_name = "Retention",
       fleet = .env$fleet,
+      dimension = .env$dimension,
       estimation_type = "constant"
     )
 }

@@ -80,8 +80,10 @@ by_row <- function(rows, matrices, year) {
 #' expected number at age a and length l is `E[y, a] * K[a, l]`. Dividing by the
 #' total over ages in that bin gives P(age | length):
 #'   `p(a | l, y) = E[y, a] K[a, l] / sum over a' of E[y, a'] K[a', l]`.
-#' Selectivity at age is already inside E. With ageing error, the true ages
-#' are then moved to observed (read) ages.
+#' Selectivity at age is already inside E. Selectivity by length also
+#' changes K, which is then the key of the fish the fleet selects
+#' (fleet_length_curves()). With ageing error, the true ages are then moved
+#' to observed (read) ages.
 #'
 #' @param numbers_at_age Expected numbers at age for the fleet, years by ages
 #'   (the same numbers the age composition uses).
@@ -183,16 +185,26 @@ age_to_length_key <- function(fleet_data, growth, n_years) {
 #'   numbers the compositions come from.
 #' @param numbers_for_composition The numbers at age the compositions come
 #'   from, years by ages.
-#' @return A list with the `key` (age_to_length_key()), the `derived` key
-#'   quantities that are reported, and `conditional_age_at_length`. The last
-#'   2 are empty lists when the fleet has none.
+#' @param selected_key The key of the fish the fleet selects, for a fleet
+#'   whose selectivity is by length (fleet_length_curves()), or NULL.
+#' @return A list with the `key` the compositions read, `selected_key` or
+#'   else age_to_length_key(), the `derived` key quantities that are
+#'   reported, and `conditional_age_at_length`. The last 2 are empty lists
+#'   when the fleet has none. The derived key is that of every fish of an
+#'   age, and the selected key, reported for a fleet that has one, is that
+#'   of the fish the fleet selects.
 #' @noRd
 age_to_length_predictions <- function(fleet_data, biology,
-                                      numbers_for_composition, n_years) {
-  key <- age_to_length_key(fleet_data, biology[["growth"]], n_years)
+                                      numbers_for_composition, n_years,
+                                      selected_key = NULL) {
+  population_key <- age_to_length_key(fleet_data, biology[["growth"]], n_years)
+  key <- selected_key %||% population_key
   derived <- list()
   if (utils::hasName(fleet_data, "derived_key_edges")) {
-    derived <- list(age_to_length_conversion_derived = key)
+    derived <- list(age_to_length_conversion_derived = population_key)
+  }
+  if (!is.null(selected_key)) {
+    derived[["age_to_length_conversion_selected"]] <- selected_key
   }
 
   conditional_age_at_length <- list()

@@ -321,7 +321,12 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
       expected = character(0),
       label = paste(growth_case, "labels that are not arguments")
     )
-    output <- do.call(growth_module[["evaluate"]], c(inputs, parameters))
+    # A growth type that models length returns no weight at age, which
+    # evaluate_growth() adds (add_weight_at_age()).
+    output <- FIMS:::add_weight_at_age(
+      do.call(growth_module[["evaluate"]], c(inputs, parameters)),
+      unique(rows[["module_type"]])
+    )
     # Weight at age is 1 value per age, or a matrix by year when it is data,
     # with a row for the year after the last model year.
     weight_at_age <- output[["weight_at_age"]]
@@ -347,7 +352,10 @@ test_that("every growth type in `growth_modules` runs, and its tape matches plai
       next
     }
     evaluate <- function(taped) {
-      output <- do.call(growth_module[["evaluate"]], c(inputs, taped))
+      output <- FIMS:::add_weight_at_age(
+        do.call(growth_module[["evaluate"]], c(inputs, taped)),
+        unique(rows[["module_type"]])
+      )
       do.call(c, unname(output))
     }
     expect_tape_matches_r(evaluate, parameters, growth_case)

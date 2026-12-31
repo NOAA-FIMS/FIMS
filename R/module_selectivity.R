@@ -2,10 +2,12 @@
 #
 # Each function returns selectivity at each bin, a value between 0 and 1, for
 # 1 fleet. `x` is the value of each bin, the age, such as 1:12, or the midpoint
-# of a length bin, not an index (bin_inputs in R/core_forms.R). Parameters are
-# named as in the `label` column of the parameter tibble, on the natural
-# scale. Selectivity is not rescaled to a maximum of 1, so a dome may peak
-# below 1.
+# of a length bin, not an index (bin_inputs in R/core_forms.R). A curve read by
+# length in an age-structured model gets the lengths of the fish of each age
+# as `x` (R/core_length_curves.R), so every form can be read by length.
+# Parameters are named as in the `label` column of the parameter tibble, on
+# the natural scale. Selectivity is not rescaled to a maximum of 1, so a dome
+# may peak below 1.
 # The functions work on ordinary numbers, so they can be called and plotted at
 # the console, and on RTMB AD values inside the model.
 
@@ -72,10 +74,10 @@ age_specific_selectivity <- function(x, sel_at_age) {
 selectivity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_selectivity,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = length_curve_start(data) %||% c(2, 1),
+        value = length_curve_start(bins) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },
@@ -88,7 +90,7 @@ selectivity_forms <- list(
   ),
   DoubleLogistic = fims_form(
     evaluate = double_logistic_selectivity,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       tibble::tibble(
         label = c(
           "inflection_point_asc", "slope_asc", "inflection_point_desc",
@@ -96,7 +98,7 @@ selectivity_forms <- list(
         ),
         # TODO: Determine if inflection_point_desc should really be 4?
         value = c(
-          length_curve_start(data, 1 / 3), length_curve_start(data, 2 / 3)
+          length_curve_start(bins, 1 / 3), length_curve_start(bins, 2 / 3)
         ) %||% c(2, 1, 4, 1),
         estimation_type = "fixed_effects"
       )
@@ -111,16 +113,15 @@ selectivity_forms <- list(
     )
   ),
   # A logistic curve with inflection point 2 and slope 1, so selectivity at
-  # ages 10 and older is effectively 1, or the Logistic defaults of a
-  # length-structured model (length_curve_start()). Following recommended
-  # practice for age-specific selectivity, the oldest age is constant. It has
-  # 1 value per bin, between 0 and 1.
+  # ages 10 and older is effectively 1, or the Logistic defaults on length
+  # bins (length_curve_start()). Following recommended practice for
+  # age-specific selectivity, the oldest age is constant. It has 1 value per
+  # bin, between 0 and 1.
   AgeSpecific = fims_form(
     evaluate = age_specific_selectivity,
-    parameters = function(data) {
-      bins <- form_bins(data)
+    parameters = function(data, bins) {
       # The Logistic defaults: the inflection point, then the slope.
-      start <- length_curve_start(data) %||% c(2, 1)
+      start <- length_curve_start(bins) %||% c(2, 1)
       # Capped at plogis(20), 1 - 2e-9, because plogis() rounds to 1 above
       # age 38, which is on the upper bound.
       value <- stats::plogis(pmin(start[2] * (bins[["x"]] - start[1]), 20))
@@ -141,6 +142,10 @@ selectivity_forms <- list(
     )
   )
 )
+
+# The module types whose form is a selectivity form, read by age or by length
+# as the `dimension` of their rows says (check_dimension_rows()).
+dimension_module_names <- c("Selectivity", "Retention")
 
 # The Selectivity module type. Its labels are those of its forms, whose rules
 # sit with each form. See "Module declarations" in R/module_registry.R.

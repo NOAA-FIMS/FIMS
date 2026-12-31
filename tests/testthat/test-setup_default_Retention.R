@@ -33,6 +33,8 @@ test_that("setup_default_Retention() works with correct inputs", {
     object = logistic,
     expected = names(FIMS:::setup_default_parameters_template())
   )
+  #' @description Test that every Retention row of an age-structured model reads ages by default, including the 2 Retention rows that are not the form's.
+  expect_equal(object = logistic[["dimension"]], expected = rep("age", 4))
   #' @description Test that the AgeSpecific form has the selectivity rows of that form, 1 per age, and the 2 Retention rows.
   expect_equal(
     object = setup_default_Retention(data_4_model, "fleet1", "AgeSpecific") |>
@@ -40,6 +42,15 @@ test_that("setup_default_Retention() works with correct inputs", {
     expected = tibble::tibble(
       label = c("asymptote", "discard_mortality", "sel_at_age"),
       n = c(1L, 1L, get_n_ages(data_4_model))
+    )
+  )
+  by_length <- setup_default_Retention(data_4_model, "fleet1", dimension = "length")
+  #' @description Test that retention by length in an age-structured model starts from the fleet's length bins and writes "length" in every row.
+  expect_equal(
+    object = by_length[c("label", "value", "dimension")],
+    expected = tibble::tibble(
+      label = c("inflection_point", "slope", "asymptote", "discard_mortality"),
+      value = c(575, 1 / 50, stats::plogis(20), 1), dimension = "length"
     )
   )
   #' @description Test that setup_default_parameters() writes no Retention rows, so every fleet keeps every fish it catches.
@@ -62,5 +73,13 @@ test_that("setup_default_Retention() returns correct error messages", {
   expect_error(
     object = setup_default_Retention(data_4_model, "fleet2"),
     regexp = "fleet2"
+  )
+  #' @description Test that setup_default_Retention() stops for a dimension that is not "age" or "length".
+  expect_error(
+    object = setup_default_Retention(
+      data_4_model, "fleet1",
+      dimension = "weight"
+    ),
+    regexp = "is \"weight\".*read \"age\""
   )
 })

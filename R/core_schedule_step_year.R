@@ -379,7 +379,8 @@ schedule_biology <- function(module_parameters, model_data) {
     stats::setNames(names(model_data[["fleets"]]), names(model_data[["fleets"]])),
     function(fleet) {
       fleet_biology(
-        fleet, module_parameters, model_data, by_set, n_categories
+        fleet, module_parameters, model_data, by_set, n_categories,
+        growth_at_time
       )
     }
   )
@@ -735,11 +736,13 @@ category_age_matrix <- function(by_category, labels, bins, name, find_rows,
 #'   (`fishing_mortality_at_age`) and removal F (`removal_mortality_at_age`),
 #'   1 row per category the fleet fishes, for the fleets that fish. Each is
 #'   the F of the whole year, which event_mortality() spreads over the
-#'   fleet's fishing window. The year after the last has the
-#'   rates, catchability and selectivity of the last model year. With
-#'   survival deviations, `survival_deviation` is [category, age] in each
-#'   model year from the 2nd to the last, 0 at the youngest age, and NULL in
-#'   the 1st year and the year after the last.
+#'   fleet's fishing window. A fleet that reads its selectivity by length
+#'   has its selectivity at each survey read by the read's label in
+#'   `selectivity_at_read`, [category, age] (fleet_length_curves()). The
+#'   year after the last has the rates, catchability and selectivity of the
+#'   last model year. With survival deviations, `survival_deviation` is
+#'   [category, age] in each model year from the 2nd to the last, 0 at the
+#'   youngest age, and NULL in the 1st year and the year after the last.
 #' @noRd
 year_step_inputs <- function(categories, fleets, n_years, labels, bins,
                              bin_column = "age") {
@@ -816,7 +819,18 @@ year_step_inputs <- function(categories, fleets, n_years, labels, bins,
           labels, bins, "selectivity",
           of_fleet(name, ', module_name == "Selectivity"'), bin_column
         )
-      }, fleets, names(fleets))
+      }, fleets, names(fleets)),
+      # The reads of every fleet, by read. `c` here is RTMB's, which keeps AD
+      # values, so base::c joins the fleets' lists of reads.
+      selectivity_at_read = do.call(base::c, unname(Map(function(fleet, name) {
+        lapply(fleet[["selectivity_at_read"]], function(by_category) {
+          category_age_matrix(
+            lapply(by_category, function(at_age) at_age[rate_year, ]),
+            labels, bins, "selectivity",
+            of_fleet(name, ', module_name == "Selectivity"'), bin_column
+          )
+        })
+      }, fleets, names(fleets))))
     )
   })
 }
@@ -831,22 +845,53 @@ year_step_inputs <- function(categories, fleets, n_years, labels, bins,
 #' age is capture F (R/module_retention.R). A catchability form that reads the
 #' expected index without q, such as Power, has q = 1 here, and its q is
 #' applied after the year loop (apply_index_catchability()).
+#'
+#' A curve read by length gives selectivity or retention at age at the
+#' catch time, and its own selectivity at each survey read and weight and
+#' key of each part of the catch (fleet_length_curves()). These are empty
+#' lists for a fleet whose curves are by age.
 #' @noRd
 fleet_biology <- function(fleet, module_parameters, model_data, by_set,
-                          n_categories) {
+                          n_categories, growth_at_time) {
   n_years <- model_data[["n_years"]]
   bins <- model_data[["bins"]]
   fleet_data <- model_data[["fleets"]][[fleet]]
   selectivity_type <- fleet_data[["module_types"]][["selectivity"]]
+  retention_type <- fleet_data[["module_types"]][["retention"]]
+  by_length <- if (utils::hasName(fleet_data, "curves_by_length")) {
+    fleet_data[["curves_by_length"]]
+  }
   fleet_parameters <- module_parameters[["Fleet"]][[fleet]]
   prefix <- paste("Fleet", fleet, sep = ".")
   selectivity_sets <- by_set(
     module_parameters[["Selectivity"]][[fleet]],
     paste("Selectivity", fleet, sep = ".")
   )
-  selectivity_by_set <- lapply(selectivity_sets[["values"]], function(values) {
-    evaluate_by_year(selectivity_forms, selectivity_type, bins, values, n_years)
-  })
+  retention_sets <- if (length(retention_type) > 0) {
+    by_set(
+      module_parameters[["Retention"]][[fleet]],
+      paste("Retention", fleet, sep = ".")
+    )
+  }
+  length_curves <- if (length(by_length) > 0) {
+    fleet_length_curves(
+      fleet, fleet_data, selectivity_sets, retention_sets, growth_at_time,
+      model_data
+    )
+  }
+  selectivity <- if ("selectivity" %in% by_length) {
+    length_curves[["selectivity"]]
+  } else {
+    selectivity_by_set <- lapply(
+      selectivity_sets[["values"]],
+      function(values) {
+        evaluate_by_year(
+          selectivity_forms, selectivity_type, bins, values, n_years
+        )
+      }
+    )
+    selectivity_by_set[selectivity_sets[["set"]]]
+  }
   annual_f <- by_set(fleet_parameters["Fmort"], prefix)
   reads_index <- catchability_reads_index(
     fleet_data[["module_types"]][["catchability"]]
@@ -861,7 +906,6 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
     by_set(fleet_parameters["Fmort_multiplier"], prefix)
   }
   reach <- model_data[["schedule"]][["reach"]][[fleet]]
-  selectivity <- selectivity_by_set[selectivity_sets[["set"]]]
   fishing_mortality_at_age <- lapply(seq_len(n_categories), function(category) {
     if (!category %in% reach) {
       return(NULL)
@@ -876,18 +920,25 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   })
   # Retention by category, from the category's set of Retention values, and
   # removal F at age (R/module_retention.R).
-  retention_type <- fleet_data[["module_types"]][["retention"]]
   retention <- NULL
   removal_mortality <- fishing_mortality_at_age
   if (length(retention_type) > 0) {
-    retention_sets <- by_set(
-      module_parameters[["Retention"]][[fleet]],
-      paste("Retention", fleet, sep = ".")
-    )
-    retention_by_set <- lapply(retention_sets[["values"]], function(values) {
-      fleet_retention(retention_type, values, bins, n_years)
-    })
-    retention <- retention_by_set[retention_sets[["set"]]]
+    retention <- if ("retention" %in% by_length) {
+      Map(function(set, at_age) {
+        values <- retention_sets[["values"]][[set]]
+        list(
+          retention_at_age = at_age,
+          discard_mortality_at_age = discard_mortality_at_age(
+            values[["discard_mortality"]], n_years, length(bins)
+          )
+        )
+      }, retention_sets[["set"]], length_curves[["retention_at_age"]])
+    } else {
+      retention_by_set <- lapply(retention_sets[["values"]], function(values) {
+        fleet_retention(retention_type, values, bins, n_years)
+      })
+      retention_by_set[retention_sets[["set"]]]
+    }
     removal_mortality <- Map(function(at_age, by_category) {
       if (!is.null(at_age)) removal_mortality_at_age(at_age, by_category)
     }, fishing_mortality_at_age, retention)
@@ -905,7 +956,11 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
       fleet_catchability(
         fleet_data, catchability[["by_category"]][[category]], n_years
       )
-    })
+    }),
+    selectivity_at_read = length_curves[["selectivity_at_read"]] %||% list(),
+    weight_at_time = length_curves[["weight_at_time"]] %||% list(),
+    key_at_time = length_curves[["key_at_time"]] %||% list(),
+    curve_group = length_curves[["curve_group"]]
   )
 }
 
@@ -1200,7 +1255,9 @@ population_by_category <- function(biology, by_category, records, model_data) {
         numbers <- records[["catch_numbers_at_age"]][[fleet]][[category]]
         # Catch weight at the midpoint of the fleet's fishing window, as in
         # observation_predictions().
-        catch_weight <- biology[["weight_at_time"]][[catch_time_name(fleet)]]
+        catch_weight <- fleet_weight_at_time(
+          biology, fleet, catch_time_name(fleet)
+        )
         weight <- fleet_weight_at_age(
           fleet_data, catch_weight[[category]][seq_len(n_years), ]
         )
@@ -1325,7 +1382,11 @@ component_predictions <- function(model_data, biology, records, fleets,
 #' catch at the midpoint of the fleet's fishing window, and the index at the
 #' time of its survey read. The compositions read the time of the numbers
 #' they come from, the catch for a fleet with catch data and the index
-#' otherwise.
+#' otherwise. A fleet that reads a curve by length has its own weight and
+#' age-to-length key for each part of its catch (fleet_length_curves()).
+#' Its reported `age_to_length_conversion_derived` is still the key of every
+#' fish of an age, and `age_to_length_conversion_selected` is the key of the
+#' fish it selects.
 #'
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @param fleet The fleet name.
@@ -1338,14 +1399,30 @@ component_predictions <- function(model_data, biology, records, fleets,
 #' @noRd
 observation_predictions <- function(fleet_data, fleet, categories, read,
                                     biology, records, n_years) {
-  fished <- intersect(categories, biology[["fleets"]][[fleet]][["reach"]])
+  fleet_values <- biology[["fleets"]][[fleet]]
+  fished <- intersect(categories, fleet_values[["reach"]])
   catch_by_category <- records[["catch_numbers_at_age"]][[fleet]][fished]
   index_by_category <- records[["survey"]][[read]][categories]
   catch_time <- catch_time_name(fleet)
-  in_weight <- function(numbers_by_category, category_rows, time) {
+  in_weight <- function(numbers_by_category, category_rows, time,
+                        part = "selected") {
     in_fleet_weight(
       numbers_by_category, category_rows, fleet_data,
-      biology[["weight_at_time"]][[time]], n_years
+      fleet_weight_at_time(biology, fleet, time, part), n_years
+    )
+  }
+  # The key of a part of the fish of some categories, read by length, or
+  # NULL for the key of every fish of an age (age_to_length_key()).
+  # `numbers_by_category` is read only with more than 1 group of curves.
+  key_at <- function(time, part, numbers_by_category, category_rows) {
+    keys <- fleet_values[["key_at_time"]]
+    if (length(category_rows) == 0 || !utils::hasName(keys, time) ||
+      !utils::hasName(keys[[time]], part)) {
+      return(NULL)
+    }
+    pooled_length_key(
+      keys[[time]][[part]][category_rows], numbers_by_category,
+      fleet_values[["curve_group"]][category_rows], n_years
     )
   }
   # A fleet that fishes none of the categories catches 0.
@@ -1367,17 +1444,17 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
   )
   # Retention is constant within the year, so each category's retained and
   # discarded catch are shares of its catch over the year.
-  retention <- biology[["fleets"]][[fleet]][["retention"]]
+  retention <- fleet_values[["retention"]]
   if (!is.null(retention)) {
     catch_and_index <- c(catch_and_index, if (length(fished) > 0) {
       retention_quantities(
         catch_by_category, retention[fished],
-        function(numbers) in_weight(numbers, fished, catch_time)
+        function(numbers, part) in_weight(numbers, fished, catch_time, part)
       )
     } else {
       # It fishes no category, so its retained and discarded catch are 0 too.
       retention_quantities(
-        list(no_catch), retention[1], function(numbers) no_catch
+        list(no_catch), retention[1], function(numbers, part) no_catch
       )
     })
   }
@@ -1395,13 +1472,21 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     list(growth = biology[["growth_at_time"]][[time]][[1]])
   }
   composition_time <- if (has_catch) catch_time else read
+  index_key_by_length <- key_at(read, "selected", index_by_category, categories)
   age_to_length <- age_to_length_predictions(
-    fleet_data, growth_at(composition_time), numbers_for_composition, n_years
+    fleet_data, growth_at(composition_time), numbers_for_composition, n_years,
+    selected_key = if (has_catch) {
+      key_at(catch_time, "selected", catch_by_category, fished)
+    } else {
+      index_key_by_length
+    }
   )
   # The index at length reads the key at its own time, when that differs
   # from the time of the compositions.
   times <- biology[["event_times"]]
-  index_key <- if (identical(times[[composition_time]], times[[read]])) {
+  index_key <- if (!is.null(index_key_by_length)) {
+    index_key_by_length
+  } else if (identical(times[[composition_time]], times[[read]])) {
     age_to_length[["key"]]
   } else {
     age_to_length_key(fleet_data, growth_at(read)[["growth"]], n_years)
@@ -1410,6 +1495,20 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     fleet_data, numbers_for_composition, age_to_length[["key"]],
     catch_and_index, index_key
   )
+  # The retained and discarded fish of each category, R C and (1 - R) C.
+  part_numbers <- function(share) {
+    Map(function(catch, by_category) {
+      share(by_category[["retention_at_age"]]) * catch
+    }, catch_by_category, retention[fished])
+  }
+  part_keys <- list(
+    retained = key_at(
+      catch_time, "retained", part_numbers(function(kept) kept), fished
+    ) %||% age_to_length[["key"]],
+    discarded = key_at(
+      catch_time, "discarded", part_numbers(function(kept) 1 - kept), fished
+    ) %||% age_to_length[["key"]]
+  )
   c(
     catch_and_index,
     compositions[["age"]],
@@ -1417,7 +1516,7 @@ observation_predictions <- function(fleet_data, fleet, categories, read,
     compositions[["length"]],
     age_to_length[["conditional_age_at_length"]],
     retained_and_discarded_compositions(
-      fleet_data, catch_and_index, age_to_length[["key"]]
+      fleet_data, catch_and_index, part_keys
     )
   )
 }
@@ -1445,6 +1544,25 @@ in_fleet_weight <- function(numbers_by_category, category_rows, fleet_data,
     )
     numbers * weight
   }, numbers_by_category, category_rows))
+}
+
+#' The population weight at age of the fish a fleet reads, by category
+#'
+#' The weight of a part of the fish of a fleet that reads a curve by length
+#' (fleet_length_curves()), otherwise the weight of every fish of an age.
+#'
+#' @param biology The output of schedule_biology().
+#' @param fleet The fleet name.
+#' @param time The event time (event_times()).
+#' @param part The part of the fish: "selected", "retained", or "discarded".
+#' @return A list of [year, age] matrices, 1 per category.
+#' @noRd
+fleet_weight_at_time <- function(biology, fleet, time, part = "selected") {
+  own <- biology[["fleets"]][[fleet]][["weight_at_time"]]
+  if (utils::hasName(own, time) && utils::hasName(own[[time]], part)) {
+    return(own[[time]][[part]])
+  }
+  biology[["weight_at_time"]][[time]]
 }
 
 #' A fleet's weight at age: its own rows, else the population's
@@ -1508,7 +1626,7 @@ apply_index_catchability <- function(module_parameters, model_data, biology,
     } else {
       RTMB::rowSums(in_fleet_weight(
         selected, categories, fleet_data,
-        biology[["weight_at_time"]][[primary]], n_years
+        fleet_weight_at_time(biology, fleet, primary), n_years
       ))
     }
     q <- fleet_catchability(

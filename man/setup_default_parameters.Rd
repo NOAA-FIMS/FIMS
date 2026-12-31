@@ -31,6 +31,10 @@ will be \code{NA} for non-fleet-specific modules like "Recruitment".}
 \item{\code{module_type}:}{The specific type of the module (e.g.,
 "Logistic" for a "Selectivity" module). This column will always be written
 in PascalCase to match the names used in the model code.}
+\item{\code{dimension}:}{The bins a "Selectivity" or "Retention" curve
+reads: "age" or "length". A length-structured model reads only
+"length". Every row of a fleet's module gives the same value. It is
+\code{NA} for every other module.}
 \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
 \item{\code{age}:}{The age the parameter applies to. \code{NA} gives 1
 value for every age. Only values the model reads by age, such as

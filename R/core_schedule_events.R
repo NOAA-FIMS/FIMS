@@ -144,7 +144,8 @@ event_spawning_output <- function(state, event, biology) {
 #' q * selectivity * numbers, by category, at the time of the survey. The
 #' numbers are those after the mortality and catch since the start of the
 #' year. The record is that of the event's `read`, which has 1 time each
-#' year.
+#' year. Selectivity read by length is that of the fish at the read's time
+#' (fleet_length_curves()).
 #' @noRd
 event_survey <- function(state, event, biology) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -154,8 +155,13 @@ event_survey <- function(state, event, biology) {
   rows <- event[["categories"]]
   at_age <- biology[["by_year"]][[year]]
   read <- event[["read"]]
+  selectivity <- if (utils::hasName(at_age[["selectivity_at_read"]], read)) {
+    at_age[["selectivity_at_read"]][[read]]
+  } else {
+    at_age[["selectivity"]][[fleet]]
+  }
   surveyed <- at_age[["catchability"]][[fleet]][rows, , drop = FALSE] *
-    at_age[["selectivity"]][[fleet]][rows, , drop = FALSE] *
+    selectivity[rows, , drop = FALSE] *
     state[["numbers"]][rows, , drop = FALSE]
   for (row in seq_along(rows)) {
     state[["records"]][["survey"]][[read]][[rows[row]]][year, ] <-

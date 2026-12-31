@@ -185,10 +185,10 @@ check_maturity_rows <- function(parameters) {
 maturity_forms <- list(
   Logistic = fims_form(
     evaluate = logistic_maturity,
-    parameters = function(data) {
+    parameters = function(data, bins) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = length_curve_start(data) %||% c(2, 1),
+        value = length_curve_start(bins) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },

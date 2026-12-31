@@ -5,7 +5,7 @@
 \alias{parameters_big}
 \title{FIMS parameter tibble}
 \format{
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 116 rows and 11 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 116 rows and 12 columns.
 }
 \source{
 Li, B., Shertzer, K.W., Lynch, P.D., Ianelli, J.N., Legault, C.M.,

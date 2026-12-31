@@ -72,8 +72,10 @@ rule_columns <- c("label", names(rule_values), "lower", "upper")
 #'   rows stops the model rather than taking a value the user cannot see.
 #' @param parameters A function of `data`, a FIMSFrame, that returns the
 #'   form's default parameter rows: `label`, `value` and `estimation_type`,
-#'   and `age`, or `length` in a length-structured model (form_bins()), for
-#'   a label with 1 value per bin.
+#'   and `age` or `length` (form_bins()) for a label with 1 value per bin. A
+#'   form whose rows depend on the bins it reads, such as a selectivity curve
+#'   read by age or by length, takes them as a 2nd argument, `bins`
+#'   (form_bins()).
 #' @param inputs The names of the arguments that are not parameters, in
 #'   order. A form with 1 value per bin, such as a selectivity curve, reads
 #'   the bins first, as `x` or `age` (`bin_inputs`). The model passes these
@@ -109,12 +111,16 @@ fims_form <- function(evaluate, parameters, inputs = "x", rules) {
       values and no {.code ...}."
     ))
   }
-  if (!identical(names(formals(parameters)), "data")) {
+  parameter_arguments <- names(formals(parameters))
+  if (!identical(parameter_arguments, "data") &&
+    !identical(parameter_arguments, c("data", "bins"))) {
     cli::cli_abort(c(
       "x" = "The default rows of the form {.code {function_name}} are not a
       function of {.arg data}.",
       "i" = "Give {.arg parameters} as {.code function(data)} that returns
-      the rows, even if the rows do not depend on the data."
+      the rows, even if the rows do not depend on the data, or as
+      {.code function(data, bins)} for rows that depend on the bins the form
+      reads."
     ))
   }
   check_form_rules(rules, arguments, inputs, function_name)
@@ -235,58 +241,96 @@ labels_with_wrong_bounds <- function(rules, labels) {
 #' @param forms A module type's table of forms, such as `selectivity_forms`.
 #' @param module_type The form, such as "Logistic".
 #' @param data A FIMSFrame.
+#' @param bins The bins the form reads (form_bins()), for a form whose rows
+#'   take them.
 #' @return The form's rows, with every column of the parameter tibble.
 #' @noRd
-form_rows <- function(forms, module_type, data) {
+form_rows <- function(forms, module_type, data, bins = form_bins(data)) {
+  parameters <- forms[[module_type]][["parameters"]]
+  rows <- if (identical(names(formals(parameters)), c("data", "bins"))) {
+    parameters(data, bins)
+  } else {
+    parameters(data)
+  }
   dplyr::bind_rows(
     setup_default_parameters_template(n_parameters = 0),
-    forms[[module_type]][["parameters"]](data)
+    rows
   ) |>
     dplyr::mutate(module_type = .env$module_type)
 }
 
-#' Where a logistic curve starts on the bins of a length-structured model
+#' Where a logistic curve starts on length bins
 #'
 #' The age defaults, an inflection at age 2 and a slope of 1, would make a
-#' curve that is flat over length bins of a few mm. In a length-structured
-#' model a curve starts at the midpoint of the bin `position` of the way up
-#' the population bins, with a slope of 1 over the median bin width, as 1
-#' per year is for ages.
+#' curve that is flat over length bins of a few mm. A curve on length bins
+#' starts at the midpoint of the bin `position` of the way up the bins, with
+#' a slope of 1 over the median bin width, as 1 per year is for ages.
 #'
-#' @param data A FIMSFrame, or NULL.
+#' @param bins The bins the curve reads (form_bins()).
 #' @param position Where the inflection point is, as a share of the bins.
-#' @return The inflection point and the slope, unnamed, or NULL when `data`
-#'   is not of a length-structured model.
+#' @return The inflection point and the slope, unnamed, or NULL when the
+#'   bins are ages.
 #' @noRd
-length_curve_start <- function(data, position = 0.5) {
-  if (is.null(data) || get_model_type(data) != "LengthStructured") {
+length_curve_start <- function(bins, position = 0.5) {
+  lower_edges <- bins[["rows"]][["length"]]
+  if (is.null(lower_edges)) {
     return(NULL)
   }
-  lower_edges <- population_length_bins(get_data(data))
-  midpoints <- length_bin_midpoints(lower_edges)
+  midpoints <- bins[["x"]]
   c(
     midpoints[ceiling(position * length(midpoints))],
     1 / stats::median(diff(lower_edges))
   )
 }
 
-#' The bins of a form's default rows with 1 value per bin
+#' The bins a form reads
+#'
+#' A curve by length reads the population length bins in a
+#' length-structured model, and the fleet's own length bins in an
+#' age-structured model, which has no population length bins.
 #'
 #' @param data A FIMSFrame.
+#' @param dimension The bins: "age" or "length". NULL gives the model's own
+#'   bins.
+#' @param fleet The fleet whose curve reads length bins in an
+#'   age-structured model.
 #' @return A list with `rows`, a tibble with the column that names each
-#'   row's bin (`age`, or `length` with the lower edges of the population
-#'   length bins in a length-structured model), and `x`, the value the form
-#'   reads at each bin: the age, or the midpoint of the length bin.
+#'   bin in a parameter row (`age`, or `length` with the bins' lower
+#'   edges), and `x`, the value the form reads at each bin: the age, or the
+#'   midpoint of the length bin.
 #' @noRd
-form_bins <- function(data) {
-  if (get_model_type(data) == "LengthStructured") {
+form_bins <- function(data, dimension = NULL, fleet = NULL) {
+  model_type <- get_model_type(data)
+  dimension <- dimension %||% model_bins[[model_type]][["column"]]
+  if (dimension == "age") {
+    ages <- get_ages(data)
+    return(list(rows = tibble::tibble(age = ages), x = ages))
+  }
+  if (model_type == "LengthStructured") {
     lower_edges <- population_length_bins(get_data(data))
     return(list(
       rows = tibble::tibble(length = lower_edges),
       x = length_bin_midpoints(lower_edges)
     ))
   }
-  list(rows = tibble::tibble(age = get_ages(data)), x = get_ages(data))
+  lower_edges <- resolve_fleet_length_bins(get_data(data))[[fleet]]
+  if (length(lower_edges) == 0) {
+    cli::cli_abort(c(
+      "x" = "Fleet {.val {fleet}} has no length bins, so its curve by
+      length has no default starting values.",
+      "i" = "The defaults of a curve by length start from the fleet's
+      length bins, which its length data or {.var length_bin} rows give.",
+      "i" = "Give the fleet {.var length_bin} rows, or set up the curve by
+      age and change its {.var dimension} to {.val length} and its values
+      yourself.",
+      "i" = "Use {.code dplyr::count(get_data(data), fleet, type)} to see
+      the fleet's data."
+    ))
+  }
+  list(
+    rows = tibble::tibble(length = lower_edges),
+    x = length_bin_midpoints(lower_edges, fleet)
+  )
 }
 
 #' Check that each row of a module type with a table of forms names a form

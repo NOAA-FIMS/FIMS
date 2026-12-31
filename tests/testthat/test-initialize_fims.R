@@ -666,7 +666,7 @@ test_that("`initialize_fims()` gives weight at age as the mean weight over the n
   mean_length <- report[["growth_mean_LAA"]][[1]]
   sd_length <- report[["growth_sd_LAA"]][[1]]
   # E[a L^3] for normal L with mean mu and SD sigma is a (mu^3 + 3 mu
-  # sigma^2). The smooth positive part of length (growth_at_length()) moves
+  # sigma^2). The smooth positive part of length (expected_at_length()) moves
   # it by less than 1e-9 at these CVs of about 0.1.
   #' @description Test that, with beta = 3, weight at age is the mean of a L^3 over the normal length at age, a (mu^3 + 3 mu sigma^2), within 1e-9.
   expect_equal(
