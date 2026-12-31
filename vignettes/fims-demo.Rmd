@@ -533,8 +533,9 @@ The results can be plotted with either base R, {ggplot2}, or {stockplotr}. Where
 
 ```{r fit-output, eval = FALSE}
 # Temporary manipulation to the returned estimates to get them
-# to work with stockplotr
+# to work with stockplotr, which reads the module from module_name
 output <- get_estimates(fit) |>
+  dplyr::rename(module_name = module) |>
   dplyr::mutate(
     uncertainty_label = "se",
     estimate = estimated
@@ -544,7 +545,9 @@ output <- get_estimates(fit) |>
 
 ```{r load-precomputed-estimates, echo=FALSE}
 data("estimates_big_optimized", package = "FIMS")
-output <- stockplotr::convert_output(estimates_big_optimized, model = "fims")
+output <- estimates_big_optimized |>
+  dplyr::rename(module_name = module) |>
+  stockplotr::convert_output(model = "fims")
 ```
 
 ```{r fit-plot-spawning-biomass}
@@ -726,9 +729,12 @@ length_only_fit <- parameters_4_model |>
 #|   Plot of spawning biomass for each sensitivity model.
 stockplotr::plot_biomass(
   stockplotr::convert_output(
+    # stockplotr reads the module from module_name
     list(
-      "age" = get_estimates(age_only_fit),
-      "length" = get_estimates(length_only_fit)
+      "age" = get_estimates(age_only_fit) |>
+        dplyr::rename(module_name = module),
+      "length" = get_estimates(length_only_fit) |>
+        dplyr::rename(module_name = module)
     ),
     models = rep("fims", 2)
   )
