@@ -395,21 +395,21 @@ test_that("`setup_default_parameters()` works with edge cases", {
   clear()
 })
 
-test_that("`setup_default_log_init_naa()` handles scalar and vector `log_M`", {
+test_that("`setup_default_init_naa()` handles scalar and vector `M`", {
   n_ages <- get_n_ages(data)
-  log_rzero <- log(1e+06)
+  rzero <- 1e+06
 
-  scalar_result <- FIMS:::setup_default_log_init_naa(
+  scalar_result <- FIMS:::setup_default_init_naa(
     n_ages = n_ages,
-    log_rzero = log_rzero,
-    log_M = log(0.2)
+    R0 = rzero,
+    M = 0.2
   )
 
-  vector_log_M <- log(seq(0.15, 0.15 + (n_ages - 1) * 0.01, by = 0.01))
-  vector_result <- FIMS:::setup_default_log_init_naa(
+  vector_m <- seq(0.15, 0.15 + (n_ages - 1) * 0.01, by = 0.01)
+  vector_result <- FIMS:::setup_default_init_naa(
     n_ages = n_ages,
-    log_rzero = log_rzero,
-    log_M = vector_log_M
+    R0 = rzero,
+    M = vector_m
   )
 
   # One year of the unfished population dynamics: recruitment of R0 at age 0,
@@ -421,40 +421,37 @@ test_that("`setup_default_log_init_naa()` handles scalar and vector `log_M`", {
     projected[n] <- projected[n] + numbers_at_age[n] * exp(-m[n])
     projected
   }
-  expected_m <- exp(vector_log_M)
 
-  #' @description Test that scalar log_M still returns one value per age.
+  #' @description Test that a scalar M returns 1 value per age.
   expect_length(scalar_result, n_ages)
-  #' @description Test that vector log_M gives the unfished equilibrium, i.e.,
-  #' projecting one year returns the same numbers-at-age, including the plus group.
+  #' @description Test that vector M gives the unfished equilibrium, so projecting 1 year returns the same numbers at age, plus group included.
   expect_equal(
-    project_unfished_one_year(exp(vector_result), expected_m, exp(log_rzero)),
-    exp(vector_result)
+    project_unfished_one_year(vector_result, vector_m, rzero),
+    vector_result
   )
-  #' @description Test the plus group against its known value for M = 0.2:
-  #' R0 * exp(-0.2 * (n_ages - 1)) / (1 - exp(-0.2)).
+  #' @description Test the plus group against its known value for M = 0.2, R0 * exp(-0.2 * (n_ages - 1)) / (1 - exp(-0.2)).
   expect_equal(
     scalar_result[n_ages],
-    log_rzero - 0.2 * (n_ages - 1) - log(1 - exp(-0.2))
+    rzero * exp(-0.2 * (n_ages - 1)) / (1 - exp(-0.2))
   )
 
   clear()
 })
 
-test_that("`setup_default_log_init_naa()` keeps a finite plus group for small M", {
+test_that("`setup_default_init_naa()` keeps a finite plus group for small M", {
   n_ages <- get_n_ages(data)
-  log_rzero <- log(1e+06)
+  rzero <- 1e+06
 
-  result <- FIMS:::setup_default_log_init_naa(
+  result <- FIMS:::setup_default_init_naa(
     n_ages = n_ages,
-    log_rzero = log_rzero,
-    log_M = -40
+    R0 = rzero,
+    M = exp(-40)
   )
 
   #' @description Test that a very small M gives a finite plus group of about R0 / M, where 1 - exp(-M) would round to 0.
   expect_equal(
-    result[n_ages],
-    log_rzero - (n_ages - 1) * exp(-40) + 40
+    log(result[n_ages]),
+    log(rzero) - (n_ages - 1) * exp(-40) + 40
   )
 
   clear()
@@ -471,15 +468,18 @@ test_that("`setup_default_parameters()` returns correct error messages", {
   clear()
 })
 
-test_that("`setup_default_log_init_naa()` returns correct error messages", {
-  #' @description Test that invalid log_M length triggers an informative error.
+test_that("`setup_default_init_naa()` returns correct error messages", {
+  #' @description Test that invalid M length triggers an informative error.
   expect_error(
-    object = FIMS:::setup_default_log_init_naa(
+    object = FIMS:::setup_default_init_naa(
       n_ages = get_n_ages(data),
-      log_rzero = log(1e+06),
-      log_M = c(log(0.2), log(0.3))
+      R0 = 1e+06,
+      M = c(0.2, 0.3)
     ),
-    regexp = "log_M.*single numeric value.*length equal to n_ages"
+    regexp = paste0(
+      "`M` argument must be a single numeric value.*",
+      "length equal to n_ages"
+    )
   )
 
   clear()

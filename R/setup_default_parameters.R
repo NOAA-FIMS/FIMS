@@ -217,17 +217,21 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
   )
 }
 
-#' Set up default initial numbers-at-age on the log scale
+#' Set up default initial numbers at age
 #'
 #' @description
 #' Helper used by the `"Free"` form of initial numbers
 #' (`initial_numbers_forms` in R/module_initial_numbers.R) to compute
-#' `log_init_naa` from unfished recruitment and natural mortality.
-#' @param n_ages An integer specifying the number of ages in the population. Can be obtained from [get_n_ages()].
-#' @param log_rzero A scalar natural-log unfished recruitment value. Can be obtained from the recruitment defaults tibble.
-#' @param log_M A scalar natural-log mortality value or a vector of natural-log mortality values of length `n_ages`.
-#' @return A numeric vector of log initial numbers-at-age. See \code{\link{setup_default_parameters}}
-#' for full column descriptions.
+#' `init_naa`, the unfished numbers at age, from unfished recruitment and
+#' natural mortality.
+#' @param n_ages An integer specifying the number of ages in the population.
+#'   Can be obtained from [get_n_ages()].
+#' @param R0 A scalar unfished recruitment. Can be obtained from the
+#'   recruitment defaults tibble.
+#' @param M A scalar natural mortality rate or a vector of natural mortality
+#'   rates of length `n_ages`.
+#' @return A numeric vector of initial numbers at age. See
+#'   \code{\link{setup_default_parameters}} for full column descriptions.
 #' @seealso
 #' * [setup_default_parameters()]
 #' @noRd
@@ -242,30 +246,30 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
 #' rzero <- recruitment_defaults |>
 #'   dplyr::filter(.data[["label"]] == "R0") |>
 #'   dplyr::pull(.data[["value"]])
-#' # Set up default initial numbers-at-age on the log scale
-#' log_init_naa <- FIMS:::setup_default_log_init_naa(
+#' # Set up default initial numbers at age
+#' init_naa <- FIMS:::setup_default_init_naa(
 #'   n_ages = get_n_ages(fims_frame),
-#'   log_rzero = log(rzero),
-#'   log_M = log(0.2)
+#'   R0 = rzero,
+#'   M = 0.2
 #' )
 #' }
-setup_default_log_init_naa <- function(
+setup_default_init_naa <- function(
   n_ages,
-  log_rzero,
-  log_M = log(0.2)
+  R0,
+  M = 0.2
 ) {
   assert_numeric_length(
-    x = log_M,
-    x_name = "log_M",
+    x = M,
+    x_name = "M",
     valid_lengths = c(1, n_ages),
     requirement = "a single numeric value or a vector of length equal to n_ages"
   )
 
-  m <- rep(exp(log_M), length.out = n_ages)
-  log_init_naa <- log_rzero - c(0, cumsum(m))[seq_len(n_ages)]
+  m <- rep(M, length.out = n_ages)
+  log_init_naa <- log(R0) - c(0, cumsum(m))[seq_len(n_ages)]
   # -expm1(-m) is 1 - exp(-m) without losing precision when m is small
   log_init_naa[n_ages] <- log_init_naa[n_ages] - log(-expm1(-m[n_ages]))
-  log_init_naa
+  exp(log_init_naa)
 }
 
 #' Set up a template for default parameters for a FIMS model

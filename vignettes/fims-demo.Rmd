@@ -260,16 +260,14 @@ parameters_4_model <- default_parameters |>
 
 The initial numbers at age are a module of the population, with `module_name = "InitialNumbers"`. The `"Free"` form, used here, estimates `init_naa`, 1 value per age. The default form is described in [Initial numbers](#initial-numbers) below.
 
-If you are unsure of starting values for the Free `init_naa`, our internal helper calculates them from natural mortality and unfished recruitment. It works with log values, so the code below logs R0 and M and takes `exp()` of the result.
+If you are unsure of starting values for the Free `init_naa`, our internal helper calculates them from natural mortality and unfished recruitment.
 ```{r initial-numbers-at-age}
-FIMS:::setup_default_log_init_naa(
+FIMS:::setup_default_init_naa(
   n_ages = n_ages,
-  log_rzero = dplyr::filter(default_parameters, label == "R0") |>
-    dplyr::pull(value) |>
-    log(),
-  log_M = log(0.2)
-) |>
-  exp()
+  R0 = dplyr::filter(default_parameters, label == "R0") |>
+    dplyr::pull(value),
+  M = 0.2
+)
 ```
 
 ### Time-varying parameters
