@@ -576,7 +576,7 @@ A good new-module test set usually covers:
 
 ### 5.1 C++ Google tests
 
-Use the gtest layer to test the computation object directly. New tests can be initialized and formatted for you by running the R function `FIMS::use_gtest_template()`. For the standard contributor workflow for building and running the gtest suite, see [Standard contributor checks](../CONTRIBUTING.md#standard-contributor-checks).
+Use the gtest layer to test the computation object directly. New tests can be initialized and formatted for you by running the R function `FIMS::use_gtest_template()`. For the standard contributor workflow for building and running the gtest suite, see [Standard contributor checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks).
 
 Typical targets include:
 
@@ -586,7 +586,7 @@ Typical targets include:
 
 ### 5.2 R testthat tests
 
-Use testthat to exercise the Rcpp-facing class and the R initialization helpers. New tests can be initialized and formatted for you by running the R function `FIMS::use_testthat_template()`. For the standard contributor workflow for running testthat, formatting, documentation, and package checks, see [Standard contributor checks](../CONTRIBUTING.md#standard-contributor-checks).
+Use testthat to exercise the Rcpp-facing class and the R initialization helpers. New tests can be initialized and formatted for you by running the R function `FIMS::use_testthat_template()`. For the standard contributor workflow for running testthat, formatting, documentation, and package checks, see [Standard contributor checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks).
 
 Current selectivity tests illustrate the main patterns:
 
@@ -605,7 +605,7 @@ Current `initialize_*()` tests also check that the returned object is an S4 obje
 
 ## Step 6: Finalize the documentation and build checks
 
-By the time the implementation is working, most of the documentation should already exist. Use this step to make sure the module-specific documentation is complete and then follow [Standard contributor checks](../CONTRIBUTING.md#standard-contributor-checks) for the routine contributor tasks such as building Doxygen, running tests, formatting code, spell-checking, and package checks.
+By the time the implementation is working, most of the documentation should already exist. Use this step to make sure the module-specific documentation is complete and then follow [Standard contributor checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks) for the routine contributor tasks such as building Doxygen, running tests, formatting code, spell-checking, and package checks.
 
 ### 6.1 Module-specific documentation
 
@@ -637,7 +637,7 @@ When adding a new module or a new module type, you will usually touch several la
 
 ## Validation checklist
 
-For the routine contributor validation steps, use [Standard contributor checks](../CONTRIBUTING.md#standard-contributor-checks). In addition, make sure you update this guide and `CONTRIBUTING.md` whenever your new module changes the documented workflow.
+For the routine contributor validation steps, use [Standard contributor checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks). In addition, make sure you update this guide and `CONTRIBUTING.md` whenever your new module changes the documented workflow.
 
 # Common patterns and best practices
 
