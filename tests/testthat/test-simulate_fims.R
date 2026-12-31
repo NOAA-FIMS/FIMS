@@ -529,7 +529,7 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
   cases <- list(
     iid = list(
       parameters = add_process(
-        free, log_r ~ (1 | year),
+        free, log_r ~ 0 + (1 | year),
         module_name = "Recruitment", data = data_missing,
         sd = list(value = process_sd, estimation_type = "constant")
       ),
@@ -537,7 +537,7 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
     ),
     ar1 = list(
       parameters = add_process(
-        free, log_r ~ ar1(1 | year),
+        free, log_r ~ 0 + ar1(1 | year),
         module_name = "Recruitment", data = data_missing,
         sd = list(value = process_sd, estimation_type = "constant"),
         rho = list(value = rho, estimation_type = "constant")
@@ -583,7 +583,7 @@ test_that("refits to data simulated with redrawn log_r estimate its sd", {
   log_r_fit <- data_missing |>
     setup_default_parameters(initial_numbers = "Free") |>
     add_process(
-      log_r ~ (1 | year),
+      log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_missing,
       sd = list(value = 0.2, estimation_type = "fixed_effects")
     ) |>
@@ -613,7 +613,7 @@ test_that("refits to data simulated with redrawn log_r estimate its sd", {
     )
     #' @description Test that each refit estimates the log_r sd within 25% of the 0.2 it was drawn at.
     expect_lt(
-      object = abs(exp(estimates[["Recruitment.log_r_log_sd"]]) / 0.2 - 1),
+      object = abs(exp(estimates[["Recruitment.log_recruitment_sd"]]) / 0.2 - 1),
       expected = 0.25
     )
     #' @description Test that each refit recovers spawning biomass within 25% of the truth in every year.

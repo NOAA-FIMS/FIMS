@@ -56,7 +56,10 @@ first.
 \dontrun{
 data <- FIMSFrame(data_big)
 parameters <- setup_default_parameters(data) |>
-  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+  add_process(
+    log_r ~ 0 + (1 | year),
+    module_name = "Recruitment", data = data
+  )
 # Fit without survival process error
 fit <- parameters |>
   initialize_fims(data) |>

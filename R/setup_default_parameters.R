@@ -1086,10 +1086,11 @@ setup_default_NaturalMortality <- function(
 #'   deviation, remove their `log_devs` rows, starting with the earliest
 #'   `timing`. \eqn{\delta} starts constant at 0. The population starts
 #'   unfished, with no fishing before the first year. With recruitment as
-#'   `log_r` ([add_process()]), every \eqn{\epsilon} is 0, so the first year
-#'   starts at the unfished age structure. `log_r` starts in the 2nd year,
-#'   because the stock-recruit curve reads the spawning biomass of the year
-#'   before.
+#'   `log_r` ([add_process()]), `log_r` has a row for each of the same
+#'   cohorts, log recruitment around \eqn{\log R_0 + \delta}, as the model
+#'   has no spawning biomass before the first year, and
+#'   \eqn{\epsilon = \textrm{log\_r} - \log R_0 - \delta}. So both
+#'   forms give the same first-year numbers at age.
 #' * `"Free"`: `init_naa` has 1 estimated value per age, estimated on the
 #'   log scale. The values are
 #'   the unfished equilibrium of the default unfished recruitment \eqn{R_0}
@@ -1276,6 +1277,29 @@ setup_default_DlnormDistribution <- function(
     )
 }
 
+#' The years of the recruitment process values
+#'
+#' Free initial numbers include the first year's recruits, so log_devs and
+#' log_r start in the 2nd year. Equilibrium initial numbers also read the
+#' deviations of the cohorts in the first-year numbers at age, except the
+#' plus group, so the values start up to n_ages - 2 years before the first
+#' year.
+#'
+#' @param data A FIMSFrame.
+#' @param initial_numbers The InitialNumbers form, or NA for none.
+#' @return The years, 1 per process value.
+#' @noRd
+recruitment_process_years <- function(data, initial_numbers) {
+  reads_recruitment <- !is.na(initial_numbers) &&
+    initial_numbers_reads_recruitment(initial_numbers)
+  first_year <- if (reads_recruitment) {
+    get_start_year(data) - max(get_n_ages(data) - 2, 0)
+  } else {
+    get_start_year(data) + 1
+  }
+  first_year:get_end_year(data)
+}
+
 #' Set up default recruitment parameters
 #'
 #' @description
@@ -1303,9 +1327,10 @@ setup_default_DlnormDistribution <- function(
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
 #' form, as random effects. Their years follow `initial_numbers`.
-#' `add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)`
-#' replaces them with `log_r`, log recruitment as random effects around the
-#' form. With Free initial numbers, these are 2 ways to write the same model.
+#' `add_process(log_r ~ 0 + (1 | year), module_name = "Recruitment",
+#' data = data)` replaces them with `log_r`, log recruitment as random
+#' effects around the form, with a row for each year of `log_devs`. These are 2 ways to write
+#' the same model.
 #'
 #' @param module_type A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is
@@ -1347,15 +1372,7 @@ setup_default_Recruitment <- function(
   )
 
   stock_recruit_default <- form_rows(recruitment_forms, module_type, data)
-  # Free initial numbers include the first year's recruits, so log_devs start
-  # in the 2nd year. Equilibrium initial numbers also read the log_devs of
-  # the cohorts in the first-year numbers at age, except the plus group.
-  first_dev_year <- if (initial_numbers_reads_cohort_devs(initial_numbers)) {
-    get_start_year(data) - max(get_n_ages(data) - 2, 0)
-  } else {
-    get_start_year(data) + 1
-  }
-  dev_years <- first_dev_year:get_end_year(data)
+  dev_years <- recruitment_process_years(data, initial_numbers)
   log_devs <- setup_default_parameters_template(
     n_parameters = length(dev_years)
   ) |>
@@ -1396,9 +1413,16 @@ setup_default_Recruitment <- function(
       )
   }
 
+  # The sd names log_devs as its target, as the rows add_process() writes
+  # do, so it is read like any process's own row and keeps its target
+  # through the switch to log_r (add_log_r_rows()).
   dplyr::bind_rows(stock_recruit_default, log_devs, distribution_default) |>
+    add_process_columns() |>
     dplyr::mutate(
       module_name = "Recruitment",
-      module_type = .env$module_type
+      module_type = .env$module_type,
+      target_label = dplyr::if_else(
+        .data[["label"]] == "sd", "log_devs", .data[["target_label"]]
+      )
     )
 }

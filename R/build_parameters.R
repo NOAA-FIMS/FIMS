@@ -197,13 +197,17 @@ parameter_owner <- function(parameters) {
 #' parameters. A process's own parameters are named after its target
 #' (log_q_log_sd), and a prior's after its target and "prior"
 #' (log_q_prior_log_sd). So a prior on a process's own parameter, such as the
-#' recruitment log_sd, does not share its name (log_sd_prior_log_sd).
+#' recruitment sd, does not share its name (log_recruitment_sd_prior_log_sd).
+#'
+#' A process's own row with a declared shared name (declared_process_names())
+#' takes that name instead, such as recruitment_sd for the sd of log_devs or
+#' of log_r, and log_recruitment_sd on the log scale.
 #'
 #' @param parameters The parameter tibble, with a `target_label` column.
 #' @return A character vector with 1 label per row.
 #' @noRd
 flat_label <- function(parameters) {
-  dplyr::case_when(
+  labels <- dplyr::case_when(
     is.na(parameters[["target_label"]]) ~ parameters[["label"]],
     parameters[["distribution_type"]] %in% "prior" ~ paste(
       parameters[["target_label"]], "prior", parameters[["label"]],
@@ -214,6 +218,24 @@ flat_label <- function(parameters) {
       sep = "_"
     )
   )
+  is_process_row <- !is.na(parameters[["target_label"]]) &
+    !parameters[["distribution_type"]] %in% "prior"
+  shared <- declared_process_names()
+  for (i in seq_len(nrow(shared))) {
+    # The label, or its working label such as log_sd for sd.
+    label <- shared[["label"]][i]
+    is_shared <- is_process_row &
+      parameters[["module_name"]] %in% shared[["module_name"]][i] &
+      parameters[["target_label"]] %in% shared[["target_label"]][[i]] &
+      (parameters[["label"]] == label |
+        endsWith(parameters[["label"]], paste0("_", label)))
+    prefix <- substr(
+      parameters[["label"]][is_shared], 1,
+      nchar(parameters[["label"]][is_shared]) - nchar(label)
+    )
+    labels[is_shared] <- paste0(prefix, shared[["name"]][i])
+  }
+  labels
 }
 
 #' Each row's flat name: "module.owner.label", or "module.label" with no
@@ -1299,9 +1321,12 @@ derive_parameters <- function(parameters, model_data) {
 #' earlier years, so the mean depends on the values being set. Each pass runs
 #' the model in plain R and sets the missing values (NA) to their mean plus
 #' `residuals`. A value's mean reads only the years before it, so each pass
-#' sets the values of at least 1 more year at their final numbers, and 1 pass
-#' per year after the first sets them all. A missing value whose mean is not
-#' known yet stays NA until a later pass, as NA carries through the model.
+#' sets the values of at least 1 more year at their final numbers. 1 pass
+#' per model year sets them all: 1 for the cohorts in the first-year numbers
+#' at age, whose mean is log R0 plus the offset with Equilibrium initial
+#' numbers, and 1 for each year after the first. A
+#' missing value whose mean is not known yet stays NA until a later pass, as
+#' NA carries through the model.
 #' Values that are not missing are kept. A process with an expected_mean row
 #' has a parameter as its mean, so its missing values stay NA, and
 #' initialize_fims() stops on them.
@@ -1324,7 +1349,7 @@ fill_process_means <- function(parameters, model_data, residuals = list()) {
   targets <- vapply(densities, density_targets, character(1))
   whole <- assemble_split_parameters(parameters, splits)
   is_missing <- lapply(whole[targets], is.na)
-  for (pass in seq_len(model_data[["n_years"]] - 1)) {
+  for (pass in seq_len(model_data[["n_years"]])) {
     model <- model_predictions(parameters, model_data)
     for (index in seq_along(densities)) {
       target <- targets[[index]]

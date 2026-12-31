@@ -162,6 +162,12 @@ per_year <- function(value, n_years) {
 #   - process_structures: the process structures (re_structure values) that
 #     add_process() writes on the label, such as c("iid", "ar1"), or NA for
 #     any.
+# - process_names: a tibble of the names shared by a process's own rows
+#   whatever their target, or NULL. Each row has `target_label`, a list of
+#   the labels the rows may target, `label`, such as "sd", and `name`, the
+#   flat label the rows take (flat_label()). Recruitment's sd is
+#   recruitment_sd for log_devs and for log_r, as the 2 forms are 1 model
+#   with 1 sd.
 
 #' The module declarations, by module type
 #'
@@ -197,6 +203,24 @@ declared_forms <- function() {
   lapply(declarations, function(declaration) {
     get(declaration[["forms"]], envir = asNamespace("FIMS"))
   })
+}
+
+#' The names shared by a process's own rows, from every declaration
+#'
+#' @return A tibble with 1 row per shared name: `module_name`,
+#'   `target_label` (a list column), `label` and `name`. See
+#'   `process_names` in "Module declarations".
+#' @noRd
+declared_process_names <- function() {
+  names <- lapply(module_declarations(), function(declaration) {
+    declaration[["process_names"]]
+  })
+  dplyr::bind_rows(
+    tibble::tibble(
+      target_label = list(), label = character(), name = character()
+    ),
+    dplyr::bind_rows(names, .id = "module_name")
+  )
 }
 
 #' The rules of every label of every module type and form

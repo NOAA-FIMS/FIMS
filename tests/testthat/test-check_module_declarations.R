@@ -100,10 +100,10 @@ test_that("`check_module_declarations()` works with correct inputs", {
     object = process_rules[["process_mean"]],
     expected = c(NA, "zero", "log_expected_recruitment", NA)
   )
-  #' @description Test that log_r has rows from the 2nd model year, as the stock-recruit curve reads the spawning biomass of the year before.
+  #' @description Test that log_r has no by_year rule, as its years are those of log_devs, which follow the initial numbers (check_parameter_years()).
   expect_equal(
     object = process_rules[["by_year"]][3],
-    expected = "after_first"
+    expected = NA_character_
   )
   #' @description Test that survival deviations take an iid process by age and year and the 2 AR1 processes across ages.
   expect_equal(

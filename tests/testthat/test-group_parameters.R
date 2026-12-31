@@ -87,10 +87,10 @@ test_that("initialize_fims() sets the path of each module parameter", {
     object = paths_in_model[["Recruitment.R0"]],
     expected = c("Recruitment", "R0")
   )
-  #' @description Test that initialize_fims() gives no path to the parameters densities read by flat name, a prior's mean and sd and the recruitment log_sd, or to the working value log_R0.
+  #' @description Test that initialize_fims() gives no path to the parameters densities read by flat name, a prior's mean and sd and the log recruitment sd, or to the working value log_R0.
   expect_false(any(c(
     "Selectivity.fleet.1.slope_prior_expected_mean",
-    "Selectivity.fleet.1.slope_prior_log_sd", "Recruitment.log_sd",
+    "Selectivity.fleet.1.slope_prior_log_sd", "Recruitment.log_recruitment_sd",
     "Recruitment.log_R0"
   ) %in% names(paths_in_model)))
 })

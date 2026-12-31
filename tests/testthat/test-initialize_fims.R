@@ -1167,12 +1167,12 @@ test_that("`initialize_fims()` holds a process's own parameters constant when no
       )
     ) |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     )
   prior_input <- initialize_fims(parameters = no_process, data = data)
   #' @description Test that `initialize_fims()` keeps estimating a parameter whose only use is a prior.
-  expect_false(anyNA(prior_input[["map"]][["Recruitment.log_sd"]]))
+  expect_false(anyNA(prior_input[["map"]][["Recruitment.log_recruitment_sd"]]))
 
   # Add a process on fleet1's selectivity inflection point, then remove it
   # from the target rows and keep its own mean and sd rows.

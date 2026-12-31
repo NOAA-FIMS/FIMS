@@ -12,7 +12,10 @@
 #' the joint negative log-likelihood (obj$env$spHess()) has an entry for the
 #' pair. The pattern keeps entries that are 0 at the start values, so it
 #' shows which random effects can be linked. Each random effect's year is
-#' the `timing` of its row.
+#' the `timing` of its row. The recruitment of the cohorts in the first-year
+#' numbers at age (log_devs or log_r up to the first year, with Equilibrium
+#' initial numbers) enters the model in the first year, so its year is the
+#' first year.
 #'
 #' @param parameters A parameter tibble whose random effects all have a
 #'   year.
@@ -34,6 +37,7 @@ random_effect_year_lag <- function(parameters, data) {
     rows[["timing"]][!duplicated(rows[["rtmb_level"]])]
   }))
   stopifnot(length(years) == length(obj[["env"]][["random"]]))
+  years <- pmax(years, get_start_year(data))
   # The row and column of each entry of the pattern.
   row <- hessian@i + 1
   column <- rep(seq_len(ncol(hessian)), diff(hessian@p))

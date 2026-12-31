@@ -254,7 +254,7 @@ check_log_numbers_at_age_rows <- function(parameters) {
       each state depends on the states of 2 years before, and the fit is
       slow. With {.val log_r}, recruitment is itself a random effect, and
       each state depends only on the year before.",
-      "i" = "Add {.code add_process(log_r ~ (1 | year), module_name =
+      "i" = "Add {.code add_process(log_r ~ 0 + (1 | year), module_name =
       \"Recruitment\", data = data)}. Or keep {.val log_devs} and use
       {.code add_process(log_survival_devs ~ (1 | age:year), module_name =
       \"Population\", data = data)} for the same model written as

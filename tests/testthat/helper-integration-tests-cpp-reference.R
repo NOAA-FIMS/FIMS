@@ -15,8 +15,9 @@
 #' `parameters` row has its natural label and value, such as q = exp(log_q),
 #' so the RTMB model reads the same values. Each `values` row has its natural
 #' label, as rtmb_parameter_keys() keys the RTMB values, and keeps its value
-#' and gradient, as both models estimate on the same scale. The fixture
-#' itself keeps what C++ FIMS was given.
+#' and gradient, as both models estimate on the same scale. The recruitment
+#' sd names log_devs or log_r as its target, as a process's own row does in
+#' the RTMB parameter tibble. The fixture itself keeps what C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
@@ -78,7 +79,18 @@ with_module_types <- function(cpp_reference) {
     if (!is.list(configuration) || !utils::hasName(configuration, "values")) {
       return(configuration)
     }
-    configuration[["parameters"]] <- convert(configuration[["parameters"]], TRUE)
+    parameters <- convert(configuration[["parameters"]], TRUE)
+    # log_devs, or log_r in the configurations that estimate log recruitment.
+    recruitment_target <- intersect(
+      c("log_devs", "log_r"),
+      parameters[["label"]][parameters[["module_name"]] %in% "Recruitment"]
+    )
+    configuration[["parameters"]] <- parameters |>
+      FIMS:::add_process_columns() |>
+      dplyr::mutate(target_label = dplyr::if_else(
+        module_name %in% "Recruitment" & label %in% "sd",
+        recruitment_target, target_label
+      ))
     configuration[["values"]] <- convert(configuration[["values"]], FALSE)
     configuration
   })

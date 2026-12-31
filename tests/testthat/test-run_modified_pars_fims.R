@@ -55,19 +55,19 @@ test_that("run_modified_pars_fims() profiles a parameter that has a prior", {
   # "log_sd", are all in the Recruitment module.
   parameters_with_prior <- setup_default_parameters(data_10_years) |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.6), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.6), sd = 0.2),
       module_name = "Recruitment"
     )
   fit <- run_modified_pars_fims(
     new_value = 0.5,
-    parameter_name = "sd",
+    parameter_name = "recruitment_sd",
     module_name = "Recruitment",
     # Grouped, as a user might leave it after dplyr::group_by().
     parameters = dplyr::group_by(parameters_with_prior, module_name),
     data = data_10_years
   )
   recruitment_sd <- get_estimates(fit) |>
-    dplyr::filter(module_name == "Recruitment", label == "sd")
+    dplyr::filter(module_name == "Recruitment", label == "recruitment_sd")
   #' @description Test that run_modified_pars_fims() takes a FIMSFrame and sets the parameter, not a row of its prior.
   expect_equal(
     object = recruitment_sd[["input"]],

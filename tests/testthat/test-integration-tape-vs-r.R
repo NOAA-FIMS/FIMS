@@ -131,7 +131,11 @@ test_that("each recruitment process's tape matches plain R", {
     free_parameters |>
       dplyr::mutate(
         value = dplyr::if_else(is_process, starting_value, value),
-        label = dplyr::if_else(is_process, process, label)
+        label = dplyr::if_else(is_process, process, label),
+        # The recruitment sd names its target, so it follows the rename.
+        target_label = dplyr::if_else(
+          target_label %in% "log_devs", process, target_label
+        )
       ) |>
       expect_tape_matches_plain_r(data_4_model, process)
   }
@@ -367,7 +371,7 @@ test_that("the tape with priors matches plain R", {
       fleet = "survey1"
     ) |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(

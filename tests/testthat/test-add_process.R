@@ -195,37 +195,53 @@ test_that("`add_process()` writes the rows of an AR1 process around time blocks"
   )
 })
 
-test_that("`add_process()` writes expected_mean rows around time blocks on recruitment deviations", {
-  # Free initial numbers give log_devs from the 2nd model year. The default
-  # recruitment process, its sd row and the process columns of log_devs, is
-  # removed, so add_process() writes the only process on them.
+test_that("`add_process()` stops on a mean term in a recruitment process", {
+  # The stock-recruit curve is the mean of recruitment, so a mean term would
+  # overlap with R0. Time blocks on recruitment (regimes) are a question for
+  # the team (review, Part 4 item 18).
   parameters <- setup_default_parameters(
     FIMSFrame(data_big),
     initial_numbers = "Free"
-  ) |>
-    dplyr::filter(!(module_name == "Recruitment" & label == "sd")) |>
-    dplyr::mutate(
-      is_log_devs = label == "log_devs",
-      estimation_type = dplyr::if_else(
-        is_log_devs, "constant", estimation_type
-      ),
-      distribution_type = dplyr::if_else(is_log_devs, NA, distribution_type),
-      distribution = dplyr::if_else(is_log_devs, NA, distribution)
-    ) |>
-    dplyr::select(-"is_log_devs") |>
-    add_process(
-      log_devs ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
-      module_name = "Recruitment",
-      sd = list(value = 0.5, estimation_type = "constant")
-    )
-  expected_mean_rows <- dplyr::filter(parameters, label == "expected_mean")
-  #' @description Test that `add_process()` on log_devs writes 1 expected_mean row per year from year 2, shared within each time block, as for any other parameter.
-  expect_equal(
-    object = expected_mean_rows[["map_group"]],
-    expected = rep(c(1L, 2L), c(14, 15))
   )
-  #' @description Test that `add_process()` names log_devs in the target_label of the expected_mean rows.
-  expect_true(all(expected_mean_rows[["target_label"]] == "log_devs"))
+  for (formula in list(
+    log_devs ~ ar1(1 | year),
+    log_devs ~ 1 + (1 | year),
+    log_devs ~ cut(year, c(-Inf, 15, Inf)) + (1 | year),
+    log_r ~ (1 | year)
+  )) {
+    #' @description Test that `add_process()` stops on an implicit or explicit mean, or time blocks, in a process on log_devs or log_r, and points to `0 +`.
+    expect_error(
+      object = add_process(
+        parameters, formula,
+        module_name = "Recruitment", data = FIMSFrame(data_big)
+      ),
+      regexp = "Start the formula with `0 \\+`",
+      label = deparse1(formula)
+    )
+  }
+})
+
+test_that("`add_process()` allows the same structures on log_devs as on log_r", {
+  parameters <- setup_default_parameters(
+    FIMSFrame(data_big),
+    initial_numbers = "Free"
+  )
+  #' @description Test that `add_process()` stops on a random walk on log_devs, as on log_r, since recruitment would not follow the stock-recruit curve.
+  expect_error(
+    object = add_process(
+      parameters, log_devs ~ 0 + rw(1 | year),
+      module_name = "Recruitment"
+    ),
+    regexp = "would not follow the\\s+stock-recruit curve"
+  )
+  #' @description Test that `add_process()` stops on a process on log_devs by age, as on log_r.
+  expect_error(
+    object = add_process(
+      parameters, log_devs ~ 0 + (1 | age),
+      module_name = "Recruitment"
+    ),
+    regexp = "is not .*\\(1 \\| year\\).* or"
+  )
 })
 
 test_that("`add_process()` makes the first year of a random walk a fixed effect", {
@@ -713,7 +729,7 @@ test_that("`add_process()` with `cbind()` takes growth parameters with the link 
 test_that("`add_process()` writes 1 state of numbers at age per row, by category", {
   # uniform_partition() is in helper-partition.R.
   log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
-    add_process(log_r ~ (1 | year),
+    add_process(log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_10_years
     )
   write_states <- function(parameters) {
@@ -1808,7 +1824,7 @@ test_that("`add_process()` returns correct error messages for `cbind()`", {
 test_that("`add_process()` and `initialize_fims()` stop on states of numbers at age they cannot fit", {
   # uniform_partition() is in helper-partition.R.
   log_r <- setup_default_parameters(data_10_years, initial_numbers = "Free") |>
-    add_process(log_r ~ (1 | year),
+    add_process(log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_10_years
     )
   write_states <- function(parameters, formula, data = data_10_years) {

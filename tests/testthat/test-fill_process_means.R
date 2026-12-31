@@ -15,7 +15,7 @@ free <- setup_default_parameters(data_4_model, initial_numbers = "Free")
 equilibrium <- setup_default_parameters(data_4_model)
 switch_to_log_r <- function(parameters) {
   suppressMessages(add_process(
-    parameters, log_r ~ (1 | year),
+    parameters, log_r ~ 0 + (1 | year),
     module_name = "Recruitment", data = data_4_model
   ))
 }

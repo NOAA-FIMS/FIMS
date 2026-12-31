@@ -10,32 +10,49 @@
 # equilibrium_initial_numbers ----
 ## Setup ----
 # Unfished numbers at age of R0 of 1000 and M of 0.2, with the plus group.
+log_rzero <- log(1000)
 unfished <- 1000 * exp(-0.2 * (0:4))
 unfished[5] <- unfished[5] / (1 - exp(-0.2))
+# Log recruitment by timing, oldest cohort first: the cohorts of 2 years and
+# 1 year before the first year, then the first year's recruits.
+initial_log_recruitment <- log_rzero + c(0.3, 0.2, 0.1)
 
 ## IO correctness ----
 test_that("`equilibrium_initial_numbers()` works with correct inputs", {
-  #' @description Test that `equilibrium_initial_numbers()` returns the unfished numbers at age with no deviations and no offset.
-  expect_equal(
-    object = FIMS:::equilibrium_initial_numbers(unfished, rep(0, 5), 0),
-    expected = unfished
-  )
-  #' @description Test that `equilibrium_initial_numbers()` scales only the age of a cohort with a deviation.
+  #' @description Test that `equilibrium_initial_numbers()` returns the unfished numbers at age when every cohort recruits R0 and there is no offset.
   expect_equal(
     object = FIMS:::equilibrium_initial_numbers(
-      unfished, c(0, 0, 0.5, 0, 0), 0
+      unfished, log_rzero, rep(log_rzero, 4), 0
     ),
-    expected = unfished * c(1, 1, exp(0.5), 1, 1)
+    expected = unfished
   )
-  #' @description Test that `equilibrium_initial_numbers()` scales every age, the plus group included, by the offset on log R0.
+  #' @description Test that `equilibrium_initial_numbers()` gives the youngest age the first year's recruitment and each older age that of 1 year earlier.
   expect_equal(
-    object = FIMS:::equilibrium_initial_numbers(unfished, rep(0, 5), log(2)),
-    expected = 2 * unfished
+    object = FIMS:::equilibrium_initial_numbers(
+      unfished, log_rzero, initial_log_recruitment, 0
+    ),
+    expected = unfished * exp(c(0.1, 0.2, 0.3, 0, 0))
+  )
+  #' @description Test that `equilibrium_initial_numbers()` scales the plus group, and an age with no cohort value, by the offset on log R0 only.
+  expect_equal(
+    object = FIMS:::equilibrium_initial_numbers(
+      unfished, log_rzero, initial_log_recruitment, log(2)
+    ),
+    expected = unfished * c(exp(c(0.1, 0.2, 0.3)), 2, 2)
   )
 })
 
 ## Edge handling ----
-# No edge cases to test.
+test_that("`equilibrium_initial_numbers()` returns correct outputs for edge cases", {
+  #' @description Test that `equilibrium_initial_numbers()` scales every age by the offset on log R0 with no cohort values.
+  expect_equal(
+    object = FIMS:::equilibrium_initial_numbers(
+      unfished, log_rzero, numeric(0), log(2)
+    ),
+    expected = 2 * unfished
+  )
+})
 
 ## Error handling ----
-# No built-in errors or warnings.
+# No built-in errors or warnings. initialize_fims() checks that there are
+# fewer cohort values than ages (check_parameter_years()).

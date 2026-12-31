@@ -14,8 +14,11 @@ testthat::skip_if(
   "Skipping: RUN_SLOW_TESTS is not set to true."
 )
 
-make_vonb_parameters <- function(fims_frame) {
-  default_parameters <- FIMS::setup_default_parameters(data = fims_frame)
+make_vonb_parameters <- function(fims_frame, initial_numbers = "Equilibrium") {
+  default_parameters <- FIMS::setup_default_parameters(
+    data = fims_frame,
+    initial_numbers = initial_numbers
+  )
 
   default_parameters |>
     dplyr::filter(.data[["module_name"]] != "Growth") |>
@@ -222,7 +225,9 @@ make_vonb_model_comparison_context <- function() {
       !module_name %in% c("Data", "Growth", "Recruitment", "Population")
     )
 
-  current_growth_recruitment <- make_vonb_parameters(fims_frame) |>
+  # Free initial numbers, as parameters_big has: its InitialNumbers rows are
+  # kept, and the log_devs start in the 2nd year.
+  current_growth_recruitment <- make_vonb_parameters(fims_frame, "Free") |>
     dplyr::filter(module_name %in% c("Growth", "Recruitment", "Population"))
 
   list(

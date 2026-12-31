@@ -30,7 +30,9 @@ test_that("1. estimation test with recruitment re on log_r", {
         module_name == "Recruitment" & label == "log_devs",
         "log_r",
         label
-      )
+      ),
+      # The recruitment sd names its target, so it follows the rename.
+      target_label = dplyr::if_else(target_label %in% "log_devs", "log_r", target_label)
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
@@ -176,7 +178,9 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
         module_name == "Recruitment" & label == "log_devs",
         "log_r",
         label
-      )
+      ),
+      # The recruitment sd names its target, so it follows the rename.
+      target_label = dplyr::if_else(target_label %in% "log_devs", "log_r", target_label)
     )
 
   fit_log_r <- fit_fims(

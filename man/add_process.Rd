@@ -301,22 +301,29 @@ takes memory and time to fit. With an estimated sd, start from the
 estimates of a fit without them. From the default start values, a fit to
 \code{data_big} settled at a worse optimum.
 
-\code{log_r ~ (1 | year)} with \code{module_name = "Recruitment"} and \code{data} writes
+\code{log_r ~ 0 + (1 | year)} with \code{module_name = "Recruitment"} and \code{data} writes
 recruitment another way. A random effect is an estimated value that the
 model integrates out. By default the random effects are \code{log_devs}, the
 log deviations of recruitment from the stock-recruit curve, normal with
 mean 0 and the process sd. Recruitment is the curve times exp(\code{log_devs}).
 With \code{log_r} the random effect is log recruitment itself, normal around
-the log of the curve with the same sd. With Free initial numbers, these
-are 2 ways to write the same model.
+the log of the curve with the same sd. These are 2 ways to write the same
+model.
+
+The curve of the Recruitment \code{module_type} is the mean of recruitment in
+both forms, so a process on \code{log_devs} or \code{log_r} starts with \verb{0 +}, as in
+\code{log_devs ~ 0 + ar1(1 | year)}. A mean term, such as the intercept R
+formulas add by default or time blocks with \code{cut(year, ...)}, stops: an
+estimated mean would overlap with \code{R0}.
 
 The process replaces every \code{log_devs} row and the default recruitment
-\code{sd} row, with a message. It writes 1 \code{log_r} row per year from the
-2nd model year, with value \code{NA}, and an \code{sd} row. \code{log_devs} and
-\code{log_r} share 1 recruitment sd, so without \code{sd} the new row keeps the
-value and estimation type of the default row. A given \code{sd} replaces them.
-A prior on a removed row stops. Add it after \code{add_process()}, as
-\code{add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")}.
+\code{sd} row, with a message. It writes 1 \code{log_r} row for each year of a
+\code{log_devs} row, with value \code{NA}, and an \code{sd} row. \code{log_devs} and
+\code{log_r} share 1 recruitment sd, named \code{recruitment_sd} in both, so
+without \code{sd} the new row keeps the value and estimation type of the
+default row, and a prior on it keeps its target, as in
+\code{add_priors(log(recruitment_sd) ~ normal(...), module_name = "Recruitment")}. A given \code{sd} replaces them. A prior on a removed
+\code{log_devs} row stops.
 There is no \code{expected_mean} row: the curve is the mean, also with
 \code{ar1(1 | year)}. \code{rw(1 | year)} stops, because a random walk has no mean
 and would not follow the curve.
@@ -327,13 +334,10 @@ place of \code{NA} is kept. The tibble keeps \code{NA}.
 
 With Equilibrium initial numbers, the default \code{log_devs} rows up to the
 first model year are the deviations of the cohorts in the first-year
-numbers at age. \code{add_process()} removes them with a message. \code{log_r}
-cannot give them, because the curve reads the spawning biomass of the
-year before, and the model has none before the first year. Every cohort
-deviation is then 0, so the first year starts at the unfished age
-structure. With \code{log_devs}, the same model holds those rows constant at
-0. To estimate the first-year numbers at age, use
-\code{setup_default_parameters(data, initial_numbers = "Free")}.
+numbers at age. \code{log_r} has a row for each of them too. The model has no
+spawning biomass before the first year, so their mean is log R0 plus
+\code{log_init_rzero_offset}, the expected recruitment of the equilibrium,
+and the curve from the 2nd model year.
 
 \code{log_numbers_at_age ~ (1 | age:year)} with \code{module_name = "Population"}
 and \code{data} writes survival process error as the states of a state-space
@@ -352,7 +356,7 @@ so the states and \code{log_survival_devs} are 2 ways to write 1 model, with
 the same sd. The states are much faster to fit, because each state
 depends only on the states and recruitment of the year before. That
 needs log recruitment itself as the random effects (\code{log_r}), in place
-of \code{log_devs}: add \code{log_r ~ (1 | year)} first. With \code{log_devs},
+of \code{log_devs}: add \code{log_r ~ 0 + (1 | year)} first. With \code{log_devs},
 recruitment would come from the spawning biomass of the year before, so
 each state would depend on the states of 2 years before, and
 \code{\link[=initialize_fims]{initialize_fims()}} stops. The states cannot be used with
@@ -428,7 +432,10 @@ parameters |>
 # error. data_big has almost no survival process error, so the sd is held.
 data <- FIMSFrame(data_big)
 with_log_r <- parameters |>
-  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+  add_process(
+    log_r ~ 0 + (1 | year),
+    module_name = "Recruitment", data = data
+  )
 fit <- with_log_r |>
   initialize_fims(data) |>
   fit_fims()
@@ -441,7 +448,7 @@ with_log_r |>
 # Log recruitment as random effects around the stock-recruit curve, with
 # an AR1 process by year
 parameters |>
-  add_process(log_r ~ ar1(1 | year),
+  add_process(log_r ~ 0 + ar1(1 | year),
     module_name = "Recruitment", data = FIMSFrame(data_big),
     sd = list(value = 0.5, estimation_type = "fixed_effects")
   )

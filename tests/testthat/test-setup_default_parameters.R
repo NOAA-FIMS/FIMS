@@ -18,13 +18,14 @@ test_that("`setup_default_parameters()` works with correct inputs", {
   #' @description Test that output is a `tbl_df`.
   expect_s3_class(result, "tbl_df")
 
-  #' @description Test that output has the expected column structure.
+  #' @description Test that output has the expected column structure, with the process columns the recruitment sd needs to name its target.
   expect_equal(
     colnames(result),
     c(
       "module_name", "fleet", "module_type", "label",
       "age", "length", "timing", "value", "estimation_type",
-      "distribution_type", "distribution"
+      "distribution_type", "distribution", "map_group", "target_label",
+      "re_structure"
     )
   )
 

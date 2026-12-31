@@ -508,7 +508,7 @@ test_that("the declared quantity names are the ones the model makes", {
     catch_share("retained"), catch_share("discarded")
   )
   states <- default_parameters |>
-    add_process(log_r ~ (1 | year),
+    add_process(log_r ~ 0 + (1 | year),
       module_name = "Recruitment", data = data_4_model
     ) |>
     add_process(log_numbers_at_age ~ (1 | age:year),
@@ -769,13 +769,15 @@ test_that("a misspelled process mean, or a quantity not made, stops", {
   misspelled[["labels"]][["process_mean"]][is_log_r] <-
     "log_expected_recruitmnt"
   local_mocked_bindings(recruitment_declaration = misspelled)
-  # log_r reads no deviations before the 2nd year, so the initial numbers are
-  # Free.
+  # Free initial numbers, so log_r starts in the 2nd year.
   log_r_parameters <- setup_default_parameters(
     data_4_model,
     initial_numbers = "Free"
   ) |>
-    dplyr::mutate(label = dplyr::if_else(label == "log_devs", "log_r", label))
+    dplyr::mutate(
+      label = dplyr::if_else(label == "log_devs", "log_r", label),
+      target_label = dplyr::if_else(target_label %in% "log_devs", "log_r", target_label)
+    )
   #' @description Test that initialize_fims() stops on a misspelled process mean, naming the process and the name.
   expect_error(
     object = initialize_fims(log_r_parameters, data = data_4_model),
@@ -801,8 +803,8 @@ test_that("a misspelled process mean, or a quantity not made, stops", {
     regexp = "survey1_index.*conditional_age_at_length_proportion"
   )
 
-  # log_expected_recruitment has 1 value per year from the 2nd model year, so
-  # 1 fewer than an index by year.
+  # With Free initial numbers, log_expected_recruitment has 1 value per year
+  # from the 2nd model year, so 1 fewer than an index by year.
   too_few <- data_big |>
     dplyr::mutate(uncertainty = dplyr::if_else(
       type == "index",
@@ -810,7 +812,10 @@ test_that("a misspelled process mean, or a quantity not made, stops", {
       uncertainty
     )) |>
     FIMSFrame()
-  input <- initialize_fims(default_parameters, data = too_few)
+  input <- initialize_fims(
+    setup_default_parameters(too_few, initial_numbers = "Free"),
+    data = too_few
+  )
   #' @description Test that fit_fims() stops when a data set has fewer expected values than observations, naming the data set, rather than recycling them.
   expect_error(
     object = fit_fims(input, optimize = FALSE),

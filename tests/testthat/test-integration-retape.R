@@ -163,9 +163,13 @@ test_that("each form's tape is valid away from the start", {
         estimation_type == "fixed_effects"
       )
       retape <- retape_difference(parameters, data)
-      # The model names each parameter by its label on the scale it is
-      # estimated on, such as logit_sel_at_age for sel_at_age.
-      working_labels <- FIMS:::working_label(estimated)
+      # The model names each parameter by its flat label on the scale it is
+      # estimated on, such as logit_sel_at_age for sel_at_age and
+      # log_recruitment_sd for the recruitment sd.
+      working_labels <- FIMS:::flat_label(dplyr::mutate(
+        estimated,
+        label = FIMS:::working_label(estimated)
+      ))
 
       #' @description Test that the tape with each form equals a new tape at a perturbed point, with the form's parameters estimated for each fleet or for the population.
       expect_retape_matches(
@@ -232,14 +236,21 @@ test_that("each recruitment process's tape is valid away from the start", {
     retape <- free_parameters |>
       dplyr::mutate(
         value = dplyr::if_else(is_process, starting_value, value),
-        label = dplyr::if_else(is_process, process, label)
+        label = dplyr::if_else(is_process, process, label),
+        # The recruitment sd names its target, so it follows the rename.
+        target_label = dplyr::if_else(
+          target_label %in% "log_devs", process, target_label
+        )
       ) |>
       retape_difference(data_4_model)
 
     #' @description Test that the tape with each recruitment process equals a new tape at a perturbed point, with its values and sd estimated.
     expect_retape_matches(
       retape,
-      nonzero_gradient = paste("Recruitment", c(process, "log_sd"), sep = "."),
+      nonzero_gradient = paste(
+        "Recruitment", c(process, "log_recruitment_sd"),
+        sep = "."
+      ),
       label = process
     )
   }
@@ -688,7 +699,7 @@ test_that("the tape with priors is valid away from the start", {
       fleet = "survey1"
     ) |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(
@@ -707,7 +718,7 @@ test_that("the tape with priors is valid away from the start", {
     retape,
     nonzero_gradient = c(
       "Selectivity.fleet1.slope", "Fleet.fleet1.log_Fmort",
-      "Catchability.survey1.log_q_log_sd", "Recruitment.log_sd",
+      "Catchability.survey1.log_q_log_sd", "Recruitment.log_recruitment_sd",
       "Growth.log_mean_length_young", "Growth.log_difference_mean_length_old"
     ),
     label = "priors"

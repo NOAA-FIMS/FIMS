@@ -48,10 +48,21 @@ test_that("`setup_default_Recruitment()` works with correct inputs", {
       dplyr::pull(timing),
     expected = (get_start_year(data) + 1):get_end_year(data)
   )
-  #' @description Test that the rows have every column of the parameter tibble, in its order.
+  #' @description Test that the rows have every column of the parameter tibble, in its order, and the process columns.
   expect_named(
     object = result,
-    expected = names(FIMS:::setup_default_parameters_template())
+    expected = names(
+      FIMS:::add_process_columns(FIMS:::setup_default_parameters_template())
+    )
+  )
+  #' @description Test that the recruitment sd names log_devs as its target, so it is named recruitment_sd.
+  expect_equal(
+    object = dplyr::filter(result, label == "sd")[["target_label"]],
+    expected = "log_devs"
+  )
+  expect_equal(
+    object = FIMS:::flat_label(dplyr::filter(result, label == "sd")),
+    expected = "recruitment_sd"
   )
   #' @description Test that every stock-recruit form has R0, the unfished recruitment the model starts from.
   for (module_type in names(FIMS:::recruitment_forms)) {

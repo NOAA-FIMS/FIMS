@@ -132,7 +132,8 @@ core_configurations <- function() {
   ) |>
     dplyr::mutate(
       value = dplyr::if_else(label == "log_devs", log_r0, value),
-      label = dplyr::if_else(label == "log_devs", "log_r", label)
+      label = dplyr::if_else(label == "log_devs", "log_r", label),
+      target_label = dplyr::if_else(target_label %in% "log_devs", "log_r", target_label)
     )
   priors_parameters <- von_bertalanffy_parameters |>
     add_process(
@@ -156,7 +157,7 @@ core_configurations <- function() {
       module_name = "Catchability", fleet = "survey1"
     ) |>
     add_priors(
-      log(sd) ~ normal(mean = log(0.4), sd = 0.2),
+      log(recruitment_sd) ~ normal(mean = log(0.4), sd = 0.2),
       module_name = "Recruitment"
     ) |>
     add_priors(
