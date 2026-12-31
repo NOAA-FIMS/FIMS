@@ -60,6 +60,23 @@ test_that("`check_length_curve_rows()` works with correct inputs", {
   expect_invisible(
     FIMS:::check_length_curve_rows(survey_by_age, growth_frame)
   )
+  # fleet1's retention curve by age, with a process, beside fleet1's
+  # selectivity by length bin with the same label.
+  retention_by_age <- by_length |>
+    dplyr::bind_rows(
+      setup_default_Retention(growth_frame, "fleet1", "AgeSpecific") |>
+        dplyr::mutate(estimation_type = dplyr::if_else(
+          label == "sel_at_age", "fixed_effects", estimation_type
+        ))
+    ) |>
+    add_process(
+      logit(sel_at_age) ~ (1 | year),
+      module_name = "Retention", fleet = "fleet1"
+    )
+  #' @description Test that `check_length_curve_rows()` passes a process on another module's values by age for the same fleet and label as a curve by length bin.
+  expect_invisible(
+    FIMS:::check_length_curve_rows(retention_by_age, growth_frame)
+  )
   logistic_process <- with_fleet1_selectivity(
     growth_frame,
     setup_default_Selectivity(
@@ -153,12 +170,16 @@ test_that("`check_length_curve_rows()` returns correct error messages", {
     by_length, logit(sel_at_age) ~ normal(mean = 0, sd = 1),
     module_name = "Selectivity", fleet = "fleet1"
   )
+  with_natural_prior <- add_priors(
+    by_length, sel_at_age ~ normal(mean = 0.5, sd = 0.1),
+    module_name = "Selectivity", fleet = "fleet1"
+  )
   with_process <- add_process(
     by_length, logit(sel_at_age) ~ (1 | year),
     module_name = "Selectivity", fleet = "fleet1"
   )
-  #' @description Test that `check_length_curve_rows()` stops a prior or a process on the values of a curve by length bin.
-  for (parameters in list(with_prior, with_process)) {
+  #' @description Test that `check_length_curve_rows()` stops a prior, on either scale, or a process on the values of a curve by length bin.
+  for (parameters in list(with_prior, with_natural_prior, with_process)) {
     expect_error(
       object = FIMS:::check_length_curve_rows(parameters, growth_frame),
       regexp = "\"sel_at_age\" has a process or prior and rows by length bin"
