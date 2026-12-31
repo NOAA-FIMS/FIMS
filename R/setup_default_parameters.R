@@ -62,7 +62,7 @@
 #'     model code.}
 #'   \item{\code{fleet}:}{The name of the fleet the module applies to. This
 #'     will be `NA` for non-fleet-specific modules like "Recruitment".}
-#'   \item{\code{form}:}{The form of the module (e.g.,
+#'   \item{\code{form}:}{The equation the module uses (e.g.,
 #'     "Logistic" for a "Selectivity" module). This column will always be written
 #'     in PascalCase to match the names used in the model code.}
 #'   \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
@@ -384,7 +384,7 @@ choose_default_Growth_form <- function(data) {
 #' @description
 #' This function creates default growth parameters for a Fisheries Integrated
 #' Modeling System (FIMS) model. It generates a tibble with fields for
-#' module name, module type, label, value, and estimation type.
+#' module, form, label, value, and estimation type.
 #' @details
 #' `"VonBertalanffySchnute"` is von Bertalanffy growth through the mean
 #' lengths at 2 reference ages (Schnute 1981).

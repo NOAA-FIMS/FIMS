@@ -98,7 +98,7 @@ The parameters that are in the model will depend on which modules are used from 
 
 ### `setup_default_parameters()`
 
-Each module type in FIMS, e.g., logistic selectivity, is an R function, chosen by the `form` column of the parameter tibble. Several module types exist and more will be added in the future. A new module type is used by naming it in the tibble, so no control file changes.
+Each form in FIMS, e.g., logistic selectivity, is an R function, chosen by the `form` column of the parameter tibble. Several forms exist and more will be added in the future. A new form is used by naming it in the tibble, so no control file changes.
 
 By just passing the data to `setup_default_parameters()`, the default values for parameters that relate to fleet(s), recruitment, growth, and maturity modules can be created. For example,
 
@@ -533,7 +533,8 @@ The results can be plotted with either base R, {ggplot2}, or {stockplotr}. Where
 
 ```{r fit-output, eval = FALSE}
 # Temporary manipulation to the returned estimates to get them
-# to work with stockplotr, which reads the module from module_name
+# to work with stockplotr, which reads the module from module_name until it
+# reads module
 output <- get_estimates(fit) |>
   dplyr::rename(module_name = module) |>
   dplyr::mutate(
@@ -729,7 +730,7 @@ length_only_fit <- parameters_4_model |>
 #|   Plot of spawning biomass for each sensitivity model.
 stockplotr::plot_biomass(
   stockplotr::convert_output(
-    # stockplotr reads the module from module_name
+    # stockplotr reads the module from module_name until it reads module
     list(
       "age" = get_estimates(age_only_fit) |>
         dplyr::rename(module_name = module),

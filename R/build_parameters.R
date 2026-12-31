@@ -1006,20 +1006,21 @@ check_renamed_labels <- function(parameters) {
 # Columns of the parameter tibble that were renamed, by their old name, with
 # the name that replaced them. The estimation type "constant" was renamed
 # "not_estimated" with them. A tibble with an old name would stop later with
-# a message that does not name it, so it stops first
-# (check_renamed_columns()).
+# a message that does not say what replaced it, so it stops first.
 renamed_columns <- c(module_name = "module", module_type = "form")
 
 #' Stop on a parameter tibble with an old column name or "constant"
 #'
-#' Called first by each exported function that reads a parameter tibble.
+#' Called by each exported function that reads a parameter tibble, before it
+#' reads the tibble.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
 check_renamed_columns <- function(parameters) {
   old_columns <- intersect(names(renamed_columns), names(parameters))
   n_constant <- sum(parameters[["estimation_type"]] %in% "constant")
-  if (length(old_columns) == 0 && n_constant == 0) {
+  old_names <- c(old_columns, if (n_constant > 0) "constant")
+  if (length(old_names) == 0) {
     return(invisible(TRUE))
   }
   # 1 line per old name, so a tibble with several is fixed in 1 pass.
@@ -1041,7 +1042,8 @@ check_renamed_columns <- function(parameters) {
     }
   )
   cli::cli_abort(c(
-    "x" = "{.var parameters} has old names.",
+    "x" = "{.var parameters} has the old {cli::qty(length(old_names))}
+    name{?s} {.val {old_names}}.",
     stats::setNames(renamed_lines, rep("*", length(renamed_lines))),
     "i" = "{.fn setup_default_parameters} writes the new names."
   ))
@@ -1061,8 +1063,8 @@ check_renamed_estimation_type <- function(estimation_type, argument) {
     return(invisible(TRUE))
   }
   cli::cli_abort(c(
-    "x" = "The estimation type in {.arg {argument}} is {.val constant}.",
-    "i" = "{.val constant} is now {.val not_estimated}."
+    "x" = "In {.arg {argument}}, the estimation type {.val constant} is now
+    {.val not_estimated}."
   ))
 }
 

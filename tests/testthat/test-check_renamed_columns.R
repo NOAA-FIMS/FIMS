@@ -11,7 +11,7 @@
 ## Setup ----
 data_4_model <- FIMSFrame(data_big)
 default_parameters <- setup_default_parameters(data = data_4_model)
-# The tibble as it was written before module_name, module_type and "constant"
+# The tibble as it was written before module_name, module_type, and "constant"
 # were renamed.
 old_parameters <- default_parameters |>
   dplyr::rename(module_name = module, module_type = form) |>
@@ -130,6 +130,23 @@ test_that("check_renamed_columns() returns correct error messages", {
     ),
     regexp = "`sd`.*\"constant\"(.|\n)*is\\s+now\\s+\"not_estimated\""
   )
+  #' @description Test that add_process() stops on the estimation type "constant" in its rho list and names "not_estimated".
+  expect_error(
+    object = add_process(
+      default_parameters, log(q) ~ 1 + ar1(1 | year),
+      module = "Catchability", fleet = "survey1",
+      rho = list(value = 0, estimation_type = "constant")
+    ),
+    regexp = "`rho`.*\"constant\"(.|\n)*is\\s+now\\s+\"not_estimated\""
+  )
+  #' @description Test that add_process() stops on "constant" given as estimation_status, the other name of estimation_type.
+  expect_error(
+    object = add_process(
+      default_parameters, log(q) ~ 1 + (1 | year),
+      module = "Catchability", fleet = "survey1", estimation_status = "constant"
+    ),
+    regexp = "\"constant\"(.|\n)*is\\s+now\\s+\"not_estimated\""
+  )
   #' @description Test that add_transition() stops on the estimation type "constant" and names "not_estimated".
   expect_error(
     object = add_transition(
@@ -140,7 +157,8 @@ test_that("check_renamed_columns() returns correct error messages", {
     regexp = "\"constant\"(.|\n)*is\\s+now\\s+\"not_estimated\""
   )
 
-  # The renamed arguments stop with R's own error.
+  # The renamed arguments stop with R's own error, except in add_transition(),
+  # whose ... reads module_type as a value of the form.
   #' @description Test that add_process() stops on the old argument module_name.
   expect_error(
     object = add_process(
@@ -157,7 +175,7 @@ test_that("check_renamed_columns() returns correct error messages", {
     ),
     regexp = "unused argument \\(module_type"
   )
-  #' @description Test that add_transition() stops on the old argument module_type, which its ... would otherwise take as a value.
+  #' @description Test that add_transition() stops on the old argument module_type, which its ... reads as a value the form does not have.
   expect_error(
     object = add_transition(
       two_areas, "Movement", "area",
@@ -166,4 +184,15 @@ test_that("check_renamed_columns() returns correct error messages", {
     ),
     regexp = "form\\s+was\\s+given\\s+\"module_type\""
   )
+  #' @description Test that add_partition() refuses the old column names as axes, so a partition cannot add them back.
+  for (old_column in c("module_name", "module_type")) {
+    expect_error(
+      object = add_partition(
+        default_parameters,
+        !!old_column := c("a", "b")
+      ),
+      regexp = "cannot\\s+be\\s+an\\s+axis",
+      label = old_column
+    )
+  }
 })

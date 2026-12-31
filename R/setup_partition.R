@@ -13,10 +13,12 @@
 # The model reads categories by their row in the category table.
 
 # Column names that cannot be axes: the parameter tibble's and the data's
-# own columns, the columns initialize_fims() and get_estimates() add, and
-# names reserved for proposed columns (#2045).
+# own columns, the columns initialize_fims() and get_estimates() add, names
+# reserved for proposed columns (#2045), and the old names of module and form,
+# which stop in each function that reads a parameter tibble.
 partition_reserved_names <- c(
-  "module", "form", "module_id", "label", "fleet", "timing",
+  "module", "form", "module_name", "module_type", "module_id", "label",
+  "fleet", "timing",
   "age", "length", "value", "estimation_type", "estimation_status",
   "distribution_type", "distribution", "map_group", "target_label",
   "re_structure", "type", "type_id", "observed", "unit", "uncertainty",

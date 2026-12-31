@@ -28,7 +28,7 @@ entries are always written in PascalCase to match the names used in the
 model code.}
 \item{\code{fleet}:}{The name of the fleet the module applies to. This
 will be \code{NA} for non-fleet-specific modules like "Recruitment".}
-\item{\code{form}:}{The form of the module (e.g.,
+\item{\code{form}:}{The equation the module uses (e.g.,
 "Logistic" for a "Selectivity" module). This column will always be written
 in PascalCase to match the names used in the model code.}
 \item{\code{label}:}{The parameter name (e.g., "inflection_point").}

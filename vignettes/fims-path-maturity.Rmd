@@ -20,7 +20,7 @@ This vignette follows 1 module, maturity, from the parameter tibble to the model
 
 The path is:
 
-1. The parameter tibble holds the maturity module type and its parameters.
+1. The parameter tibble holds the maturity form and its parameters.
 2. `initialize_fims()` turns the tibble into RTMB parameters and model data.
 3. `fims_model()`, the function RTMB tapes, calls the maturity function through its table of forms.
 4. `logistic_maturity()` gives the proportion mature at age.
@@ -66,7 +66,7 @@ input[["parameters"]][c("Maturity.inflection_point", "Maturity.slope")]
 input[["map"]][c("Maturity.inflection_point", "Maturity.slope")]
 ```
 
-The module type is data, not a parameter. It is stored with the population's data:
+The form is data, not a parameter. It is stored with the population's data:
 
 ```{r module-type}
 input[["model_data"]][["populations"]][[1]][["forms"]][["maturity"]]

@@ -259,7 +259,7 @@ We use {stockplotr} to plot the model results. In the code below, we pass a sing
 #|   Plot of spawning biomass for projection model.
 stockplotr::plot_biomass(
   stockplotr::convert_output(
-    # stockplotr reads the module from module_name
+    # stockplotr reads the module from module_name until it reads module
     get_estimates(projection_fit) |>
       dplyr::rename(module_name = module),
     model = "fims"
