@@ -689,7 +689,7 @@ can be initialized and formatted for you by running the R function
 [`FIMS::use_gtest_template()`](https://NOAA-FIMS.github.io/FIMS/reference/use_gtest_template.md).
 For the standard contributor workflow for building and running the gtest
 suite, see [Standard contributor
-checks](https://NOAA-FIMS.github.io/FIMS/CONTRIBUTING.html#standard-contributor-checks).
+checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks).
 
 Typical targets include:
 
@@ -705,7 +705,7 @@ the R function
 [`FIMS::use_testthat_template()`](https://NOAA-FIMS.github.io/FIMS/reference/use_testthat_template.md).
 For the standard contributor workflow for running testthat, formatting,
 documentation, and package checks, see [Standard contributor
-checks](https://NOAA-FIMS.github.io/FIMS/CONTRIBUTING.html#standard-contributor-checks).
+checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks).
 
 Current selectivity tests illustrate the main patterns:
 
@@ -730,7 +730,7 @@ reference-class definition.
 By the time the implementation is working, most of the documentation
 should already exist. Use this step to make sure the module-specific
 documentation is complete and then follow [Standard contributor
-checks](https://NOAA-FIMS.github.io/FIMS/CONTRIBUTING.html#standard-contributor-checks)
+checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks)
 for the routine contributor tasks such as building Doxygen, running
 tests, formatting code, spell-checking, and package checks.
 
@@ -785,7 +785,7 @@ tests in `tests/gtest/` and/or `tests/testthat/`
 ### Validation checklist
 
 For the routine contributor validation steps, use [Standard contributor
-checks](https://NOAA-FIMS.github.io/FIMS/CONTRIBUTING.html#standard-contributor-checks).
+checks](https://github.com/NOAA-FIMS/FIMS/blob/main/CONTRIBUTING.md#standard-contributor-checks).
 In addition, make sure you update this guide and `CONTRIBUTING.md`
 whenever your new module changes the documented workflow.
 

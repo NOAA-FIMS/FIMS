@@ -10,6 +10,7 @@ var classDmultinomDistributionsInterface =
     [ "set_distribution_links", "classDmultinomDistributionsInterface.html#a0731b55cd8a154646af138990737cade", null ],
     [ "set_note", "classDmultinomDistributionsInterface.html#a84a0bde120a6307cf02fcfdc38f3866e", null ],
     [ "set_observed_data", "classDmultinomDistributionsInterface.html#a95323ebe970b12b73749d824d61d16ea", null ],
+    [ "set_report_label", "classDmultinomDistributionsInterface.html#a33560c3e3e05461544d93281bc0823a3", null ],
     [ "to_json", "classDmultinomDistributionsInterface.html#ac41624db2ed049445240e0b83793ae21", null ],
     [ "dims", "classDmultinomDistributionsInterface.html#aa8dd20f0a80e26733c7e70ca27fab55d", null ],
     [ "expected_values", "classDmultinomDistributionsInterface.html#aa1ca883b25b1bc2a79658d19c840eb22", null ],

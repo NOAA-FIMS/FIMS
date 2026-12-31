@@ -15,7 +15,9 @@ var searchData=
   ['reference_5fage_5ffor_5flength_5fyoung_12',['reference_age_for_length_young',['../classVonBertalanffySchnuteGrowthInterface.html#a2791d59ea1ff35f9b7f9caf31ac217e4',1,'VonBertalanffySchnuteGrowthInterface::reference_age_for_length_young'],['../structfims__popdy_1_1VonBertalanffySchnuteGrowth.html#acd395a66d7459b1434e7bdc6446b7260',1,'fims_popdy::VonBertalanffySchnuteGrowth::reference_age_for_length_young']]],
   ['reference_5fage_5ffor_5flength_5fyoung_5fvector_13',['reference_age_for_length_young_vector',['../classfims__popdy_1_1VonBertalanffySchnuteGrowthModelAdapter.html#ac692cd9e3937cb427b70ed31b0621fc2',1,'fims_popdy::VonBertalanffySchnuteGrowthModelAdapter']]],
   ['report_5fage_5fto_5flength_5fconversion_5fderived_5ftensor_14',['report_age_to_length_conversion_derived_tensor',['../classfims__popdy_1_1CatchAtAge.html#a6e78c88ece6643ef484c34ae62fdf7ba',1,'fims_popdy::CatchAtAge']]],
-  ['report_5fvectors_15',['report_vectors',['../classfims__popdy_1_1CatchAtAge.html#a30de85a9a907124a9a57243eccaa2a23',1,'fims_popdy::CatchAtAge']]],
-  ['requires_5fage_5flength_5fmapping_16',['requires_age_length_mapping',['../structfims__popdy_1_1Fleet.html#a8f2a82edd7b738e4d81d3514a2898051',1,'fims_popdy::Fleet']]],
-  ['routine_17',['routine',['../structfims_1_1LogEntry.html#a47814f40499111f33bed9fa4da6fa619',1,'fims::LogEntry']]]
+  ['report_5flabel_15',['report_label',['../structfims__distributions_1_1DensityComponentBase.html#accb8bd499d4c940ce4706a7e555c2177',1,'fims_distributions::DensityComponentBase']]],
+  ['report_5flabel_5fm_16',['report_label_m',['../classDistributionsInterfaceBase.html#ab93808ef49e011a259d3fdef3978aa90',1,'DistributionsInterfaceBase']]],
+  ['report_5fvectors_17',['report_vectors',['../classfims__popdy_1_1CatchAtAge.html#a30de85a9a907124a9a57243eccaa2a23',1,'fims_popdy::CatchAtAge']]],
+  ['requires_5fage_5flength_5fmapping_18',['requires_age_length_mapping',['../structfims__popdy_1_1Fleet.html#a8f2a82edd7b738e4d81d3514a2898051',1,'fims_popdy::Fleet']]],
+  ['routine_19',['routine',['../structfims_1_1LogEntry.html#a47814f40499111f33bed9fa4da6fa619',1,'fims::LogEntry']]]
 ];

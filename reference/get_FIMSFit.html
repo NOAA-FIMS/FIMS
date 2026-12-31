@@ -154,7 +154,16 @@ to access objects stored in the available slots.</p>
     <p><code>get_input()</code> returns the list that was used to fit the FIMS model, which
 is the returned object from <code><a href="setup_default_parameters.html">setup_default_parameters()</a></code>.</p>
 <p><code>get_report()</code> returns the TMB report, where anything that is flagged as
-reportable in the C++ code is returned.</p>
+reportable in the C++ code is returned.
+The report includes a named numeric vector, <code>nll_components</code>, with one
+entry per density, ordered by priors, random effects, then data.
+Names use <code>&lt;input_type&gt;.&lt;report_label&gt;</code>, for example <code>data.fleet_1.catch</code>.
+Data labels identify the fleet and data type; recruitment process labels
+identify the recruitment parameter. Other densities default to
+<code>&lt;input_type&gt;.density_&lt;id&gt;</code>. Set a custom label on a distribution with
+<code>distribution$set_report_label("label")</code> before model registration.
+Repeated names receive numeric suffixes (<code>.2</code>, <code>.3</code>, etc.). Densities
+not included in the model have no entry. Values and ordering are unchanged.</p>
 <p><code>get_obj()</code> returns the output from <code><a href="https://rdrr.io/pkg/TMB/man/MakeADFun.html" class="external-link">TMB::MakeADFun()</a></code>. Its methods can use
 the FIMS model that is in memory instead of the model that made the fit.
 This happens after <code><a href="Cpp_functions.html">clear()</a></code>, after another model is set up, or after the

@@ -8,6 +8,7 @@ var classDlnormDistributionsInterface =
     [ "get_id", "classDlnormDistributionsInterface.html#a411957c11ce877c2ed02cc4819e90275", null ],
     [ "set_distribution_links", "classDlnormDistributionsInterface.html#a10ac2011304c6eacd70aa65d6d57510c", null ],
     [ "set_observed_data", "classDlnormDistributionsInterface.html#aa23722eca1575ce5d84d97d38c2432af", null ],
+    [ "set_report_label", "classDlnormDistributionsInterface.html#a83ea4baaed19971a2a9417390b52fde6", null ],
     [ "to_json", "classDlnormDistributionsInterface.html#a36b83f73e6bef702b5435cd3471e92ee", null ],
     [ "expected_values", "classDlnormDistributionsInterface.html#ace392f6119a847b2d946a1adb97797bd", null ],
     [ "log_sd", "classDlnormDistributionsInterface.html#a46a5727bd7a8eec0bf9aab9aab228a27", null ],

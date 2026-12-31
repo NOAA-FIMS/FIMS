@@ -1,5 +1,9 @@
 var NAVTREEINDEX1 =
 {
+"classFleetInterface.html#aedeeb0d9257fa46d32a0c654cf89814e":[2,0,20,23],
+"classFleetInterface.html#af56026ffaf6b693bc6e195b67ccc232e":[2,0,20,26],
+"classFleetInterfaceBase.html":[2,0,21],
+"classFleetInterfaceBase.html#a2605a9fcabeabe26b41e773ea502a22f":[2,0,21,0],
 "classFleetInterfaceBase.html#a65f53edf247ffd853afb80ff0d615494":[2,0,21,4],
 "classFleetInterfaceBase.html#a7077a1aba597110640aa3e67ff6e75f5":[2,0,21,2],
 "classFleetInterfaceBase.html#ac5958e50afcac92d1ed137748860ced8":[2,0,21,3],
@@ -245,9 +249,5 @@ var NAVTREEINDEX1 =
 "classSharedReal.html#a231cc4a3697a5dc74ff14013798cd376":[2,0,38,25],
 "classSharedReal.html#a25b34654e8aa2d3c384aebbcfd2a7f7b":[2,0,38,29],
 "classSharedReal.html#a2bef72075dbb22643acc3d5e0365e888":[2,0,38,12],
-"classSharedReal.html#a32faa91fe7410cce60e0c5e8c5c50398":[2,0,38,38],
-"classSharedReal.html#a360d65ca4cebc25b0af0a358aa933ad1":[2,0,38,11],
-"classSharedReal.html#a3734072fe7e23fd75032ed0415f1c512":[2,0,38,9],
-"classSharedReal.html#a419f17ccda90b09be2ed6cafab81eeaa":[2,0,38,20],
-"classSharedReal.html#a4c79cdfa7cf3ae8f0f455567d4eea230":[2,0,38,7]
+"classSharedReal.html#a32faa91fe7410cce60e0c5e8c5c50398":[2,0,38,38]
 };

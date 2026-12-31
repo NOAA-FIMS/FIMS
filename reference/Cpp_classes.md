@@ -8,6 +8,8 @@ detailed usage, see the C++ docs.
 
 - [AgeComp](https://noaa-fims.github.io/FIMS/doxygen/classAgeCompDataInterface.html)
 
+- [AgeSpecificSelectivity](https://noaa-fims.github.io/FIMS/doxygen/classAgeSpecificSelectivityInterface.html)
+
 - [BevertonHoltRecruitment](https://noaa-fims.github.io/FIMS/doxygen/classBevertonHoltRecruitmentInterface.html)
 
 - [CatchAtAge](https://noaa-fims.github.io/FIMS/doxygen/classCatchAtAgeInterface.html)

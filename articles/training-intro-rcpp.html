@@ -182,7 +182,7 @@ C++ code in <code><a href="https://rdrr.io/pkg/Rcpp/man/cppFunction.html" class=
 <span><span class="co"># after compiling, add works like a regular R function</span></span>
 <span><span class="va">add</span></span></code></pre></div>
 <pre><code><span><span class="co">## function (x, y, z) </span></span>
-<span><span class="co">## .Call(&lt;pointer: 0x7f0359d674b0&gt;, x, y, z)</span></span></code></pre>
+<span><span class="co">## .Call(&lt;pointer: 0x7f3d4b3ae4b0&gt;, x, y, z)</span></span></code></pre>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">add</span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 6</span></span></code></pre>
@@ -287,9 +287,9 @@ compiled <code>meanC</code> function against the R function
 <span>  <span class="fu">meanC</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Unit: microseconds</span></span>
-<span><span class="co">##      expr     min      lq     mean  median       uq      max neval</span></span>
-<span><span class="co">##   mean(x) 293.809 295.035 300.5878 297.113 301.9305  365.735   100</span></span>
-<span><span class="co">##  meanC(x)  49.254  49.474 131.7662  49.774  50.4605 8156.005   100</span></span></code></pre>
+<span><span class="co">##      expr     min       lq     mean   median       uq      max neval</span></span>
+<span><span class="co">##   mean(x) 173.754 190.2730 192.7528 190.7845 192.0215  259.538   100</span></span>
+<span><span class="co">##  meanC(x)  58.321  63.3185 159.5545  63.4055  64.0585 9593.430   100</span></span></code></pre>
 </details>
 </div>
 <div class="section level3">

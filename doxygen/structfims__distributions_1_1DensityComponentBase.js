@@ -21,6 +21,7 @@ var structfims__distributions_1_1DensityComponentBase =
     [ "priors", "structfims__distributions_1_1DensityComponentBase.html#af0f9cbf31816b7d9a3c30ec6129d099a", null ],
     [ "re", "structfims__distributions_1_1DensityComponentBase.html#a8b75239aac8c9ca8911e68c54ac9d73d", null ],
     [ "re_expected_values", "structfims__distributions_1_1DensityComponentBase.html#ab95f7bcda5a96b40d1d5ea6e127f54c2", null ],
+    [ "report_label", "structfims__distributions_1_1DensityComponentBase.html#accb8bd499d4c940ce4706a7e555c2177", null ],
     [ "simulate_flag", "structfims__distributions_1_1DensityComponentBase.html#a1890ac36bc9150d388a6976965423a83", null ],
     [ "use_mean", "structfims__distributions_1_1DensityComponentBase.html#a05e0ce908ecb58f7a24cd519ab6c45b8", null ]
 ];

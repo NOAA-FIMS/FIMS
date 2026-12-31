@@ -88,7 +88,17 @@ which is the returned object from
 [`setup_default_parameters()`](https://NOAA-FIMS.github.io/FIMS/reference/setup_default_parameters.md).
 
 `get_report()` returns the TMB report, where anything that is flagged as
-reportable in the C++ code is returned.
+reportable in the C++ code is returned. The report includes a named
+numeric vector, `nll_components`, with one entry per density, ordered by
+priors, random effects, then data. Names use
+`<input_type>.<report_label>`, for example `data.fleet_1.catch`. Data
+labels identify the fleet and data type; recruitment process labels
+identify the recruitment parameter. Other densities default to
+`<input_type>.density_<id>`. Set a custom label on a distribution with
+`distribution$set_report_label("label")` before model registration.
+Repeated names receive numeric suffixes (`.2`, `.3`, etc.). Densities
+not included in the model have no entry. Values and ordering are
+unchanged.
 
 `get_obj()` returns the output from
 [`TMB::MakeADFun()`](https://rdrr.io/pkg/TMB/man/MakeADFun.html). Its

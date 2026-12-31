@@ -174,6 +174,7 @@ Links to the relevant doxygen documentation for the C++ code.
 
 - [`Cpp_classes`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)
   [`AgeComp`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)
+  [`AgeSpecificSelectivity`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)
   [`BevertonHoltRecruitment`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)
   [`CatchAtAge`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)
   [`DlnormDistribution`](https://NOAA-FIMS.github.io/FIMS/reference/Cpp_classes.md)

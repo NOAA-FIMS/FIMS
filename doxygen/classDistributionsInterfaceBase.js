@@ -15,5 +15,6 @@ var classDistributionsInterfaceBase =
     [ "interface_observed_data_id_m", "classDistributionsInterfaceBase.html#ae0bcce99577896f4a18c7f1099cd6145", null ],
     [ "key_m", "classDistributionsInterfaceBase.html#a3b021b76b77b2dc31b529875de79fdc3", null ],
     [ "lpdf_value", "classDistributionsInterfaceBase.html#a0364a4456745755b92c13378f688c517", null ],
+    [ "report_label_m", "classDistributionsInterfaceBase.html#ab93808ef49e011a259d3fdef3978aa90", null ],
     [ "use_mean_m", "classDistributionsInterfaceBase.html#ad3be554775b37d5cb817af2c50e0fc60", null ]
 ];

@@ -9,6 +9,7 @@ var classDnormDistributionsInterface =
     [ "set_distribution_links", "classDnormDistributionsInterface.html#ae5d27b7117db5c5308eff738689f43e4", null ],
     [ "set_distribution_mean", "classDnormDistributionsInterface.html#abe721b78cee521cf61f350f1523749ec", null ],
     [ "set_observed_data", "classDnormDistributionsInterface.html#ab2234ef63d314d70a9367053042c23a0", null ],
+    [ "set_report_label", "classDnormDistributionsInterface.html#a8bbb667e8ffc172ef6cf579aa9d9000b", null ],
     [ "to_json", "classDnormDistributionsInterface.html#a3ac41c008229d455fc81b9893decd3a7", null ],
     [ "expected_mean", "classDnormDistributionsInterface.html#afc8f648c917954864387c1b166f6b642", null ],
     [ "expected_values", "classDnormDistributionsInterface.html#a83747a76a0c51e31700a59a5d437ea64", null ],
