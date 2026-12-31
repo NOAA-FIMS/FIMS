@@ -48,7 +48,7 @@ void register_selectivity(Rcpp::Module& m) {
       "AgeSpecificSelectivity",
       "See "
       "https://noaa-fims.github.io/doxygen/"
-      "classAgeSpecificSelectivityInterfaceInterface.html.")
+      "classAgeSpecificSelectivityInterface.html.")
       .constructor()
       .field("n_ages", &AgeSpecificSelectivityInterface::n_ages)
       .field("ages", &AgeSpecificSelectivityInterface::ages,
