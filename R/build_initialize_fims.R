@@ -62,6 +62,7 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  check_renamed_columns(parameters)
   # An old label holds a value on the working scale, so it stops before any
   # value is read.
   check_renamed_labels(parameters)

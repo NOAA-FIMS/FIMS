@@ -151,6 +151,7 @@ run_fims_likelihood <- function(
   if (!inherits(model, "FIMSFit")) {
     cli::cli_abort("Input model needs to be a FIMSFit object.")
   }
+  check_renamed_columns(parameters)
   # calculate vector
   values <- seq(min, max, length = length)
 

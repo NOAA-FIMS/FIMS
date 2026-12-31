@@ -84,6 +84,7 @@ data_columns <- c(
 #'   )
 #' }
 add_partition <- function(parameters, ..., exclude = NULL) {
+  check_renamed_columns(parameters)
   axes <- rlang::list2(...)
   exclude <- rlang::enquo(exclude)
   if (length(partition_axes(parameters)) > 0) {
@@ -297,6 +298,7 @@ category_labels <- function(categories) {
 #' @keywords setup_default_parameters
 #' @export
 add_recruitment_split <- function(parameters, ...) {
+  check_renamed_columns(parameters)
   shares <- rlang::list2(...)
   categories <- category_table(parameters)
   axes <- names(categories)

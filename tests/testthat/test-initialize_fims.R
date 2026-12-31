@@ -1717,22 +1717,21 @@ test_that("`initialize_fims()` returns correct error messages", {
   #' @description Test that `initialize_fims()` correctly returns an error on an unknown estimation_type.
   expect_error(
     initialize_fims(parameters = parameters_wrong_type, data = data),
-    "The `estimation_type` must be one of: constant, fixed_effects, random_effects, and derived."
+    "The `estimation_type` must be one of: not_estimated, fixed_effects, random_effects, and derived."
   )
-  # "not_estimated" is a name add_process() takes, not the parameter tibble.
-  not_estimated_multiplier <- uniform_partition(default_parameters) |>
+  unknown_multiplier <- uniform_partition(default_parameters) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "Fmort_multiplier", "not_estimated", estimation_type
+      label == "Fmort_multiplier", "fixed", estimation_type
     ))
   #' @description Test that the schedule core stops for an unknown estimation_type on an Fmort_multiplier row with the message for an unknown type, before the F checks of the build read it as estimated.
   expect_error(
     object = initialize_fims(
-      not_estimated_multiplier,
+      unknown_multiplier,
       FIMSFrame(data_with_axis())
     ),
     regexp = paste0(
       "must\\s+be\\s+one\\s+of(.|\n)*Invalid\\s+values\\s+found:\\s+",
-      "\"not_estimated\""
+      "\"fixed\""
     )
   )
 

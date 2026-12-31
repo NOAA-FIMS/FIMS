@@ -325,17 +325,16 @@ test_that("get_schedule() returns correct error messages", {
     object = get_schedule(list(model_data = list())),
     regexp = "has no schedule"
   )
-  # "not_estimated" is a name add_process() takes, not the parameter tibble.
-  not_estimated_multiplier <- two_sex |>
+  unknown_multiplier <- two_sex |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "Fmort_multiplier", "not_estimated", estimation_type
+      label == "Fmort_multiplier", "fixed", estimation_type
     ))
   #' @description Test that get_schedule() stops for an unknown estimation_type on an Fmort_multiplier row with the message for an unknown type, as initialize_fims() does, before the F checks of the build read it as estimated.
   expect_error(
-    object = get_schedule(not_estimated_multiplier, two_sex_data),
+    object = get_schedule(unknown_multiplier, two_sex_data),
     regexp = paste0(
       "must\\s+be\\s+one\\s+of(.|\n)*Invalid\\s+values\\s+found:\\s+",
-      "\"not_estimated\""
+      "\"fixed\""
     )
   )
 })

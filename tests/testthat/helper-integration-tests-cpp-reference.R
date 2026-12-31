@@ -15,8 +15,10 @@
 #' `parameters` row has its natural label and value, such as q = exp(log_q),
 #' so the RTMB model reads the same values. Each `values` row has its natural
 #' label, as rtmb_parameter_keys() keys the RTMB values, and keeps its value
-#' and gradient, as both models estimate on the same scale. The fixture
-#' itself keeps what C++ FIMS was given.
+#' and gradient, as both models estimate on the same scale. The C++ columns
+#' module_name and module_type are module and form here, and the C++
+#' estimation type "constant" is "not_estimated". The fixture itself keeps
+#' what C++ FIMS was given.
 #'
 #' @param cpp_reference The C++ reference fixture.
 #' @return The fixture, with its `parameters` and `values` converted.
@@ -55,6 +57,12 @@ with_module_types <- function(cpp_reference) {
     log_sd = list(label = "sd", natural = exp)
   )
   convert <- function(table, is_parameters) {
+    table <- dplyr::rename(table, module = "module_name")
+    if (is_parameters) {
+      table <- dplyr::rename(table, form = "module_type")
+      is_constant <- table[["estimation_type"]] %in% "constant"
+      table[["estimation_type"]][is_constant] <- "not_estimated"
+    }
     for (move in moves) {
       is_moved <- table[["module"]] %in% move[["from"]] &
         table[["label"]] %in% move[["label"]]

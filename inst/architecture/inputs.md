@@ -78,7 +78,7 @@ Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for ever
 | `estimation_type` | How the value is found. See below. |
 | `distribution_type`, `distribution` | `process`, `prior` or `data`, and the density, such as `Dnorm`. |
 
-The column names come from C++ FIMS, so `module` holds the module type and `form` holds the form.
+A tibble with the old column names `module_name` and `module_type`, or the estimation type `constant`, stops in each function that reads it, with the new names.
 
 `initialize_fims()` stops on a `value` that is not finite. Derived rows are exempt, and so are the `weight_at_age` row of the EWAA (empirical weight-at-age) form and the `maturity_at_age` row of the Empirical form, which take their values from the data. An estimated row of a label whose process mean is a model quantity, such as `log_r` around the stock-recruit curve or `log_numbers_at_age` around the numbers predicted from the year before, may hold `NA`. `initialize_fims()` starts it at that mean and keeps any number given, and stops if the mean is not finite, as for a state of a category no fish reach. The tibble keeps `NA`. A constant row with `NA` stops. So does an `NA` row that shares 1 estimate (`map_group`), as its mean differs by year, or whose process has an `expected_mean` row, as the mean is then a parameter.
 

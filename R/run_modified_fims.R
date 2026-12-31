@@ -54,6 +54,7 @@ run_modified_pars_fims <- function(
     parameters_to_use <- parameters
   }
   parameters_to_use <- dplyr::ungroup(parameters_to_use)
+  check_renamed_columns(parameters_to_use)
 
   # Find the parameter by the label get_estimates() shows, so a prior's own
   # rows are not matched. `module == NULL` has length 0, which mutate()

@@ -1003,6 +1003,69 @@ check_renamed_labels <- function(parameters) {
   ))
 }
 
+# Columns of the parameter tibble that were renamed, by their old name, with
+# the name that replaced them. The estimation type "constant" was renamed
+# "not_estimated" with them. A tibble with an old name would stop later with
+# a message that does not name it, so it stops first
+# (check_renamed_columns()).
+renamed_columns <- c(module_name = "module", module_type = "form")
+
+#' Stop on a parameter tibble with an old column name or "constant"
+#'
+#' Called first by each exported function that reads a parameter tibble.
+#'
+#' @param parameters The parameter tibble.
+#' @noRd
+check_renamed_columns <- function(parameters) {
+  old_columns <- intersect(names(renamed_columns), names(parameters))
+  n_constant <- sum(parameters[["estimation_type"]] %in% "constant")
+  if (length(old_columns) == 0 && n_constant == 0) {
+    return(invisible(TRUE))
+  }
+  # 1 line per old name, so a tibble with several is fixed in 1 pass.
+  renamed_lines <- c(
+    vapply(old_columns, function(column) {
+      cli::format_inline(
+        "The column {.var {column}} is now {.var {renamed_columns[[column]]}}.
+        Rename it with {.code dplyr::rename(parameters,
+        {renamed_columns[[column]]} = {column})}."
+      )
+    }, character(1)),
+    if (n_constant > 0) {
+      cli::format_inline(
+        "The estimation type {.val constant} is now {.val not_estimated}.
+        Change it with {.code dplyr::mutate(parameters, estimation_type =
+        dplyr::if_else(estimation_type == \"constant\", \"not_estimated\",
+        estimation_type))}."
+      )
+    }
+  )
+  cli::cli_abort(c(
+    "x" = "{.var parameters} has old names.",
+    stats::setNames(renamed_lines, rep("*", length(renamed_lines))),
+    "i" = "{.fn setup_default_parameters} writes the new names."
+  ))
+}
+
+#' Stop on the estimation type "constant" given to a function
+#'
+#' "constant" is now "not_estimated". A row written with "constant" would
+#' stop later, in initialize_fims(), so it stops where it is given.
+#'
+#' @param estimation_type The estimation type given.
+#' @param argument The argument it was given in, such as `sd`, for the
+#'   message.
+#' @noRd
+check_renamed_estimation_type <- function(estimation_type, argument) {
+  if (!any(estimation_type %in% "constant")) {
+    return(invisible(TRUE))
+  }
+  cli::cli_abort(c(
+    "x" = "The estimation type in {.arg {argument}} is {.val constant}.",
+    "i" = "{.val constant} is now {.val not_estimated}."
+  ))
+}
+
 #' Regroup flat parameter names into a nested list
 #'
 #' Puts "Selectivity.fleet1.slope" at module_parameters$Selectivity$

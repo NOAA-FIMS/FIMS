@@ -24,7 +24,7 @@ optimum from the default start values.
 }
 \details{
 A row of \code{parameters} takes the estimate of the fitted row with the same
-module, form (\code{form}), fleet or transition, label, target label,
+module, form, fleet or transition, label, target label,
 levels on each axis, year (\code{timing}) and age. The form is part of the
 match because a label can mean different things in 2 forms. For example,
 \code{steepness} of BevertonHolt is at most 1, and that of Ricker can be up to

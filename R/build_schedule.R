@@ -889,6 +889,7 @@ get_schedule <- function(x, data = NULL) {
     }
     # Before the build, whose F checks read the estimation types, as in
     # initialize_fims().
+    check_renamed_columns(x)
     check_estimation_types(x)
     schedule_build(dplyr::ungroup(x), data)
   } else if (utils::hasName(x, "model_data") &&

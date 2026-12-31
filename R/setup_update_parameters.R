@@ -8,7 +8,7 @@
 #'
 #' @details
 #' A row of `parameters` takes the estimate of the fitted row with the same
-#' module, form (`form`), fleet or transition, label, target label,
+#' module, form, fleet or transition, label, target label,
 #' levels on each axis, year (`timing`) and age. The form is part of the
 #' match because a label can mean different things in 2 forms. For example,
 #' `steepness` of BevertonHolt is at most 1, and that of Ricker can be up to
@@ -63,6 +63,7 @@
 #'   fit_fims()
 #' }
 update_parameters <- function(parameters, fit) {
+  check_renamed_columns(parameters)
   if (!is.FIMSFit(fit)) {
     cli::cli_abort(c(
       "x" = "{.arg fit} must be a {.cls FIMSFit} object, not

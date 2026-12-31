@@ -712,8 +712,7 @@ growth_process_label <- function(parameters, target, link) {
   # (validate_von_bertalanffy_schnute_growth_inputs()).
   old_rows <- growth[growth[["label"]] == "mean_length_old", ]
   if (target == "mean_length_young" && nrow(old_rows) == 1 &&
-    !standard_estimation_type(old_rows[["estimation_type"]]) %in%
-      c("not_estimated", NA)) {
+    !old_rows[["estimation_type"]] %in% c("not_estimated", NA)) {
     cli::cli_abort(c(
       "x" = "A process or blocks by year on {.val {target}} need
       {.val mean_length_old} by year, because an estimated mean_length_old is

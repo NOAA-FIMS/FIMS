@@ -140,8 +140,9 @@ add_transition <- function(parameters, transition_name, axis, from = NULL,
                            form = c("Logistic", "AdditiveLogistic"),
                            ..., estimation_type = "fixed_effects",
                            data = NULL) {
+  check_renamed_columns(parameters)
   form <- rlang::arg_match(form)
-  estimation_type <- standard_estimation_type(estimation_type)
+  check_renamed_estimation_type(estimation_type, "estimation_type")
   values <- rlang::list2(...)
   categories <- category_table(parameters)
   if (length(axis) != 1 || !axis %in% names(categories)) {

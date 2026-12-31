@@ -803,24 +803,17 @@ test_that("`add_process()` returns correct outputs for edge cases", {
     expected = c(1L, 1L, 2L, 2L)
   )
 
-  # `estimation_status` and "not_estimated" are other names for
-  # `estimation_type` and "not_estimated".
+  # `estimation_status` is another name for `estimation_type`.
   aliased <- small_parameters |>
     add_process(
       log(q) ~ 1 + ar1(1 | year),
       module = "Catchability",
       fleet = "survey1",
-      sd = list(value = 0.1, estimation_status = "not_estimated"),
-      rho = list(value = 0.5, estimation_type = "not_estimated")
+      sd = list(value = 0.1, estimation_status = "not_estimated")
     )
   #' @description Test that `add_process()` reads `estimation_status` in the sd list as the estimation type of the sd row.
   expect_equal(
     object = dplyr::filter(aliased, label == "sd")[["estimation_type"]],
-    expected = "not_estimated"
-  )
-  #' @description Test that `add_process()` writes an estimation type of "not_estimated" as "not_estimated".
-  expect_equal(
-    object = dplyr::filter(aliased, label == "rho")[["estimation_type"]],
     expected = "not_estimated"
   )
 })

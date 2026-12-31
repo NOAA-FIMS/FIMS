@@ -9,9 +9,8 @@
 # target_label (on the hyperparameter rows expected_mean, sd, rho, rho_age,
 # rho_year and cholesky_correlation).
 #
-# Estimation status: "not_estimated" is accepted as another name for
-# "not_estimated", and `estimation_status` for `estimation_type`. Both are
-# written as estimation_type.
+# Estimation status: `estimation_status` is accepted as another name for
+# `estimation_type`, and is written as estimation_type.
 
 #' Add blocks or a process to 1 parameter
 #'
@@ -481,6 +480,7 @@ add_process <- function(parameters,
                         sd = list(value = 1, estimation_type = "fixed_effects"),
                         rho = list(value = 0, estimation_type = "fixed_effects"),
                         data = NULL) {
+  check_renamed_columns(parameters)
   # Read before sd is changed below, as missing() is only reliable until then.
   is_sd_given <- !missing(sd)
   if (!is.null(estimation_status)) {
@@ -489,16 +489,15 @@ add_process <- function(parameters,
   if (!is.null(data) && !methods::is(data, "FIMSFrame")) {
     data <- FIMSFrame(data)
   }
-  estimation_type <- standard_estimation_type(estimation_type)
   # The sd and rho lists take estimation_status or estimation_type, with
   # fixed effects by default.
-  sd[["estimation_type"]] <- standard_estimation_type(
-    sd[["estimation_status"]] %||% sd[["estimation_type"]] %||% "fixed_effects"
-  )
-  rho[["estimation_type"]] <- standard_estimation_type(
-    rho[["estimation_status"]] %||% rho[["estimation_type"]] %||%
-      "fixed_effects"
-  )
+  sd[["estimation_type"]] <- sd[["estimation_status"]] %||%
+    sd[["estimation_type"]] %||% "fixed_effects"
+  rho[["estimation_type"]] <- rho[["estimation_status"]] %||%
+    rho[["estimation_type"]] %||% "fixed_effects"
+  check_renamed_estimation_type(estimation_type, "estimation_type")
+  check_renamed_estimation_type(sd[["estimation_type"]], "sd")
+  check_renamed_estimation_type(rho[["estimation_type"]], "rho")
   parameters <- add_process_columns(parameters)
   left <- if (length(formula) == 3) formula[[2]]
   if (is.call(left) && identical(left[[1]], as.name("cbind"))) {
@@ -1588,6 +1587,7 @@ check_correlated_rows <- function(target_rows, targets, columns, module) {
 #' }
 add_priors <- function(parameters, formula, module, fleet = NA_character_,
                        years = NULL, ages = NULL) {
+  check_renamed_columns(parameters)
   parameters <- add_process_columns(parameters)
   if (length(formula) == 3 && is.call(formula[[2]]) &&
     identical(formula[[2]][[1]], as.name("cbind"))) {
@@ -2426,12 +2426,6 @@ check_process_link <- function(target, link, transformation) {
 #' @noRd
 is_single_number <- function(value) {
   is.numeric(value) && length(value) == 1 && is.finite(value)
-}
-
-#' "not_estimated" is another name for "not_estimated"
-#' @noRd
-standard_estimation_type <- function(estimation_type) {
-  dplyr::if_else(estimation_type == "not_estimated", "not_estimated", estimation_type)
 }
 
 #' Split a process formula into its target, fixed term and random term

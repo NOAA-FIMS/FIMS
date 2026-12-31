@@ -957,7 +957,7 @@ row_steps <- list(
     band = "user", layer = "Parameter table",
     file = "setup_default_parameters(), add_partition()",
     table = c(
-      "module fleet  label sex    value estimation_type",
+      "module      fleet  label sex    value estimation_type",
       "Selectivity fleet1 slope NA     1.0   fixed_effects",
       "Selectivity fleet1 slope female 1.5   fixed_effects"
     ),
