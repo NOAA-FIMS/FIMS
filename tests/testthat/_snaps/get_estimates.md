@@ -8,7 +8,7 @@
       cat(trimws(estimates_snapshot_lines, which = "right"), sep = "\n")
     Output
       # A tibble: 13,609 x 20
-          module_name      module_id module_type  label                type   type_id
+          module           module_id form         label                type   type_id
           <chr>                <int> <chr>        <chr>                <chr>    <int>
         1 Selectivity              1 Logistic     inflection_point     vector      NA
         2 Selectivity              1 Logistic     slope                vector      NA
@@ -658,7 +658,7 @@
         2 fixed_effects    <NA>         <NA>               <NA>       NA    NA
         3 fixed_effects    <NA>         <NA>               <NA>       NA    NA
         4 fixed_effects    <NA>         <NA>               <NA>       NA    NA
-        5 constant         <NA>         <NA>               <NA>       NA    NA
+        5 not_estimated    <NA>         <NA>               <NA>       NA    NA
         6 fixed_effects    <NA>         <NA>               <NA>       NA    NA
         7 fixed_effects    <NA>         <NA>               <NA>       NA    NA
         8 fixed_effects    <NA>         <NA>               <NA>       NA    NA
@@ -689,40 +689,40 @@
        33 fixed_effects    <NA>         <NA>               <NA>       NA    NA
        34 fixed_effects    <NA>         <NA>               <NA>       NA    NA
        35 fixed_effects    <NA>         <NA>               <NA>       NA    NA
-       36 constant         <NA>         <NA>               <NA>       NA    NA
+       36 not_estimated    <NA>         <NA>               <NA>       NA    NA
        37 fixed_effects    <NA>         <NA>               <NA>       NA    NA
-       38 constant         <NA>         <NA>               <NA>       NA    NA
-       39 constant         <NA>         <NA>               <NA>       NA    NA
-       40 constant         <NA>         <NA>               <NA>       NA    NA
-       41 constant         <NA>         <NA>               <NA>       NA    NA
-       42 constant         <NA>         <NA>               <NA>       NA    NA
-       43 constant         <NA>         <NA>               <NA>       NA    NA
-       44 constant         <NA>         <NA>               <NA>       NA    NA
-       45 constant         <NA>         <NA>               <NA>       NA    NA
-       46 constant         <NA>         <NA>               <NA>       NA    NA
-       47 constant         <NA>         <NA>               <NA>       NA    NA
-       48 constant         <NA>         <NA>               <NA>       NA    NA
-       49 constant         <NA>         <NA>               <NA>       NA    NA
-       50 constant         <NA>         <NA>               <NA>       NA    NA
-       51 constant         <NA>         <NA>               <NA>       NA    NA
-       52 constant         <NA>         <NA>               <NA>       NA    NA
-       53 constant         <NA>         <NA>               <NA>       NA    NA
-       54 constant         <NA>         <NA>               <NA>       NA    NA
-       55 constant         <NA>         <NA>               <NA>       NA    NA
-       56 constant         <NA>         <NA>               <NA>       NA    NA
-       57 constant         <NA>         <NA>               <NA>       NA    NA
-       58 constant         <NA>         <NA>               <NA>       NA    NA
-       59 constant         <NA>         <NA>               <NA>       NA    NA
-       60 constant         <NA>         <NA>               <NA>       NA    NA
-       61 constant         <NA>         <NA>               <NA>       NA    NA
-       62 constant         <NA>         <NA>               <NA>       NA    NA
-       63 constant         <NA>         <NA>               <NA>       NA    NA
-       64 constant         <NA>         <NA>               <NA>       NA    NA
-       65 constant         <NA>         <NA>               <NA>       NA    NA
-       66 constant         <NA>         <NA>               <NA>       NA    NA
-       67 constant         <NA>         <NA>               <NA>       NA    NA
+       38 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       39 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       40 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       41 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       42 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       43 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       44 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       45 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       46 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       47 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       48 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       49 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       50 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       51 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       52 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       53 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       54 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       55 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       56 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       57 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       58 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       59 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       60 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       61 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       62 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       63 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       64 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       65 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       66 not_estimated    <NA>         <NA>               <NA>       NA    NA
+       67 not_estimated    <NA>         <NA>               <NA>       NA    NA
        68 fixed_effects    <NA>         <NA>               <NA>       NA    NA
-       69 constant         <NA>         <NA>               <NA>       NA    NA
+       69 not_estimated    <NA>         <NA>               <NA>       NA    NA
        70 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
        71 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
        72 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
@@ -753,9 +753,9 @@
        97 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
        98 random_effects   <NA>         <NA>               <NA>       -9.91 -0.916
        99 fixed_effects    normal       <NA>               <NA>       NA    NA
-      100 constant         <NA>         <NA>               <NA>       NA    NA
-      101 constant         <NA>         <NA>               <NA>       NA    NA
-      102 constant         <NA>         <NA>               <NA>       NA    NA
+      100 not_estimated    <NA>         <NA>               <NA>       NA    NA
+      101 not_estimated    <NA>         <NA>               <NA>       NA    NA
+      102 not_estimated    <NA>         <NA>               <NA>       NA    NA
       103 fixed_effects    <NA>         <NA>               <NA>       NA    NA
       104 fixed_effects    <NA>         <NA>               <NA>       NA    NA
       105 fixed_effects    <NA>         <NA>               <NA>       NA    NA
@@ -768,7 +768,7 @@
       112 fixed_effects    <NA>         <NA>               <NA>       NA    NA
       113 fixed_effects    <NA>         <NA>               <NA>       NA    NA
       114 fixed_effects    <NA>         <NA>               <NA>       NA    NA
-      115 constant         <NA>         <NA>               <NA>       NA    NA
+      115 not_estimated    <NA>         <NA>               <NA>       NA    NA
       116 derived_quantity <NA>         <NA>               <NA>       NA    NA
       117 derived_quantity <NA>         <NA>               <NA>       NA    NA
       118 derived_quantity <NA>         <NA>               <NA>       NA    NA
@@ -986,7 +986,7 @@
       cat(trimws(estimates_snapshot_lines, which = "right"), sep = "\n")
     Output
       # A tibble: 13,609 x 20
-          module_name      module_id module_type  label                type   type_id
+          module           module_id form         label                type   type_id
           <chr>                <int> <chr>        <chr>                <chr>    <int>
         1 Selectivity              1 Logistic     inflection_point     vector      NA
         2 Selectivity              1 Logistic     slope                vector      NA
@@ -1636,7 +1636,7 @@
         2 fixed_effects    <NA>         <NA>               <NA>       NA     NA
         3 fixed_effects    <NA>         <NA>               <NA>       NA     NA
         4 fixed_effects    <NA>         <NA>               <NA>       NA     NA
-        5 constant         <NA>         <NA>               <NA>       NA     NA
+        5 not_estimated    <NA>         <NA>               <NA>       NA     NA
         6 fixed_effects    <NA>         <NA>               <NA>       NA     NA
         7 fixed_effects    <NA>         <NA>               <NA>       NA     NA
         8 fixed_effects    <NA>         <NA>               <NA>       NA     NA
@@ -1667,40 +1667,40 @@
        33 fixed_effects    <NA>         <NA>               <NA>       NA     NA
        34 fixed_effects    <NA>         <NA>               <NA>       NA     NA
        35 fixed_effects    <NA>         <NA>               <NA>       NA     NA
-       36 constant         <NA>         <NA>               <NA>       NA     NA
+       36 not_estimated    <NA>         <NA>               <NA>       NA     NA
        37 fixed_effects    <NA>         <NA>               <NA>       NA     NA
-       38 constant         <NA>         <NA>               <NA>       NA     NA
-       39 constant         <NA>         <NA>               <NA>       NA     NA
-       40 constant         <NA>         <NA>               <NA>       NA     NA
-       41 constant         <NA>         <NA>               <NA>       NA     NA
-       42 constant         <NA>         <NA>               <NA>       NA     NA
-       43 constant         <NA>         <NA>               <NA>       NA     NA
-       44 constant         <NA>         <NA>               <NA>       NA     NA
-       45 constant         <NA>         <NA>               <NA>       NA     NA
-       46 constant         <NA>         <NA>               <NA>       NA     NA
-       47 constant         <NA>         <NA>               <NA>       NA     NA
-       48 constant         <NA>         <NA>               <NA>       NA     NA
-       49 constant         <NA>         <NA>               <NA>       NA     NA
-       50 constant         <NA>         <NA>               <NA>       NA     NA
-       51 constant         <NA>         <NA>               <NA>       NA     NA
-       52 constant         <NA>         <NA>               <NA>       NA     NA
-       53 constant         <NA>         <NA>               <NA>       NA     NA
-       54 constant         <NA>         <NA>               <NA>       NA     NA
-       55 constant         <NA>         <NA>               <NA>       NA     NA
-       56 constant         <NA>         <NA>               <NA>       NA     NA
-       57 constant         <NA>         <NA>               <NA>       NA     NA
-       58 constant         <NA>         <NA>               <NA>       NA     NA
-       59 constant         <NA>         <NA>               <NA>       NA     NA
-       60 constant         <NA>         <NA>               <NA>       NA     NA
-       61 constant         <NA>         <NA>               <NA>       NA     NA
-       62 constant         <NA>         <NA>               <NA>       NA     NA
-       63 constant         <NA>         <NA>               <NA>       NA     NA
-       64 constant         <NA>         <NA>               <NA>       NA     NA
-       65 constant         <NA>         <NA>               <NA>       NA     NA
-       66 constant         <NA>         <NA>               <NA>       NA     NA
-       67 constant         <NA>         <NA>               <NA>       NA     NA
+       38 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       39 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       40 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       41 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       42 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       43 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       44 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       45 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       46 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       47 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       48 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       49 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       50 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       51 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       52 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       53 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       54 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       55 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       56 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       57 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       58 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       59 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       60 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       61 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       62 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       63 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       64 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       65 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       66 not_estimated    <NA>         <NA>               <NA>       NA     NA
+       67 not_estimated    <NA>         <NA>               <NA>       NA     NA
        68 fixed_effects    <NA>         <NA>               <NA>       NA     NA
-       69 constant         <NA>         <NA>               <NA>       NA     NA
+       69 not_estimated    <NA>         <NA>               <NA>       NA     NA
        70 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
        71 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
        72 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
@@ -1731,9 +1731,9 @@
        97 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
        98 random_effects   <NA>         <NA>               <NA>       -8.15  -1.13
        99 fixed_effects    normal       <NA>               <NA>       NA     NA
-      100 constant         <NA>         <NA>               <NA>       NA     NA
-      101 constant         <NA>         <NA>               <NA>       NA     NA
-      102 constant         <NA>         <NA>               <NA>       NA     NA
+      100 not_estimated    <NA>         <NA>               <NA>       NA     NA
+      101 not_estimated    <NA>         <NA>               <NA>       NA     NA
+      102 not_estimated    <NA>         <NA>               <NA>       NA     NA
       103 fixed_effects    <NA>         <NA>               <NA>       NA     NA
       104 fixed_effects    <NA>         <NA>               <NA>       NA     NA
       105 fixed_effects    <NA>         <NA>               <NA>       NA     NA
@@ -1746,7 +1746,7 @@
       112 fixed_effects    <NA>         <NA>               <NA>       NA     NA
       113 fixed_effects    <NA>         <NA>               <NA>       NA     NA
       114 fixed_effects    <NA>         <NA>               <NA>       NA     NA
-      115 constant         <NA>         <NA>               <NA>       NA     NA
+      115 not_estimated    <NA>         <NA>               <NA>       NA     NA
       116 derived_quantity <NA>         <NA>               <NA>       NA     NA
       117 derived_quantity <NA>         <NA>               <NA>       NA     NA
       118 derived_quantity <NA>         <NA>               <NA>       NA     NA
