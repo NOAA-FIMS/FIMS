@@ -16,7 +16,7 @@
 # own columns, the columns initialize_fims() and get_estimates() add, and
 # names reserved for proposed columns (#2045).
 partition_reserved_names <- c(
-  "module_name", "module_type", "module_id", "label", "fleet", "timing",
+  "module", "form", "module_id", "label", "fleet", "timing",
   "age", "length", "value", "estimation_type", "estimation_status",
   "distribution_type", "distribution", "map_group", "target_label",
   "re_structure", "type", "type_id", "observed", "unit", "uncertainty",
@@ -55,7 +55,7 @@ data_columns <- c(
 #' value for a parameter and a sum for an observation. The data need the same
 #' columns, and parameters that differ by category get rows with levels in
 #' them, such as from
-#' `add_process(log(M) ~ sex, module_name = "NaturalMortality")`. A column
+#' `add_process(log(M) ~ sex, module = "NaturalMortality")`. A column
 #' the parameter tibble already has keeps its levels, such as the `Fmort`
 #' rows by area that [setup_default_parameters()] writes for catch by area.
 #'
@@ -130,8 +130,8 @@ add_partition <- function(parameters, ..., exclude = NULL) {
   }
   partition_rows <- dplyr::mutate(
     categories,
-    module_name = "Partition", label = "category", value = 1,
-    estimation_type = "constant"
+    module = "Partition", label = "category", value = 1,
+    estimation_type = "not_estimated"
   )
   dplyr::bind_rows(parameters, partition_rows)
 }
@@ -202,7 +202,7 @@ check_category_table <- function(categories) {
 #' @return The axis names, character(0) with no partition.
 #' @noRd
 partition_axes <- function(parameters) {
-  rows <- parameters[parameters[["module_name"]] %in% "Partition", ]
+  rows <- parameters[parameters[["module"]] %in% "Partition", ]
   if (nrow(rows) == 0) {
     return(character(0))
   }
@@ -246,7 +246,7 @@ category_table <- function(parameters) {
   if (length(axes) == 0) {
     return(tibble::tibble(.rows = 1))
   }
-  rows <- parameters[parameters[["module_name"]] %in% "Partition", ]
+  rows <- parameters[parameters[["module"]] %in% "Partition", ]
   tibble::as_tibble(rows[axes])
 }
 
@@ -347,8 +347,8 @@ add_recruitment_split <- function(parameters, ...) {
   }
   share_rows <- dplyr::mutate(
     categories,
-    module_name = "Population", label = "recruitment_proportion",
-    value = unname(value), estimation_type = "constant"
+    module = "Population", label = "recruitment_proportion",
+    value = unname(value), estimation_type = "not_estimated"
   )
   dplyr::bind_rows(parameters, share_rows)
 }
@@ -372,9 +372,9 @@ initialize_partition <- function(parameters, data) {
   # Partition rows name the categories, and the model reads no value from
   # them, so another estimation type than constant would do nothing. A row
   # with no estimation_type is constant (initialize_parameters()).
-  is_partition <- parameters[["module_name"]] %in% "Partition"
+  is_partition <- parameters[["module"]] %in% "Partition"
   not_constant <- parameters[
-    is_partition & !parameters[["estimation_type"]] %in% c("constant", NA),
+    is_partition & !parameters[["estimation_type"]] %in% c("not_estimated", NA),
   ]
   parameters <- dplyr::filter(parameters, !is_partition)
   non_axes <- non_axis_columns(parameters, axes, names(get_data(data)))
@@ -514,7 +514,7 @@ check_parameter_axes <- function(parameters, categories, ages,
   }
   # Growth gives weight at age and the age-to-length key, which length data
   # read for every category, as weight-at-age data are (check_data_axes()).
-  growth_rows <- parameters[parameters[["module_name"]] %in% "Growth", axes]
+  growth_rows <- parameters[parameters[["module"]] %in% "Growth", axes]
   if (any(!is.na(as.matrix(growth_rows)))) {
     problems <- c(problems, cli::format_inline(
       "{.val Growth} rows have axis levels. Growth is shared by every
@@ -607,9 +607,9 @@ category_rows <- function(rows, categories, keys = rep("", nrow(rows))) {
 
 #' Problems when a label has no rows with axes
 #' @noRd
-check_by_category_rows <- function(parameters, categories, module_name,
+check_by_category_rows <- function(parameters, categories, module,
                                    label, hint) {
-  if (any(parameters[["module_name"]] %in% module_name &
+  if (any(parameters[["module"]] %in% module &
     parameters[["label"]] %in% label)) {
     return(character(0))
   }
@@ -637,10 +637,10 @@ check_recruitment_shares <- function(parameters) {
     return(character(0))
   }
   # A row with no estimation_type is a constant (initialize_parameters()).
-  if (!all(shares[["estimation_type"]] %in% c("constant", NA))) {
+  if (!all(shares[["estimation_type"]] %in% c("not_estimated", NA))) {
     return(cli::format_inline(
       "{.val recruitment_proportion} rows are estimated. Give them the
-      {.var estimation_type} {.val constant}, as nothing keeps estimated
+      {.var estimation_type} {.val not_estimated}, as nothing keeps estimated
       shares summing to 1."
     ))
   }

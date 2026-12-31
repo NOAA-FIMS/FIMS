@@ -96,10 +96,10 @@ test_that("step_year() takes each category's catch from its own numbers", {
     uniform_partition(axis = "area", levels = c("west", "east")) |>
     split_population_rows("M", "area", \(value, level) {
       value * c(west = 1, east = 1.2)[[level]]
-    }, module_name = "NaturalMortality") |>
+    }, module = "NaturalMortality") |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
-      area = "west", value = 0, estimation_type = "constant"
+      module = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+      area = "west", value = 0, estimation_type = "not_estimated"
     ))
   report <- model_objective(
     areas,

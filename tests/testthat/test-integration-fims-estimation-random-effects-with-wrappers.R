@@ -27,63 +27,63 @@ test_that("1. estimation test with recruitment re on log_r", {
   ) |>
     dplyr::mutate(
       label = dplyr::if_else(
-        module_name == "Recruitment" & label == "log_devs",
+        module == "Recruitment" & label == "log_devs",
         "log_r",
         label
       )
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Fleet",
+        module = "Fleet",
         fleet = "fleet1",
         label = "Fmort",
         timing = seq_along(om_output[["f"]]),
         value = om_output[["f"]]
       ),
-      by = c("module_name", "fleet", "label", "timing")
+      by = c("module", "fleet", "label", "timing")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1",
         label = "q",
         value = om_output[["survey_q"]][["survey1"]]
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Selectivity",
+        module = "Selectivity",
         fleet = "survey1",
         label = c("inflection_point", "slope"),
         value = c(1.5, 2)
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = c("R0", "sd"),
         value = c(om_input[["R0"]], exp(om_input[["logR_sd"]]))
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Maturity",
+        module = "Maturity",
         label = c("inflection_point", "slope"),
         value = c(om_input[["A50.mat"]], om_input[["slope.mat"]])
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "InitialNumbers",
+        module = "InitialNumbers",
         label = "init_naa",
         age = seq_along(om_output[["N.age"]][1, ]),
         value = om_output[["N.age"]][1, ]
       ),
-      by = c("module_name", "label", "age")
+      by = c("module", "label", "age")
     )
   fit_log_r <- fit_fims(
     initialize_fims(parameters = parameters, data = fims_data),
@@ -118,62 +118,62 @@ test_that("2. compare recruitment log_devs vs log_r implementations", {
   ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Fleet",
+        module = "Fleet",
         fleet = "fleet1",
         label = "Fmort",
         timing = seq_along(om_output[["f"]]),
         value = om_output[["f"]]
       ),
-      by = c("module_name", "fleet", "label", "timing")
+      by = c("module", "fleet", "label", "timing")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1",
         label = "q",
         value = om_output[["survey_q"]][["survey1"]]
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Selectivity",
+        module = "Selectivity",
         fleet = "survey1",
         label = c("inflection_point", "slope"),
         value = c(1.5, 2)
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Recruitment",
+        module = "Recruitment",
         label = c("R0", "sd"),
         value = c(om_input[["R0"]], exp(om_input[["logR_sd"]]))
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Maturity",
+        module = "Maturity",
         label = c("inflection_point", "slope"),
         value = c(om_input[["A50.mat"]], om_input[["slope.mat"]])
       ),
-      by = c("module_name", "label")
+      by = c("module", "label")
     ) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "InitialNumbers",
+        module = "InitialNumbers",
         label = "init_naa",
         age = seq_along(om_output[["N.age"]][1, ]),
         value = om_output[["N.age"]][1, ]
       ),
-      by = c("module_name", "label", "age")
+      by = c("module", "label", "age")
     )
 
   parameters_log_r <- parameters_log_devs |>
     dplyr::mutate(
       label = dplyr::if_else(
-        module_name == "Recruitment" & label == "log_devs",
+        module == "Recruitment" & label == "log_devs",
         "log_r",
         label
       )
@@ -214,16 +214,16 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
   truth <- setup_default_parameters(data = fims_data) |>
     dplyr::rows_update(
       y = tibble::tibble(
-        module_name = "Selectivity",
+        module = "Selectivity",
         fleet = "fleet1",
         label = c("inflection_point", "slope"),
         value = c(5, 0.8)
       ),
-      by = c("module_name", "fleet", "label")
+      by = c("module", "fleet", "label")
     ) |>
     add_process(
       cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::mutate(
@@ -234,7 +234,7 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
       ),
       estimation_type = dplyr::if_else(
         label == "sd" & target_label %in% names(sds),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       )
     )
   # 1 data set per seed. Only the convergence code and estimates are kept, so
@@ -243,7 +243,7 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
     simulated <- withr::with_seed(seed, {
       truth |>
         dplyr::mutate(estimation_type = dplyr::if_else(
-          label == "cholesky_correlation", "constant", estimation_type
+          label == "cholesky_correlation", "not_estimated", estimation_type
         )) |>
         initialize_fims(data = fims_data) |>
         fit_fims(optimize = FALSE) |>
@@ -255,7 +255,7 @@ test_that("3. a correlated process on 2 selectivity parameters estimates its cor
       )) |>
       # Estimated yearly Fmort pull the ML correlation estimate toward +1.
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "Fmort", "constant", estimation_type
+        label == "Fmort", "not_estimated", estimation_type
       )) |>
       initialize_fims(data = FIMSFrame(simulated[[1]][["data"]])) |>
       fit_fims(optimize = TRUE)

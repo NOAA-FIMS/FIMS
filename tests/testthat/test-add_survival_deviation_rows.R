@@ -49,8 +49,8 @@ report_on <- function(parameters, data = data_4_model) {
 test_that("`add_process()` writes survival deviations from the 2nd year and age, with mean 0", {
   parameters <- add_process(
     default_parameters, survival_formula,
-    module_name = "Population", data = data_4_model,
-    sd = list(value = 0.2, estimation_type = "constant")
+    module = "Population", data = data_4_model,
+    sd = list(value = 0.2, estimation_type = "not_estimated")
   )
   deviation_rows <- dplyr::filter(parameters, label %in% "log_survival_devs")
   #' @description Test that `add_process()` writes 1 random effect of 0 per year from the 2nd and per age above the youngest, plus group included.
@@ -142,7 +142,7 @@ test_that("random survival deviations scale each cohort by the exponent of its s
   # far. The plus group also holds the fish ageing into it, so it is left
   # out.
   mean_recruitment <- constant_survival_rows |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean"))
   is_deviation <- mean_recruitment[["label"]] %in% "log_survival_devs"
   values <- withr::with_seed(1, stats::rnorm(sum(is_deviation), 0, 0.1))
@@ -177,9 +177,9 @@ test_that("the gradient with a survival deviation matches a finite difference", 
   # approximation. 1 deviation is 0.3, and the rest are 0.
   parameters <- add_process(
     default_parameters, survival_formula,
-    module_name = "Population", data = data_4_model,
+    module = "Population", data = data_4_model,
     estimation_type = "fixed_effects",
-    sd = list(value = 0.2, estimation_type = "constant")
+    sd = list(value = 0.2, estimation_type = "not_estimated")
   ) |>
     with_deviation(10, 5, 0.3) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
@@ -224,12 +224,12 @@ test_that("a constant plus group is left out of the survival process", {
   plus_group <- max(ages)
   parameters <- add_process(
     default_parameters, survival_formula,
-    module_name = "Population", data = data_4_model,
-    sd = list(value = 0.2, estimation_type = "constant")
+    module = "Population", data = data_4_model,
+    sd = list(value = 0.2, estimation_type = "not_estimated")
   ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       label %in% "log_survival_devs" & age == plus_group,
-      "constant", estimation_type
+      "not_estimated", estimation_type
     ))
   report <- initialize_fims(parameters, data_4_model) |>
     fit_fims(optimize = FALSE) |>
@@ -244,7 +244,7 @@ test_that("a constant plus group is left out of the survival process", {
   expect_equal(
     object = add_process(
       constant_survival_rows, survival_formula,
-      module_name = "Population"
+      module = "Population"
     ) |>
       dplyr::filter(label %in% "log_survival_devs") |>
       nrow(),
@@ -266,8 +266,8 @@ test_that("a fit with a survival sd of 0.001 matches the fit without survival de
   with_small_sd <- default_parameters |>
     add_process(
       survival_formula,
-      module_name = "Population", data = data_4_model,
-      sd = list(value = 0.001, estimation_type = "constant")
+      module = "Population", data = data_4_model,
+      sd = list(value = 0.001, estimation_type = "not_estimated")
     ) |>
     fit_of()
   # At an sd of 0.001, the process's normal density at 0 and the Laplace term
@@ -292,7 +292,7 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
   expect_error(
     object = add_process(
       default_parameters, log_survival_devs ~ ar1(1 | year),
-      module_name = "Population", data = data_4_model
+      module = "Population", data = data_4_model
     ),
     regexp = "is\\s+not(.|\n)*age:year"
   )
@@ -301,7 +301,7 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
     object = add_process(
       default_parameters, log_survival_devs ~ cut(year, c(-Inf, 15, Inf)) +
         (1 | age:year),
-      module_name = "Population", data = data_4_model
+      module = "Population", data = data_4_model
     ),
     regexp = "with\\s+mean\\s+0"
   )
@@ -309,7 +309,7 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
   expect_error(
     object = add_process(
       default_parameters, survival_formula,
-      module_name = "Population"
+      module = "Population"
     ),
     regexp = "Give\\s+the\\s+FIMSFrame"
   )
@@ -322,7 +322,7 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
           label %in% "log_survival_devs", 1L, map_group
         )),
       survival_formula,
-      module_name = "Population"
+      module = "Population"
     ),
     regexp = "have\\s+values\\s+in\\s+.map_group"
   )
@@ -333,7 +333,7 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
         label %in% "log_survival_devs", "female", NA_character_
       )),
       survival_formula,
-      module_name = "Population"
+      module = "Population"
     ),
     regexp = "have\\s+values\\s+in\\s+.sex"
   )
@@ -342,8 +342,8 @@ test_that("`add_process()` stops on survival deviations it cannot write", {
 test_that("`initialize_fims()` stops on a survival process other than iid with mean 0", {
   parameters <- add_process(
     default_parameters, survival_formula,
-    module_name = "Population", data = data_4_model,
-    sd = list(value = 0.2, estimation_type = "constant")
+    module = "Population", data = data_4_model,
+    sd = list(value = 0.2, estimation_type = "not_estimated")
   )
   #' @description Test that `initialize_fims()` stops on survival deviations with an re_structure other than iid, as in an edited table.
   expect_error(

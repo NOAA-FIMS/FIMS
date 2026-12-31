@@ -4,7 +4,7 @@
 \alias{setup_default_Retention}
 \title{Set up default retention parameters}
 \usage{
-setup_default_Retention(data, fleet, module_type = "Logistic")
+setup_default_Retention(data, fleet, form = "Logistic")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
@@ -12,7 +12,7 @@ your long input data.}
 
 \item{fleet}{A character. Name of the fleet.}
 
-\item{module_type}{A string specifying the form of retention, 1 of the
+\item{form}{A string specifying the form of retention, 1 of the
 selectivity forms. Allowable forms include
 Logistic, DoubleLogistic, AgeSpecific and the default is
 Logistic.}
@@ -135,7 +135,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 default_retention_parameters <- setup_default_Retention(
   data = FIMSFrame(data_big),
   fleet = "fleet1",
-  module_type = "Logistic"
+  form = "Logistic"
 )
 }
 }

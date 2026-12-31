@@ -66,8 +66,8 @@ test_that("`ar1_age_year_process_lpdf()` works with correct inputs", {
 test_that("`add_process()` writes an AR1 process across ages with its rho rows", {
   parameters <- add_process(
     default_parameters, log(M) ~ 1 + ar1(ar1(0 + age | year)),
-    module_name = "NaturalMortality", data = data_4_model,
-    rho = list(value = 0.5, estimation_type = "constant")
+    module = "NaturalMortality", data = data_4_model,
+    rho = list(value = 0.5, estimation_type = "not_estimated")
   )
   rho_rows <- dplyr::filter(
     parameters, target_label %in% "log_M", grepl("rho", label)
@@ -78,7 +78,7 @@ test_that("`add_process()` writes an AR1 process across ages with its rho rows",
     expected = tibble::tibble(
       label = c("rho_age", "rho_year"),
       value = 0.5,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   )
   m_rows <- dplyr::filter(parameters, label %in% "M")
@@ -93,7 +93,7 @@ test_that("`add_process()` writes an AR1 process across ages with its rho rows",
   )
   age_only <- add_process(
     default_parameters, log(M) ~ 1 + ar1(0 + factor(age) | year),
-    module_name = "NaturalMortality", data = data_4_model
+    module = "NaturalMortality", data = data_4_model
   )
   #' @description Test that ar1(0 + factor(age) | year) writes the AR1 process across ages with 1 rho_age row and no rho_year row.
   expect_equal(
@@ -107,9 +107,9 @@ test_that("`add_process()` writes an AR1 process across ages with its rho rows",
 test_that("the 2D AR1 on log M by age and year scores the dense multivariate normal in the model", {
   parameters <- add_process(
     default_parameters, log(M) ~ 1 + ar1(ar1(0 + age | year)),
-    module_name = "NaturalMortality", data = data_4_model,
-    sd = list(value = 0.1, estimation_type = "constant"),
-    rho = list(value = 0.5, estimation_type = "constant")
+    module = "NaturalMortality", data = data_4_model,
+    sd = list(value = 0.1, estimation_type = "not_estimated"),
+    rho = list(value = 0.5, estimation_type = "not_estimated")
   )
   # M at each year and age, whose log is log(0.2) plus a small deviation.
   is_m <- parameters[["label"]] %in% "M"
@@ -135,9 +135,9 @@ test_that("the 2D AR1 on log M by age and year scores the dense multivariate nor
 test_that("survival deviations with an AR1 process across ages have mean 0", {
   parameters <- add_process(
     default_parameters, log_survival_devs ~ ar1(0 + age | year),
-    module_name = "Population", data = data_4_model,
-    sd = list(value = 0.2, estimation_type = "constant"),
-    rho = list(value = 0.6, estimation_type = "constant")
+    module = "Population", data = data_4_model,
+    sd = list(value = 0.2, estimation_type = "not_estimated"),
+    rho = list(value = 0.6, estimation_type = "not_estimated")
   )
   #' @description Test that the AR1 process across ages on survival deviations has an sd and a rho_age row and no expected_mean row.
   expect_equal(
@@ -173,9 +173,9 @@ test_that("`simulate_fims()` redraws survival deviations from the AR1 process ac
   fit <- default_parameters |>
     add_process(
       log_survival_devs ~ ar1(0 + age | year),
-      module_name = "Population", data = data_4_model,
-      sd = list(value = 0.2, estimation_type = "constant"),
-      rho = list(value = 0.6, estimation_type = "constant")
+      module = "Population", data = data_4_model,
+      sd = list(value = 0.2, estimation_type = "not_estimated"),
+      rho = list(value = 0.6, estimation_type = "not_estimated")
     ) |>
     initialize_fims(data_4_model) |>
     fit_fims(optimize = FALSE)
@@ -259,7 +259,7 @@ test_that("`add_process()` stops on random terms across ages that are not implem
     expect_error(
       object = add_process(
         default_parameters, formula,
-        module_name = "NaturalMortality", data = data_4_model
+        module = "NaturalMortality", data = data_4_model
       ),
       regexp = "is\\s+not\\s+implemented",
       label = deparse1(formula)
@@ -269,7 +269,7 @@ test_that("`add_process()` stops on random terms across ages that are not implem
   expect_error(
     object = add_process(
       default_parameters, log(M) ~ 1 + diag(0 + age | year),
-      module_name = "NaturalMortality", data = data_4_model
+      module = "NaturalMortality", data = data_4_model
     ),
     regexp = "is\\s+not\\s+implemented"
   )
@@ -279,7 +279,7 @@ test_that("`add_process()` stops on random terms across ages that are not implem
   expect_error(
     object = add_process(
       default_parameters, log(q) ~ 1 + ar1(ar1(1 | year)),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ),
     regexp = "Random\\s+terms\\s+are"
   )
@@ -288,7 +288,7 @@ test_that("`add_process()` stops on random terms across ages that are not implem
     object = add_process(
       add_partition(default_parameters, sex = c("female", "male")),
       log(M) ~ sex + ar1(0 + age | year),
-      module_name = "NaturalMortality", data = data_4_model
+      module = "NaturalMortality", data = data_4_model
     ),
     regexp = "rows\\s+by\\s+axis\\s+level"
   )
@@ -304,7 +304,7 @@ test_that("`add_process()` stops on random terms across ages that are not implem
   expect_error(
     object = add_process(
       survival_rows, log_survival_devs ~ ar1(0 + age | year),
-      module_name = "Population"
+      module = "Population"
     ),
     regexp = "some\\s+constant\\s+values"
   )
@@ -317,12 +317,12 @@ test_that("`initialize_fims()` stops on an AR1 process across ages with rows by 
   m_by_sex <- default_parameters |>
     add_process(
       log(M) ~ 1 + ar1(0 + age | year),
-      module_name = "NaturalMortality", data = data_4_model
+      module = "NaturalMortality", data = data_4_model
     ) |>
     uniform_partition() |>
     split_population_rows(
       "M", "sex", function(value, level) value,
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     )
   #' @description Test that `initialize_fims()` stops on an AR1 process across ages whose rows are not 1 per year and age, here M split by sex.
   expect_error(
@@ -334,12 +334,12 @@ test_that("`initialize_fims()` stops on an AR1 process across ages with rows by 
   )
   parameters <- add_process(
     default_parameters, log_survival_devs ~ ar1(ar1(0 + age | year)),
-    module_name = "Population", data = data_4_model
+    module = "Population", data = data_4_model
   )
   with_constant <- parameters
   with_constant[["estimation_type"]][
     which(with_constant[["label"]] %in% "log_survival_devs")[1]
-  ] <- "constant"
+  ] <- "not_estimated"
   #' @description Test that `initialize_fims()` stops on an AR1 process across ages with a value set constant after `add_process()`.
   expect_error(
     object = initialize_fims(with_constant, data_4_model),

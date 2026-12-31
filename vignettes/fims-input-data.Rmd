@@ -176,7 +176,7 @@ FIMSFrame(data_big, ages = 1:10)
 
 Years with no data, such as years to project the population, can be added with `years`. Each data set gets a row of `-999` in each added year, as for any missing year. Weight at age by year must cover every model year and the year after the last, so give rows for the added years too, unless the weights use `timing = NA`.
 
-No data inform parameters in the added years, such as fishing mortality. Set them as constants (`estimation_type = "constant"`) before `initialize_fims()`, which warns about fixed effects estimated there. A retrospective analysis (`run_fims_retrospective()`) leaves out the added years in every run, so peel 1 of the model below ends in year 29.
+No data inform parameters in the added years, such as fishing mortality. Set them as constants (`estimation_type = "not_estimated"`) before `initialize_fims()`, which warns about fixed effects estimated there. A retrospective analysis (`run_fims_retrospective()`) leaves out the added years in every run, so peel 1 of the model below ends in year 29.
 
 ```{r model-dimensions-years}
 # data_big has weight at age for years 1 to 31. Use the weights of year 31 for
@@ -200,7 +200,7 @@ parameters_with_added_years <- setup_default_parameters(
   dplyr::mutate(
     estimation_type = dplyr::if_else(
       timing %in% 31:35 & estimation_type == "fixed_effects",
-      "constant", estimation_type
+      "not_estimated", estimation_type
     )
   )
 input_with_added_years <- initialize_fims(
@@ -469,9 +469,9 @@ data_100_mm <- data_50_mm |>
 expected_length_composition <- function(data) {
   frame <- FIMSFrame(data)
   setup_default_parameters(frame) |>
-    dplyr::filter(module_name != "Growth") |>
+    dplyr::filter(module != "Growth") |>
     dplyr::bind_rows(
-      setup_default_Growth(frame, module_type = "VonBertalanffySchnute")
+      setup_default_Growth(frame, form = "VonBertalanffySchnute")
     ) |>
     initialize_fims(data = frame) |>
     fit_fims(optimize = FALSE) |>
@@ -596,7 +596,7 @@ all.equal(
 
 ## Maturity-at-age data (`type == "maturity_at_age"`)
 
-Maturity-at-age data are optional. When they are present, `setup_default_parameters()` uses Empirical maturity in place of the default logistic maturity curve, with a message. Empirical maturity uses the rows as the proportion mature at age when calculating spawning biomass. To use the logistic curve instead, replace the Maturity rows of the parameters with `setup_default_Maturity(data, module_type = "Logistic")`.
+Maturity-at-age data are optional. When they are present, `setup_default_parameters()` uses Empirical maturity in place of the default logistic maturity curve, with a message. Empirical maturity uses the rows as the proportion mature at age when calculating spawning biomass. To use the logistic curve instead, replace the Maturity rows of the parameters with `setup_default_Maturity(data, form = "Logistic")`.
 
 Each row gives the proportion mature, from 0 to 1, in the `observed` column for 1 age. The `unit` column must be `proportion` and the `fleet` must be `NA`, because maturity applies to the population rather than to a fleet. The `uncertainty` column is not used, so it can be `NA`. Maturity cannot differ by sex or another category, so any category column, such as `sex`, must be `NA` (see `vignette("fims-partition")`).
 
@@ -627,7 +627,7 @@ maturity_at_age <- tibble::tibble(
   uncertainty = NA_character_
 )
 data_with_maturity <- FIMSFrame(dplyr::bind_rows(data_big, maturity_at_age))
-setup_default_Maturity(data_with_maturity, module_type = "Empirical")
+setup_default_Maturity(data_with_maturity, form = "Empirical")
 ```
 
 Empirical maturity has no parameters, so `setup_default_Maturity()` returns 1 placeholder row with `value = NA` that only names the form. The model reads the proportions from the data.

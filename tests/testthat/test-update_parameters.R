@@ -82,7 +82,7 @@ test_that("update_parameters() matches rows by their axis levels", {
       target_label <- NA
     }
     paste(
-      rows[["module_name"]], rows[["fleet"]], rows[["label"]], target_label,
+      rows[["module"]], rows[["fleet"]], rows[["label"]], target_label,
       rows[["timing"]], rows[["age"]]
     )
   }
@@ -144,7 +144,7 @@ test_that("update_parameters() matches rows of a model with movement added", {
   moving <- two_area |>
     add_transition(
       transition_name = "Movement", axis = "area",
-      module_type = "AdditiveLogistic"
+      form = "AdditiveLogistic"
     )
   updated <- suppressMessages(update_parameters(moving, fit))
   is_fitted <- seq_len(nrow(two_area))
@@ -167,7 +167,7 @@ test_that("update_parameters() matches rows by form", {
     initialize_fims(data_10_years) |>
     fit_fims(optimize = FALSE)
   ricker <- parameters |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(data_10_years, "Ricker")) |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
@@ -189,11 +189,11 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   # as in a fit without process error that starts a fit with it. It is a fit
   # at its start values, whose estimates are those start values.
   is_log_devs <- parameters[["label"]] %in% "log_devs"
-  is_sd <- parameters[["module_name"]] %in% "Recruitment" &
+  is_sd <- parameters[["module"]] %in% "Recruitment" &
     parameters[["label"]] %in% "sd"
   is_rzero <- parameters[["label"]] %in% "R0"
   constant_devs <- parameters
-  constant_devs[["estimation_type"]][is_log_devs] <- "constant"
+  constant_devs[["estimation_type"]][is_log_devs] <- "not_estimated"
   constant_devs[["distribution_type"]][is_log_devs] <- NA_character_
   constant_devs[["distribution"]][is_log_devs] <- NA_character_
   constant_devs[["value"]][is_log_devs] <- 0.1
@@ -220,7 +220,7 @@ test_that("update_parameters() returns correct outputs for edge cases", {
   # have.
   log_r <- suppressMessages(add_process(
     parameters, log_r ~ (1 | year),
-    module_name = "Recruitment", data = data_10_years
+    module = "Recruitment", data = data_10_years
   ))
   updated <- suppressMessages(update_parameters(log_r, fit))
   is_log_r <- log_r[["label"]] %in% "log_r" |
@@ -250,7 +250,7 @@ test_that("update_parameters() returns correct error messages", {
     initialize_fims(data_10_years) |>
     fit_fims(optimize = FALSE)
   no_match <- dplyr::filter(parameters, label %in% "log_devs") |>
-    dplyr::mutate(module_name = "Other")
+    dplyr::mutate(module = "Other")
   #' @description Test that update_parameters() warns when no estimated row matches a row of the fit.
   expect_warning(
     object = update_parameters(no_match, fit),

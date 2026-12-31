@@ -39,7 +39,7 @@ A \code{\link[tibble:tibble]{tibble::tibble()}} with columns:
 \item{\code{p.value}}{Two-sided p-value for the z-test.}
 \item{\code{conf.low}, \code{conf.high}}{Confidence bounds (only when
 \code{conf.int = TRUE}).}
-\item{\code{module_name}}{Name of the FIMS module (e.g. \code{"Selectivity"}).}
+\item{\code{module}}{Name of the FIMS module (e.g. \code{"Selectivity"}).}
 \item{\code{module_id}}{Integer module identifier.}
 \item{\code{estimation_type}}{One of \code{"fixed_effects"}, \code{"random_effects"},
 or \code{"derived_quantity"}.}
@@ -51,7 +51,7 @@ close to zero indicate a well-converged parameter.}
 Returns one row per estimated parameter following the
 \code{\link[generics:tidy]{generics::tidy()}} convention.  Standard columns (\code{term}, \code{estimate},
 \code{std.error}, \code{statistic}, \code{p.value}) are always present; FIMS-specific
-columns (\code{module_name}, \code{module_id}, \code{estimation_type}, \code{gradient}) are
+columns (\code{module}, \code{module_id}, \code{estimation_type}, \code{gradient}) are
 appended so the full context is available for filtering and plotting.
 }
 \section{Parameter types}{

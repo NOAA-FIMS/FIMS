@@ -4,7 +4,7 @@
 \alias{setup_default_Catchability}
 \title{Set up default catchability parameters}
 \usage{
-setup_default_Catchability(data, fleet, module_type = "Linear")
+setup_default_Catchability(data, fleet, form = "Linear")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
@@ -12,7 +12,7 @@ your long input data.}
 
 \item{fleet}{A character. Name of the fleet.}
 
-\item{module_type}{A string specifying the form of catchability. Allowable
+\item{form}{A string specifying the form of catchability. Allowable
 forms include Linear, Power and the default is
 Linear.}
 }
@@ -74,7 +74,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 default_catchability_parameters <- setup_default_Catchability(
   data = FIMSFrame(data_big),
   fleet = "survey1",
-  module_type = "Power"
+  form = "Power"
 )
 }
 }

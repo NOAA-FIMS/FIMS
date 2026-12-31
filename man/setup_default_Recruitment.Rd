@@ -6,7 +6,7 @@
 \usage{
 setup_default_Recruitment(
   data,
-  module_type = "BevertonHolt",
+  form = "BevertonHolt",
   distribution = c("Dnorm", NA_character_),
   initial_numbers = "Equilibrium"
 )
@@ -15,7 +15,7 @@ setup_default_Recruitment(
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{module_type}{A string specifying the stock-recruit form. Allowable
+\item{form}{A string specifying the stock-recruit form. Allowable
 forms include BevertonHolt, Ricker, Mean and the default is
 BevertonHolt.}
 
@@ -38,7 +38,7 @@ for full column descriptions.
 }
 \description{
 This function sets up default parameters for the recruitment module of the
-population: a stock-recruit form, named in \code{module_type}, and the
+population: a stock-recruit form, named in \code{form}, and the
 recruitment process. The forms are:
 \itemize{
 \item \code{"BevertonHolt"}, the default: the Beverton-Holt curve with steepness
@@ -66,7 +66,7 @@ Every form has \code{R0}, because the unfished population starts from R0.
 
 The process is \code{log_devs}, the log deviations of recruitment from the
 form, as random effects. Their years follow \code{initial_numbers}.
-\code{add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)}
+\code{add_process(log_r ~ (1 | year), module = "Recruitment", data = data)}
 replaces them with \code{log_r}, log recruitment as random effects around the
 form. With Free initial numbers, these are 2 ways to write the same model.
 Experimental: \code{log_r} and its inputs may change before FIMS 1.0 (see
@@ -103,7 +103,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 \dontrun{
 default_recruitment_parameters <- setup_default_Recruitment(
   data = FIMSFrame(data_big),
-  module_type = "Ricker",
+  form = "Ricker",
   distribution = "Dnorm"
 )
 }

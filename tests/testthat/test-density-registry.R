@@ -123,7 +123,7 @@ test_that("a density added only in a test is parsed, fit, simulated, reported an
   parameters <- default_parameters |>
     add_priors(
       log(q) ~ dstudent_t(mean = -14, sd = 2, df = 4),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     )
   #' @description Test that add_priors() writes a prior with a density added only in a test as its mean and its parameters by the names its log density uses.
   expect_equal(
@@ -257,7 +257,7 @@ test_that("a data set can be compared with a population quantity", {
     FIMSFrame()
   parameters <- default_parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "q" & fleet %in% "survey1", "constant", estimation_type
+      label == "q" & fleet %in% "survey1", "not_estimated", estimation_type
     ))
   input <- initialize_fims(parameters, data = data_biomass)
   index_density <- purrr::detect(
@@ -289,7 +289,7 @@ test_that("a data set can be compared with a population quantity", {
     ))
   )
   biomass_rows <- get_estimates(fit) |>
-    dplyr::filter(module_name == "Population", label == "spawning_biomass")
+    dplyr::filter(module == "Population", label == "spawning_biomass")
   #' @description Test that get_estimates() lists a data set compared with a population quantity on its rows for the model years, and not on the year after.
   expect_equal(
     object = biomass_rows[["observed"]],
@@ -344,12 +344,12 @@ test_that("dbeta scores a share of the catch and a prior as stats::dbeta() does,
   # inside 0 to 1.
   prior_fit <- parameters |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "Selectivity" & fleet %in% "survey1" & label == "slope",
+      module == "Selectivity" & fleet %in% "survey1" & label == "slope",
       0.5, value
     )) |>
     add_priors(
       slope ~ dbeta(mean = 0.4, precision = 10),
-      module_name = "Selectivity", fleet = "survey1"
+      module = "Selectivity", fleet = "survey1"
     ) |>
     initialize_fims(data = data_beta) |>
     fit_fims(optimize = FALSE)
@@ -363,7 +363,7 @@ test_that("dbeta scores a share of the catch and a prior as stats::dbeta() does,
     expect_error(
       object = add_priors(
         parameters, slope ~ dbeta(mean = prior_mean, precision = 10),
-        module_name = "Selectivity", fleet = "survey1"
+        module = "Selectivity", fleet = "survey1"
       ) |>
         initialize_fims(data = data_beta),
       regexp = "`dbeta`\\s+prior\\s+on.*survey1.slope.*\\s+has\\s+the\\s+mean"
@@ -406,11 +406,11 @@ test_that("dbeta scores a share of the catch and a prior as stats::dbeta() does,
   refit_parameters <- dplyr::bind_rows(
     parameters |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        estimation_type %in% "fixed_effects", "constant", estimation_type
+        estimation_type %in% "fixed_effects", "not_estimated", estimation_type
       )) |>
       estimate_retention(),
     tibble::tibble(
-      module_name = "Data",
+      module = "Data",
       fleet = "fleet1",
       label = "catch_discarded_proportion_log_precision",
       value = log(50),
@@ -508,10 +508,10 @@ test_that("the declared quantity names are the ones the model makes", {
   )
   states <- default_parameters |>
     add_process(log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_4_model
+      module = "Recruitment", data = data_4_model
     ) |>
     add_process(log_numbers_at_age ~ (1 | age:year),
-      module_name = "Population", data = data_4_model
+      module = "Population", data = data_4_model
     ) |>
     suppressMessages()
   # With age, length and conditional age-at-length data of its retained and
@@ -656,7 +656,7 @@ test_that("a dbeta formula with no precision stops unless a Data row estimates i
   estimated_precision <- dplyr::bind_rows(
     parameters,
     tibble::tibble(
-      module_name = "Data",
+      module = "Data",
       fleet = "fleet1",
       label = "catch_discarded_proportion_log_precision",
       value = log(50),
@@ -688,7 +688,7 @@ test_that("a misspelled name in any density stops, naming it", {
   with_prior <- default_parameters |>
     add_priors(
       log(q) ~ normal(mean = -14, sd = 2),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     )
   #' @description Test that initialize_fims() stops on a misspelled density in a prior's distribution column, naming the prior and the value.
   expect_error(
@@ -704,7 +704,7 @@ test_that("a misspelled name in any density stops, naming it", {
     object = default_parameters |>
       add_process(
         log(q) ~ 1 + ar1(1 | year),
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(
         re_structure %in% "ar1", "AR1", re_structure
@@ -717,7 +717,7 @@ test_that("a misspelled name in any density stops, naming it", {
     object = default_parameters |>
       add_process(
         log(q) ~ 1 + (1 | year),
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(re_structure = dplyr::if_else(
         re_structure %in% "iid", "dlnorm", re_structure

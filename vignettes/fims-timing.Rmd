@@ -147,7 +147,7 @@ mortality_M <- in_year_1(report[["mortality_M"]][[1]])
 fmort <- dplyr::filter(parameters_three, label == "Fmort", timing == 1)
 fishing <- purrr::map(seasons[["fleet"]], function(name) {
   selectivity <- dplyr::filter(
-    parameters_three, module_name == "Selectivity", fleet == name
+    parameters_three, module == "Selectivity", fleet == name
   )
   inflection_point <- selectivity[["value"]][
     selectivity[["label"]] == "inflection_point"

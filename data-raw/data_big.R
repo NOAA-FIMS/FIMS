@@ -561,19 +561,19 @@ parameters_big <- FIMS::setup_default_parameters(
   ) |>
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Recruitment",
+      module = "Recruitment",
       label = "sd",
       value = om_input[["logR_sd"]]
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Maturity",
+      module = "Maturity",
       label = c("inflection_point", "slope"),
       value = c(om_input[["A50.mat"]], om_input[["slope.mat"]])
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   ) |>
   dplyr::rows_update(
     tibble::tibble(

@@ -4,13 +4,13 @@
 \alias{setup_default_InitialNumbers}
 \title{Set up default initial numbers at age}
 \usage{
-setup_default_InitialNumbers(data, module_type = "Equilibrium")
+setup_default_InitialNumbers(data, form = "Equilibrium")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
 your long input data.}
 
-\item{module_type}{A string specifying the form of the initial numbers.
+\item{form}{A string specifying the form of the initial numbers.
 Allowable forms include Equilibrium, Free and
 the default is Equilibrium.}
 }

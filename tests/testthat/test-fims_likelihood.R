@@ -76,12 +76,12 @@ test_that("fims_likelihood() works with correct inputs", {
 })
 
 test_that("run_fims_likelihood() profiles a label shared across modules", {
-  #' @description Test that run_fims_likelihood() uses module_name to profile inflection_point in the Maturity module only.
+  #' @description Test that run_fims_likelihood() uses module to profile inflection_point in the Maturity module only.
   like_fit <- run_fims_likelihood(
     model = base_model,
     parameters = parameters,
     data = data_big,
-    module_name = "Maturity",
+    module = "Maturity",
     parameter_name = "inflection_point",
     n_cores = 1,
     min = 0,
@@ -92,7 +92,7 @@ test_that("run_fims_likelihood() profiles a label shared across modules", {
     object = like_fit[["vec"]],
     expected = dplyr::filter(
       parameters,
-      module_name == "Maturity",
+      module == "Maturity",
       label == "inflection_point"
     )[["value"]]
   )
@@ -103,7 +103,7 @@ test_that("run_fims_likelihood() profiles the sd of a process on the log scale",
   process_parameters <- parameters |>
     add_process(
       log(q) ~ 1 + (1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   process_model <- process_parameters |>
@@ -116,7 +116,7 @@ test_that("run_fims_likelihood() profiles the sd of a process on the log scale",
     model = process_model,
     parameters = process_parameters,
     data = data_big,
-    module_name = "Catchability",
+    module = "Catchability",
     parameter_name = "log_q_sd",
     n_cores = 1,
     min = -1,
@@ -310,13 +310,13 @@ test_that("run_fims_likelihood() returns correct error messages", {
     regexp = "needs to be a FIMSFit object"
   )
 
-  #' @description Test that run_fims_likelihood errors with invalid module_name.
+  #' @description Test that run_fims_likelihood errors with invalid module.
   expect_error(
     object = run_fims_likelihood(
       model = base_model,
       parameters = parameters,
       data = data_big,
-      module_name = "nonexistent_module",
+      module = "nonexistent_module",
       parameter_name = "R0",
       n_cores = 1,
       length = 3
@@ -324,13 +324,13 @@ test_that("run_fims_likelihood() returns correct error messages", {
     regexp = "\"nonexistent_module\" not found"
   )
 
-  #' @description Test that run_fims_likelihood errors when parameter_name is not in module_name.
+  #' @description Test that run_fims_likelihood errors when parameter_name is not in module.
   expect_error(
     object = run_fims_likelihood(
       model = base_model,
       parameters = parameters,
       data = data_big,
-      module_name = "Recruitment",
+      module = "Recruitment",
       parameter_name = "inflection_point",
       n_cores = 1,
       length = 3

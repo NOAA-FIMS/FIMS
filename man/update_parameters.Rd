@@ -24,7 +24,7 @@ optimum from the default start values.
 }
 \details{
 A row of \code{parameters} takes the estimate of the fitted row with the same
-module, form (\code{module_type}), fleet or transition, label, target label,
+module, form (\code{form}), fleet or transition, label, target label,
 levels on each axis, year (\code{timing}) and age. The form is part of the
 match because a label can mean different things in 2 forms. For example,
 \code{steepness} of BevertonHolt is at most 1, and that of Ricker can be up to
@@ -56,7 +56,7 @@ first.
 \dontrun{
 data <- FIMSFrame(data_big)
 parameters <- setup_default_parameters(data) |>
-  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+  add_process(log_r ~ (1 | year), module = "Recruitment", data = data)
 # Fit without survival process error
 fit <- parameters |>
   initialize_fims(data) |>
@@ -65,8 +65,8 @@ fit <- parameters |>
 # data_big has almost no survival process error, so the sd is held.
 parameters |>
   add_process(log_numbers_at_age ~ (1 | age:year),
-    module_name = "Population", data = data,
-    sd = list(value = 0.1, estimation_type = "constant")
+    module = "Population", data = data,
+    sd = list(value = 0.1, estimation_type = "not_estimated")
   ) |>
   update_parameters(fit) |>
   initialize_fims(data) |>

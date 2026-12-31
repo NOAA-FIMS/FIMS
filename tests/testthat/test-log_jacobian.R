@@ -79,7 +79,7 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural v
   natural_prior <- add_priors(
     estimated_m,
     M ~ normal(mean = 0.2, sd = 0.05),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   without_jacobian <- start_objective(
     natural_prior, data_4_model,
@@ -100,7 +100,7 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural v
   working_prior <- add_priors(
     estimated_m,
     log(M) ~ normal(mean = log(0.2), sd = 0.2),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   #' @description Test that a prior on log(M), the scale the model estimates M on, adds no Jacobian.
   expect_equal(
@@ -120,11 +120,11 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural g
   natural_priors <- von_bertalanffy_parameters |>
     add_priors(
       growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     add_priors(
       mean_length_old ~ normal(mean = 700, sd = 50),
-      module_name = "Growth"
+      module = "Growth"
     )
   no_prior <- start_objective(
     von_bertalanffy_parameters, data_von_bertalanffy,
@@ -172,7 +172,7 @@ test_that("fit_fims(jacobian = TRUE) adds the Jacobian of a prior on a natural g
   young_prior <- add_priors(
     constant_old,
     mean_length_young ~ normal(mean = 280, sd = 20),
-    module_name = "Growth"
+    module = "Growth"
   )
   no_prior <- start_objective(
     constant_old, data_von_bertalanffy,

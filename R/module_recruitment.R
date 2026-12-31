@@ -2,7 +2,7 @@
 #
 # A recruitment module has 2 parts:
 # - a stock-recruit form giving median recruitment from spawning biomass,
-#   such as beverton_holt_recruitment(), named in `module_type`. The log
+#   such as beverton_holt_recruitment(), named in `form`. The log
 #   deviations have no bias correction, so the curve is the median, not the
 #   mean.
 # - a recruitment process giving log recruitment in each year from the log of
@@ -126,7 +126,7 @@ log_r_recruitment_process <- function(log_expected_recruitment,
   process_value
 }
 
-# Forms, by the `module_type` in the parameter tibble: each stock-recruit
+# Forms, by the `form` in the parameter tibble: each stock-recruit
 # function, its default parameter rows and their rules (see R/core_forms.R). The
 # inputs are spawning biomass and phi_0, not age, and each form returns 1
 # value. Every form has R0, because the unfished numbers at age start from
@@ -139,7 +139,7 @@ recruitment_forms <- list(
       tibble::tibble(
         label = c("R0", "steepness"),
         value = c(1e+06, 0.75),
-        estimation_type = c("fixed_effects", "constant")
+        estimation_type = c("fixed_effects", "not_estimated")
       )
     },
     inputs = c("spawning_biomass", "phi_0"),
@@ -159,7 +159,7 @@ recruitment_forms <- list(
       tibble::tibble(
         label = c("R0", "steepness", "steep_max"),
         value = c(1e+06, 0.75, 5),
-        estimation_type = c("fixed_effects", "constant", "constant")
+        estimation_type = c("fixed_effects", "not_estimated", "not_estimated")
       )
     },
     inputs = c("spawning_biomass", "phi_0"),
@@ -269,7 +269,7 @@ add_log_r_rows <- function(parameters, formula_terms, data,
   }
   structures <- declared_rules() |>
     dplyr::filter(
-      .data[["module_name"]] == "Recruitment",
+      .data[["module"]] == "Recruitment",
       .data[["label"]] == "log_r"
     ) |>
     dplyr::pull("process_structures") |>
@@ -283,7 +283,7 @@ add_log_r_rows <- function(parameters, formula_terms, data,
       "i" = "Use {.code log_r ~ (1 | year)} or {.code log_r ~ ar1(1 | year)}."
     ))
   }
-  is_recruitment <- parameters[["module_name"]] %in% "Recruitment"
+  is_recruitment <- parameters[["module"]] %in% "Recruitment"
   is_log_devs <- is_recruitment &
     (parameters[["label"]] %in% "log_devs" |
       parameters[["target_label"]] %in% "log_devs")
@@ -308,7 +308,7 @@ add_log_r_rows <- function(parameters, formula_terms, data,
       and the default recruitment {.val sd} row.",
       "i" = "Remove the prior, and add it after {.fn add_process}, on the sd
       of the process, as {.code add_priors(log(log_r_sd) ~ normal(...),
-      module_name = \"Recruitment\")}."
+      module = \"Recruitment\")}."
     ))
   }
   has_log_r <- any(is_recruitment & parameters[["label"]] %in% "log_r")
@@ -360,14 +360,14 @@ add_log_r_rows <- function(parameters, formula_terms, data,
     n_parameters = length(years)
   ) |>
     dplyr::mutate(
-      module_name = "Recruitment",
-      module_type = module_type(parameters, "Recruitment")[1],
+      module = "Recruitment",
+      form = module_form(parameters, "Recruitment")[1],
       label = "log_r",
       timing = years,
       value = NA_real_,
       # As for survival deviations: the process makes every row of an
       # all-constant target estimated (write_process()).
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   dplyr::bind_rows(parameters, log_r_rows)
 }

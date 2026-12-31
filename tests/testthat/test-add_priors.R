@@ -13,15 +13,15 @@
 parameters_with_prior <- small_parameters |>
   add_priors(
     log(q) ~ normal(mean = log(0.5), sd = 0.2),
-    module_name = "Catchability",
+    module = "Catchability",
     fleet = "survey1"
   )
 # Recruitment with a log_devs process, a growth module, and a survey q with
 # an AR1 process on log q, with priors on 4 kinds of parameter. Steepness is
 # 0.2 + 0.8 * plogis(0.5), 0.5 on its logit scale between 0.2 and 1.
 recruitment <- tibble::tibble(
-  module_name = "Recruitment",
-  module_type = "BevertonHolt",
+  module = "Recruitment",
+  form = "BevertonHolt",
   label = c("R0", "steepness", "log_devs", "log_devs", "sd"),
   timing = c(NA, NA, 2, 3, NA),
   value = c(exp(10), 0.2 + 0.8 * stats::plogis(0.5), 0, 0, 0.4),
@@ -33,8 +33,8 @@ recruitment <- tibble::tibble(
   distribution = c(NA, NA, "Dnorm", "Dnorm", "Dnorm")
 )
 growth <- tibble::tibble(
-  module_name = "Growth",
-  module_type = "VonBertalanffySchnute",
+  module = "Growth",
+  form = "VonBertalanffySchnute",
   label = c("mean_length_young", "mean_length_old", "growth_coefficient"),
   value = c(280, 720, 0.2),
   estimation_type = "fixed_effects"
@@ -43,27 +43,27 @@ parameters_with_priors <- small_parameters |>
   dplyr::bind_rows(recruitment, growth) |>
   add_process(
     log(q) ~ 1 + ar1(1 | year),
-    module_name = "Catchability",
+    module = "Catchability",
     fleet = "survey1",
     sd = list(value = 0.2, estimation_type = "fixed_effects"),
     rho = list(value = 0.5, estimation_type = "fixed_effects")
   ) |>
   add_priors(
     logit(steepness) ~ normal(mean = 0.5, sd = 0.3),
-    module_name = "Recruitment"
+    module = "Recruitment"
   ) |>
   add_priors(
     log(sd) ~ normal(mean = log(0.6), sd = 0.2),
-    module_name = "Recruitment"
+    module = "Recruitment"
   ) |>
   add_priors(
     log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
-    module_name = "Catchability",
+    module = "Catchability",
     fleet = "survey1"
   ) |>
   add_priors(
     log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
-    module_name = "Growth"
+    module = "Growth"
   )
 
 ## IO correctness ----
@@ -80,7 +80,7 @@ test_that("`add_priors()` works with correct inputs", {
     expected = c(log(0.5), log(0.2))
   )
   #' @description Test that `add_priors()` writes the prior rows as constants.
-  expect_true(all(prior_rows[["estimation_type"]] == "constant"))
+  expect_true(all(prior_rows[["estimation_type"]] == "not_estimated"))
   q_rows <- dplyr::filter(parameters_with_prior, label == "q")
   #' @description Test that `add_priors()` does not change the target's own rows.
   expect_true(is.na(q_rows[["distribution_type"]]))
@@ -90,7 +90,7 @@ test_that("`add_priors()` works with correct inputs", {
     object = small_parameters |>
       add_priors(
         log(q) ~ normal(log(0.5), 0.2),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ) |>
       dplyr::filter(target_label %in% "log_q") |>
@@ -102,7 +102,7 @@ test_that("`add_priors()` works with correct inputs", {
     object = small_parameters |>
       add_priors(
         log(q) ~ normal(mean = prior_mean, sd = 0.2),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ) |>
       dplyr::filter(target_label %in% "log_q") |>
@@ -115,7 +115,7 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
   natural_prior <- small_parameters |>
     add_priors(
       q ~ normal(mean = 0.2, sd = 0.05),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   natural_rows <- dplyr::filter(natural_prior, distribution_type %in% "prior")
@@ -158,11 +158,11 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
     dplyr::bind_rows(growth) |>
     add_priors(
       growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     add_priors(
       mean_length_old ~ normal(mean = 700, sd = 50),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     FIMS:::initialize_parameters() |>
     purrr::pluck("parameter_table") |>
@@ -188,7 +188,7 @@ test_that("`add_priors()` writes a prior on the natural value or on the scale it
     dplyr::bind_rows(with_constant_mean_length_old(growth)) |>
     add_priors(
       mean_length_young ~ normal(mean = 280, sd = 20),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     FIMS:::initialize_parameters() |>
     purrr::pluck("parameter_table") |>
@@ -206,7 +206,7 @@ test_that("`add_priors()` takes any density of the uncertainty column by its nam
   normal_prior <- small_parameters |>
     add_priors(
       log(q) ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   #' @description Test that a `dnorm()` prior writes the same rows as `normal()`, its other name.
@@ -214,7 +214,7 @@ test_that("`add_priors()` takes any density of the uncertainty column by its nam
     object = small_parameters |>
       add_priors(
         log(q) ~ dnorm(mean = log(0.5), sd = 0.2),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ),
     expected = normal_prior
@@ -222,7 +222,7 @@ test_that("`add_priors()` takes any density of the uncertainty column by its nam
   lognormal_rows <- parameters_big |>
     add_priors(
       inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::filter(target_label %in% "inflection_point")
@@ -241,12 +241,12 @@ test_that("`add_priors()` scores each shared value once", {
   parameters <- small_parameters |>
     add_process(
       log(Fmort) ~ cut(year, c(-Inf, 3, Inf)),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 0.5),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     )
   parameter_table <- FIMS:::initialize_parameters(
@@ -291,7 +291,7 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
     add_priors(
       log(mean_length_old - mean_length_young) ~
         normal(mean = log(440), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     FIMS:::initialize_parameters() |>
     purrr::pluck("parameter_table") |>
@@ -306,13 +306,13 @@ test_that("`add_priors()` works on any parameter, named as the model names it", 
   correlation_densities <- parameters_big |>
     add_process(
       cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     add_priors(
       `inflection_point:slope_cholesky_correlation` ~
         normal(mean = 0, sd = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     FIMS:::initialize_parameters() |>
@@ -336,7 +336,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   parameters <- parameters_big |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       (label == "q" & fleet %in% "survey1") |
-        (module_name == "Recruitment" & label == "sd"),
+        (module == "Recruitment" & label == "sd"),
       "fixed_effects", estimation_type
     ))
   get_jnll <- function(parameters) {
@@ -353,7 +353,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   jnll_with_log_q_prior <- parameters |>
     add_priors(
       log(q) ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     get_jnll()
@@ -364,12 +364,12 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   )
 
   log_sd_start <- log(dplyr::filter(
-    parameters, module_name == "Recruitment", label == "sd"
+    parameters, module == "Recruitment", label == "sd"
   )[["value"]])
   jnll_with_log_sd_prior <- parameters |>
     add_priors(
       log(sd) ~ normal(mean = log(0.6), sd = 0.2),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ) |>
     get_jnll()
   #' @description Test that a normal prior on the recruitment log sd adds its negative log density at the starting value to the joint negative log-likelihood.
@@ -382,12 +382,12 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   # on it must still be scored.
   constant_log_q <- parameters |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "q" & fleet %in% "survey1", "constant", estimation_type
+      label == "q" & fleet %in% "survey1", "not_estimated", estimation_type
     ))
   jnll_with_constant_log_q_prior <- constant_log_q |>
     add_priors(
       log(q) ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     get_jnll()
@@ -402,7 +402,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   jnll_with_lognormal_prior <- parameters |>
     add_priors(
       inflection_point ~ dlnorm(meanlog = log(3), sdlog = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     get_jnll()
@@ -420,7 +420,7 @@ test_that("`add_priors()` adds the prior's negative log density to the objective
   jnll_with_by_year_prior <- parameters |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 0.5),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     get_jnll()
@@ -439,7 +439,7 @@ test_that("`add_priors()` puts a penalty on a model quantity in chosen years and
   quantity_priors <- parameters_big |>
     add_priors(
       spawning_biomass ~ normal(mean = 5000, sd = 1000),
-      module_name = "Population",
+      module = "Population",
       years = c(10, 12)
     ) |>
     dplyr::mutate(value = dplyr::case_when(
@@ -451,7 +451,7 @@ test_that("`add_priors()` puts a penalty on a model quantity in chosen years and
     )) |>
     add_priors(
       numbers_at_age ~ normal(mean = 1000, sd = 300),
-      module_name = "Population",
+      module = "Population",
       years = c(5, 6),
       ages = c(3, 7)
     )
@@ -539,7 +539,7 @@ test_that("a lognormal penalty is the lognormal log density of the quantity", {
   lognormal_priors <- parameters_big |>
     add_priors(
       spawning_biomass_ratio ~ dlnorm(meanlog = log(0.4), sdlog = 0.2),
-      module_name = "Population",
+      module = "Population",
       years = c(10, 30)
     )
   fit <- initialize_fims(lognormal_priors, data_4_model) |>
@@ -571,7 +571,7 @@ test_that("a penalty reads the total over every category", {
   two_sex <- uniform_partition(parameters_big) |>
     add_priors(
       spawning_biomass ~ normal(mean = 5000, sd = 1000),
-      module_name = "Population",
+      module = "Population",
       years = 10
     )
   report <- initialize_fims(two_sex, data_two_sex) |>
@@ -601,14 +601,14 @@ test_that("a hand-written prior mean for each value is matched by year", {
   per_year_prior <- small_parameters |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 0.5),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     dplyr::filter(!(target_label %in% "log_Fmort" & label == "expected_mean"))
   mean_rows <- dplyr::filter(small_parameters, label == "Fmort") |>
     dplyr::mutate(
       label = "expected_mean", value = -(1:6) / 10,
-      estimation_type = "constant", target_label = "log_Fmort",
+      estimation_type = "not_estimated", target_label = "log_Fmort",
       distribution_type = "prior", distribution = "Dnorm"
     )
   table <- FIMS:::initialize_parameters(
@@ -641,7 +641,7 @@ test_that("a hand-written prior mean for each value is matched by year", {
   per_year_sd_prior <- small_parameters |>
     add_priors(
       log(Fmort) ~ normal(mean = -1, sd = 0.5),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     dplyr::filter(!(target_label %in% "log_Fmort" & label == "log_sd")) |>
@@ -676,7 +676,7 @@ test_that("a tight penalty on depletion holds it at its mean, and a peel drops i
   penalized <- parameters_big |>
     add_priors(
       spawning_biomass_ratio ~ normal(mean = target, sd = 0.001 * target),
-      module_name = "Population",
+      module = "Population",
       years = n_years
     )
   #' @description Test that a penalty on depletion in the last year with a CV of 0.1% holds the fitted depletion within 1% of its mean, 20% below the fit without it.
@@ -702,7 +702,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       logit(q) ~ normal(mean = 0, sd = 1),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "names\\s+\"q\"\\s+on\\s+the\\s+logit\\s+scale"
@@ -712,7 +712,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       dplyr::bind_rows(small_parameters, recruitment),
       logit_steepness ~ normal(mean = 0.5, sd = 0.3),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ),
     regexp = "\"logit_steepness\",\\s+the\\s+name\\s+of\\s+\"steepness\"\\s+on\\s+the\\s+logit\\s+scale"
   )
@@ -721,7 +721,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       parameters_with_prior,
       log(q) ~ normal(mean = 0, sd = 1),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "already has a prior"
@@ -733,7 +733,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       parameters_with_priors,
       log(mean_length_old) ~ normal(mean = log(720), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ),
     regexp = "estimated\\s+on\\s+the\\s+log\\(mean_length_old\\s+-\\s+mean_length_young\\)\\s+scale"
   )
@@ -742,7 +742,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       with_constant_mean_length_old(growth_parameters),
       log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ),
     regexp = "logit\\s+scale(.|\n)*logit\\(mean_length_young\\)\\s+~"
   )
@@ -761,7 +761,7 @@ test_that("`add_priors()` returns correct error messages", {
       object = add_priors(
         growth_parameters,
         stats::as.formula(paste(old_name, "~ normal(mean = 0, sd = 1)")),
-        module_name = "Growth"
+        module = "Growth"
       ),
       regexp = paste0(
         "names\\s+\"", old_name, "\"(.|\n)*is\\s+now\\s+written\\s+`",
@@ -778,7 +778,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       setup_default_parameters(FIMSFrame(data_big)),
       weight_at_age ~ normal(mean = 1, sd = 0.5),
-      module_name = "Growth"
+      module = "Growth"
     ),
     regexp = "\"EWAA\"\\s+growth\\s+has\\s+no\\s+growth\\s+parameters"
   )
@@ -787,7 +787,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       parameters_with_priors,
       log_devs ~ normal(mean = 0, sd = 1),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ),
     regexp = "has a process"
   )
@@ -796,7 +796,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(q) ~ dnorm(mean = 0, sdlog = 1),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "gives\\s+`sdlog`(.|\n)*dnorm\\(mean\\s+=\\s+,\\s+sd\\s+=\\s+\\)"
@@ -806,7 +806,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(q) ~ dmultinom(prob = 0.5, size = 10),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "cannot\\s+be\\s+a\\s+prior"
@@ -816,7 +816,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(q) ~ uniform(min = -5, max = 0),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "A\\s+prior\\s+can\\s+be"
@@ -826,44 +826,44 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(R0) ~ normal(mean = 10, sd = 1),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ),
     regexp = "There are no"
   )
-  #' @description Test that `add_priors()` on a Fleet q says that q uses `module_name = "Catchability"`.
+  #' @description Test that `add_priors()` on a Fleet q says that q uses `module = "Catchability"`.
   expect_error(
     object = add_priors(
       small_parameters,
       log(q) ~ normal(mean = log(0.5), sd = 0.2),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "survey1"
     ),
-    regexp = "module_name\\s+=\\s+\"Catchability\""
+    regexp = "module\\s+=\\s+\"Catchability\""
   )
-  #' @description Test that `add_priors()` on a Population M says that M uses `module_name = "NaturalMortality"`.
+  #' @description Test that `add_priors()` on a Population M says that M uses `module = "NaturalMortality"`.
   expect_error(
     object = add_priors(
       small_parameters,
       log(M) ~ normal(mean = log(0.2), sd = 0.1),
-      module_name = "Population"
+      module = "Population"
     ),
-    regexp = "module_name\\s+=\\s+\"NaturalMortality\""
+    regexp = "module\\s+=\\s+\"NaturalMortality\""
   )
-  #' @description Test that `add_priors()` on a Population init_naa says that init_naa uses `module_name = "InitialNumbers"`.
+  #' @description Test that `add_priors()` on a Population init_naa says that init_naa uses `module = "InitialNumbers"`.
   expect_error(
     object = add_priors(
       small_parameters,
       log(init_naa) ~ normal(mean = 10, sd = 1),
-      module_name = "Population"
+      module = "Population"
     ),
-    regexp = "module_name\\s+=\\s+\"InitialNumbers\""
+    regexp = "module\\s+=\\s+\"InitialNumbers\""
   )
   #' @description Test that `add_priors()` errors for a prior sd of 0, which has no log.
   expect_error(
     object = add_priors(
       small_parameters,
       log(q) ~ normal(mean = log(0.5), sd = 0),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "has\\s+an\\s+`sd`\\s+of\\s+0\\s+or\\s+less"
@@ -873,7 +873,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(q) ~ normal(mean = NA, sd = 0.2),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "prior\\s+mean\\s+must\\s+be\\s+1\\s+number"
@@ -883,7 +883,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(Fmort) ~ normal(mean = rep(-1, 6), sd = 0.2),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ),
     regexp = "prior\\s+mean\\s+must\\s+be\\s+1\\s+number"
@@ -893,7 +893,7 @@ test_that("`add_priors()` returns correct error messages", {
     object = add_priors(
       small_parameters,
       log(q) ~ normal(mean = log(0.5)),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ),
     regexp = "prior\\s+sd\\s+must\\s+be\\s+1\\s+number"
@@ -913,7 +913,7 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
     object = parameters |>
       add_priors(
         log(q) ~ dlnorm(meanlog = 0, sdlog = 1),
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1"
       ) |>
       initialize_fims(data),
@@ -925,11 +925,11 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
   edited_inflection_point <- parameters |>
     add_priors(
       inflection_point ~ dlnorm(meanlog = log(2), sdlog = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::mutate(value = dplyr::if_else(
-      module_name == "Selectivity" & fleet %in% "fleet1" &
+      module == "Selectivity" & fleet %in% "fleet1" &
         label == "inflection_point",
       -1, value
     ))
@@ -942,7 +942,7 @@ test_that("`initialize_fims()` errors for a prior on a value it cannot score", {
   growth_prior <- parameters_with_priors |>
     add_priors(
       log(growth_coefficient) ~ dlnorm(meanlog = 0, sdlog = 1),
-      module_name = "Growth"
+      module = "Growth"
     )
   #' @description Test that a lognormal prior on a growth value is checked on the log scale the model estimates it, where a coefficient of 0.2 is negative.
   expect_error(
@@ -958,7 +958,7 @@ test_that("`initialize_fims()` errors for a prior mean outside the bounds of its
   parameters <- setup_default_parameters(data)
   m_prior <- function(formula) {
     initialize_fims(
-      add_priors(parameters, formula, module_name = "NaturalMortality"),
+      add_priors(parameters, formula, module = "NaturalMortality"),
       data
     )
   }
@@ -978,7 +978,7 @@ test_that("`initialize_fims()` errors for a prior mean outside the bounds of its
   expect_no_error(m_prior(M ~ normal(mean = 0, sd = 0.1)))
   steepness_prior <- add_priors(
     parameters, steepness ~ normal(mean = 1.2, sd = 0.1),
-    module_name = "Recruitment"
+    module = "Recruitment"
   )
   #' @description Test that the model stops for a normal prior on steepness with a mean above its upper bound of 1, and names the target on the logit scale.
   expect_error(
@@ -1015,7 +1015,7 @@ test_that("`prior_densities()` errors for a prior on a natural value it cannot c
     dplyr::bind_rows(growth) |>
     add_priors(
       growth_coefficient ~ normal(mean = 0.2, sd = 0.05),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     FIMS:::initialize_parameters() |>
     purrr::pluck("parameter_table") |>
@@ -1035,7 +1035,7 @@ test_that("`initialize_fims()` errors for a prior's own rows that are not consta
   log_q_prior <- setup_default_parameters(data) |>
     add_priors(
       log(q) ~ normal(mean = 0, sd = 1),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     )
   estimated_prior_sd <- dplyr::mutate(
@@ -1070,7 +1070,7 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
   add_spawning_biomass_prior <- function(formula = spawning_biomass ~
                                            normal(mean = 5000, sd = 1000),
                                          ...) {
-    add_priors(parameters_big, formula, module_name = "Population", ...)
+    add_priors(parameters_big, formula, module = "Population", ...)
   }
   #' @description Test that `add_priors()` stops on a penalty on a model quantity with no years.
   expect_error(
@@ -1113,7 +1113,7 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
     object = add_priors(
       parameters_big,
       log(R0) ~ normal(mean = 13, sd = 1),
-      module_name = "Recruitment",
+      module = "Recruitment",
       years = 10
     ),
     regexp = "a\\s+parameter"
@@ -1123,7 +1123,7 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
     object = add_spawning_biomass_prior(years = 10) |>
       add_priors(
         spawning_biomass ~ normal(mean = 7000, sd = 500),
-        module_name = "Population",
+        module = "Population",
         years = 12
       ),
     regexp = "\"spawning_biomass\"\\s+already\\s+has\\s+a\\s+penalty"
@@ -1137,7 +1137,7 @@ test_that("a penalty on a model quantity stops on years, ages, fleets or rows it
     ) |>
       add_priors(
         numbers_at_age ~ normal(mean = 1000, sd = 300),
-        module_name = "Population",
+        module = "Population",
         years = 5,
         ages = 7
       ),

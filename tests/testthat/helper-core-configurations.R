@@ -101,12 +101,12 @@ core_configurations <- function() {
     data = FIMSFrame(data_von_bertalanffy)
   ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name == "Growth" & !startsWith(label, "reference_age"),
+      module == "Growth" & !startsWith(label, "reference_age"),
       "fixed_effects", estimation_type
     ))
   # k by year, 0.3 in the 20th year and 0.18 in the others, so lengths are
   # carried along cohorts.
-  is_k <- von_bertalanffy_parameters[["module_name"]] %in% "Growth" &
+  is_k <- von_bertalanffy_parameters[["module"]] %in% "Growth" &
     von_bertalanffy_parameters[["label"]] == "growth_coefficient"
   growth_by_year_parameters <- dplyr::bind_rows(
     von_bertalanffy_parameters[!is_k, ],
@@ -117,7 +117,7 @@ core_configurations <- function() {
   )
   estimated_sd <- function(fleet, label) {
     tibble::tibble(
-      module_name = "Data", fleet = fleet, label = label, value = log(0.2),
+      module = "Data", fleet = fleet, label = label, value = log(0.2),
       estimation_type = "fixed_effects"
     )
   }
@@ -137,48 +137,48 @@ core_configurations <- function() {
   priors_parameters <- von_bertalanffy_parameters |>
     add_process(
       log(q) ~ 1 + ar1(1 | year),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ) |>
     add_process(
       log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
-      module_name = "Fleet", fleet = "fleet1"
+      module = "Fleet", fleet = "fleet1"
     ) |>
     add_priors(
       slope ~ normal(mean = 1, sd = 0.5),
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ) |>
     add_priors(
       log(Fmort) ~ normal(mean = -3, sd = 1),
-      module_name = "Fleet", fleet = "fleet1"
+      module = "Fleet", fleet = "fleet1"
     ) |>
     add_priors(
       log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ) |>
     add_priors(
       log(sd) ~ normal(mean = log(0.4), sd = 0.2),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ) |>
     add_priors(
       log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     add_priors(
       log(mean_length_old - mean_length_young) ~
         normal(mean = log(440), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     )
   # A prior on a parameter by year with a mean for each year, on the log
   # scale.
   per_year_prior <- add_priors(
     default_parameters, log(Fmort) ~ normal(mean = -1, sd = 0.5),
-    module_name = "Fleet", fleet = "fleet1"
+    module = "Fleet", fleet = "fleet1"
   )
   per_year_mean <- per_year_prior |>
     dplyr::filter(label == "Fmort", fleet %in% "fleet1") |>
     dplyr::mutate(
       label = "expected_mean", value = -(seq_along(label)) / 10,
-      estimation_type = "constant", target_label = "log_Fmort",
+      estimation_type = "not_estimated", target_label = "log_Fmort",
       distribution_type = "prior", distribution = "Dnorm"
     )
   per_year_prior <- per_year_prior |>
@@ -187,9 +187,9 @@ core_configurations <- function() {
   # A process with 1 sd for each year.
   process_sd_by_year <- add_process(
     default_parameters, log(Fmort) ~ 1 + (1 | year),
-    module_name = "Fleet", fleet = "fleet1",
+    module = "Fleet", fleet = "fleet1",
     estimation_type = "fixed_effects",
-    sd = list(value = 0.5, estimation_type = "constant")
+    sd = list(value = 0.5, estimation_type = "not_estimated")
   )
   sd_rows <- dplyr::filter(
     process_sd_by_year, label == "sd", target_label %in% "log_Fmort"
@@ -213,7 +213,7 @@ core_configurations <- function() {
     iid_inflection_point = list(
       parameters = add_process(
         default_parameters, inflection_point ~ 1 + (1 | year),
-        module_name = "Selectivity", fleet = "fleet1"
+        module = "Selectivity", fleet = "fleet1"
       ),
       data = data_big
     ),
@@ -221,44 +221,44 @@ core_configurations <- function() {
       parameters = add_process(
         default_parameters,
         log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ),
       data = data_big
     ),
     rw_slope = list(
       parameters = add_process(
         default_parameters, slope ~ rw(1 | year),
-        module_name = "Selectivity", fleet = "survey1"
+        module = "Selectivity", fleet = "survey1"
       ),
       data = data_big
     ),
     iid_log_M_age_year = list(
       parameters = add_process(
         default_parameters, log(M) ~ 1 + (1 | age:year),
-        module_name = "NaturalMortality", data = data_4_model
+        module = "NaturalMortality", data = data_4_model
       ),
       data = data_big
     ),
     correlated_selectivity = list(
       parameters = add_process(
         default_parameters, cbind(inflection_point, slope) ~ 1 + (1 | year),
-        module_name = "Selectivity", fleet = "fleet1"
+        module = "Selectivity", fleet = "fleet1"
       ),
       data = data_big
     ),
     penalized_log_q = list(
       parameters = add_process(
         default_parameters, log(q) ~ 1 + (1 | year),
-        module_name = "Catchability", fleet = "survey1",
+        module = "Catchability", fleet = "survey1",
         estimation_type = "fixed_effects",
-        sd = list(value = 0.3, estimation_type = "constant")
+        sd = list(value = 0.3, estimation_type = "not_estimated")
       ),
       data = data_big
     ),
     blocks_log_Fmort = list(
       parameters = add_process(
         default_parameters, log(Fmort) ~ cut(year, c(-Inf, 10, 20, Inf)),
-        module_name = "Fleet", fleet = "fleet1"
+        module = "Fleet", fleet = "fleet1"
       ),
       data = data_big
     ),
@@ -268,7 +268,7 @@ core_configurations <- function() {
     prior_on_constant = list(
       parameters = add_priors(
         default_parameters, log(R0) ~ normal(mean = 14, sd = 1),
-        module_name = "Recruitment"
+        module = "Recruitment"
       ),
       data = data_big
     ),
@@ -316,13 +316,13 @@ core_configurations <- function() {
     age_comp_only = with_default_parameters(data_age_only)
   )
   forms <- FIMS:::declared_forms()
-  for (module_name in names(forms)) {
-    for (module_type in names(forms[[module_name]])) {
-      name <- paste0(FIMS:::pascal_to_snake(module_name), "_", module_type)
-      data <- with_form_data(data_big, module_name, module_type)
+  for (module in names(forms)) {
+    for (form in names(forms[[module]])) {
+      name <- paste0(FIMS:::pascal_to_snake(module), "_", form)
+      data <- with_form_data(data_big, module, form)
       configurations[[name]] <- list(
         parameters = with_form(
-          default_parameters, FIMSFrame(data), module_name, module_type
+          default_parameters, FIMSFrame(data), module, form
         ),
         data = data
       )
@@ -334,7 +334,7 @@ core_configurations <- function() {
   configurations[["catchability_Power"]][["parameters"]] <-
     configurations[["catchability_Power"]][["parameters"]] |>
     dplyr::mutate(
-      is_power = module_name %in% "Catchability" & label %in% "power",
+      is_power = module %in% "Catchability" & label %in% "power",
       value = dplyr::if_else(is_power, 0.1, value),
       estimation_type = dplyr::if_else(
         is_power, "fixed_effects", estimation_type
@@ -347,7 +347,7 @@ core_configurations <- function() {
   configurations[["natural_mortality_WeightBased"]][["parameters"]] <-
     configurations[["natural_mortality_WeightBased"]][["parameters"]] |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name %in% "NaturalMortality" &
+      module %in% "NaturalMortality" &
         label %in% c("M_ref", "weight_exponent"),
       "fixed_effects", estimation_type
     ))

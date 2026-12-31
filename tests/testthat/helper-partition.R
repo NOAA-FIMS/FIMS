@@ -34,15 +34,15 @@ data_with_axis <- function(axis = "sex",
 #' @param axis The axis.
 #' @param change A function of the rows' values and a level that gives the
 #'   level's values.
-#' @param module_name The module of the label, such as "NaturalMortality" for
+#' @param module The module of the label, such as "NaturalMortality" for
 #'   "M".
 split_population_rows <- function(parameters, label, axis, change,
-                                  module_name = "Population") {
+                                  module = "Population") {
   rows <- dplyr::filter(
-    parameters, module_name == .env[["module_name"]], label == .env[["label"]]
+    parameters, module == .env[["module"]], label == .env[["label"]]
   )
   levels <- unique(stats::na.omit(
-    parameters[[axis]][parameters[["module_name"]] %in% "Partition"]
+    parameters[[axis]][parameters[["module"]] %in% "Partition"]
   ))
   split_rows <- purrr::map(levels, \(level) {
     dplyr::mutate(rows, value = change(value, level), "{axis}" := level)
@@ -50,7 +50,7 @@ split_population_rows <- function(parameters, label, axis, change,
     dplyr::bind_rows()
   dplyr::filter(
     parameters,
-    !(module_name == .env[["module_name"]] & label == .env[["label"]])
+    !(module == .env[["module"]] & label == .env[["label"]])
   ) |>
     dplyr::bind_rows(split_rows)
 }
@@ -76,7 +76,7 @@ uniform_partition <- function(parameters, axis = "sex",
     add_recruitment_split(!!axis := shares) |>
     split_population_rows("init_naa", axis, \(value, level) {
       value / n_levels
-    }, module_name = "InitialNumbers") |>
+    }, module = "InitialNumbers") |>
     dplyr::mutate(map_group = dplyr::if_else(
       label %in% "init_naa", as.integer(age), map_group
     )) |>

@@ -32,7 +32,7 @@ two_sex_parameters <- setup_default_parameters(data = FIMSFrame(data_big)) |>
   uniform_partition() |>
   split_population_rows("M", "sex", \(value, level) {
     value * c(female = 1, male = 1.2)[[level]]
-  }, module_name = "NaturalMortality")
+  }, module = "NaturalMortality")
 
 ## IO correctness ----
 test_that("`simulate_fims()` works with correct inputs", {
@@ -128,7 +128,7 @@ test_that("`simulate_fims()` returns correct outputs for edge cases", {
   # With random effects kept, the recruitment deviations stay at their
   # values in the fit, 0. When they are redrawn, they are Normal(0, sd).
   recruitment_sd <- default_parameters |>
-    dplyr::filter(module_name == "Recruitment", label == "sd") |>
+    dplyr::filter(module == "Recruitment", label == "sd") |>
     dplyr::pull(value)
   # 40 deviations: the 29 years after the first, the first year and the 10
   # cohorts before it in the first-year numbers at age (Equilibrium).
@@ -314,14 +314,14 @@ test_that("`redraw_random_effects()` redraws a process with constant values from
     parameters <- setup_default_parameters(data_10_years) |>
       add_process(
         formula,
-        module_name = "Catchability",
+        module = "Catchability",
         fleet = "survey1",
-        sd = list(value = process_sd, estimation_type = "constant"),
-        rho = list(value = rho, estimation_type = "constant")
+        sd = list(value = process_sd, estimation_type = "not_estimated"),
+        rho = list(value = rho, estimation_type = "not_estimated")
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" & timing %in% c(5, 10),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ))
     fit <- suppressWarnings(initialize_fims(parameters, data = data_10_years)) |>
       fit_fims(optimize = FALSE)
@@ -408,21 +408,21 @@ test_that("`redraw_random_effects()` redraws a random walk by age across constan
   age_specific <- setup_default_Selectivity(
     data = data_10_years,
     fleet = "survey1",
-    module_type = "AgeSpecific"
+    form = "AgeSpecific"
   ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      age == 6, "constant", estimation_type
+      age == 6, "not_estimated", estimation_type
     ))
   process_sd <- 0.4
   target <- "Selectivity.survey1.logit_sel_at_age"
   fit <- setup_default_parameters(data_10_years) |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "survey1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet %in% "survey1")) |>
     dplyr::bind_rows(age_specific) |>
     add_process(
       logit(sel_at_age) ~ rw(1 | age),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "survey1",
-      sd = list(value = process_sd, estimation_type = "constant")
+      sd = list(value = process_sd, estimation_type = "not_estimated")
     ) |>
     initialize_fims(data = data_10_years) |>
     fit_fims(optimize = FALSE)
@@ -463,9 +463,9 @@ test_that("`redraw_random_effects()` redraws a correlated process with its corre
   fit <- setup_default_parameters(data_10_years) |>
     add_process(
       cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1",
-      sd = list(value = sds[1], estimation_type = "constant")
+      sd = list(value = sds[1], estimation_type = "not_estimated")
     ) |>
     dplyr::mutate(
       value = dplyr::case_when(
@@ -474,7 +474,7 @@ test_that("`redraw_random_effects()` redraws a correlated process with its corre
         .default = value
       ),
       estimation_type = dplyr::if_else(
-        label == "cholesky_correlation", "constant", estimation_type
+        label == "cholesky_correlation", "not_estimated", estimation_type
       )
     ) |>
     initialize_fims(data = data_10_years) |>
@@ -528,17 +528,17 @@ test_that("`redraw_random_effects()` redraws log_r as the stock-recruit curve pl
     iid = list(
       parameters = add_process(
         free, log_r ~ (1 | year),
-        module_name = "Recruitment", data = data_missing,
-        sd = list(value = process_sd, estimation_type = "constant")
+        module = "Recruitment", data = data_missing,
+        sd = list(value = process_sd, estimation_type = "not_estimated")
       ),
       residuals = iid_residuals
     ),
     ar1 = list(
       parameters = add_process(
         free, log_r ~ ar1(1 | year),
-        module_name = "Recruitment", data = data_missing,
-        sd = list(value = process_sd, estimation_type = "constant"),
-        rho = list(value = rho, estimation_type = "constant")
+        module = "Recruitment", data = data_missing,
+        sd = list(value = process_sd, estimation_type = "not_estimated"),
+        rho = list(value = rho, estimation_type = "not_estimated")
       ),
       residuals = ar1_residuals
     )
@@ -577,7 +577,7 @@ test_that("refits to data simulated with redrawn log_r estimate its sd", {
     setup_default_parameters(initial_numbers = "Free") |>
     add_process(
       log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_missing,
+      module = "Recruitment", data = data_missing,
       sd = list(value = 0.2, estimation_type = "fixed_effects")
     ) |>
     initialize_fims(data = data_missing) |>
@@ -632,7 +632,7 @@ test_that("`simulate_fims()` returns correct error messages", {
   part_random_fit <- setup_default_parameters(data_10_years) |>
     add_process(
       cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
@@ -650,7 +650,7 @@ test_that("`simulate_fims()` returns correct error messages", {
   one_year_fixed_fit <- setup_default_parameters(data_10_years) |>
     add_process(
       cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(

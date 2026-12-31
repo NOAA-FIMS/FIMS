@@ -17,20 +17,20 @@
 default_parameters <- setup_default_parameters(data_10_years)
 separate_parameters <- default_parameters |>
   add_process(inflection_point ~ 1 + (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   ) |>
   add_process(slope ~ 1 + (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   )
 correlated_parameters <- default_parameters |>
   add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   )
 # The correlation row held constant at a free value.
 with_correlation <- function(parameters, free_value) {
   is_correlation <- parameters[["label"]] == "cholesky_correlation"
   parameters[["value"]][is_correlation] <- free_value
-  parameters[["estimation_type"]][is_correlation] <- "constant"
+  parameters[["estimation_type"]][is_correlation] <- "not_estimated"
   parameters
 }
 target_names <- paste0("Selectivity.fleet1.", c("inflection_point", "slope"))
@@ -40,14 +40,14 @@ target_names <- paste0("Selectivity.fleet1.", c("inflection_point", "slope"))
 # column (pairs a:b, a:c, b:c), and the correlation matrix is that of L L'.
 three_targets <- c("inflection_point_asc", "slope_asc", "inflection_point_desc")
 three_target_parameters <- default_parameters |>
-  dplyr::filter(!(module_name == "Selectivity" & fleet %in% "fleet1")) |>
+  dplyr::filter(!(module == "Selectivity" & fleet %in% "fleet1")) |>
   dplyr::bind_rows(
     setup_default_Selectivity(data_10_years, "fleet1", "DoubleLogistic")
   ) |>
   add_process(
     cbind(inflection_point_asc, slope_asc, inflection_point_desc) ~
       1 + (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   )
 three_free_values <- c(0.3, -0.5, 0.2)
 # With L = [1 0 0; x1 1 0; x2 x3 1], L L' = [1 x1 x2; x1 1 + x1^2 x1 x2 + x3;
@@ -304,7 +304,7 @@ test_that("`get_estimates()` reads the correlations' standard errors from the sd
   is_correlation <- three_target_parameters[["label"]] == "cholesky_correlation"
   is_target <- three_target_parameters[["label"]] %in% three_targets &
     three_target_parameters[["fleet"]] %in% "fleet1"
-  is_recruitment <- three_target_parameters[["module_name"]] == "Recruitment"
+  is_recruitment <- three_target_parameters[["module"]] == "Recruitment"
   parameters <- three_target_parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
@@ -315,7 +315,7 @@ test_that("`get_estimates()` reads the correlations' standard errors from the sd
       estimation_type = dplyr::case_when(
         is_target ~ "random_effects",
         is_correlation & !target_label %in% pairs[2] ~ "fixed_effects",
-        .default = "constant"
+        .default = "not_estimated"
       ),
       distribution_type = dplyr::if_else(
         is_recruitment, NA_character_, distribution_type
@@ -360,7 +360,7 @@ test_that("`get_estimates()` reads the correlations' standard errors from the sd
 test_that("`correlated_processes()` joins the processes of 2 fleets into 2 dmvnorm densities", {
   input <- correlated_parameters |>
     add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "survey1"
+      module = "Selectivity", fleet = "survey1"
     ) |>
     initialize_fims(data_10_years)
   process <- Filter(
@@ -418,8 +418,8 @@ test_that("`correlated_processes()` returns correct error messages", {
         label == "slope", "ar1", re_structure
       )) |>
       dplyr::bind_rows(tibble::tibble(
-        module_name = "Selectivity", fleet = "fleet1", label = "rho",
-        value = 0, estimation_type = "constant", distribution_type = "process",
+        module = "Selectivity", fleet = "fleet1", label = "rho",
+        value = 0, estimation_type = "not_estimated", distribution_type = "process",
         target_label = "slope"
       )) |>
       initialize_fims(data_10_years),
@@ -431,7 +431,7 @@ test_that("`correlated_processes()` returns correct error messages", {
   expect_error(
     object = correlated_parameters |>
       dplyr::mutate(estimation_type = dplyr::if_else(
-        label == "slope" & timing %in% 3, "constant", estimation_type
+        label == "slope" & timing %in% 3, "not_estimated", estimation_type
       )) |>
       initialize_fims(data_10_years) |>
       suppressWarnings(),
@@ -439,7 +439,7 @@ test_that("`correlated_processes()` returns correct error messages", {
   )
   # Fleet1's slope process on 1 value, the same in every year, with 1 mean.
   one_slope <- correlated_parameters |>
-    dplyr::mutate(is_slope_value = module_name == "Selectivity" &
+    dplyr::mutate(is_slope_value = module == "Selectivity" &
       fleet %in% "fleet1" & (label == "slope" |
       (label == "expected_mean" & target_label %in% "slope"))) |>
     dplyr::filter(!is_slope_value | timing == 1) |>
@@ -473,9 +473,9 @@ test_that("`correlated_processes()` returns correct error messages", {
   # can make the objective unbounded.
   penalized <- default_parameters |>
     add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "fleet1",
+      module = "Selectivity", fleet = "fleet1",
       estimation_type = "fixed_effects",
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     )
   #' @description Test that `initialize_fims()` warns for penalized (fixed effects) correlated targets whose correlation is estimated, as the objective is unbounded as it goes to 1 or -1.
   expect_warning(
@@ -494,23 +494,23 @@ test_that("`correlated_processes()` returns correct error messages", {
       add_priors(
         `inflection_point:slope_cholesky_correlation` ~
           normal(mean = 0, sd = 0.5),
-        module_name = "Selectivity", fleet = "fleet1"
+        module = "Selectivity", fleet = "fleet1"
       ) |>
       initialize_fims(data_10_years)
   )
   # With 3 targets, each row without a prior still leaves the objective
   # unbounded.
   three_penalized <- default_parameters |>
-    dplyr::filter(!(module_name == "Selectivity" & fleet %in% "fleet1")) |>
+    dplyr::filter(!(module == "Selectivity" & fleet %in% "fleet1")) |>
     dplyr::bind_rows(
       setup_default_Selectivity(data_10_years, "fleet1", "DoubleLogistic")
     ) |>
     add_process(
       cbind(inflection_point_asc, slope_asc, inflection_point_desc) ~
         1 + (1 | year),
-      module_name = "Selectivity", fleet = "fleet1",
+      module = "Selectivity", fleet = "fleet1",
       estimation_type = "fixed_effects",
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     )
   #' @description Test that `initialize_fims()` warns for 3 penalized correlated targets when only 1 of the 3 estimated correlation rows has a prior.
   expect_warning(
@@ -518,7 +518,7 @@ test_that("`correlated_processes()` returns correct error messages", {
       add_priors(
         `inflection_point_asc:slope_asc_cholesky_correlation` ~
           normal(mean = 0, sd = 0.5),
-        module_name = "Selectivity", fleet = "fleet1"
+        module = "Selectivity", fleet = "fleet1"
       ) |>
       initialize_fims(data_10_years),
     regexp = "correlations\\s+are\\s+estimated"
@@ -526,14 +526,14 @@ test_that("`correlated_processes()` returns correct error messages", {
   # A prior on fleet1's correlation leaves survey1's correlation unbounded.
   two_fleets_penalized <- penalized |>
     add_process(cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "survey1",
+      module = "Selectivity", fleet = "survey1",
       estimation_type = "fixed_effects",
-      sd = list(value = 0.3, estimation_type = "constant")
+      sd = list(value = 0.3, estimation_type = "not_estimated")
     ) |>
     add_priors(
       `inflection_point:slope_cholesky_correlation` ~
         normal(mean = 0, sd = 0.5),
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     )
   warnings <- testthat::capture_warnings(
     initialize_fims(two_fleets_penalized, data_10_years)

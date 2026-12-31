@@ -18,12 +18,12 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
   #' @description Test that the default natural mortality is the AgeSpecific form, with 1 constant M of 0.2 for every age and year.
   expect_equal(
     object = age_specific[
-      c("module_name", "module_type", "label", "age", "timing", "value", "estimation_type")
+      c("module", "form", "label", "age", "timing", "value", "estimation_type")
     ],
     expected = tibble::tibble(
-      module_name = "NaturalMortality", module_type = "AgeSpecific",
+      module = "NaturalMortality", form = "AgeSpecific",
       label = "M", age = NA_real_, timing = NA_integer_, value = 0.2,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   )
   #' @description Test that the rows have every column of the parameter tibble, in its order.
@@ -39,18 +39,18 @@ test_that("setup_default_NaturalMortality() works with correct inputs", {
     expected = tibble::tibble(
       label = c("M_ref", "weight_exponent", "reference_age"),
       value = c(0.2, -0.288, max(ages)),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   )
   #' @description Test that setup_default_parameters() writes the NaturalMortality rows just before the InitialNumbers and Population rows, and no Population M rows.
   expect_equal(
     object = setup_default_parameters(data_4_model) |>
       dplyr::filter(
-        module_name %in% c("NaturalMortality", "InitialNumbers", "Population")
+        module %in% c("NaturalMortality", "InitialNumbers", "Population")
       ) |>
-      dplyr::distinct(module_name, label),
+      dplyr::distinct(module, label),
     expected = tibble::tibble(
-      module_name = c("NaturalMortality", "InitialNumbers", "Population"),
+      module = c("NaturalMortality", "InitialNumbers", "Population"),
       label = c("M", "log_init_rzero_offset", "proportion_female")
     )
   )

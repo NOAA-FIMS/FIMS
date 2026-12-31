@@ -17,15 +17,15 @@ test_that("setup_default_Retention() works with correct inputs", {
   #' @description Test that the default retention is the Logistic form, with every fish kept where the form is 1, every discard dead and every row constant.
   expect_equal(
     object = logistic[c(
-      "module_name", "fleet", "module_type", "label", "value",
+      "module", "fleet", "form", "label", "value",
       "estimation_type"
     )],
     expected = tibble::tibble(
-      module_name = "Retention", fleet = "fleet1", module_type = "Logistic",
+      module = "Retention", fleet = "fleet1", form = "Logistic",
       label = c(
         "inflection_point", "slope", "asymptote", "discard_mortality"
       ),
-      value = c(2, 1, stats::plogis(20), 1), estimation_type = "constant"
+      value = c(2, 1, stats::plogis(20), 1), estimation_type = "not_estimated"
     )
   )
   #' @description Test that the rows have every column of the parameter tibble, in its order.
@@ -44,7 +44,7 @@ test_that("setup_default_Retention() works with correct inputs", {
   )
   #' @description Test that setup_default_parameters() writes no Retention rows, so every fleet keeps every fish it catches.
   expect_false(
-    "Retention" %in% setup_default_parameters(data_4_model)[["module_name"]]
+    "Retention" %in% setup_default_parameters(data_4_model)[["module"]]
   )
 })
 

@@ -8,7 +8,7 @@
 # object id of their own, so type_id is NA on every row.
 
 estimate_columns <- c(
-  "module_name", "module_id", "module_type", "label", "type", "type_id",
+  "module", "module_id", "form", "label", "type", "type_id",
   "parameter_id", "fleet", "year", "age", "length", "input", "estimated",
   "expected", "observed", "estimation_type", "uncertainty", "distribution",
   "fitted_uncertainty", "input_type", "lpdf", "likelihood", "log_sd",
@@ -53,7 +53,7 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
       # each other population module is 1. The Population module's own rows
       # have no id.
       module_id = dplyr::case_when(
-        .data[["module_name"]] == "Population" ~ NA_integer_,
+        .data[["module"]] == "Population" ~ NA_integer_,
         is.na(.data[["fleet"]]) ~ 1L,
         .default = match(.data[["fleet"]], fleets)
       ),
@@ -144,7 +144,7 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
   is_log <- parameter_table[["working_scale"]] %in% "log"
   estimated[is_log] <- exp(estimated[is_log])
   is_logit <- parameter_table[["working_scale"]] %in% "logit"
-  is_growth_logit <- is_logit & parameter_table[["module_name"]] %in% "Growth"
+  is_growth_logit <- is_logit & parameter_table[["module"]] %in% "Growth"
   lower <- parameter_table[["lower"]]
   upper <- parameter_table[["upper"]]
   if (any(is_growth_logit)) {
@@ -183,7 +183,7 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
     # their covariance. The sdreport has no covariance of a random effect
     # with another parameter, so then se(L2) is NA. With L1 estimated, it is
     # NA too when L1 or L2 has more than 1 value, as by year.
-    is_young <- parameter_table[["module_name"]] %in% "Growth" &
+    is_young <- parameter_table[["module"]] %in% "Growth" &
       parameter_table[["original_label"]] %in% "mean_length_young"
     covariance_names <- c(
       parameter_table[["rtmb_name"]][is_log_difference],
@@ -247,10 +247,10 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
   # the other growth inputs.
   reference_ages <- input[["tibble"]] |>
     dplyr::filter(
-      .data[["module_name"]] == "Growth",
+      .data[["module"]] == "Growth",
       grepl("^reference_age", .data[["label"]])
     ) |>
-    dplyr::mutate(estimated = .data[["value"]], estimation_type = "constant")
+    dplyr::mutate(estimated = .data[["value"]], estimation_type = "not_estimated")
   dplyr::bind_rows(parameter_table, reference_ages) |>
     dplyr::mutate(
       type = "vector",
@@ -314,7 +314,7 @@ correlation_rows <- function(parameter_table, densities, sdreport) {
         paste(fixed_names, fixed_levels)
       )
       is_fixed <- !is.na(index)
-      is_constant <- free_rows[["estimation_type"]] == "constant"
+      is_constant <- free_rows[["estimation_type"]] == "not_estimated"
       if (any(is_fixed) && all(is_fixed | is_constant)) {
         covariance <- matrix(0, length(free_values), length(free_values))
         covariance[is_fixed, is_fixed] <-
@@ -327,7 +327,7 @@ correlation_rows <- function(parameter_table, densities, sdreport) {
     }
     rows[[length(rows) + 1]] <- free_rows |>
       dplyr::select(dplyr::any_of(c(
-        "module_name", "module_type", "fleet", "transition_name", "label"
+        "module", "form", "fleet", "transition_name", "label"
       ))) |>
       dplyr::mutate(
         label = sub("cholesky_correlation$", "correlation", .data[["label"]]),
@@ -354,7 +354,7 @@ fill_process_columns <- function(estimates, input, values, model) {
     target <- which(estimates[["name"]] %in% target_name)
     estimation_type <- estimates[["estimation_type"]][target]
     is_random <- all(
-      estimation_type[estimation_type != "constant"] == "random_effects"
+      estimation_type[estimation_type != "not_estimated"] == "random_effects"
     )
     if (density[["distribution_type"]] != "process" || !is_random) {
       next
@@ -479,7 +479,7 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
       n_earlier_values <- n_earlier_values + length(value)
       rows[[length(rows) + 1]] <- dplyr::bind_cols(
         tibble::tibble(
-          module_name = if (is_fleet) "Fleet" else "Population",
+          module = if (is_fleet) "Fleet" else "Population",
           label = name, fleet = group[["fleet"]],
           year = dimensions[["year"]], age = dimensions[["age"]],
           length = dimensions[["length"]],
@@ -554,7 +554,7 @@ weight_at_age_rows <- function(input) {
   model_data <- input[["model_data"]]
   # The model has 1 population.
   population <- model_data[["populations"]][[1]]
-  if (population[["module_types"]][["growth"]] != "EWAA") {
+  if (population[["forms"]][["growth"]] != "EWAA") {
     return(NULL)
   }
   weight_at_age <- population[["growth_inputs"]][["weight_at_age"]]
@@ -563,11 +563,11 @@ weight_at_age_rows <- function(input) {
   )
   weights <- flatten_by_year(weight_at_age)
   tibble::tibble(
-    module_name = "Growth", module_type = "EWAA", label = "weight_at_age",
+    module = "Growth", form = "EWAA", label = "weight_at_age",
     type = "vector", year = dimensions[["year"]], age = dimensions[["age"]],
     input = weights,
     estimated = weights,
-    estimation_type = "constant"
+    estimation_type = "not_estimated"
   )
 }
 
@@ -590,12 +590,12 @@ maturity_at_age_rows <- function(input) {
   )
   proportions <- flatten_by_year(maturity_at_age)
   tibble::tibble(
-    module_name = "Maturity", module_type = "Empirical",
+    module = "Maturity", form = "Empirical",
     label = "maturity_at_age", type = "vector", year = dimensions[["year"]],
     age = dimensions[["age"]],
     input = proportions,
     estimated = proportions,
-    estimation_type = "constant"
+    estimation_type = "not_estimated"
   )
 }
 

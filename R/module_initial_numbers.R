@@ -60,7 +60,7 @@ cohort_log_devs <- function(initial_devs, n_ages) {
   by_age
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function,
+# Forms, by the `form` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R). The model
 # reads the initial numbers once, so no parameter varies by year.
 initial_numbers_forms <- list(
@@ -73,7 +73,7 @@ initial_numbers_forms <- list(
       tibble::tibble(
         label = "log_init_rzero_offset",
         value = 0,
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
     },
     inputs = c("unfished_numbers_at_age", "cohort_log_devs"),
@@ -127,15 +127,15 @@ initial_numbers_declaration <- list(
 #' Does an initial numbers form read the recruitment deviations of its
 #' cohorts?
 #'
-#' @param module_type The InitialNumbers form.
+#' @param form The InitialNumbers form.
 #' @noRd
-initial_numbers_reads_cohort_devs <- function(module_type) {
-  "cohort_log_devs" %in% initial_numbers_forms[[module_type]][["inputs"]]
+initial_numbers_reads_cohort_devs <- function(form) {
+  "cohort_log_devs" %in% initial_numbers_forms[[form]][["inputs"]]
 }
 
 #' Numbers at age in the first model year
 #'
-#' @param module_type The InitialNumbers form.
+#' @param form The InitialNumbers form.
 #' @param parameters The InitialNumbers parameters by label, or 1 set of
 #'   them with axes.
 #' @param inputs The inputs a form can read, by name: `age`, the ages in
@@ -143,10 +143,10 @@ initial_numbers_reads_cohort_devs <- function(module_type) {
 #'   the ones it names.
 #' @return Numbers at age.
 #' @noRd
-initial_numbers_at_age <- function(module_type, parameters, inputs) {
-  form_inputs <- initial_numbers_forms[[module_type]][["inputs"]]
+initial_numbers_at_age <- function(form, parameters, inputs) {
+  form_inputs <- initial_numbers_forms[[form]][["inputs"]]
   do.call(call_module, c(
-    list(lapply(initial_numbers_forms, `[[`, "evaluate"), module_type),
+    list(lapply(initial_numbers_forms, `[[`, "evaluate"), form),
     inputs[form_inputs],
     list(parameters = parameters)
   ))
@@ -168,7 +168,7 @@ initial_numbers_at_age <- function(module_type, parameters, inputs) {
 check_initial_numbers_rows <- function(parameters, ages) {
   form <- Filter(
     initial_numbers_reads_cohort_devs,
-    module_type(parameters, "InitialNumbers")
+    module_form(parameters, "InitialNumbers")
   )
   if (length(form) == 0) {
     return(invisible(TRUE))
@@ -176,7 +176,7 @@ check_initial_numbers_rows <- function(parameters, ages) {
   check_rows <- "Use {.code setup_default_parameters(data, initial_numbers =
     \"Free\")} for initial numbers from {.val init_naa} instead."
   recruitment_labels <- parameters[["label"]][
-    parameters[["module_name"]] %in% "Recruitment"
+    parameters[["module"]] %in% "Recruitment"
   ]
   if (!any(c("log_devs", "log_r") %in% recruitment_labels)) {
     cli::cli_abort(c(
@@ -184,7 +184,7 @@ check_initial_numbers_rows <- function(parameters, ages) {
       recruitment rows, but the Recruitment rows have neither.",
       "i" = "{.fn setup_default_parameters} writes {.val log_devs} rows, the
       recruitment deviations. {.code add_process(log_r ~ (1 | year),
-      module_name = \"Recruitment\", data = data)} writes {.val log_r}
+      module = \"Recruitment\", data = data)} writes {.val log_r}
       rows.",
       "i" = check_rows
     ))
@@ -199,7 +199,7 @@ check_initial_numbers_rows <- function(parameters, ages) {
     ))
   }
   n_offsets <- sum(
-    parameters[["module_name"]] %in% "InitialNumbers" &
+    parameters[["module"]] %in% "InitialNumbers" &
       parameters[["label"]] %in% "log_init_rzero_offset"
   )
   if (n_offsets != 1) {
@@ -208,7 +208,7 @@ check_initial_numbers_rows <- function(parameters, ages) {
       row, but the InitialNumbers rows have {.val {n_offsets}}.",
       "i" = "The offset on log R0 is 1 value for every age and category.
       {.code setup_default_InitialNumbers(data)} gives its row.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module
       == \"InitialNumbers\")}."
     ))
   }

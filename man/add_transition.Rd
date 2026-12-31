@@ -10,7 +10,7 @@ add_transition(
   axis,
   from = NULL,
   to = NULL,
-  module_type = c("Logistic", "AdditiveLogistic"),
+  form = c("Logistic", "AdditiveLogistic"),
   ...,
   estimation_type = "fixed_effects",
   data = NULL
@@ -27,7 +27,7 @@ add_transition(
 a flow form such as Logistic. A matrix form such as AdditiveLogistic
 takes neither.}
 
-\item{module_type}{The form: \code{"Logistic"} or \code{"AdditiveLogistic"}.}
+\item{form}{The form: \code{"Logistic"} or \code{"AdditiveLogistic"}.}
 
 \item{...}{The form's parameters, named, each with 1 value or 1 per flow.
 With none, each starts from a default: half the fish move at the middle
@@ -35,7 +35,7 @@ age of the model with a slope of 1 (Logistic), or 1 fish in 10 takes a
 flow (AdditiveLogistic, logit_probability = log(0.1 / 0.9)).}
 
 \item{estimation_type}{The estimation type of the new rows. They are
-estimated by default. Use \code{"constant"} to fix them at the values given.}
+estimated by default. Use \code{"not_estimated"} to fix them at the values given.}
 
 \item{data}{A FIMSFrame or a data frame that FIMSFrame() accepts, read
 for the model's middle age, the starting inflection point of a Logistic
@@ -74,7 +74,7 @@ so on, which is the order of values given in \code{...}.
 }
 
 The parameter tibble gains 1 row per flow and parameter, with
-\code{module_name} "Transition", the name in \code{transition_name}, the from level
+\code{module} "Transition", the name in \code{transition_name}, the from level
 in the axis column and the to level in the \code{to} column. The rows can be
 edited like any other row. \code{\link[=add_process]{add_process()}} finds them by
 \code{transition_name}, and its formulas can use \code{from} and \code{to}, such as
@@ -87,19 +87,19 @@ parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
   add_partition(sex = c("female", "male")) |>
   add_transition(
     transition_name = "SexChange", axis = "sex", from = "female",
-    to = "male", module_type = "Logistic", inflection_point = 6, slope = 1,
-    estimation_type = "constant"
+    to = "male", form = "Logistic", inflection_point = 6, slope = 1,
+    estimation_type = "not_estimated"
   )
 # Movement between every pair of areas, by from area and year
 parameters <- setup_default_parameters(FIMSFrame(data_big)) |>
   add_partition(area = c("west", "east")) |>
   add_transition(
     transition_name = "Movement", axis = "area",
-    module_type = "AdditiveLogistic"
+    form = "AdditiveLogistic"
   ) |>
   add_process(
     logit_probability ~ from + (1 | from:year),
-    module_name = "Transition", transition_name = "Movement"
+    module = "Transition", transition_name = "Movement"
   )
 }
 }

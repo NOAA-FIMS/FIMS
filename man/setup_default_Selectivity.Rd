@@ -4,7 +4,7 @@
 \alias{setup_default_Selectivity}
 \title{Set up default selectivity parameters}
 \usage{
-setup_default_Selectivity(data, fleet, module_type = "Logistic")
+setup_default_Selectivity(data, fleet, form = "Logistic")
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
@@ -13,7 +13,7 @@ your long input data.}
 \item{fleet}{A string specifying the name of the fleet for which selectivity
 parameters are being created.}
 
-\item{module_type}{A string specifying the desired form of selectivity. Allowable
+\item{form}{A string specifying the desired form of selectivity. Allowable
 forms include Logistic, DoubleLogistic, AgeSpecific and the default is
 Logistic.
 See \code{\link{setup_default_parameters}} for full column descriptions.}
@@ -57,7 +57,7 @@ Add them with \code{\link[=setup_default_Retention]{setup_default_Retention()}}.
 default_selectivity_parameters <- FIMS:::setup_default_Selectivity(
   data = FIMSFrame(data_big),
   fleet = "fleet1",
-  module_type = "Logistic"
+  form = "Logistic"
 )
 }
 }

@@ -38,8 +38,8 @@ with_multipliers <- function(parameters, ...) {
   parameters |>
     dplyr::filter(!(label %in% "Fmort_multiplier" & fleet %in% "fleet1")) |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
-      estimation_type = "constant", ...
+      module = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+      estimation_type = "not_estimated", ...
     ))
 }
 
@@ -187,7 +187,7 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
 
   # Rows written without an estimation_type are constant.
   half_females <- dplyr::bind_rows(two_sex, tibble::tibble(
-    module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+    module = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
     sex = "female", value = 0.5
   ))
   #' @description Test that the schedule core takes an Fmort_multiplier row with no estimation_type, which is constant.
@@ -195,7 +195,7 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     expect_output(get_schedule(half_females, FIMSFrame(two_sex_data)))
   )
   female_f <- dplyr::bind_rows(male_catch, tibble::tibble(
-    module_name = "Fleet", fleet = "fleet1", label = "Fmort",
+    module = "Fleet", fleet = "fleet1", label = "Fmort",
     sex = "female", timing = 1L, value = exp(-200)
   ))
   #' @description Test that the schedule core takes an Fmort row with no estimation_type where the fleet does not fish, as a constant row there is not read.
@@ -222,9 +222,9 @@ test_that("fleet_reach() returns correct outputs for edge cases", {
     setup_default_parameters(total_and_sexes_data, initial_numbers = "Free") |>
       dplyr::rows_update(
         tibble::tibble(
-          module_name = "Recruitment", label = "sd", value = exp(0.1)
+          module = "Recruitment", label = "sd", value = exp(0.1)
         ),
-        by = c("module_name", "label")
+        by = c("module", "label")
       )
   )
   #' @description Test that the schedule core builds a 2-sex model with a total catch and catch by sex in 1 year, as only a model with no partition stops for more than 1 catch row a year.
@@ -287,8 +287,8 @@ test_that("fleet_reach() returns correct error messages", {
     regexp = "no category at a \"Fmort_multiplier\" of 1"
   )
   survey_rows <- dplyr::bind_rows(two_sex, tibble::tibble(
-    module_name = "Fleet", fleet = "survey1", label = "Fmort_multiplier",
-    value = 1, estimation_type = "constant"
+    module = "Fleet", fleet = "survey1", label = "Fmort_multiplier",
+    value = 1, estimation_type = "not_estimated"
   ))
   #' @description Test that the schedule core stops for Fmort_multiplier rows on a survey, which fishes no category.
   expect_error(
@@ -311,7 +311,7 @@ test_that("fleet_reach() returns correct error messages", {
   no_axes_data <- FIMSFrame(data_big)
   survey_process <- add_process(
     setup_default_parameters(no_axes_data), log(Fmort) ~ 1 + (1 | year),
-    module_name = "Fleet", fleet = "survey1"
+    module = "Fleet", fleet = "survey1"
   )
   #' @description Test that the schedule core with no axes stops for a process on the log(Fmort) of a survey, whose random effects nothing reads.
   expect_error(
@@ -345,7 +345,7 @@ test_that("fleet_reach() returns correct error messages", {
   survey_prior <- add_priors(
     setup_default_parameters(no_axes_data),
     Fmort ~ dlnorm(meanlog = -2, sdlog = 1),
-    module_name = "Fleet", fleet = "survey1"
+    module = "Fleet", fleet = "survey1"
   )
   #' @description Test that the schedule core stops for a prior on the Fmort of a survey, which would add to the objective though nothing reads that F.
   expect_error(

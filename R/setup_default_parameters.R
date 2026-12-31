@@ -56,13 +56,13 @@
 #' A `tibble` containing default parameter values and metadata for your model.
 #' Key columns are listed below:
 #' \describe{
-#'   \item{\code{module_name}:}{The name of the FIMS module (e.g.,
+#'   \item{\code{module}:}{The name of the FIMS module (e.g.,
 #'     "Data", "Selectivity", "Recruitment", "Growth", "Maturity"). These
 #'     entries are always written in PascalCase to match the names used in the
 #'     model code.}
 #'   \item{\code{fleet}:}{The name of the fleet the module applies to. This
 #'     will be `NA` for non-fleet-specific modules like "Recruitment".}
-#'   \item{\code{module_type}:}{The specific type of the module (e.g.,
+#'   \item{\code{form}:}{The specific type of the module (e.g.,
 #'     "Logistic" for a "Selectivity" module). This column will always be written
 #'     in PascalCase to match the names used in the model code.}
 #'   \item{\code{label}:}{The parameter name (e.g., "inflection_point").}
@@ -74,7 +74,7 @@
 #'     `NA` gives 1 value for every year. A parameter that varies by year
 #'     needs 1 row for each model year.}
 #'   \item{\code{value}:}{The initial value of the parameter.}
-#'   \item{\code{estimation_type}:}{The estimation type (e.g., "constant",
+#'   \item{\code{estimation_type}:}{The estimation type (e.g., "not_estimated",
 #'     "fixed_effects", "random_effects").}
 #'   \item{\code{distribution_type}:}{The type of distribution (e.g., "data",
 #'     "process"), where a process distribution can refer to a fixed effect or a
@@ -110,14 +110,14 @@
 #'
 #' # Do the same as above except, model fleet1 with double logistic selectivity
 #' # To see the parameters double logistic selectivity needs, run
-#' # setup_default_parameters() with module_type = "DoubleLogistic" as below
+#' # setup_default_parameters() with form = "DoubleLogistic" as below
 #' parameters_with_double_logistic <- updated_parameters |>
-#'   dplyr::filter(!(fleet == "fleet1" & module_name == "Selectivity")) |>
+#'   dplyr::filter(!(fleet == "fleet1" & module == "Selectivity")) |>
 #'   dplyr::bind_rows(
 #'     setup_default_Selectivity(
 #'       data = fims_frame,
 #'       fleet = "fleet1",
-#'       module_type = "DoubleLogistic"
+#'       form = "DoubleLogistic"
 #'     )
 #'   )
 #' }
@@ -174,21 +174,21 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
     cli::cli_inform(c(
       "Maturity-at-age rows found. Maturity defaults to {.val Empirical}.",
       "i" = "For Logistic maturity, replace the Maturity rows:
-      {.code dplyr::filter(parameters, module_name != \"Maturity\") |>
+      {.code dplyr::filter(parameters, module != \"Maturity\") |>
       dplyr::bind_rows(setup_default_Maturity(data, \"Logistic\"))}."
     ))
   }
   maturity_defaults <- setup_default_Maturity(
     data = data,
-    module_type = if (has_maturity_at_age) "Empirical" else "Logistic"
+    form = if (has_maturity_at_age) "Empirical" else "Logistic"
   )
 
   # Create growth parameters
-  growth_module_type <- choose_default_Growth_module_type(data = data)
+  growth_form <- choose_default_Growth_form(data = data)
 
   growth_defaults <- setup_default_Growth(
     data = data,
-    module_type = growth_module_type
+    form = growth_form
   )
 
   # Create natural mortality parameters
@@ -198,7 +198,7 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
   # above
   initial_numbers_defaults <- setup_default_InitialNumbers(
     data = data,
-    module_type = initial_numbers
+    form = initial_numbers
   )
 
   # Create population parameters
@@ -289,9 +289,9 @@ setup_default_init_naa <- function(
 #' FIMS:::setup_default_parameters_template(n_parameters = 3)
 setup_default_parameters_template <- function(n_parameters = 1) {
   template <- tibble::tibble(
-    module_name = NA_character_,
+    module = NA_character_,
     fleet = NA_character_,
-    module_type = NA_character_,
+    form = NA_character_,
     label = NA_character_,
     age = NA_real_,
     length = NA_real_,
@@ -308,7 +308,7 @@ setup_default_parameters_template <- function(n_parameters = 1) {
 # Population weight-at-age rows trigger EWAA. A fleet's rows are its catch and
 # index weight only. Without population rows, length compositions trigger
 # model-derived Growth.
-choose_default_Growth_module_type <- function(data) {
+choose_default_Growth_form <- function(data) {
   is.FIMSFrame(data)
 
   is_weight_row <- data@data[["type"]] %in% "weight_at_age"
@@ -409,8 +409,8 @@ choose_default_Growth_module_type <- function(data) {
 #' fish already in it. So its length can drop from 1 year to the next even
 #' when no fish shrink.
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
-#'   your long input data. Required when `module_type = "VonBertalanffySchnute"`.
-#' @param module_type A character string specifying the type of growth module.
+#'   your long input data. Required when `form = "VonBertalanffySchnute"`.
+#' @param form A character string specifying the type of growth module.
 #'   The default is `"EWAA"`.
 #' @return
 #' A tibble containing default growth parameters. See \code{\link{setup_default_parameters}}
@@ -430,12 +430,12 @@ choose_default_Growth_module_type <- function(data) {
 #' }
 setup_default_Growth <- function(
   data = NULL,
-  module_type = c("EWAA", "VonBertalanffySchnute")
+  form = c("EWAA", "VonBertalanffySchnute")
 ) {
   # Input check
-  module_type <- rlang::arg_match(module_type)
+  form <- rlang::arg_match(form)
 
-  if (identical(module_type, "EWAA")) {
+  if (identical(form, "EWAA")) {
     if (!is.null(data)) {
       is.FIMSFrame(data)
 
@@ -449,7 +449,7 @@ setup_default_Growth <- function(
           population, rows with {.code fleet = NA}.",
           "i" = "Rows with a fleet name give only that fleet's catch and index
           weight.",
-          "i" = "Provide {.val weight_at_age} rows or use {.fn setup_default_Growth} with {.code module_type = \"VonBertalanffySchnute\"}."
+          "i" = "Provide {.val weight_at_age} rows or use {.fn setup_default_Growth} with {.code form = \"VonBertalanffySchnute\"}."
         ))
       }
     }
@@ -458,8 +458,8 @@ setup_default_Growth <- function(
       n_parameters = 1
     ) |>
       dplyr::mutate(
-        module_name = "Growth",
-        module_type = .env$module_type,
+        module = "Growth",
+        form = .env$form,
         label = "weight_at_age"
       )
 
@@ -468,7 +468,7 @@ setup_default_Growth <- function(
 
   if (is.null(data)) {
     cli::cli_abort(c(
-      "{.fn setup_default_Growth} requires {.var data} when {.code module_type = \"VonBertalanffySchnute\"}.",
+      "{.fn setup_default_Growth} requires {.var data} when {.code form = \"VonBertalanffySchnute\"}.",
       "i" = "VonBertalanffySchnute defaults use the model ages to choose reference ages."
     ))
   }
@@ -491,8 +491,8 @@ setup_default_Growth <- function(
   # Bertalanffy parameterization.
   default <- setup_default_parameters_template(n_parameters = 9) |>
     dplyr::mutate(
-      module_name = "Growth",
-      module_type = "VonBertalanffySchnute",
+      module = "Growth",
+      form = "VonBertalanffySchnute",
       label = c(
         "mean_length_young",
         "mean_length_old",
@@ -520,12 +520,12 @@ setup_default_Growth <- function(
         "fixed_effects",
         "fixed_effects",
         "fixed_effects",
-        "constant",
-        "constant",
-        "constant",
-        "constant",
-        "constant",
-        "constant"
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated",
+        "not_estimated"
       )
     )
 
@@ -595,8 +595,8 @@ setup_default_Population <- function(
       label = "proportion_female",
       age = if (length(proportion_female) == 1) NA_real_ else ages,
       value = .env$proportion_female,
-      estimation_type = "constant",
-      module_name = "Population"
+      estimation_type = "not_estimated",
+      module = "Population"
     )
 }
 
@@ -606,9 +606,9 @@ setup_default_Population <- function(
 #' This function sets up default parameters for a selectivity module.
 #' @param fleet A string specifying the name of the fleet for which selectivity
 #'   parameters are being created.
-#' @param module_type A string specifying the desired form of selectivity. Allowable
+#' @param form A string specifying the desired form of selectivity. Allowable
 #'   forms include `r toString(names(selectivity_forms))` and the default is
-#'   `r formals(setup_default_Selectivity)[["module_type"]]`.
+#'   `r formals(setup_default_Selectivity)[["form"]]`.
 #' See \code{\link{setup_default_parameters}} for full column descriptions.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}
@@ -622,13 +622,13 @@ setup_default_Population <- function(
 #' default_selectivity_parameters <- FIMS:::setup_default_Selectivity(
 #'   data = FIMSFrame(data_big),
 #'   fleet = "fleet1",
-#'   module_type = "Logistic"
+#'   form = "Logistic"
 #' )
 #' }
 setup_default_Selectivity <- function(
   data,
   fleet,
-  module_type = "Logistic"
+  form = "Logistic"
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -636,10 +636,10 @@ setup_default_Selectivity <- function(
 
   # The forms and their default rows are in selectivity_forms in
   # R/module_selectivity.R.
-  module_type <- rlang::arg_match(module_type, names(selectivity_forms))
-  default <- form_rows(selectivity_forms, module_type, data) |>
+  form <- rlang::arg_match(form, names(selectivity_forms))
+  default <- form_rows(selectivity_forms, form, data) |>
     dplyr::mutate(
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = .env$fleet
     )
 }
@@ -667,9 +667,9 @@ setup_default_Selectivity <- function(
 #' constant, as its q scales no data.
 #'
 #' @param fleet A character. Name of the fleet.
-#' @param module_type A string specifying the form of catchability. Allowable
+#' @param form A string specifying the form of catchability. Allowable
 #'   forms include `r toString(names(catchability_forms))` and the default is
-#'   `r formals(setup_default_Catchability)[["module_type"]]`.
+#'   `r formals(setup_default_Catchability)[["form"]]`.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default catchability parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -686,13 +686,13 @@ setup_default_Selectivity <- function(
 #' default_catchability_parameters <- setup_default_Catchability(
 #'   data = FIMSFrame(data_big),
 #'   fleet = "survey1",
-#'   module_type = "Power"
+#'   form = "Power"
 #' )
 #' }
 setup_default_Catchability <- function(
   data,
   fleet,
-  module_type = "Linear"
+  form = "Linear"
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -700,10 +700,10 @@ setup_default_Catchability <- function(
 
   # The forms and their default rows are in catchability_forms in
   # R/module_catchability.R.
-  module_type <- rlang::arg_match(module_type, names(catchability_forms))
-  default <- form_rows(catchability_forms, module_type, data) |>
+  form <- rlang::arg_match(form, names(catchability_forms))
+  default <- form_rows(catchability_forms, form, data) |>
     dplyr::mutate(
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = .env$fleet
     )
   fleet_rows <- get_data(data) |>
@@ -714,7 +714,7 @@ setup_default_Catchability <- function(
   if (any(fleet_types %in% data_types_with("source", "survey"))) {
     return(default)
   }
-  dplyr::mutate(default, estimation_type = "constant")
+  dplyr::mutate(default, estimation_type = "not_estimated")
 }
 
 #' Set up default retention parameters
@@ -796,10 +796,10 @@ setup_default_Catchability <- function(
 #'   discards that die.
 #'
 #' @param fleet A character. Name of the fleet.
-#' @param module_type A string specifying the form of retention, 1 of the
+#' @param form A string specifying the form of retention, 1 of the
 #'   selectivity forms. Allowable forms include
 #'   `r toString(names(selectivity_forms))` and the default is
-#'   `r formals(setup_default_Retention)[["module_type"]]`.
+#'   `r formals(setup_default_Retention)[["form"]]`.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default retention parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -813,13 +813,13 @@ setup_default_Catchability <- function(
 #' default_retention_parameters <- setup_default_Retention(
 #'   data = FIMSFrame(data_big),
 #'   fleet = "fleet1",
-#'   module_type = "Logistic"
+#'   form = "Logistic"
 #' )
 #' }
 setup_default_Retention <- function(
   data,
   fleet,
-  module_type = "Logistic"
+  form = "Logistic"
 ) {
   # Input checks
   is.FIMSFrame(data)
@@ -827,12 +827,12 @@ setup_default_Retention <- function(
 
   # The forms and their default rows are in selectivity_forms in
   # R/module_selectivity.R. The Retention labels are in R/module_retention.R.
-  module_type <- rlang::arg_match(module_type, names(selectivity_forms))
+  form <- rlang::arg_match(form, names(selectivity_forms))
   retention_rows <- setup_default_parameters_template(
     n_parameters = length(retention_labels)
   ) |>
     dplyr::mutate(
-      module_type = .env$module_type,
+      form = .env$form,
       label = retention_labels,
       # An asymptote of plogis(20) keeps every fish where the form is 1, and
       # discard_mortality 1 has every discard die.
@@ -842,13 +842,13 @@ setup_default_Retention <- function(
       )
     )
   dplyr::bind_rows(
-    form_rows(selectivity_forms, module_type, data),
+    form_rows(selectivity_forms, form, data),
     retention_rows
   ) |>
     dplyr::mutate(
-      module_name = "Retention",
+      module = "Retention",
       fleet = .env$fleet,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
 }
 
@@ -863,10 +863,10 @@ setup_default_Retention <- function(
 #' Fleets with catch data (`catch` rows of any `disposition`) have Fmort set
 #' to "fixed_effects" at exp(-3), even if they also have index data. Fleets
 #' without catch data, including composition-only fleets, have Fmort set to
-#' "constant" at exp(-200).
+#' "not_estimated" at exp(-200).
 #'
 #' In a year and level in which the fleet caught nothing, a catch of 0 or
-#' retained and discarded catch both 0, Fmort is also "constant" at
+#' retained and discarded catch both 0, Fmort is also "not_estimated" at
 #' exp(-200), so fishing mortality is effectively 0 there. A retained or
 #' discarded catch of 0 alone keeps Fmort estimated, because the fleet may
 #' still have fished, as a bycatch fleet that keeps nothing does.
@@ -875,7 +875,7 @@ setup_default_Retention <- function(
 #'
 #' A fleet with no Retention parameters (rows from [setup_default_Retention()])
 #' keeps every fish, so its retained catch is its catch. Set its Fmort in a
-#' year with a retained catch of 0 to "constant" at exp(-200) by hand.
+#' year with a retained catch of 0 to "not_estimated" at exp(-200) by hand.
 #'
 #' A fleet gets 1 Fmort for each year and set of levels, such as a sex or an
 #' area, in its total catch rows (`catch` rows with `disposition` `NA`). Each
@@ -957,14 +957,14 @@ setup_default_Fleet <- function(
     n_parameters = nrow(cells)
   ) |>
     dplyr::mutate(
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = .env$fleet,
       label = "Fmort",
       # The data store years as doubles, and the parameter tibble as
       # integers.
       timing = as.integer(cells[["timing"]]),
       value = if (has_catch) exp(-3) else exp(-200),
-      estimation_type = if (has_catch) "fixed_effects" else "constant"
+      estimation_type = if (has_catch) "fixed_effects" else "not_estimated"
     ) |>
     dplyr::bind_cols(dplyr::select(cells, -dplyr::any_of(c("timing", "is_zero"))))
 
@@ -976,7 +976,7 @@ setup_default_Fleet <- function(
     dplyr::mutate(
       value = dplyr::if_else(cells[["is_zero"]], exp(-200), .data$value),
       estimation_type = dplyr::if_else(
-        cells[["is_zero"]], "constant", .data$estimation_type
+        cells[["is_zero"]], "not_estimated", .data$estimation_type
       )
     )
 
@@ -987,11 +987,11 @@ setup_default_Fleet <- function(
   multiplier_default <- if (has_catch) {
     setup_default_parameters_template(n_parameters = 1) |>
       dplyr::mutate(
-        module_name = "Fleet",
+        module = "Fleet",
         fleet = .env$fleet,
         label = "Fmort_multiplier",
         value = 1,
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
   }
   # Compile all default parameters into a single list
@@ -1092,10 +1092,10 @@ fishing_cells <- function(cell_rows, amount_rows) {
 #' `weight_exponent` to `"fixed_effects"` to estimate it. `reference_age` is
 #' a whole age, so it is always constant.
 #'
-#' @param module_type A string specifying the form of natural mortality.
+#' @param form A string specifying the form of natural mortality.
 #'   Allowable forms include `r toString(names(natural_mortality_forms))` and
 #'   the default is
-#'   `r formals(setup_default_NaturalMortality)[["module_type"]]`.
+#'   `r formals(setup_default_NaturalMortality)[["form"]]`.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default natural mortality parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -1112,20 +1112,20 @@ fishing_cells <- function(cell_rows, amount_rows) {
 #' \dontrun{
 #' default_natural_mortality_parameters <- setup_default_NaturalMortality(
 #'   data = FIMSFrame(data_big),
-#'   module_type = "WeightBased"
+#'   form = "WeightBased"
 #' )
 #' }
 setup_default_NaturalMortality <- function(
   data,
-  module_type = "AgeSpecific"
+  form = "AgeSpecific"
 ) {
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in natural_mortality_forms in
   # R/module_natural_mortality.R.
-  module_type <- rlang::arg_match(module_type, names(natural_mortality_forms))
-  form_rows(natural_mortality_forms, module_type, data) |>
-    dplyr::mutate(module_name = "NaturalMortality")
+  form <- rlang::arg_match(form, names(natural_mortality_forms))
+  form_rows(natural_mortality_forms, form, data) |>
+    dplyr::mutate(module = "NaturalMortality")
 }
 
 #' Set up default initial numbers at age
@@ -1162,9 +1162,9 @@ setup_default_NaturalMortality <- function(
 #'   \deqn{N_A = \frac{R_0 \exp\left(-\sum_{j < A} M_j\right)}{1 -
 #'   \exp(-M_A)}.}
 #'
-#' @param module_type A string specifying the form of the initial numbers.
+#' @param form A string specifying the form of the initial numbers.
 #'   Allowable forms include `r toString(names(initial_numbers_forms))` and
-#'   the default is `r formals(setup_default_InitialNumbers)[["module_type"]]`.
+#'   the default is `r formals(setup_default_InitialNumbers)[["form"]]`.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default initial numbers parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -1180,22 +1180,22 @@ setup_default_NaturalMortality <- function(
 #' }
 setup_default_InitialNumbers <- function(
   data,
-  module_type = "Equilibrium"
+  form = "Equilibrium"
 ) {
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in initial_numbers_forms in
   # R/module_initial_numbers.R.
-  module_type <- rlang::arg_match(module_type, names(initial_numbers_forms))
-  form_rows(initial_numbers_forms, module_type, data) |>
-    dplyr::mutate(module_name = "InitialNumbers")
+  form <- rlang::arg_match(form, names(initial_numbers_forms))
+  form_rows(initial_numbers_forms, form, data) |>
+    dplyr::mutate(module = "InitialNumbers")
 }
 
 #' Set up default maturity parameters
 #'
 #' @description
 #' This function sets up default parameters for a maturity module.
-#' @param module_type A string specifying the type of maturity module. The
+#' @param form A string specifying the type of maturity module. The
 #'   available options are `r toString(names(maturity_forms))`.
 #'   `"Empirical"` reads the proportion mature at age from the
 #'   `maturity_at_age` rows in `data`. It has no parameters, so it returns 1
@@ -1212,38 +1212,38 @@ setup_default_InitialNumbers <- function(
 #' \dontrun{
 #' default_maturity_parameters <- setup_default_Maturity(
 #'   data = FIMSFrame(data_big),
-#'   module_type = "Logistic"
+#'   form = "Logistic"
 #' )
 #' }
 setup_default_Maturity <- function(
   data,
-  module_type = "Logistic"
+  form = "Logistic"
 ) {
   # Input checks
   is.FIMSFrame(data)
   # The forms and their default rows are in maturity_forms in
   # R/module_maturity.R.
-  module_type <- rlang::arg_match(module_type, names(maturity_forms))
+  form <- rlang::arg_match(form, names(maturity_forms))
   has_maturity_at_age <- any(
     get_data(data)[["type"]] == "maturity_at_age",
     na.rm = TRUE
   )
-  if (module_type == "Empirical" && !has_maturity_at_age) {
+  if (form == "Empirical" && !has_maturity_at_age) {
     cli::cli_abort(c(
       "x" = "The data have no {.code type = \"maturity_at_age\"} rows.",
       "i" = "{.val Empirical} maturity needs these rows. Add them, or use
-      {.code module_type = \"Logistic\"}.",
+      {.code form = \"Logistic\"}.",
       "i" = "Use {.code dplyr::count(get_data(data), type)} to see the types
       in the data."
     ))
   }
-  default <- form_rows(maturity_forms, module_type, data) |>
+  default <- form_rows(maturity_forms, form, data) |>
     # Maturity is not in the likelihood, so its parameters cannot be estimated
     # and are set to constant. See
     # https://github.com/orgs/NOAA-FIMS/discussions/944.
     dplyr::mutate(
-      estimation_type = "constant",
-      module_name = "Maturity"
+      estimation_type = "not_estimated",
+      module = "Maturity"
     )
 }
 
@@ -1281,7 +1281,7 @@ setup_default_DnormDistribution <- function(
     dplyr::mutate(
       label = "sd",
       value = !!value,
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dnorm"
     )
@@ -1331,7 +1331,7 @@ setup_default_DlnormDistribution <- function(
 
   default <- default |>
     dplyr::mutate(
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution_type = input_type,
       distribution = "Dlnorm"
     )
@@ -1341,7 +1341,7 @@ setup_default_DlnormDistribution <- function(
 #'
 #' @description
 #' This function sets up default parameters for the recruitment module of the
-#' population: a stock-recruit form, named in `module_type`, and the
+#' population: a stock-recruit form, named in `form`, and the
 #' recruitment process. The forms are:
 #' * `"BevertonHolt"`, the default: the Beverton-Holt curve with steepness
 #'   (Francis 1992),
@@ -1367,15 +1367,15 @@ setup_default_DlnormDistribution <- function(
 #'
 #' The process is `log_devs`, the log deviations of recruitment from the
 #' form, as random effects. Their years follow `initial_numbers`.
-#' `add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)`
+#' `add_process(log_r ~ (1 | year), module = "Recruitment", data = data)`
 #' replaces them with `log_r`, log recruitment as random effects around the
 #' form. With Free initial numbers, these are 2 ways to write the same model.
 #' Experimental: `log_r` and its inputs may change before FIMS 1.0 (see
 #' [add_process()]).
 #'
-#' @param module_type A string specifying the stock-recruit form. Allowable
+#' @param form A string specifying the stock-recruit form. Allowable
 #'   forms include `r toString(names(recruitment_forms))` and the default is
-#'   `r formals(setup_default_Recruitment)[["module_type"]]`.
+#'   `r formals(setup_default_Recruitment)[["form"]]`.
 #' @param distribution A string specifying the distribution for the recruitment process.
 #'   The available options are
 #'   `r toString(eval(formals(setup_default_Recruitment)[["distribution"]]))`.
@@ -1406,13 +1406,13 @@ setup_default_DlnormDistribution <- function(
 #' \dontrun{
 #' default_recruitment_parameters <- setup_default_Recruitment(
 #'   data = FIMSFrame(data_big),
-#'   module_type = "Ricker",
+#'   form = "Ricker",
 #'   distribution = "Dnorm"
 #' )
 #' }
 setup_default_Recruitment <- function(
   data,
-  module_type = "BevertonHolt",
+  form = "BevertonHolt",
   distribution = c("Dnorm", NA_character_),
   initial_numbers = "Equilibrium"
 ) {
@@ -1420,13 +1420,13 @@ setup_default_Recruitment <- function(
   is.FIMSFrame(data)
   # The forms and their default rows are in recruitment_forms in
   # R/module_recruitment.R.
-  module_type <- rlang::arg_match(module_type, names(recruitment_forms))
+  form <- rlang::arg_match(form, names(recruitment_forms))
   distribution <- rlang::arg_match(distribution)
   initial_numbers <- rlang::arg_match(
     initial_numbers, names(initial_numbers_forms)
   )
 
-  stock_recruit_default <- form_rows(recruitment_forms, module_type, data)
+  stock_recruit_default <- form_rows(recruitment_forms, form, data)
   # Free initial numbers include the first year's recruits, so log_devs start
   # in the 2nd year. Equilibrium initial numbers also read the log_devs of
   # the cohorts in the first-year numbers at age, except the plus group.
@@ -1450,7 +1450,7 @@ setup_default_Recruitment <- function(
   if (is.na(distribution)) {
     log_devs <- dplyr::mutate(
       log_devs,
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution_type = NA_character_
     )
   }
@@ -1478,7 +1478,7 @@ setup_default_Recruitment <- function(
 
   dplyr::bind_rows(stock_recruit_default, log_devs, distribution_default) |>
     dplyr::mutate(
-      module_name = "Recruitment",
-      module_type = .env$module_type
+      module = "Recruitment",
+      form = .env$form
     )
 }

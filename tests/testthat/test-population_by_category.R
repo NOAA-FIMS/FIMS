@@ -17,7 +17,7 @@ two_sex <- setup_default_parameters(data = data_4_model) |>
   uniform_partition() |>
   split_population_rows("M", "sex", \(value, level) {
     value * c(female = 1, male = 1.2)[[level]]
-  }, module_name = "NaturalMortality")
+  }, module = "NaturalMortality")
 fit <- fit_fims(
   initialize_fims(two_sex, FIMSFrame(data_with_axis())),
   optimize = TRUE
@@ -32,7 +32,7 @@ estimates <- get_estimates(fit)
 population_by_sex <- function(label) {
   rows <- dplyr::filter(
     estimates,
-    module_name == "Population", .data[["label"]] == .env[["label"]]
+    module == "Population", .data[["label"]] == .env[["label"]]
   )
   list(
     female = rows[["estimated"]][rows[["sex"]] %in% "female"],

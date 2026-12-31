@@ -165,7 +165,7 @@ with_constant_mean_length_old <- function(rows) {
   dplyr::mutate(
     rows,
     estimation_type = dplyr::if_else(
-      label == "mean_length_old", "constant", estimation_type
+      label == "mean_length_old", "not_estimated", estimation_type
     )
   )
 }

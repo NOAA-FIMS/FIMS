@@ -57,11 +57,11 @@
 #     ) |>
 #     add_transition(
 #       transition_name = "Movement", axis = "area",
-#       module_type = "AdditiveLogistic"
+#       form = "AdditiveLogistic"
 #     ) |>
 #     dplyr::bind_rows(tibble::tibble(
-#       module_name = "Population", label = "spawning_fraction", value = 0.4,
-#       timing = NA_real_, estimation_type = "constant"
+#       module = "Population", label = "spawning_fraction", value = 0.4,
+#       timing = NA_real_, estimation_type = "not_estimated"
 #     ))
 #   get_schedule(parameters, data)
 
@@ -645,11 +645,11 @@ draw <- function() {
 # is needed, and "fact" is a count or an example.
 adding_columns <- c(
   form = "A form", density = "A density", data_type = "A data type",
-  module_type = "A module type"
+  module = "A module type"
 )
 adding_examples <- c(
   form = "such as Logistic selectivity", density = "such as a Student-t",
-  data_type = "such as close-kin pairs", module_type = "such as Retention"
+  data_type = "such as close-kin pairs", module = "such as Retention"
 )
 adding_rows <- list(
   list(
@@ -669,7 +669,7 @@ adding_rows <- list(
       "R/setup_processes.R, for add_process(). New labels join",
       "prior_target_rows()."
     )),
-    module_type = c(
+    module = c(
       edit = "setup_default_<type>() in R/setup_default_parameters.R."
     )
   ),
@@ -688,7 +688,7 @@ adding_rows <- list(
       "No edit: the build reads the entry. A new disposition is the",
       "exception: its rules join the checks of catch and compositions."
     )),
-    module_type = c(edit = paste(
+    module = c(edit = paste(
       "A check in initialize_fims(), only for a rule its declaration cannot",
       "hold, as check_retention_rows()."
     ))
@@ -703,7 +703,7 @@ adding_rows <- list(
       "R/module_<type>.R: the function and 1 fims_form() entry with its",
       "default rows and rules: by age, scale, bounds."
     )),
-    module_type = c(edit = paste(
+    module = c(edit = paste(
       "R/module_<type>.R: its declaration and table of forms. 1 line in",
       "module_declarations() in R/module_registry.R."
     ))
@@ -718,7 +718,7 @@ adding_rows <- list(
       "No edit: the schedule core reads the entry, not its name. A new",
       "disposition is the exception."
     )),
-    module_type = c(edit = paste(
+    module = c(edit = paste(
       "Code in the schedule core to read its parameters and call its form:",
       "R/core_schedule_step_year.R."
     ))
@@ -743,7 +743,7 @@ adding_rows <- list(
     density = c(
       edit = "New process labels: parameter_rows() in R/output_estimates.R."
     ),
-    module_type = c(edit = paste(
+    module = c(edit = paste(
       "Its outputs, in model_quantities (R/core_model.R) and",
       "quantity_dimensions (R/output_report.R)."
     ))
@@ -766,7 +766,7 @@ adding_rows <- list(
       "test-check_observation_types.R lists the types by year, compositions",
       "and types with OSA residuals, so a new one of these joins its list."
     )),
-    module_type = c(edit = paste(
+    module = c(edit = paste(
       "A test file. Its file in model_files of test-lint-model-code.R. A",
       "branch in with_form() if its defaults give its form no effect, as",
       "Retention's do."
@@ -787,7 +787,7 @@ adding_rows <- list(
       "test-check_observation_types.R checks the entry. The lint test reads",
       "every data_type_ file."
     )),
-    module_type = c(
+    module = c(
       no_edit = "The tape tests run each form through with_form()."
     )
   ),
@@ -805,7 +805,7 @@ adding_rows <- list(
       "6 or 7 files, or 1 more for a type in a list. A new disposition",
       "(#2140, #2141): about 15 R files."
     )),
-    module_type = c(fact = "At least 6 files.")
+    module = c(fact = "At least 6 files.")
   ),
   list(
     layer = "Recent example", band = "tests",
@@ -821,7 +821,7 @@ adding_rows <- list(
       "None since each type got its own file. The type in",
       "test-data_type_predictions.R needs no package edit."
     )),
-    module_type = c(fact = "Retention (#2076): 9 R files and 6 test files.")
+    module = c(fact = "Retention (#2076): 9 R files and 6 test files.")
   )
 )
 
@@ -944,7 +944,7 @@ draw_adding <- function() {
 # two_sex and data_two_sex, with 1 row added:
 #   female_slope <- two_sex |>
 #     dplyr::filter(
-#       module_name == "Selectivity", fleet == "fleet1", label == "slope"
+#       module == "Selectivity", fleet == "fleet1", label == "slope"
 #     ) |>
 #     dplyr::mutate(sex = "female", value = 1.5)
 #   input <- dplyr::bind_rows(two_sex, female_slope) |>
@@ -957,7 +957,7 @@ row_steps <- list(
     band = "user", layer = "Parameter table",
     file = "setup_default_parameters(), add_partition()",
     table = c(
-      "module_name fleet  label sex    value estimation_type",
+      "module fleet  label sex    value estimation_type",
       "Selectivity fleet1 slope NA     1.0   fixed_effects",
       "Selectivity fleet1 slope female 1.5   fixed_effects"
     ),

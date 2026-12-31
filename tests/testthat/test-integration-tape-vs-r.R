@@ -33,7 +33,7 @@ von_bertalanffy_parameters <- setup_default_parameters(
 ) |>
   dplyr::mutate(
     estimation_type = dplyr::if_else(
-      module_name == "Growth" & !startsWith(label, "reference_age"),
+      module == "Growth" & !startsWith(label, "reference_age"),
       "fixed_effects", estimation_type
     )
   )
@@ -88,12 +88,12 @@ test_that("the default model's tape matches plain R", {
 test_that("each form's tape matches plain R", {
   # with_form() is in helper-module-forms.R.
   forms <- FIMS:::declared_forms()
-  for (module_name in names(forms)) {
-    for (module_type in names(forms[[module_name]])) {
-      data <- FIMSFrame(with_form_data(data_big, module_name, module_type))
+  for (module in names(forms)) {
+    for (form in names(forms[[module]])) {
+      data <- FIMSFrame(with_form_data(data_big, module, form))
       #' @description Test that the tape with each form, its parameters estimated as the form gives them, matches plain R near its starting values.
-      with_form(default_parameters, data, module_name, module_type) |>
-        expect_tape_matches_plain_r(data, paste(module_name, module_type))
+      with_form(default_parameters, data, module, form) |>
+        expect_tape_matches_plain_r(data, paste(module, form))
     }
   }
 })
@@ -112,7 +112,7 @@ test_that("each stock-recruit type's tape matches plain R", {
       )
     #' @description Test that the tape with each stock-recruit type, its parameters estimated, matches plain R near its starting values.
     default_parameters |>
-      dplyr::filter(module_name != "Recruitment") |>
+      dplyr::filter(module != "Recruitment") |>
       dplyr::bind_rows(recruitment) |>
       expect_tape_matches_plain_r(data_4_model, recruitment_type)
   }
@@ -141,35 +141,35 @@ test_that("each add_process() structure's tape matches plain R", {
   process_cases <- list(
     iid = list(
       formula = inflection_point ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ),
     ar1 = list(
       formula = log(q) ~ cut(year, c(-Inf, 15, Inf)) + ar1(1 | year),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ),
     rw = list(
       formula = slope ~ rw(1 | year),
-      module_name = "Selectivity", fleet = "survey1"
+      module = "Selectivity", fleet = "survey1"
     ),
     iid_by_age_and_year = list(
       formula = log(M) ~ 1 + (1 | age:year),
-      module_name = "NaturalMortality", fleet = NA_character_
+      module = "NaturalMortality", fleet = NA_character_
     ),
     rw_by_age = list(
       formula = log(init_naa) ~ rw(1 | age),
-      module_name = "InitialNumbers", fleet = NA_character_
+      module = "InitialNumbers", fleet = NA_character_
     ),
     ar1_across_ages = list(
       formula = log(M) ~ 1 + ar1(0 + age | year),
-      module_name = "NaturalMortality", fleet = NA_character_
+      module = "NaturalMortality", fleet = NA_character_
     ),
     ar1_by_age_and_year = list(
       formula = log_survival_devs ~ ar1(ar1(0 + age | year)),
-      module_name = "Population", fleet = NA_character_, data = data_4_model
+      module = "Population", fleet = NA_character_, data = data_4_model
     ),
     correlated = list(
       formula = cbind(inflection_point, slope) ~ 1 + (1 | year),
-      module_name = "Maturity", fleet = NA_character_
+      module = "Maturity", fleet = NA_character_
     )
   )
   structures <- character(0)
@@ -183,7 +183,7 @@ test_that("each add_process() structure's tape matches plain R", {
     parameters <- free_parameters |>
       add_process(
         process_case[["formula"]],
-        module_name = process_case[["module_name"]],
+        module = process_case[["module"]],
         fleet = process_case[["fleet"]],
         data = process_case[["data"]]
       )
@@ -218,11 +218,11 @@ test_that("each add_process() structure's tape matches plain R", {
     parameters <- default_parameters |>
       add_process(
         constant_year_cases[[case]],
-        module_name = "Catchability", fleet = "survey1"
+        module = "Catchability", fleet = "survey1"
       ) |>
       dplyr::mutate(estimation_type = dplyr::if_else(
         label == "q" & fleet %in% "survey1" & timing %in% c(5, 6, 30),
-        "constant", estimation_type
+        "not_estimated", estimation_type
       ))
     #' @description Test that the tape of an AR1 process and a random walk with constant years matches plain R near its starting values.
     expect_warning(
@@ -269,8 +269,8 @@ test_that("each growth option's tape matches plain R", {
   growth_types <- growth_cases |>
     purrr::map(\(growth_case) {
       growth_case[["parameters"]] |>
-        dplyr::filter(module_name == "Growth") |>
-        dplyr::pull(module_type)
+        dplyr::filter(module == "Growth") |>
+        dplyr::pull(form)
     }) |>
     unlist()
   #' @description Test that the growth cases that run use every growth type.
@@ -342,41 +342,41 @@ test_that("the tape with priors matches plain R", {
   von_bertalanffy_parameters |>
     add_process(
       log(q) ~ 1 + ar1(1 | year),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     add_process(
       log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       slope ~ normal(mean = 1, sd = 0.5),
-      module_name = "Selectivity",
+      module = "Selectivity",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(Fmort) ~ normal(mean = -3, sd = 1),
-      module_name = "Fleet",
+      module = "Fleet",
       fleet = "fleet1"
     ) |>
     add_priors(
       log(log_q_sd) ~ normal(mean = log(0.2), sd = 0.5),
-      module_name = "Catchability",
+      module = "Catchability",
       fleet = "survey1"
     ) |>
     add_priors(
       log(sd) ~ normal(mean = log(0.4), sd = 0.2),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ) |>
     add_priors(
       log(mean_length_young) ~ normal(mean = log(280), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     add_priors(
       log(mean_length_old - mean_length_young) ~
         normal(mean = log(440), sd = 0.1),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     expect_tape_matches_plain_r(data_von_bertalanffy, "priors")
 })
@@ -401,7 +401,7 @@ test_that("each likelihood family's tape matches plain R", {
   # A Data row labeled `<data type>_log_sd` estimates the sd.
   estimated_sd <- function(fleet, label) {
     tibble::tibble(
-      module_name = "Data",
+      module = "Data",
       fleet = fleet,
       label = label,
       value = log(0.2),
@@ -436,7 +436,7 @@ test_that("each likelihood family's tape matches plain R", {
     ) |>
     FIMSFrame()
   estimated_precision <- tibble::tibble(
-    module_name = "Data",
+    module = "Data",
     fleet = "fleet1",
     label = "catch_discarded_proportion_log_precision",
     value = log(50),

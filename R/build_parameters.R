@@ -50,19 +50,19 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     # placeholders: the values come from the data, whatever their estimation
     # type. Any other row with no estimation type is a constant.
     dplyr::filter(
-      !(.data[["module_name"]] %in% "Growth" &
+      !(.data[["module"]] %in% "Growth" &
         .data[["label"]] == "weight_at_age"),
-      !(.data[["module_name"]] %in% "Maturity" &
+      !(.data[["module"]] %in% "Maturity" &
         .data[["label"]] == "maturity_at_age")
     ) |>
     # The reference age of weight-based natural mortality picks an age, so it
     # is an input, not a parameter (natural_mortality_inputs()).
     dplyr::filter(
-      !(.data[["module_name"]] %in% "NaturalMortality" &
+      !(.data[["module"]] %in% "NaturalMortality" &
         .data[["label"]] == "reference_age")
     ) |>
     dplyr::mutate(estimation_type = dplyr::coalesce(
-      .data[["estimation_type"]], "constant"
+      .data[["estimation_type"]], "not_estimated"
     ))
   check_finite_values(parameter_table)
   parameter_table <- parameter_table |>
@@ -151,7 +151,7 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     for (part in parts) {
       part_rows <- part[["rows"]]
       map_level <- map_levels(
-        estimation_type[part_rows] != "constant", rows[["map_group"]][part_rows]
+        estimation_type[part_rows] != "not_estimated", rows[["map_group"]][part_rows]
       )
       if (length(parts) == 1) {
         # Values and map in the parameter's own order (by column).
@@ -226,8 +226,8 @@ flat_name <- function(parameters, labels) {
   owner <- parameter_owner(parameters)
   dplyr::if_else(
     is.na(owner),
-    paste(parameters[["module_name"]], labels, sep = "."),
-    paste(parameters[["module_name"]], owner, labels, sep = ".")
+    paste(parameters[["module"]], labels, sep = "."),
+    paste(parameters[["module"]], owner, labels, sep = ".")
   )
 }
 
@@ -285,7 +285,7 @@ shape_parameter <- function(rows) {
       "i" = "It needs 1 row per year{if (has_age) ' and age' else ''}
       ({.val {n_years * n_ages}}).",
       "i" = "Count its rows by year with {.code dplyr::count(parameters,
-      module_name, fleet, label, timing)}."
+      module, fleet, label, timing)}."
     ))
   }
   # Rows are sorted by timing, then age, so fill by row (year).
@@ -334,7 +334,7 @@ check_finite_values <- function(parameter_table) {
     rules[["label"]][!rules[["process_mean"]] %in% c(NA, "zero")]
   )
   starts_at_mean <- is.na(parameter_table[["value"]]) &
-    parameter_table[["estimation_type"]] != "constant" &
+    parameter_table[["estimation_type"]] != "not_estimated" &
     !process_mean %in% c(NA, "zero")
   # The mean differs by year, so rows that share 1 estimate would start at
   # different values, which check_shared_values() refuses later.
@@ -360,8 +360,8 @@ check_finite_values <- function(parameter_table) {
   if (nrow(not_finite) > 0) {
     labels <- dplyr::if_else(
       is.na(not_finite[["fleet"]]),
-      paste(not_finite[["module_name"]], not_finite[["label"]], sep = "."),
-      paste(not_finite[["module_name"]], not_finite[["fleet"]],
+      paste(not_finite[["module"]], not_finite[["label"]], sep = "."),
+      paste(not_finite[["module"]], not_finite[["fleet"]],
         not_finite[["label"]],
         sep = "."
       )
@@ -375,7 +375,7 @@ check_finite_values <- function(parameter_table) {
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       !is.finite(value), !label %in% c(\"weight_at_age\",
       \"maturity_at_age\"), !estimation_type %in% \"derived\",
-      !(is.na(value) & estimation_type != \"constant\" &
+      !(is.na(value) & estimation_type != \"not_estimated\" &
       label %in% {deparse(mean_labels)}))}."
     ))
   }
@@ -415,8 +415,8 @@ check_unique_rows <- function(parameter_table) {
       {.var timing} and {.var age} before they are used, so a value that
       changes by year needs its year in {.var timing}.",
       "i" = "Find the rows of {.val {repeated[1]}} with
-      {.code dplyr::filter(parameters, module_name ==
-      \"{first[['module_name']]}\", {fleet_filter},
+      {.code dplyr::filter(parameters, module ==
+      \"{first[['module']]}\", {fleet_filter},
       label == \"{first[['original_label']]}\") |>
       dplyr::count(timing, age) |> dplyr::filter(n > 1)}."
     ))
@@ -517,7 +517,7 @@ levels_from_map <- function(input) {
       constant values, as {.fn initialize_fims} set them. Neither follows an
       edited map.",
       "i" = "Share values with the {.var map_group} column, or hold them
-      constant with {.var estimation_type} {.val constant}, in the parameter
+      constant with {.var estimation_type} {.val not_estimated}, in the parameter
       tibble. Then run {.fn initialize_fims} again."
     ))
   }
@@ -525,7 +525,7 @@ levels_from_map <- function(input) {
   # out the parameters named in `random`.
   parameter_table[["estimation_type"]] <- dplyr::case_when(
     parameter_table[["estimation_type"]] %in% "derived" ~ "derived",
-    is.na(parameter_table[["rtmb_level"]]) ~ "constant",
+    is.na(parameter_table[["rtmb_level"]]) ~ "not_estimated",
     parameter_table[["rtmb_name"]] %in% input[["random"]] ~ "random_effects",
     .default = "fixed_effects"
   )
@@ -549,8 +549,8 @@ growth_to_working_scale <- function(parameters) {
   parameters[["original_label"]] <- parameters[["label"]]
   parameters[["original_value"]] <- parameters[["value"]]
   parameters[["working_scale"]] <- NA_character_
-  is_growth <- parameters[["module_name"]] %in% "Growth"
-  growth_type <- unique(stats::na.omit(parameters[["module_type"]][is_growth]))
+  is_growth <- parameters[["module"]] %in% "Growth"
+  growth_type <- unique(stats::na.omit(parameters[["form"]][is_growth]))
   if (length(growth_type) == 0) {
     return(parameters)
   }
@@ -638,9 +638,9 @@ module_parameter_paths <- function(parameter_table, skip) {
   owner <- parameter_owner(rows)
   paths <- lapply(seq_len(nrow(rows)), function(row) {
     if (is.na(owner[row])) {
-      c(rows[["module_name"]][row], rows[["flat_label"]][row])
+      c(rows[["module"]][row], rows[["flat_label"]][row])
     } else {
-      c(rows[["module_name"]][row], owner[row], rows[["flat_label"]][row])
+      c(rows[["module"]][row], owner[row], rows[["flat_label"]][row])
     }
   })
   stats::setNames(paths, rows[["name"]])
@@ -719,8 +719,8 @@ bound_value <- function(parameters, row, bound) {
     return(bound)
   }
   owner <- parameter_owner(parameters)
-  is_bound_row <- parameters[["module_name"]] %in%
-    parameters[["module_name"]][row] &
+  is_bound_row <- parameters[["module"]] %in%
+    parameters[["module"]][row] &
     owner %in% owner[row] & parameters[["label"]] == bound
   parameters[["value"]][is_bound_row][1]
 }
@@ -769,7 +769,7 @@ check_natural_values <- function(parameters, transformation, lower, upper) {
     return(invisible(TRUE))
   }
   outside <- unique(paste(
-    parameters[["module_name"]][is_outside],
+    parameters[["module"]][is_outside],
     parameters[["label"]][is_outside]
   ))
   first <- which(is_outside)[1]
@@ -787,8 +787,8 @@ check_natural_values <- function(parameters, transformation, lower, upper) {
     "i" = "Values are on the natural scale, such as 0.2 for M. For a value on
     a bound, use a value just inside it, such as {.code plogis(20)} for 1 or
     {.code exp(-200)} for 0.",
-    "i" = "Find the rows with {.code dplyr::filter(parameters, module_name ==
-    \"{parameters[['module_name']][first]}\", label == \"{label}\")}."
+    "i" = "Find the rows with {.code dplyr::filter(parameters, module ==
+    \"{parameters[['module']][first]}\", label == \"{label}\")}."
   ))
 }
 
@@ -1085,7 +1085,7 @@ check_derived_rows <- function(parameters, axes) {
   is_deviation <- parameters[["label"]] %in% "deviation" &
     !is.na(parameters[["target_label"]])
   processes <- dplyr::distinct(tibble::tibble(
-    module_name = parameters[["module_name"]][is_deviation],
+    module = parameters[["module"]][is_deviation],
     owner = owner[is_deviation],
     target = parameters[["target_label"]][is_deviation]
   ))
@@ -1094,10 +1094,10 @@ check_derived_rows <- function(parameters, axes) {
   # such as log_q for the q rows.
   working_labels <- working_label(parameters)
   for (process in seq_len(nrow(processes))) {
-    module_name <- processes[["module_name"]][process]
+    module <- processes[["module"]][process]
     target <- processes[["target"]][process]
     rows <- parameters[
-      parameters[["module_name"]] %in% module_name &
+      parameters[["module"]] %in% module &
         owner %in% processes[["owner"]][process] &
         working_labels %in% target &
         is.na(parameters[["target_label"]]),
@@ -1128,7 +1128,7 @@ check_derived_rows <- function(parameters, axes) {
     }
     # The user's label, such as q, not the log_q the model estimates.
     label <- rows[["label"]][1]
-    name <- paste(c(module_name, stats::na.omit(owner_name), label),
+    name <- paste(c(module, stats::na.omit(owner_name), label),
       collapse = "."
     )
     if (nrow(edited) > 0) {
@@ -1142,8 +1142,8 @@ check_derived_rows <- function(parameters, axes) {
         afterward would not keep its value. Constant values under a shared
         random term are not implemented.",
         "i" = "Count the rows by estimation type with
-        {.code dplyr::count(dplyr::filter(parameters, module_name ==
-        \"{module_name}\"{owner_filter}, label == \"{label}\"),
+        {.code dplyr::count(dplyr::filter(parameters, module ==
+        \"{module}\"{owner_filter}, label == \"{label}\"),
         estimation_type)}."
       ))
     }
@@ -1155,8 +1155,8 @@ check_derived_rows <- function(parameters, axes) {
       the model, so {.fn add_process} writes {.val NA} as the value of a
       derived row. A number there would be ignored. Set start values on the
       {.val expected_mean} or {.val deviation} rows instead.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
-      == \"{module_name}\"{owner_filter}, label == \"{label}\",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module
+      == \"{module}\"{owner_filter}, label == \"{label}\",
       !is.na(value))}."
     ))
   }
@@ -1238,7 +1238,7 @@ derived_value_sources <- function(parameter_table, rows, axes) {
     parameter_table[
       parameter_table[["original_label"]] %in% label &
         parameter_table[["target_label"]] %in% rows[["label"]][1] &
-        parameter_table[["module_name"]] == rows[["module_name"]][1] &
+        parameter_table[["module"]] == rows[["module"]][1] &
         owner %in% parameter_owner(rows)[1],
     ]
   }

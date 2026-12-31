@@ -47,7 +47,7 @@ unfished_spawning_biomass <- sum(
 changed_year <- 16
 changed_inflection_point <- 6
 maturity_by_year <- default_parameters |>
-  dplyr::filter(module_name == "Maturity", label == "inflection_point") |>
+  dplyr::filter(module == "Maturity", label == "inflection_point") |>
   dplyr::slice(rep(1, n_years)) |>
   dplyr::mutate(
     timing = seq_len(n_years),
@@ -56,7 +56,7 @@ maturity_by_year <- default_parameters |>
     )
   )
 maturity_change_parameters <- default_parameters |>
-  dplyr::filter(!(module_name == "Maturity" & label == "inflection_point")) |>
+  dplyr::filter(!(module == "Maturity" & label == "inflection_point")) |>
   dplyr::bind_rows(maturity_by_year)
 default_report <- run_deterministic(default_parameters, data_4_model)
 maturity_change_report <- run_deterministic(
@@ -220,7 +220,7 @@ test_that("Ricker recruitment is Ricker of last year's SB times exp(dev)", {
   # within the default steep_max of 5.
   steepness <- 1.5
   parameters <- default_parameters |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker")) |>
     dplyr::mutate(
       value = dplyr::case_when(
@@ -257,7 +257,7 @@ test_that("Ricker recruitment is Ricker of last year's SB times exp(dev)", {
 
 test_that("Mean recruitment is R0 times exp(dev), whatever the SB", {
   parameters <- default_parameters |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean")) |>
     dplyr::mutate(
       value = dplyr::case_when(

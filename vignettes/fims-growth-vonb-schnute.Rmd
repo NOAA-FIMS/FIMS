@@ -402,18 +402,18 @@ default_parameters <- FIMS::setup_default_parameters(data = demo$frame)
 
 # Replace only the Growth rows with VonBertalanffySchnute Growth defaults.
 parameters <- default_parameters |>
-  dplyr::filter(module_name != "Growth") |>
+  dplyr::filter(module != "Growth") |>
   dplyr::bind_rows(
     FIMS::setup_default_Growth(
       data = demo$frame,
-      module_type = "VonBertalanffySchnute"
+      form = "VonBertalanffySchnute"
     )
   ) |>
   # 1 estimated recruitment deviation cannot inform an estimated sd.
   dplyr::mutate(
     estimation_type = dplyr::if_else(
-      module_name == "Recruitment" & label == "sd",
-      "constant",
+      module == "Recruitment" & label == "sd",
+      "not_estimated",
       estimation_type
     )
   )
@@ -426,7 +426,7 @@ The three core curve parameters are already `"fixed_effects"`. The example chang
 parameters <- parameters |>
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Growth",
+      module = "Growth",
       label = c(
         "mean_length_young",
         "mean_length_old",
@@ -438,12 +438,12 @@ parameters <- parameters |>
       ),
       value = c(150, 800, 0.22, 1, 12, 30, 73)
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   )
 
 # Review the Growth configuration before initializing the model.
 parameters |>
-  dplyr::filter(module_name == "Growth") |>
+  dplyr::filter(module == "Growth") |>
   dplyr::arrange(label, age) |>
   dplyr::select(label, age, value, estimation_type)
 ```
@@ -473,7 +473,7 @@ fit <- FIMS::fit_fims(
 # Keep only the core VonBertalanffySchnute Growth estimates.
 growth_estimates <- FIMS::get_estimates(fit) |>
   dplyr::filter(
-    module_name == "Growth",
+    module == "Growth",
     label %in% core_growth_labels
   )
 ```
@@ -540,7 +540,7 @@ estimated_growth_values <- growth_estimates |>
 # Pull the reference ages used by the fitted model.
 growth_reference_ages <- parameters |>
   dplyr::filter(
-    module_name == "Growth",
+    module == "Growth",
     label %in% c(
       "reference_age_for_length_young",
       "reference_age_for_length_old"

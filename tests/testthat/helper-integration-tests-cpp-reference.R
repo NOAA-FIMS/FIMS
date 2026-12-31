@@ -56,11 +56,11 @@ with_module_types <- function(cpp_reference) {
   )
   convert <- function(table, is_parameters) {
     for (move in moves) {
-      is_moved <- table[["module_name"]] %in% move[["from"]] &
+      is_moved <- table[["module"]] %in% move[["from"]] &
         table[["label"]] %in% move[["label"]]
-      table[["module_name"]][is_moved] <- move[["to"]]
+      table[["module"]][is_moved] <- move[["to"]]
       if (is_parameters) {
-        table[["module_type"]][is_moved] <- move[["form"]]
+        table[["form"]][is_moved] <- move[["form"]]
       }
     }
     for (old_label in names(renamed)) {
@@ -111,7 +111,7 @@ rtmb_objective <- function(parameters, data, laplace = FALSE, get_sd = FALSE) {
 #'
 #' Gives the keys of cpp_parameter_keys() in
 #' data-raw/integration_cpp_reference.R, with the natural labels of
-#' with_module_types(): `module_name`, `fleet`, the natural tibble `label`,
+#' with_module_types(): `module`, `fleet`, the natural tibble `label`,
 #' such as q (growth parameters keep their natural-scale label, as in C++),
 #' and the position among the estimated values of that parameter in tibble
 #' row order.
@@ -129,14 +129,14 @@ rtmb_parameter_keys <- function(par_names, parameter_table) {
     paste(parameter_table[["rtmb_name"]], parameter_table[["rtmb_level"]])
   )
   tibble::tibble(
-    module_name = parameter_table[["module_name"]][row],
+    module = parameter_table[["module"]][row],
     fleet = parameter_table[["fleet"]][row],
     label = parameter_table[["original_label"]][row],
     parameter_id = parameter_table[["parameter_id"]][row]
   ) |>
     dplyr::mutate(
       position = rank(parameter_id),
-      .by = c("module_name", "fleet", "label")
+      .by = c("module", "fleet", "label")
     )
 }
 
@@ -147,7 +147,7 @@ rtmb_parameter_keys <- function(par_names, parameter_table) {
 #' @return An integer vector, `NA` where a C++ value has no RTMB value.
 order_like_cpp <- function(rtmb_keys, cpp_values) {
   key <- function(x) {
-    paste(x[["module_name"]], x[["fleet"]], x[["label"]], x[["position"]])
+    paste(x[["module"]], x[["fleet"]], x[["label"]], x[["position"]])
   }
   match(key(cpp_values), key(rtmb_keys))
 }

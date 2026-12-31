@@ -35,7 +35,7 @@ unfished_numbers <- equilibrium_numbers_at_age(
 deviation <- function(timing) 0.05 * (timing - start_year + 11)
 offset <- 0.2
 cohort_parameters <- default_parameters |>
-  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::filter(module != "Recruitment") |>
   dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Mean")) |>
   dplyr::mutate(
     value = dplyr::case_when(

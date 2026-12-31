@@ -500,7 +500,7 @@ check_process_lengths <- function(n_values, ...) {
       value{?s}.",
       "i" = "A process mean or sd needs 1 value, or 1 per process value.",
       "i" = "Count the rows of each process and prior with
-      {.code dplyr::count(parameters, module_name, fleet, label,
+      {.code dplyr::count(parameters, module, fleet, label,
       target_label)}."
     ))
   }
@@ -546,7 +546,7 @@ ar1_process_lpdf <- function(values, expected_mean, log_sd, logit_rho,
       {.val sd} row and 1 {.val rho} row with no {.var timing}, as
       {.fn add_process} does.",
       "i" = "Count the rows with {.code dplyr::filter(parameters,
-      label %in% c(\"sd\", \"rho\")) |> dplyr::count(module_name,
+      label %in% c(\"sd\", \"rho\")) |> dplyr::count(module,
       fleet, label, target_label)}."
     ))
   }
@@ -602,7 +602,7 @@ random_walk_process_lpdf <- function(values, expected_mean, log_sd,
       "i" = "A random walk has 1 sd for every step. Give 1 {.val sd} row
       with no {.var timing}, as {.fn add_process} does.",
       "i" = "Count the rows with {.code dplyr::filter(parameters,
-      label == \"sd\") |> dplyr::count(module_name, fleet,
+      label == \"sd\") |> dplyr::count(module, fleet,
       target_label)}."
     ))
   }
@@ -779,7 +779,7 @@ check_multivariate_normal_lengths <- function(n_values, n_targets,
     targets.",
     "i" = "Count the rows with {.code dplyr::filter(parameters,
     label %in% c(\"sd\", \"cholesky_correlation\")) |>
-    dplyr::count(module_name, fleet, label, target_label)}."
+    dplyr::count(module, fleet, label, target_label)}."
   ))
 }
 

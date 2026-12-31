@@ -17,9 +17,9 @@ test_that("`setup_default_Maturity()` works with correct inputs", {
 
   #' @description Test that maturity defaults use logistic form and constant estimation.
   expect_s3_class(result, "tbl_df")
-  expect_true(all(result[["module_name"]] == "Maturity"))
-  expect_true(all(result[["module_type"]] == "Logistic"))
-  expect_true(all(result[["estimation_type"]] == "constant"))
+  expect_true(all(result[["module"]] == "Maturity"))
+  expect_true(all(result[["form"]] == "Logistic"))
+  expect_true(all(result[["estimation_type"]] == "not_estimated"))
   #' @description Test that default logistic maturity has its labels and starting values.
   expect_equal(result[["label"]], c("inflection_point", "slope"))
   expect_equal(result[["value"]], c(2, 1))
@@ -36,17 +36,17 @@ test_that("`setup_default_Maturity()` writes 1 Empirical row when the data have 
   )
   result <- setup_default_Maturity(
     data = FIMSFrame(dplyr::bind_rows(data_big, maturity_rows)),
-    module_type = "Empirical"
+    form = "Empirical"
   )
 
   #' @description Test that Empirical maturity has 1 constant maturity_at_age row with no value, as the values come from the data.
   expect_equal(
     object = dplyr::select(
-      result, "module_name", "module_type", "label", "value", "estimation_type"
+      result, "module", "form", "label", "value", "estimation_type"
     ),
     expected = tibble::tibble(
-      module_name = "Maturity", module_type = "Empirical",
-      label = "maturity_at_age", value = NA_real_, estimation_type = "constant"
+      module = "Maturity", form = "Empirical",
+      label = "maturity_at_age", value = NA_real_, estimation_type = "not_estimated"
     )
   )
 
@@ -66,7 +66,7 @@ test_that("`setup_default_Maturity()` returns correct error messages", {
   )
   #' @description Test that Empirical maturity errors when the data have no maturity_at_age rows.
   expect_error(
-    object = setup_default_Maturity(data = data, module_type = "Empirical"),
+    object = setup_default_Maturity(data = data, form = "Empirical"),
     regexp = "no .*maturity_at_age.* rows"
   )
 

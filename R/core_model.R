@@ -282,7 +282,7 @@ check_density_sizes <- function(density, observed, expected,
         {.fn add_process} writes them."
       },
       "i" = "Count the rows of each process and prior with
-      {.code dplyr::count(parameters, module_name, fleet, label,
+      {.code dplyr::count(parameters, module, fleet, label,
       target_label)}."
     ))
   }

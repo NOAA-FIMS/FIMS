@@ -36,7 +36,7 @@ with_retention_rows <- function(label, rows,
                                 parameters = with_retention(
                                   default_parameters, data_4_model
                                 )) {
-  is_label <- parameters[["module_name"]] %in% "Retention" &
+  is_label <- parameters[["module"]] %in% "Retention" &
     parameters[["label"]] %in% label
   label_rows <- parameters[is_label, ] |>
     dplyr::select(-dplyr::any_of(c("timing", "age", "value"))) |>
@@ -219,7 +219,7 @@ test_that("with discard mortality 0, a fleet with retention R kills as a fleet w
   retention <- retention_by_hand(0.5)
   # fleet1's selectivity times its retention, as age-specific selectivity,
   # in the place of its selectivity rows, so the fleets keep their order.
-  is_selectivity <- default_parameters[["module_name"]] == "Selectivity" &
+  is_selectivity <- default_parameters[["module"]] == "Selectivity" &
     default_parameters[["fleet"]] %in% "fleet1"
   position <- seq_len(nrow(default_parameters))
   first <- min(position[is_selectivity])
@@ -369,7 +369,7 @@ test_that("a random effect on a Retention label builds", {
     with_retention(data_4_model, discard_mortality = 0.5) |>
     add_process(
       inflection_point ~ 1 + (1 | year),
-      module_name = "Retention", fleet = "fleet1"
+      module = "Retention", fleet = "fleet1"
     )
   obj <- get_obj(
     fit_fims(initialize_fims(parameters, data_4_model), optimize = FALSE)

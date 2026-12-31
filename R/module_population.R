@@ -73,7 +73,7 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
   random_term <- formula_terms[["random"]]
   structures <- declared_rules() |>
     dplyr::filter(
-      .data[["module_name"]] == "Population",
+      .data[["module"]] == "Population",
       .data[["label"]] == "log_survival_devs"
     ) |>
     dplyr::pull("process_structures") |>
@@ -89,7 +89,7 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
       such as {.code log_survival_devs ~ (1 | age:year)}."
     ))
   }
-  is_deviation_row <- parameters[["module_name"]] %in% "Population" &
+  is_deviation_row <- parameters[["module"]] %in% "Population" &
     parameters[["label"]] %in% "log_survival_devs"
   if (any(is_deviation_row)) {
     check_survival_deviation_rows(parameters)
@@ -109,12 +109,12 @@ add_survival_deviation_rows <- function(parameters, formula_terms, data) {
     n_parameters = nrow(rows)
   ) |>
     dplyr::mutate(
-      module_name = "Population",
+      module = "Population",
       label = "log_survival_devs",
       timing = rows[["timing"]],
       age = rows[["age"]],
       value = 0,
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   dplyr::bind_rows(parameters, deviation_rows)
 }
@@ -145,7 +145,7 @@ add_log_numbers_at_age_rows <- function(parameters, formula_terms, data) {
   random_term <- formula_terms[["random"]]
   structures <- declared_rules() |>
     dplyr::filter(
-      .data[["module_name"]] == "Population",
+      .data[["module"]] == "Population",
       .data[["label"]] == "log_numbers_at_age"
     ) |>
     dplyr::pull("process_structures") |>
@@ -172,7 +172,7 @@ add_log_numbers_at_age_rows <- function(parameters, formula_terms, data) {
       {.code log_numbers_at_age ~ (1 | age:year)}."
     ))
   }
-  if (any(parameters[["module_name"]] %in% "Population" &
+  if (any(parameters[["module"]] %in% "Population" &
     parameters[["label"]] %in% "log_numbers_at_age")) {
     return(parameters)
   }
@@ -193,14 +193,14 @@ add_log_numbers_at_age_rows <- function(parameters, formula_terms, data) {
     n_parameters = nrow(cells)
   ) |>
     dplyr::mutate(
-      module_name = "Population",
+      module = "Population",
       label = "log_numbers_at_age",
       timing = cells[["timing"]],
       age = cells[["age"]],
       value = NA_real_,
       # As for survival deviations: the process makes every row of an
       # all-constant target estimated (write_process()).
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   for (axis in setdiff(names(cells), c("timing", "age"))) {
     state_rows[[axis]] <- cells[[axis]]
@@ -224,7 +224,7 @@ add_log_numbers_at_age_rows <- function(parameters, formula_terms, data) {
 #' @noRd
 check_log_numbers_at_age_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
-  is_population <- parameters[["module_name"]] %in% "Population"
+  is_population <- parameters[["module"]] %in% "Population"
   is_state <- is_population & parameters[["label"]] %in% "log_numbers_at_age"
   if (!any(is_state)) {
     return(invisible(TRUE))
@@ -241,7 +241,7 @@ check_log_numbers_at_age_rows <- function(parameters) {
       "i" = find_rows
     ))
   }
-  if (any(parameters[["module_name"]] %in% "Recruitment" &
+  if (any(parameters[["module"]] %in% "Recruitment" &
     parameters[["label"]] %in% "log_devs")) {
     cli::cli_abort(c(
       "x" = "The states of numbers at age need {.val log_r}, but the
@@ -250,9 +250,9 @@ check_log_numbers_at_age_rows <- function(parameters) {
       each state depends on the states of 2 years before, and the fit is
       slow. With {.val log_r}, recruitment is itself a random effect, and
       each state depends only on the year before.",
-      "i" = "Add {.code add_process(log_r ~ (1 | year), module_name =
+      "i" = "Add {.code add_process(log_r ~ (1 | year), module =
       \"Recruitment\", data = data)}. Or keep {.val log_devs} and use
-      {.code add_process(log_survival_devs ~ (1 | age:year), module_name =
+      {.code add_process(log_survival_devs ~ (1 | age:year), module =
       \"Population\", data = data)} for the same model written as
       deviations."
     ))
@@ -263,7 +263,7 @@ check_log_numbers_at_age_rows <- function(parameters) {
     parameters[["label"]] %in% "expected_mean")
   supported <- declared_rules() |>
     dplyr::filter(
-      .data[["module_name"]] == "Population",
+      .data[["module"]] == "Population",
       .data[["label"]] == "log_numbers_at_age"
     ) |>
     dplyr::pull("process_structures") |>
@@ -283,7 +283,7 @@ check_log_numbers_at_age_rows <- function(parameters) {
     "i" = "The states of numbers at age are an iid or AR1 process by age and
     year around the numbers predicted from the year before, with no
     expected_mean row. Write it with
-    {.code add_process(log_numbers_at_age ~ (1 | age:year), module_name =
+    {.code add_process(log_numbers_at_age ~ (1 | age:year), module =
     \"Population\", data = data)}.",
     "i" = find_rows
   ))
@@ -300,7 +300,7 @@ check_log_numbers_at_age_rows <- function(parameters) {
 #' @noRd
 check_survival_deviation_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
-  is_population <- parameters[["module_name"]] %in% "Population"
+  is_population <- parameters[["module"]] %in% "Population"
   is_deviation <- is_population &
     parameters[["label"]] %in% "log_survival_devs"
   # A deviation row with an axis level gives its category deviations of its
@@ -329,7 +329,7 @@ check_survival_deviation_rows <- function(parameters) {
     parameters[["label"]] %in% "expected_mean")
   supported <- declared_rules() |>
     dplyr::filter(
-      .data[["module_name"]] == "Population",
+      .data[["module"]] == "Population",
       .data[["label"]] == "log_survival_devs"
     ) |>
     dplyr::pull("process_structures") |>
@@ -348,7 +348,7 @@ check_survival_deviation_rows <- function(parameters) {
     "x" = "The process on {.val log_survival_devs} has {found}.",
     "i" = "Survival deviations are an iid or AR1 process by age and year
     with mean 0 and no expected_mean row. Write it with
-    {.code add_process(log_survival_devs ~ (1 | age:year), module_name =
+    {.code add_process(log_survival_devs ~ (1 | age:year), module =
     \"Population\", data = data)}.",
     "i" = "Find the rows with {.code dplyr::filter(parameters,
     label == \"log_survival_devs\" | target_label ==
@@ -369,28 +369,28 @@ check_population_module_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
   # Each label, its module and the call that writes its rows.
   moved_labels <- tibble::tribble(
-    ~label, ~target_label, ~module_name, ~setup_call,
+    ~label, ~target_label, ~module, ~setup_call,
     "M", "log_M", "NaturalMortality", "setup_default_NaturalMortality(data)",
     "init_naa", "log_init_naa", "InitialNumbers",
     "setup_default_InitialNumbers(data, \"Free\")"
   )
-  is_population <- parameters[["module_name"]] %in% "Population"
+  is_population <- parameters[["module"]] %in% "Population"
   for (i in seq_len(nrow(moved_labels))) {
     label <- moved_labels[["label"]][i]
     if (!any(is_population & (parameters[["label"]] %in% label |
       parameters[["target_label"]] %in% moved_labels[["target_label"]][i]))) {
       next
     }
-    module_name <- moved_labels[["module_name"]][i]
+    module <- moved_labels[["module"]][i]
     cli::cli_abort(c(
-      "x" = "{.var parameters} has {.val {label}} rows with {.var module_name}
+      "x" = "{.var parameters} has {.val {label}} rows with {.var module}
       {.val Population}.",
-      "i" = "{.val {label}} is a parameter of the {module_name} module. Use
-      {.code module_name = \"{module_name}\"} for its rows and for any process
+      "i" = "{.val {label}} is a parameter of the {module} module. Use
+      {.code module = \"{module}\"} for its rows and for any process
       or prior on it.",
       "i" = "Replace the Population rows with
       {.code {moved_labels[['setup_call']][i]}}.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module
       == \"Population\", label == \"{label}\")}."
     ))
   }

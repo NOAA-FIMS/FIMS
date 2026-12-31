@@ -8,11 +8,11 @@
 #' @param parameters A parameter tibble with no Retention rows.
 #' @param data A FIMSFrame.
 #' @param asymptote,discard_mortality The values of these labels.
-#' @param module_type The retention form.
+#' @param form The retention form.
 #' @return The parameter tibble.
 with_retention <- function(parameters, data, asymptote = stats::plogis(20),
-                           discard_mortality = 1, module_type = "Logistic") {
-  retention <- setup_default_Retention(data, "fleet1", module_type) |>
+                           discard_mortality = 1, form = "Logistic") {
+  retention <- setup_default_Retention(data, "fleet1", form) |>
     dplyr::mutate(value = dplyr::case_when(
       label == "asymptote" ~ asymptote,
       label == "discard_mortality" ~ discard_mortality,
@@ -56,7 +56,7 @@ by_year_age <- function(values, n_ages) {
 #' @return The parameter tibble.
 estimate_retention <- function(parameters) {
   dplyr::mutate(parameters, estimation_type = dplyr::if_else(
-    module_name %in% "Retention" &
+    module %in% "Retention" &
       label %in% c("inflection_point", "asymptote"),
     "fixed_effects", estimation_type
   ))

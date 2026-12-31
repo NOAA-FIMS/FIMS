@@ -43,7 +43,7 @@ weight_based_natural_mortality <- function(age, weight_at_age, reference_age,
   M_ref * exp(weight_exponent * log(weight_at_age / reference_weight))
 }
 
-# Forms, by the `module_type` in the parameter tibble: each form's function,
+# Forms, by the `form` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R). Every row is
 # constant, as M is in most assessments. Each form returns M at every age, so
 # the model reads a years-by-ages matrix of M (natural_mortality_at_age()).
@@ -58,7 +58,7 @@ natural_mortality_forms <- list(
       tibble::tibble(
         label = "M",
         value = 0.2,
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
     },
     rules = tibble::tribble(
@@ -76,7 +76,7 @@ natural_mortality_forms <- list(
       tibble::tibble(
         label = c("M_ref", "weight_exponent", "reference_age"),
         value = c(0.2, -0.288, max(get_ages(data))),
-        estimation_type = "constant"
+        estimation_type = "not_estimated"
       )
     },
     inputs = c("age", "weight_at_age", "reference_age"),
@@ -101,7 +101,7 @@ natural_mortality_declaration <- list(
 
 #' M at age in every model year
 #'
-#' @param module_type The NaturalMortality form.
+#' @param form The NaturalMortality form.
 #' @param parameters The NaturalMortality parameters by label, or 1 set of
 #'   them with axes.
 #' @param ages Ages in years.
@@ -111,17 +111,17 @@ natural_mortality_declaration <- list(
 #'   (natural_mortality_inputs()).
 #' @return Matrix, years by ages.
 #' @noRd
-natural_mortality_at_age <- function(module_type, parameters, ages, n_years,
+natural_mortality_at_age <- function(form, parameters, ages, n_years,
                                      weight_at_age, inputs) {
   available <- c(
     list(weight_at_age = weight_at_age[seq_len(n_years), , drop = FALSE]),
     inputs
   )
   form_inputs <- setdiff(
-    natural_mortality_forms[[module_type]][["inputs"]], "age"
+    natural_mortality_forms[[form]][["inputs"]], "age"
   )
   evaluate_by_year(
-    natural_mortality_forms, module_type, ages, parameters, n_years,
+    natural_mortality_forms, form, ages, parameters, n_years,
     inputs = available[form_inputs]
   )
 }
@@ -142,14 +142,14 @@ natural_mortality_at_age <- function(module_type, parameters, ages, n_years,
 #' @noRd
 natural_mortality_inputs <- function(parameters, ages, growth_inputs) {
   rows <- parameters[
-    parameters[["module_name"]] %in% "NaturalMortality" &
+    parameters[["module"]] %in% "NaturalMortality" &
       parameters[["label"]] %in% "reference_age",
   ]
   if (nrow(rows) == 0) {
     return(list())
   }
   find_rows <- "Find the rows with {.code dplyr::filter(parameters,
-    module_name == \"NaturalMortality\", label == \"reference_age\")}."
+    module == \"NaturalMortality\", label == \"reference_age\")}."
   if (nrow(rows) > 1) {
     cli::cli_abort(c(
       "x" = "{.var parameters} has {.val {nrow(rows)}} NaturalMortality
@@ -158,12 +158,12 @@ natural_mortality_inputs <- function(parameters, ages, growth_inputs) {
       "i" = find_rows
     ))
   }
-  if (!rows[["estimation_type"]] %in% c("constant", NA)) {
+  if (!rows[["estimation_type"]] %in% c("not_estimated", NA)) {
     cli::cli_abort(c(
       "x" = "The NaturalMortality {.val reference_age} is
       {.val {rows[['estimation_type']]}}.",
       "i" = "The reference age is a whole age, so it has no derivative and
-      cannot be estimated. Set its {.var estimation_type} to {.val constant}.",
+      cannot be estimated. Set its {.var estimation_type} to {.val not_estimated}.",
       "i" = find_rows
     ))
   }

@@ -31,7 +31,7 @@ That guide explains the current architecture in detail. The quick checklist belo
 **R implementation**
 
 - [ ] Write the module function in the file for its family, e.g., `R/module_selectivity.R`, with a roxygen comment giving the equation, the scale of each parameter, and `@noRd`.
-- [ ] Add 1 line to the family's lookup table at the bottom of the same file, keyed by the `module_type`.
+- [ ] Add 1 line to the family's lookup table at the bottom of the same file, keyed by the `form`.
 - [ ] Do not branch on a parameter's value, and follow the rules in the Adding a New Module vignette for values that depend on parameters (`RTMB::ADoverload()`, `RTMB::matrix()`, `RTMB::rowSums()`).
 
 **Defaults and initialization**

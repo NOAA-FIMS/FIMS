@@ -25,7 +25,7 @@ three_area_base <- default_parameters |>
   add_recruitment_split(area = c(north = 0.2, west = 0.5, east = 0.3)) |>
   split_population_rows("init_naa", "area", \(value, level) {
     value / 3
-  }, module_name = "InitialNumbers") |>
+  }, module = "InitialNumbers") |>
   dplyr::mutate(map_group = dplyr::if_else(
     label %in% "init_naa", as.integer(age), map_group
   )) |>
@@ -38,11 +38,11 @@ three_area_base <- default_parameters |>
 three_areas <- three_area_base |>
   add_transition(
     transition_name = "Movement", axis = "area",
-    module_type = "AdditiveLogistic",
+    form = "AdditiveLogistic",
     logit_probability = log(c(
       0.25 / 0.6, 0.15 / 0.6, 0.2 / 0.5, 0.3 / 0.5, 0.05 / 0.85, 0.1 / 0.85
     )),
-    estimation_type = "constant"
+    estimation_type = "not_estimated"
   )
 three_area_data <- data_with_axis(
   axis = "area", fecundity = list(north = 1, west = 1, east = 1)
@@ -62,8 +62,8 @@ protogynous <- uniform_partition(default_parameters) |>
   )) |>
   add_transition(
     transition_name = "SexChange", axis = "sex", from = "female", to = "male",
-    module_type = "Logistic", inflection_point = 6, slope = 1,
-    estimation_type = "constant"
+    form = "Logistic", inflection_point = 6, slope = 1,
+    estimation_type = "not_estimated"
   )
 protogynous_input <- initialize_fims(protogynous, FIMSFrame(data_with_axis()))
 protogynous_obj <- get_obj(fit_fims(protogynous_input, optimize = FALSE))
@@ -93,19 +93,19 @@ by_category <- function(predictions, name, category) {
 
 ## IO correctness ----
 test_that("add_transition() works with correct inputs", {
-  rows <- dplyr::filter(three_areas, module_name == "Transition")
-  #' @description Test that add_transition() writes 1 row per flow under module_name Transition, with the transition's name, the from level in the axis column and the to level in the to column.
+  rows <- dplyr::filter(three_areas, module == "Transition")
+  #' @description Test that add_transition() writes 1 row per flow under module Transition, with the transition's name, the from level in the axis column and the to level in the to column.
   expect_equal(
     object = rows[c(
-      "transition_name", "module_type", "label", "area", "to",
+      "transition_name", "form", "label", "area", "to",
       "estimation_type"
     )],
     expected = tibble::tibble(
-      transition_name = "Movement", module_type = "AdditiveLogistic",
+      transition_name = "Movement", form = "AdditiveLogistic",
       label = "logit_probability",
       area = c("north", "north", "west", "west", "east", "east"),
       to = c("west", "east", "north", "east", "north", "west"),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     )
   )
 
@@ -192,9 +192,9 @@ test_that("add_transition() works with correct inputs", {
 test_that("add_transition() fills the flows of a matrix form and starts from default values", {
   movement <- add_transition(
     three_area_base, "Movement", "area",
-    module_type = "AdditiveLogistic"
+    form = "AdditiveLogistic"
   ) |>
-    dplyr::filter(module_name == "Transition")
+    dplyr::filter(module == "Transition")
   #' @description Test that an AdditiveLogistic transition has 1 flow between every ordered pair of levels, from each level in turn.
   expect_equal(
     object = paste(movement[["area"]], "->", movement[["to"]]),
@@ -214,7 +214,7 @@ test_that("add_transition() fills the flows of a matrix form and starts from def
     add_transition("SexChange", "sex", "female", "male", "Logistic",
       data = data_4_model
     ) |>
-    dplyr::filter(module_name == "Transition")
+    dplyr::filter(module == "Transition")
   #' @description Test that a Logistic flow starts with half the fish changing at 6.5, the middle of the ages 1 to 12 in `data`, with a slope of 1.
   expect_equal(
     object = sex_change[c("label", "value")],
@@ -226,9 +226,9 @@ test_that("add_transition() fills the flows of a matrix form and starts from def
   expect_equal(
     object = add_process(
       three_areas, logit_probability ~ from,
-      module_name = "Transition", transition_name = "Movement"
+      module = "Transition", transition_name = "Movement"
     ) |>
-      dplyr::filter(module_name == "Transition") |>
+      dplyr::filter(module == "Transition") |>
       dplyr::pull(map_group),
     expected = c(1L, 1L, 2L, 2L, 3L, 3L)
   )
@@ -237,10 +237,10 @@ test_that("add_transition() fills the flows of a matrix form and starts from def
 test_that("a transition varies by year with a process by from level and year", {
   moving <- add_process(
     three_areas, logit_probability ~ from + (1 | from:year),
-    module_name = "Transition", transition_name = "Movement"
+    module = "Transition", transition_name = "Movement"
   )
   n_years <- get_n_years(data_4_model)
-  rows <- dplyr::filter(moving, module_name == "Transition")
+  rows <- dplyr::filter(moving, module == "Transition")
   deviations <- dplyr::filter(rows, label == "deviation")
   #' @description Test that (1 | from:year) on a transition writes 1 random deviation per from level and year, with NA in to, so the flows out of 1 level share it.
   expect_equal(
@@ -313,10 +313,10 @@ test_that("a transition varies by year with a process by from level and year", {
 test_that("a transition varies by from level with an iid process by from level", {
   by_from <- add_process(
     three_areas, logit_probability ~ 1 + (1 | from),
-    module_name = "Transition", transition_name = "Movement",
-    sd = list(value = 0.3, estimation_type = "constant")
+    module = "Transition", transition_name = "Movement",
+    sd = list(value = 0.3, estimation_type = "not_estimated")
   )
-  deviations <- dplyr::filter(by_from, module_name == "Transition", label == "deviation")
+  deviations <- dplyr::filter(by_from, module == "Transition", label == "deviation")
   #' @description Test that (1 | from) on a transition writes 1 random deviation per from level, with NA in to, timing and age, so it covers every flow out of that level in every year.
   expect_equal(
     object = dplyr::select(deviations, area, to, timing, age, estimation_type),
@@ -348,7 +348,7 @@ test_that("the tape of a model with a transition matches plain R", {
   # The transition parameters are estimated, so their gradients are checked.
   estimate_transition <- function(parameters) {
     dplyr::mutate(parameters, estimation_type = dplyr::if_else(
-      module_name %in% "Transition", "fixed_effects", estimation_type
+      module %in% "Transition", "fixed_effects", estimation_type
     ))
   }
   models <- list(
@@ -357,7 +357,7 @@ test_that("the tape of a model with a transition matches plain R", {
     movement_by_year = list(
       add_process(
         three_areas, logit_probability ~ from + (1 | from:year),
-        module_name = "Transition", transition_name = "Movement"
+        module = "Transition", transition_name = "Movement"
       ),
       three_area_data
     )
@@ -413,7 +413,7 @@ test_that("add_transition() returns correct outputs for edge cases", {
   #' @description Test that the build takes 2 transitions on separate categories, a sex change in each area.
   expect_equal(
     object = names(FIMS:::transition_flows(
-      dplyr::filter(by_area, module_name != "Partition"),
+      dplyr::filter(by_area, module != "Partition"),
       FIMS:::category_table(by_area)
     )),
     expected = c("SexChangeWest", "SexChangeEast")
@@ -483,7 +483,7 @@ test_that("add_transition() returns correct error messages", {
   )
   #' @description Test that add_transition() refuses a Logistic transition with no flows.
   expect_error(
-    object = add_transition(two_sex, "SexChange", "sex", module_type = "Logistic"),
+    object = add_transition(two_sex, "SexChange", "sex", form = "Logistic"),
     regexp = "has no"
   )
   #' @description Test that add_transition() refuses a Logistic transition with no values when neither `data` nor the tibble gives the model ages.
@@ -510,7 +510,7 @@ test_that("add_transition() returns correct error messages", {
   #' @description Test that the build refuses 2 Logistic flows out of 1 level, whose proportions could sum to more than 1.
   expect_error(
     object = FIMS:::transition_flows(
-      dplyr::filter(two_out, module_name != "Partition"),
+      dplyr::filter(two_out, module != "Partition"),
       FIMS:::category_table(two_out)
     ),
     regexp = "AdditiveLogistic"
@@ -518,7 +518,7 @@ test_that("add_transition() returns correct error messages", {
   moving_and_changing <- default_parameters |>
     FIMS:::add_process_columns() |>
     add_partition(sex = c("female", "male"), area = c("west", "east")) |>
-    add_transition("Movement", "area", module_type = "AdditiveLogistic") |>
+    add_transition("Movement", "area", form = "AdditiveLogistic") |>
     add_transition(
       "SexChange", "sex",
       from = "female", to = "male", "Logistic",
@@ -527,7 +527,7 @@ test_that("add_transition() returns correct error messages", {
   #' @description Test that the build refuses 2 transitions on a shared category, whose result would depend on which runs first.
   expect_error(
     object = FIMS:::transition_flows(
-      dplyr::filter(moving_and_changing, module_name != "Partition"),
+      dplyr::filter(moving_and_changing, module != "Partition"),
       FIMS:::category_table(moving_and_changing)
     ),
     regexp = "\"Movement\" and \"SexChange\" both act on"
@@ -538,7 +538,7 @@ test_that("transition_flows() reads the more specific row of a flow", {
   two_axes <- default_parameters |>
     FIMS:::add_process_columns() |>
     add_partition(sex = c("female", "male"), area = c("west", "east")) |>
-    add_transition("Movement", "area", module_type = "AdditiveLogistic")
+    add_transition("Movement", "area", form = "AdditiveLogistic")
   females_own <- dplyr::bind_rows(
     two_axes,
     dplyr::filter(two_axes, area %in% "west", to %in% "east") |>
@@ -546,7 +546,7 @@ test_that("transition_flows() reads the more specific row of a flow", {
   )
   categories <- FIMS:::category_table(females_own)
   movement <- FIMS:::transition_flows(
-    dplyr::filter(females_own, module_name != "Partition"), categories
+    dplyr::filter(females_own, module != "Partition"), categories
   )[["Movement"]]
   # Categories are female west, female east, male west and male east.
   from_west <- movement[["flows"]][movement[["flows"]][["from"]] %in% c(1, 3), ]
@@ -563,7 +563,7 @@ test_that("transition_flows() reads the more specific row of a flow", {
     add_partition(
       sex = c("female", "male"), stock = c("a", "b"), area = c("west", "east")
     ) |>
-    add_transition("Movement", "area", module_type = "AdditiveLogistic")
+    add_transition("Movement", "area", form = "AdditiveLogistic")
   west_to_east <- dplyr::filter(three_axes, area %in% "west", to %in% "east")
   unclear <- dplyr::bind_rows(
     three_axes,
@@ -573,7 +573,7 @@ test_that("transition_flows() reads the more specific row of a flow", {
   #' @description Test that the build refuses a row for females and a row for stock a that both give the flow of stock-a females, as neither is more specific.
   expect_error(
     object = FIMS:::transition_flows(
-      dplyr::filter(unclear, module_name != "Partition"),
+      dplyr::filter(unclear, module != "Partition"),
       FIMS:::category_table(unclear)
     ),
     regexp = "none is more specific"
@@ -585,7 +585,7 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = add_process(
       three_areas, logit_probability ~ from + ar1(1 | from:year),
-      module_name = "Transition", transition_name = "Movement"
+      module = "Transition", transition_name = "Movement"
     ),
     regexp = "cannot\\s+group\\s+by"
   )
@@ -593,7 +593,7 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = add_process(
       three_areas, logit_probability ~ rw(1 | year),
-      module_name = "Transition", transition_name = "Movement"
+      module = "Transition", transition_name = "Movement"
     ),
     regexp = "random walk across levels"
   )
@@ -601,19 +601,19 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = add_process(
       three_areas, log(M) ~ from,
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ),
     regexp = "only transition parameters"
   )
   two_movements <- add_transition(
     three_areas, "Mixing", "area",
-    module_type = "AdditiveLogistic"
+    form = "AdditiveLogistic"
   )
   #' @description Test that add_process() asks for the transition_name of a label in more than 1 transition.
   expect_error(
     object = add_process(
       two_movements, logit_probability ~ from,
-      module_name = "Transition"
+      module = "Transition"
     ),
     regexp = "more than 1 transition"
   )
@@ -621,7 +621,7 @@ test_that("add_process() and add_priors() return correct error messages for tran
   expect_error(
     object = add_priors(
       three_areas, logit_probability ~ normal(0, 1),
-      module_name = "Transition"
+      module = "Transition"
     ),
     regexp = "Priors on transition parameters are not supported"
   )
@@ -630,19 +630,19 @@ test_that("add_process() and add_priors() return correct error messages for tran
   held_flow <- three_areas |>
     add_process(
       logit_probability ~ from + (1 | from:year),
-      module_name = "Transition", transition_name = "Movement"
+      module = "Transition", transition_name = "Movement"
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       label == "logit_probability" & area %in% "north" & to %in% "west" &
         timing %in% 3,
-      "constant", estimation_type
+      "not_estimated", estimation_type
     ))
   #' @description Test that initialize_fims() stops for a flow edited after add_process() with deviations shared by from level, and that its hint finds the transition's rows by transition_name, as they have no fleet.
   expect_error(
     object = initialize_fims(held_flow, FIMSFrame(three_area_data)),
     regexp = paste0(
       "\"Transition.Movement.logit_probability\"\\s+has\\s+a\\s+random(.|\n)*",
-      "module_name\\s+==\\s+\"Transition\",\\s+transition_name\\s+==\\s+",
+      "module\\s+==\\s+\"Transition\",\\s+transition_name\\s+==\\s+",
       "\"Movement\",\\s+label\\s+==\\s+\"logit_probability\""
     )
   )

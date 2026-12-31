@@ -16,20 +16,20 @@
 #'
 #' @param functions A module lookup table, such as the `evaluate` functions
 #'   of `selectivity_forms`.
-#' @param module_type The form, such as "Logistic".
+#' @param form The form, such as "Logistic".
 #' @param ... Inputs that are not parameters, e.g., `age`.
 #' @param parameters Named list of the module's parameters.
 #' @return What the module function returns: 1 value per element of its
 #'   first input in `...`.
 #' @noRd
-call_module <- function(functions, module_type, ..., parameters = list()) {
-  module_function <- functions[[module_type]]
+call_module <- function(functions, form, ..., parameters = list()) {
+  module_function <- functions[[form]]
   if (is.null(module_function)) {
     cli::cli_abort(c(
-      "x" = "There is no form {.val {module_type}}.",
+      "x" = "There is no form {.val {form}}.",
       "i" = "The available forms are {.val {names(functions)}}.",
-      "i" = "Check the forms, in the {.var module_type} column, with
-      {.code dplyr::distinct(parameters, module_name, fleet, module_type)}."
+      "i" = "Check the forms, in the {.var form} column, with
+      {.code dplyr::distinct(parameters, module, fleet, form)}."
     ))
   }
   inputs <- list(...)
@@ -43,7 +43,7 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
     n_needed <- length(inputs[[1]])
     first_input <- names(inputs)[1]
     cli::cli_abort(c(
-      "x" = "The form {.val {module_type}} returned {.val {n_output}}
+      "x" = "The form {.val {form}} returned {.val {n_output}}
       value{?s}.",
       "i" = "It needs 1 value per element of {.arg {first_input}}
       ({.val {n_needed}}).",
@@ -69,11 +69,11 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
 #'   age for weight-based natural mortality.
 #' @return Matrix, years by ages.
 #' @noRd
-evaluate_by_year <- function(forms, module_type, ages, parameters, n_years,
+evaluate_by_year <- function(forms, form, ages, parameters, n_years,
                              inputs = list()) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
-  functions <- lapply(forms, function(form) form[["evaluate"]])
+  functions <- lapply(forms, function(definition) definition[["evaluate"]])
   is_by_year <- vapply(c(parameters, inputs), is.matrix, logical(1))
   in_year <- function(values, year) {
     lapply(values, function(value) {
@@ -82,7 +82,7 @@ evaluate_by_year <- function(forms, module_type, ages, parameters, n_years,
   }
   call_in_year <- function(year) {
     do.call(call_module, c(
-      list(functions, module_type, age = ages),
+      list(functions, form, age = ages),
       in_year(inputs, year),
       list(parameters = in_year(parameters, year))
     ))
@@ -122,8 +122,8 @@ per_year <- function(value, n_years) {
 #   "selectivity_forms", or NULL when its forms are not fims_form() entries.
 # - owner: "fleet" when each fleet has 1 module of the module type, as for
 #   Selectivity, and "population" when the population has 1, as for
-#   Maturity. Its rows come from setup_default_<module_name>(data, fleet,
-#   module_type) or setup_default_<module_name>(data, module_type). NULL for
+#   Maturity. Its rows come from setup_default_<module>(data, fleet,
+#   form) or setup_default_<module>(data, form). NULL for
 #   Population and Fleet, whose rows are parameters of the population and
 #   the fleets, not modules.
 # - required: TRUE when every fleet, or the population, needs rows of the
@@ -150,7 +150,7 @@ per_year <- function(value, n_years) {
 
 #' The module declarations, by module type
 #'
-#' @return A list named by `module_name`.
+#' @return A list named by `module`.
 #' @noRd
 module_declarations <- function() {
   list(
@@ -189,7 +189,7 @@ declared_forms <- function() {
 #' A bound is a number, or the label of the row whose value is the bound
 #' (R/core_forms.R), so `lower` and `upper` are list columns.
 #'
-#' @return A tibble with 1 row per rule: `module_name`, `module_type` (the
+#' @return A tibble with 1 row per rule: `module`, `form` (the
 #'   form, or NA for a label of the module type itself), `label`, `by_age`,
 #'   `by_year`, `per_category`, `transformation`, `lower`, `upper`,
 #'   `is_input`, `process_mean` and `process_structures`. A module type's own
@@ -209,18 +209,18 @@ declared_rules <- function() {
       })
     )
   }
-  rules <- lapply(names(declarations), function(module_name) {
-    form_rules <- lapply(forms[[module_name]], function(form) {
+  rules <- lapply(names(declarations), function(module) {
+    form_rules <- lapply(forms[[module]], function(form) {
       as_bound_list(form[["rules"]])
     })
     # bind_rows() leaves out a module type with no rules of its own (NULL).
     dplyr::bind_rows(
-      as_bound_list(declarations[[module_name]][["labels"]]),
-      dplyr::bind_rows(form_rules, .id = "module_type")
+      as_bound_list(declarations[[module]][["labels"]]),
+      dplyr::bind_rows(form_rules, .id = "form")
     )
   })
   names(rules) <- names(declarations)
-  dplyr::bind_rows(rules, .id = "module_name") |>
+  dplyr::bind_rows(rules, .id = "module") |>
     dplyr::mutate(
       # No form label is an input.
       is_input = dplyr::coalesce(.data[["is_input"]], FALSE)
@@ -230,8 +230,8 @@ declared_rules <- function() {
 #' The rules of each row of the parameter tibble
 #'
 #' A row of a form takes the rule of its label in that form's rules, matched
-#' on `module_name`, `module_type` and `label`. Any other row takes the rule
-#' of its label in its module type's declaration, matched on `module_name`
+#' on `module`, `form` and `label`. Any other row takes the rule
+#' of its label in its module type's declaration, matched on `module`
 #' and `label`. So 2 module types, or 2 forms, can give 1 label different
 #' rules. A process's or prior's own row (with a `target_label`) is not a
 #' value of the module: a process's sd and rho take their rules in
@@ -247,15 +247,15 @@ declared_rules <- function() {
 #' @noRd
 parameter_rules <- function(parameters) {
   rules <- declared_rules()
-  key <- function(module_type, rows) {
-    paste(rows[["module_name"]], module_type, rows[["label"]],
+  key <- function(form, rows) {
+    paste(rows[["module"]], form, rows[["label"]],
       sep = "|", recycle0 = TRUE
     )
   }
-  rule_keys <- key(rules[["module_type"]], rules)
-  # A module type's own labels have NA in module_type.
+  rule_keys <- key(rules[["form"]], rules)
+  # A module type's own labels have NA in form.
   index <- dplyr::coalesce(
-    match(key(parameters[["module_type"]], parameters), rule_keys),
+    match(key(parameters[["form"]], parameters), rule_keys),
     match(key(NA_character_, parameters), rule_keys)
   )
   defaults <- tibble::tibble(
@@ -282,9 +282,9 @@ parameter_rules <- function(parameters) {
 #' The module types that each fleet, or the population, has
 #'
 #' @param owner "fleet" or "population".
-#' @return The `module_name` of each module type with that owner.
+#' @return The `module` of each module type with that owner.
 #' @noRd
-module_names_owned_by <- function(owner) {
+modules_owned_by <- function(owner) {
   declarations <- module_declarations()
   is_owned <- vapply(declarations, function(declaration) {
     identical(declaration[["owner"]], owner)
@@ -326,13 +326,13 @@ check_module_declarations <- function(declarations = module_declarations()) {
     function(entry) is.null(entry[["formula"]]), density_functions
   )), "dmvnorm"))
   problems <- character(0)
-  for (module_name in names(declarations)) {
-    declaration <- declarations[[module_name]]
+  for (module in names(declarations)) {
+    declaration <- declarations[[module]]
     forms <- declaration[["forms"]]
     if (!utils::hasName(declaration, "forms") ||
       !(is.null(forms) || rlang::is_string(forms))) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.var forms} is not the name of a table of forms or
+        "{module}: {.var forms} is not the name of a table of forms or
         NULL."
       ))
     }
@@ -340,25 +340,25 @@ check_module_declarations <- function(declarations = module_declarations()) {
     if (!utils::hasName(declaration, "owner") ||
       !(is.null(owner) || rlang::is_string(owner, c("fleet", "population")))) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.var owner} is not {.val fleet}, {.val population} or
+        "{module}: {.var owner} is not {.val fleet}, {.val population} or
         NULL."
       ))
     } else if (!is.null(owner)) {
-      setup <- paste0("setup_default_", module_name)
-      arguments <- c("data", if (owner == "fleet") "fleet", "module_type")
+      setup <- paste0("setup_default_", module)
+      arguments <- c("data", if (owner == "fleet") "fleet", "form")
       setup_arguments <- if (exists(setup, envir = asNamespace("FIMS"))) {
         names(formals(get(setup, envir = asNamespace("FIMS"))))
       }
       if (!identical(setup_arguments[seq_along(arguments)], arguments)) {
         problems <- c(problems, cli::format_inline(
-          "{module_name}: there is no {.fn {setup}} with the first arguments
+          "{module}: there is no {.fn {setup}} with the first arguments
           {.arg {arguments}}."
         ))
       }
     }
     if (!rlang::is_bool(declaration[["required"]])) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.var required} is not TRUE or FALSE."
+        "{module}: {.var required} is not TRUE or FALSE."
       ))
     }
     labels <- declaration[["labels"]]
@@ -367,7 +367,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
     }
     if (!identical(names(labels), columns)) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.var labels} has the columns {.val {names(labels)}},
+        "{module}: {.var labels} has the columns {.val {names(labels)}},
         not {.val {columns}}."
       ))
       next
@@ -376,7 +376,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
       wrong <- labels[["label"]][!labels[[column]] %in% allowed[[column]]]
       if (length(wrong) > 0) {
         problems <- c(problems, cli::format_inline(
-          "{module_name}: {.val {wrong}} {?has/have} a {.var {column}} that is
+          "{module}: {.val {wrong}} {?has/have} a {.var {column}} that is
           not {.val {allowed[[column]]}}."
         ))
       }
@@ -384,7 +384,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
     wrong_bounds <- labels_with_wrong_bounds(labels, labels[["label"]])
     if (length(wrong_bounds) > 0) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.val {wrong_bounds}} {?has/have} bounds that do not
+        "{module}: {.val {wrong_bounds}} {?has/have} bounds that do not
         fit {?its/their} {.var transformation}."
       ))
     }
@@ -395,7 +395,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
     )
     if (any(is_wrong_structure)) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.val {labels[['label']][is_wrong_structure]}}
+        "{module}: {.val {labels[['label']][is_wrong_structure]}}
         {?has/have} {.var process_structures} that are not NA or among
         {.val {structures}}."
       ))
@@ -412,7 +412,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
     ))
     if (length(repeated) > 0) {
       problems <- c(problems, cli::format_inline(
-        "{module_name}: {.val {repeated}} {?has/have} more than 1 rule, in
+        "{module}: {.val {repeated}} {?has/have} more than 1 rule, in
         {.var labels} or in the rules of its forms."
       ))
     }
@@ -439,7 +439,7 @@ check_module_declarations <- function(declarations = module_declarations()) {
 #' @noRd
 check_module_rows <- function(parameters) {
   check_rows <- "Check the module types with {.code dplyr::distinct(parameters,
-    module_name, fleet)}."
+    module, fleet)}."
   declarations <- module_declarations()
   # Only FALSE makes a module type optional, so a missing or NA `required`
   # still has its rows checked.
@@ -448,29 +448,29 @@ check_module_rows <- function(parameters) {
   }, logical(1))
   required_names <- names(declarations)[!is_optional]
   population_modules <- intersect(
-    module_names_owned_by("population"), required_names
+    modules_owned_by("population"), required_names
   )
-  fleet_modules <- intersect(module_names_owned_by("fleet"), required_names)
-  for (module_name in population_modules) {
-    if (!module_name %in% parameters[["module_name"]]) {
+  fleet_modules <- intersect(modules_owned_by("fleet"), required_names)
+  for (module in population_modules) {
+    if (!module %in% parameters[["module"]]) {
       cli::cli_abort(c(
-        "x" = "{.var parameters} has no {module_name} rows.",
+        "x" = "{.var parameters} has no {module} rows.",
         "i" = "Every model needs them. Add the default rows with
-        {.code setup_default_{module_name}(data)}.",
+        {.code setup_default_{module}(data)}.",
         "i" = check_rows
       ))
     }
   }
   fleets <- stats::na.omit(unique(parameters[["fleet"]]))
-  for (module_name in fleet_modules) {
-    rows <- parameters[parameters[["module_name"]] %in% module_name, ]
+  for (module in fleet_modules) {
+    rows <- parameters[parameters[["module"]] %in% module, ]
     missing_fleets <- setdiff(fleets, rows[["fleet"]])
     if (length(missing_fleets) > 0) {
       cli::cli_abort(c(
         "x" = "{cli::qty(missing_fleets)}Fleet{?s} {.val {missing_fleets}}
-        {?has/have} no {module_name} rows.",
+        {?has/have} no {module} rows.",
         "i" = "Each fleet needs them. Add the default rows with
-        {.code setup_default_{module_name}(data, fleet)}.",
+        {.code setup_default_{module}(data, fleet)}.",
         "i" = check_rows
       ))
     }

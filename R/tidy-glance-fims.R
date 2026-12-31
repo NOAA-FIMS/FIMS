@@ -15,7 +15,7 @@ generics::augment
 #' Returns one row per estimated parameter following the
 #' [generics::tidy()] convention.  Standard columns (`term`, `estimate`,
 #' `std.error`, `statistic`, `p.value`) are always present; FIMS-specific
-#' columns (`module_name`, `module_id`, `estimation_type`, `gradient`) are
+#' columns (`module`, `module_id`, `estimation_type`, `gradient`) are
 #' appended so the full context is available for filtering and plotting.
 #'
 #' @section Parameter types:
@@ -60,7 +60,7 @@ generics::augment
 #'   \item{`p.value`}{Two-sided p-value for the z-test.}
 #'   \item{`conf.low`, `conf.high`}{Confidence bounds (only when
 #'     `conf.int = TRUE`).}
-#'   \item{`module_name`}{Name of the FIMS module (e.g. `"Selectivity"`).}
+#'   \item{`module`}{Name of the FIMS module (e.g. `"Selectivity"`).}
 #'   \item{`module_id`}{Integer module identifier.}
 #'   \item{`estimation_type`}{One of `"fixed_effects"`, `"random_effects"`,
 #'     or `"derived_quantity"`.}
@@ -116,7 +116,7 @@ tidy.FIMSFit <- function(
   # that belong in augment(), not tidy())
   meta_cols <- intersect(
     c(
-      "module_name", "module_id", "module_type", "fleet",
+      "module", "module_id", "form", "fleet",
       "estimation_type", "gradient"
     ),
     names(estimates)

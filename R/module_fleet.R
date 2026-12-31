@@ -32,7 +32,7 @@ fleet_declaration <- list(
 #' @noRd
 check_fleet_log_q_rows <- function(parameters) {
   parameters <- add_process_columns(parameters)
-  is_fleet_log_q <- parameters[["module_name"]] %in% "Fleet" &
+  is_fleet_log_q <- parameters[["module"]] %in% "Fleet" &
     (parameters[["label"]] %in% "q" |
       parameters[["target_label"]] %in% "log_q")
   if (!any(is_fleet_log_q)) {
@@ -40,14 +40,14 @@ check_fleet_log_q_rows <- function(parameters) {
   }
   fleets <- unique(parameters[["fleet"]][is_fleet_log_q])
   cli::cli_abort(c(
-    "x" = "{.var parameters} has {.val q} rows with {.var module_name}
+    "x" = "{.var parameters} has {.val q} rows with {.var module}
     {.val Fleet}, for {cli::qty(length(fleets))}fleet{?s} {.val {fleets}}.",
-    "i" = "Catchability is a module of each fleet, with {.var module_name}
-    {.val Catchability} and a form in {.var module_type}, such as
+    "i" = "Catchability is a module of each fleet, with {.var module}
+    {.val Catchability} and a form in {.var form}, such as
     {.val Linear}. Replace the Fleet {.val q} rows with the rows from
     {.code setup_default_Catchability(data, fleet)}, and give a process or
-    prior on {.val q} {.code module_name = \"Catchability\"}.",
-    "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+    prior on {.val q} {.code module = \"Catchability\"}.",
+    "i" = "Find the rows with {.code dplyr::filter(parameters, module
     == \"Fleet\", label == \"q\")}."
   ))
 }

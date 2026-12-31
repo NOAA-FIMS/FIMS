@@ -8,7 +8,7 @@ run_fims_likelihood(
   model,
   parameters,
   data,
-  module_name = NULL,
+  module = NULL,
   parameter_name = "R0",
   n_cores = NULL,
   min = -2,
@@ -27,8 +27,8 @@ and initial parameter values,}
 \item{data}{A data frame, tibble, or FIMSFrame object containing the model
 data. This should include all data types required by FIMS.}
 
-\item{module_name}{A character string specifying the module containing the
-parameter to profile, as in the \code{module_name} column of \code{parameters}.
+\item{module}{A character string specifying the module containing the
+parameter to profile, as in the \code{module} column of \code{parameters}.
 Default is \code{NULL}. Required when the parameter label exists in more than 1
 module, e.g., \code{"Maturity"} or \code{"Selectivity"} for \code{inflection_point}.}
 
@@ -94,7 +94,7 @@ from the base model. For example, with \code{min = -2} and \code{max = 2}, the p
 spans from 2 units below to 2 units above the estimated value. The profiled
 values are evenly spaced on the parameter scale (not log scale).
 
-Models are run in parallel for computational efficiency. Use \code{module_name}
+Models are run in parallel for computational efficiency. Use \code{module}
 when the same parameter label exists in more than 1 module. Parameters with
 more than 1 row in a module (for example, 1 per fleet, year, or age) cannot
 be profiled yet.

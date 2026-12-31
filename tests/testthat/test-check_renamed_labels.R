@@ -19,7 +19,7 @@ test_that("check_renamed_labels() works with correct inputs", {
   with_prior <- add_priors(
     default_parameters,
     log(M) ~ normal(mean = log(0.2), sd = 0.1),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   #' @description Test that check_renamed_labels() passes the log_sd row of a prior, which is the density's own parameter.
   expect_true(FIMS:::check_renamed_labels(with_prior))
@@ -34,7 +34,7 @@ test_that("check_renamed_labels() returns correct error messages", {
     parameters <- dplyr::bind_rows(
       default_parameters,
       tibble::tibble(
-        module_name = "NaturalMortality", label = old_label, value = 0
+        module = "NaturalMortality", label = old_label, value = 0
       )
     )
     #' @description Test that initialize_fims() stops on each old label and names its natural label.
@@ -59,7 +59,7 @@ test_that("check_renamed_labels() returns correct error messages", {
   expect_error(
     object = add_process(
       default_parameters, log_q ~ 1 + (1 | year),
-      module_name = "Catchability", fleet = "survey1"
+      module = "Catchability", fleet = "survey1"
     ),
     regexp = "\"log_q\"\\s+is\\s+now\\s+written\\s+`log\\(q\\)`"
   )
@@ -67,7 +67,7 @@ test_that("check_renamed_labels() returns correct error messages", {
   expect_error(
     object = add_process(
       default_parameters, logit_steep ~ 1 + (1 | year),
-      module_name = "Recruitment"
+      module = "Recruitment"
     ),
     regexp = "is\\s+now\\s+written\\s+`logit\\(steepness\\)`"
   )
@@ -75,7 +75,7 @@ test_that("check_renamed_labels() returns correct error messages", {
   expect_error(
     object = add_priors(
       default_parameters, log_M ~ normal(mean = log(0.2), sd = 0.1),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ),
     regexp = "\"log_M\"\\s+is\\s+now\\s+written\\s+`log\\(M\\)`[\\s\\S]*For\\s+a\\s+prior\\s+on\\s+\"M\"\\s+itself",
     perl = TRUE

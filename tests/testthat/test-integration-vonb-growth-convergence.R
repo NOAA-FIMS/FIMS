@@ -22,11 +22,11 @@ make_vonb_parameters <- function(fims_frame,
   )
 
   default_parameters |>
-    dplyr::filter(.data[["module_name"]] != "Growth") |>
+    dplyr::filter(.data[["module"]] != "Growth") |>
     dplyr::bind_rows(
       FIMS::setup_default_Growth(
         data = fims_frame,
-        module_type = "VonBertalanffySchnute"
+        form = "VonBertalanffySchnute"
       )
     )
 }
@@ -213,13 +213,13 @@ make_vonb_model_comparison_context <- function() {
   base_parameters <- FIMS::parameters_big |>
     dplyr::mutate(
       value = dplyr::if_else(
-        estimation_type != "constant",
+        estimation_type != "not_estimated",
         value * initial_value_scale,
         value
       )
     ) |>
     dplyr::filter(
-      !module_name %in% c("Data", "Growth", "Recruitment", "Population")
+      !module %in% c("Data", "Growth", "Recruitment", "Population")
     )
 
   # The InitialNumbers rows of parameters_big are Free, so the recruitment
@@ -228,7 +228,7 @@ make_vonb_model_comparison_context <- function() {
     fims_frame,
     initial_numbers = "Free"
   ) |>
-    dplyr::filter(module_name %in% c("Growth", "Recruitment", "Population"))
+    dplyr::filter(module %in% c("Growth", "Recruitment", "Population"))
 
   list(
     data = fims_frame,
@@ -253,8 +253,8 @@ initialize_test_fleet <- function(parameters, data, fleet) {
 test_that("reference lengths survive initialization across estimation settings", {
   ctx <- make_vonb_convergence_context()
   settings <- expand.grid(
-    young = c("constant", "fixed_effects"),
-    old = c("constant", "fixed_effects"),
+    young = c("not_estimated", "fixed_effects"),
+    old = c("not_estimated", "fixed_effects"),
     stringsAsFactors = FALSE
   )
   reference_labels <- c(
@@ -262,7 +262,7 @@ test_that("reference lengths survive initialization across estimation settings",
     "reference_age_for_length_old"
   )
   reference_ages <- ctx$parameters |>
-    dplyr::filter(module_name == "Growth", label %in% reference_labels) |>
+    dplyr::filter(module == "Growth", label %in% reference_labels) |>
     dplyr::arrange(match(label, reference_labels)) |>
     dplyr::pull(value)
   # Mean length at age is reported for each year, ages within year, so these
@@ -273,9 +273,9 @@ test_that("reference lengths survive initialization across estimation settings",
     parameters <- ctx$parameters |>
       dplyr::mutate(
         estimation_type = dplyr::case_when(
-          module_name == "Growth" & label == "mean_length_young" ~
+          module == "Growth" & label == "mean_length_young" ~
             settings$young[i],
-          module_name == "Growth" & label == "mean_length_old" ~
+          module == "Growth" & label == "mean_length_old" ~
             settings$old[i],
           TRUE ~ estimation_type
         )
@@ -286,7 +286,7 @@ test_that("reference lengths survive initialization across estimation settings",
 
     lengths <- FIMS::get_estimates(fit) |>
       dplyr::filter(
-        module_name == "Growth",
+        module == "Growth",
         label %in% c("mean_length_young", "mean_length_old")
       )
     case <- paste("young:", settings$young[i], "old:", settings$old[i])
@@ -341,7 +341,7 @@ test_that("reference lengths survive initialization across estimation settings",
 
       updated_lengths <- FIMS::get_estimates(updated_fit) |>
         dplyr::filter(
-          module_name == "Growth",
+          module == "Growth",
           label %in% c("mean_length_young", "mean_length_old")
         ) |>
         dplyr::arrange(match(label, c("mean_length_young", "mean_length_old")))
@@ -382,7 +382,7 @@ test_that("von bertalanffy automatic K derivative matches numerical differences"
 
   reference_ages <- ctx$parameters |>
     dplyr::filter(
-      module_name == "Growth",
+      module == "Growth",
       label %in% c(
         "reference_age_for_length_young",
         "reference_age_for_length_old"
@@ -449,7 +449,7 @@ test_that("von bertalanffy growth converges when L1 L2 and K are estimable", {
 
   report <- FIMS::get_report(fit)
   growth_estimates <- FIMS::get_estimates(fit) |>
-    dplyr::filter(module_name == "Growth")
+    dplyr::filter(module == "Growth")
   core_growth_estimates <- growth_estimates |>
     dplyr::filter(label %in% c(
       "mean_length_young",
@@ -615,7 +615,7 @@ test_that("von bertalanffy growth estimates stay close to Model Comparison OM gr
 
   growth_estimates <- FIMS::get_estimates(fit) |>
     dplyr::filter(
-      module_name == "Growth",
+      module == "Growth",
       label %in% expected_growth$label
     ) |>
     dplyr::select(label, estimated) |>
@@ -684,12 +684,12 @@ test_that("von bertalanffy report defaults to lightweight derived age-to-length 
 
   sd_labels <- c("length_at_age_sd_young", "length_at_age_sd_old")
   supplied_sd <- ctx$parameters |>
-    dplyr::filter(module_name == "Growth", label %in% sd_labels) |>
+    dplyr::filter(module == "Growth", label %in% sd_labels) |>
     dplyr::arrange(match(label, sd_labels)) |>
     dplyr::pull(value)
 
   reported_sd <- FIMS::get_estimates(fit) |>
-    dplyr::filter(module_name == "Growth", label %in% sd_labels) |>
+    dplyr::filter(module == "Growth", label %in% sd_labels) |>
     dplyr::arrange(match(label, sd_labels))
 
   #' @description Finalized Growth reporting preserves both named SDs in physical length units before optimization.
@@ -701,7 +701,7 @@ test_that("von bertalanffy report defaults to lightweight derived age-to-length 
     "reference_age_for_length_old"
   )
   reference_ages <- ctx$parameters |>
-    dplyr::filter(module_name == "Growth", label %in% reference_labels) |>
+    dplyr::filter(module == "Growth", label %in% reference_labels) |>
     dplyr::arrange(match(label, reference_labels)) |>
     dplyr::pull(value)
 
@@ -1059,7 +1059,7 @@ test_that("von bertalanffy standard errors are on the scale of the estimates", {
   }
   growth_row <- function(fit, label) {
     FIMS::get_estimates(fit) |>
-      dplyr::filter(module_name == "Growth", label == .env[["label"]])
+      dplyr::filter(module == "Growth", label == .env[["label"]])
   }
 
   fit <- suppressWarnings(
@@ -1100,8 +1100,8 @@ test_that("von bertalanffy standard errors are on the scale of the estimates", {
   # With L2 constant, L1 is estimated on a logit scale bounded by 0 and L2.
   fixed_l2_parameters <- ctx[["parameters"]] |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      module_name == "Growth" & label == "mean_length_old",
-      "constant", estimation_type
+      module == "Growth" & label == "mean_length_old",
+      "not_estimated", estimation_type
     ))
   fixed_l2_fit <- suppressWarnings(
     fixed_l2_parameters |>
@@ -1137,8 +1137,8 @@ test_that("von bertalanffy initialization rejects decreasing reference lengths",
   bad_parameters <- ctx$parameters |>
     dplyr::mutate(
       value = dplyr::case_when(
-        module_name == "Growth" & label == "mean_length_young" ~ 800,
-        module_name == "Growth" & label == "mean_length_old" ~ 700,
+        module == "Growth" & label == "mean_length_young" ~ 800,
+        module == "Growth" & label == "mean_length_old" ~ 700,
         TRUE ~ value
       )
     )

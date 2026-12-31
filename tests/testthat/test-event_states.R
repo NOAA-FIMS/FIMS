@@ -20,15 +20,15 @@ state_sd <- 0.1
 # The model without process error, with log recruitment as random effects.
 log_r <- setup_default_parameters(data_10_years) |>
   add_process(log_r ~ (1 | year),
-    module_name = "Recruitment", data = data_10_years
+    module = "Recruitment", data = data_10_years
   ) |>
   suppressMessages()
 with_states <- function(parameters,
                         formula = log_numbers_at_age ~ (1 | age:year),
                         data = data_10_years) {
   add_process(parameters, formula,
-    module_name = "Population", data = data,
-    sd = list(value = state_sd, estimation_type = "constant")
+    module = "Population", data = data,
+    sd = list(value = state_sd, estimation_type = "not_estimated")
   )
 }
 # The predictions and joint negative log-likelihood in plain R at the start
@@ -51,8 +51,8 @@ state_constant <- n_states * (log(state_sd) + log(2 * pi) / 2)
 # from their process.
 set.seed(20261220)
 deviation <- add_process(log_r, log_survival_devs ~ (1 | age:year),
-  module_name = "Population", data = data_10_years,
-  sd = list(value = state_sd, estimation_type = "constant")
+  module = "Population", data = data_10_years,
+  sd = list(value = state_sd, estimation_type = "not_estimated")
 )
 is_deviation <- deviation[["label"]] %in% "log_survival_devs"
 deviation[["value"]][is_deviation] <- stats::rnorm(
@@ -172,7 +172,7 @@ test_that("each category's numbers are exp(state) in a model with axes", {
     dplyr::mutate(
       value = dplyr::if_else(label == "init_naa", value * share, 1),
       estimation_type = dplyr::if_else(
-        label == "init_naa", "constant", estimation_type
+        label == "init_naa", "not_estimated", estimation_type
       )
     ) |>
     dplyr::select(-share)
@@ -181,13 +181,13 @@ test_that("each category's numbers are exp(state) in a model with axes", {
     dplyr::bind_rows(by_category) |>
     add_transition(
       transition_name = "Movement", axis = "area",
-      module_type = "AdditiveLogistic"
+      form = "AdditiveLogistic"
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label %in% "logit_probability", "constant", estimation_type
+      label %in% "logit_probability", "not_estimated", estimation_type
     )) |>
     add_process(log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_four
+      module = "Recruitment", data = data_four
     )
   numbers_of <- function(model, category) {
     matrix(
@@ -276,7 +276,7 @@ test_that("get_estimates() gives each state its prediction as expected", {
 test_that("a fit of states to data simulated from states recovers their sd", {
   states_with_sd <- function(sd, data) {
     add_process(log_r, log_numbers_at_age ~ (1 | age:year),
-      module_name = "Population", data = data, sd = sd
+      module = "Population", data = data, sd = sd
     )
   }
   # The truth: the fit without process error, with states of sd 0.2.
@@ -284,7 +284,7 @@ test_that("a fit of states to data simulated from states recovers their sd", {
     initialize_fims(data_10_years) |>
     fit_fims(get_sd = FALSE)
   truth <- states_with_sd(
-    list(value = 0.2, estimation_type = "constant"), data_10_years
+    list(value = 0.2, estimation_type = "not_estimated"), data_10_years
   ) |>
     update_parameters(base_fit) |>
     initialize_fims(data_10_years) |>
@@ -392,7 +392,7 @@ test_that("initialize_fims() stops on a state whose prediction is not finite", {
     setup_default_parameters(initial_numbers = "Free") |>
     uniform_partition() |>
     add_process(log_r ~ (1 | year),
-      module_name = "Recruitment", data = data_two_sex
+      module = "Recruitment", data = data_two_sex
     )
   is_share <- no_males[["label"]] %in% "recruitment_proportion"
   no_males[["value"]][is_share] <- dplyr::if_else(

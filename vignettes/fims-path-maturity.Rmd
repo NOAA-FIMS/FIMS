@@ -28,7 +28,7 @@ The path is:
 
 ## 1. The parameter tibble
 
-`setup_default_Maturity()` writes the default rows for the maturity module. The `module_type` column names the function the model will use, and the `label` column names its parameters.
+`setup_default_Maturity()` writes the default rows for the maturity module. The `form` column names the function the model will use, and the `label` column names its parameters.
 
 ```{r maturity-parameters}
 library(FIMS)
@@ -41,11 +41,11 @@ default_parameters
 parameters <- default_parameters |>
   dplyr::rows_update(
     tibble::tibble(
-      module_name = "Maturity",
+      module = "Maturity",
       label = c("inflection_point", "slope"),
       value = c(2.25, 3)
     ),
-    by = c("module_name", "label")
+    by = c("module", "label")
   )
 ```
 
@@ -57,8 +57,8 @@ parameters <- default_parameters |>
 all_parameters <- setup_default_parameters(fims_frame) |>
   dplyr::rows_update(
     parameters |>
-      dplyr::select(dplyr::all_of(c("module_name", "label", "value"))),
-    by = c("module_name", "label")
+      dplyr::select(dplyr::all_of(c("module", "label", "value"))),
+    by = c("module", "label")
   )
 input <- initialize_fims(parameters = all_parameters, data = fims_frame)
 
@@ -69,7 +69,7 @@ input[["map"]][c("Maturity.inflection_point", "Maturity.slope")]
 The module type is data, not a parameter. It is stored with the population's data:
 
 ```{r module-type}
-input[["model_data"]][["populations"]][[1]][["module_types"]][["maturity"]]
+input[["model_data"]][["populations"]][[1]][["forms"]][["maturity"]]
 ```
 
 ## 3. The model
@@ -78,12 +78,12 @@ input[["model_data"]][["populations"]][[1]][["module_types"]][["maturity"]]
 
 ```r
 maturity_by_year(
-  module_types[["maturity"]], values, ages, n_years,
+  forms[["maturity"]], values, ages, n_years,
   population_data[["maturity_inputs"]]
 )
 ```
 
-`maturity_forms` is the table of forms at the bottom of `R/module_maturity.R`. It maps each `module_type` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
+`maturity_forms` is the table of forms at the bottom of `R/module_maturity.R`. It maps each `form` to its function, in `evaluate`, and to its default rows, which `setup_default_Maturity()` writes:
 
 ```{r maturity-forms}
 names(FIMS:::maturity_forms)
@@ -108,7 +108,7 @@ The proportion mature at age enters spawning biomass in each year, as numbers at
 fit <- fit_fims(input, optimize = FALSE)
 get_estimates(fit) |>
   dplyr::filter(label == "proportion_mature_at_age", year == 1) |>
-  dplyr::select(dplyr::all_of(c("module_name", "label", "year", "age", "estimated")))
+  dplyr::select(dplyr::all_of(c("module", "label", "year", "age", "estimated")))
 ```
 
 ## Where to look

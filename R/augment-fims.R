@@ -83,7 +83,7 @@ augment.FIMSFit <- function(x, include_weights = TRUE, ...) {
   # Core set of metadata columns to retain for grouping / filtering
   meta_cols <- intersect(
     c(
-      "label", "module_id", "module_type", "fleet", "distribution",
+      "label", "module_id", "form", "fleet", "distribution",
       "estimation_type", "year", "age", "length"
     ),
     names(fit_rows)

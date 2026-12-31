@@ -34,7 +34,7 @@ test_that("`setup_default_Fleet()` works with correct inputs", {
       c("value", "estimation_type", "timing")
     ],
     expected = tibble::tibble(
-      value = 1, estimation_type = "constant", timing = NA_integer_
+      value = 1, estimation_type = "not_estimated", timing = NA_integer_
     )
   )
   expect_false(
@@ -75,7 +75,7 @@ test_that("`setup_default_Fleet()` writes 1 Fmort per catch cell", {
   )
   #' @description Test that setup_default_Fleet() fixes F at exp(-200) only in the area and year with a catch of 0.
   expect_equal(
-    object = dplyr::filter(mortality, estimation_type == "constant")[
+    object = dplyr::filter(mortality, estimation_type == "not_estimated")[
       c("timing", "area", "value")
     ],
     expected = tibble::tibble(timing = 12L, area = "west", value = exp(-200))
@@ -104,11 +104,11 @@ test_that("`setup_default_Fleet()` writes Fmort from retained and discarded catc
       mortality[["timing"]],
       dplyr::filter(result, label == "Fmort_multiplier")[["estimation_type"]]
     ),
-    expected = list(1:30, "constant")
+    expected = list(1:30, "not_estimated")
   )
   #' @description Test that setup_default_Fleet() fixes F at exp(-200) only in years with a catch of 0, or retained and discarded catch both 0, not when only 1 of the 2 parts is 0.
   expect_equal(
-    object = dplyr::filter(mortality, estimation_type == "constant")[
+    object = dplyr::filter(mortality, estimation_type == "not_estimated")[
       c("timing", "value")
     ],
     expected = tibble::tibble(timing = c(14L, 30L), value = exp(-200))
@@ -291,7 +291,7 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
     expect_equal(catchability[["value"]], 1)
     expect_equal(
       catchability[["estimation_type"]],
-      if ("index" %in% data_types) "fixed_effects" else "constant"
+      if ("index" %in% data_types) "fixed_effects" else "not_estimated"
     )
 
     fishing_years <- "catch" %in% data_types & mortality[["timing"]] != 3
@@ -303,7 +303,7 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
     )
     expect_equal(
       mortality[["estimation_type"]],
-      dplyr::if_else(fishing_years, "fixed_effects", "constant")
+      dplyr::if_else(fishing_years, "fixed_effects", "not_estimated")
     )
   }
 
@@ -313,8 +313,8 @@ test_that("`setup_default_Fleet()` bases defaults on catch and index independent
 test_that("`setup_default_Fleet()` works with edge cases", {
   result <- setup_default_Fleet(data = data, fleet = fleet)
 
-  #' @description Test that fleet defaults contain no module_type values for fleet-level parameters.
-  expect_true(all(is.na(result[["module_type"]])))
+  #' @description Test that fleet defaults contain no form values for fleet-level parameters.
+  expect_true(all(is.na(result[["form"]])))
 
   clear()
 })

@@ -4,9 +4,9 @@
 # q with 1 value and a fishery Fmort by year, which sets the years 1 to 6.
 # Values are natural: q = exp(-2) and Fmort = exp(-1).
 small_parameters <- tibble::tibble(
-  module_name = c("Catchability", rep("Fleet", 6)),
+  module = c("Catchability", rep("Fleet", 6)),
   fleet = c("survey1", rep("fleet1", 6)),
-  module_type = c("Linear", rep(NA_character_, 6)),
+  form = c("Linear", rep(NA_character_, 6)),
   label = c("q", rep("Fmort", 6)),
   age = NA_real_,
   length = NA_real_,

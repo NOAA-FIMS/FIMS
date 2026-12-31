@@ -14,18 +14,18 @@ default_parameters <- setup_default_parameters(data = data_4_model)
 # The 3 kinds of label mistake, each in a different module.
 misspelled <- default_parameters |>
   dplyr::mutate(label = dplyr::if_else(
-    module_name == "Selectivity" & fleet %in% "fleet1" &
+    module == "Selectivity" & fleet %in% "fleet1" &
       label == "inflection_point",
     "inflection_pont",
     label
   ))
 without_slope <- dplyr::filter(
   default_parameters,
-  !(module_name == "Selectivity" & fleet %in% "survey1" & label == "slope")
+  !(module == "Selectivity" & fleet %in% "survey1" & label == "slope")
 )
 maturity_width <- tibble::tibble(
-  module_name = "Maturity", module_type = "Logistic", label = "width",
-  value = 1, estimation_type = "constant"
+  module = "Maturity", form = "Logistic", label = "width",
+  value = 1, estimation_type = "not_estimated"
 )
 
 ## IO correctness ----
@@ -33,19 +33,19 @@ test_that("`check_form_labels()` works with correct inputs", {
   #' @description Test that `check_form_labels()` passes the labels of `setup_default_parameters()`.
   expect_true(FIMS:::check_form_labels(default_parameters))
   declared_forms <- FIMS:::declared_forms()
-  for (module_name in names(declared_forms)) {
-    for (module_type in names(declared_forms[[module_name]])) {
+  for (module in names(declared_forms)) {
+    for (form in names(declared_forms[[module]])) {
       # with_form() and with_form_data() are in helper-module-forms.R.
       form_data <- FIMSFrame(
-        with_form_data(data_big, module_name, module_type)
+        with_form_data(data_big, module, form)
       )
       parameters <- with_form(
-        default_parameters, form_data, module_name, module_type
+        default_parameters, form_data, module, form
       )
       #' @description Test that the default rows of every form have the labels of its rules.
       expect_true(
         object = FIMS:::check_form_labels(parameters),
-        label = paste(module_name, module_type)
+        label = paste(module, form)
       )
     }
   }
@@ -61,8 +61,8 @@ test_that("`check_form_labels()` returns correct outputs for edge cases", {
   with_lag <- dplyr::bind_rows(
     default_parameters,
     tibble::tibble(
-      module_name = "Recruitment", label = "recruitment_lag", value = 1,
-      estimation_type = "constant"
+      module = "Recruitment", label = "recruitment_lag", value = 1,
+      estimation_type = "not_estimated"
     )
   )
   #' @description Test that a module type's own label, such as recruitment_lag, passes beside its form's labels.
@@ -70,11 +70,11 @@ test_that("`check_form_labels()` returns correct outputs for edge cases", {
   with_process_and_prior <- default_parameters |>
     add_process(
       inflection_point ~ 1 + (1 | year),
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ) |>
     add_priors(
       log(M) ~ normal(mean = log(0.2), sd = 0.1),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     )
   #' @description Test that the rows that a process and a prior write, such as their sd, are not read as labels of the form.
   expect_true(FIMS:::check_form_labels(with_process_and_prior))
@@ -112,8 +112,8 @@ test_that("`check_form_labels()` returns correct error messages", {
   )
   population_extra <- default_parameters |>
     dplyr::bind_rows(tibble::tibble(
-      module_name = "Population", label = "spawning_fration", value = 0.5,
-      estimation_type = "constant"
+      module = "Population", label = "spawning_fration", value = 0.5,
+      estimation_type = "not_estimated"
     ))
   #' @description Test that `initialize_fims()` names a population label it does not read, and lists the labels the population reads.
   expect_error(
@@ -126,8 +126,8 @@ test_that("`check_form_labels()` returns correct error messages", {
   fleet_extra <- dplyr::bind_rows(
     default_parameters,
     tibble::tibble(
-      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multipler",
-      value = 0.5, estimation_type = "constant"
+      module = "Fleet", fleet = "fleet1", label = "Fmort_multipler",
+      value = 0.5, estimation_type = "not_estimated"
     )
   )
   #' @description Test that `initialize_fims()` names a fleet label it does not read.
@@ -139,9 +139,9 @@ test_that("`check_form_labels()` returns correct error messages", {
     )
   )
   selectivity_2_forms <- default_parameters |>
-    dplyr::mutate(module_type = dplyr::if_else(
-      module_name == "Selectivity" & fleet %in% "fleet1" & label == "slope",
-      "DoubleLogistic", module_type
+    dplyr::mutate(form = dplyr::if_else(
+      module == "Selectivity" & fleet %in% "fleet1" & label == "slope",
+      "DoubleLogistic", form
     ))
   #' @description Test that `initialize_fims()` names a fleet whose Selectivity rows name 2 forms.
   expect_error(
@@ -153,9 +153,9 @@ test_that("`check_form_labels()` returns correct error messages", {
   )
   retention_2_forms <- default_parameters |>
     dplyr::bind_rows(setup_default_Retention(data_4_model, "fleet1")) |>
-    dplyr::mutate(module_type = dplyr::if_else(
-      module_name == "Retention" & label == "slope", "DoubleLogistic",
-      module_type
+    dplyr::mutate(form = dplyr::if_else(
+      module == "Retention" & label == "slope", "DoubleLogistic",
+      form
     ))
   #' @description Test that `check_form_labels()` names a fleet whose Retention rows name 2 forms.
   expect_error(
@@ -165,9 +165,9 @@ test_that("`check_form_labels()` returns correct error messages", {
   # Only the stock-recruit rows are retyped, so log_devs and sd keep
   # BevertonHolt.
   recruitment_2_forms <- default_parameters |>
-    dplyr::mutate(module_type = dplyr::if_else(
-      module_name == "Recruitment" & label %in% c("R0", "steepness"),
-      "Ricker", module_type
+    dplyr::mutate(form = dplyr::if_else(
+      module == "Recruitment" & label %in% c("R0", "steepness"),
+      "Ricker", form
     ))
   #' @description Test that `initialize_fims()` names 2 Recruitment forms when 1 of them is only on Recruitment's own labels, log_devs and sd.
   expect_error(
@@ -177,7 +177,7 @@ test_that("`check_form_labels()` returns correct error messages", {
   retention_own_labels <- default_parameters |>
     dplyr::bind_rows(setup_default_Retention(data_4_model, "fleet1")) |>
     dplyr::filter(
-      !(module_name == "Retention" & label %in% c("inflection_point", "slope"))
+      !(module == "Retention" & label %in% c("inflection_point", "slope"))
     )
   #' @description Test that `check_form_labels()` names the missing labels of a fleet whose Retention rows are only Retention's own labels.
   expect_error(
@@ -189,8 +189,8 @@ test_that("`check_form_labels()` returns correct error messages", {
   )
   retention_no_form <- dplyr::mutate(
     retention_own_labels,
-    module_type = dplyr::if_else(
-      module_name == "Retention", NA_character_, module_type
+    form = dplyr::if_else(
+      module == "Retention", NA_character_, form
     )
   )
   #' @description Test that `check_form_labels()` names a fleet whose Retention rows name no form.
@@ -198,13 +198,13 @@ test_that("`check_form_labels()` returns correct error messages", {
     object = FIMS:::check_form_labels(retention_no_form),
     regexp = paste0(
       "Retention of fleet \"fleet1\": no row names a form in",
-      "\\s+`module_type`"
+      "\\s+`form`"
     )
   )
   #' @description Test that `initialize_fims()` names a misspelled, a missing, and an extra label together in 1 message.
   message <- misspelled |>
     dplyr::filter(
-      !(module_name == "Selectivity" & fleet %in% "survey1" & label == "slope")
+      !(module == "Selectivity" & fleet %in% "survey1" & label == "slope")
     ) |>
     dplyr::bind_rows(maturity_width) |>
     initialize_fims(data = data_4_model) |>

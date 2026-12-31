@@ -24,7 +24,7 @@ table_row <- function(parameters, natural_label) {
 }
 # The default parameters with Ricker recruitment.
 ricker_parameters <- default_parameters |>
-  dplyr::filter(module_name != "Recruitment") |>
+  dplyr::filter(module != "Recruitment") |>
   dplyr::bind_rows(setup_default_Recruitment(data_4_model, "Ricker"))
 
 ## IO correctness ----

@@ -30,7 +30,7 @@ add_m_k_prior <- function(parameters, mean = prior_mean, sigma = prior_sigma) {
     parameters,
     cbind(log(M), log(growth_coefficient)) ~
       dmvnorm(mean = mean, sigma = sigma),
-    module_name = c("NaturalMortality", "Growth")
+    module = c("NaturalMortality", "Growth")
   )
 }
 m_k_prior <- add_m_k_prior(parameters)
@@ -44,7 +44,7 @@ three_target_prior <- add_priors(
   parameters,
   cbind(log(M), log(growth_coefficient), log(mean_length_young)) ~
     dmvnorm(mean = mean_3, sigma = sigma_3),
-  module_name = c("NaturalMortality", "Growth", "Growth")
+  module = c("NaturalMortality", "Growth", "Growth")
 )
 # The multivariate normal log density, written out.
 mvn_log_density <- function(x, mean, sigma) {
@@ -79,7 +79,7 @@ two_sex <- setup_default_parameters(
 two_sex_parameters <- function(levels = c("female", "male")) {
   setup_default_parameters(data_von_bertalanffy, initial_numbers = "Free") |>
     uniform_partition(levels = levels) |>
-    add_process(log(M) ~ sex, module_name = "NaturalMortality") |>
+    add_process(log(M) ~ sex, module = "NaturalMortality") |>
     dplyr::mutate(value = dplyr::if_else(
       label == "M" & sex %in% "male", 0.3, value
     ))
@@ -108,10 +108,10 @@ test_that("`add_priors()` with cbind() writes rows that give back the mean and c
   #' @description Test that the prior writes a constant expected_mean and log_sd row per target, in its module, and 1 correlation row in the first target's module that names both targets.
   expect_equal(
     object = dplyr::select(
-      rows, module_name, label, target_label, estimation_type, distribution
+      rows, module, label, target_label, estimation_type, distribution
     ),
     expected = tibble::tibble(
-      module_name = c(
+      module = c(
         "NaturalMortality", "NaturalMortality", "Growth", "Growth",
         "NaturalMortality"
       ),
@@ -123,7 +123,7 @@ test_that("`add_priors()` with cbind() writes rows that give back the mean and c
         "log_M", "log_M", "log_growth_coefficient", "log_growth_coefficient",
         "NaturalMortality.log_M:Growth.log_growth_coefficient"
       ),
-      estimation_type = "constant",
+      estimation_type = "not_estimated",
       distribution = "Dmvnorm"
     )
   )
@@ -195,7 +195,7 @@ test_that("a multivariate normal prior adds its log density, and equals 2 normal
     add_priors(
       cbind(log(growth_coefficient), log(M)) ~
         dmvnorm(mean = rev(prior_mean), sigma = prior_sigma[2:1, 2:1]),
-      module_name = c("Growth", "NaturalMortality")
+      module = c("Growth", "NaturalMortality")
     )
   #' @description Test that the prior written with k first, and its correlation row in Growth, gives the same objective.
   expect_equal(
@@ -220,11 +220,11 @@ test_that("a multivariate normal prior adds its log density, and equals 2 normal
   normal_priors <- parameters |>
     add_priors(
       log(M) ~ normal(mean = prior_mean[1], sd = 0.2),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ) |>
     add_priors(
       log(growth_coefficient) ~ normal(mean = prior_mean[2], sd = 0.3),
-      module_name = "Growth"
+      module = "Growth"
     ) |>
     start_objective(data = data_von_bertalanffy)
   #' @description Test that a prior with a diagonal covariance gives the objective of 2 normal priors with the same means and sds.
@@ -240,7 +240,7 @@ test_that("a multivariate normal prior adds its log density, and equals 2 normal
   q_prior <- estimated_q |>
     add_priors(
       cbind(log(q), log(q)) ~ dmvnorm(mean = c(0.1, -0.1), sigma = q_sigma),
-      module_name = "Catchability", fleet = c("fleet1", "survey1")
+      module = "Catchability", fleet = c("fleet1", "survey1")
     )
   #' @description Test that a prior on q of 2 fleets in 1 module adds the multivariate normal negative log density at log q = 0 for both.
   expect_equal(
@@ -267,7 +267,7 @@ test_that("a multivariate normal prior adds its log density, and equals 2 normal
       cbind(log(M), logit(steepness)) ~ dmvnorm(
         mean = c(log(0.25), logit(0.2, 1, 0.7)), sigma = steepness_sigma
       ),
-      module_name = c("NaturalMortality", "Recruitment")
+      module = c("NaturalMortality", "Recruitment")
     )
   #' @description Test that a prior on log M and the logit of steepness is their multivariate normal density, at the start M = 0.2 and the start steepness.
   expect_equal(
@@ -300,7 +300,7 @@ test_that("a multivariate normal prior on 4 targets is their density, with the c
     add_priors(
       cbind(log(M), log(growth_coefficient), log(mean_length_young), log(q)) ~
         dmvnorm(mean = mean_4, sigma = sigma_4),
-      module_name = c("NaturalMortality", "Growth", "Growth", "Catchability"),
+      module = c("NaturalMortality", "Growth", "Growth", "Catchability"),
       fleet = c(NA, NA, NA, "survey1")
     )
   q_start <- parameters[["value"]][
@@ -351,8 +351,8 @@ test_that("`get_estimates()` reports the correlation of a multivariate normal pr
   )
   #' @description Test that get_estimates() reports the prior's correlation, 0.03 / (0.2 * 0.3) = 0.5, on 1 derived row of the first target's module.
   expect_equal(
-    object = dplyr::select(correlation, module_name, estimated),
-    expected = tibble::tibble(module_name = "NaturalMortality", estimated = 0.5)
+    object = dplyr::select(correlation, module, estimated),
+    expected = tibble::tibble(module = "NaturalMortality", estimated = 0.5)
   )
   clear()
 })
@@ -363,7 +363,7 @@ test_that("fit_fims(jacobian = TRUE) adds the log determinant of the transformat
     add_priors(
       cbind(M, growth_coefficient) ~
         dmvnorm(mean = c(0.25, 0.22), sigma = natural_sigma),
-      module_name = c("NaturalMortality", "Growth")
+      module = c("NaturalMortality", "Growth")
     )
   without_jacobian <- start_objective(
     natural_prior, data_von_bertalanffy,
@@ -399,7 +399,7 @@ test_that("fit_fims(jacobian = TRUE) adds the log determinant of the transformat
     add_priors(
       cbind(M, log(growth_coefficient)) ~
         dmvnorm(mean = c(0.25, log(0.22)), sigma = diag(c(0.0004, 0.09))),
-      module_name = c("NaturalMortality", "Growth")
+      module = c("NaturalMortality", "Growth")
     )
   #' @description Test that a prior on the natural M and on log k adds the log Jacobian of M only, as log k is the scale the model estimates.
   expect_equal(
@@ -418,7 +418,7 @@ test_that("fit_fims(jacobian = TRUE) adds the log determinant of the transformat
     add_priors(
       cbind(mean_length_young, mean_length_old) ~
         dmvnorm(mean = c(280, 720), sigma = matrix(c(100, 50, 50, 400), 2)),
-      module_name = "Growth"
+      module = "Growth"
     )
   # L1 = exp(w1) and L2 = L1 + exp(w2), so the derivatives are triangular.
   lengths <- function(working) {
@@ -560,7 +560,7 @@ test_that("a multivariate normal prior scores the values of each sex, and a valu
   by_sex <- m_by_sex |>
     add_process(
       inflection_point ~ sex,
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ) |>
     dplyr::mutate(value = dplyr::if_else(
       label == "inflection_point" & fleet %in% "fleet1" & !is.na(sex),
@@ -569,7 +569,7 @@ test_that("a multivariate normal prior scores the values of each sex, and a valu
     add_priors(
       cbind(log(M), inflection_point) ~
         dmvnorm(mean = c(log(0.25), 2.2), sigma = prior_sigma),
-      module_name = c("NaturalMortality", "Selectivity"),
+      module = c("NaturalMortality", "Selectivity"),
       fleet = c(NA, "fleet1")
     )
   #' @description Test that a prior on 2 targets by sex is the sum of 1 multivariate normal log density per sex.
@@ -603,7 +603,7 @@ test_that("a multivariate normal prior scores the values of each sex, and a valu
     m_by_sex,
     cbind(M, growth_coefficient) ~
       dmvnorm(mean = c(0.25, 0.22), sigma = prior_sigma * 0.01),
-    module_name = c("NaturalMortality", "Growth")
+    module = c("NaturalMortality", "Growth")
   )
   #' @description Test that the Jacobian of a prior on the natural M by sex and the natural k is the sum of the log of every value it scores, log M of each sex and log k once.
   expect_equal(
@@ -643,10 +643,10 @@ test_that("a multivariate normal prior on values at 3 levels scores each value g
     initial_numbers = "Free"
   ) |>
     uniform_partition(axis = "area", levels = areas) |>
-    add_process(log(M) ~ area, module_name = "NaturalMortality") |>
+    add_process(log(M) ~ area, module = "NaturalMortality") |>
     add_process(
       inflection_point ~ area,
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ) |>
     dplyr::mutate(
       map_group = dplyr::if_else(
@@ -662,7 +662,7 @@ test_that("a multivariate normal prior on values at 3 levels scores each value g
     add_priors(
       cbind(log(q), log(M), inflection_point) ~
         dmvnorm(mean = level_mean, sigma = level_sigma),
-      module_name = c("Catchability", "NaturalMortality", "Selectivity"),
+      module = c("Catchability", "NaturalMortality", "Selectivity"),
       fleet = c("survey1", NA, "fleet1")
     )
   log_q <- log(three_levels[["value"]][
@@ -713,7 +713,7 @@ test_that("`add_priors()` with cbind() reads names in the order of cbind()", {
 test_that("a multivariate normal prior scores a target held constant", {
   # A likelihood profile holds the profiled parameter constant.
   constant_m <- dplyr::mutate(m_k_prior, estimation_type = dplyr::if_else(
-    label == "M", "constant", estimation_type
+    label == "M", "not_estimated", estimation_type
   ))
   #' @description Test that a target held constant after add_priors() is still scored, as a likelihood profile needs.
   expect_equal(
@@ -766,7 +766,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
   )
   with_process <- add_process(
     parameters, log(M) ~ 1 + (1 | year),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   #' @description Test that add_priors() errors for a target that has a process.
   expect_error(
@@ -775,7 +775,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
   )
   with_prior <- add_priors(
     parameters, log(M) ~ normal(mean = log(0.2), sd = 0.1),
-    module_name = "NaturalMortality"
+    module = "NaturalMortality"
   )
   #' @description Test that add_priors() errors for a target that already has a prior on 1 target.
   expect_error(
@@ -792,7 +792,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     object = add_priors(
       parameters,
       cbind(M, log(M)) ~ dmvnorm(mean = c(0.2, log(0.2)), sigma = diag(2)),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ),
     regexp = "same\\s+parameter"
   )
@@ -801,7 +801,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     object = add_priors(
       parameters,
       cbind(log(Fmort), log(q)) ~ dmvnorm(mean = c(0, 0), sigma = diag(2)),
-      module_name = c("Fleet", "Catchability"), fleet = "fleet1"
+      module = c("Fleet", "Catchability"), fleet = "fleet1"
     ),
     regexp = "log\\(Fmort\\).*has\\s+values\\s+by\\s+year\\s+or\\s+age"
   )
@@ -809,7 +809,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
   expect_error(
     object = add_priors(
       parameters, cbind(log(M)) ~ dmvnorm(mean = 0, sigma = diag(1)),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ),
     regexp = "2\\s+or\\s+more\\s+targets"
   )
@@ -817,7 +817,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
   expect_error(
     object = add_priors(
       parameters, log(M) ~ dmvnorm(mean = 0, sigma = diag(1)),
-      module_name = "NaturalMortality"
+      module = "NaturalMortality"
     ),
     regexp = "cbind"
   )
@@ -827,7 +827,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
       parameters,
       cbind(log(M), log(growth_coefficient)) ~
         dmvnorm(mean = prior_mean, sigma = prior_sigma),
-      module_name = c("NaturalMortality", "Growth"),
+      module = c("NaturalMortality", "Growth"),
       years = 10
     ),
     regexp = "years.*or.*ages.*given\\s+for\\s+a\\s+prior\\s+on.*cbind"
@@ -837,7 +837,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     object = add_priors(
       parameters,
       cbind(log(M), log(growth_coefficient)) ~ normal(mean = 0, sd = 1),
-      module_name = c("NaturalMortality", "Growth")
+      module = c("NaturalMortality", "Growth")
     ),
     regexp = "dmvnorm"
   )
@@ -847,9 +847,9 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
       parameters,
       cbind(log(M), log(growth_coefficient)) ~
         dmvnorm(mean = prior_mean, sigma = prior_sigma),
-      module_name = c("NaturalMortality", "Growth", "Growth")
+      module = c("NaturalMortality", "Growth", "Growth")
     ),
-    regexp = "module_name"
+    regexp = "module"
   )
   #' @description Test that add_priors() errors for an argument dmvnorm() does not take, such as mu from RTMB::dmvnorm().
   expect_error(
@@ -857,7 +857,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
       parameters,
       cbind(log(M), log(growth_coefficient)) ~
         dmvnorm(mu = prior_mean, sigma = prior_sigma),
-      module_name = c("NaturalMortality", "Growth")
+      module = c("NaturalMortality", "Growth")
     ),
     regexp = "gives.*mu"
   )
@@ -866,7 +866,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     object = add_priors(
       parameters,
       cbind(log(M), log(growth_coefficient)) ~ dmvnorm(mean = prior_mean),
-      module_name = c("NaturalMortality", "Growth")
+      module = c("NaturalMortality", "Growth")
     ),
     regexp = "leaves\\s+out.*sigma"
   )
@@ -889,7 +889,7 @@ test_that("`add_priors()` with cbind() returns correct error messages", {
     object = add_priors(
       colon_fleet,
       cbind(log(q), log(q)) ~ dmvnorm(mean = c(0, 0), sigma = diag(2)),
-      module_name = "Catchability", fleet = c("fleet1", "survey:1")
+      module = "Catchability", fleet = c("fleet1", "survey:1")
     ),
     regexp = "fleet.*survey:1.*has\\s+a.*:.*in\\s+its\\s+name"
   )
@@ -925,7 +925,7 @@ test_that("`initialize_fims()` errors for multivariate normal prior rows edited 
   no_mean <- dplyr::filter(
     m_k_prior,
     !(label == "expected_mean" & distribution %in% "Dmvnorm" &
-      module_name == "NaturalMortality")
+      module == "NaturalMortality")
   )
   #' @description Test that initialize_fims() errors for a target of a multivariate normal prior with no expected_mean row.
   expect_error(
@@ -948,7 +948,7 @@ test_that("`initialize_fims()` errors for multivariate normal prior rows edited 
     dplyr::filter(
       add_priors(
         parameters, M ~ normal(mean = 0.2, sd = 0.1),
-        module_name = "NaturalMortality"
+        module = "NaturalMortality"
       ),
       distribution_type %in% "prior"
     )
@@ -966,7 +966,7 @@ test_that("`initialize_fims()` errors for a multivariate normal prior mean outsi
     parameters,
     cbind(M, growth_coefficient) ~
       dmvnorm(mean = prior_mean, sigma = prior_sigma),
-    module_name = c("NaturalMortality", "Growth")
+    module = c("NaturalMortality", "Growth")
   )
   #' @description Test that initialize_fims() stops for a multivariate normal prior on the natural M and k with means on the log scale, below their lower bound of 0, and names M on the log scale.
   expect_error(
@@ -988,10 +988,10 @@ test_that("`initialize_fims()` errors for a multivariate normal prior on targets
     initial_numbers = "Free"
   ) |>
     uniform_partition(axis = "area", levels = areas) |>
-    add_process(log(M) ~ area, module_name = "NaturalMortality") |>
+    add_process(log(M) ~ area, module = "NaturalMortality") |>
     add_process(
       inflection_point ~ area,
-      module_name = "Selectivity", fleet = "fleet1"
+      module = "Selectivity", fleet = "fleet1"
     ) |>
     dplyr::mutate(map_group = dplyr::case_when(
       label == "M" & area %in% c("north", "middle") ~ 1L,
@@ -1001,7 +1001,7 @@ test_that("`initialize_fims()` errors for a multivariate normal prior on targets
     add_priors(
       cbind(log(M), inflection_point) ~
         dmvnorm(mean = c(log(0.2), 2), sigma = prior_sigma),
-      module_name = c("NaturalMortality", "Selectivity"),
+      module = c("NaturalMortality", "Selectivity"),
       fleet = c(NA, "fleet1")
     )
   #' @description Test that initialize_fims() errors for a prior on M by area and the inflection point by area, grouped so that their values do not nest.

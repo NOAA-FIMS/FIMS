@@ -7,7 +7,7 @@
 add_process(
   parameters,
   formula,
-  module_name,
+  module,
   fleet = NA_character_,
   transition_name = NA_character_,
   estimation_type = "random_effects",
@@ -24,10 +24,10 @@ add_process(
 \code{cbind(target_1, target_2) ~ (1 | year)} for correlated deviations.
 See Details for the forms.}
 
-\item{module_name, fleet}{Which module the target belongs to.}
+\item{module, fleet}{Which module the target belongs to.}
 
 \item{transition_name}{The transition the target belongs to, when
-\code{module_name} is \code{"Transition"}.}
+\code{module} is \code{"Transition"}.}
 
 \item{estimation_type, estimation_status}{Estimation type of the target's
 rows when there is a random term, or of its estimated rows when some are
@@ -53,7 +53,7 @@ process's hyperparameter rows added.
 Rules:
 \enumerate{
 \item The left side of the formula is the target \code{label}, keyed by
-\code{module_name} and \code{fleet}, on the scale the model estimates it: \code{log(q)}
+\code{module} and \code{fleet}, on the scale the model estimates it: \code{log(q)}
 for q, which is estimated on the log scale, \code{logit(sel_at_age)} for
 selectivity at age, and \code{inflection_point} for a label that is not
 transformed. Any other scale stops. The process, its \code{expected_mean}
@@ -148,9 +148,9 @@ mean starts from the mean over years.
 \item \code{logit(sel_at_age) ~ rw(1 | age)}: a random walk from each age to the
 next, for \code{AgeSpecific} selectivity. \code{(1 | age)} and \code{ar1(1 | age)}
 give iid and AR1 processes by age.
-\item \code{log(growth_coefficient) ~ (1 | year)} with \code{module_name = "Growth"},
+\item \code{log(growth_coefficient) ~ (1 | year)} with \code{module = "Growth"},
 \code{estimation_type = "fixed_effects"} and a constant \code{sd}, as
-\code{sd = list(value = 0.1, estimation_type = "constant")}: log k of von
+\code{sd = list(value = 0.1, estimation_type = "not_estimated")}: log k of von
 Bertalanffy growth by year around 1 mean, with length carried along
 cohorts (see \code{\link[=setup_default_Growth]{setup_default_Growth()}}). The mean and sd are on the log
 scale. As random effects, k by year can take a lot of memory to build,
@@ -196,7 +196,7 @@ year, are not supported.
 
 With 2 or 3 levels, the data say little about the sd of their
 deviations, and an estimated sd can go to 0. Hold it constant, for
-example with \code{sd = list(value = 0.3, estimation_type = "constant")}. The
+example with \code{sd = list(value = 0.3, estimation_type = "not_estimated")}. The
 process then acts much like a prior on how far the levels differ: a
 smaller sd pulls them closer together.
 
@@ -212,7 +212,7 @@ correlated. \verb{1 +} before the random term may be left out, as in R:
 deviations of the 2 parameters from their means are bivariate normal.
 Each parameter has its own mean and its own \code{sd} row, as with 1 call
 per parameter.
-\item \code{cbind(log(mean_length_young), log(mean_length_old - mean_length_young), log(growth_coefficient)) ~ (1 | year)} with \code{module_name = "Growth"}:
+\item \code{cbind(log(mean_length_young), log(mean_length_old - mean_length_young), log(growth_coefficient)) ~ (1 | year)} with \code{module = "Growth"}:
 correlated deviations of L1, L2 and k, each on the scale the model
 estimates it on (rule 1). L1 by year needs L2 by year, so the process on
 L2 is written first.
@@ -262,7 +262,7 @@ axis. Other glmmTMB structures, such as \code{us()}, and \code{rw()} around
 A process by age is for a target with 1 row per age and no years, such as
 \code{sel_at_age}, \code{init_naa}, or the default \code{M}, which it gives 1 row per
 age. Give \code{data} for the model's ages, e.g.,
-\code{add_process(parameters, log(M) ~ 1 + (1 | age), module_name = "NaturalMortality", data = data)}. Use \code{(1 | age:year)} for an iid process
+\code{add_process(parameters, log(M) ~ 1 + (1 | age), module = "NaturalMortality", data = data)}. Use \code{(1 | age:year)} for an iid process
 by age and year.
 With \code{estimation_type = "fixed_effects"} and a constant SD, a random walk
 by age is a smoothness penalty on the differences between neighboring
@@ -287,7 +287,7 @@ recruitment as the random effects, and the states for survival, with log
 numbers at age as the random effects. Each alternative gives the same model
 as its default only in the cases below.
 
-\code{log_survival_devs ~ (1 | age:year)} with \code{module_name = "Population"} and
+\code{log_survival_devs ~ (1 | age:year)} with \code{module = "Population"} and
 \code{data} adds survival process error. The survival of each cohort from 1
 year to the next is exp(-Z) times exp(deviation), with Z the total
 mortality. The deviations are normal with mean 0 and the process sd.
@@ -312,7 +312,7 @@ estimates of a fit without them. From the default start values, a fit to
 \code{data_big} settled at a worse optimum.
 
 Experimental: \code{log_r} and its inputs may change before FIMS 1.0.
-\code{log_r ~ (1 | year)} with \code{module_name = "Recruitment"} and \code{data} writes
+\code{log_r ~ (1 | year)} with \code{module = "Recruitment"} and \code{data} writes
 recruitment another way. By default the random effects are \code{log_devs}, the
 log deviations of recruitment from the stock-recruit curve, normal with
 mean 0 and the process sd. Recruitment is the curve times exp(\code{log_devs}).
@@ -326,7 +326,7 @@ The process replaces every \code{log_devs} row and the default recruitment
 \code{log_r} share 1 recruitment sd, so without \code{sd} the new row keeps the
 value and estimation type of the default row. A given \code{sd} replaces them.
 A prior on a removed row stops. Add it after \code{add_process()}, as
-\code{add_priors(log(log_r_sd) ~ normal(...), module_name = "Recruitment")}.
+\code{add_priors(log(log_r_sd) ~ normal(...), module = "Recruitment")}.
 There is no \code{expected_mean} row: the curve is the mean, also with
 \code{ar1(1 | year)}. \code{rw(1 | year)} stops, because a random walk has no mean
 and would not follow the curve.
@@ -348,7 +348,7 @@ structure. With \code{log_devs}, the same model holds those rows constant at
 
 Experimental: the states of numbers at age and their inputs may change
 before FIMS 1.0. \code{log_numbers_at_age ~ (1 | age:year)} with
-\code{module_name = "Population"} and \code{data} writes survival process error as
+\code{module = "Population"} and \code{data} writes survival process error as
 the states of a state-space model, as in SAM (Nielsen and Berg 2014) and
 WHAM (Stock and Miller 2021). The log numbers at each age above the
 youngest, from the 2nd model year, are random effects, the states. Each
@@ -399,7 +399,7 @@ small SD pulls the numbers at those 2 ages toward each other.
 An estimated process SD on \code{sel_at_age} needs selectivity that is
 not near 1 at most ages. Near 1, the data hardly inform the logit values,
 so the SD and those values can drift together. For such a curve, hold the
-SD constant with \code{sd = list(value = 0.5, estimation_type = "constant")}.
+SD constant with \code{sd = list(value = 0.5, estimation_type = "not_estimated")}.
 }
 \examples{
 \dontrun{
@@ -407,28 +407,28 @@ parameters <- setup_default_parameters(FIMSFrame(data_big))
 # An AR1 process on survey catchability
 parameters |>
   add_process(log(q) ~ 1 + ar1(1 | year),
-    module_name = "Catchability", fleet = "survey1"
+    module = "Catchability", fleet = "survey1"
   )
 # Fishing mortality in 2 time blocks
 parameters |>
   add_process(log(Fmort) ~ cut(year, c(-Inf, 15, Inf)),
-    module_name = "Fleet", fleet = "fleet1"
+    module = "Fleet", fleet = "fleet1"
   )
 # Smooth age-specific survey selectivity: a penalized random walk by age.
 # The oldest age stays constant and is left out of the random walk. The
 # other ages can settle below it, and q then takes up the scale.
 parameters |>
-  dplyr::filter(!(module_name == "Selectivity" & fleet == "survey1")) |>
+  dplyr::filter(!(module == "Selectivity" & fleet == "survey1")) |>
   dplyr::bind_rows(
     setup_default_Selectivity(
       data = FIMSFrame(data_big), fleet = "survey1",
-      module_type = "AgeSpecific"
+      form = "AgeSpecific"
     )
   ) |>
   add_process(logit(sel_at_age) ~ rw(1 | age),
-    module_name = "Selectivity", fleet = "survey1",
+    module = "Selectivity", fleet = "survey1",
     estimation_type = "fixed_effects",
-    sd = list(value = 0.5, estimation_type = "constant")
+    sd = list(value = 0.5, estimation_type = "not_estimated")
   )
 # A survey in 2 areas: each area's log q is a shared mean plus an area
 # deviation. The constant sd sets how far the 2 are expected to differ on
@@ -436,42 +436,42 @@ parameters |>
 parameters |>
   add_partition(area = c("west", "east")) |>
   add_process(log(q) ~ 1 + (1 | area),
-    module_name = "Catchability", fleet = "survey1",
-    sd = list(value = 0.3, estimation_type = "constant")
+    module = "Catchability", fleet = "survey1",
+    sd = list(value = 0.3, estimation_type = "not_estimated")
   )
 # Survival process error on numbers at age, with an sd of 0.2
 parameters |>
   add_process(log_survival_devs ~ (1 | age:year),
-    module_name = "Population", data = FIMSFrame(data_big),
-    sd = list(value = 0.2, estimation_type = "constant")
+    module = "Population", data = FIMSFrame(data_big),
+    sd = list(value = 0.2, estimation_type = "not_estimated")
   )
 # Survival process error as the states of numbers at age, with log
 # recruitment as the random effects, started from a fit without process
 # error. data_big has almost no survival process error, so the sd is held.
 data <- FIMSFrame(data_big)
 with_log_r <- parameters |>
-  add_process(log_r ~ (1 | year), module_name = "Recruitment", data = data)
+  add_process(log_r ~ (1 | year), module = "Recruitment", data = data)
 fit <- with_log_r |>
   initialize_fims(data) |>
   fit_fims()
 with_log_r |>
   add_process(log_numbers_at_age ~ (1 | age:year),
-    module_name = "Population", data = data,
-    sd = list(value = 0.1, estimation_type = "constant")
+    module = "Population", data = data,
+    sd = list(value = 0.1, estimation_type = "not_estimated")
   ) |>
   update_parameters(fit)
 # Log recruitment as random effects around the stock-recruit curve, with
 # an AR1 process by year
 parameters |>
   add_process(log_r ~ ar1(1 | year),
-    module_name = "Recruitment", data = FIMSFrame(data_big),
+    module = "Recruitment", data = FIMSFrame(data_big),
     sd = list(value = 0.5, estimation_type = "fixed_effects")
   )
 # Fishery selectivity whose inflection point and slope vary by year with
 # correlated deviations. The correlation is estimated from 0.
 parameters |>
   add_process(cbind(inflection_point, slope) ~ (1 | year),
-    module_name = "Selectivity", fleet = "fleet1"
+    module = "Selectivity", fleet = "fleet1"
   )
 }
 }

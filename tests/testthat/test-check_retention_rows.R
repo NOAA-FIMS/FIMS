@@ -24,7 +24,7 @@ with_discard_mortality <- function(discard_mortality,
 # The parameters with fleet1's Retention rows of `labels` estimated.
 with_estimated <- function(labels, parameters = retention_parameters) {
   dplyr::mutate(parameters, estimation_type = dplyr::if_else(
-    module_name == "Retention" & label %in% labels, "fixed_effects",
+    module == "Retention" & label %in% labels, "fixed_effects",
     estimation_type
   ))
 }
@@ -81,7 +81,7 @@ males_retained_data <- data_with_axis(
   FIMSFrame()
 years <- get_start_year(data_4_model):get_end_year(data_4_model)
 # fleet1's Retention rows with 1 estimated asymptote row per year.
-is_asymptote <- retention_parameters[["module_name"]] %in% "Retention" &
+is_asymptote <- retention_parameters[["module"]] %in% "Retention" &
   retention_parameters[["label"]] %in% "asymptote"
 asymptote_by_year <- dplyr::bind_rows(
   retention_parameters[!is_asymptote, ],
@@ -97,7 +97,7 @@ early_retained_data <- with_catch_rows(
 # The parameters with fleet1's discard_mortality row split into 1 row per
 # value of `column`, "timing" or "age", with the values `values`.
 discard_mortality_by <- function(parameters, column, levels, values) {
-  is_discard_mortality <- parameters[["module_name"]] %in% "Retention" &
+  is_discard_mortality <- parameters[["module"]] %in% "Retention" &
     parameters[["label"]] %in% "discard_mortality"
   dplyr::bind_rows(
     parameters[!is_discard_mortality, ],
@@ -108,12 +108,12 @@ discard_mortality_by <- function(parameters, column, levels, values) {
   )
 }
 # The parameters with fleet1's Retention rows of `labels`, by default every
-# row, given `module_type`.
-with_module_type <- function(module_type,
+# row, given `form`.
+with_retention_form <- function(form,
                              labels = retention_parameters[["label"]]) {
-  dplyr::mutate(retention_parameters, module_type = dplyr::if_else(
-    module_name == "Retention" & label %in% labels, .env$module_type,
-    module_type
+  dplyr::mutate(retention_parameters, form = dplyr::if_else(
+    module == "Retention" & label %in% labels, .env$form,
+    form
   ))
 }
 
@@ -179,7 +179,7 @@ test_that("`check_retention_rows()` works with correct inputs", {
   expect_no_warning(
     object = FIMS:::check_retention_rows(
       dplyr::mutate(asymptote_by_year, map_group = dplyr::if_else(
-        module_name == "Retention" & label == "asymptote", 1L, NA_integer_
+        module == "Retention" & label == "asymptote", 1L, NA_integer_
       )),
       data = early_retained_data
     )
@@ -187,9 +187,9 @@ test_that("`check_retention_rows()` works with correct inputs", {
   for (estimation_type in c("random_effects", "fixed_effects")) {
     with_process <- add_process(
       asymptote_by_year, logit(asymptote) ~ 1 + (1 | year),
-      module_name = "Retention", fleet = "fleet1",
+      module = "Retention", fleet = "fleet1",
       estimation_type = estimation_type,
-      sd = list(value = 1, estimation_type = "constant")
+      sd = list(value = 1, estimation_type = "not_estimated")
     )
     #' @description Test that `check_retention_rows()` does not warn for asymptote by year with a process, as random effects or a penalty, when the fleet has retained catch in only some years, as the process ties the years together.
     expect_no_warning(
@@ -203,11 +203,11 @@ test_that("`check_retention_rows()` works with correct inputs", {
   # the natural scale.
   with_logit_prior <- add_priors(
     asymptote_by_year, logit(asymptote) ~ normal(mean = 0, sd = 1),
-    module_name = "Retention", fleet = "fleet1"
+    module = "Retention", fleet = "fleet1"
   )
   with_natural_prior <- add_priors(
     asymptote_by_year, asymptote ~ normal(mean = 0.5, sd = 0.1),
-    module_name = "Retention", fleet = "fleet1"
+    module = "Retention", fleet = "fleet1"
   )
   #' @description Test that `check_retention_rows()` does not warn for asymptote by year with a prior on the logit scale when the fleet has retained catch in only some years, as the prior scores every year.
   expect_no_warning(
@@ -313,7 +313,7 @@ test_that("`check_retention_rows()` returns correct error messages", {
     object = retention_parameters |>
       add_priors(
         discard_mortality ~ normal(mean = 0.5, sd = 0.1),
-        module_name = "Retention", fleet = "fleet1"
+        module = "Retention", fleet = "fleet1"
       ) |>
       FIMS:::check_retention_rows(),
     regexp = "fleet1.* estimates .*discard_mortality.*, or gives it a process"
@@ -323,8 +323,8 @@ test_that("`check_retention_rows()` returns correct error messages", {
     object = retention_parameters |>
       add_process(
         discard_mortality ~ 1 + (1 | year),
-        module_name = "Retention", fleet = "fleet1",
-        estimation_type = "constant"
+        module = "Retention", fleet = "fleet1",
+        estimation_type = "not_estimated"
       ) |>
       FIMS:::check_retention_rows(),
     regexp = "fleet1.* estimates .*discard_mortality.*, or gives it a process"
@@ -396,7 +396,7 @@ test_that("`check_retention_rows()` returns correct error messages", {
     object = asymptote_by_year |>
       add_process(
         logit(asymptote) ~ cut(year, c(-Inf, 15, Inf)),
-        module_name = "Retention", fleet = "fleet1"
+        module = "Retention", fleet = "fleet1"
       ) |>
       FIMS:::check_retention_rows(data = early_retained_data),
     regexp = paste0(
@@ -412,7 +412,7 @@ test_that("`check_retention_rows()` returns correct error messages", {
       setup_default_Retention(data_4_model, "fleet1", "AgeSpecific")
     ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
-      label == "sel_at_age" & module_name == "Retention" & age <= 11,
+      label == "sel_at_age" & module == "Retention" & age <= 11,
       "fixed_effects", estimation_type
     )) |>
     discard_mortality_by("age", ages, dplyr::if_else(ages == 1, 0.5, 1))
@@ -441,20 +441,20 @@ test_that("`check_retention_rows()` returns correct error messages", {
   expect_error(
     object = retention_parameters |>
       dplyr::mutate(fleet = dplyr::if_else(
-        module_name == "Retention", NA_character_, fleet
+        module == "Retention", NA_character_, fleet
       )) |>
       FIMS:::check_retention_rows(),
     regexp = "4 Retention rows have no .*fleet"
   )
   #' @description Test that `check_retention_rows()` stops Retention rows with no module type, which the model would leave out, and names the fleet.
   expect_error(
-    object = with_module_type(NA_character_) |>
+    object = with_retention_form(NA_character_) |>
       FIMS:::check_retention_rows(),
-    regexp = "fleet1.* has Retention rows with .*module_type(.|\n)*NA"
+    regexp = "fleet1.* has Retention rows with .*form(.|\n)*NA"
   )
   #' @description Test that `check_retention_rows()` stops a fleet whose Retention rows have 2 module types, and names the fleet.
   expect_error(
-    object = with_module_type("DoubleLogistic", "discard_mortality") |>
+    object = with_retention_form("DoubleLogistic", "discard_mortality") |>
       FIMS:::check_retention_rows(),
     regexp = "fleet1.* has Retention rows with(.|\n)*DoubleLogistic"
   )

@@ -62,12 +62,12 @@ test_that("a fit to retained and discarded catch recovers retention", {
   # Every value but the retention form is fixed at its true value, with no
   # recruitment process. The form starts 1 below its true value on the scale
   # it is estimated on, the logit scale for asymptote.
-  is_estimated <- truth[["module_name"]] == "Retention" &
+  is_estimated <- truth[["module"]] == "Retention" &
     truth[["label"]] %in% c("inflection_point", "asymptote")
   start <- truth |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        is_estimated, "fixed_effects", "constant"
+        is_estimated, "fixed_effects", "not_estimated"
       ),
       value = dplyr::case_when(
         is_estimated & label == "asymptote" ~
@@ -76,17 +76,17 @@ test_that("a fit to retained and discarded catch recovers retention", {
         .default = value
       ),
       distribution_type = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution_type
+        module == "Recruitment", NA_character_, distribution_type
       ),
       distribution = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution
+        module == "Recruitment", NA_character_, distribution
       )
     )
   fit <- fit_fims(initialize_fims(start, data))
   estimates <- get_estimates(fit)
   retention_estimates <- dplyr::filter(
     estimates,
-    module_name == "Retention", estimation_type != "constant"
+    module == "Retention", estimation_type != "not_estimated"
   )
   #' @description Test that a fit to retained and discarded catch has a finite gradient of almost 0.
   expect_lt(object = get_max_gradient(fit), expected = 1e-3)
@@ -138,12 +138,12 @@ test_that("a fit to shares of the catch retained and discarded recovers retentio
       sd = 0.01
     )
   )
-  is_estimated <- truth[["module_name"]] == "Retention" &
+  is_estimated <- truth[["module"]] == "Retention" &
     truth[["label"]] %in% c("inflection_point", "asymptote")
   start <- truth |>
     dplyr::mutate(
       estimation_type = dplyr::if_else(
-        is_estimated, "fixed_effects", "constant"
+        is_estimated, "fixed_effects", "not_estimated"
       ),
       value = dplyr::case_when(
         is_estimated & label == "asymptote" ~
@@ -152,10 +152,10 @@ test_that("a fit to shares of the catch retained and discarded recovers retentio
         .default = value
       ),
       distribution_type = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution_type
+        module == "Recruitment", NA_character_, distribution_type
       ),
       distribution = dplyr::if_else(
-        module_name == "Recruitment", NA_character_, distribution
+        module == "Recruitment", NA_character_, distribution
       )
     )
   #' @description Test that a fit to catch and both shares warns that each year has all 3 parts, as a share counts as its part.
@@ -166,7 +166,7 @@ test_that("a fit to shares of the catch retained and discarded recovers retentio
   estimates <- get_estimates(fit)
   retention_estimates <- dplyr::filter(
     estimates,
-    module_name == "Retention", estimation_type != "constant"
+    module == "Retention", estimation_type != "not_estimated"
   )
   #' @description Test that a fit to shares of the catch retained and discarded made by the model recovers the inflection point and asymptote of retention from a start 1 below each, on the scale each is estimated on.
   expect_equal(
@@ -306,7 +306,7 @@ test_that("the schedule core gives a share with sex NA as the share of the catch
     asymptote = stats::plogis(0.5), discard_mortality = 0.5
   )
   male_asymptote <- parameters |>
-    dplyr::filter(module_name == "Retention", label == "asymptote") |>
+    dplyr::filter(module == "Retention", label == "asymptote") |>
     dplyr::mutate(sex = "male", value = stats::plogis(-1))
   estimates <- get_estimates(fit_fims(
     initialize_fims(dplyr::bind_rows(parameters, male_asymptote), share_data),

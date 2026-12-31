@@ -123,7 +123,7 @@ test_that("maturity that changes by year changes spawning biomass only in those 
   # cannot change the numbers at age in later years.
   frame_logistic_curve <- FIMSFrame(data_logistic_curve)
   mean_parameters <- empirical_parameters |>
-    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::filter(module != "Recruitment") |>
     dplyr::bind_rows(setup_default_Recruitment(frame_logistic_curve, "Mean"))
   # Half the default in year 5 and in the year after the last model year.
   changed_years <- c(5, end_year + 1)
@@ -199,23 +199,23 @@ test_that("`get_estimates()` lists the input maturity by year and age", {
     initialize_fims(data = FIMSFrame(data_by_year)) |>
     fit_fims(optimize = FALSE, get_sd = FALSE)
   estimates <- get_estimates(fit)
-  maturity <- dplyr::filter(estimates, module_name == "Maturity")
+  maturity <- dplyr::filter(estimates, module == "Maturity")
   expected <- matrix(logistic_curve, n_years + 1, n_ages, byrow = TRUE)
   expected[5 - start_year + 1, ] <- logistic_curve / 2
 
   #' @description Test that `get_estimates()` lists Empirical maturity as constant maturity_at_age rows, ordered by year, including the year after the last model year, and age.
   expect_equal(
     object = dplyr::select(
-      maturity, "module_type", "label", "year", "age", "estimated",
+      maturity, "form", "label", "year", "age", "estimated",
       "estimation_type"
     ),
     expected = tibble::tibble(
-      module_type = "Empirical",
+      form = "Empirical",
       label = "maturity_at_age",
       year = rep(start_year:(end_year + 1), each = n_ages),
       age = rep(as.numeric(ages), times = n_years + 1),
       estimated = c(t(expected)),
-      estimation_type = "constant"
+      estimation_type = "not_estimated"
     ),
     ignore_attr = TRUE
   )

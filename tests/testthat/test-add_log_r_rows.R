@@ -17,7 +17,7 @@ free <- setup_default_parameters(data_4_model, initial_numbers = "Free")
 switch_to_log_r <- function(parameters, formula = log_r ~ (1 | year), ...) {
   add_process(
     parameters, formula,
-    module_name = "Recruitment", data = data_4_model, ...
+    module = "Recruitment", data = data_4_model, ...
   )
 }
 # Equilibrium with log_devs, the cohort rows up to the first year constant at
@@ -26,7 +26,7 @@ is_cohort_row <- equilibrium[["label"]] %in% "log_devs" &
   equilibrium[["timing"]] <= start_year
 zero_cohorts <- equilibrium
 zero_cohorts[["value"]][is_cohort_row] <- 0
-zero_cohorts[["estimation_type"]][is_cohort_row] <- "constant"
+zero_cohorts[["estimation_type"]][is_cohort_row] <- "not_estimated"
 # The report at the start values, with numbers at age as a [year, age]
 # matrix.
 report_on <- function(parameters) {
@@ -72,7 +72,7 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
     free,
     sd = list(value = 0.5, estimation_type = "fixed_effects")
   )
-  recruitment <- dplyr::filter(parameters, module_name == "Recruitment")
+  recruitment <- dplyr::filter(parameters, module == "Recruitment")
   #' @description Test that `add_process()` removes every log_devs row and the default recruitment sd row.
   expect_false(any(recruitment[["label"]] %in% "log_devs"))
   expect_false(any(
@@ -99,7 +99,7 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
   )
   #' @description Test that the log_r rows take the stock-recruit form of the Recruitment rows.
   expect_equal(
-    object = unique(recruitment[["module_type"]]),
+    object = unique(recruitment[["form"]]),
     expected = "BevertonHolt"
   )
   #' @description Test that 0 in the formula, which leaves out an expected_mean, writes the same rows, as log_r has none.
@@ -114,11 +114,11 @@ test_that("`add_process()` switches recruitment from log_devs to log_r", {
 
 test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is given", {
   withr::local_options(rlib_message_verbosity = "default")
-  is_default_sd <- free[["module_name"]] %in% "Recruitment" &
+  is_default_sd <- free[["module"]] %in% "Recruitment" &
     free[["label"]] %in% "sd"
   constant_sd <- free
   constant_sd[["value"]][is_default_sd] <- 0.7
-  constant_sd[["estimation_type"]][is_default_sd] <- "constant"
+  constant_sd[["estimation_type"]][is_default_sd] <- "not_estimated"
   log_r_sd <- function(parameters) {
     dplyr::filter(parameters, label == "sd", target_label %in% "log_r") |>
       dplyr::select(value, estimation_type)
@@ -131,7 +131,7 @@ test_that("`add_process()` on log_r keeps the recruitment sd unless `sd` is give
   #' @description Test that the switch with no `sd` keeps a constant recruitment sd, value and estimation type, as log_devs and log_r share 1 sd.
   expect_equal(
     object = log_r_sd(kept),
-    expected = tibble::tibble(value = 0.7, estimation_type = "constant")
+    expected = tibble::tibble(value = 0.7, estimation_type = "not_estimated")
   )
   #' @description Test that the switch with no `sd` keeps the default estimated recruitment sd.
   expect_equal(
@@ -277,7 +277,7 @@ test_that("`add_process()` keeps log_r rows already in the tibble", {
   log_r_rows[["value"]][log_r_rows[["label"]] %in% "log_r"] <- 13
   kept <- add_process(
     log_r_rows, log_r ~ (1 | year),
-    module_name = "Recruitment"
+    module = "Recruitment"
   )
   #' @description Test that `add_process()` keeps the 29 log_r rows and their values when the tibble has them.
   expect_equal(
@@ -290,21 +290,21 @@ test_that("`add_process()` keeps log_r rows already in the tibble", {
   )
   kept <- suppressMessages(add_process(
     both, log_r ~ (1 | year),
-    module_name = "Recruitment"
+    module = "Recruitment"
   ))
   #' @description Test that `add_process()` with log_r rows in the tibble still removes every log_devs row, so only 1 recruitment process is scored.
   expect_false(any(kept[["label"]] %in% "log_devs"))
   #' @description Test that `add_process()` with log_r rows in the tibble replaces the default recruitment sd row with the sd of the process on log_r.
   expect_equal(
     object = kept[["target_label"]][
-      kept[["module_name"]] %in% "Recruitment" & kept[["label"]] %in% "sd"
+      kept[["module"]] %in% "Recruitment" & kept[["label"]] %in% "sd"
     ],
     expected = "log_r"
   )
   withr::local_options(rlib_message_verbosity = "default")
   #' @description Test that `add_process()` with log_r rows and no `data` finds the first model year from the other rows, for the message on cohort rows.
   expect_message(
-    object = add_process(both, log_r ~ (1 | year), module_name = "Recruitment"),
+    object = add_process(both, log_r ~ (1 | year), module = "Recruitment"),
     regexp = "Removed the 11 .*log_devs.* rows up to the first model year"
   )
 })
@@ -349,14 +349,14 @@ test_that("`add_process()` on log_r returns correct error messages", {
     object = equilibrium |>
       add_priors(
         log(sd) ~ normal(mean = log(0.6), sd = 0.2),
-        module_name = "Recruitment"
+        module = "Recruitment"
       ) |>
       switch_to_log_r(),
     regexp = "prior on Recruitment .*log_sd.* would have no\\s+target"
   )
   #' @description Test that log_r with no rows and no `data` returns an error.
   expect_error(
-    object = add_process(free, log_r ~ (1 | year), module_name = "Recruitment"),
+    object = add_process(free, log_r ~ (1 | year), module = "Recruitment"),
     regexp = "no .*log_r.* rows, and `data` is not given"
   )
   # Every log_devs row relabeled by hand, cohort rows included.

@@ -20,7 +20,7 @@ default_parameters <- setup_default_parameters(data = data_4_model)
 two_sex <- uniform_partition(default_parameters) |>
   split_population_rows("M", "sex", \(value, level) {
     value * c(female = 1, male = 1.2)[[level]]
-  }, module_name = "NaturalMortality")
+  }, module = "NaturalMortality")
 pooled_data <- data_with_axis()
 survey_index <- dplyr::filter(
   pooled_data,
@@ -77,8 +77,8 @@ by_level <- function(data, data_type, fleet_name, years, axis = "sex",
 #' @param growth The growth form.
 log_likelihoods <- function(frame, growth = "EWAA") {
   parameters <- setup_default_parameters(frame) |>
-    dplyr::filter(module_name != "Growth") |>
-    dplyr::bind_rows(setup_default_Growth(data = frame, module_type = growth))
+    dplyr::filter(module != "Growth") |>
+    dplyr::bind_rows(setup_default_Growth(data = frame, form = growth))
   input <- initialize_fims(uniform_partition(parameters), frame)
   report <- get_report(fit_fims(input, optimize = FALSE))
   stats::setNames(
