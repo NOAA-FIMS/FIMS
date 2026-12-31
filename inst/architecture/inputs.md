@@ -72,10 +72,11 @@ Each row is 1 value. An `NA` in `age` or `timing` makes the row 1 value for ever
 |---|---|
 | `module_name` | The module type, such as `Selectivity`. |
 | `module_type` | The form, such as `Logistic`. A row of a form's label names its form, or `initialize_fims()` stops, as the rules of the row are in the form. A module type's own labels, such as `recruitment_lag`, need no form, and a process's or prior's own rows are read with their target. |
+| `dimension` | What a Selectivity or Retention curve reads, `age` or `length`. A length-structured model reads only `length`. Other module types take `NA`. `setup_default_Selectivity()` and `setup_default_Retention()` write it. `initialize_fims()` stops on a missing column, on a dimension in a row of another module type, and on a fleet's curve rows that name no dimension, more than 1, or 1 the model type does not read. |
 | `label` | The parameter, such as `inflection_point`. |
 | `fleet` | The fleet the row belongs to. `NA` is the population. |
 | `age`, `timing` | The age and year the row is for. |
-| `length` | Not read. |
+| `length` | The lower edge of the length bin a row is for, in a length-structured model or a curve by length bin. |
 | `value` | The starting value, or the value held when the row is constant. |
 | `estimation_type` | How the value is found. See below. |
 | `distribution_type`, `distribution` | `process`, `prior` or `data`, and the density, such as `Dnorm`. |
@@ -132,6 +133,8 @@ Only the values the model reads by age take an `age`. `M`, `proportion_female` a
 
 In a length-structured model, the same values take 1 row per population length bin, with the lower edge of the bin in `length` and `NA` in `age`. Rows with an age stop, and so do `log_survival_devs` and `log_numbers_at_age`.
 
+In an age-structured model, a curve by length bin, such as `sel_at_age` of `AgeSpecific` with `dimension = "length"`, takes 1 row per length bin of its fleet, with the lower edge of the bin in `length`. `initialize_fims()` stops on a missing or extra bin, on such rows for a fleet with no length bins, and on a process or prior on them. Retention's `asymptote` and `discard_mortality` are not part of its curve, so they are not read by length bin: `asymptote` is 1 value or 1 per year, and `discard_mortality` is by age.
+
 ### Rows by year
 
 A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover every model year, and `initialize_fims()` stops when they do not, except in these cases:
@@ -173,6 +176,7 @@ Growth values of `VonBertalanffySchnute` can be given by year, except the refere
 ## The core
 
 - `FIMSFrame(model_type = )` says what structures the population, `"AgeStructured"` (the default) or `"LengthStructured"`. `initialize_fims()` builds the schedule core for either and records the model type in the model data. `get_model_type(data)` and `get_input(fit)[["model_data"]][["model_type"]]` return it.
-- Each event reads biology at its own time: a fleet's catch and its compositions at the midpoint of its fishing window, an index or a survey composition at the survey's time, and spawning at `spawning_fraction`. The fish of age a at the start of the year are a + f years old at fraction f, so `VonBertalanffySchnute` length and weight at age and `Logistic` maturity are computed at a + f. Weight, maturity, and fecundity at age given as data are the same at any time of the year, and so are selectivity, retention, and `AgeSpecific` natural mortality. Numbers, biomass, and natural mortality that scales with weight stay at the start of the year.
+- Each event reads biology at its own time: a fleet's catch and its compositions at the midpoint of its fishing window, an index or a survey composition at the survey's time, and spawning at `spawning_fraction`. The fish of age a at the start of the year are a + f years old at fraction f, so `VonBertalanffySchnute` length and weight at age and `Logistic` maturity are computed at a + f. Weight, maturity, and fecundity at age given as data are the same at any time of the year, and so are selectivity and retention by age, and `AgeSpecific` natural mortality. Numbers, biomass, and natural mortality that scales with weight stay at the start of the year.
+- In an age-structured model, a selectivity or retention curve by length, s(l), reaches each age through the normal length at age of growth at each event's time. Selectivity at age is E[s(L) | a], by 40-node Gauss-Hermite quadrature, and a curve by length bin sums its integral over the fleet's bins. Retention at age is E[s r] / E[s]. The selected, retained, and discarded fish each have their own weight at age, E[p W] / E[p], and age-to-length key, which the fleet's catch weight and compositions read. A fleet's own `weight_at_age` rows still give its catch weight. A curve by length with growth that gives no length at age, such as `EWAA`, stops.
 - Recruits enter each category at its `recruitment_fraction`, and a transition with a `transition_fraction` moves fish at that time. A `Logistic` transition at fraction t moves p(a + t) of the fish of age a. Recruits are labeled by the year they enter, and the first year's are the youngest age of the initial numbers. Numbers at age are at the start of the year, so the numbers at the youngest age are 0 there when recruits enter within the year.
 - Unfished numbers, `Equilibrium` initial numbers, and the spawning output per recruit that the stock-recruit curve reads come from 1 recruit stepped through the first year's events with no fishing (`per_recruit()`). The unfished history is a 2nd schedule of every year's events, with R0 recruits and no fleets or states.

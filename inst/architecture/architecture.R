@@ -509,7 +509,8 @@ draw <- function() {
       "and Growth once per set and distinct event time.",
       "NaturalMortality, Catchability, and InitialNumbers run once per",
       "category, Recruitment once for the population, and each transition",
-      "once. A form reads only its inputs, such as the bins, and its parameters."
+      "once. A form reads only its inputs, such as ages or lengths, and its",
+      "parameters."
     ),
     col = run
   )
@@ -713,8 +714,8 @@ adding_rows <- list(
   list(
     layer = "Cores", band = "run",
     form = c(no_edit = paste(
-      "No edit: call_module() and evaluate_by_year() call it through the",
-      "table."
+      "No edit: call_module(), evaluate_by_year(), and length_curve() call",
+      "it through the table."
     )),
     data_type = c(no_edit = paste(
       "No edit: the schedule core reads the entry, not its name. A new",
@@ -1300,8 +1301,8 @@ draw_structure <- function() {
     list(
       title = "Length comp",
       body = paste(
-        "Proportions at length, through an age\u00adto\u00adlength key at",
-        "the fleet's bins"
+        "Proportions at length, through the age\u00adto\u00adlength key of",
+        "the fish caught, at the fleet's bins"
       )
     ),
     list(title = "Age at length", body = "Ages in each length bin")
@@ -1336,8 +1337,8 @@ draw_structure <- function() {
         "R/module_retention.R"
       ),
       body = paste(
-        "F by year. Selectivity: Logistic, DoubleLogistic or",
-        "AgeSpecific. q: Linear or Power. Retention."
+        "F by year. Selectivity: Logistic, DoubleLogistic, or",
+        "AgeSpecific, by age or length. q: Linear or Power."
       )
     )
   ), col = user)
