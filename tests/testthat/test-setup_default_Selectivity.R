@@ -80,6 +80,43 @@ test_that("`setup_default_Selectivity()` works with edge cases", {
   clear()
 })
 
+test_that("`setup_default_Selectivity()` starts DoubleNormal from the bins", {
+  labels <- c(
+    "peak", "plateau_fraction", "width_asc", "width_desc",
+    "selectivity_first", "selectivity_last", "first_bin", "last_bin",
+    "bin_width"
+  )
+  by_age <- setup_default_Selectivity(
+    data = data,
+    fleet = fleet,
+    module_type = "DoubleNormal"
+  )
+  #' @description Test that DoubleNormal by age peaks half way from age 1 to age 12, at 6.5, with limbs of width ((12 - 1) / 4)^2, and fixed inputs at the first age, the last age, and 1 year.
+  expect_equal(by_age[["label"]], labels)
+  expect_equal(
+    by_age[["value"]],
+    c(6.5, 0.5, (11 / 4)^2, (11 / 4)^2, 0.01, 0.5, 1, 12, 1)
+  )
+  #' @description Test that the fixed inputs of DoubleNormal are constant and its other parameters estimated.
+  expect_equal(
+    by_age[["estimation_type"]],
+    c(rep("fixed_effects", 6), rep("constant", 3))
+  )
+  by_length <- setup_default_Selectivity(
+    data = FIMS::FIMSFrame(without_growth_rows(data_big)),
+    fleet = fleet,
+    module_type = "DoubleNormal",
+    dimension = "length"
+  )
+  #' @description Test that DoubleNormal by length starts from the fleet's 50 mm bins, with midpoints 25 to 1125 mm, and peaks half way between them, at 575 mm.
+  expect_equal(
+    by_length[["value"]],
+    c(575, 0.5, (1100 / 4)^2, (1100 / 4)^2, 0.01, 0.5, 25, 1125, 50)
+  )
+
+  clear()
+})
+
 test_that("`setup_default_Selectivity()` gives finite AgeSpecific values at old ages", {
   # 40 ages: data_big without length data, with ages 13 to 40 copied from
   # age 12 (0 in the age compositions).

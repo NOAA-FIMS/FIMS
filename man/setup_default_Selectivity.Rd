@@ -19,7 +19,7 @@ your long input data.}
 parameters are being created.}
 
 \item{module_type}{A string specifying the desired form of selectivity. Allowable
-forms include Logistic, DoubleLogistic, AgeSpecific and the default is
+forms include Logistic, DoubleLogistic, DoubleNormal, AgeSpecific and the default is
 Logistic.
 See \code{\link{setup_default_parameters}} for full column descriptions.}
 
@@ -37,6 +37,15 @@ for full column descriptions.
 }
 \description{
 This function sets up default parameters for a selectivity module.
+
+\code{"DoubleNormal"} is the double normal with a plateau of Methot and Wetzel
+(2013). It has 6 estimated rows: \code{peak}, \code{plateau_fraction}, \code{width_asc},
+\code{width_desc}, \code{selectivity_first}, and \code{selectivity_last}.
+
+Its 3 constant rows tie the curve to the bins: \code{first_bin} and \code{last_bin},
+where \code{selectivity_first} and \code{selectivity_last} apply, and \code{bin_width},
+the shortest plateau. They start at the first and last bin and the median
+bin width, and they cannot be estimated. See \code{vignette("fims-length")}.
 }
 \details{
 The function builds module-specific defaults by calling helper
@@ -73,6 +82,12 @@ default_selectivity_parameters <- FIMS:::setup_default_Selectivity(
   module_type = "Logistic"
 )
 }
+}
+\references{
+Methot, R.D., and Wetzel, C.R. 2013. Stock synthesis: a
+biological and statistical framework for fish stock assessment and
+fishery management. Fisheries Research 142: 86-99.
+\doi{10.1016/j.fishres.2012.10.012}
 }
 \seealso{
 \itemize{

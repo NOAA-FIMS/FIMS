@@ -1723,6 +1723,7 @@ check_initialize_inputs <- function(parameters, data) {
 
   check_recruitment_process(parameters)
   check_steep_max(parameters)
+  check_double_normal_rows(parameters)
   check_module_rows(parameters)
 
   growth <- dplyr::filter(parameters, .data[["module_name"]] == "Growth")
@@ -1969,6 +1970,70 @@ check_steep_max <- function(parameters) {
     cli::cli_abort(c(
       "x" = "The Recruitment {.val steep_max} is {.val {rows[['value']]}}.",
       "i" = "steep_max must be > 0.2, the lower bound of Ricker steepness.",
+      "i" = find_rows
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Check the fixed inputs of double normal selectivity
+#'
+#' first_bin and last_bin are where a DoubleNormal curve reaches
+#' selectivity_first and selectivity_last, and bin_width is its shortest
+#' plateau. They place the curve on the bins, so they are inputs the user
+#' sets, not estimates, and last_bin is above first_bin. Rows by axis level
+#' are compared across levels, so each last_bin of a fleet's curve is above
+#' each of its first_bin values. A missing value is left to the check of
+#' finite values, which names the row.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_double_normal_rows <- function(parameters) {
+  rows <- parameters[
+    parameters[["module_name"]] %in% dimension_module_names &
+      parameters[["module_type"]] %in% "DoubleNormal",
+  ]
+  fixed_labels <- c("first_bin", "last_bin", "bin_width")
+  find_rows <- "Find the rows with {.code dplyr::filter(parameters,
+    module_type == \"DoubleNormal\", label %in% c(\"first_bin\",
+    \"last_bin\", \"bin_width\"))}."
+  is_estimated <- rows[["label"]] %in% fixed_labels &
+    !rows[["estimation_type"]] %in% c("constant", NA)
+  if (any(is_estimated)) {
+    estimated_labels <- unique(rows[["label"]][is_estimated])
+    estimated_curves <- unique(
+      paste(rows[["fleet"]], rows[["module_name"]])[is_estimated]
+    )
+    cli::cli_abort(c(
+      "x" = "The DoubleNormal {.val {estimated_labels}} of
+      {.val {estimated_curves}} {cli::qty(length(estimated_labels))}{?is/are}
+      estimated.",
+      "i" = "first_bin, last_bin, and bin_width are fixed inputs that tie the
+      curve to the bins. Set their {.var estimation_type} to
+      {.val constant}.",
+      "i" = find_rows
+    ))
+  }
+  reversed <- rows |>
+    dplyr::summarise(
+      reversed = any(
+        outer(
+          .data[["value"]][.data[["label"]] == "last_bin"],
+          .data[["value"]][.data[["label"]] == "first_bin"],
+          `<=`
+        ),
+        na.rm = TRUE
+      ),
+      .by = c("module_name", "fleet")
+    ) |>
+    dplyr::filter(.data[["reversed"]])
+  if (nrow(reversed) > 0) {
+    curves <- paste(reversed[["fleet"]], reversed[["module_name"]])
+    cli::cli_abort(c(
+      "x" = "The DoubleNormal {.val {curves}} curve{?s} {?has/have} a
+      {.val last_bin} at or below {?its/their} {.val first_bin}.",
+      "i" = "last_bin is where the curve reaches selectivity_last, above
+      first_bin, where it reaches selectivity_first.",
       "i" = find_rows
     ))
   }
