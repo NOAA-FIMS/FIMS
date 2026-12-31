@@ -372,9 +372,9 @@ draw <- function() {
     file = "R/fimsframe.R",
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
-      "key and disposition columns, timing and fishing windows, inputs such",
-      "as weight, maturity and fecundity at age, the model type (by age or",
-      "length), and the model ages, years and length bins."
+      "key, and disposition columns, timing and fishing windows, inputs such",
+      "as weight, maturity, and fecundity at age, the model type (by age or",
+      "length), and the model ages, years, and length bins."
     ),
     col = user
   )
@@ -1142,7 +1142,7 @@ structure_events <- list(
     text = paste(
       "Each age moves up 1. The plus group keeps its own survivors. Survival",
       "deviations, if any, then scale each age above the youngest. In a",
-      "length-structured model, fish grow between length bins by the growth",
+      "length\u00adstructured model, fish grow between length bins by the growth",
       "matrix instead."
     )
   ),
