@@ -4,7 +4,13 @@
 \alias{FIMSFrame}
 \title{Class constructors for \code{FIMSFrame} and associated child classes}
 \usage{
-FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)
+FIMSFrame(
+  data,
+  ages = NULL,
+  length_bins = NULL,
+  years = NULL,
+  model_type = "AgeStructured"
+)
 }
 \arguments{
 \item{data}{A \code{data.frame} that contains the necessary columns to construct
@@ -29,8 +35,9 @@ rows have an age outside them.}
 
 \item{length_bins}{The lower edges of the population length bins, such as
 \code{seq(10, 80, by = 5)}. The last bin is as wide as the bin before it.
-The model does not use them, and \code{initialize_fims()} warns when they are
-given. \code{NULL}, the default, takes them from the
+A length-structured model counts its fish in these bins. An
+age-structured model does not use them, and \code{initialize_fims()} warns
+when they are given. \code{NULL}, the default, takes them from the
 \code{length_bin} rows with \code{fleet = NA}, if the data have any. Given bins are
 added to the data as those rows, and stop \code{FIMSFrame()} if the data have
 such rows with other lengths.}
@@ -41,6 +48,14 @@ the first to the last year of the catch, index and composition rows.
 Given years stop \code{FIMSFrame()} if these rows have a timing outside them.
 A year with no data, such as a year to project, gets -999 rows, as any
 missing year does.}
+
+\item{model_type}{How the model counts its fish: \code{"AgeStructured"}, the
+default, counts them by age, and \code{"LengthStructured"} by population
+length bin. A length-structured model is experimental. It needs
+population length bins and a growth module that moves fish between
+them, and FIMS has no such module. It has no ages, so data rows with
+an \code{age} stop \code{FIMSFrame()}, and each edge of a fleet's length bins must
+be a population bin edge.}
 }
 \value{
 An object of the S4 class \code{FIMSFrame} class, or one of its child classes, is

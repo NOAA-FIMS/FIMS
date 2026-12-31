@@ -196,8 +196,12 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
         is.na(.data[["timing"]]) | .data[["timing"]] <= last_year
       )
   }
-  # convert to FIMSFrame format, with the ages given to the base model
-  data_model <- FIMS::FIMSFrame(data_mod, ages = given_ages(data))
+  # convert to FIMSFrame format, with the ages and model type of the base
+  # model
+  data_model <- FIMS::FIMSFrame(
+    data_mod,
+    ages = given_ages(data), model_type = get_model_type(data)
+  )
 
   # report the year removed being run
   cli::cli_alert_info(

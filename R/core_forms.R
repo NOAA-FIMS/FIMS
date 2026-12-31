@@ -72,7 +72,8 @@ rule_columns <- c("label", names(rule_values), "lower", "upper")
 #'   rows stops the model rather than taking a value the user cannot see.
 #' @param parameters A function of `data`, a FIMSFrame, that returns the
 #'   form's default parameter rows: `label`, `value` and `estimation_type`,
-#'   and `age` for a label with 1 value per age.
+#'   and `age`, or `length` in a length-structured model (form_bins()), for
+#'   a label with 1 value per bin.
 #' @param inputs The names of the arguments that are not parameters, in
 #'   order. A form with 1 value per bin, such as a selectivity curve, reads
 #'   the bins first, as `x` or `age` (`bin_inputs`). The model passes these
@@ -242,6 +243,50 @@ form_rows <- function(forms, module_type, data) {
     forms[[module_type]][["parameters"]](data)
   ) |>
     dplyr::mutate(module_type = .env$module_type)
+}
+
+#' Where a logistic curve starts on the bins of a length-structured model
+#'
+#' The age defaults, an inflection at age 2 and a slope of 1, would make a
+#' curve that is flat over length bins of a few mm. In a length-structured
+#' model a curve starts at the midpoint of the bin `position` of the way up
+#' the population bins, with a slope of 1 over the median bin width, as 1
+#' per year is for ages.
+#'
+#' @param data A FIMSFrame, or NULL.
+#' @param position Where the inflection point is, as a share of the bins.
+#' @return The inflection point and the slope, unnamed, or NULL when `data`
+#'   is not of a length-structured model.
+#' @noRd
+length_curve_start <- function(data, position = 0.5) {
+  if (is.null(data) || get_model_type(data) != "LengthStructured") {
+    return(NULL)
+  }
+  lower_edges <- population_length_bins(get_data(data))
+  midpoints <- length_bin_midpoints(lower_edges)
+  c(
+    midpoints[ceiling(position * length(midpoints))],
+    1 / stats::median(diff(lower_edges))
+  )
+}
+
+#' The bins of a form's default rows with 1 value per bin
+#'
+#' @param data A FIMSFrame.
+#' @return A list with `rows`, a tibble with the column that names each
+#'   row's bin (`age`, or `length` with the lower edges of the population
+#'   length bins in a length-structured model), and `x`, the value the form
+#'   reads at each bin: the age, or the midpoint of the length bin.
+#' @noRd
+form_bins <- function(data) {
+  if (get_model_type(data) == "LengthStructured") {
+    lower_edges <- population_length_bins(get_data(data))
+    return(list(
+      rows = tibble::tibble(length = lower_edges),
+      x = length_bin_midpoints(lower_edges)
+    ))
+  }
+  list(rows = tibble::tibble(age = get_ages(data)), x = get_ages(data))
 }
 
 #' Check that each row of a module type with a table of forms names a form

@@ -66,7 +66,7 @@ Write the function in the file of its module type, here `R/module_selectivity.R`
 #'
 #' S(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length bin.
 #' @param inflection_point The x at which selectivity is 0.5.
 #' @param slope Steepness of the curve at the inflection point.
 #' @return Selectivity at each bin.
@@ -76,7 +76,7 @@ logistic_selectivity <- function(x, inflection_point, slope) {
 }
 ```
 
-- Inputs that are not parameters come first. A form with 1 value per bin reads the bins first, as `x`, so the same curve can work on any bin. A form that only makes sense at age, such as von Bertalanffy growth, names it `age`. Then come the parameters, named exactly as the `label` values in the parameter tibble.
+- Inputs that are not parameters come first. A form with 1 value per bin reads the bins first, as `x`, so the same curve can work on any bin. A form that only makes sense at age, such as von Bertalanffy growth, names its 1st input `age` and stops in a length-structured model. Then come the parameters, named exactly as the `label` values in the parameter tibble.
 - Name each parameter for its scale. Plain names are on the natural scale. `log_*` and `logit_*` are transformed.
 - Use ordinary R arithmetic. Do not branch on a parameter's value with `if`, `ifelse()`, `pmax()` or `pmin()`. RTMB stops on these with "Comparison is generally unsafe for AD types". Branching on data, such as `x`, is fine.
 - `max()` and `abs()` work on AD values, but the derivative of `max(a, b)` jumps where `a` equals `b`, and that of `abs(x)` jumps at 0. Where an estimated value can reach that point in a fit, use the smooth `ad_max()` or `ad_fabs()` from `R/core_math.R`, as the growth code does with `ad_max()` for its 1e-8 floor on a length.
@@ -271,10 +271,11 @@ Growth needs inputs that are not parameters (weight data, ages, reference ages),
 - `by_year`: the function the model calls instead of `evaluate` when a growth parameter has 1 value per year, or `NULL` for a type with no parameters. It takes the inputs, the parameters (a matrix with 1 row per model year for a parameter that varies), the number of years, and the fraction of the year to read growth at in each year and the year after the last. It returns the same outputs with 1 row or value per year plus the year after the last model year, at those fractions.
 - `inputs`: a function of the FIMSFrame and the parameter tibble that returns the module's other arguments.
 - `models_length`: `TRUE` if it gives length at age, so fleets' age-to-length keys come from growth.
+- `model_types`: the model types it runs in, such as `"AgeStructured"`. A type for `"LengthStructured"` models returns `growth_matrix`, the share of the fish in each length bin that move to each bin at the year boundary (rows from bin, columns to bin, each row summing to 1), `recruit_size`, the share of recruits in each bin, and `weight_at_length`, 1 value per bin. `growth_matrix` is 1 matrix, or a list with 1 per year plus the year after the last model year.
 - `working_scale`: a function giving the scale each tibble row is estimated on (`"log"`, `"logit"`, `"log_difference"` or `NA`).
 
 Add the type to the `module_type` choices in `setup_default_Growth()`, with its default rows. `tests/testthat/test-call_module.R` runs every entry in `growth_modules` and checks the tape of each one that has parameters. `tests/testthat/test-integration-retape.R` fails when a growth type has no case, so add one for a new type.
 
 # Adding a model type
 
-Write the model's predictions function (such as a surplus production model) and add it to `model_functions` in `R/core_model.R`. Add its population quantities and fleet predictions, by name, to `model_quantities` in the same file, so densities can name them. `fims_model()` adds the likelihood and the report for any model type.
+Add the type's name to the `model_type` choices of `FIMSFrame()` in `R/fimsframe.R`. Write the model's predictions function (such as a surplus production model) and add it to `model_functions` in `R/core_model.R`. A type that the schedule core runs, as `"LengthStructured"` does, points its `model_functions` entry at `schedule_model()` and adds a row to `model_bins` in the same file: the data column that names its bins, the event that moves fish at the year boundary, and whether a fish's bin value grows within the year (`grows_within_year`), as an age does. Add its population quantities and fleet predictions, by name, to `model_quantities` in the same file, so densities can name them. `fims_model()` adds the likelihood and the report for any model type.

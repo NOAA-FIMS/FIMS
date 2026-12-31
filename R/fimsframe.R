@@ -60,7 +60,8 @@ methods::setClass(
     n_lengths = "integer",
     start_year = "integer",
     end_year = "integer",
-    dimensions_given = "logical"
+    dimensions_given = "logical",
+    model_type = "character"
   )
 )
 
@@ -246,6 +247,36 @@ methods::setMethod(
   "get_lengths",
   "data.frame",
   function(x) FIMSFrame(x)@lengths
+)
+
+#' @return
+#' [get_model_type()] returns the model type given to [FIMSFrame()]:
+#' `"AgeStructured"`, whose population is counted by age, or
+#' `"LengthStructured"`, whose population is counted by length bin.
+#' @export
+#' @rdname get_FIMSFrame
+#' @keywords FIMSFrame
+methods::setGeneric(
+  "get_model_type",
+  function(x) standardGeneric("get_model_type")
+)
+#' @rdname get_FIMSFrame
+#' @keywords FIMSFrame
+methods::setMethod("get_model_type", "FIMSFrame", function(x) {
+  # A FIMSFrame saved by an older version of FIMS has no model type, and
+  # those versions had only age-structured models.
+  if (methods::.hasSlot(x, "model_type") && length(x@model_type) == 1) {
+    x@model_type
+  } else {
+    "AgeStructured"
+  }
+})
+#' @rdname get_FIMSFrame
+#' @keywords FIMSFrame
+methods::setMethod(
+  "get_model_type",
+  "data.frame",
+  function(x) FIMSFrame(x)@model_type
 )
 
 #' @return
@@ -2781,6 +2812,61 @@ validate_population_length_bins <- function(data) {
   invisible(TRUE)
 }
 
+# A length-structured model counts fish by population length bin, so it
+# needs the bins, and no row can be read by age. Each fleet's length bins
+# start at population bin edges, so each population bin falls in 1 fleet
+# bin. The first and last fleet bins hold the population bins outside them.
+validate_length_structured_data <- function(data, dimensions_given) {
+  if (dimensions_given[["ages"]]) {
+    cli::cli_abort(c(
+      "x" = "{.arg ages} is given, but {.arg model_type} is
+      {.val LengthStructured}.",
+      "i" = "A length-structured model counts fish by length bin, so it has
+      no ages. Give the lower edges of its bins in {.arg length_bins}."
+    ))
+  }
+  if ("age" %in% colnames(data)) {
+    age_rows <- dplyr::filter(data, !is.na(.data[["age"]]))
+    if (NROW(age_rows) > 0) {
+      cli::cli_abort(c(
+        "x" = "{.val {unique(age_rows[['type']])}} rows have an
+        {.var age}, but {.arg model_type} is {.val LengthStructured}.",
+        "i" = "A length-structured model counts fish by length bin, so it
+        cannot predict data by age.",
+        "i" = "Drop the rows with {.code dplyr::filter(data, is.na(age))}."
+      ))
+    }
+  }
+  validate_population_length_bins(data)
+  population_bins <- population_length_bins(data)
+  if (length(population_bins) == 0) {
+    cli::cli_abort(c(
+      "x" = "{.arg model_type} is {.val LengthStructured}, but the data have
+      no population length bins.",
+      "i" = "Give their lower edges in {.arg length_bins}, such as
+      {.code seq(10, 80, by = 5)}."
+    ))
+  }
+  fleet_bins <- resolve_fleet_length_bins(data)
+  for (fleet in names(fleet_bins)) {
+    is_edge <- vapply(fleet_bins[[fleet]], function(edge) {
+      any(dplyr::near(edge, population_bins))
+    }, logical(1))
+    if (!all(is_edge)) {
+      cli::cli_abort(c(
+        "x" = "Fleet {.val {fleet}} has the length bins
+        {.val {fleet_bins[[fleet]][!is_edge]}}, which are not lower edges of
+        the population length bins {.val {population_bins}}.",
+        "i" = "Each fleet length bin starts at a population bin edge, so each
+        population bin falls in 1 fleet bin.",
+        "i" = "Use {.code dplyr::count(dplyr::filter(data, fleet ==
+        \"{fleet}\"), type, length)} to see the fleet's lengths."
+      ))
+    }
+  }
+  invisible(TRUE)
+}
+
 # Given ages and years are whole numbers that each add 1 to the one before,
 # as the model ages fish and steps through time 1 year at a time.
 validate_whole_steps <- function(values, argument, example) {
@@ -3016,8 +3102,9 @@ add_population_length_bins <- function(data, length_bins) {
 #'   rows have an age outside them.
 #' @param length_bins The lower edges of the population length bins, such as
 #'   `seq(10, 80, by = 5)`. The last bin is as wide as the bin before it.
-#'   The model does not use them, and `initialize_fims()` warns when they are
-#'   given. `NULL`, the default, takes them from the
+#'   A length-structured model counts its fish in these bins. An
+#'   age-structured model does not use them, and `initialize_fims()` warns
+#'   when they are given. `NULL`, the default, takes them from the
 #'   `length_bin` rows with `fleet = NA`, if the data have any. Given bins are
 #'   added to the data as those rows, and stop `FIMSFrame()` if the data have
 #'   such rows with other lengths.
@@ -3027,6 +3114,13 @@ add_population_length_bins <- function(data, length_bins) {
 #'   Given years stop `FIMSFrame()` if these rows have a timing outside them.
 #'   A year with no data, such as a year to project, gets -999 rows, as any
 #'   missing year does.
+#' @param model_type How the model counts its fish: `"AgeStructured"`, the
+#'   default, counts them by age, and `"LengthStructured"` by population
+#'   length bin. A length-structured model is experimental. It needs
+#'   population length bins and a growth module that moves fish between
+#'   them, and FIMS has no such module. It has no ages, so data rows with
+#'   an `age` stop `FIMSFrame()`, and each edge of a fleet's length bins must
+#'   be a population bin edge.
 #'
 #' @return
 #' An object of the S4 class `FIMSFrame` class, or one of its child classes, is
@@ -3036,7 +3130,11 @@ add_population_length_bins <- function(data, length_bins) {
 #' @seealso [plot,FIMSFrame,missing-method()] for plotting `FIMSFrame` objects.
 #' @export
 #' @keywords FIMSFrame
-FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
+FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL,
+                      model_type = "AgeStructured") {
+  model_type <- rlang::arg_match(
+    model_type, c("AgeStructured", "LengthStructured")
+  )
   dimensions_given <- c(
     ages = !is.null(ages),
     length_bins = !is.null(length_bins),
@@ -3109,7 +3207,10 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
   validate_uncertainty(data)
   validate_observation_support(data)
 
-  if ("age" %in% colnames(data)) {
+  if (model_type == "LengthStructured") {
+    validate_length_structured_data(data, dimensions_given)
+    ages <- integer()
+  } else if ("age" %in% colnames(data)) {
     if (!dimensions_given[["ages"]] && all(is.na(data[["age"]]))) {
       cli::cli_abort(c(
         "x" = "The {.var age} column exists in {.var data} but they are all
@@ -3192,8 +3293,9 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
     } else {
       lengths <- sort(unique(unlist(resolved_fleet_length_bins, use.names = FALSE)))
 
-      # Check that the age column exists b/c conversion data depends on it
-      if (!"age" %in% colnames(data)) {
+      # Check that the age column exists b/c conversion data depends on it.
+      # A length-structured model reads its length data with no conversion.
+      if (model_type == "AgeStructured" && !"age" %in% colnames(data)) {
         cli::cli_abort(
           "You have length-composition data, which requires having an age column
           because you have to convert lengths to ages using the
@@ -3408,7 +3510,8 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL) {
     n_ages = n_ages,
     lengths = lengths,
     n_lengths = n_lengths,
-    dimensions_given = dimensions_given
+    dimensions_given = dimensions_given,
+    model_type = model_type
   )
 }
 
@@ -3618,6 +3721,16 @@ pretty_type <- function(x) {
     gsub(pattern = "_", replacement = " ")
 }
 
+# The model's bins as parameter rows name them: the ages, or, in a
+# length-structured model, the lower edges of the population length bins.
+model_bin_labels <- function(x) {
+  if (get_model_type(x) == "LengthStructured") {
+    population_length_bins(get_data(x))
+  } else {
+    get_ages(x)
+  }
+}
+
 # The ages given to FIMSFrame(), or NULL when they came from the data or x is
 # a data frame. Code that builds a FIMSFrame again from the data of another,
 # such as a retrospective peel or a refit to simulated data, passes them on,
@@ -3669,6 +3782,9 @@ dimension_summary <- function(x) {
     x@start_year:x@end_year, years_with_data(x@data)
   )
   c(
+    if (get_model_type(x) == "LengthStructured") {
+      "Length-structured model: fish are counted by population length bin."
+    },
     if (length(ages) > 0) {
       paste0(
         "Ages ", ages[1], " to ", ages[length(ages)], ", ",

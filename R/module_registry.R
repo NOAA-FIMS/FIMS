@@ -78,7 +78,7 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
 #' @inheritParams call_module
 #' @param forms A module type's table of forms, e.g., `selectivity_forms`.
 #' @param bins The value of each bin, which the form reads as its 1st input,
-#'   `x`, `age` or `length` (bin_inputs in R/core_forms.R).
+#'   `x` or `age` (bin_inputs in R/core_forms.R).
 #' @param n_years Number of model years.
 #' @param inputs The form's inputs after its 1st, by name, such as weight at
 #'   age for weight-based natural mortality.
@@ -325,9 +325,10 @@ module_names_owned_by <- function(owner) {
 #' @param declarations A list of declarations named by module type.
 #' @noRd
 check_module_declarations <- function(declarations = module_declarations()) {
-  # A process mean must be a population quantity that every model type
-  # reports, so a declared mean works in any model type.
-  population_quantities <- Reduce(intersect, lapply(
+  # A process mean must be a population quantity that a model type reports.
+  # A label whose mean only some model types report, such as
+  # log_numbers_at_age, stops in the others (check_model_type_pieces()).
+  population_quantities <- Reduce(union, lapply(
     model_quantities, function(quantities) quantities[["population"]]
   ))
   allowed <- c(

@@ -1,14 +1,15 @@
 # Maturity modules
 #
 # Each function returns the proportion mature at each bin. Its 1st input is
-# the value of each bin, the age in years, not an index (bin_inputs in
-# R/core_forms.R).
+# the value of each bin, the age or the midpoint of a length bin, not an
+# index (bin_inputs in R/core_forms.R).
 
 #' Logistic maturity
 #'
 #' m(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param inflection_point The x at 50% maturity.
 #' @param slope Steepness of the curve at the inflection point.
 #' @noRd
@@ -42,7 +43,8 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' @param module_type The Maturity form.
 #' @param parameters The Maturity parameters by label, or 1 set of them with
 #'   axes. An empty list for Empirical maturity, which has none.
-#' @param bins The value of each bin, the age in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years Number of model years.
 #' @param inputs The inputs read when the model is built (maturity_inputs()).
 #' @param fractions The spawning fraction in each model year, or 1 value for
@@ -186,7 +188,7 @@ maturity_forms <- list(
     parameters = function(data) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = c(2, 1),
+        value = length_curve_start(data) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },

@@ -62,6 +62,8 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
+  model_type <- get_model_type(data)
+  bin_column <- model_bins[[model_type]][["column"]]
   # An old label holds a value on the working scale, so it stops before any
   # value is read.
   check_renamed_labels(parameters)
@@ -82,12 +84,13 @@ initialize_fims <- function(parameters, data) {
   check_population_module_rows(parameters)
   check_survival_deviation_rows(parameters)
   check_log_numbers_at_age_rows(parameters)
-  check_initial_numbers_rows(parameters, get_ages(data))
+  check_initial_numbers_rows(parameters, get_ages(data), model_type)
   check_maturity_rows(parameters)
   # The rules of a form's rows are found by its name (parameter_rules()), so
   # a form that is not in its table is named before any rule is read.
   check_form_names(parameters)
-  check_values_not_by_age(parameters)
+  check_model_type_pieces(parameters, data)
+  check_values_not_by_age(parameters, bin_column)
   # schedule_build() reads the partition and the schedule inputs, and leaves
   # the parameters that modules read.
   build <- schedule_build(parameters, data)
@@ -109,11 +112,11 @@ initialize_fims <- function(parameters, data) {
     check_catch_and_index_rows_by_year(data)
   }
   check_parameters_not_by_year(parameters)
-  check_parameter_years(parameters, years, get_ages(data), axes)
+  check_parameter_years(parameters, years, get_ages(data), axes, model_type)
   # With axes, check_parameter_axes() checked the ages of each category's
   # rows when it read the partition.
   if (length(axes) == 0) {
-    check_parameter_ages(parameters, get_ages(data))
+    check_parameter_ages(parameters, model_bin_labels(data), bin_column)
   }
   # The rows as given, so the warning names them as the user wrote them.
   check_values_after_data(tibble, data)
@@ -566,18 +569,32 @@ parameter_row_names <- function(rows) {
 #' @param by_age The parameter's by_age rule: "each", "each_or_all",
 #'   "each_after_first" or NA (parameter_rules()).
 #' @param category The category's label, or NULL with no axes.
+#' @param bin_column The column that names a row's bin: "age", or "length"
+#'   in a length-structured model, whose bins are the lower edges of the
+#'   population length bins (model_bins).
 #' @return NULL, or the bullets of a cli message: the problem ("x"), what the
 #'   parameter needs ("i"), and how to find its rows ("i").
 #' @noRd
-check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
+check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
+                              bin_column = "age") {
   label <- rows[["label"]][1]
   is_by_age <- by_age %in% c("each", "each_after_first")
   if (is.na(by_age)) {
     return(NULL)
   }
+  # The bins in words: ages as ranges, as a list of more than 20 ages is
+  # cut short in a message, and length bins by their lower edges.
+  bin_word <- if (bin_column == "age") "age" else "length bin"
+  bin_text <- function(bins) {
+    if (bin_column == "age") {
+      year_ranges(bins)
+    } else {
+      cli::format_inline("{bins}")
+    }
+  }
   # Survival deviations have no row at the youngest age, whose numbers come
   # from recruitment.
-  which_ages <- "ages"
+  which_ages <- paste0(bin_word, "s")
   if (by_age %in% "each_after_first") {
     ages <- ages[-1]
     which_ages <- "ages above the youngest"
@@ -592,15 +609,14 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
   } else {
     ""
   }
-  # Ages as ranges, as a list of more than 20 ages is cut short in a message.
   needs <- if (by_age %in% "each_or_all") {
     cli::format_inline(
-      "The model's ages are {year_ranges(ages)}. {.val {label}} needs 1 row
-      with no age, or 1 row for each of them."
+      "The model's {which_ages} are {bin_text(ages)}. {.val {label}} needs 1
+      row with no {bin_column}, or 1 row for each of them."
     )
   } else {
     cli::format_inline(
-      "The model's {which_ages} are {year_ranges(ages)}. {.val {label}} needs
+      "The model's {which_ages} are {bin_text(ages)}. {.val {label}} needs
       1 row for each of them{in_each_year}."
     )
   }
@@ -628,7 +644,7 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
     ))
   }
   for (timing in unique(rows[["timing"]])) {
-    year_ages <- rows[["age"]][rows[["timing"]] %in% timing]
+    year_ages <- rows[[bin_column]][rows[["timing"]] %in% timing]
     in_year <- if (is.na(timing)) {
       ""
     } else {
@@ -637,14 +653,14 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
     n_rows <- length(year_ages)
     problem <- if (anyNA(year_ages) && !all(is.na(year_ages))) {
       cli::format_inline(
-        "{.val {name}} has rows with no age and rows by
-        age{of_category}{in_year}."
+        "{.val {name}} has rows with no {bin_column} and rows by
+        {bin_column}{of_category}{in_year}."
       )
     } else if (all(is.na(year_ages))) {
       if (is_by_age) {
         cli::format_inline(
           "{.val {name}} has {n_rows} row{?s} with no
-          age{of_category}{in_year}."
+          {bin_column}{of_category}{in_year}."
         )
       }
     } else if (!setequal(year_ages, ages)) {
@@ -652,7 +668,7 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
       extra <- sort(setdiff(year_ages, ages))
       at_extra <- if (length(extra) > 0) {
         cli::format_inline(
-          "at the {cli::qty(length(extra))}age{?s} {year_ranges(extra)}"
+          "at the {bin_word}{cli::qty(length(extra))}{?s} {bin_text(extra)}"
         )
       }
       if (length(missing) == 0) {
@@ -664,8 +680,8 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
         paste(c(
           cli::format_inline(
             "{.val {name}} has no row{of_category} at the
-            {cli::qty(length(missing))}age{?s}
-            {year_ranges(missing)}{in_year}."
+            {bin_word}{cli::qty(length(missing))}{?s}
+            {bin_text(missing)}{in_year}."
           ),
           if (length(extra) > 0) {
             cli::format_inline(
@@ -679,11 +695,11 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
       return(c("x" = problem, "i" = needs, "i" = find_rows))
     }
   }
-  if (anyNA(rows[["age"]]) && !all(is.na(rows[["age"]]))) {
+  if (anyNA(rows[[bin_column]]) && !all(is.na(rows[[bin_column]]))) {
     return(c(
       "x" = cli::format_inline(
-        "{.val {name}} has rows with no age in some years and rows by age in
-        others{of_category}."
+        "{.val {name}} has rows with no {bin_column} in some years and rows by
+        {bin_column} in others{of_category}."
       ),
       "i" = needs,
       "i" = find_rows
@@ -697,9 +713,11 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL) {
 #' With axes, check_parameter_axes() checks the rows each category reads.
 #'
 #' @inheritParams initialize_fims
-#' @param ages The ages of the model.
+#' @inheritParams check_rows_by_age
+#' @param ages The bins of the model: the ages, or the lower edges of the
+#'   population length bins.
 #' @noRd
-check_parameter_ages <- function(parameters, ages) {
+check_parameter_ages <- function(parameters, ages, bin_column = "age") {
   parameters <- add_process_columns(parameters)
   by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's own rows (with a target_label) are not values by age.
@@ -711,11 +729,151 @@ check_parameter_ages <- function(parameters, ages) {
   for (name in unique(names)) {
     is_name <- names == name
     problem <- check_rows_by_age(
-      by_age[is_name, ], ages, name, by_age_rule[is_name][1]
+      by_age[is_name, ], ages, name, by_age_rule[is_name][1],
+      bin_column = bin_column
     )
     if (!is.null(problem)) {
       cli::cli_abort(problem)
     }
+  }
+  invisible(TRUE)
+}
+
+#' Stop when a piece of the model needs what its model type does not have
+#'
+#' Each piece states what it needs, so a new form or growth module is
+#' checked with no edit here. A growth module lists the model types it runs
+#' in (`model_types` in growth_modules). A form whose 1st input is `age`
+#' reads ages (bin_inputs in R/core_forms.R), which a length-structured
+#' model does not have, as FIMSFrame() stops data types by age. 4 pieces are
+#' always by age and declare nothing: a parameter row with an `age`, survival
+#' deviations, the states of numbers at age, and the recruitment deviations
+#' of the cohorts in the first-year numbers.
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_model_type_pieces <- function(parameters, data) {
+  model_type <- get_model_type(data)
+  growth_type <- module_type(parameters, "Growth")
+  growth_types <- growth_types_of(model_type)
+  if (length(growth_type) == 1 && !growth_type %in% growth_types &&
+    !is.null(growth_modules[[growth_type]])) {
+    cli::cli_abort(c(
+      "x" = "Growth is {.val {growth_type}}, which does not run in a
+      {.val {model_type}} model.",
+      "i" = if (length(growth_types) > 0) {
+        "The growth modules of a {.val {model_type}} model are
+        {.val {growth_types}}."
+      } else {
+        "FIMS has no growth module for a {.val {model_type}} model."
+      }
+    ))
+  }
+  if (model_type == "AgeStructured") {
+    has_length <- !is.na(parameters[["length"]])
+    if (any(has_length)) {
+      cli::cli_abort(c(
+        "x" = "{.val {unique(parameters[['label']][has_length])}} rows have a
+        {.var length}, but the model is {.val AgeStructured}.",
+        "i" = "An age-structured model reads values by age, so each row gives
+        its age in {.var age}, with a {.var length} of {.code NA}.",
+        "i" = "Find the rows with {.code dplyr::filter(parameters,
+        !is.na(length))}."
+      ))
+    }
+    return(invisible(TRUE))
+  }
+  not_by_length <- function(what, why, find_rows) {
+    cli::cli_abort(c(
+      "x" = "{what}, but the model is {.val {model_type}}.",
+      "i" = cli::format_inline(
+        "A length-structured model counts fish by length bin, so ", why, "."
+      ),
+      "i" = find_rows
+    ))
+  }
+  forms <- declared_forms()
+  for (module_name in names(forms)) {
+    used <- module_type(parameters, module_name)
+    reads_age <- vapply(used, function(form) {
+      identical(forms[[module_name]][[form]][["inputs"]][1], "age")
+    }, logical(1))
+    if (any(reads_age)) {
+      not_by_length(
+        cli::format_inline(
+          "The {module_name} form {.val {used[reads_age]}} reads ages"
+        ),
+        "it has no ages",
+        cli::format_inline(
+          "Choose another form with {.code dplyr::filter(parameters,
+          module_name == \"{module_name}\")}."
+        )
+      )
+    }
+  }
+  if (any(!is.na(parameters[["age"]]))) {
+    not_by_length(
+      cli::format_inline(
+        "{.val {unique(parameters[['label']][!is.na(parameters[['age']])])}}
+        rows have an {.var age}"
+      ),
+      "a value by bin gives its bin's lower edge in {.var length}, with an
+      {.var age} of {.code NA}",
+      "Find the rows with {.code dplyr::filter(parameters, !is.na(age))}."
+    )
+  }
+  by_age_labels <- c("log_survival_devs", "log_numbers_at_age")
+  if (any(parameters[["label"]] %in% by_age_labels)) {
+    not_by_length(
+      cli::format_inline(
+        "The parameters have {.val {intersect(by_age_labels,
+        parameters[['label']])}} rows"
+      ),
+      "it has no survival deviations or states of numbers at age",
+      "Find the rows with {.code dplyr::filter(parameters, label %in%
+      c(\"log_survival_devs\", \"log_numbers_at_age\"))}."
+    )
+  }
+  # A process or prior on values by length bin would need its own rules for
+  # length, as processes by age have. It names its target by the label or by
+  # its scale, such as log_M for M (working_label()).
+  rows <- add_process_columns(parameters)
+  targets <- unique(stats::na.omit(rows[["target_label"]]))
+  value_rows <- rows[
+    is.na(rows[["target_label"]]) & !is.na(rows[["length"]]), ,
+    drop = FALSE
+  ]
+  is_target <- value_rows[["label"]] %in% targets |
+    working_label(value_rows) %in% targets
+  by_length_targets <- unique(value_rows[["label"]][is_target])
+  if (length(by_length_targets) > 0) {
+    not_by_length(
+      cli::format_inline(
+        "{.val {by_length_targets}} {?has/have} a process or prior and rows
+        by length bin"
+      ),
+      "processes and priors, which FIMS defines by age, cannot target its values
+      by length bin",
+      "Find the process and prior rows with {.code dplyr::filter(parameters,
+      !is.na(target_label))}."
+    )
+  }
+  is_cohort_dev <- parameters[["module_name"]] %in% "Recruitment" &
+    parameters[["label"]] %in% "log_devs" &
+    !is.na(parameters[["timing"]]) &
+    parameters[["timing"]] <= get_start_year(data)
+  if (any(is_cohort_dev)) {
+    not_by_length(
+      cli::format_inline(
+        "{.val log_devs} has rows in the years
+        {year_ranges(sort(parameters[['timing']][is_cohort_dev]))}, up to the
+        first year"
+      ),
+      "its first-year numbers have no cohorts, and recruitment deviations
+      start in the 2nd year",
+      "Find the rows with {.code dplyr::filter(parameters, label ==
+      \"log_devs\", timing <= get_start_year(data))}."
+    )
   }
   invisible(TRUE)
 }
@@ -729,16 +887,18 @@ check_parameter_ages <- function(parameters, ages) {
 #' would be read, and an age on 1 row would be ignored, with no error.
 #'
 #' @inheritParams initialize_fims
+#' @inheritParams check_rows_by_age
 #' @noRd
-check_values_not_by_age <- function(parameters) {
+check_values_not_by_age <- function(parameters, bin_column = "age") {
   parameters <- add_process_columns(parameters)
   by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's or prior's own rows (with a target_label) are checked
-  # against their target in initialize_densities().
+  # against their target in initialize_densities(). A row's bin is its age,
+  # or its length bin in a length-structured model (row_bins()).
   by_age <- dplyr::filter(
     parameters,
     is.na(.data[["target_label"]]),
-    !is.na(.data[["age"]]),
+    !is.na(row_bins(parameters)),
     is.na(by_age_rule)
   )
   if (nrow(by_age) > 0) {
@@ -750,17 +910,18 @@ check_values_not_by_age <- function(parameters) {
     is_ewaa <- by_age[["module_name"]] == "Growth" &
       by_age[["label"]] == "weight_at_age"
     cli::cli_abort(c(
-      "x" = "{.val {names}} {?has/have} rows with an {.var age}, but the
-      model does not read {?it/them} by age.",
-      "i" = "Keep 1 row of each, or 1 per year, with an {.var age} of
-      {.code NA}. The model reads only {.val {read_by_age}} by age.",
+      "x" = "{.val {names}} {?has/have} rows by {bin_column}, but the model
+      does not read {?it/them} by {bin_column}.",
+      "i" = "Keep 1 row of each, or 1 per year, with {.var {bin_column}}
+      {.code NA}. The model reads only {.val {read_by_age}} by
+      {bin_column}.",
       "i" = if (any(is_ewaa)) {
         "EWAA growth reads weight at age from the {.val weight_at_age} data
         rows."
       },
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       module_name == \"{by_age[['module_name']][1]}\",
-      label == \"{by_age[['label']][1]}\", !is.na(age))}."
+      label == \"{by_age[['label']][1]}\", !is.na({bin_column}))}."
     ))
   }
   invisible(TRUE)
@@ -835,9 +996,12 @@ check_parameters_not_by_year <- function(parameters) {
 #' @param ages The model ages.
 #' @param axes The axes of the partition. Each set of levels needs its own
 #'   years.
+#' @param model_type The model type (FIMSFrame()). A length-structured model
+#'   has no cohorts in its first-year numbers.
 #' @noRd
 check_parameter_years <- function(parameters, years, ages,
-                                  axes = character(0)) {
+                                  axes = character(0),
+                                  model_type = "AgeStructured") {
   parameters <- add_process_columns(parameters)
   # The by_year rule of each row's label, or of its target_label for the rows
   # of a process or prior, which have the years of their target. A row with a
@@ -849,7 +1013,7 @@ check_parameter_years <- function(parameters, years, ages,
     target_label = NA_character_
   ))[["by_year"]]
   cohort_form <- Filter(
-    initial_numbers_reads_cohort_devs,
+    function(form) initial_numbers_reads_cohort_devs(form, model_type),
     module_type(parameters, "InitialNumbers")
   )
   reads_cohort_devs <- length(cohort_form) > 0

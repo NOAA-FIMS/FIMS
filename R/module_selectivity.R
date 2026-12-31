@@ -1,8 +1,8 @@
 # Selectivity modules
 #
 # Each function returns selectivity at each bin, a value between 0 and 1, for
-# 1 fleet. `x` is the value of each bin, the age in years (e.g., 1:12), not
-# an index (bin_inputs in R/core_forms.R). Parameters are
+# 1 fleet. `x` is the value of each bin, the age, such as 1:12, or the midpoint
+# of a length bin, not an index (bin_inputs in R/core_forms.R). Parameters are
 # named as in the `label` column of the parameter tibble, on the natural
 # scale. Selectivity is not rescaled to a maximum of 1, so a dome may peak
 # below 1.
@@ -13,7 +13,8 @@
 #'
 #' S(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param inflection_point The x at which selectivity is 0.5.
 #' @param slope Steepness of the curve at the inflection point.
 #' @noRd
@@ -27,7 +28,8 @@ logistic_selectivity <- function(x, inflection_point, slope) {
 #' S(x) = 1 / (1 + exp(-slope_asc (x - inflection_point_asc))) *
 #'        1 / (1 + exp(slope_desc (x - inflection_point_desc)))
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param inflection_point_asc,slope_asc Ascending limb.
 #' @param inflection_point_desc,slope_desc Descending limb.
 #' @noRd
@@ -43,7 +45,8 @@ double_logistic_selectivity <- function(x, inflection_point_asc, slope_asc,
 #' 1 value per age, between 0 and 1, estimated on the logit scale. 1 value
 #' can also be given for all ages.
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param sel_at_age Selectivity: 1 value per age, or 1 value for all ages.
 #' @noRd
 age_specific_selectivity <- function(x, sel_at_age) {
@@ -72,7 +75,7 @@ selectivity_forms <- list(
     parameters = function(data) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = c(2, 1),
+        value = length_curve_start(data) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },
@@ -92,7 +95,9 @@ selectivity_forms <- list(
           "slope_desc"
         ),
         # TODO: Determine if inflection_point_desc should really be 4?
-        value = c(2, 1, 4, 1),
+        value = c(
+          length_curve_start(data, 1 / 3), length_curve_start(data, 2 / 3)
+        ) %||% c(2, 1, 4, 1),
         estimation_type = "fixed_effects"
       )
     },
@@ -106,20 +111,27 @@ selectivity_forms <- list(
     )
   ),
   # A logistic curve with inflection point 2 and slope 1, so selectivity at
-  # ages 10 and older is effectively 1. Following recommended practice for
-  # age-specific selectivity, the oldest age is constant. It has 1 value per
-  # age, between 0 and 1.
+  # ages 10 and older is effectively 1, or the Logistic defaults of a
+  # length-structured model (length_curve_start()). Following recommended
+  # practice for age-specific selectivity, the oldest age is constant. It has
+  # 1 value per bin, between 0 and 1.
   AgeSpecific = fims_form(
     evaluate = age_specific_selectivity,
     parameters = function(data) {
-      ages <- get_ages(data)
-      tibble::tibble(
-        label = "sel_at_age",
-        age = ages,
-        # Capped at plogis(20), 1 - 2e-9, because plogis() rounds to 1 above
-        # age 38, which is on the upper bound.
-        value = stats::plogis(pmin(ages - 2, 20)),
-        estimation_type = c(rep("fixed_effects", length(ages) - 1), "constant")
+      bins <- form_bins(data)
+      # The Logistic defaults: the inflection point, then the slope.
+      start <- length_curve_start(data) %||% c(2, 1)
+      # Capped at plogis(20), 1 - 2e-9, because plogis() rounds to 1 above
+      # age 38, which is on the upper bound.
+      value <- stats::plogis(pmin(start[2] * (bins[["x"]] - start[1]), 20))
+      n_bins <- length(value)
+      dplyr::bind_cols(
+        tibble::tibble(label = "sel_at_age"),
+        bins[["rows"]],
+        tibble::tibble(
+          value = value,
+          estimation_type = c(rep("fixed_effects", n_bins - 1), "constant")
+        )
       )
     },
     rules = tibble::tribble(

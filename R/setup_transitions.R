@@ -30,7 +30,8 @@
 #' only 1 Logistic flow out, so the fish that stay, 1 - p(x), are never
 #' fewer than 0.
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param inflection_point The x at which half the fish move.
 #' @param slope The slope, positive when older fish move more.
 #' @return The proportion that moves at each bin.
@@ -530,7 +531,8 @@ transition_parameter_name <- function(transition_name, label) {
 #' @param transition 1 element of the schedule's transitions.
 #' @param values The transition's parameters by label, from
 #'   group_parameters().
-#' @param bins The value of each bin, the age in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param year The row of the transition's positions: the year, or 1 when
 #'   its values are constant over years.
 #' @return A matrix of proportions, `[flow, bin]`, with 1 row per flow in the

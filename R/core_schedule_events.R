@@ -215,6 +215,28 @@ event_ageing <- function(state, event, biology) {
   state
 }
 
+#' Growth at the end of the year, in a length-structured model
+#'
+#' The fish of each category move between length bins by the growth matrix
+#' of their category and year, G[from, to], whose rows sum to 1
+#' (R/module_growth.R). So fish are moved, not lost, and the last bin keeps
+#' the fish that stay in it. Growth matrices by year have 1 per model year
+#' and 1 for the year after the last.
+#' @noRd
+event_growth <- function(state, event, biology) {
+  # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  for (category in event[["categories"]]) {
+    growth_matrix <- biology[["growth_matrix"]][[category]]
+    if (is.list(growth_matrix)) {
+      growth_matrix <- growth_matrix[[state[["year"]]]]
+    }
+    state[["numbers"]][category, ] <-
+      state[["numbers"]][category, , drop = FALSE] %*% growth_matrix
+  }
+  state
+}
+
 #' Recruitment into the youngest age
 #'
 #' Recruits are labeled by the year they enter. At the year boundary, the end
@@ -230,7 +252,8 @@ event_ageing <- function(state, event, biology) {
 #' process value. Every event adds the recorded recruits of its categories.
 #' The first year's recruits are recorded from the initial numbers, and the
 #' unfished history's are R0 times each category's share (run_history() in
-#' R/core_schedule_step_year.R).
+#' R/core_schedule_step_year.R). In a length-structured model, each
+#' category's recruits enter the length bins by its recruit size.
 #' @noRd
 event_recruitment <- function(state, event, biology) {
   "[<-" <- RTMB::ADoverload("[<-")
@@ -266,9 +289,17 @@ event_recruitment <- function(state, event, biology) {
       ] <- recruits * share
     }
   }
+  recruit_size <- biology[["recruit_size"]]
   for (category in event[["categories"]]) {
-    state[["numbers"]][category, 1] <- state[["numbers"]][category, 1] +
+    recruits <-
       state[["records"]][["expected_recruitment_by_category"]][[category]][year]
+    if (is.null(recruit_size)) {
+      state[["numbers"]][category, 1] <- state[["numbers"]][category, 1] +
+        recruits
+    } else {
+      state[["numbers"]][category, ] <- state[["numbers"]][category, ] +
+        recruits * recruit_size[category, ]
+    }
   }
   state
 }
@@ -349,6 +380,7 @@ event_functions <- list(
   survey = event_survey,
   catch = event_catch,
   ageing = event_ageing,
+  growth = event_growth,
   transition = event_transition,
   recruitment = event_recruitment,
   states = event_states

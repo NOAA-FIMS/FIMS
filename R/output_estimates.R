@@ -438,7 +438,15 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
     "growth_mean_LAA", "growth_sd_LAA"
   )
   rows <- list()
-  dimensions_by_name <- c(quantity_dimensions, data_type_quantities())
+  # A length-structured model names its quantities by length bin.
+  report_dimensions <- if (identical(
+    model_data[["model_type"]], "LengthStructured"
+  )) {
+    by_length_bin(quantity_dimensions)
+  } else {
+    quantity_dimensions
+  }
+  dimensions_by_name <- c(report_dimensions, data_type_quantities())
   for (name in setdiff(names(report), skip)) {
     dimension <- dimensions_by_name[name]
     if (is.na(dimension)) {
@@ -606,8 +614,9 @@ maturity_at_age_rows <- function(input) {
 #' values, and it must be the model years or 1 more.
 #'
 #' @param name The quantity's name, for the error message.
-#' @param dimension The quantity's dimension: "year", "year_age",
-#'   "year_length", "conditional_age_at_length" or "observations".
+#' @param dimension The quantity's dimension: "year", "year_bin",
+#'   "year_age", "year_length", "conditional_age_at_length" or
+#'   "observations".
 #' @param n_values The number of values.
 #' @param model_data The `model_data` element of initialize_fims().
 #' @param fleet The fleet, for a quantity by length bin, conditional
@@ -643,10 +652,16 @@ value_dimensions <- function(name, dimension, n_values, model_data,
       length = rep(length_bins[rows[["length_bin"]]], each = length(ages))
     ))
   }
-  # Values by year are flattened by year, with 1 column per age, 1 per length
-  # bin, or 1 for a quantity by year only.
+  # The population's bins are the ages, or the lower edges of the
+  # population length bins of a length-structured model. A fit saved before
+  # FIMS had length-structured models has only ages.
+  is_by_length <- identical(model_data[["model_type"]], "LengthStructured")
+  bins <- if (is_by_length) model_data[["bin_labels"]] else ages
+  # Values by year are flattened by year, with 1 column per bin, 1 per age,
+  # 1 per fleet length bin, or 1 for a quantity by year only.
   columns <- switch(dimension,
     year = NA,
+    year_bin = bins,
     year_age = ages,
     year_length = model_data[["fleets"]][[fleet]][["length_bins"]]
   )
@@ -662,10 +677,14 @@ value_dimensions <- function(name, dimension, n_values, model_data,
       {.code FIMS:::quantity_dimensions[[\"{name}\"]]}."
     ))
   }
+  is_age <- dimension == "year_age" ||
+    (dimension == "year_bin" && !is_by_length)
+  is_length <- dimension == "year_length" ||
+    (dimension == "year_bin" && is_by_length)
   list(
     year = rep(first_year + seq_len(n_years) - 1L, each = length(columns)),
-    age = if (dimension == "year_age") rep(ages, n_years) else NA,
-    length = if (dimension == "year_length") rep(columns, n_years) else NA
+    age = if (is_age) rep(columns, n_years) else NA,
+    length = if (is_length) rep(columns, n_years) else NA
   )
 }
 

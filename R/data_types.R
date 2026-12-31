@@ -851,7 +851,8 @@ read_components <- function(components, data, parameters, fleets) {
     frame <- component_frame(data, component, fleet_level[["length_bins"]])
     fleet_data <- initialize_fleet(
       frame, parameters, fleet, fleet_level[["length_bins"]],
-      derived_key_edges = fleet_level[["derived_key_edges"]]
+      derived_key_edges = fleet_level[["derived_key_edges"]],
+      bin_key = fleet_level[["population_to_fleet_key"]]
     )
     # The fleet's setting, not the component's: the component's data hold
     # 1 type only.

@@ -38,7 +38,8 @@ retention_labels <- c("asymptote", "discard_mortality")
 #' @param parameters The fleet's Retention parameters by label, or 1 set of
 #'   them with axes: the form's labels, `asymptote` and
 #'   `discard_mortality`.
-#' @param bins The value of each bin, the age in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years The number of model years.
 #' @return A list of years-by-bins matrices: `retention_at_age` and
 #'   `discard_mortality_at_age`.

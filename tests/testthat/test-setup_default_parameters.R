@@ -467,6 +467,15 @@ test_that("`setup_default_parameters()` returns correct error messages", {
     object = setup_default_parameters(data = "not_a_fimsframe"),
     regexp = "FIMSFrame"
   )
+  length_frame <- FIMSFrame(
+    dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
+  #' @description Test that `setup_default_parameters()` stops a length-structured model, for which FIMS has no growth module.
+  expect_error(
+    object = setup_default_parameters(length_frame),
+    regexp = "no growth module for a \"LengthStructured\" model"
+  )
 
   clear()
 })

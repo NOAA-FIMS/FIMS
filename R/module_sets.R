@@ -44,16 +44,17 @@ parameter_sets <- function(parameter_table, categories) {
     }
     position <- value_position(rows, shape_parameter(rows))
     sets <- lapply(rows_of_category[first_category], function(set_rows) {
-      set_rows <- set_rows[order(rows[["timing"]][set_rows], rows[["age"]][set_rows])]
+      bins <- row_bins(rows)
+      set_rows <- set_rows[order(rows[["timing"]][set_rows], bins[set_rows])]
       set_table <- rows[set_rows, ]
       has_timing <- length(set_rows) > 0 && all(!is.na(set_table[["timing"]]))
-      has_age <- all(!is.na(set_table[["age"]]))
+      has_bin <- all(!is.na(bins[set_rows]))
       list(
         positions = position[set_rows],
         shape = if (has_timing) {
           c(
             dplyr::n_distinct(set_table[["timing"]]),
-            if (has_age) dplyr::n_distinct(set_table[["age"]]) else 1
+            if (has_bin) dplyr::n_distinct(bins[set_rows]) else 1
           )
         }
       )

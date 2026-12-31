@@ -47,14 +47,36 @@ model_predictions <- function(parameters, model_data) {
   c(list(parameters = parameters), predictions)
 }
 
-# Model types, by `model_type` in the model data. "Schedule" is the model
-# built from a schedule of events (R/core_schedule_step_year.R). Its function
-# is looked up when called, as R/core_schedule_step_year.R is loaded after
-# this file.
+# Model types, by `model_type` in the model data, the type given to
+# FIMSFrame(). Both run the year step of a schedule of events
+# (R/core_schedule_step_year.R). An age-structured model counts fish by age,
+# and a length-structured model by population length bin. The function is
+# looked up when called, as R/core_schedule_step_year.R is loaded after this
+# file.
 model_functions <- list(
-  Schedule = function(module_parameters, model_data) {
+  AgeStructured = function(module_parameters, model_data) {
+    schedule_model(module_parameters, model_data)
+  },
+  LengthStructured = function(module_parameters, model_data) {
     schedule_model(module_parameters, model_data)
   }
+)
+
+# The population's bins in each model type: the column that names a bin in
+# data, parameter, and get_estimates() rows, the event that moves fish
+# between bins at the year boundary (R/core_schedule_events.R), and whether
+# a fish's bin value grows within the year. Fish age by 1 year at the
+# boundary, and their age at time t of the year is the age plus t, which
+# maturity and transitions read. In a length-structured model fish grow at
+# the boundary, by the growth matrix of their category and year, and keep
+# their bin until then.
+model_bins <- list(
+  AgeStructured = list(
+    column = "age", boundary_event = "ageing", grows_within_year = TRUE
+  ),
+  LengthStructured = list(
+    column = "length", boundary_event = "growth", grows_within_year = FALSE
+  )
 )
 
 # The quantities each model type makes, by name, so initialize_fims() can
@@ -62,53 +84,86 @@ model_functions <- list(
 # fleet is declared with the same names, but makes only the ones its data
 # need, such as length compositions only with length bins.
 # test-density-registry.R checks these names against what the model makes.
-model_quantities <- list(
-  Schedule = list(
-    # log_predicted_numbers_at_age, the mean of the states of numbers at age,
-    # only with states. Spawning output is what recruitment reads (fecundity
-    # in place of weight).
-    population = c(
-      "numbers_at_age", "unfished_numbers_at_age", "expected_recruitment",
-      "log_expected_recruitment", "spawning_biomass", "biomass",
-      "unfished_biomass", "unfished_spawning_biomass",
-      "spawning_biomass_ratio", "log_predicted_numbers_at_age",
-      "spawning_output"
-    ),
-    fleet = c(
-      "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
-      "index_weight_at_age", "catch_numbers", "catch_weight",
-      "index_numbers", "index_weight", "catch_expected", "index_expected",
-      "log_catch_expected", "log_index_expected",
-      # retention_quantities(), for a fleet with retention
-      "catch_retained_numbers_at_age", "catch_retained_weight_at_age",
-      "catch_discarded_numbers_at_age", "catch_discarded_weight_at_age",
-      "catch_discarded_dead_numbers_at_age",
-      "catch_discarded_dead_weight_at_age",
-      "catch_retained_numbers", "catch_retained_weight",
-      "catch_discarded_numbers", "catch_discarded_weight",
-      "catch_discarded_dead_numbers", "catch_discarded_dead_weight",
-      # retained_and_discarded_expected(), for a fleet with retained or
-      # discarded catch data
-      "catch_retained_expected", "log_catch_retained_expected",
-      "catch_discarded_expected", "log_catch_discarded_expected",
-      "catch_retained_proportion_expected",
-      "catch_discarded_proportion_expected",
-      "agecomp_expected",
-      "agecomp_proportion", "age_to_length_conversion_derived",
-      "lengthcomp_expected",
-      "lengthcomp_proportion", "catch_numbers_at_length",
-      "index_numbers_at_length", "conditional_age_at_length_proportion",
-      # retained_and_discarded_compositions(), for a fleet with compositions
-      # of its retained or discarded catch
-      "agecomp_retained_expected", "agecomp_retained_proportion",
-      "lengthcomp_retained_expected", "lengthcomp_retained_proportion",
-      "conditional_age_at_length_retained_proportion",
-      "agecomp_discarded_expected", "agecomp_discarded_proportion",
-      "lengthcomp_discarded_expected", "lengthcomp_discarded_proportion",
-      "conditional_age_at_length_discarded_proportion"
-    )
+age_structured_quantities <- list(
+  # log_predicted_numbers_at_age, the mean of the states of numbers at age,
+  # only with states. Spawning output is what recruitment reads (fecundity
+  # in place of weight).
+  population = c(
+    "numbers_at_age", "unfished_numbers_at_age", "expected_recruitment",
+    "log_expected_recruitment", "spawning_biomass", "biomass",
+    "unfished_biomass", "unfished_spawning_biomass",
+    "spawning_biomass_ratio", "log_predicted_numbers_at_age",
+    "spawning_output"
+  ),
+  fleet = c(
+    "catch_numbers_at_age", "catch_weight_at_age", "index_numbers_at_age",
+    "index_weight_at_age", "catch_numbers", "catch_weight",
+    "index_numbers", "index_weight", "catch_expected", "index_expected",
+    "log_catch_expected", "log_index_expected",
+    # retention_quantities(), for a fleet with retention
+    "catch_retained_numbers_at_age", "catch_retained_weight_at_age",
+    "catch_discarded_numbers_at_age", "catch_discarded_weight_at_age",
+    "catch_discarded_dead_numbers_at_age",
+    "catch_discarded_dead_weight_at_age",
+    "catch_retained_numbers", "catch_retained_weight",
+    "catch_discarded_numbers", "catch_discarded_weight",
+    "catch_discarded_dead_numbers", "catch_discarded_dead_weight",
+    # retained_and_discarded_expected(), for a fleet with retained or
+    # discarded catch data
+    "catch_retained_expected", "log_catch_retained_expected",
+    "catch_discarded_expected", "log_catch_discarded_expected",
+    "catch_retained_proportion_expected",
+    "catch_discarded_proportion_expected",
+    "agecomp_expected",
+    "agecomp_proportion", "age_to_length_conversion_derived",
+    "lengthcomp_expected",
+    "lengthcomp_proportion", "catch_numbers_at_length",
+    "index_numbers_at_length", "conditional_age_at_length_proportion",
+    # retained_and_discarded_compositions(), for a fleet with compositions
+    # of its retained or discarded catch
+    "agecomp_retained_expected", "agecomp_retained_proportion",
+    "lengthcomp_retained_expected", "lengthcomp_retained_proportion",
+    "conditional_age_at_length_retained_proportion",
+    "agecomp_discarded_expected", "agecomp_discarded_proportion",
+    "lengthcomp_discarded_expected", "lengthcomp_discarded_proportion",
+    "conditional_age_at_length_discarded_proportion"
   )
 )
+
+#' Quantities of the year step, by name, as a length-structured model makes
+#' them
+#'
+#' A length-structured model makes the quantities of an age-structured one
+#' by length bin, so a name ending in `_at_age` ends in `_at_length`. It
+#' leaves out the age compositions, ages at length, the age-to-length key,
+#' the states of numbers at age, and the catch and index at a fleet's own
+#' length bins: its catch at length is at the population bins, and its
+#' length compositions are at the fleet's bins.
+#'
+#' @param quantities A named list or vector.
+#' @return `quantities` with the names of a length-structured model.
+#' @noRd
+by_length_bin <- function(quantities) {
+  not_made <- grepl(
+    "^agecomp_|^conditional_age_at_length_", names(quantities)
+  ) |
+    names(quantities) %in% c(
+      "age_to_length_conversion_derived", "log_predicted_numbers_at_age",
+      "catch_numbers_at_length", "index_numbers_at_length"
+    )
+  kept <- quantities[!not_made]
+  names(kept) <- sub("_at_age$", "_at_length", names(kept))
+  kept
+}
+
+# A length-structured model makes the same quantities by length bin.
+model_quantities <- list(
+  AgeStructured = age_structured_quantities,
+  LengthStructured = lapply(age_structured_quantities, function(names) {
+    names(by_length_bin(stats::setNames(names, names)))
+  })
+)
+
 # The population quantities by year, with 1 value per model year and 1 more
 # for the start of the year after the last. A data set with 1 value per year
 # is compared with their model years (resolve_densities()).

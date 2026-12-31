@@ -9,7 +9,8 @@
 #'
 #' 1 value of M for each age in the year, or 1 value for all ages.
 #'
-#' @param x The value of each bin, the age in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param M Natural mortality: 1 value per age, or 1 value for all ages.
 #' @return M at age.
 #' @noRd
@@ -104,7 +105,8 @@ natural_mortality_declaration <- list(
 #' @param module_type The NaturalMortality form.
 #' @param parameters The NaturalMortality parameters by label, or 1 set of
 #'   them with axes.
-#' @param bins The value of each bin, the age in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years Number of model years.
 #' @param weight_at_age Weight at age, years (n_years + 1) by ages.
 #' @param inputs The inputs read when the model is built

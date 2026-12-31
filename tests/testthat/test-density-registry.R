@@ -541,7 +541,7 @@ test_that("the declared quantity names are the ones the model makes", {
       data_part_compositions
     )
   )
-  declared <- FIMS:::model_quantities[["Schedule"]]
+  declared <- FIMS:::model_quantities[["AgeStructured"]]
   made_population_names <- character(0)
   made_fleet_names <- character(0)
   for (model in names(models)) {
@@ -889,7 +889,7 @@ test_that("2 data sets on 1 set of expected values, or a shared name, stop", {
   )
 
   repeated_names <- FIMS:::density_name_table(
-    "Catchability.survey1.log_q", "Schedule",
+    "Catchability.survey1.log_q", "AgeStructured",
     fleets = character(0), data_sets = c("survey.1_index", "survey.1_index")
   )
   data_spec <- list(
