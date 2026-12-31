@@ -72,10 +72,10 @@ test_that("`check_growth_output()` works with correct inputs", {
 test_that("`check_growth_output()` returns correct outputs for edge cases", {
   #' @description Test that `check_growth_output()` accepts weight at age as 1 value per age, the same in every year.
   expect_true(check(list(weight_at_age = rep(1, length(ages))), "EWAA"))
-  #' @description Test that `check_growth_output()` accepts von Bertalanffy growth without length bins, which has no length-weight parameters.
-  expect_true(check(vonb_growth[c(
-    "weight_at_age", "mean_length_at_age", "sd_length_at_age"
-  )]))
+  beta_by_year <- vonb_growth
+  beta_by_year[["length_weight_b"]] <- rep(3, n_years + 1)
+  #' @description Test that `check_growth_output()` accepts beta of weight at length with 1 value per year plus the year after the last model year.
+  expect_true(check(beta_by_year))
 })
 
 ## Error handling ----
@@ -95,6 +95,13 @@ test_that("`check_growth_output()` returns correct error messages", {
       "EWAA"
     ),
     regexp = "of size 30 x 21.*needs size 31 x 21"
+  )
+  short_beta <- vonb_growth
+  short_beta[["length_weight_b"]] <- rep(3, n_years)
+  #' @description Test that `check_growth_output()` stops when beta of weight at length has 1 value per model year but none for the year after the last.
+  expect_error(
+    object = check(short_beta),
+    regexp = "length_weight_b.*of size 30.*needs size 31"
   )
   short_by_year <- vonb_by_year
   short_by_year[["sd_length_at_age"]] <-

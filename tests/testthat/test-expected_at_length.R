@@ -7,7 +7,7 @@
 #' one lines, that will be used in the bookdown report of the results from
 #' {testthat}. This line can be more than 80 characters.
 
-# growth_at_length ----
+# expected_at_length ----
 ## Setup ----
 # Mean lengths from 275 to 725 mm with a CV of 0.1, near the data_big growth
 # at its starting values, and the data_big length-weight alpha.
@@ -15,13 +15,20 @@ mean_length <- seq(275, 725, length.out = 12)
 sd_length <- 0.1 * mean_length
 length_weight_a <- 2.5e-11
 
+#' Weight at length, alpha L^beta
+#'
+#' @param length_weight_b beta.
+weight_at <- function(length_weight_b) {
+  function(fish_length) length_weight_a * fish_length^length_weight_b
+}
+
 # E[alpha L^beta] over the normal length at age, with lengths below 0
 # weighing 0, by numerical integration within 15 SDs of the mean.
 integrated_weight <- function(mean_length, sd_length, length_weight_b) {
   purrr::map2_dbl(mean_length, sd_length, \(mean, sd) {
     stats::integrate(
       \(fish_length) {
-        length_weight_a * fish_length^length_weight_b *
+        weight_at(length_weight_b)(fish_length) *
           stats::dnorm(fish_length, mean, sd)
       },
       lower = max(0, mean - 15 * sd), upper = mean + 15 * sd,
@@ -31,43 +38,51 @@ integrated_weight <- function(mean_length, sd_length, length_weight_b) {
 }
 
 ## IO correctness ----
-test_that("`growth_at_length()` works with correct inputs", {
-  growth <- FIMS:::growth_at_length(
-    mean_length, sd_length, length_weight_a, 3
-  )
+test_that("`expected_at_length()` works with correct inputs", {
   # For beta = 3, E[alpha L^3] = alpha (mu^3 + 3 mu sigma^2). The smooth
   # positive part of length moves it by less than 1e-9 at a CV of 0.1.
-  #' @description Test that `growth_at_length()` with beta = 3 gives the mean weight at age alpha (mu^3 + 3 mu sigma^2) within 1e-9.
+  #' @description Test that `expected_at_length()` of weight at length with beta = 3 gives the mean weight at age alpha (mu^3 + 3 mu sigma^2) within 1e-9.
   expect_equal(
-    object = growth[["weight_at_age"]],
+    object = FIMS:::expected_at_length(
+      weight_at(3), mean_length, sd_length, 10
+    ),
     expected = length_weight_a *
       (mean_length^3 + 3 * mean_length * sd_length^2),
     tolerance = 1e-9
   )
-  #' @description Test that `growth_at_length()` with beta = 3.1 gives the mean weight at age from numerical integration within 1e-9.
+  #' @description Test that `expected_at_length()` of weight at length with beta = 3.1 gives the mean weight at age from numerical integration within 1e-9.
   expect_equal(
-    object = FIMS:::growth_at_length(
-      mean_length, sd_length, length_weight_a, 3.1
-    )[["weight_at_age"]],
+    object = FIMS:::expected_at_length(
+      weight_at(3.1), mean_length, sd_length, 10
+    ),
     expected = integrated_weight(mean_length, sd_length, 3.1),
     tolerance = 1e-9
   )
-  #' @description Test that `growth_at_length()` returns the mean and SD of length at age it is given.
+  # 2 years of the 12 ages, the second 10% longer, as [year, age] matrices.
+  mean_by_year <- rbind(mean_length, 1.1 * mean_length)
+  sd_by_year <- rbind(sd_length, 1.1 * sd_length)
+  #' @description Test that `expected_at_length()` with [year, age] matrices of the mean and SD of length gives a matrix with the mean at each year and age.
   expect_equal(
-    object = growth[c("mean_length_at_age", "sd_length_at_age")],
-    expected = list(
-      mean_length_at_age = mean_length, sd_length_at_age = sd_length
-    )
+    object = FIMS:::expected_at_length(
+      weight_at(3.1), mean_by_year, sd_by_year, 10
+    ),
+    expected = rbind(
+      integrated_weight(mean_length, sd_length, 3.1),
+      integrated_weight(1.1 * mean_length, 1.1 * sd_length, 3.1)
+    ),
+    tolerance = 1e-9,
+    ignore_attr = TRUE
   )
 })
 
-test_that("`growth_at_length()` gives AD derivatives that match finite differences", {
+test_that("`expected_at_length()` gives AD derivatives that match finite differences", {
   # Mean and SD of length at 2 ages, the second at a CV of 0.5 so that the
   # lowest nodes are below 0 length, then log alpha and log beta.
   weight_sum <- function(values) {
-    sum(FIMS:::growth_at_length(
-      values[1:2], values[3:4], exp(values[5]), exp(values[6])
-    )[["weight_at_age"]])
+    sum(FIMS:::expected_at_length(
+      function(fish_length) exp(values[5]) * fish_length^exp(values[6]),
+      values[1:2], values[3:4], 10
+    ))
   }
   values <- c(400, 50, 40, 25, log(length_weight_a), log(3.1))
   tape <- RTMB::MakeTape(weight_sum, values)
@@ -76,7 +91,7 @@ test_that("`growth_at_length()` gives AD derivatives that match finite differenc
     shift <- replace(numeric(length(values)), i, step[i])
     (weight_sum(values + shift) - weight_sum(values - shift)) / (2 * step[i])
   })
-  #' @description Test that the AD gradient of weight at age with respect to the mean and SD of length at age, log alpha and log beta matches central differences.
+  #' @description Test that the AD gradient of the mean weight at age with respect to the mean and SD of length at age, log alpha, and log beta matches central differences.
   expect_equal(
     object = as.vector(tape$jacobian(values)),
     expected = numerical,
@@ -85,22 +100,22 @@ test_that("`growth_at_length()` gives AD derivatives that match finite differenc
 })
 
 ## Edge handling ----
-test_that("`growth_at_length()` returns correct outputs for edge cases", {
-  #' @description Test that `growth_at_length()` gives the weight at mean length when the SD of length at age is near 0.
+test_that("`expected_at_length()` returns correct outputs for edge cases", {
+  #' @description Test that `expected_at_length()` gives the function at the mean length when the SD of length at age is near 0.
   expect_equal(
-    object = FIMS:::growth_at_length(
-      mean_length, 1e-8 * mean_length, length_weight_a, 3.1
-    )[["weight_at_age"]],
+    object = FIMS:::expected_at_length(
+      weight_at(3.1), mean_length, 1e-8 * mean_length, 10
+    ),
     expected = length_weight_a * mean_length^3.1,
     tolerance = 1e-12
   )
   # Young fish with a mean length of 50 mm and CVs of 0.3 and 0.5, where
   # some nodes are below 0 length.
-  #' @description Test that `growth_at_length()` gives the mean weight at age from numerical integration, with lengths below 0 weighing 0, within 1e-5 at CVs of 0.3 and 0.5.
+  #' @description Test that `expected_at_length()` gives the mean weight at age from numerical integration, with lengths below 0 weighing 0, within 1e-5 at CVs of 0.3 and 0.5.
   expect_equal(
-    object = FIMS:::growth_at_length(
-      c(50, 50), c(15, 25), length_weight_a, 3.1
-    )[["weight_at_age"]],
+    object = FIMS:::expected_at_length(
+      weight_at(3.1), c(50, 50), c(15, 25), 10
+    ),
     expected = integrated_weight(c(50, 50), c(15, 25), 3.1),
     tolerance = 1e-5
   )

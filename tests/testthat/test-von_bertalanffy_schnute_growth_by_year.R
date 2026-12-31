@@ -146,7 +146,7 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
     constant <- FIMS:::von_bertalanffy_schnute_growth_by_year(
       curve_inputs, parameters, n_years
     )
-    for (output in c("mean_length_at_age", "sd_length_at_age", "weight_at_age")) {
+    for (output in c("mean_length_at_age", "sd_length_at_age")) {
       #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with a parameter constant by year gives the curve of `von_bertalanffy_schnute_growth()` in every year, for each form of L1, L2 and the SD.
       expect_equal(
         object = constant[[output]],
@@ -155,6 +155,14 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
         label = paste(case, output)
       )
     }
+    # beta given by year has 1 value per year, with the year after the last.
+    n_values <- if (varies == "log_length_weight_b") n_years + 1 else 1
+    #' @description Test that `von_bertalanffy_schnute_growth_by_year()` gives the curve's beta of weight at length, 1 value per year when it is given by year.
+    expect_equal(
+      object = constant[["length_weight_b"]],
+      expected = rep(curve[["length_weight_b"]], n_values),
+      label = paste(case, "length_weight_b")
+    )
   }
 
   # k is 0.3 in year 20 and 0.18 in the other years. Lengths in year 20 grew
@@ -176,12 +184,13 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` works with correct inputs"
   )
   # For beta = 3 the mean weight over the normal length at age is
   # alpha (mu^3 + 3 mu sigma^2), here within 1e-9 for the smooth positive
-  # part of length (growth_at_length()).
+  # part of length (expected_at_length()).
   cohort_length <- rbind(year_21, year_22)
   cohort_sd <- raised[["sd_length_at_age"]][21:22, ]
-  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with k raised in year 20 gives the mean weight over each cohort's normal length, alpha (mu^3 + 3 mu sigma^2).
+  raised_weight <- FIMS:::add_weight_at_age(raised, "VonBertalanffySchnute")
+  #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with k raised in year 20 gives lengths whose mean weight is the mean over each cohort's normal length, alpha (mu^3 + 3 mu sigma^2).
   expect_equal(
-    object = raised[["weight_at_age"]][21:22, ],
+    object = raised_weight[["weight_at_age"]][21:22, ],
     expected = 2.5e-11 * (cohort_length^3 + 3 * cohort_length * cohort_sd^2),
     tolerance = 1e-9,
     ignore_attr = TRUE
@@ -229,7 +238,7 @@ test_that("`von_bertalanffy_schnute_growth_by_year()` reads growth at a fraction
     FIMS:::von_bertalanffy_schnute_growth,
     c(list(age = 0:20 + 0.25, reference_ages = c(4, 18)), default_growth)
   )
-  for (output in names(curve_quarter)) {
+  for (output in c("mean_length_at_age", "sd_length_at_age")) {
     #' @description Test that `von_bertalanffy_schnute_growth_by_year()` with parameters constant by year gives the curve at the exact ages 0.25 years older at 0.25 of the year.
     expect_equal(
       object = quarter[[output]],

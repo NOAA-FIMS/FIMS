@@ -32,7 +32,7 @@ default_vonb_length <- function(age) {
 #'
 #' The mean weight over the normal length at age is alpha (mu^3 + 3 mu
 #' sigma^2) for beta = 3, within 1e-9 for the smooth positive part of length
-#' (growth_at_length()).
+#' (expected_at_length()).
 #'
 #' @param age Exact ages, from 1.
 default_vonb_weight <- function(age) {

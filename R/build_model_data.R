@@ -54,7 +54,7 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     edges_from_lower_edges, fleets_with_bins, names(fleets_with_bins)
   )
   # No part of an age-structured model reads the population length bins.
-  # Weight at age from growth reads no bins (growth_at_length()), and each
+  # Weight at age from growth reads no bins (add_weight_at_age()), and each
   # fleet's age-to-length key is read at its own bins.
   if (model_type == "AgeStructured" && length(population_bins) > 0) {
     cli::cli_warn(c(

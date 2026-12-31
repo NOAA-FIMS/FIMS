@@ -63,7 +63,7 @@ test_that("evaluate_growth() works with correct inputs", {
   # For beta = 3, the mean weight over the normal length at age is
   # alpha (mu^3 + 3 mu sigma^2). Ages 0 and 1 are left out: their CV is above
   # 0.2, so the lowest quadrature nodes are below 0 length and count as 0
-  # (growth_at_length()).
+  # (expected_at_length()).
   mu <- quarter[["mean_length_at_age"]]
   sigma <- quarter[["sd_length_at_age"]]
   #' @description Test that evaluate_growth() at 0.25 of the year gives the mean weight over the normal length at those ages, alpha (mu^3 + 3 mu sigma^2).
@@ -90,7 +90,14 @@ test_that("evaluate_growth() works with correct inputs", {
   fractions <- rep(c(0.25, 0.75), c(15, n_years + 1 - 15))
   by_year <- growth_at(fractions)
   three_quarters <- growth_at(0.75)
-  for (output in names(quarter)) {
+  # alpha and beta of weight at length are the same at any fraction.
+  #' @description Test that evaluate_growth() with a fraction that changes by year keeps 1 value each of alpha and beta of weight at length.
+  expect_identical(
+    object = by_year[c("length_weight_a", "length_weight_b")],
+    expected = quarter[c("length_weight_a", "length_weight_b")]
+  )
+  by_age <- c("mean_length_at_age", "sd_length_at_age", "weight_at_age")
+  for (output in by_age) {
     #' @description Test that evaluate_growth() with a fraction that changes by year gives each year the growth at its own fraction.
     expect_equal(
       object = by_year[[output]],
@@ -105,11 +112,12 @@ test_that("evaluate_growth() works with correct inputs", {
 
 ## Edge handling ----
 test_that("evaluate_growth() returns correct outputs for edge cases", {
-  #' @description Test that evaluate_growth() at the start of the year gives the outputs of the growth module at the model ages.
+  #' @description Test that evaluate_growth() at the start of the year gives the outputs of the growth module at the model ages, with their weight at age.
   expect_identical(
     object = growth_at(0),
-    expected = do.call(
-      FIMS:::von_bertalanffy_schnute_growth, c(inputs, default_growth)
+    expected = FIMS:::add_weight_at_age(
+      do.call(FIMS:::von_bertalanffy_schnute_growth, c(inputs, default_growth)),
+      "VonBertalanffySchnute"
     )
   )
   # a1 = 3.25 is between ages 3 and 4, so the fish of age 3 pass it at 0.25
