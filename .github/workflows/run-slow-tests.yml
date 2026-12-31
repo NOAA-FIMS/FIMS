@@ -101,13 +101,12 @@ jobs:
             any::snowfall
           needs: check
 
-      # The {snowfall} workers in test-slow-parallel-caa-mle-wrappers.R call
-      # library(FIMS), so FIMS must be installed from this checkout.
+      # Worker processes in parallel and snowfall tests call library(FIMS),
+      # so FIMS must be installed from this checkout for every matrix job.
       # devtools::test() only loads it in the main R process.
       # quick = TRUE builds in src/, so load_all() in the next step reuses this
       # build and the serial and parallel runs use the same compiled FIMS.
-      - name: Install FIMS for Parallel Workers
-        if: matrix.test_type == 'slow'
+      - name: Install FIMS for Worker Processes
         shell: Rscript {0}
         run: devtools::install(quick = TRUE)
 
