@@ -71,11 +71,13 @@ model_functions <- list(
 # the boundary, by the growth matrix of their category and year, and keep
 # their bin until then. `curve_dimensions` are the bins a fleet's
 # selectivity or retention curve can read, named by the `dimension` of its
-# rows (check_dimension_rows()). A length-structured model has no ages.
+# rows (check_dimension_rows()). An age-structured model reads a curve by
+# length through the length at age of growth (R/core_length_curves.R). A
+# length-structured model has no ages.
 model_bins <- list(
   AgeStructured = list(
     column = "age", boundary_event = "ageing", grows_within_year = TRUE,
-    curve_dimensions = "age"
+    curve_dimensions = c("age", "length")
   ),
   LengthStructured = list(
     column = "length", boundary_event = "growth", grows_within_year = FALSE,

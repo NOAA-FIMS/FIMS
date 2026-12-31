@@ -44,6 +44,15 @@ test_that("setup_default_Retention() works with correct inputs", {
       n = c(1L, 1L, get_n_ages(data_4_model))
     )
   )
+  by_length <- setup_default_Retention(data_4_model, "fleet1", dimension = "length")
+  #' @description Test that retention by length in an age-structured model starts from the fleet's length bins and writes "length" in every row.
+  expect_equal(
+    object = by_length[c("label", "value", "dimension")],
+    expected = tibble::tibble(
+      label = c("inflection_point", "slope", "asymptote", "discard_mortality"),
+      value = c(575, 1 / 50, stats::plogis(20), 1), dimension = "length"
+    )
+  )
   #' @description Test that setup_default_parameters() writes no Retention rows, so every fleet keeps every fish it catches.
   expect_false(
     "Retention" %in% setup_default_parameters(data_4_model)[["module_name"]]

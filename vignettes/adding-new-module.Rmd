@@ -77,6 +77,7 @@ logistic_selectivity <- function(x, inflection_point, slope) {
 ```
 
 - Inputs that are not parameters come first. A form with 1 value per bin reads the bins first, as `x`, so the same curve can work on any bin. A form that only makes sense at age, such as von Bertalanffy growth, names its 1st input `age` and stops in a length-structured model. Then come the parameters, named exactly as the `label` values in the parameter tibble.
+- A selectivity form is also read by length in an age-structured model, when its rows have the `dimension` `"length"`. `x` is then the lengths of the fish of each age, and a label with 1 value per bin gives each length its bin's value (`R/core_length_curves.R`). So a new selectivity form works by length, and as a retention curve, with no more code.
 - Name each parameter for its scale. Plain names are on the natural scale. `log_*` and `logit_*` are transformed.
 - Use ordinary R arithmetic. Do not branch on a parameter's value with `if`, `ifelse()`, `pmax()` or `pmin()`. RTMB stops on these with "Comparison is generally unsafe for AD types". Branching on data, such as `x`, is fine.
 - `max()` and `abs()` work on AD values, but the derivative of `max(a, b)` jumps where `a` equals `b`, and that of `abs(x)` jumps at 0. Where an estimated value can reach that point in a fit, use the smooth `ad_max()` or `ad_fabs()` from `R/core_math.R`, as the growth code does with `ad_max()` for its 1e-8 floor on a length.

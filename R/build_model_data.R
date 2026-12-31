@@ -251,6 +251,17 @@ initialize_fleet <- function(data, parameters, fleet, length_bins,
     observed_index_units = fleet_units(fleet_rows, "index"),
     length_bins = length_bins
   )
+  # The curves an age-structured model reads by length, such as
+  # "selectivity" (fleet_length_curves()). Only these fleets have them, so
+  # the model data of other fleets do not change.
+  if (get_model_type(data) == "AgeStructured") {
+    by_length <- parameters[["fleet"]] %in% fleet &
+      parameters[["dimension"]] %in% "length"
+    curves <- unique(parameters[["module_name"]][by_length])
+    if (length(curves) > 0) {
+      fleet_data[["curves_by_length"]] <- pascal_to_snake(curves)
+    }
+  }
   # Only a fleet with retained or discarded catch data, or shares, predicts
   # them, so the report of other fleets does not change.
   for (data_type in intersect(

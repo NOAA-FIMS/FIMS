@@ -404,7 +404,8 @@ initialize_partition <- function(parameters, data) {
     if (length(axes) > 0) {
       check_parameter_axes(
         parameters, categories, model_bin_labels(data), catch_fleets,
-        model_bins[[get_model_type(data)]][["column"]]
+        model_bins[[get_model_type(data)]][["column"]],
+        resolve_fleet_length_bins(get_data(data))
       )
     },
     # With no axes, the catch-row and Fmort size checks of
@@ -439,10 +440,12 @@ initialize_partition <- function(parameters, data) {
 #'   population length bins.
 #' @param catch_fleets The fleets with catch rows in the data.
 #' @inheritParams check_rows_by_age
+#' @inheritParams check_parameter_ages
 #' @return A character vector with 1 message per problem.
 #' @noRd
 check_parameter_axes <- function(parameters, categories, ages,
-                                 catch_fleets, bin_column = "age") {
+                                 catch_fleets, bin_column = "age",
+                                 fleet_length_bins = list()) {
   axes <- names(categories)
   problems <- character(0)
   for (axis in axes) {
@@ -494,12 +497,15 @@ check_parameter_axes <- function(parameters, categories, ages,
       problems <- c(problems, read[["problems"]])
     }
     # The first category whose rows do not have the model's ages.
+    bins <- parameter_bins(
+      module_rows[rows, ], ages, bin_column, fleet_length_bins
+    )
     for (category in seq_along(read[["rows"]])) {
       problem <- check_rows_by_age(
-        module_rows[rows[read[["rows"]][[category]]], ], ages, name,
+        module_rows[rows[read[["rows"]][[category]]], ], bins[["bins"]], name,
         by_age = rules[["by_age"]][rows[1]],
         category = category_labels(categories)[category],
-        bin_column = bin_column
+        bin_column = bins[["column"]], bins_of = bins[["of"]]
       )
       if (!is.null(problem)) {
         problems <- c(problems, problem)

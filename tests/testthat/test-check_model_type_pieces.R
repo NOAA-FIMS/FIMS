@@ -22,6 +22,21 @@ test_that("check_model_type_pieces() works with correct inputs", {
   expect_invisible(FIMS:::check_model_type_pieces(
     twin[["age"]][["parameters"]], twin[["age"]][["data"]]
   ))
+  by_length <- dplyr::bind_rows(
+    dplyr::filter(
+      twin[["age"]][["parameters"]],
+      !(module_name == "Selectivity" & fleet == "fleet1")
+    ),
+    tibble::tibble(
+      module_name = "Selectivity", fleet = "fleet1", module_type = "AgeSpecific",
+      dimension = "length", label = "sel_at_age", length = c(0, 50),
+      value = 0.5, estimation_type = "constant"
+    )
+  )
+  #' @description Test that check_model_type_pieces() passes the rows by length bin of a curve by length in an age-structured model.
+  expect_invisible(FIMS:::check_model_type_pieces(
+    by_length, twin[["age"]][["data"]]
+  ))
   #' @description Test that check_model_type_pieces() passes a length-structured model with a growth module of its type and no pieces by age.
   expect_invisible(
     FIMS:::check_model_type_pieces(length_parameters, length_data)

@@ -26,7 +26,10 @@ See \code{\link{setup_default_parameters}} for full column descriptions.}
 \item{dimension}{The bins the curve reads, written in the \code{dimension}
 column of every row: "age" or "length". \code{NULL}, the default, gives the
 model's own bins, ages in an age-structured model and length bins in a
-length-structured model.}
+length-structured model. In an age-structured model, a curve by length
+is read through the length at age of growth, such as
+\code{"VonBertalanffySchnute"}, and its defaults start from the fleet's own
+length bins.}
 }
 \value{
 A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}

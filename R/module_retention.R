@@ -11,7 +11,9 @@
 # so asymptote, between 0 and 1, is the highest share kept, where the form is
 # 1. It is estimated on the logit scale. Its default of plogis(20) keeps all
 # but 2e-9 of those fish, and a constant plogis(-20) stands in for
-# discarding every fish.
+# discarding every fish. In an age-structured model, retention can instead be
+# a curve of length, asymptote * form(l), read through growth as selectivity
+# by length is (R/core_length_curves.R).
 #
 # A fleet with retention has 2 F at age:
 # - capture F, the rate at which it catches fish: annual F * selectivity.
@@ -97,8 +99,10 @@ removal_mortality_at_age <- function(fishing_mortality_at_age, retention) {
 #' @param catch_numbers_at_age A list of the fleet's catch numbers at age,
 #'   years by ages, 1 per category.
 #' @param retention A list of the fleet's fleet_retention(), 1 per category.
-#' @param in_weight A function that turns a list of numbers at age, 1 per
-#'   category, into weight at age summed over the categories.
+#' @param in_weight A function of a list of numbers at age, 1 per category,
+#'   and the part of the catch they are ("retained" or "discarded"), that
+#'   gives their weight at age summed over the categories. The parts weigh
+#'   differently when retention is by length (fleet_length_curves()).
 #' @return A list of the fleet's retained, discarded and dead discarded
 #'   catch, by year and age and by year.
 #' @noRd
@@ -114,11 +118,13 @@ retention_quantities <- function(catch_numbers_at_age, retention, in_weight) {
   }, discarded, retention)
   quantities <- list(
     catch_retained_numbers_at_age = Reduce(`+`, retained),
-    catch_retained_weight_at_age = in_weight(retained),
+    catch_retained_weight_at_age = in_weight(retained, "retained"),
     catch_discarded_numbers_at_age = Reduce(`+`, discarded),
-    catch_discarded_weight_at_age = in_weight(discarded),
+    catch_discarded_weight_at_age = in_weight(discarded, "discarded"),
     catch_discarded_dead_numbers_at_age = Reduce(`+`, dead),
-    catch_discarded_dead_weight_at_age = in_weight(dead)
+    # Discard mortality is by age, so the dead discards weigh as the
+    # discards do.
+    catch_discarded_dead_weight_at_age = in_weight(dead, "discarded")
   )
   quantities[["catch_retained_numbers"]] <-
     RTMB::rowSums(quantities[["catch_retained_numbers_at_age"]])
@@ -215,7 +221,10 @@ retained_and_discarded_expected <- function(quantities, fleet_data) {
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @param catch_and_index The fleet's catch quantities, with its
 #'   retention_quantities() when it has retention.
-#' @param age_to_length The fleet's age-to-length key, or NULL.
+#' @param age_to_length A list with the age-to-length key of the `retained`
+#'   and the `discarded` fish, each NULL with no key. They differ from the
+#'   key of all of the catch when the fleet reads a curve by length
+#'   (fleet_length_curves()).
 #' @return A list of the expected compositions of each part the fleet has
 #'   data of: `agecomp_<part>_expected` and `agecomp_<part>_proportion`,
 #'   `lengthcomp_<part>_expected` and `lengthcomp_<part>_proportion`, and
@@ -259,7 +268,7 @@ retained_and_discarded_compositions <- function(fleet_data, catch_and_index,
     # The length composition uses true ages, as for all of the catch.
     if (utils::hasName(fleet_data, length_comp)) {
       length_composition <- evaluate_length_comp(
-        age_composition[["proportion"]], age_to_length,
+        age_composition[["proportion"]], age_to_length[[part]],
         fleet_data[[length_comp]]
       )
       quantities[[paste0("lengthcomp_", part, "_expected")]] <-
@@ -271,7 +280,8 @@ retained_and_discarded_compositions <- function(fleet_data, catch_and_index,
       observed <- fleet_data[[conditional]]
       quantities[[paste0(conditional, "_proportion")]] <-
         expected_conditional_age_at_length(
-          numbers, age_to_length, observed[["year"]], observed[["length_bin"]],
+          numbers, age_to_length[[part]], observed[["year"]],
+          observed[["length_bin"]],
           ageing_error = ageing_error
         )
     }

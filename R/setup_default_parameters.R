@@ -628,7 +628,10 @@ setup_default_Population <- function(
 #' @param dimension The bins the curve reads, written in the `dimension`
 #'   column of every row: "age" or "length". `NULL`, the default, gives the
 #'   model's own bins, ages in an age-structured model and length bins in a
-#'   length-structured model.
+#'   length-structured model. In an age-structured model, a curve by length
+#'   is read through the length at age of growth, such as
+#'   `"VonBertalanffySchnute"`, and its defaults start from the fleet's own
+#'   length bins.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.
@@ -659,7 +662,7 @@ setup_default_Selectivity <- function(
   module_type <- rlang::arg_match(module_type, names(selectivity_forms))
   dimension <- curve_dimension(data, dimension)
   default <- form_rows(
-    selectivity_forms, module_type, data, form_bins(data, dimension)
+    selectivity_forms, module_type, data, form_bins(data, dimension, fleet)
   ) |>
     dplyr::mutate(
       module_name = "Selectivity",
@@ -847,7 +850,9 @@ setup_default_Catchability <- function(
 #' @param dimension The bins the form reads, written in the `dimension`
 #'   column of every row: "age" or "length". `NULL`, the default, gives the
 #'   model's own bins, ages in an age-structured model and length bins in a
-#'   length-structured model.
+#'   length-structured model. In an age-structured model, retention by length
+#'   is read through the length at age of growth, its defaults start from the
+#'   fleet's own length bins, and `discard_mortality` is still read by age.
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default retention parameters. See
 #'   \code{\link{setup_default_parameters}} for full column descriptions.
@@ -892,7 +897,9 @@ setup_default_Retention <- function(
       )
     )
   dplyr::bind_rows(
-    form_rows(selectivity_forms, module_type, data, form_bins(data, dimension)),
+    form_rows(
+      selectivity_forms, module_type, data, form_bins(data, dimension, fleet)
+    ),
     retention_rows
   ) |>
     dplyr::mutate(

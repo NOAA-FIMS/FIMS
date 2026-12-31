@@ -2,10 +2,12 @@
 #
 # Each function returns selectivity at each bin, a value between 0 and 1, for
 # 1 fleet. `x` is the value of each bin, the age, such as 1:12, or the midpoint
-# of a length bin, not an index (bin_inputs in R/core_forms.R). Parameters are
-# named as in the `label` column of the parameter tibble, on the natural
-# scale. Selectivity is not rescaled to a maximum of 1, so a dome may peak
-# below 1.
+# of a length bin, not an index (bin_inputs in R/core_forms.R). A curve read by
+# length in an age-structured model gets the lengths of the fish of each age
+# as `x` (R/core_length_curves.R), so every form can be read by length.
+# Parameters are named as in the `label` column of the parameter tibble, on
+# the natural scale. Selectivity is not rescaled to a maximum of 1, so a dome
+# may peak below 1.
 # The functions work on ordinary numbers, so they can be called and plotted at
 # the console, and on RTMB AD values inside the model.
 

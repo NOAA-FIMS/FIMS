@@ -285,24 +285,52 @@ length_curve_start <- function(bins, position = 0.5) {
 
 #' The bins a form reads
 #'
+#' A curve by length reads the population length bins in a
+#' length-structured model, and the fleet's own length bins in an
+#' age-structured model, which has no population length bins.
+#'
 #' @param data A FIMSFrame.
-#' @param dimension The bins: "age", or "length" for the population length
-#'   bins of a length-structured model. NULL gives the model's own bins.
+#' @param dimension The bins: "age" or "length". NULL gives the model's own
+#'   bins.
+#' @param fleet The fleet whose curve reads length bins in an
+#'   age-structured model.
 #' @return A list with `rows`, a tibble with the column that names each
 #'   bin in a parameter row (`age`, or `length` with the bins' lower
 #'   edges), and `x`, the value the form reads at each bin: the age, or the
 #'   midpoint of the length bin.
 #' @noRd
-form_bins <- function(data, dimension = NULL) {
-  dimension <- dimension %||% model_bins[[get_model_type(data)]][["column"]]
-  if (dimension == "length") {
+form_bins <- function(data, dimension = NULL, fleet = NULL) {
+  model_type <- get_model_type(data)
+  dimension <- dimension %||% model_bins[[model_type]][["column"]]
+  if (dimension == "age") {
+    ages <- get_ages(data)
+    return(list(rows = tibble::tibble(age = ages), x = ages))
+  }
+  if (model_type == "LengthStructured") {
     lower_edges <- population_length_bins(get_data(data))
     return(list(
       rows = tibble::tibble(length = lower_edges),
       x = length_bin_midpoints(lower_edges)
     ))
   }
-  list(rows = tibble::tibble(age = get_ages(data)), x = get_ages(data))
+  lower_edges <- resolve_fleet_length_bins(get_data(data))[[fleet]]
+  if (length(lower_edges) == 0) {
+    cli::cli_abort(c(
+      "x" = "Fleet {.val {fleet}} has no length bins, so its curve by
+      length has no default starting values.",
+      "i" = "The defaults of a curve by length start from the fleet's
+      length bins, which its length data or {.var length_bin} rows give.",
+      "i" = "Give the fleet {.var length_bin} rows, or set up the curve by
+      age and change its {.var dimension} to {.val length} and its values
+      yourself.",
+      "i" = "Use {.code dplyr::count(get_data(data), fleet, type)} to see
+      the fleet's data."
+    ))
+  }
+  list(
+    rows = tibble::tibble(length = lower_edges),
+    x = length_bin_midpoints(lower_edges, fleet)
+  )
 }
 
 #' Check that each row of a module type with a table of forms names a form

@@ -25,7 +25,9 @@ Logistic.}
 \item{dimension}{The bins the form reads, written in the \code{dimension}
 column of every row: "age" or "length". \code{NULL}, the default, gives the
 model's own bins, ages in an age-structured model and length bins in a
-length-structured model.}
+length-structured model. In an age-structured model, retention by length
+is read through the length at age of growth, its defaults start from the
+fleet's own length bins, and \code{discard_mortality} is still read by age.}
 }
 \value{
 A tibble containing the default retention parameters. See

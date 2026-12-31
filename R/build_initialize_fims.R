@@ -90,6 +90,7 @@ initialize_fims <- function(parameters, data) {
   # a form that is not in its table is named before any rule is read.
   check_form_names(parameters)
   check_dimension_rows(parameters, model_type)
+  check_length_curve_rows(parameters, data)
   check_model_type_pieces(parameters, data)
   check_values_not_by_age(parameters, bin_column)
   # schedule_build() reads the partition and the schedule inputs, and leaves
@@ -117,7 +118,10 @@ initialize_fims <- function(parameters, data) {
   # With axes, check_parameter_axes() checked the ages of each category's
   # rows when it read the partition.
   if (length(axes) == 0) {
-    check_parameter_ages(parameters, model_bin_labels(data), bin_column)
+    check_parameter_ages(
+      parameters, model_bin_labels(data), bin_column,
+      resolve_fleet_length_bins(get_data(data))
+    )
   }
   # The rows as given, so the warning names them as the user wrote them.
   check_values_after_data(tibble, data)
@@ -573,11 +577,14 @@ parameter_row_names <- function(rows) {
 #' @param bin_column The column that names a row's bin: "age", or "length"
 #'   in a length-structured model, whose bins are the lower edges of the
 #'   population length bins (model_bins).
+#' @param bins_of Whose bins `ages` are, for the message: "model", or
+#'   "fleet" for a curve by length in an age-structured model
+#'   (parameter_bins()).
 #' @return NULL, or the bullets of a cli message: the problem ("x"), what the
 #'   parameter needs ("i"), and how to find its rows ("i").
 #' @noRd
 check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
-                              bin_column = "age") {
+                              bin_column = "age", bins_of = "model") {
   label <- rows[["label"]][1]
   is_by_age <- by_age %in% c("each", "each_after_first")
   if (is.na(by_age)) {
@@ -612,13 +619,13 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
   }
   needs <- if (by_age %in% "each_or_all") {
     cli::format_inline(
-      "The model's {which_ages} are {bin_text(ages)}. {.val {label}} needs 1
-      row with no {bin_column}, or 1 row for each of them."
+      "The {bins_of}'s {which_ages} are {bin_text(ages)}. {.val {label}}
+      needs 1 row with no {bin_column}, or 1 row for each of them."
     )
   } else {
     cli::format_inline(
-      "The model's {which_ages} are {bin_text(ages)}. {.val {label}} needs
-      1 row for each of them{in_each_year}."
+      "The {bins_of}'s {which_ages} are {bin_text(ages)}. {.val {label}}
+      needs 1 row for each of them{in_each_year}."
     )
   }
   fleet <- if (is.na(rows[["fleet"]][1])) {
@@ -675,7 +682,7 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
       if (length(missing) == 0) {
         cli::format_inline(
           "{.val {name}} has rows{of_category} {at_extra}{in_year}, which the
-          model does not have."
+          {bins_of} does not have."
         )
       } else {
         paste(c(
@@ -686,7 +693,8 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
           ),
           if (length(extra) > 0) {
             cli::format_inline(
-              "It also has rows {at_extra}, which the model does not have."
+              "It also has rows {at_extra}, which the {bins_of} does not
+              have."
             )
           }
         ), collapse = " ")
@@ -717,8 +725,12 @@ check_rows_by_age <- function(rows, ages, name, by_age, category = NULL,
 #' @inheritParams check_rows_by_age
 #' @param ages The bins of the model: the ages, or the lower edges of the
 #'   population length bins.
+#' @param fleet_length_bins The lower edges of each fleet's length bins
+#'   (resolve_fleet_length_bins()), which a curve by length in an
+#'   age-structured model reads.
 #' @noRd
-check_parameter_ages <- function(parameters, ages, bin_column = "age") {
+check_parameter_ages <- function(parameters, ages, bin_column = "age",
+                                 fleet_length_bins = list()) {
   parameters <- add_process_columns(parameters)
   by_age_rule <- parameter_rules(parameters)[["by_age"]]
   # A process's own rows (with a target_label) are not values by age.
@@ -729,15 +741,55 @@ check_parameter_ages <- function(parameters, ages, bin_column = "age") {
   names <- parameter_row_names(by_age)
   for (name in unique(names)) {
     is_name <- names == name
+    bins <- parameter_bins(
+      by_age[is_name, ], ages, bin_column, fleet_length_bins
+    )
     problem <- check_rows_by_age(
-      by_age[is_name, ], ages, name, by_age_rule[is_name][1],
-      bin_column = bin_column
+      by_age[is_name, ], bins[["bins"]], name, by_age_rule[is_name][1],
+      bin_column = bins[["column"]], bins_of = bins[["of"]]
     )
     if (!is.null(problem)) {
       cli::cli_abort(problem)
     }
   }
   invisible(TRUE)
+}
+
+#' Whether each row is a value of a curve by length
+#'
+#' The rows of a Selectivity or Retention curve with the dimension "length"
+#' are values of a curve of length. Retention's own labels are not part of
+#' its curve, so they are not read by length bin: `asymptote` is 1 value or
+#' 1 per year, and `discard_mortality` is by age.
+#'
+#' @param rows Rows of the parameter tibble.
+#' @noRd
+is_curve_by_length <- function(rows) {
+  rows[["dimension"]] %in% "length" &
+    !(rows[["module_name"]] %in% "Retention" &
+      rows[["label"]] %in% retention_labels)
+}
+
+#' The bins the rows of 1 parameter are read at
+#'
+#' A curve by length in an age-structured model reads the fleet's own length
+#' bins, named by their lower edges in `length`. Every other row reads the
+#' model's bins.
+#'
+#' @param rows The rows of 1 parameter.
+#' @inheritParams check_parameter_ages
+#' @return A list with the `bins`, the `column` that names them, and whose
+#'   bins they are (`of`), "model" or "fleet".
+#' @noRd
+parameter_bins <- function(rows, ages, bin_column, fleet_length_bins) {
+  if (bin_column == "age" && any(is_curve_by_length(rows))) {
+    return(list(
+      bins = fleet_length_bins[[rows[["fleet"]][1]]],
+      column = "length",
+      of = "fleet"
+    ))
+  }
+  list(bins = ages, column = bin_column, of = "model")
 }
 
 #' Stop when a fleet's selectivity or retention rows do not name 1 dimension
@@ -824,6 +876,85 @@ check_dimension_rows <- function(parameters, model_type) {
   invisible(TRUE)
 }
 
+#' Stop when a curve by length in an age-structured model cannot be read
+#'
+#' A curve by length reads the fish of each age through the length at age
+#' of growth (R/core_length_curves.R), so growth must model length. A curve
+#' with 1 value per length bin reads the fleet's own length bins, which its
+#' length data or `length_bin` rows give. A process or prior finds its values
+#' by year and age (R/density_terms.R), so it cannot target values by length
+#' bin, as in a length-structured model (check_model_type_pieces()).
+#'
+#' @inheritParams initialize_fims
+#' @noRd
+check_length_curve_rows <- function(parameters, data) {
+  if (get_model_type(data) != "AgeStructured") {
+    return(invisible(TRUE))
+  }
+  all_rows <- add_process_columns(parameters)
+  rows <- all_rows[
+    is.na(all_rows[["target_label"]]) & is_curve_by_length(all_rows), ,
+    drop = FALSE
+  ]
+  if (nrow(rows) == 0) {
+    return(invisible(TRUE))
+  }
+  fleets <- unique(rows[["fleet"]])
+  growth_type <- module_type(parameters, "Growth")
+  if (length(growth_type) == 1 &&
+    isFALSE(growth_modules[[growth_type]][["models_length"]])) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(length(fleets))}Fleet{?s} {.val {fleets}} read{?s/}
+      a curve by length, but growth is {.val {growth_type}}, which gives no
+      length at age.",
+      "i" = "A curve by length reaches each age through the length at age
+      of growth. Use a growth module that models length, such as
+      {.code setup_default_Growth(data, module_type =
+      \"VonBertalanffySchnute\")}, or read the curve by age."
+    ))
+  }
+  fleet_bins <- resolve_fleet_length_bins(get_data(data))
+  by_bin <- unique(rows[["fleet"]][!is.na(rows[["length"]])])
+  no_bins <- by_bin[lengths(fleet_bins[by_bin]) == 0]
+  if (length(no_bins) > 0) {
+    cli::cli_abort(c(
+      "x" = "{cli::qty(length(no_bins))}Fleet{?s} {.val {no_bins}}
+      {?has/have} curve values by length bin but no length bins.",
+      "i" = "A value by length bin is read at the fleet's own length bins,
+      which its length data or {.var length_bin} rows give.",
+      "i" = "Give the fleet {.var length_bin} rows, or choose a curve with no
+      values by length bin, such as {.val Logistic}.",
+      "i" = "Use {.code dplyr::count(get_data(data), fleet, type)} to see
+      each fleet's data."
+    ))
+  }
+  # A process or prior targets the rows of its module and fleet, by the label
+  # or by its scale, such as logit_sel_at_age (working_label()).
+  by_bin_rows <- rows[!is.na(rows[["length"]]), , drop = FALSE]
+  target_rows <- all_rows[!is.na(all_rows[["target_label"]]), , drop = FALSE]
+  target_keys <- paste(
+    target_rows[["module_name"]], target_rows[["fleet"]],
+    target_rows[["target_label"]]
+  )
+  row_keys <- function(label) {
+    paste(by_bin_rows[["module_name"]], by_bin_rows[["fleet"]], label)
+  }
+  is_target <- row_keys(by_bin_rows[["label"]]) %in% target_keys |
+    row_keys(working_label(by_bin_rows)) %in% target_keys
+  by_bin_targets <- unique(by_bin_rows[["label"]][is_target])
+  if (length(by_bin_targets) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {by_bin_targets}} {?has/have} a process or prior and rows
+      by length bin.",
+      "i" = "Processes and priors find their values by year and age, so they
+      cannot target the values of a curve by length bin.",
+      "i" = "Find the process and prior rows with {.code
+      dplyr::filter(parameters, !is.na(target_label))}."
+    ))
+  }
+  invisible(TRUE)
+}
+
 #' Stop when a piece of the model needs what its model type does not have
 #'
 #' Each piece states what it needs, so a new form or growth module is
@@ -855,13 +986,18 @@ check_model_type_pieces <- function(parameters, data) {
     ))
   }
   if (model_type == "AgeStructured") {
-    has_length <- !is.na(parameters[["length"]])
+    # A curve by length names its values by length bin in `length`
+    # (check_length_curve_rows()).
+    has_length <- !is.na(parameters[["length"]]) &
+      !is_curve_by_length(parameters)
     if (any(has_length)) {
       cli::cli_abort(c(
         "x" = "{.val {unique(parameters[['label']][has_length])}} rows have a
         {.var length}, but the model is {.val AgeStructured}.",
         "i" = "An age-structured model reads values by age, so each row gives
-        its age in {.var age}, with a {.var length} of {.code NA}.",
+        its age in {.var age}, with a {.var length} of {.code NA}. Only a
+        Selectivity or Retention curve with the {.var dimension}
+        {.val length} reads values by length bin.",
         "i" = "Find the rows with {.code dplyr::filter(parameters,
         !is.na(length))}."
       ))

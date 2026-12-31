@@ -133,6 +133,24 @@ test_that("`setup_default_Selectivity()` starts a curve in a length-structured m
   clear()
 })
 
+test_that("`setup_default_Selectivity()` starts a curve by length in an age-structured model from the fleet's bins", {
+  # fleet1's length compositions have 23 bins 50 mm wide, from 0 to 1150 mm.
+  logistic <- setup_default_Selectivity(data, fleet = "fleet1", dimension = "length")
+  #' @description Test that a curve by length in an age-structured model writes "length" in every row.
+  expect_equal(logistic[["dimension"]], c("length", "length"))
+  #' @description Test that a logistic curve by length in an age-structured model starts at the midpoint of the fleet's middle bin, 575 mm, with a slope of 1 over the bin width.
+  expect_equal(logistic[["value"]], c(575, 1 / 50))
+  bin_specific <- setup_default_Selectivity(
+    data,
+    fleet = "fleet1", module_type = "AgeSpecific", dimension = "length"
+  )
+  #' @description Test that AgeSpecific by length in an age-structured model has 1 row per length bin of the fleet, at its lower edge, with no age.
+  expect_equal(bin_specific[["length"]], seq(0, 1100, by = 50))
+  expect_true(all(is.na(bin_specific[["age"]])))
+
+  clear()
+})
+
 ## Error handling ----
 test_that("`setup_default_Selectivity()` returns correct error messages", {
   #' @description Test that a dimension other than "age" or "length" returns an error that names the dimensions the model reads.
@@ -159,6 +177,16 @@ test_that("`setup_default_Selectivity()` returns correct error messages", {
       data = length_frame, fleet = fleet, dimension = "age"
     ),
     regexp = "LengthStructured.*read \"length\""
+  )
+  no_bins <- FIMSFrame(dplyr::filter(
+    data_big, !(fleet == "fleet1" & type == "length_comp")
+  ))
+  #' @description Test that a curve by length for a fleet with no length bins in an age-structured model returns an error.
+  expect_error(
+    object = setup_default_Selectivity(
+      data = no_bins, fleet = "fleet1", dimension = "length"
+    ),
+    regexp = "Fleet \"fleet1\" has no length bins"
   )
   #' @description Test that unknown fleet names return expected error.
   expect_error(

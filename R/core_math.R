@@ -99,6 +99,32 @@ normal_quadrature <- function(n_nodes) {
   )
 }
 
+#' Gauss-Legendre nodes and weights on (-1, 1)
+#'
+#' The sum over k of weight_k g(node_k) approximates the mean of g over
+#' (-1, 1), and is exact when g is a polynomial of degree below 2 n_nodes.
+#' As in normal_quadrature(), the nodes are the eigenvalues of the matrix of
+#' the recurrence, here Legendre's, with k / sqrt(4 k^2 - 1) next to the
+#' diagonal for k = 1, ..., n_nodes - 1. The values are plain numbers.
+#'
+#' @param n_nodes Number of nodes.
+#' @return A list with `node` and `weight`, each of length n_nodes. The
+#'   weights sum to 1.
+#' @noRd
+legendre_quadrature <- function(n_nodes) {
+  recurrence <- matrix(0, n_nodes, n_nodes)
+  degree <- seq_len(n_nodes - 1)
+  next_to_diagonal <- cbind(degree, degree + 1)
+  off_diagonal <- degree / sqrt(4 * degree^2 - 1)
+  recurrence[next_to_diagonal] <- off_diagonal
+  recurrence[next_to_diagonal[, 2:1, drop = FALSE]] <- off_diagonal
+  decomposition <- eigen(recurrence, symmetric = TRUE)
+  list(
+    node = decomposition[["values"]],
+    weight = decomposition[["vectors"]][1, ]^2
+  )
+}
+
 #' The mean of a function of length over the normal length at age
 #'
 #' E[g(L) | a], where length at age L is normal with mean mu_a and SD
