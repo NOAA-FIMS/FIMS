@@ -75,7 +75,7 @@ test_that("`fleet_retention()` works with correct inputs", {
       asymptote = matrix(c(0.5, stats::plogis(20)), ncol = 1),
       discard_mortality = c(0.2, 0.4, 0.6)
     ),
-    ages = 1:3, n_years = 2
+    bins = 1:3, n_years = 2
   )
   #' @description Test that retention at age is the logistic form times asymptote in each year.
   expect_equal(

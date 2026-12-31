@@ -35,6 +35,12 @@ test_that("`check_initial_numbers_rows()` works with correct inputs", {
     )) |>
       FIMS:::check_initial_numbers_rows(ages)
   )
+  #' @description Test that `check_initial_numbers_rows()` passes Equilibrium initial numbers with no log_devs rows in a length-structured model, which reads no cohort deviations.
+  expect_true(
+    object = default_parameters |>
+      dplyr::filter(label != "log_devs") |>
+      FIMS:::check_initial_numbers_rows(ages, model_type = "LengthStructured")
+  )
 })
 
 ## Edge handling ----
@@ -61,6 +67,15 @@ test_that("`check_initial_numbers_rows()` returns correct error messages", {
         dplyr::filter(default_parameters, label == "log_init_rzero_offset")
       ) |>
       FIMS:::check_initial_numbers_rows(ages),
+    regexp = "need 1 .*log_init_rzero_offset.* row"
+  )
+  #' @description Test that `check_initial_numbers_rows()` stops Equilibrium initial numbers with 2 offset rows in a length-structured model, whose first-year recruits read 1 offset.
+  expect_error(
+    object = default_parameters |>
+      dplyr::bind_rows(
+        dplyr::filter(default_parameters, label == "log_init_rzero_offset")
+      ) |>
+      FIMS:::check_initial_numbers_rows(ages, model_type = "LengthStructured"),
     regexp = "need 1 .*log_init_rzero_offset.* row"
   )
 })

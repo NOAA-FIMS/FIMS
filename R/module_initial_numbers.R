@@ -9,11 +9,12 @@
 #'
 #' 1 value of numbers for each age, as given, estimated on the log scale.
 #'
-#' @param age Ages in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param init_naa Numbers at age in the first year.
 #' @return Numbers at age.
 #' @noRd
-free_initial_numbers <- function(age, init_naa) {
+free_initial_numbers <- function(x, init_naa) {
   init_naa
 }
 
@@ -84,9 +85,11 @@ initial_numbers_forms <- list(
       "log_init_rzero_offset", NA, "no", FALSE, "identity", -Inf, Inf
     )
   ),
-  # The unfished numbers at age of the default R0 and M, estimated. They are
-  # read by age only. With axes, each row covers 1 category, since a shared
-  # row would give every category all the initial numbers.
+  # The unfished numbers at age of the default R0 and M, estimated. In a
+  # length-structured model each bin starts as if it were 1 age older than
+  # the one below it. They are read by bin only. With axes, each row covers 1
+  # category, since a shared row would give every category all the initial
+  # numbers.
   Free = fims_form(
     evaluate = free_initial_numbers,
     parameters = function(data) {
@@ -97,15 +100,18 @@ initial_numbers_forms <- list(
       natural_mortality <- setup_default_NaturalMortality(data) |>
         dplyr::filter(.data[["label"]] == "M") |>
         dplyr::pull(.data[["value"]])
-      tibble::tibble(
-        label = "init_naa",
-        age = get_ages(data),
-        value = exp(setup_default_log_init_naa(
-          n_ages = get_n_ages(data),
-          log_rzero = log(rzero),
-          log_M = log(natural_mortality)
-        )),
-        estimation_type = "fixed_effects"
+      bins <- form_bins(data)
+      dplyr::bind_cols(
+        tibble::tibble(label = "init_naa"),
+        bins[["rows"]],
+        tibble::tibble(
+          value = exp(setup_default_log_init_naa(
+            n_ages = nrow(bins[["rows"]]),
+            log_rzero = log(rzero),
+            log_M = log(natural_mortality)
+          )),
+          estimation_type = "fixed_effects"
+        )
       )
     },
     rules = tibble::tribble(
@@ -128,10 +134,16 @@ initial_numbers_declaration <- list(
 #' Does an initial numbers form read the recruitment deviations of its
 #' cohorts?
 #'
+#' A length bin holds fish of many ages, so a length-structured model has
+#' no cohorts in its first-year numbers, and its cohort deviations are 0.
+#'
 #' @param module_type The InitialNumbers form.
+#' @param model_type The model type (FIMSFrame()).
 #' @noRd
-initial_numbers_reads_cohort_devs <- function(module_type) {
-  "cohort_log_devs" %in% initial_numbers_forms[[module_type]][["inputs"]]
+initial_numbers_reads_cohort_devs <- function(module_type,
+                                              model_type = "AgeStructured") {
+  model_type == "AgeStructured" &&
+    "cohort_log_devs" %in% initial_numbers_forms[[module_type]][["inputs"]]
 }
 
 #' Numbers at age in the first model year
@@ -155,21 +167,46 @@ initial_numbers_at_age <- function(module_type, parameters, inputs) {
 
 #' Check the rows that Equilibrium initial numbers read
 #'
-#' Equilibrium initial numbers read the log_devs of the cohorts in the
-#' first-year numbers at age, so they need log_devs or log_r rows. With
-#' log_r, every cohort deviation is 0, since its mean is the stock-recruit
-#' curve at the spawning biomass of the year before, and the model has no
-#' spawning biomass before the first year (add_log_r_rows()). With 1 age, the
-#' only age is the plus group, which has no deviation. The offset is read as
-#' 1 value, so a 2nd row would be recycled against ages.
+#' The offset on log R0 is 1 value for every age and category in both model
+#' types, so a 2nd row would be recycled against ages, and in a
+#' length-structured model the first year's recruits read 1 value
+#' (schedule_biology()). Equilibrium initial numbers read the log_devs of the
+#' cohorts in the first-year numbers at age, so they need log_devs or log_r
+#' rows. With log_r, every cohort deviation is 0, since its mean is the
+#' stock-recruit curve at the spawning biomass of the year before, and the
+#' model has no spawning biomass before the first year (add_log_r_rows()).
+#' With 1 age, the only age is the plus group, which has no deviation.
 #'
 #' @param parameters The parameter tibble.
 #' @param ages The model ages.
+#' @param model_type The model type (FIMSFrame()). A length-structured model
+#'   reads no cohort deviations.
 #' @noRd
-check_initial_numbers_rows <- function(parameters, ages) {
+check_initial_numbers_rows <- function(parameters, ages,
+                                       model_type = "AgeStructured") {
+  forms <- module_type(parameters, "InitialNumbers")
+  offset_form <- Filter(function(form) {
+    "log_init_rzero_offset" %in%
+      initial_numbers_forms[[form]][["rules"]][["label"]]
+  }, forms)
+  n_offsets <- sum(
+    parameters[["module_name"]] %in% "InitialNumbers" &
+      parameters[["label"]] %in% "log_init_rzero_offset"
+  )
+  if (length(offset_form) > 0 && n_offsets != 1) {
+    cli::cli_abort(c(
+      "x" = "{offset_form[1]} initial numbers need 1
+      {.val log_init_rzero_offset} row, but the InitialNumbers rows have
+      {.val {n_offsets}}.",
+      "i" = "The offset on log R0 is 1 value for every age and category.
+      {.code setup_default_InitialNumbers(data)} gives its row.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
+      == \"InitialNumbers\")}."
+    ))
+  }
   form <- Filter(
-    initial_numbers_reads_cohort_devs,
-    module_type(parameters, "InitialNumbers")
+    function(form) initial_numbers_reads_cohort_devs(form, model_type),
+    forms
   )
   if (length(form) == 0) {
     return(invisible(TRUE))
@@ -197,20 +234,6 @@ check_initial_numbers_rows <- function(parameters, ages) {
       "i" = "With 1 age, the only age is the plus group, which has no
       recruitment deviation.",
       "i" = check_rows
-    ))
-  }
-  n_offsets <- sum(
-    parameters[["module_name"]] %in% "InitialNumbers" &
-      parameters[["label"]] %in% "log_init_rzero_offset"
-  )
-  if (n_offsets != 1) {
-    cli::cli_abort(c(
-      "x" = "{form[1]} initial numbers need 1 {.val log_init_rzero_offset}
-      row, but the InitialNumbers rows have {.val {n_offsets}}.",
-      "i" = "The offset on log R0 is 1 value for every age and category.
-      {.code setup_default_InitialNumbers(data)} gives its row.",
-      "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
-      == \"InitialNumbers\")}."
     ))
   }
   invisible(TRUE)

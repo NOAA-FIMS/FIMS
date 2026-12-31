@@ -42,6 +42,19 @@ length_distribution <- function(mean_length, sd_length, edges) {
   probability / RTMB::rowSums(probability)
 }
 
+#' The midpoints of length bins from their lower edges
+#'
+#' The last bin is as wide as the one before it (edges_from_lower_edges()).
+#' The forms of a length-structured model read the midpoints of the
+#' population length bins.
+#'
+#' @param lower_edges The lower edges, from smallest to largest.
+#' @noRd
+length_bin_midpoints <- function(lower_edges) {
+  edges <- edges_from_lower_edges(lower_edges, "population")
+  (edges[-1] + edges[-length(edges)]) / 2
+}
+
 #' Fleet bin edges from the lower edges in the data
 #'
 #' The last bin is given the same width as the one before it. The lower edges

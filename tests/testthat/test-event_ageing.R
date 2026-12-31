@@ -14,7 +14,7 @@
 # twice or lost changes the result.
 numbers <- outer(10 * (1:3), 1:4, `+`)
 state <- list(numbers = numbers)
-biology <- list(n_ages = 4)
+biology <- list(n_bins = 4)
 aged <- FIMS:::event_ageing(
   state = state, event = list(categories = 1:3), biology = biology
 )[["numbers"]]
@@ -45,7 +45,7 @@ test_that("event_ageing() works with correct inputs", {
   # A survival deviation of log(2) at age 2 in year 2, the year the fish
   # age into.
   with_deviation <- list(
-    n_ages = 4,
+    n_bins = 4,
     by_year = list(
       list(),
       list(survival_deviation = matrix(
@@ -83,7 +83,7 @@ test_that("event_ageing() returns correct outputs for edge cases", {
   one_category <- FIMS:::event_ageing(
     state = list(numbers = matrix(c(5, 7), nrow = 1)),
     event = list(categories = 1),
-    biology = list(n_ages = 2)
+    biology = list(n_bins = 2)
   )[["numbers"]]
   #' @description Test that event_ageing() with 1 category and 2 ages returns a 1-row matrix with all fish in the plus group.
   expect_equal(

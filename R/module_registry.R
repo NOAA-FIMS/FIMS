@@ -69,7 +69,7 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
   output
 }
 
-#' Evaluate an at-age form in every year
+#' Evaluate a form with 1 value per bin in every year
 #'
 #' Parameters and inputs that vary by year are matrices with 1 row per year
 #' (initialize_fims() stores parameters that way). Others have the same value
@@ -77,13 +77,14 @@ call_module <- function(functions, module_type, ..., parameters = list()) {
 #'
 #' @inheritParams call_module
 #' @param forms A module type's table of forms, e.g., `selectivity_forms`.
-#' @param ages Ages in years.
+#' @param bins The value of each bin, which the form reads as its 1st input,
+#'   `x` or `age` (bin_inputs in R/core_forms.R).
 #' @param n_years Number of model years.
-#' @param inputs The form's inputs after `age`, by name, such as weight at
+#' @param inputs The form's inputs after its 1st, by name, such as weight at
 #'   age for weight-based natural mortality.
-#' @return Matrix, years by ages.
+#' @return Matrix, years by bins.
 #' @noRd
-evaluate_by_year <- function(forms, module_type, ages, parameters, n_years,
+evaluate_by_year <- function(forms, module_type, bins, parameters, n_years,
                              inputs = list()) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
@@ -94,17 +95,22 @@ evaluate_by_year <- function(forms, module_type, ages, parameters, n_years,
       if (is.matrix(value)) value[year, ] else value
     })
   }
+  # The form reads the bins under the name of its 1st input. An unknown form
+  # has none, and call_module() names the forms there are.
+  bin_input <- forms[[module_type]][["inputs"]][1]
+  bin_values <- stats::setNames(list(bins), bin_input %||% "x")
   call_in_year <- function(year) {
     do.call(call_module, c(
-      list(functions, module_type, age = ages),
+      list(functions, module_type),
+      bin_values,
       in_year(inputs, year),
       list(parameters = in_year(parameters, year))
     ))
   }
   if (!any(is_by_year)) {
-    return(RTMB::matrix(call_in_year(1), n_years, length(ages), byrow = TRUE))
+    return(RTMB::matrix(call_in_year(1), n_years, length(bins), byrow = TRUE))
   }
-  by_year <- matrix(0, n_years, length(ages))
+  by_year <- matrix(0, n_years, length(bins))
   for (year in seq_len(n_years)) {
     by_year[year, ] <- call_in_year(year)
   }
@@ -319,9 +325,10 @@ module_names_owned_by <- function(owner) {
 #' @param declarations A list of declarations named by module type.
 #' @noRd
 check_module_declarations <- function(declarations = module_declarations()) {
-  # A process mean must be a population quantity that every model type
-  # reports, so a declared mean works in any model type.
-  population_quantities <- Reduce(intersect, lapply(
+  # A process mean must be a population quantity that a model type reports.
+  # A label whose mean only some model types report, such as
+  # log_numbers_at_age, stops in the others (check_model_type_pieces()).
+  population_quantities <- Reduce(union, lapply(
     model_quantities, function(quantities) quantities[["population"]]
   ))
   allowed <- c(

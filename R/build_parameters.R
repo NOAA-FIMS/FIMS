@@ -88,12 +88,13 @@ initialize_parameters <- function(parameters, axes = character(0)) {
     )
   )
   check_unique_rows(parameter_table)
-  # Each value goes with its own year and age, whatever the row order of the
+  # Each value goes with its own year and bin, whatever the row order of the
   # tibble.
   parameter_table <- parameter_table |>
     dplyr::arrange(
       factor(.data[["name"]], levels = unique(.data[["name"]])),
-      .data[["axis_key"]], .data[["timing"]], .data[["age"]]
+      .data[["axis_key"]], .data[["timing"]],
+      row_bins(dplyr::pick(dplyr::everything()))
     )
 
   model_parameters <- list()
@@ -263,6 +264,23 @@ axis_key <- function(parameters, axes) {
   ))
 }
 
+#' The bin of each parameter row
+#'
+#' A value by bin names its bin in `age`, or, in a length-structured model,
+#' in `length` as the lower edge of its length bin.
+#' check_model_type_pieces() stops rows that use the other column, so each
+#' row has at most 1 of them.
+#'
+#' @param rows Parameter rows.
+#' @return The age or length of each row, NA for a row with neither.
+#' @noRd
+row_bins <- function(rows) {
+  if (!utils::hasName(rows, "length")) {
+    return(rows[["age"]])
+  }
+  dplyr::coalesce(rows[["age"]], rows[["length"]])
+}
+
 #' A parameter's value in its model shape (see initialize_parameters())
 #' @noRd
 shape_parameter <- function(rows) {
@@ -272,24 +290,25 @@ shape_parameter <- function(rows) {
     return(value)
   }
   has_timing <- all(!is.na(rows[["timing"]]))
-  has_age <- all(!is.na(rows[["age"]]))
+  bins <- row_bins(rows)
+  has_bin <- all(!is.na(bins))
   if (!has_timing) {
     return(value)
   }
   n_years <- dplyr::n_distinct(rows[["timing"]])
-  n_ages <- if (has_age) dplyr::n_distinct(rows[["age"]]) else 1
-  if (n_years * n_ages != length(value)) {
+  n_bins <- if (has_bin) dplyr::n_distinct(bins) else 1
+  if (n_years * n_bins != length(value)) {
     cli::cli_abort(c(
       "x" = "Parameter {.val {rows[['name']][1]}} has
       {.val {length(value)}} row{?s}.",
-      "i" = "It needs 1 row per year{if (has_age) ' and age' else ''}
-      ({.val {n_years * n_ages}}).",
+      "i" = "It needs 1 row per year{if (has_bin) ' and bin' else ''}
+      ({.val {n_years * n_bins}}).",
       "i" = "Count its rows by year with {.code dplyr::count(parameters,
       module_name, fleet, label, timing)}."
     ))
   }
-  # Rows are sorted by timing, then age, so fill by row (year).
-  matrix(value, n_years, n_ages, byrow = TRUE)
+  # Rows are sorted by timing, then bin, so fill by row (year).
+  matrix(value, n_years, n_bins, byrow = TRUE)
 }
 
 #' Position of each row's value in as.vector(value)
@@ -393,7 +412,7 @@ check_unique_rows <- function(parameter_table) {
   repeated <- parameter_table |>
     dplyr::count(
       .data[["natural_name"]], .data[["axis_key"]], .data[["timing"]],
-      .data[["age"]]
+      bin = row_bins(dplyr::pick(dplyr::everything()))
     ) |>
     dplyr::filter(.data[["n"]] > 1) |>
     dplyr::pull(.data[["natural_name"]]) |>
@@ -1089,7 +1108,10 @@ check_derived_rows <- function(parameters, axes) {
     owner = owner[is_deviation],
     target = parameters[["target_label"]][is_deviation]
   ))
-  key_columns <- c("timing", "age", axes, intersect("to", names(parameters)))
+  key_columns <- c(
+    "timing", "age", intersect("length", names(parameters)), axes,
+    intersect("to", names(parameters))
+  )
   # The deviations name their target by the scale the model estimates it on,
   # such as log_q for the q rows.
   working_labels <- working_label(parameters)
@@ -1230,7 +1252,8 @@ derived_parameter_specs <- function(parameter_table, axes) {
 derived_value_sources <- function(parameter_table, rows, axes) {
   owner <- parameter_owner(parameter_table)
   key_columns <- c(
-    "timing", "age", axes, intersect("to", names(parameter_table))
+    "timing", "age", intersect("length", names(parameter_table)), axes,
+    intersect("to", names(parameter_table))
   )
   # A process's own rows name its target by the scale the model estimates
   # it on, such as log_q.

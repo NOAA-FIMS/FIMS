@@ -38,8 +38,11 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
       {.code dplyr::distinct(parameters, module_name, module_type)}."
     ))
   }
+  model_type <- get_model_type(data)
+  population_bins <- population_length_bins(get_data(data))
   # When growth models length, fleets' age-to-length keys come from growth,
-  # otherwise from the fixed key in the data.
+  # otherwise from the fixed key in the data. A length-structured model has
+  # a key from its population bins to each fleet's (population_to_fleet_key()).
   growth_models_length <- growth_modules[[growth_type]][["models_length"]]
   length_bins <- resolve_fleet_length_bins(
     get_data(data),
@@ -50,10 +53,10 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
   fleet_edges <- Map(
     edges_from_lower_edges, fleets_with_bins, names(fleets_with_bins)
   )
-  # No part of the model reads the population length bins. Weight at age
-  # from growth reads no bins (growth_at_length()), and each fleet's
-  # age-to-length key is read at its own bins.
-  if (length(population_length_bins(get_data(data))) > 0) {
+  # No part of an age-structured model reads the population length bins.
+  # Weight at age from growth reads no bins (growth_at_length()), and each
+  # fleet's age-to-length key is read at its own bins.
+  if (model_type == "AgeStructured" && length(population_bins) > 0) {
     cli::cli_warn(c(
       "!" = "The population length bins, the {.var length_bin} rows with
       {.code fleet = NA}, are not used.",
@@ -121,14 +124,31 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
     initialize_fleet(
       data, parameters, fleet, length_bins[[fleet]],
       derived_key_edges = if (growth_models_length) fleet_edges[[fleet]],
-      observations = observations
+      observations = observations,
+      bin_key = if (model_type == "LengthStructured" &&
+        length(length_bins[[fleet]]) > 0) {
+        population_to_fleet_key(population_bins, length_bins[[fleet]])
+      }
     )
   })
+  # The population's bins, which the year step and the forms read: the
+  # ages, or the midpoints of the population length bins. `bin_labels` name
+  # the bins in parameter rows and in get_estimates(): the ages, or the
+  # lower edges of the length bins.
+  if (model_type == "LengthStructured") {
+    bins <- length_bin_midpoints(population_bins)
+    bin_labels <- population_bins
+  } else {
+    bins <- get_ages(data)
+    bin_labels <- get_ages(data)
+  }
   list(
     n_years = get_n_years(data),
     start_year = get_start_year(data),
     ages = get_ages(data),
     n_ages = get_n_ages(data),
+    bins = bins,
+    bin_labels = bin_labels,
     populations = populations,
     fleets = fleets,
     # Report settings, which fit_fims() sets from its arguments.
@@ -209,10 +229,14 @@ recruitment_process_type <- function(recruitment_labels) {
 #' @param observations The FIMSFrame the fleet's observations are read from.
 #'   Its settings, such as its units and key, come from all its rows in
 #'   `data`.
+#' @param bin_key In a length-structured model, the key from the population
+#'   length bins to the fleet's length bins (population_to_fleet_key()),
+#'   otherwise NULL.
 #' @return A list of the fleet's module types, units, observations and key.
 #' @noRd
 initialize_fleet <- function(data, parameters, fleet, length_bins,
-                             derived_key_edges, observations = data) {
+                             derived_key_edges, observations = data,
+                             bin_key = NULL) {
   fleet_rows <- dplyr::filter(get_data(data), .data[["fleet"]] %in% .env[["fleet"]])
   data_types <- unique(data_set_type(fleet_rows))
   observed_rows <- dplyr::filter(
@@ -289,7 +313,9 @@ initialize_fleet <- function(data, parameters, fleet, length_bins,
   )
   has_fixed_key <- any(get_data(data)[["type"]] == "age_to_length_conversion")
   needs_key <- has_length_bins || "conditional_age_at_length" %in% row_types
-  if (needs_key && !is.null(derived_key_edges)) {
+  if (needs_key && !is.null(bin_key)) {
+    fleet_data[["population_to_fleet_key"]] <- bin_key
+  } else if (needs_key && !is.null(derived_key_edges)) {
     fleet_data[["derived_key_edges"]] <- derived_key_edges
   } else if (needs_key && has_fixed_key) {
     fleet_data[["age_to_length_conversion"]] <- age_to_length_conversion_fixed(
@@ -307,6 +333,32 @@ initialize_fleet <- function(data, parameters, fleet, length_bins,
     ))
   }
   fleet_data
+}
+
+#' The key from the population length bins to a fleet's length bins
+#'
+#' In a length-structured model, each population bin falls in 1 fleet bin:
+#' the one whose lower edge is the largest at or below the population bin's.
+#' FIMSFrame() checked that each fleet edge is a population edge
+#' (validate_length_structured_data()). The fleet's first bin also holds the
+#' population bins below it, and its last bin every larger bin, as they hold
+#' all shorter and longer fish in an age-structured model.
+#'
+#' @param population_bins The lower edges of the population length bins.
+#' @param fleet_bins The lower edges of the fleet's length bins.
+#' @return A [population bin, fleet bin] matrix of 0 and 1, whose rows sum
+#'   to 1.
+#' @noRd
+population_to_fleet_key <- function(population_bins, fleet_bins) {
+  # The fleet edges as the population edges they are near, so the exact
+  # comparison of findInterval() puts each population bin in its fleet bin.
+  fleet_bins <- vapply(fleet_bins, function(edge) {
+    population_bins[dplyr::near(edge, population_bins)][1]
+  }, numeric(1))
+  fleet_bin <- pmax(findInterval(population_bins, fleet_bins), 1)
+  key <- matrix(0, length(population_bins), length(fleet_bins))
+  key[cbind(seq_along(population_bins), fleet_bin)] <- 1
+  key
 }
 
 #' 1 likelihood entry per data set of a fleet

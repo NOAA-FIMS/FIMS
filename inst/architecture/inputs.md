@@ -58,7 +58,9 @@ Any other column is read only as an axis. See "Axes" below.
 
 ### Model dimensions
 
-`FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL)` sets the model ages, population length bins and years. Each left `NULL` comes from the data, as the Columns table says. `ages` and `years` take whole numbers that each add 1 to the one before, and `length_bins` takes the lower edges of at least 2 bins from smallest to largest. A year with no data, such as a year to project, gets -999 rows for each data set. A catch of 0 is not data either, as the likelihood leaves it out. `initialize_fims()` warns on a fixed effect estimated after the last year with data that no process, prior or shared `map_group` informs. Retrospective peels count back from the last year with data, and every run leaves out the years after it. Printing the `FIMSFrame` object gives each dimension and where it came from.
+`FIMSFrame(data, ages = NULL, length_bins = NULL, years = NULL, model_type = "AgeStructured")` sets the model ages, population length bins, and years. Each left `NULL` comes from the data, as the Columns table says. `ages` and `years` take whole numbers that each add 1 to the one before, and `length_bins` takes the lower edges of at least 2 bins from smallest to largest. A year with no data, such as a year to project, gets -999 rows for each data set. A catch of 0 is not data either, as the likelihood leaves it out. `initialize_fims()` warns on a fixed effect estimated after the last year with data that no process, prior, or shared `map_group` informs. Retrospective peels count back from the last year with data, and every run leaves out the years after it. Printing the `FIMSFrame` object gives each dimension and where it came from.
+
+With `model_type = "LengthStructured"`, the population length bins are the bins of the model, and the frame takes no ages. It stops on rows with an age, such as age compositions or weight at age, on data with no population length bins, and on a fleet bin edge that is not a population bin edge.
 
 ## Parameter table
 
@@ -128,6 +130,8 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 
 Only the values the model reads by age take an `age`. `M`, `proportion_female` and `discard_mortality` take 1 row with no age or 1 per model age, `sel_at_age` and `init_naa` take 1 per model age, and `log_survival_devs` and `log_numbers_at_age` (Population) take 1 per age above the youngest, plus group included. `initialize_fims()` stops on a module row with an `age` for any other value, such as a selectivity inflection point, a transition parameter or a growth value, with or without axes. Process and prior rows are checked against their target. A penalty on `numbers_at_age` or `unfished_numbers_at_age` has no target rows, so its rows take the model ages it scores. EWAA growth reads weight at age from the `weight_at_age` data rows, so its row has no age.
 
+In a length-structured model, the same values take 1 row per population length bin, with the lower edge of the bin in `length` and `NA` in `age`. Rows with an age stop, and so do `log_survival_devs` and `log_numbers_at_age`.
+
 ### Rows by year
 
 A parameter's rows are all `NA` in `timing` or all by year. Rows by year cover every model year, and `initialize_fims()` stops when they do not, except in these cases:
@@ -168,7 +172,7 @@ Growth values of `VonBertalanffySchnute` can be given by year, except the refere
 
 ## The core
 
-- `initialize_fims()` builds the schedule core and records it in the model data as `model_type`, `"Schedule"`. `get_input(fit)[["model_data"]][["model_type"]]` returns it.
+- `FIMSFrame(model_type = )` says what structures the population, `"AgeStructured"` (the default) or `"LengthStructured"`. `initialize_fims()` builds the schedule core for either and records the model type in the model data. `get_model_type(data)` and `get_input(fit)[["model_data"]][["model_type"]]` return it.
 - Each event reads biology at its own time: a fleet's catch and its compositions at the midpoint of its fishing window, an index or a survey composition at the survey's time, and spawning at `spawning_fraction`. The fish of age a at the start of the year are a + f years old at fraction f, so `VonBertalanffySchnute` length and weight at age and `Logistic` maturity are computed at a + f. Weight, maturity, and fecundity at age given as data are the same at any time of the year, and so are selectivity, retention, and `AgeSpecific` natural mortality. Numbers, biomass, and natural mortality that scales with weight stay at the start of the year.
 - Recruits enter each category at its `recruitment_fraction`, and a transition with a `transition_fraction` moves fish at that time. A `Logistic` transition at fraction t moves p(a + t) of the fish of age a. Recruits are labeled by the year they enter, and the first year's are the youngest age of the initial numbers. Numbers at age are at the start of the year, so the numbers at the youngest age are 0 there when recruits enter within the year.
 - Unfished numbers, `Equilibrium` initial numbers, and the spawning output per recruit that the stock-recruit curve reads come from 1 recruit stepped through the first year's events with no fishing (`per_recruit()`). The unfished history is a 2nd schedule of every year's events, with R0 recruits and no fleets or states.

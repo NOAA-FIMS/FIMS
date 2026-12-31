@@ -402,7 +402,8 @@ initialize_partition <- function(parameters, data) {
     },
     if (length(axes) > 0) {
       check_parameter_axes(
-        parameters, categories, get_ages(data), catch_fleets
+        parameters, categories, model_bin_labels(data), catch_fleets,
+        model_bins[[get_model_type(data)]][["column"]]
       )
     },
     # With no axes, the catch-row and Fmort size checks of
@@ -433,12 +434,14 @@ initialize_partition <- function(parameters, data) {
 #'
 #' @param parameters The parameter tibble, without Partition rows.
 #' @param categories The category table.
-#' @param ages The ages of the model.
+#' @param ages The bins of the model: the ages, or the lower edges of the
+#'   population length bins.
 #' @param catch_fleets The fleets with catch rows in the data.
+#' @inheritParams check_rows_by_age
 #' @return A character vector with 1 message per problem.
 #' @noRd
 check_parameter_axes <- function(parameters, categories, ages,
-                                 catch_fleets) {
+                                 catch_fleets, bin_column = "age") {
   axes <- names(categories)
   problems <- character(0)
   for (axis in axes) {
@@ -494,7 +497,8 @@ check_parameter_axes <- function(parameters, categories, ages,
       problem <- check_rows_by_age(
         module_rows[rows[read[["rows"]][[category]]], ], ages, name,
         by_age = rules[["by_age"]][rows[1]],
-        category = category_labels(categories)[category]
+        category = category_labels(categories)[category],
+        bin_column = bin_column
       )
       if (!is.null(problem)) {
         problems <- c(problems, problem)
@@ -540,13 +544,13 @@ row_coverage <- function(rows, categories) {
   })
 }
 
-#' The key of the value each row gives: its timing and age
+#' The key of the value each row gives: its timing and bin
 #'
 #' Rows with different keys give different values of 1 parameter, such as 2
 #' years, so they never overlap.
 #' @noRd
 value_keys <- function(rows) {
-  paste(rows[["timing"]], rows[["age"]])
+  paste(rows[["timing"]], row_bins(rows))
 }
 
 #' The rows each category reads, the more specific row winning
@@ -642,7 +646,7 @@ check_recruitment_shares <- function(parameters) {
       shares summing to 1."
     ))
   }
-  if (any(!is.na(shares[["timing"]]) | !is.na(shares[["age"]]))) {
+  if (any(!is.na(shares[["timing"]]) | !is.na(row_bins(shares)))) {
     return(cli::format_inline(
       "{.val recruitment_proportion} rows have a {.var timing} or {.var age}.
       The model reads 1 share per category. Give them a {.var timing} and

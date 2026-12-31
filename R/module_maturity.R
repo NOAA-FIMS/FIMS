@@ -1,18 +1,20 @@
 # Maturity modules
 #
-# Each function returns the proportion mature at age. `age` is the age in
-# years, not an index.
+# Each function returns the proportion mature at each bin. Its 1st input is
+# the value of each bin, the age or the midpoint of a length bin, not an
+# index (bin_inputs in R/core_forms.R).
 
 #' Logistic maturity
 #'
-#' m(a) = 1 / (1 + exp(-slope * (a - inflection_point)))
+#' m(x) = 1 / (1 + exp(-slope * (x - inflection_point)))
 #'
-#' @param age Ages in years.
-#' @param inflection_point Age at 50% maturity.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
+#' @param inflection_point The x at 50% maturity.
 #' @param slope Steepness of the curve at the inflection point.
 #' @noRd
-logistic_maturity <- function(age, inflection_point, slope) {
-  logistic(inflection_point, slope, age)
+logistic_maturity <- function(x, inflection_point, slope) {
+  logistic(inflection_point, slope, x)
 }
 
 #' Empirical maturity
@@ -41,26 +43,27 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' @param module_type The Maturity form.
 #' @param parameters The Maturity parameters by label, or 1 set of them with
 #'   axes. An empty list for Empirical maturity, which has none.
-#' @param ages Ages in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years Number of model years.
 #' @param inputs The inputs read when the model is built (maturity_inputs()).
 #' @param fractions The spawning fraction in each model year, or 1 value for
 #'   every year.
-#' @return Matrix, years (n_years + 1) by ages.
+#' @return Matrix, years (n_years + 1) by bins.
 #' @noRd
-maturity_by_year <- function(module_type, parameters, ages, n_years, inputs,
+maturity_by_year <- function(module_type, parameters, bins, n_years, inputs,
                              fractions = 0) {
   # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
   "[<-" <- RTMB::ADoverload("[<-")
   if (length(inputs) > 0) {
     return(evaluate_by_year(
-      maturity_forms, module_type, ages, parameters, n_years + 1,
+      maturity_forms, module_type, bins, parameters, n_years + 1,
       inputs = inputs
     ))
   }
   at_fraction <- function(fraction) {
     evaluate_by_year(
-      maturity_forms, module_type, ages + fraction, parameters, n_years
+      maturity_forms, module_type, bins + fraction, parameters, n_years
     )
   }
   each_fraction <- unique(fractions)
@@ -71,7 +74,7 @@ maturity_by_year <- function(module_type, parameters, ages, n_years, inputs,
     # the evaluation at its own fraction.
     by_fraction <- lapply(each_fraction, at_fraction)
     which_fraction <- match(fractions, each_fraction)
-    by_year <- matrix(0, n_years, length(ages))
+    by_year <- matrix(0, n_years, length(bins))
     for (year in seq_len(n_years)) {
       by_year[year, ] <- by_fraction[[which_fraction[year]]][year, ]
     }
@@ -185,7 +188,7 @@ maturity_forms <- list(
     parameters = function(data) {
       tibble::tibble(
         label = c("inflection_point", "slope"),
-        value = c(2, 1),
+        value = length_curve_start(data) %||% c(2, 1),
         estimation_type = "fixed_effects"
       )
     },

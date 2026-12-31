@@ -24,19 +24,20 @@
 # so the tape grows with the number of flows, not with the square of the
 # number of categories.
 
-#' Logistic transition: the proportion of 1 category that moves, by age
+#' Logistic transition: the proportion of 1 category that moves, by bin
 #'
-#' p(a) = 1 / (1 + exp(-slope (a - inflection_point))). A category can have
-#' only 1 Logistic flow out, so the fish that stay, 1 - p(a), are never
+#' p(x) = 1 / (1 + exp(-slope (x - inflection_point))). A category can have
+#' only 1 Logistic flow out, so the fish that stay, 1 - p(x), are never
 #' fewer than 0.
 #'
-#' @param age Ages in years.
-#' @param inflection_point The age at which half the fish move.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
+#' @param inflection_point The x at which half the fish move.
 #' @param slope The slope, positive when older fish move more.
-#' @return The proportion that moves at each age.
+#' @return The proportion that moves at each bin.
 #' @noRd
-logistic_transition <- function(age, inflection_point, slope) {
-  logistic(inflection_point, slope, age)
+logistic_transition <- function(x, inflection_point, slope) {
+  logistic(inflection_point, slope, x)
 }
 
 #' Additive logistic transition: the proportion that takes each flow out of
@@ -530,13 +531,14 @@ transition_parameter_name <- function(transition_name, label) {
 #' @param transition 1 element of the schedule's transitions.
 #' @param values The transition's parameters by label, from
 #'   group_parameters().
-#' @param ages The ages.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param year The row of the transition's positions: the year, or 1 when
 #'   its values are constant over years.
-#' @return A matrix of proportions, `[flow, age]`, with 1 row per flow in the
+#' @return A matrix of proportions, `[flow, bin]`, with 1 row per flow in the
 #'   order of the transition's flows.
 #' @noRd
-transition_proportions <- function(transition, values, ages, year = 1) {
+transition_proportions <- function(transition, values, bins, year = 1) {
   flows <- transition[["flows"]]
   value_of <- function(label, keys) {
     positions <- transition[["positions"]][[label]]
@@ -545,7 +547,7 @@ transition_proportions <- function(transition, values, ages, year = 1) {
   if (transition[["form"]] == "Logistic") {
     by_key <- lapply(seq_len(nrow(transition[["keys"]])), function(key) {
       logistic_transition(
-        ages, value_of("inflection_point", key), value_of("slope", key)
+        bins, value_of("inflection_point", key), value_of("slope", key)
       )
     })
     by_flow <- by_key[flows[["key"]]]
@@ -560,7 +562,7 @@ transition_proportions <- function(transition, values, ages, year = 1) {
     by_flow <- lapply(seq_len(nrow(flows)), function(flow) {
       keys <- out_keys[[as.character(flows[["from"]][flow])]]
       set <- match(list(keys), key_sets)
-      by_set[[set]][match(flows[["key"]][flow], keys)] * rep(1, length(ages))
+      by_set[[set]][match(flows[["key"]][flow], keys)] * rep(1, length(bins))
     })
   }
   do.call(rbind, by_flow)

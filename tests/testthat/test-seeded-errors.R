@@ -133,19 +133,19 @@ test_that("a character or factor where a number is expected stops the model", {
     )),
     regexp = "missing value where TRUE/FALSE needed"
   )
-  # Model code that reads the ages as text or a factor.
+  # Model code that reads the bins, here the ages, as text or a factor.
   character_ages <- default_input
-  character_ages[["model_data"]][["ages"]] <- as.character(ages)
+  character_ages[["model_data"]][["bins"]] <- as.character(ages)
   # Maturity is read at the exact ages, the ages plus the spawning fraction,
   # so R stops on the sum.
-  #' @description Test that R stops while RTMB records the model when model code reads the ages as character.
+  #' @description Test that R stops while RTMB records the model when model code reads the bins as character.
   expect_error(
     object = record_model(character_ages),
     regexp = "non-numeric argument to binary operator"
   )
   factor_ages <- default_input
-  factor_ages[["model_data"]][["ages"]] <- factor(ages)
-  #' @description Test that R stops while RTMB records the model when model code reads the ages as a factor.
+  factor_ages[["model_data"]][["bins"]] <- factor(ages)
+  #' @description Test that R stops while RTMB records the model when model code reads the bins as a factor.
   expect_error(
     object = suppressWarnings(record_model(factor_ages)),
     regexp = "not meaningful for factors"
@@ -158,8 +158,8 @@ test_that("a module that returns 6 values for 12 ages stops the model", {
   local_mocked_bindings(
     selectivity_forms = with_selectivity_function(
       "Logistic",
-      function(age, inflection_point, slope) {
-        FIMS:::logistic(inflection_point, slope, age[1:6])
+      function(x, inflection_point, slope) {
+        FIMS:::logistic(inflection_point, slope, x[1:6])
       }
     )
   )
@@ -440,11 +440,11 @@ test_that("if() on an estimated value stops the model", {
     local_mocked_bindings(
       selectivity_forms = with_selectivity_function(
         "Logistic",
-        function(age, inflection_point, slope) {
+        function(x, inflection_point, slope) {
           if (slope > 2) {
             slope <- 2
           }
-          FIMS:::logistic(inflection_point, slope, age)
+          FIMS:::logistic(inflection_point, slope, x)
         }
       )
     )
@@ -482,10 +482,10 @@ test_that("as.integer() and which.max() on an estimated value stop the model", {
     local_mocked_bindings(
       selectivity_forms = with_selectivity_function(
         "DoubleLogistic",
-        function(age, inflection_point_asc, slope_asc, inflection_point_desc,
+        function(x, inflection_point_asc, slope_asc, inflection_point_desc,
                  slope_desc) {
-          selectivity <- FIMS:::logistic(inflection_point_asc, slope_asc, age) *
-            FIMS:::logistic(inflection_point_desc, -slope_desc, age)
+          selectivity <- FIMS:::logistic(inflection_point_asc, slope_asc, x) *
+            FIMS:::logistic(inflection_point_desc, -slope_desc, x)
           selectivity / selectivity[which.max(selectivity)]
         }
       )

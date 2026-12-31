@@ -42,6 +42,13 @@ vonb_by_year <- FIMS:::von_bertalanffy_schnute_growth_by_year(
 ewaa_growth <- FIMS:::ewaa_growth(
   weight_at_age = matrix(1, n_years + 1, length(ages))
 )
+# The outputs of growth in a length-structured model with 21 length bins:
+# fish stay in their bin, and recruits enter the first.
+length_growth <- list(
+  growth_matrix = diag(length(ages)),
+  recruit_size = c(1, rep(0, length(ages) - 1)),
+  weight_at_length = rep(1, length(ages))
+)
 check <- function(growth, module_type = "VonBertalanffySchnute") {
   FIMS:::check_growth_output(growth, module_type, length(ages), n_years)
 }
@@ -54,6 +61,11 @@ test_that("`check_growth_output()` works with correct inputs", {
   expect_true(check(ewaa_growth, "EWAA"))
   #' @description Test that `check_growth_output()` accepts every output of von Bertalanffy growth by year, with 1 row, value or length distribution per year plus the year after the last model year.
   expect_true(check(vonb_by_year))
+  by_year <- length_growth
+  by_year[["growth_matrix"]] <- rep(list(diag(length(ages))), n_years + 1)
+  #' @description Test that `check_growth_output()` accepts the outputs of growth in a length-structured model, with 1 growth matrix or 1 per year plus the year after the last model year.
+  expect_true(check(length_growth, "BinShift"))
+  expect_true(check(by_year, "BinShift"))
 })
 
 ## Edge handling ----
@@ -91,6 +103,23 @@ test_that("`check_growth_output()` returns correct error messages", {
   expect_error(
     object = check(short_by_year),
     regexp = "sd_length_at_age.*of size 30 x 21.*needs size 31 x 21"
+  )
+  mixed_sizes <- length_growth
+  mixed_sizes[["growth_matrix"]] <- c(
+    rep(list(diag(length(ages))), n_years),
+    list(diag(length(ages) - 1))
+  )
+  #' @description Test that `check_growth_output()` stops when 1 growth matrix by year has a size other than the bins, even when the first is right.
+  expect_error(
+    object = check(mixed_sizes, "BinShift"),
+    regexp = "growth_matrix.*of size 31 x NA.*needs size 31 x 21 x 21"
+  )
+  short_recruit_size <- length_growth
+  short_recruit_size[["recruit_size"]] <- 1
+  #' @description Test that `check_growth_output()` stops when the recruit size has 1 value, not 1 per length bin.
+  expect_error(
+    object = check(short_recruit_size, "BinShift"),
+    regexp = "recruit_size.*of size 1.*needs size 21"
   )
 })
 

@@ -141,9 +141,11 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 #' The age-to-length key of 1 fleet
 #'
 #' The age-to-length key, P(length bin | age), is either a fixed key from the
-#' data (1, or 1 per year), or, when initialize_fims() stored the fleet's
-#' `derived_key_edges`, normal length at age from growth integrated over the
-#' fleet's own length bins, 1 per model year when growth varies by year.
+#' data (1, or 1 per year), the key from the population length bins of a
+#' length-structured model (population_to_fleet_key()), or, when
+#' initialize_fims() stored the fleet's `derived_key_edges`, normal length at
+#' age from growth integrated over the fleet's own length bins, 1 per model
+#' year when growth varies by year.
 #'
 #' @param fleet_data The fleet's element of `model_data[["fleets"]]`.
 #' @param growth The population's growth at the time the key is read.
@@ -151,6 +153,10 @@ evaluate_length_comp <- function(age_proportion, age_to_length,
 #' @return The key, or NULL when the fleet has no length data.
 #' @noRd
 age_to_length_key <- function(fleet_data, growth, n_years) {
+  # A length-structured model sums its population bins into the fleet's.
+  if (utils::hasName(fleet_data, "population_to_fleet_key")) {
+    return(fleet_data[["population_to_fleet_key"]])
+  }
   if (!utils::hasName(fleet_data, "derived_key_edges")) {
     if (utils::hasName(fleet_data, "age_to_length_conversion")) {
       return(fleet_data[["age_to_length_conversion"]])

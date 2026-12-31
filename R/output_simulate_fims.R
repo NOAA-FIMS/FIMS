@@ -313,7 +313,8 @@ run_fims_self_test <- function(fit, number_of_simulations = 10,
     refit <- tryCatch(
       suppressWarnings(FIMSFrame(
         simulation[["data"]],
-        ages = given_ages(input[["frame"]])
+        ages = given_ages(input[["frame"]]),
+        model_type = get_model_type(input[["frame"]])
       )) |>
         initialize_fims(parameters = input[["tibble"]]) |>
         fit_fims(get_sd = FALSE, number_of_loops = 1),

@@ -29,6 +29,9 @@
 \alias{get_lengths}
 \alias{get_lengths,FIMSFrame-method}
 \alias{get_lengths,data.frame-method}
+\alias{get_model_type}
+\alias{get_model_type,FIMSFrame-method}
+\alias{get_model_type,data.frame-method}
 \alias{get_n_lengths}
 \alias{get_n_lengths,FIMSFrame-method}
 \alias{get_n_lengths,data.frame-method}
@@ -88,6 +91,12 @@ get_lengths(x)
 
 \S4method{get_lengths}{data.frame}(x)
 
+get_model_type(x)
+
+\S4method{get_model_type}{FIMSFrame}(x)
+
+\S4method{get_model_type}{data.frame}(x)
+
 get_n_lengths(x)
 
 \S4method{get_n_lengths}{FIMSFrame}(x)
@@ -127,6 +136,10 @@ the model.
 
 \code{\link[=get_lengths]{get_lengths()}} returns a vector of the lower edges of the fleet length bins
 used in the model. Population length bins are not included.
+
+\code{\link[=get_model_type]{get_model_type()}} returns the model type given to \code{\link[=FIMSFrame]{FIMSFrame()}}:
+\code{"AgeStructured"}, whose population is counted by age, or
+\code{"LengthStructured"}, whose population is counted by length bin.
 
 \code{\link[=get_n_lengths]{get_n_lengths()}} returns an integer specifying the number of fleet length
 bins used in the model.

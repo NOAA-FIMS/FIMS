@@ -17,7 +17,12 @@
 # every value with its year, age and length bin. Matrices are flattened by
 # year (flatten_by_year()).
 # - "year": 1 value per year.
-# - "year_age": years by ages.
+# - "year_bin": years by the population's bins, the ages or, in a
+#   length-structured model, the population length bins. get_estimates()
+#   gives each value its `age` or `length` (value_dimensions()). A
+#   length-structured model names these quantities by length bin
+#   (by_length_bin()).
+# - "year_age": years by ages, for the age compositions.
 # - "year_length": years by the fleet's length bins.
 # - "conditional_age_at_length": 1 row per year and length bin with
 #   conditional age-at-length data, by ages. The retained and discarded
@@ -33,25 +38,25 @@ quantity_dimensions <- c(
   # Population quantities
   biomass = "year",
   expected_recruitment = "year",
-  mortality_F = "year_age",
-  mortality_F_capture = "year_age",
-  mortality_M = "year_age",
-  mortality_Z = "year_age",
-  numbers_at_age = "year_age",
-  proportion_mature_at_age = "year_age",
+  mortality_F = "year_bin",
+  mortality_F_capture = "year_bin",
+  mortality_M = "year_bin",
+  mortality_Z = "year_bin",
+  numbers_at_age = "year_bin",
+  proportion_mature_at_age = "year_bin",
   spawning_biomass = "year",
-  sum_selectivity = "year_age",
+  sum_selectivity = "year_bin",
   total_catch_numbers = "year",
   total_catch_weight = "year",
   unfished_biomass = "year",
-  unfished_numbers_at_age = "year_age",
+  unfished_numbers_at_age = "year_bin",
   unfished_spawning_biomass = "year",
   spawning_biomass_ratio = "year",
   # Fleet quantities
-  catch_numbers_at_age = "year_age",
-  catch_weight_at_age = "year_age",
-  index_numbers_at_age = "year_age",
-  index_weight_at_age = "year_age",
+  catch_numbers_at_age = "year_bin",
+  catch_weight_at_age = "year_bin",
+  index_numbers_at_age = "year_bin",
+  index_weight_at_age = "year_bin",
   catch_numbers = "year",
   catch_weight = "year",
   index_numbers = "year",
@@ -60,12 +65,12 @@ quantity_dimensions <- c(
   index_expected = "year",
   log_catch_expected = "year",
   log_index_expected = "year",
-  catch_retained_numbers_at_age = "year_age",
-  catch_retained_weight_at_age = "year_age",
-  catch_discarded_numbers_at_age = "year_age",
-  catch_discarded_weight_at_age = "year_age",
-  catch_discarded_dead_numbers_at_age = "year_age",
-  catch_discarded_dead_weight_at_age = "year_age",
+  catch_retained_numbers_at_age = "year_bin",
+  catch_retained_weight_at_age = "year_bin",
+  catch_discarded_numbers_at_age = "year_bin",
+  catch_discarded_weight_at_age = "year_bin",
+  catch_discarded_dead_numbers_at_age = "year_bin",
+  catch_discarded_dead_weight_at_age = "year_bin",
   catch_retained_numbers = "year",
   catch_retained_weight = "year",
   catch_discarded_numbers = "year",
@@ -230,8 +235,10 @@ report_model <- function(model_data, model, likelihood) {
 
 #' The population quantities in the report
 #'
-#' 1 value per year, or per year and age flattened by year. get_estimates()
+#' 1 value per year, or per year and bin flattened by year. get_estimates()
 #' reads the names to tell population quantities from fleet quantities.
+#' Quantities by bin end in `_at_age`, or `_at_length` in a
+#' length-structured model (by_length_bin()).
 #'
 #' @param model Output of model_predictions().
 #' @return A named list of the population quantities.
@@ -240,25 +247,35 @@ population_quantities <- function(model) {
   biology <- model[["biology"]]
   population <- model[["population"]]
   fleets <- model[["fleets"]]
+  at_bin <- if (utils::hasName(population, "numbers_at_length")) {
+    "_at_length"
+  } else {
+    "_at_age"
+  }
   quantities <- list(
     biomass = population[["biomass"]],
     expected_recruitment = population[["expected_recruitment"]],
     mortality_F = flatten_by_year(biology[["mortality_F"]]),
     mortality_M = flatten_by_year(biology[["mortality_M"]]),
     mortality_Z = flatten_by_year(biology[["mortality_Z"]]),
-    numbers_at_age = flatten_by_year(population[["numbers_at_age"]]),
-    proportion_mature_at_age =
-      flatten_by_year(biology[["proportion_mature_at_age"]]),
+    numbers_at_age = flatten_by_year(population[[paste0("numbers", at_bin)]]),
+    proportion_mature_at_age = flatten_by_year(
+      biology[[paste0("proportion_mature", at_bin)]]
+    ),
     spawning_biomass = population[["spawning_biomass"]],
     sum_selectivity = flatten_by_year(biology[["sum_selectivity"]]),
     total_catch_numbers = Reduce(`+`, lapply(fleets, `[[`, "catch_numbers")),
     total_catch_weight = Reduce(`+`, lapply(fleets, `[[`, "catch_weight")),
     unfished_biomass = population[["unfished_biomass"]],
-    unfished_numbers_at_age =
-      flatten_by_year(population[["unfished_numbers_at_age"]]),
+    unfished_numbers_at_age = flatten_by_year(
+      population[[paste0("unfished_numbers", at_bin)]]
+    ),
     unfished_spawning_biomass = population[["unfished_spawning_biomass"]],
     spawning_biomass_ratio = population[["spawning_biomass_ratio"]]
   )
+  if (at_bin == "_at_length") {
+    quantities <- by_length_bin(quantities)
+  }
   # mortality_F is removal F. With retention, capture F is reported beside
   # it. With none, the 2 are equal (R/module_retention.R).
   if (utils::hasName(biology, "mortality_F_capture")) {

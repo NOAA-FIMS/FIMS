@@ -372,9 +372,9 @@ draw <- function() {
     file = "R/fimsframe.R",
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
-      "key and disposition columns, timing within the year and fishing",
-      "windows, inputs such as weight, maturity and fecundity at age, and the",
-      "model ages, years and length bins."
+      "key, and disposition columns, timing and fishing windows, inputs such",
+      "as weight, maturity, and fecundity at age, the model type (by age or",
+      "length), and the model ages, years, and length bins."
     ),
     col = user
   )
@@ -392,7 +392,7 @@ draw <- function() {
   box(3, 97, 78.1, 82.6, "Checks",
     body = paste(
       "4 kinds, listed in README.md: structure (axes, forms, estimation",
-      "types, required modules), rows (sized by age and year, F follows the",
+      "types, required modules), rows (sized by bin and year, F follows the",
       "catch rows), values (shares sum to 1, fractions from 0 to 1) and",
       "module rules, such as no Fleet q. They run before, between and",
       "after the steps below, which run left to right."
@@ -509,7 +509,7 @@ draw <- function() {
       "and Growth once per set and distinct event time.",
       "NaturalMortality, Catchability, and InitialNumbers run once per",
       "category, Recruitment once for the population, and each transition",
-      "once. A form reads only its inputs, such as age, and its parameters."
+      "once. A form reads only its inputs, such as the bins, and its parameters."
     ),
     col = run
   )
@@ -524,7 +524,7 @@ draw <- function() {
   used <- box(27.3, 66.7, 31.3, 53.1, "Schedule core",
     file = "R/core_schedule_*.R, R/core_per_recruit.R",
     body = paste(
-      "It carries N[category, age], Z, and F and catch by fleet.",
+      "It carries N[category, age or length bin], Z, and F and catch by fleet.",
       "step_year() runs the events in order. Between events, N \u00d7",
       "exp(-Z dt), and",
       "Baranov catch by fleet over dt. per_recruit() steps 1 recruit",
@@ -1025,8 +1025,8 @@ row_steps <- list(
     file = "evaluate_by_year() in R/module_registry.R",
     table = c(
       "module_sets(): 2 sets of inflection_point and slope",
-      "set 1, female: logistic_selectivity(age, 2, 1.5)",
-      "set 2, male:   logistic_selectivity(age, 2, 1.0)"
+      "set 1, female: logistic_selectivity(x, 2, 1.5)",
+      "set 2, male:   logistic_selectivity(x, 2, 1.0)"
     ),
     text = paste(
       "fleet_biology() runs the Logistic form once per set, through",
@@ -1138,10 +1138,12 @@ draw_parameter_row <- function() {
 # schedule, at their fractions of the year.
 structure_events <- list(
   list(
-    title = "Ageing", at = "at 0",
+    title = "Ageing or growth", at = "at 0",
     text = paste(
       "Each age moves up 1. The plus group keeps its own survivors. Survival",
-      "deviations, if any, then scale each age above the youngest."
+      "deviations, if any, then scale each age above the youngest. In a",
+      "length\u00adstructured model, fish grow between length bins by the growth",
+      "matrix instead."
     )
   ),
   list(
@@ -1157,7 +1159,8 @@ structure_events <- list(
     text = paste(
       "The stock\u00adrecruit curve at the spawning output of year y - lag,",
       "times exp(deviation), split among categories, each at its own time.",
-      "A process on log_r estimates R around the curve instead."
+      "A process on log_r estimates R around the curve instead. By length",
+      "bin, recruits enter at 0, spread over the bins."
     )
   ),
   list(

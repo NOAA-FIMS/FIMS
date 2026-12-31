@@ -306,6 +306,18 @@ setup_default_parameters_template <- function(n_parameters = 1) {
 # model-derived Growth.
 choose_default_Growth_module_type <- function(data) {
   is.FIMSFrame(data)
+  model_type <- get_model_type(data)
+  if (model_type != "AgeStructured") {
+    growth_types <- growth_types_of(model_type)
+    if (length(growth_types) == 0) {
+      cli::cli_abort(c(
+        "x" = "FIMS has no growth module for a {.val {model_type}} model.",
+        "i" = "A length-structured model needs growth that moves fish between
+        length bins."
+      ))
+    }
+    return(growth_types[1])
+  }
 
   is_weight_row <- data@data[["type"]] %in% "weight_at_age"
   has_weight_at_age <- any(is_weight_row & is.na(data@data[["fleet"]]))
@@ -1426,7 +1438,9 @@ setup_default_Recruitment <- function(
   # Free initial numbers include the first year's recruits, so log_devs start
   # in the 2nd year. Equilibrium initial numbers also read the log_devs of
   # the cohorts in the first-year numbers at age, except the plus group.
-  first_dev_year <- if (initial_numbers_reads_cohort_devs(initial_numbers)) {
+  first_dev_year <- if (initial_numbers_reads_cohort_devs(
+    initial_numbers, get_model_type(data)
+  )) {
     get_start_year(data) - max(get_n_ages(data) - 2, 0)
   } else {
     get_start_year(data) + 1

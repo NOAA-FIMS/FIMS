@@ -98,7 +98,7 @@ The maturity function is plain R. It works on ordinary numbers, so it can be che
 
 ```{r logistic-maturity}
 FIMS:::logistic_maturity
-FIMS:::logistic_maturity(age = 1:12, inflection_point = 2.25, slope = 3)
+FIMS:::logistic_maturity(x = 1:12, inflection_point = 2.25, slope = 3)
 ```
 
 ## 5. Spawning biomass and the output

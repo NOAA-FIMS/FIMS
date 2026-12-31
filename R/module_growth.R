@@ -8,6 +8,16 @@
 # that model length also return the mean and SD of length at age, from which
 # each fleet's age-to-length key is read at the fleet's own length bins.
 #
+# A growth module of a length-structured model returns, by population length
+# bin, weight at length (`weight_at_length`), the growth matrix
+# (`growth_matrix`, G[from, to], the share of the fish in bin `from` that are
+# in bin `to` 1 year later, whose rows sum to 1), and the share of recruits
+# that enter each bin (`recruit_size`, which sums to 1). The growth matrix
+# is 1 matrix, or a list of n_years + 1 matrices, 1 per year. Fish do not
+# shrink, so G is 0 below its diagonal, which per_recruit() relies on. Fish
+# grow at the year boundary (event_growth()), so these modules read no time
+# of year.
+#
 # Fish of age a at the start of the year are a + f years old at fraction f of
 # the year. A module whose inputs include `age` gives its outputs at those
 # exact ages, so each event reads growth at its own time (evaluate_growth()).
@@ -943,26 +953,41 @@ growth_natural_specs <- function(parameter_table) {
 #'
 #' @param growth The list the growth module returned.
 #' @param module_type The growth module, such as "EWAA".
-#' @param n_ages Number of ages.
+#' @param n_ages Number of bins: the ages, or the length bins of a
+#'   length-structured model.
 #' @param n_years Number of model years.
 #' @noRd
 check_growth_output <- function(growth, module_type, n_ages, n_years) {
   # Size of each output: its number of values, or its rows and columns for a
   # matrix. An output by year has n_years + 1 rows or values (see the top of
-  # this file).
+  # this file). The growth matrix is 1 [bin, bin] matrix, or a list with 1
+  # per year.
   by_age <- function(output) {
     if (is.matrix(growth[[output]])) c(n_years + 1, n_ages) else n_ages
+  }
+  growth_matrix_size <- if (is.list(growth[["growth_matrix"]])) {
+    c(n_years + 1, n_ages, n_ages)
+  } else {
+    c(n_ages, n_ages)
   }
   needed <- list(
     weight_at_age = by_age("weight_at_age"),
     mean_length_at_age = by_age("mean_length_at_age"),
-    sd_length_at_age = by_age("sd_length_at_age")
+    sd_length_at_age = by_age("sd_length_at_age"),
+    weight_at_length = by_age("weight_at_length"),
+    growth_matrix = growth_matrix_size,
+    recruit_size = n_ages
   )
   for (output in intersect(names(needed), names(growth))) {
-    found <- if (is.matrix(growth[[output]])) {
-      dim(growth[[output]])
+    value <- growth[[output]]
+    # A list of growth matrices has 1 size only if every matrix has it.
+    found <- if (is.list(value)) {
+      sizes <- unique(lapply(value, dim))
+      c(length(value), if (length(sizes) == 1) sizes[[1]] else NA)
+    } else if (is.matrix(value)) {
+      dim(value)
     } else {
-      length(growth[[output]])
+      length(value)
     }
     if (!identical(as.numeric(found), as.numeric(needed[[output]]))) {
       found_size <- paste(found, collapse = " x ")
@@ -970,7 +995,7 @@ check_growth_output <- function(growth, module_type, n_ages, n_years) {
       cli::cli_abort(c(
         "x" = "The growth module {.val {module_type}} returned
         {.code {output}} of size {found_size}.",
-        "i" = "It needs size {needed_size}. The model has {.val {n_ages}} ages
+        "i" = "It needs size {needed_size}. The model has {.val {n_ages}} bins
         and {.val {n_years}} years.",
         "i" = "Check what its {.code evaluate} or {.code by_year} function in
         {.code growth_modules} in {.file R/module_growth.R} returns."
@@ -1042,6 +1067,9 @@ evaluate_growth <- function(growth_type, inputs, parameters, n_years,
 # - inputs: its non-parameter inputs, from the data.
 # - models_length: TRUE if it gives length at age, so fleets' age-to-length
 #   keys come from growth.
+# - model_types: the model types it can run in (model_bins in
+#   R/core_model.R). A module of a length-structured model gives the outputs
+#   at the top of this file.
 # - working_scale: the scale each tibble row is estimated on ("log", "logit",
 #   "log_difference" or NA). initialize_fims() transforms them and names them
 #   log_*, logit_* or log_difference_*. Rows labeled reference_age_* are data
@@ -1052,6 +1080,7 @@ growth_modules <- list(
     by_year = NULL,
     inputs = ewaa_growth_inputs,
     models_length = FALSE,
+    model_types = "AgeStructured",
     working_scale = function(rows) rep(NA_character_, nrow(rows))
   ),
   VonBertalanffySchnute = list(
@@ -1059,9 +1088,21 @@ growth_modules <- list(
     by_year = von_bertalanffy_schnute_growth_by_year,
     inputs = von_bertalanffy_schnute_growth_inputs,
     models_length = TRUE,
+    model_types = "AgeStructured",
     working_scale = von_bertalanffy_schnute_working_scale
   )
 )
+
+#' The growth modules that run in a model type
+#'
+#' @param model_type The model type (FIMSFrame()).
+#' @return The names of the growth modules whose `model_types` include it.
+#' @noRd
+growth_types_of <- function(model_type) {
+  names(Filter(function(growth_module) {
+    model_type %in% growth_module[["model_types"]]
+  }, growth_modules))
+}
 
 # The rules of the Growth labels. See "Module declarations" in
 # R/module_registry.R. L1, L2, k, the length-weight parameters and the

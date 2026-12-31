@@ -1630,7 +1630,7 @@ data_density_specs <- function(likelihoods, parameter_names, n_years) {
 #' "<fleet>.<prediction>" ("survey1.log_index_expected").
 #'
 #' @param parameter_names The flat parameter names.
-#' @param model_type The model type, such as "Schedule".
+#' @param model_type The model type, such as "AgeStructured".
 #' @param fleets The fleet names.
 #' @param data_sets The data set names.
 #' @param components The data components of the schedule core, by name

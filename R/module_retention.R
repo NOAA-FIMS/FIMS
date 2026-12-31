@@ -38,14 +38,15 @@ retention_labels <- c("asymptote", "discard_mortality")
 #' @param parameters The fleet's Retention parameters by label, or 1 set of
 #'   them with axes: the form's labels, `asymptote` and
 #'   `discard_mortality`.
-#' @param ages Ages in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years The number of model years.
-#' @return A list of years-by-ages matrices: `retention_at_age` and
+#' @return A list of years-by-bins matrices: `retention_at_age` and
 #'   `discard_mortality_at_age`.
 #' @noRd
-fleet_retention <- function(module_type, parameters, ages, n_years) {
+fleet_retention <- function(module_type, parameters, bins, n_years) {
   form <- evaluate_by_year(
-    selectivity_forms, module_type, ages,
+    selectivity_forms, module_type, bins,
     parameters[setdiff(names(parameters), retention_labels)], n_years
   )
   # 1 value per year, which scales every age of its year (row).
@@ -53,7 +54,7 @@ fleet_retention <- function(module_type, parameters, ages, n_years) {
   list(
     retention_at_age = asymptote * form,
     discard_mortality_at_age = discard_mortality_at_age(
-      parameters[["discard_mortality"]], n_years, length(ages)
+      parameters[["discard_mortality"]], n_years, length(bins)
     )
   )
 }

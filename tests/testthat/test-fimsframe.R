@@ -1770,6 +1770,61 @@ test_that("`FIMSFrame()` returns errors for model dimensions that do not fit the
   )
 })
 
+test_that("`FIMSFrame()` makes a length-structured model with `model_type`", {
+  # The catch, index, and length compositions of data_big, which have no
+  # ages, with population length bins at the fleets' own bins.
+  length_rows <- dplyr::filter(
+    data_big, type %in% c("catch", "index", "length_comp")
+  )
+  bins <- sort(unique(stats::na.omit(length_rows[["length"]])))
+  length_frame <- FIMSFrame(
+    length_rows,
+    model_type = "LengthStructured", length_bins = bins
+  )
+  #' @description Test that `FIMSFrame()` makes an age-structured model by default.
+  expect_equal(
+    object = get_model_type(FIMSFrame(data_big)),
+    expected = "AgeStructured"
+  )
+  #' @description Test that `FIMSFrame()` makes a length-structured model with no ages when `model_type` is "LengthStructured".
+  expect_equal(
+    object = get_model_type(length_frame),
+    expected = "LengthStructured"
+  )
+  expect_equal(object = get_ages(length_frame), expected = integer())
+  #' @description Test that `FIMSFrame()` errors when `model_type` is not a model type.
+  expect_error(
+    FIMSFrame(data_big, model_type = "Length"),
+    "`model_type` must be one of"
+  )
+  #' @description Test that `FIMSFrame()` errors when a length-structured model has data rows with an age, and shows how to drop them.
+  expect_error(
+    FIMSFrame(data_big, model_type = "LengthStructured", length_bins = bins),
+    "dplyr::filter\\(data, is.na\\(age\\)\\)"
+  )
+  #' @description Test that `FIMSFrame()` errors when a length-structured model is given ages.
+  expect_error(
+    FIMSFrame(
+      length_rows,
+      ages = 1:12, model_type = "LengthStructured", length_bins = bins
+    ),
+    "`ages`\\s+is\\s+given"
+  )
+  #' @description Test that `FIMSFrame()` errors when a length-structured model has no population length bins.
+  expect_error(
+    FIMSFrame(length_rows, model_type = "LengthStructured"),
+    "no\\s+population\\s+length\\s+bins"
+  )
+  #' @description Test that `FIMSFrame()` errors when a fleet length bin does not start at a population bin edge.
+  expect_error(
+    FIMSFrame(
+      length_rows,
+      model_type = "LengthStructured", length_bins = bins + 25
+    ),
+    "not\\s+lower\\s+edges\\s+of\\s+the\\s+population\\s+length\\s+bins"
+  )
+})
+
 # model_* ----
 ## Setup ----
 fims_frame <- FIMS::FIMSFrame(data_big)

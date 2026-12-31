@@ -36,7 +36,7 @@ test_that("`call_module()` works with correct inputs", {
   expect_equal(
     object = FIMS:::call_module(
       selectivity_functions, "Logistic",
-      age = 1:12, parameters = logistic_parameters
+      x = 1:12, parameters = logistic_parameters
     ),
     expected = FIMS:::logistic_selectivity(1:12, 4, 1)
   )
@@ -44,7 +44,7 @@ test_that("`call_module()` works with correct inputs", {
   expect_equal(
     object = FIMS:::call_module(
       selectivity_functions, "Logistic",
-      age = 4, parameters = logistic_parameters
+      x = 4, parameters = logistic_parameters
     ),
     expected = 0.5
   )
@@ -59,7 +59,7 @@ test_that("`call_module()` returns correct error messages", {
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "Gompertz",
-      age = 1:12, parameters = logistic_parameters
+      x = 1:12, parameters = logistic_parameters
     ),
     regexp = "There is no form"
   )
@@ -67,7 +67,7 @@ test_that("`call_module()` returns correct error messages", {
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "Logistic",
-      age = 1:12, parameters = logistic_parameters["inflection_point"]
+      x = 1:12, parameters = logistic_parameters["inflection_point"]
     ),
     regexp = "has the parameters"
   )
@@ -75,22 +75,22 @@ test_that("`call_module()` returns correct error messages", {
   expect_error(
     object = FIMS:::call_module(
       selectivity_functions, "DoubleLogistic",
-      age = 1:12, parameters = logistic_parameters
+      x = 1:12, parameters = logistic_parameters
     ),
     regexp = "inflection_point_asc"
   )
   # A logistic curve evaluated at the oldest age only, so it returns 1 value
   # for 12 ages, which R would recycle across the ages.
   wrong_length <- list(
-    Logistic = function(age, inflection_point, slope) {
-      FIMS:::logistic(inflection_point, slope, max(age))
+    Logistic = function(x, inflection_point, slope) {
+      FIMS:::logistic(inflection_point, slope, max(x))
     }
   )
   #' @description Test that `call_module()` errors when a module returns 1 value for 12 ages, rather than letting R recycle it.
   expect_error(
     object = FIMS:::call_module(
       wrong_length, "Logistic",
-      age = 1:12, parameters = logistic_parameters
+      x = 1:12, parameters = logistic_parameters
     ),
     regexp = "returned 1 value"
   )
@@ -178,6 +178,7 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # WeightBased reference age is the oldest age, and Empirical maturity is the
 # default logistic curve.
 form_inputs <- list(
+  x = ages,
   age = ages,
   index_without_q = c(2.1, 1.8, 1.6, 1.3, 1.2),
   spawning_biomass = 5e4,

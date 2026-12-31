@@ -21,17 +21,18 @@
 # happen at that time within the year.
 
 # Events at the same time follow this order of process phases, never the order
-# the user wrote things in. At the year boundary: ageing, transitions, then
-# recruitment, so new recruits do not move in their first year, then the
-# states of numbers at age, whose mean is the numbers after the other 3.
+# the user wrote things in. At the year boundary: ageing (growth in a
+# length-structured model), transitions, then recruitment, so new recruits
+# do not move in their first year, then the states of numbers at age, whose
+# mean is the numbers after the other 3.
 # Within the year: rates, then observations of numbers, then pulses, then the
 # record of each fleet's catch, then transitions and recruitment. So a survey
 # at the time of a pulse counts the fish before it, a fleet's catch includes
 # its pulse, and a survey at the time recruits enter does not count them.
 # Change this 1 line to change the rule.
 event_phase_order <- c(
-  "rates", "observe", "pulse", "catch", "ageing", "transition", "recruitment",
-  "states"
+  "rates", "observe", "pulse", "catch", "ageing", "growth", "transition",
+  "recruitment", "states"
 )
 
 #' Read the schedule inputs from the parameter tibble
@@ -883,11 +884,15 @@ recruitment_fractions <- function(rows, categories, recruits_enter, years) {
 #'   a year fishes the whole year.
 #' @param transitions The transitions (transition_flows()).
 #' @param has_states TRUE when the model has states of numbers at age.
+#' @param boundary_event The event that moves fish between bins at the year
+#'   boundary: "ageing", or "growth" in a length-structured model
+#'   (model_bins).
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
 build_schedule <- function(n_years, inputs, components, fleet_names, reach,
                            recruits_enter, n_categories, windows,
-                           transitions = list(), has_states = FALSE) {
+                           transitions = list(), has_states = FALSE,
+                           boundary_event = "ageing") {
   all_categories <- seq_len(n_categories)
   reads <- survey_reads(components, fleet_names, n_years)
   # Every fleet that fishes a category takes catch. A fleet without catch
@@ -994,10 +999,12 @@ build_schedule <- function(n_years, inputs, components, fleet_names, reach,
         events[[length(events) + 1]] <- transition_event(1, TRUE)
       }
     }
+    # Survival deviations are by age, so only ageing applies them.
     events[[length(events) + 1]] <- schedule_event(
-      1, "change", "ageing", "ageing", "ageing", all_categories,
+      1, "change", boundary_event, boundary_event, boundary_event,
+      all_categories,
       needs = "numbers", makes = "numbers", boundary = TRUE,
-      survival_deviations = TRUE
+      survival_deviations = boundary_event == "ageing"
     )
     events <- c(events, recruitment_events(
       year, recruitment_fraction[recruits_enter, , drop = FALSE],
@@ -1083,8 +1090,9 @@ recruitment_events <- function(year, fractions, recruits_enter, lag) {
 unfished_schedule <- function(schedule) {
   lapply(schedule, function(events) {
     kept <- Filter(function(event) {
-      event[["run"]] %in%
-        c("spawning_output", "transition", "ageing", "recruitment") ||
+      event[["run"]] %in% c(
+        "spawning_output", "transition", "ageing", "growth", "recruitment"
+      ) ||
         (event[["run"]] == "mortality" && event[["fraction"]] == 0)
     }, events)
     kept <- lapply(kept, function(event) {
@@ -1323,6 +1331,20 @@ schedule_build <- function(parameters, data) {
   inputs[["recruitment_fraction"]] <- recruitment_fractions(
     inputs[["recruitment_fraction"]], categories, recruits_enter, years
   )
+  model_type <- get_model_type(data)
+  # Recruits within the year would need their own sizes and a growth matrix
+  # for part of a year, so a length-structured model takes them at the year
+  # boundary.
+  if (model_type == "LengthStructured" &&
+    any(inputs[["recruitment_fraction"]] > 0)) {
+    cli::cli_abort(c(
+      "x" = "Recruits enter within the year in a length-structured model.",
+      "i" = "A length-structured model takes its recruits at the year
+      boundary, a {.val recruitment_fraction} of 0.",
+      "i" = "Find the rows with {.code dplyr::filter(parameters, label ==
+      \"recruitment_fraction\")}."
+    ))
+  }
   transitions <- transition_flows(
     parameters, categories, inputs[["transition_fraction"]], years
   )
@@ -1332,7 +1354,8 @@ schedule_build <- function(parameters, data) {
     dplyr::mutate(year = .data[["year"]] - years[1] + 1)
   events <- build_schedule(
     length(years), inputs, components, fleet_names, reach, recruits_enter,
-    nrow(categories), windows, transitions, has_states
+    nrow(categories), windows, transitions, has_states,
+    model_bins[[model_type]][["boundary_event"]]
   )
   check_schedule(events, components)
   list(
@@ -1366,7 +1389,7 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
     build[["components"]], data, parameters, model_data[["fleets"]]
   )
   model_data[["likelihoods"]] <- lapply(build[["components"]], `[[`, "likelihood")
-  model_data[["model_type"]] <- "Schedule"
+  model_data[["model_type"]] <- get_model_type(data)
   model_data[["schedule"]] <- schedule_model_inputs(build, parameter_table, data)
   model_data
 }

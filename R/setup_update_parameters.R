@@ -96,7 +96,7 @@ update_parameters <- function(parameters, fit) {
     }
     paste(
       rows[["module_name"]], rows[["module_type"]], parameter_owner(rows),
-      flat_label(rows), axis_key(rows, axes), rows[["timing"]], rows[["age"]]
+      flat_label(rows), axis_key(rows, axes), rows[["timing"]], row_bins(rows)
     )
   }
   # Each row of the fit is 1 value (check_unique_rows()), so each key is

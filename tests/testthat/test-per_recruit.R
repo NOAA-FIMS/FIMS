@@ -37,7 +37,7 @@ first_year_biology <- function(mortality_M, proportion_female = 0.5,
     matrix(at_age, nrow(mortality_M), length(ages), byrow = TRUE)
   }
   list(
-    n_ages = length(ages),
+    n_bins = length(ages),
     by_year = list(list(
       mortality_M = mortality_M,
       proportion_mature_at_age = by_category(maturity),

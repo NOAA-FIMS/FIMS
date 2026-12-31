@@ -9,13 +9,14 @@
 #'
 #' 1 value of M for each age in the year, or 1 value for all ages.
 #'
-#' @param age Ages in years.
+#' @param x The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param M Natural mortality: 1 value per age, or 1 value for all ages.
 #' @return M at age.
 #' @noRd
-age_specific_natural_mortality <- function(age, M) {
+age_specific_natural_mortality <- function(x, M) {
   if (length(M) == 1) {
-    M <- M[rep(1, length(age))]
+    M <- M[rep(1, length(x))]
   }
   M
 }
@@ -104,24 +105,25 @@ natural_mortality_declaration <- list(
 #' @param module_type The NaturalMortality form.
 #' @param parameters The NaturalMortality parameters by label, or 1 set of
 #'   them with axes.
-#' @param ages Ages in years.
+#' @param bins The value of each bin: the age, or the midpoint of a length
+#'   bin.
 #' @param n_years Number of model years.
 #' @param weight_at_age Weight at age, years (n_years + 1) by ages.
 #' @param inputs The inputs read when the model is built
 #'   (natural_mortality_inputs()).
 #' @return Matrix, years by ages.
 #' @noRd
-natural_mortality_at_age <- function(module_type, parameters, ages, n_years,
+natural_mortality_at_age <- function(module_type, parameters, bins, n_years,
                                      weight_at_age, inputs) {
   available <- c(
     list(weight_at_age = weight_at_age[seq_len(n_years), , drop = FALSE]),
     inputs
   )
   form_inputs <- setdiff(
-    natural_mortality_forms[[module_type]][["inputs"]], "age"
+    natural_mortality_forms[[module_type]][["inputs"]], bin_inputs
   )
   evaluate_by_year(
-    natural_mortality_forms, module_type, ages, parameters, n_years,
+    natural_mortality_forms, module_type, bins, parameters, n_years,
     inputs = available[form_inputs]
   )
 }
