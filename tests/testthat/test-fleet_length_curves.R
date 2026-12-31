@@ -437,6 +437,112 @@ test_that("a fleet whose selectivity is by length reports the key of the fish it
   expect_true(all(selected %*% midpoints > every_fish %*% midpoints))
 })
 
+test_that("a 2-sex model weights the key of each sex by its catch", {
+  # Females and males share growth, but fleet1 selects them by length with
+  # different curves, so each sex has its own key of the fish caught.
+  frame <- FIMS::FIMSFrame(without_growth_rows(data_with_axis()))
+  n_years <- length(FIMS::get_start_year(frame):FIMS::get_end_year(frame))
+  n_ages <- length(FIMS::get_ages(frame))
+  two_sex <- FIMS::setup_default_parameters(
+    frame,
+    initial_numbers = "Equilibrium"
+  ) |>
+    dplyr::filter(
+      module_name != "Growth",
+      !(module_name == "Selectivity" & fleet == "fleet1")
+    ) |>
+    dplyr::bind_rows(
+      FIMS::setup_default_Growth(frame, module_type = "VonBertalanffySchnute"),
+      FIMS::setup_default_Selectivity(
+        frame, "fleet1", "Logistic",
+        dimension = "length"
+      )
+    ) |>
+    uniform_partition()
+  is_fleet1_curve <- two_sex[["module_name"]] == "Selectivity" &
+    two_sex[["fleet"]] %in% "fleet1"
+  # The report of the model whose fleet1 curve has the inflection point
+  # `female` for females and `male` for males, in mm.
+  report_with <- function(female, male) {
+    curve_of <- function(sex, inflection_point) {
+      dplyr::mutate(
+        two_sex[is_fleet1_curve, ],
+        sex = .env[["sex"]],
+        value = dplyr::if_else(
+          label == "inflection_point", .env[["inflection_point"]], value
+        )
+      )
+    }
+    parameters <- dplyr::bind_rows(
+      two_sex[!is_fleet1_curve, ],
+      curve_of("female", female),
+      curve_of("male", male)
+    )
+    input <- suppressWarnings(FIMS::initialize_fims(parameters, frame))
+    obj <- FIMS::get_obj(suppressWarnings(FIMS::fit_fims(
+      input,
+      optimize = FALSE, report_age_to_length_conversion_derived = TRUE
+    )))
+    obj[["fn"]](obj[["par"]])
+    report <- obj[["report"]]()
+    fleet1 <- match("fleet1", names(input[["model_data"]][["fleets"]]))
+    list(
+      fleet1 = function(name) report[[name]][[fleet1]],
+      # 1 element for all fish, then 1 per sex: female, then male.
+      population = function(name) report[[name]]
+    )
+  }
+  by_year <- function(values) {
+    matrix(values, ncol = n_ages, byrow = TRUE)[seq_len(n_years), ]
+  }
+  mixed <- report_with(female = 450, male = 750)
+  # fleet1 is the only fleet that fishes, and it fishes all year, so the
+  # catch of each sex is F / Z N (1 - exp(-Z)).
+  catch_by_sex <- lapply(2:3, function(sex) {
+    f <- by_year(mixed[["population"]]("mortality_F")[[sex]])
+    z <- by_year(mixed[["population"]]("mortality_Z")[[sex]])
+    f / z * by_year(mixed[["population"]]("numbers_at_age")[[sex]]) *
+      (1 - exp(-z))
+  })
+  #' @description Test that the catch at age of each sex, by the Baranov equation from its F, Z, and numbers, sums to fleet1's catch at age in a 2-sex model.
+  expect_equal(
+    object = Reduce(`+`, catch_by_sex),
+    expected = by_year(mixed[["fleet1"]]("catch_numbers_at_age"))
+  )
+  catch_at_length <- matrix(
+    mixed[["fleet1"]]("catch_numbers_at_length"), n_years,
+    byrow = TRUE
+  )
+  n_bins <- ncol(catch_at_length)
+  # The key of the fish caught in a year, [age, bin], when both sexes have
+  # the female curve, the male curve, or their own.
+  key_in_year <- function(report, year) {
+    keys <- array(
+      report[["fleet1"]]("age_to_length_conversion_selected"),
+      c(n_bins, n_ages, n_years)
+    )
+    t(keys[, , year])
+  }
+  female_curve <- report_with(female = 450, male = 450)
+  male_curve <- report_with(female = 750, male = 750)
+  #' @description Test that the catch at length of a 2-sex model is each sex's catch at age times the key of its own curve, summed over sexes, in every year.
+  expect_equal(
+    object = catch_at_length,
+    expected = do.call(rbind, lapply(seq_len(n_years), function(year) {
+      catch_by_sex[[1]][year, ] %*% key_in_year(female_curve, year) +
+        catch_by_sex[[2]][year, ] %*% key_in_year(male_curve, year)
+    }))
+  )
+  #' @description Test that the key of the fish caught in a 2-sex model with different curves by sex differs from the key of either curve.
+  expect_gt(
+    object = min(
+      max(abs(key_in_year(mixed, 1) - key_in_year(female_curve, 1))),
+      max(abs(key_in_year(mixed, 1) - key_in_year(male_curve, 1)))
+    ),
+    expected = 0.01
+  )
+})
+
 test_that("every selectivity form runs by length in an age-structured model", {
   frame <- FIMS::FIMSFrame(data_big_growth)
   for (module_type in names(FIMS:::selectivity_forms)) {
