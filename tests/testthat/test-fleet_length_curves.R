@@ -69,11 +69,14 @@ length_model_parameters <- function(selectivity, extra = NULL) {
 #' The objective, gradient by parameter name, report, and fleets of a model
 #'
 #' @param parameters The parameter tibble.
-evaluate_model <- function(parameters) {
+#' @param ... Arguments passed to fit_fims().
+evaluate_model <- function(parameters, ...) {
   input <- suppressWarnings(
     FIMS::initialize_fims(parameters, FIMS::FIMSFrame(data_big_growth))
   )
-  obj <- FIMS::get_obj(suppressWarnings(FIMS::fit_fims(input, optimize = FALSE)))
+  obj <- FIMS::get_obj(
+    suppressWarnings(FIMS::fit_fims(input, optimize = FALSE, ...))
+  )
   gradient <- as.vector(obj[["gr"]](obj[["par"]]))
   names(gradient) <- make.unique(names(obj[["par"]]))
   # The report of the last evaluation, at the starting values.
@@ -373,6 +376,65 @@ test_that("a curve by length in an age-structured model gives the model by age w
     expected = steps_by_age[["objective"]],
     tolerance = 1e-12
   )
+})
+
+test_that("a fleet whose selectivity is by length reports the key of the fish it selects", {
+  frame <- FIMS::FIMSFrame(data_big_growth)
+  by_age <- evaluate_model(
+    length_model_parameters(
+      FIMS::setup_default_Selectivity(frame, "fleet1", "Logistic")
+    ),
+    report_age_to_length_conversion_derived = TRUE
+  )
+  #' @description Test that a model with no curve by length reports no selected age-to-length key.
+  expect_false(
+    utils::hasName(by_age[["report"]], "age_to_length_conversion_selected")
+  )
+  values <- evaluate_model(
+    length_model_parameters(
+      FIMS::setup_default_Selectivity(
+        frame, "fleet1", "Logistic",
+        dimension = "length"
+      )
+    ),
+    report_age_to_length_conversion_derived = TRUE
+  )
+  in_fleet1 <- function(name) {
+    values[["report"]][[name]][[match("fleet1", values[["fleets"]])]]
+  }
+  n_years <- length(FIMS::get_start_year(frame):FIMS::get_end_year(frame))
+  n_ages <- length(FIMS::get_ages(frame))
+  catch_at_age <- matrix(
+    in_fleet1("catch_numbers_at_age"), n_years,
+    byrow = TRUE
+  )
+  catch_at_length <- matrix(
+    in_fleet1("catch_numbers_at_length"), n_years,
+    byrow = TRUE
+  )
+  n_bins <- ncol(catch_at_length)
+  # Each year's key is [age, bin], flattened by age.
+  key_in_year <- function(name, year) {
+    keys <- array(in_fleet1(name), c(n_bins, n_ages, n_years))
+    t(keys[, , year])
+  }
+  selected <- key_in_year("age_to_length_conversion_selected", 1)
+  #' @description Test that each age's row of the selected age-to-length key sums to 1.
+  expect_equal(object = rowSums(selected), expected = rep(1, n_ages))
+  #' @description Test that the catch at length is the catch at age times the selected age-to-length key in every year.
+  expect_equal(
+    object = catch_at_length,
+    expected = do.call(rbind, lapply(seq_len(n_years), function(year) {
+      catch_at_age[year, ] %*%
+        key_in_year("age_to_length_conversion_selected", year)
+    }))
+  )
+  # Selectivity rises with length, so the caught fish of an age are longer
+  # than all fish of that age.
+  midpoints <- FIMS:::form_bins(frame, "length", "fleet1")[["x"]]
+  every_fish <- key_in_year("age_to_length_conversion_derived", 1)
+  #' @description Test that the selected fish of each age are longer on average than all fish of that age when selectivity rises with length.
+  expect_true(all(selected %*% midpoints > every_fish %*% midpoints))
 })
 
 test_that("every selectivity form runs by length in an age-structured model", {

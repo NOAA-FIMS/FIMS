@@ -158,9 +158,21 @@ report_model <- function(model_data, model, likelihood) {
       })
     }
   )
-  # The age-to-length keys. The full derived key, 1 copy per year, is large,
-  # so it is reported only when asked for with fit_fims()'s
-  # report_age_to_length_conversion_derived argument.
+  # The age-to-length keys. The full derived and selected keys, 1 copy per
+  # year, are large, so they are reported only when asked for with
+  # fit_fims()'s report_age_to_length_conversion_derived argument. 1 key per
+  # model year when growth varies by year. A key that does not change is
+  # already flattened by row above, so each year's key is flattened the same
+  # way.
+  key_by_year <- function(key) {
+    if (!model_data[["report_age_to_length_conversion_derived_tensor"]]) {
+      numeric(0)
+    } else if (is.list(key)) {
+      do.call(c, lapply(key, flatten_by_year))
+    } else {
+      rep(key, n_years)
+    }
+  }
   fleet_data <- unname(model_data[["fleets"]])
   derived_key <- fleet_quantities[["age_to_length_conversion_derived"]]
   if (is.null(derived_key)) {
@@ -175,22 +187,19 @@ report_model <- function(model_data, model, likelihood) {
       if (is.matrix(key)) key <- list(key)
       unlist(lapply(key, flatten_by_year))
     }),
-    # 1 key per model year when growth varies by year. A key that does not
-    # change is already flattened by row above, so each year's key is
-    # flattened the same way.
-    age_to_length_conversion_derived = lapply(derived_key, function(key) {
-      if (!model_data[["report_age_to_length_conversion_derived_tensor"]]) {
-        numeric(0)
-      } else if (is.list(key)) {
-        do.call(c, lapply(key, flatten_by_year))
-      } else {
-        rep(key, n_years)
-      }
-    }),
+    age_to_length_conversion_derived = lapply(derived_key, key_by_year),
     age_to_length_conversion_derived_used = lapply(fleet_data, function(fleet) {
       as.numeric(utils::hasName(fleet, "derived_key_edges"))
     })
   )
+  # Only a model with a fleet whose selectivity is by length has a selected
+  # key, so the report of other models does not change.
+  selected_key <- fleet_quantities[["age_to_length_conversion_selected"]]
+  if (!is.null(selected_key)) {
+    key_quantities[["age_to_length_conversion_selected"]] <- lapply(
+      selected_key, key_by_year
+    )
+  }
   fleet_quantities[names(key_quantities)] <- key_quantities
 
   population_report <- lapply(c(population_values, growth_quantities), list)

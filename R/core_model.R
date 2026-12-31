@@ -122,6 +122,8 @@ age_structured_quantities <- list(
     "catch_discarded_proportion_expected",
     "agecomp_expected",
     "agecomp_proportion", "age_to_length_conversion_derived",
+    # For a fleet whose selectivity is by length (fleet_length_curves())
+    "age_to_length_conversion_selected",
     "lengthcomp_expected",
     "lengthcomp_proportion", "catch_numbers_at_length",
     "index_numbers_at_length", "conditional_age_at_length_proportion",
@@ -141,7 +143,7 @@ age_structured_quantities <- list(
 #'
 #' A length-structured model makes the quantities of an age-structured one
 #' by length bin, so a name ending in `_at_age` ends in `_at_length`. It
-#' leaves out the age compositions, ages at length, the age-to-length key,
+#' leaves out the age compositions, ages at length, the age-to-length keys,
 #' the states of numbers at age, and the catch and index at a fleet's own
 #' length bins: its catch at length is at the population bins, and its
 #' length compositions are at the fleet's bins.
@@ -154,8 +156,9 @@ by_length_bin <- function(quantities) {
     "^agecomp_|^conditional_age_at_length_", names(quantities)
   ) |
     names(quantities) %in% c(
-      "age_to_length_conversion_derived", "log_predicted_numbers_at_age",
-      "catch_numbers_at_length", "index_numbers_at_length"
+      "age_to_length_conversion_derived", "age_to_length_conversion_selected",
+      "log_predicted_numbers_at_age", "catch_numbers_at_length",
+      "index_numbers_at_length"
     )
   kept <- quantities[!not_made]
   names(kept) <- sub("_at_age$", "_at_length", names(kept))

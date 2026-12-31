@@ -784,8 +784,11 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #'   age-to-length conversion for every fleet and year in
 #'   `age_to_length_conversion_derived`. Each fleet's conversion is at the
 #'   time of its compositions, such as the midpoint of its fishing window, so
-#'   it can differ from the start-of-year `growth_mean_LAA`. It is large, so
-#'   it is left out by default.
+#'   it can differ from the start-of-year `growth_mean_LAA`. A fleet whose
+#'   selectivity is by length also has the conversion of the fish it
+#'   selects, which its compositions read, in
+#'   `age_to_length_conversion_selected`. They are large, so they are left
+#'   out by default.
 #' @param jacobian A logical, with the default `FALSE`. Use `TRUE` only for
 #'   MCMC. Each prior on a natural value, such as `M ~ normal(0.2, 0.05)` in
 #'   [add_priors()], then adds the log Jacobian of its transformation, such

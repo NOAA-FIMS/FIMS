@@ -434,7 +434,8 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
   skip <- c(
     "jnll", "nll_components", "observation_lpdf", "log_expected_recruitment",
     "age_to_length_conversion", "age_to_length_conversion_derived",
-    "age_to_length_conversion_derived_used", "growth_mean_WAA",
+    "age_to_length_conversion_derived_used",
+    "age_to_length_conversion_selected", "growth_mean_WAA",
     "growth_mean_LAA", "growth_sd_LAA"
   )
   rows <- list()

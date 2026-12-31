@@ -1385,7 +1385,8 @@ component_predictions <- function(model_data, biology, records, fleets,
 #' otherwise. A fleet that reads a curve by length has its own weight and
 #' age-to-length key for each part of its catch (fleet_length_curves()).
 #' Its reported `age_to_length_conversion_derived` is still the key of every
-#' fish of an age.
+#' fish of an age, and `age_to_length_conversion_selected` is the key of the
+#' fish it selects.
 #'
 #' @param fleet_data The fleet's data and settings (initialize_fleet()).
 #' @param fleet The fleet name.

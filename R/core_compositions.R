@@ -191,7 +191,8 @@ age_to_length_key <- function(fleet_data, growth, n_years) {
 #'   else age_to_length_key(), the `derived` key quantities that are
 #'   reported, and `conditional_age_at_length`. The last 2 are empty lists
 #'   when the fleet has none. The derived key is that of every fish of an
-#'   age.
+#'   age, and the selected key, reported for a fleet that has one, is that
+#'   of the fish the fleet selects.
 #' @noRd
 age_to_length_predictions <- function(fleet_data, biology,
                                       numbers_for_composition, n_years,
@@ -201,6 +202,9 @@ age_to_length_predictions <- function(fleet_data, biology,
   derived <- list()
   if (utils::hasName(fleet_data, "derived_key_edges")) {
     derived <- list(age_to_length_conversion_derived = population_key)
+  }
+  if (!is.null(selected_key)) {
+    derived[["age_to_length_conversion_selected"]] <- selected_key
   }
 
   conditional_age_at_length <- list()
