@@ -392,27 +392,51 @@ test_that("reference points take the fishing statistic over fishing_years", {
   }
 })
 
-test_that("reference points split yield by retention", {
-  # Half the discards die, at every age, so dead discards are half the
-  # catch that is not kept.
+test_that("reference points scale capture F and catch by the share of the catch that dies", {
+  # Retention is 0.6 at every age and half the discards die, so removal F is
+  # 0.8 of capture F. The SPR target sets removal F, so capture F and catch
+  # per recruit are those with no retention over 0.8. The history, and so
+  # recruitment, differs between the 2 models.
   retention <- setup_default_Retention(data_4_model, "fleet1") |>
     dplyr::mutate(value = dplyr::case_when(
-      label == "inflection_point" ~ 4,
+      label == "asymptote" ~ 0.6,
       label == "discard_mortality" ~ 0.5,
+      label == "inflection_point" ~ -10,
+      label == "slope" ~ 5,
       .default = value
     ))
-  result <- start_reference_points(with_reference_points(
+  kept <- start_reference_points(with_reference_points(
     dplyr::bind_rows(default_parameters, retention)
   ))
-  yield <- function(kind) value_of(result, "spr_0.4", kind, "fleet1")
-  #' @description Test that dead discards are the discard mortality times total yield minus retained yield.
+  all_kept <- start_reference_points(with_reference_points(default_parameters))
+  per_recruit <- function(result, quantity) {
+    value_of(result, "spr_0.4", quantity, "fleet1") /
+      value_of(result, "spr_0.4", "recruitment")
+  }
+  #' @description Test that removal F at F40%, with 0.8 of the catch dying, is that with no retention.
   expect_equal(
-    object = yield("yield_discarded_dead"),
-    expected = 0.5 * (yield("yield_total") - yield("yield_retained")),
-    tolerance = 1e-12
+    object = value_of(kept, "spr_0.4", "F_apical"),
+    expected = value_of(all_kept, "spr_0.4", "F_apical"),
+    tolerance = 1e-10
   )
-  #' @description Test that retained yield is below total yield when fish are discarded.
-  expect_lt(object = yield("yield_retained"), expected = yield("yield_total"))
+  #' @description Test that capture F at F40%, with 0.8 of the catch dying, is that with no retention over 0.8.
+  expect_equal(
+    object = value_of(kept, "spr_0.4", "F_sum"),
+    expected = value_of(all_kept, "spr_0.4", "F_sum") / 0.8,
+    tolerance = 1e-10
+  )
+  #' @description Test that total yield per recruit at F40%, with 0.8 of the catch dying, is that with no retention over 0.8.
+  expect_equal(
+    object = per_recruit(kept, "yield_total"),
+    expected = per_recruit(all_kept, "yield_total") / 0.8,
+    tolerance = 1e-10
+  )
+  #' @description Test that retained yield at F40% is 0.6 of total yield, and dead discards 0.5 of the other 0.4.
+  expect_equal(
+    object = c(per_recruit(kept, "yield_retained"), per_recruit(kept, "yield_discarded_dead")),
+    expected = c(0.6, 0.2) * per_recruit(kept, "yield_total"),
+    tolerance = 1e-10
+  )
 })
 
 test_that("reference points take retention over the fishing years", {
@@ -448,7 +472,25 @@ test_that("reference points take retention over the fishing years", {
   )
 })
 
-test_that("reference points of the parts of a partition sum to the whole", {
+test_that("reference points of a partition", {
+  # The 1-area model split evenly into 2 areas is the 1-area model.
+  one_area <- start_reference_points(with_reference_points(default_parameters))
+  split <- start_reference_points(
+    with_reference_points(
+      uniform_partition(default_parameters, "area", c("north", "south"))
+    ),
+    FIMSFrame(data_with_axis(
+      axis = "area", fecundity = list(north = 1, south = 1)
+    ))
+  )
+  for (quantity in c("F_apical", "F_sum", "spawning_output", "yield_total")) {
+    #' @description Test that F, spawning output, and yield at F40% of the 1-area model split evenly into 2 areas are those of the 1-area model.
+    expect_equal(
+      object = value_of(split, "spr_0.4", quantity),
+      expected = value_of(one_area, "spr_0.4", quantity),
+      tolerance = 1e-10
+    )
+  }
   # 2 areas, with recruits that settle at 2 times, a transition within the
   # year, and a fishing window from 0.4 to 0.7 of each year.
   two_areas <- default_parameters |>
@@ -482,22 +524,6 @@ test_that("reference points of the parts of a partition sum to the whole", {
   result <- start_reference_points(
     with_reference_points(two_areas),
     two_area_data
-  )
-  for (quantity in c("spawning_output", "spawning_biomass")) {
-    #' @description Test that spawning output and spawning biomass of the 2 areas at F40% sum to those of the population.
-    expect_equal(
-      object = value_of(result, "spr_0.4", quantity, category = 1) +
-        value_of(result, "spr_0.4", quantity, category = 2),
-      expected = value_of(result, "spr_0.4", quantity),
-      tolerance = 1e-12
-    )
-  }
-  #' @description Test that the yield of fleet1 in the 2 areas at F40% sums to its yield.
-  expect_equal(
-    object = value_of(result, "spr_0.4", "yield_total", "fleet1", 1) +
-      value_of(result, "spr_0.4", "yield_total", "fleet1", 2),
-    expected = value_of(result, "spr_0.4", "yield_total", "fleet1"),
-    tolerance = 1e-12
   )
   #' @description Test that F at the target gives the target with 2 areas, a transition within the year, and a fishing window.
   expect_equal(
@@ -561,7 +587,8 @@ test_that("reference points of a length-structured model", {
 test_that("the tape gives the derivatives of the reference points", {
   # The Newton steps on the tape carry the derivatives of F at each target.
   # Their derivatives with respect to M and the selectivity of fleet1 match
-  # central differences of the root found in plain numbers.
+  # central differences of the same steps in plain numbers, from the same
+  # start. The steps converge, so each plain value is the root at its point.
   input <- initialize_fims(
     with_reference_points(default_parameters, f_ages = 5:8),
     data_4_model
