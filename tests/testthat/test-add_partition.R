@@ -1001,7 +1001,7 @@ test_that("initialize_partition() returns correct error messages", {
   ) |>
     uniform_partition() |>
     dplyr::mutate(sex = dplyr::if_else(module_name == "Growth", "female", sex))
-  #' @description Test that initialize_partition() stops for growth rows by category, as growth is shared by every category.
+  #' @description Test that initialize_partition() stops for growth rows by category in an age-structured model, where growth is shared by every category.
   expect_error(
     object = FIMS:::initialize_partition(growth_by_sex, data_two_sex),
     regexp = "\"Growth\" rows have axis levels"
@@ -1049,6 +1049,35 @@ test_that("initialize_partition() returns correct error messages", {
   expect_error(
     object = FIMS:::initialize_partition(two_sex, FIMSFrame(no_fecundity)),
     regexp = "fecundity_at_age"
+  )
+  length_rows <- data_big |>
+    dplyr::filter(type %in% c("catch", "index", "length_comp")) |>
+    dplyr::mutate(sex = NA_character_)
+  length_no_fecundity <- FIMSFrame(
+    length_rows,
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
+  length_two_sex <- suppressMessages(
+    setup_default_parameters(length_no_fecundity)
+  ) |>
+    uniform_partition()
+  #' @description Test that initialize_partition() stops when a length-structured model with axes has no fecundity at length, and names only that type, as the model has no ages.
+  expect_error(
+    object = FIMS:::initialize_partition(length_two_sex, length_no_fecundity),
+    regexp = "axes\\s+but\\s+no\\s+\"fecundity_at_length\"\\s+data\\.\\s+Give(.|\n)*population\\s+length\\s+bin"
+  )
+  female_fecundity_only <- FIMSFrame(
+    dplyr::bind_rows(length_rows, tibble::tibble(
+      type = "fecundity_at_length", fleet = NA_character_, age = NA_real_,
+      length = seq(0, 1100, by = 50), timing = NA_real_, observed = 1,
+      unit = "eggs", uncertainty = NA_character_, sex = "female"
+    )),
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
+  #' @description Test that initialize_partition() stops when fecundity at length has no rows for 1 category, and names it.
+  expect_error(
+    object = FIMS:::initialize_partition(length_two_sex, female_fecundity_only),
+    regexp = "\"fecundity_at_length\"\\s+has\\s+no\\s+rows\\s+for\\s+\"male\""
   )
   #' @description Test that initialize_partition() reports every failed check in 1 error.
   expect_error(

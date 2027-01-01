@@ -33,8 +33,9 @@
 #' fleet's own weight-at-age rows give its catch and index weight.
 #'
 #' Maturity defaults are also chosen from the data. Models with
-#' `maturity_at_age` data default to `"Empirical"` maturity, and all other
-#' models default to `"Logistic"` maturity.
+#' `maturity_at_age` data default to `"Empirical"` maturity, models with
+#' `maturity_at_length` data to `"EmpiricalAtLength"` maturity, and all other
+#' models to `"Logistic"` maturity.
 #'
 #' By default, numbers at age in the first year are the unfished numbers at
 #' age, scaled by the recruitment deviations of the cohorts in them (the
@@ -169,14 +170,15 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
     initial_numbers = initial_numbers
   )
 
-  # Create maturity parameters, using empirical maturity-at-age data if present
-  has_maturity_at_age <- any(
-    get_data(data)[["type"]] == "maturity_at_age",
-    na.rm = TRUE
-  )
-  if (has_maturity_at_age) {
+  # Create maturity parameters, using empirical maturity data by age or by
+  # length if present. FIMSFrame() stops data with both.
+  maturity_type <- c(
+    maturity_at_age = "Empirical", maturity_at_length = "EmpiricalAtLength"
+  )[intersect(maturity_data_types, get_data(data)[["type"]])]
+  if (length(maturity_type) == 1) {
     cli::cli_inform(c(
-      "Maturity-at-age rows found. Maturity defaults to {.val Empirical}.",
+      "{.val {names(maturity_type)}} rows found. Maturity defaults to
+      {.val {maturity_type}}.",
       "i" = "For Logistic maturity, replace the Maturity rows:
       {.code dplyr::filter(parameters, module_name != \"Maturity\") |>
       dplyr::bind_rows(setup_default_Maturity(data, \"Logistic\"))}."
@@ -184,7 +186,11 @@ setup_default_parameters <- function(data, initial_numbers = "Equilibrium") {
   }
   maturity_defaults <- setup_default_Maturity(
     data = data,
-    module_type = if (has_maturity_at_age) "Empirical" else "Logistic"
+    module_type = if (length(maturity_type) == 1) {
+      unname(maturity_type)
+    } else {
+      "Logistic"
+    }
   )
 
   # Create growth parameters
@@ -1375,9 +1381,14 @@ setup_default_InitialNumbers <- function(
 #'   available options are `r toString(names(maturity_forms))`.
 #'   `"Empirical"` reads the proportion mature at age from the
 #'   `maturity_at_age` rows in `data`. It has no parameters, so it returns 1
-#'   placeholder row. `"Logistic"` is evaluated at the exact ages of the fish
-#'   at the spawning time, age + `spawning_fraction`, so its
-#'   `inflection_point` is an exact age at the spawning time.
+#'   placeholder row. `"EmpiricalAtLength"` reads the proportion mature in
+#'   each population length bin from the `maturity_at_length` rows, which can
+#'   differ by category, such as a mature category with maturity 1. It also
+#'   returns 1 placeholder row. An age-structured model reads their mean at
+#'   age over the length at age of growth at the spawning time. `"Logistic"`
+#'   is evaluated at the exact ages of the fish at the spawning time, age +
+#'   `spawning_fraction`, so its `inflection_point` is an exact age at the
+#'   spawning time.
 #' @inherit setup_default_parameters
 #' @return
 #' A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}
@@ -1402,14 +1413,13 @@ setup_default_Maturity <- function(
   # The forms and their default rows are in maturity_forms in
   # R/module_maturity.R.
   module_type <- rlang::arg_match(module_type, names(maturity_forms))
-  has_maturity_at_age <- any(
-    get_data(data)[["type"]] == "maturity_at_age",
-    na.rm = TRUE
+  data_type <- intersect(
+    maturity_data_types, maturity_forms[[module_type]][["inputs"]]
   )
-  if (module_type == "Empirical" && !has_maturity_at_age) {
+  if (length(data_type) == 1 && !data_type %in% get_data(data)[["type"]]) {
     cli::cli_abort(c(
-      "x" = "The data have no {.code type = \"maturity_at_age\"} rows.",
-      "i" = "{.val Empirical} maturity needs these rows. Add them, or use
+      "x" = "The data have no {.code type = \"{data_type}\"} rows.",
+      "i" = "{.val {module_type}} maturity needs these rows. Add them, or use
       {.code module_type = \"Logistic\"}.",
       "i" = "Use {.code dplyr::count(get_data(data), type)} to see the types
       in the data."

@@ -414,7 +414,7 @@ initialize_partition <- function(parameters, data) {
       check_fishing_columns(parameters, axes, names(data_rows))
     },
     check_recruitment_shares(parameters),
-    check_data_axes(data_rows, categories)
+    check_data_axes(data_rows, categories, get_model_type(data))
   )
   if (length(problems) > 0) {
     # A problem from check_rows_by_age() comes with its own "i" bullets.
@@ -521,13 +521,15 @@ check_parameter_axes <- function(parameters, categories, ages,
       ))
     }
   }
-  # Growth gives weight at age and the age-to-length key, which length data
-  # read for every category, as weight-at-age data are (check_data_axes()).
+  # In an age-structured model, growth gives weight at age and the
+  # age-to-length key, which length data read for every category, as
+  # weight-at-age data are (check_data_axes()). A length-structured model
+  # gives each category its own growth matrix and recruit size.
   growth_rows <- parameters[parameters[["module_name"]] %in% "Growth", axes]
-  if (any(!is.na(as.matrix(growth_rows)))) {
+  if (bin_column == "age" && any(!is.na(as.matrix(growth_rows)))) {
     problems <- c(problems, cli::format_inline(
-      "{.val Growth} rows have axis levels. Growth is shared by every
-      category."
+      "{.val Growth} rows have axis levels. In an age-structured model,
+      growth is shared by every category."
     ))
   }
   c(
@@ -682,9 +684,11 @@ check_recruitment_shares <- function(parameters) {
 #'
 #' @param data_rows The data rows of the FIMSFrame.
 #' @param categories The category table.
+#' @param model_type The model type, which says how fecundity is given
+#'   (check_fecundity_rows()).
 #' @return A character vector with 1 message per problem.
 #' @noRd
-check_data_axes <- function(data_rows, categories) {
+check_data_axes <- function(data_rows, categories, model_type) {
   axes <- names(categories)
   read_columns <- c(data_columns, data_type_keys())
   ignored <- setdiff(names(data_rows), c(read_columns, axes))
@@ -770,7 +774,7 @@ check_data_axes <- function(data_rows, categories) {
       These inputs are shared by every category."
     ))
   }
-  c(problems, check_fecundity_rows(data_rows, categories))
+  c(problems, check_fecundity_rows(data_rows, categories, model_type))
 }
 
 #' Problems with Fmort rows split by a column that is not an axis
@@ -877,32 +881,51 @@ years_split_by_columns <- function(catch_rows, columns) {
   unique(changed[["timing"]])
 }
 
-#' Problems with the fecundity_at_age rows when the model has axes
+#' Problems with the fecundity rows when the model has axes
 #'
-#' Every category needs its own fecundity at age, with no shared row, so no
-#' category counts toward spawning output unless the data say so.
+#' Every category needs its own fecundity at age or at length, with no shared
+#' row, so no category counts toward spawning output unless the data say so.
+#' A length-structured model has no ages, so it reads fecundity by length.
+#'
+#' @inheritParams check_data_axes
+#' @return A character vector with 1 message per problem.
 #' @noRd
-check_fecundity_rows <- function(data_rows, categories) {
-  rows <- dplyr::filter(data_rows, .data[["type"]] == "fecundity_at_age")
+check_fecundity_rows <- function(data_rows, categories, model_type) {
+  types <- if (model_type == "LengthStructured") {
+    "fecundity_at_length"
+  } else {
+    c("fecundity_at_age", "fecundity_at_length")
+  }
+  rows <- dplyr::filter(data_rows, .data[["type"]] %in% types)
   if (nrow(rows) == 0) {
+    if (model_type == "LengthStructured") {
+      return(cli::format_inline(
+        "The model has axes but no {.val fecundity_at_length} data. Give the
+        spawning output of 1 mature fish in each population length bin for
+        every category, 0 for a category that does not spawn."
+      ))
+    }
     return(cli::format_inline(
-      "The model has axes but no {.val fecundity_at_age} data. Give the
-      spawning output of 1 mature fish at each age for every category, 0 for
-      a category that does not spawn."
+      "The model has axes but no {.val fecundity_at_age} or
+      {.val fecundity_at_length} data. Give the spawning output of 1 mature
+      fish at each age, or in each population length bin, for every category,
+      0 for a category that does not spawn."
     ))
   }
+  # FIMSFrame() stops data with both types (validate_inputs_by_age_or_length()).
+  type <- unique(rows[["type"]])
   coverage <- row_coverage(rows, categories)
   problems <- character(0)
   if (any(lengths(coverage) != 1)) {
     problems <- c(problems, cli::format_inline(
-      "{.val fecundity_at_age} has rows that cover more than 1 category. Each
-      row needs a level on every axis."
+      "{.val {type}} has rows that cover more than 1 category. Each row needs
+      a level on every axis."
     ))
   }
   missing <- setdiff(seq_len(nrow(categories)), unlist(coverage))
   if (length(missing) > 0) {
     problems <- c(problems, cli::format_inline(
-      "{.val fecundity_at_age} has no rows for
+      "{.val {type}} has no rows for
       {.val {category_labels(categories)[missing]}}."
     ))
   }

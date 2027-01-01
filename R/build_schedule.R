@@ -1391,6 +1391,19 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
   model_data[["likelihoods"]] <- lapply(build[["components"]], `[[`, "likelihood")
   model_data[["model_type"]] <- get_model_type(data)
   model_data[["schedule"]] <- schedule_model_inputs(build, parameter_table, data)
+  # Inputs by length, by category. Only a model that reads them has them, so
+  # the model data of other models, such as the packaged fits, do not change.
+  by_length <- inputs_by_length_read(data, parameters)
+  for (type in by_length) {
+    model_data[["schedule"]][[type]] <- read_category_input(
+      data, build[["categories"]], type,
+      every_category = type == "maturity_at_length"
+    )
+  }
+  if (length(by_length) > 0) {
+    model_data[["schedule"]][["population_length_bins"]] <-
+      population_length_bins(get_data(data))
+  }
   model_data
 }
 
@@ -1406,7 +1419,7 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #'   biology at (event_times()), the transitions with the
 #'   positions of their values (transition_positions()), the parameter sets
 #'   (parameter_sets()), fecundity at age by category and the data
-#'   components.
+#'   components. schedule_model_data() adds the inputs by length.
 #' @noRd
 schedule_model_inputs <- function(build, parameter_table, data) {
   categories <- build[["categories"]]
@@ -1501,37 +1514,83 @@ schedule_model_inputs <- function(build, parameter_table, data) {
       parameter_table[!parameter_table[["name"]] %in% transition_names, ],
       categories
     ),
-    fecundity_at_age = read_fecundity(data, categories),
+    fecundity_at_age = read_category_input(
+      data, categories, "fecundity_at_age"
+    ),
     components = components,
     fleet_groups = fleet_groups
   )
 }
 
-#' Fecundity at age by category, from the data
+#' The inputs by length that a model reads
 #'
-#' A category's rows with `timing = NA` are its fecundity at age in every
-#' year, and rows with a timing replace them in that year, as for weight and
-#' maturity at age. Each timing given needs 1 row for each model age. Without
+#' Fecundity at length is read whenever the data have it. Maturity at length
+#' is read by the `EmpiricalAtLength` Maturity form.
+#'
+#' @param data A FIMSFrame.
+#' @param parameters The parameter tibble.
+#' @return The types read, a subset of "fecundity_at_length" and
+#'   "maturity_at_length".
+#' @noRd
+inputs_by_length_read <- function(data, parameters) {
+  types <- unique(get_data(data)[["type"]])
+  maturity_type <- module_type(parameters, "Maturity")
+  reads_maturity <- length(maturity_type) == 1 &&
+    "maturity_at_length" %in% maturity_forms[[maturity_type]][["inputs"]]
+  c(
+    if ("fecundity_at_length" %in% types) "fecundity_at_length",
+    if (reads_maturity) "maturity_at_length"
+  )
+}
+
+#' An input by category, from the data
+#'
+#' Reads `fecundity_at_age`, `fecundity_at_length`, or `maturity_at_length`.
+#' A category's rows with `timing = NA` are its values in every year, and
+#' rows with a timing replace them in that year, as for weight and maturity
+#' at age. Each timing given needs 1 row for each bin: each model age, or each
+#' population length bin, named by its lower edge in `length`. Without
 #' `timing = NA` rows, every model year and the year after the last need
-#' rows. Values are read by their timing and age, not by the order of the
-#' rows. So a repeated or missing row stops the build. FIMSFrame() checked
-#' the values, timings, ages and fleets of the rows
-#' (validate_fecundity_at_age()).
+#' rows. Values are read by their timing and bin, not by the order of the
+#' rows. So a repeated or missing row stops the build. A row with `NA` on an
+#' axis covers every level of it, and each category reads 1 row per timing
+#' and bin. FIMSFrame() checked the values, timings, bins, and fleets of the
+#' rows (validate_input_by_category()).
 #'
 #' @param data A FIMSFrame.
 #' @param categories The category table.
+#' @param type The data type.
+#' @param every_category TRUE when every category needs rows. Otherwise a
+#'   category with no fecundity rows gets NULL, and its spawning output is its
+#'   spawning biomass.
 #' @return A list by category of matrices, years (the model years and the
-#'   year after the last) by ages, or NULL for a category with no fecundity
-#'   data, whose spawning output is its spawning biomass.
+#'   year after the last) by bins, or NULL for a category with no rows.
 #' @noRd
-read_fecundity <- function(data, categories) {
+read_category_input <- function(data, categories, type,
+                                every_category = FALSE) {
   # The errors below are raised inside lapply(), so they name this function.
-  read_fecundity_env <- environment()
-  rows <- dplyr::filter(get_data(data), .data[["type"]] == "fecundity_at_age")
+  read_input_env <- environment()
+  rows <- dplyr::filter(get_data(data), .data[["type"]] == .env[["type"]])
+  by_length <- endsWith(type, "_at_length")
+  bin_word <- if (by_length) "length bin" else "age"
+  a_bin <- if (by_length) "a length bin" else "an age"
   # The model years and the year after the last, whose spawning output is
   # reported at the start of that year.
   years <- get_start_year(data):(get_end_year(data) + 1)
-  ages <- get_ages(data)
+  bins <- if (by_length) {
+    population_length_bins(get_data(data))
+  } else {
+    get_ages(data)
+  }
+  # The bin of each row. FIMSFrame() checked that each length is a lower
+  # edge, so near() finds it when the 2 differ by rounding.
+  row_bins <- if (by_length) {
+    vapply(rows[["length"]], function(edge) {
+      which(dplyr::near(edge, bins))[1]
+    }, integer(1))
+  } else {
+    match(rows[["age"]], bins)
+  }
   coverage <- row_coverage(rows, categories)
   # Years as ranges, such as "2-29, 31", and the default rows.
   in_years <- function(timing) {
@@ -1544,90 +1603,114 @@ read_fecundity <- function(data, categories) {
       collapse = ", "
     )
   }
-  fecundity <- lapply(seq_len(nrow(categories)), function(category) {
-    category_rows <- rows[vapply(coverage, function(covered) {
+  # A model with no axes has 1 category, which needs no name.
+  of_category <- function(category) {
+    if (ncol(categories) > 0) {
+      cli::format_inline(
+        " for {.val {category_labels(categories)[category]}}"
+      )
+    } else {
+      ""
+    }
+  }
+  count_columns <- paste(c(names(categories), "timing"), collapse = ", ")
+  values <- lapply(seq_len(nrow(categories)), function(category) {
+    is_read <- vapply(coverage, function(covered) {
       category %in% covered
-    }, logical(1)), ]
+    }, logical(1))
+    category_rows <- rows[is_read, ]
+    category_bins <- row_bins[is_read]
     if (nrow(category_rows) == 0) {
+      if (every_category) {
+        cli::cli_abort(c(
+          "x" = "{.var {type}}{of_category(category)} has no rows.",
+          "i" = "Every category needs {.val {type}} rows, or rows with
+          {.code NA} on an axis, which cover every level of it.",
+          "i" = "Count the rows with
+          {.code dplyr::count(dplyr::filter(get_data(data), type ==
+          \"{type}\"), {count_columns})}."
+        ), call = read_input_env)
+      }
       return(NULL)
     }
-    # The timing and age of each row the model reads: every age in each
+    # The timing and bin of each row the model reads: every bin in each
     # timing given, NA included.
     timings <- unique(category_rows[["timing"]])
-    expected_timings <- rep(timings, each = length(ages))
-    keys <- paste(expected_timings, rep(ages, times = length(timings)))
-    row_keys <- paste(category_rows[["timing"]], category_rows[["age"]])
+    expected_timings <- rep(timings, each = length(bins))
+    keys <- paste(
+      expected_timings, rep(seq_along(bins), times = length(timings))
+    )
+    row_keys <- paste(category_rows[["timing"]], category_bins)
     repeated <- category_rows[["timing"]][duplicated(row_keys)]
     missing <- expected_timings[!keys %in% row_keys]
-    # Without a default, a year with no rows has no fecundity to read. The
-    # last model year is not repeated, as the year after comes from the user.
+    # Without a default, a year with no rows has no value to read. The last
+    # model year is not repeated, as the year after comes from the user.
     missing_years <- if (!anyNA(timings)) setdiff(years, timings)
     if (length(c(repeated, missing, missing_years)) > 0) {
-      # A model with no axes has 1 category, which needs no name.
-      of_category <- if (ncol(categories) > 0) {
-        cli::format_inline(
-          " for {.val {category_labels(categories)[category]}}"
-        )
-      } else {
-        ""
-      }
-      count_columns <- paste(c(names(categories), "timing"), collapse = ", ")
       cli::cli_abort(c(
         "x" = if (length(repeated) > 0) {
-          "Fecundity at age{of_category} has more than 1 row for an age in
-          {cli::qty(length(unique(repeated)))}year{?s} {in_years(repeated)}."
+          "{.var {type}}{of_category(category)} has more than 1 row for
+          {a_bin} in {cli::qty(length(unique(repeated)))}year{?s}
+          {in_years(repeated)}."
         },
         "x" = if (length(missing) > 0) {
-          "Fecundity at age{of_category} has no row for some ages in
-          {cli::qty(length(unique(missing)))}year{?s} {in_years(missing)}."
+          "{.var {type}}{of_category(category)} has no row for some
+          {bin_word}s in {cli::qty(length(unique(missing)))}year{?s}
+          {in_years(missing)}."
         },
         "x" = if (length(missing_years) > 0) {
-          "Fecundity at age{of_category} is missing
+          "{.var {type}}{of_category(category)} is missing
           {cli::qty(length(missing_years))}year{?s}
           {year_ranges(missing_years)}."
         },
         "i" = if (length(c(repeated, missing)) > 0) {
-          "Each {.var timing} that is used needs 1 row for each of the
-          {.val {length(ages)}} model ages."
+          if (by_length) {
+            "Each {.var timing} that is used needs 1 row for each of the
+            {.val {length(bins)}} population length bins."
+          } else {
+            "Each {.var timing} that is used needs 1 row for each of the
+            {.val {length(bins)}} model ages."
+          }
         },
         "i" = if (length(missing_years) > 0) {
-          "Fecundity at age is needed for every model year and the year after
+          "{.var {type}} is needed for every model year and the year after
           the last one. A {.var timing} applies to that year only. Add rows for
           the missing years, or set {.code timing = NA} for 1 set of values
           that is used for every year without its own rows."
         },
         "i" = "Count the rows with
         {.code dplyr::count(dplyr::filter(get_data(data), type ==
-        \"fecundity_at_age\"), {count_columns})}."
-      ), call = read_fecundity_env)
+        \"{type}\"), {count_columns})}."
+      ), call = read_input_env)
     }
-    # Each year reads its own row at each age, or the default.
-    year_keys <- paste(rep(years, each = length(ages)), ages)
-    default_keys <- paste(NA, rep(ages, times = length(years)))
+    # Each year reads its own row in each bin, or the default.
+    year_keys <- paste(rep(years, each = length(bins)), seq_along(bins))
+    default_keys <- paste(NA, rep(seq_along(bins), times = length(years)))
     values <- category_rows[["observed"]][dplyr::coalesce(
       match(year_keys, row_keys), match(default_keys, row_keys)
     )]
-    matrix(values, length(years), length(ages), byrow = TRUE)
+    matrix(values, length(years), length(bins), byrow = TRUE)
   })
-  # Spawning output is 0 in a year with fecundity 0 at every age in every
+  # Spawning output is 0 in a year with values of 0 in every bin of every
   # category, and then recruitment and the objective function are undefined
   # (NaN). A category at 0, such as males that do not spawn, is valid.
   # FIMSFrame() checked that no value is below 0, so a sum of 0 means every
   # value is 0.
-  given <- Filter(Negate(is.null), fecundity)
+  given <- Filter(Negate(is.null), values)
   zero_years <- if (length(given) > 0) {
     years[rowSums(Reduce(`+`, given)) == 0]
   }
   if (length(zero_years) > 0) {
     in_every_category <- if (ncol(categories) > 0) " in every category" else ""
+    every_bin <- if (by_length) "in every length bin" else "at every age"
     cli::cli_abort(c(
-      "x" = "Fecundity at age is 0 at every age{in_every_category} in
+      "x" = "{.var {type}} is 0 {every_bin}{in_every_category} in
       {cli::qty(length(zero_years))}year{?s} {year_ranges(zero_years)}.",
       "i" = "Spawning output would be 0, which makes recruitment and the
       objective function undefined.",
       "i" = "Use {.code dplyr::filter(get_data(data), type ==
-      \"fecundity_at_age\", observed == 0)} to find the rows."
+      \"{type}\", observed == 0)} to find the rows."
     ))
   }
-  fecundity
+  values
 }

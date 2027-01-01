@@ -7,7 +7,7 @@
 #' one lines, that will be used in the bookdown report of the results from
 #' {testthat}. This line can be more than 80 characters.
 
-# validate_maturity_at_age ----
+# validate_proportion_mature ----
 ## Setup ----
 data("data_big")
 data_4_model <- FIMSFrame(data_big)
@@ -29,22 +29,24 @@ maturity_rows <- function(timing = NA_real_, age = ages,
 }
 
 # Builds a FIMSFrame from data_big plus maturity rows, so the checks in
-# validate_at_age_input() and validate_maturity_at_age() both run
+# validate_at_age_input() and validate_proportion_mature() both run
 frame_with_maturity <- function(...) {
   FIMSFrame(dplyr::bind_rows(data_big, ...))
 }
 
 ## IO correctness ----
-test_that("`validate_maturity_at_age()` works with correct inputs", {
+test_that("`validate_proportion_mature()` works with correct inputs", {
   #' @description Test that 1 row per age with timing = NA is valid.
-  expect_true(FIMS:::validate_maturity_at_age(maturity_rows()))
+  expect_true(FIMS:::validate_proportion_mature(
+    maturity_rows(), "maturity_at_age"
+  ))
 
   #' @description Test that data without maturity_at_age rows are valid.
-  expect_true(FIMS:::validate_maturity_at_age(data_big))
+  expect_true(FIMS:::validate_proportion_mature(data_big, "maturity_at_age"))
 
   #' @description Test that maturity of exactly 0 and 1 is valid.
-  expect_true(FIMS:::validate_maturity_at_age(
-    maturity_rows(observed = c(0, rep(1, length(ages) - 1)))
+  expect_true(FIMS:::validate_proportion_mature(
+    maturity_rows(observed = c(0, rep(1, length(ages) - 1))), "maturity_at_age"
   ))
 })
 
@@ -86,19 +88,41 @@ test_that("`FIMSFrame()` keeps the model years and ages when maturity_at_age is 
 })
 
 ## Error handling ----
-test_that("`validate_maturity_at_age()` returns correct error messages", {
+test_that("`validate_proportion_mature()` returns correct error messages", {
   #' @description Test that values above 1 return an error that names them.
   expect_error(
-    FIMS:::validate_maturity_at_age(maturity_rows(observed = 1.5)),
+    FIMS:::validate_proportion_mature(
+      maturity_rows(observed = 1.5), "maturity_at_age"
+    ),
     "values above 1.*1.5"
   )
 
   #' @description Test that a unit other than proportion returns an error that names it.
   expect_error(
-    FIMS:::validate_maturity_at_age(
-      dplyr::mutate(maturity_rows(), unit = "number")
+    FIMS:::validate_proportion_mature(
+      dplyr::mutate(maturity_rows(), unit = "number"), "maturity_at_age"
     ),
     "units other than.*number"
+  )
+
+  maturity_at_length <- dplyr::mutate(
+    maturity_rows(),
+    type = "maturity_at_length", age = NA_real_, length = 50
+  )
+  #' @description Test that maturity_at_length values above 1 return an error that names the type and the values.
+  expect_error(
+    FIMS:::validate_proportion_mature(
+      dplyr::mutate(maturity_at_length, observed = 1.5), "maturity_at_length"
+    ),
+    "maturity_at_length.*values above 1.*1.5"
+  )
+
+  #' @description Test that a maturity_at_length unit other than proportion returns an error that names the type and the unit.
+  expect_error(
+    FIMS:::validate_proportion_mature(
+      dplyr::mutate(maturity_at_length, unit = "number"), "maturity_at_length"
+    ),
+    "maturity_at_length.*units other than.*number"
   )
 })
 
@@ -170,5 +194,19 @@ test_that("`FIMSFrame()` returns correct maturity_at_age error messages", {
   expect_error(
     frame_with_maturity(model_years_only),
     paste0("missing these years.*", max(years) + 1)
+  )
+})
+
+test_that("`FIMSFrame()` returns correct maturity_at_length error messages", {
+  #' @description Test that a missing maturity_at_length value returns the error for missing values, not the error for values above 1.
+  expect_error(
+    FIMSFrame(
+      dplyr::bind_rows(
+        data_big,
+        by_length_rows("maturity_at_length", observed = NA_real_)
+      ),
+      length_bins = seq(0, 1100, by = 50)
+    ),
+    "maturity_at_length.*missing,\\s+negative,\\s+or\\s+infinite"
   )
 })

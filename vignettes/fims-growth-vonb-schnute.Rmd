@@ -802,7 +802,7 @@ Estimating growth changes more than the growth parameters. The Growth module now
 
 The size subsystem separates population biology from fleet observation biology. Growth defines the biological size structure of the population, the mean and SD of length at each age. Each fleet's growth-derived age-to-length conversion is the probability that a fish of a given year and age falls into each of that fleet's length bins. It is read from the normal length distribution at the fleet's own bin edges, so each fleet's bins can differ.
 
-Population length bins, the `length_bin` rows with `fleet = NA`, are not used, as weight at age reads no length bins (see "Weight at age" above). `initialize_fims()` warns when the data have them.
+Weight at age reads no length bins (see "Weight at age" above). Population length bins, the `length_bin` rows with `fleet = NA`, are read only for `maturity_at_length` and `fecundity_at_length` rows, and otherwise `initialize_fims()` warns when the data have them.
 
 Conceptually, the path is:
 

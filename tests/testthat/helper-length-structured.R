@@ -125,3 +125,23 @@ length_frame_big <- function() {
     model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
   )
 }
+
+#' 1 row of an input by length for each population length bin
+#'
+#' @param type The data type, such as "fecundity_at_length".
+#' @param observed The value in each bin.
+#' @param timing The year, or NA for every year.
+#' @param length The lower edges of the bins, by default those of
+#'   length_frame_big().
+#' @param ... Axis columns, such as `sex = "female"`.
+#' @return A tibble with the columns of `data_big` and any axis columns.
+by_length_rows <- function(type = "fecundity_at_length", observed = 1,
+                           timing = NA_real_,
+                           length = seq(0, 1100, by = 50), ...) {
+  unit <- if (type == "maturity_at_length") "proportion" else "eggs"
+  tibble::tibble(
+    type = type, fleet = NA_character_, age = NA_real_, length = length,
+    timing = timing, observed = observed, unit = unit,
+    uncertainty = NA_character_, ...
+  )
+}

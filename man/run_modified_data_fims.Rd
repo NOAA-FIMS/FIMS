@@ -29,8 +29,9 @@ year, including catch, are removed. So with \code{years_to_remove = 0}, the run
 ends in the last year with data and leaves out years added with the
 \code{years} argument of \code{\link[=FIMSFrame]{FIMSFrame()}} to project. Weight at age for the year
 after the new end year is kept, because biomass is also calculated at the
-start of that year. Fecundity at age for that year is kept the same way. A
-data stream that started after the new end year is removed.
+start of that year. Maturity and fecundity for that year, by age or by
+length, are kept the same way. A data stream that started after the new
+end year is removed.
 }
 \examples{
 \dontrun{

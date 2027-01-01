@@ -120,6 +120,44 @@ test_that("run_modified_data_fims() peels the last years of a model with maturit
   )
 })
 
+test_that("run_modified_data_fims() peels the last year of a length-structured model with fecundity at length", {
+  fit_at_start <- fit_fims
+  local_mocked_bindings(
+    fit_fims = function(input, ...) fit_at_start(input, optimize = FALSE)
+  )
+  lower_edges <- seq(0, 1100, by = 50)
+  end_year <- get_end_year(FIMSFrame(data_big))
+  fecundity_rows <- function(timing, observed) {
+    tibble::tibble(
+      type = "fecundity_at_length", fleet = NA_character_, age = NA_real_,
+      length = lower_edges, timing = timing, observed = observed,
+      unit = "eggs", uncertainty = NA_character_
+    )
+  }
+  # The last model year is the year after the last of a 1-year peel.
+  length_frame <- FIMSFrame(
+    dplyr::bind_rows(
+      dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+      fecundity_rows(NA_real_, 1),
+      fecundity_rows(end_year, 2)
+    ),
+    model_type = "LengthStructured", length_bins = lower_edges
+  )
+  peel_1 <- suppressMessages(run_modified_data_fims(
+    years_to_remove = 1,
+    data = length_frame,
+    parameters = suppressMessages(setup_default_parameters(length_frame))
+  ))
+  #' @description Test that a 1-year peel keeps the fecundity at length rows of the year after its last year, with their values, rather than the timing = NA rows.
+  expect_equal(
+    object = get_data(get_input(peel_1)[["frame"]]) |>
+      dplyr::filter(type == "fecundity_at_length", timing == end_year) |>
+      dplyr::arrange(length) |>
+      dplyr::pull(observed),
+    expected = rep(2, length(lower_edges))
+  )
+})
+
 test_that("run_modified_data_fims() removes conditional age-at-length data with only missing values left", {
   fit_at_start <- fit_fims
   local_mocked_bindings(

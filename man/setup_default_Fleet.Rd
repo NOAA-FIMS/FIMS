@@ -77,8 +77,9 @@ conversion rows, as data written for EWAA do. With either default, a
 fleet's own weight-at-age rows give its catch and index weight.
 
 Maturity defaults are also chosen from the data. Models with
-\code{maturity_at_age} data default to \code{"Empirical"} maturity, and all other
-models default to \code{"Logistic"} maturity.
+\code{maturity_at_age} data default to \code{"Empirical"} maturity, models with
+\code{maturity_at_length} data to \code{"EmpiricalAtLength"} maturity, and all other
+models to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the

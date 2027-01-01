@@ -29,6 +29,20 @@ empirical_maturity <- function(age, maturity_at_age) {
   maturity_at_age
 }
 
+#' Empirical maturity by length
+#'
+#' The proportion mature in each population length bin is data, by category,
+#' so this module only returns it. An age-structured model reads its mean at
+#' age (mean_at_age_of_bins()).
+#'
+#' @param x The value of each bin: the age, or the midpoint of a length bin.
+#' @param maturity_at_length Proportion mature in each bin in the year, from
+#'   the `maturity_at_length` rows of the data (read_category_input()).
+#' @noRd
+empirical_maturity_at_length <- function(x, maturity_at_length) {
+  maturity_at_length
+}
+
 #' Proportion mature at age at spawning, in every model year and the year
 #' after the last
 #'
@@ -38,11 +52,13 @@ empirical_maturity <- function(age, maturity_at_age) {
 #' after the last repeats the last year, because parameters are given for the
 #' model years only. Empirical maturity is data by age, the same at any time
 #' of the year, with its own row for the year after the last, as weight at
-#' age is (maturity_inputs()).
+#' age is (maturity_inputs()). EmpiricalAtLength maturity is data too, given
+#' by category in `inputs` (schedule_biology()).
 #'
 #' @param module_type The Maturity form.
 #' @param parameters The Maturity parameters by label, or 1 set of them with
-#'   axes. An empty list for Empirical maturity, which has none.
+#'   axes. An empty list for Empirical and EmpiricalAtLength maturity, which
+#'   have none.
 #' @param bins The value of each bin: the age, or the midpoint of a length
 #'   bin.
 #' @param n_years Number of model years.
@@ -133,10 +149,11 @@ maturity_inputs <- function(data, module_type) {
 #' Check the Maturity rows
 #'
 #' The model reads 1 Maturity form. Empirical maturity reads the
-#' `maturity_at_age` rows of the data (maturity_inputs()), so its 1 row only
-#' names the form. Rows of a 2nd form, a value or an estimation type on the
-#' placeholder row, or another row, would be ignored or would stop the model
-#' later with an error that does not name the rows.
+#' `maturity_at_age` rows of the data (maturity_inputs()), and
+#' EmpiricalAtLength the `maturity_at_length` rows (read_category_input()), so
+#' the 1 row of each only names the form. Rows of a 2nd form, a value or an
+#' estimation type on the placeholder row, or another row, would be ignored
+#' or would stop the model later with an error that does not name the rows.
 #'
 #' @param parameters The parameter tibble.
 #' @noRd
@@ -152,25 +169,26 @@ check_maturity_rows <- function(parameters) {
       dplyr::bind_rows(setup_default_Maturity(data, \"Logistic\"))}."
     ))
   }
-  reads_data <- length(forms) == 1 &&
-    "maturity_at_age" %in% maturity_forms[[forms]][["inputs"]]
-  if (!reads_data) {
+  data_type <- if (length(forms) == 1) {
+    intersect(maturity_data_types, maturity_forms[[forms]][["inputs"]])
+  }
+  if (length(data_type) == 0) {
     return(invisible(TRUE))
   }
   # A row with no estimation type is a constant (initialize_parameters()).
   is_placeholder <- NROW(rows) == 1 &&
-    rows[["label"]] %in% "maturity_at_age" &&
+    rows[["label"]] %in% data_type &&
     is.na(rows[["value"]]) &&
     rows[["estimation_type"]] %in% c(NA, "constant")
   if (!is_placeholder) {
     cli::cli_abort(c(
       "x" = "{.val {forms}} maturity has {NROW(rows)} Maturity
       row{?s}, but it needs 1 placeholder row with
-      {.code label = \"maturity_at_age\"}, {.code value = NA} and
+      {.code label = \"{data_type}\"}, {.code value = NA}, and
       {.code estimation_type = \"constant\"}.",
-      "i" = "{.val {forms}} maturity reads the proportion mature at age from
-      the {.code maturity_at_age} data rows, so it has no values to set or
-      estimate. Change maturity in the data instead.",
+      "i" = "{.val {forms}} maturity reads the proportion mature from the
+      {.code {data_type}} data rows, so it has no values to set or estimate.
+      Change maturity in the data instead.",
       "i" = "Find the rows with {.code dplyr::filter(parameters, module_name
       == \"Maturity\")}, and replace them with
       {.code setup_default_Maturity(data, \"{forms}\")}."
@@ -178,6 +196,10 @@ check_maturity_rows <- function(parameters) {
   }
   invisible(TRUE)
 }
+
+# The data types the Empirical forms read. Each form's 1 row is a
+# placeholder labeled with its type.
+maturity_data_types <- c("maturity_at_age", "maturity_at_length")
 
 # Forms, by the `module_type` in the parameter tibble: each form's function,
 # its default parameter rows and their rules (see R/core_forms.R).
@@ -216,6 +238,26 @@ maturity_forms <- list(
       ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
       ~upper,
       "maturity_at_age", NA, NA, FALSE, "identity", -Inf, Inf
+    )
+  ),
+  # The proportion mature in each population length bin from the data, by
+  # category, so a mature category can have maturity 1. It reads the bins as
+  # `x`, not `age`, as it runs in both model types. Its 1 row is a
+  # placeholder, as Empirical's is.
+  EmpiricalAtLength = fims_form(
+    evaluate = empirical_maturity_at_length,
+    parameters = function(data) {
+      tibble::tibble(
+        label = "maturity_at_length",
+        value = NA_real_,
+        estimation_type = "constant"
+      )
+    },
+    inputs = c("x", "maturity_at_length"),
+    rules = tibble::tribble(
+      ~label, ~by_age, ~by_year, ~per_category, ~transformation, ~lower,
+      ~upper,
+      "maturity_at_length", NA, NA, FALSE, "identity", -Inf, Inf
     )
   )
 )

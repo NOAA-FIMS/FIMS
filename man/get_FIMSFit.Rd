@@ -90,7 +90,10 @@ get_session_info(x)
 is the returned object from \code{\link[=setup_default_parameters]{setup_default_parameters()}}.
 
 \code{\link[=get_report]{get_report()}} returns the model report, with every quantity the model
-passes to \code{REPORT()}.
+passes to \code{REPORT()}. In a model with axes, a population quantity such as
+\code{numbers_at_length} is a list with the pooled values first, then 1 element
+per category in the order of the Partition rows. \code{growth_matrix} and
+\code{recruit_size} have 1 element per category only, as growth is not pooled.
 
 \code{\link[=get_obj]{get_obj()}} returns the output from \code{\link[RTMB:MakeADFun]{RTMB::MakeADFun()}}. The object holds
 its own data, so its methods use the model that made the fit, also after

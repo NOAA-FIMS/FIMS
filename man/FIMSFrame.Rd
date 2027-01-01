@@ -36,8 +36,9 @@ rows have an age outside them.}
 \item{length_bins}{The lower edges of the population length bins, such as
 \code{seq(10, 80, by = 5)}. The last bin is as wide as the bin before it.
 A length-structured model counts its fish in these bins. An
-age-structured model does not use them, and \code{initialize_fims()} warns
-when they are given. \code{NULL}, the default, takes them from the
+age-structured model reads them only for \code{fecundity_at_length} and
+\code{maturity_at_length} rows, and \code{initialize_fims()} warns when the model
+reads no such rows. \code{NULL}, the default, takes them from the
 \code{length_bin} rows with \code{fleet = NA}, if the data have any. Given bins are
 added to the data as those rows, and stop \code{FIMSFrame()} if the data have
 such rows with other lengths.}
@@ -80,6 +81,16 @@ Maturity-at-age and fecundity-at-age rows do not set the model ages, so
 they need 1 row for each model age. Fecundity-at-age rows can differ by
 sex or area, so the schedule core checks that each has 1 row for each age
 in each year it gives.
+
+Fecundity and maturity can also be given by length, as
+\code{fecundity_at_length} and \code{maturity_at_length} rows. Each gives the value
+of 1 population length bin, with the bin's lower edge in \code{length}, and
+follows the timing rules of the rows by age. Both can differ by sex or
+area, so the schedule core checks that each has 1 row for each population
+length bin in each year it gives.
+
+A model reads fecundity by age or by length, not both, and the same for
+maturity. A length-structured model reads only the rows by length.
 \subsection{Ages}{
 
 Ages must be whole numbers, so FIMS cannot model an age of 1.5. The
