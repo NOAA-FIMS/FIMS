@@ -198,7 +198,10 @@ methods::setMethod("get_input", "FIMSFit", function(x) x@input)
 
 #' @return
 #' [get_report()] returns the model report, with every quantity the model
-#' passes to `REPORT()`.
+#' passes to `REPORT()`. In a model with axes, a population quantity such as
+#' `numbers_at_length` is a list with the pooled values first, then 1 element
+#' per category in the order of the Partition rows. `growth_matrix` and
+#' `recruit_size` have 1 element per category only, as growth is not pooled.
 #' @export
 #' @rdname get_FIMSFit
 #' @keywords fit_fims

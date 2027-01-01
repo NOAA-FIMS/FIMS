@@ -7,7 +7,7 @@
 #' one lines, that will be used in the bookdown report of the results from
 #' {testthat}. This line can be more than 80 characters.
 
-# read_fecundity ----
+# read_category_input ----
 ## Setup ----
 # data_with_axis() and uniform_partition() are in helper-partition.R.
 data_4_model <- FIMSFrame(data_big)
@@ -50,6 +50,30 @@ with_fecundity <- function(...) {
   dplyr::bind_rows(data, rows)
 }
 
+# A length-structured model of data_big with population length bins 50 mm
+# wide from 0, and rows by length from by_length_rows() in
+# helper-length-structured.R.
+lower_edges <- seq(0, 1100, by = 50)
+n_bins <- length(lower_edges)
+length_model_rows <- dplyr::filter(
+  data_big, type %in% c("catch", "index", "length_comp")
+)
+
+#' A length-structured FIMSFrame of data_big with rows by length
+#'
+#' @param ... Rows by length.
+length_frame <- function(...) {
+  rows <- dplyr::bind_rows(...)
+  data <- length_model_rows
+  if ("sex" %in% names(rows)) {
+    data[["sex"]] <- NA_character_
+  }
+  FIMSFrame(
+    dplyr::bind_rows(data, rows),
+    model_type = "LengthStructured", length_bins = lower_edges
+  )
+}
+
 #' The predictions of a schedule-core model at its starting values
 #'
 #' @param parameters A parameter tibble.
@@ -65,7 +89,7 @@ schedule_predictions <- function(parameters, data) {
 }
 
 ## IO correctness ----
-test_that("read_fecundity() reads timing = NA rows as the default and timed rows in their year", {
+test_that("read_category_input() reads timing = NA rows as the default and timed rows in their year", {
   # Weight at age in every year, 2 times weight at age in year 10, and 3
   # times weight at age in year 31, the year after the last model year.
   data <- FIMSFrame(with_fecundity(
@@ -76,9 +100,9 @@ test_that("read_fecundity() reads timing = NA rows as the default and timed rows
   expected <- matrix(weight, n_years, n_ages, byrow = TRUE)
   expected[10, ] <- 2 * weight
   expected[31, ] <- 3 * weight
-  #' @description Test that read_fecundity() gives the timing = NA values in every model year and the year after the last, and the timed values in their year, the year after the last included.
+  #' @description Test that read_category_input() gives the timing = NA values in every model year and the year after the last, and the timed values in their year, the year after the last included.
   expect_identical(
-    object = FIMS:::read_fecundity(data, no_axes),
+    object = FIMS:::read_category_input(data, no_axes, "fecundity_at_age"),
     expected = list(expected)
   )
   # The same values for every year, as rows for each year and as 1 set of
@@ -90,8 +114,44 @@ test_that("read_fecundity() reads timing = NA rows as the default and timed rows
   )
   #' @description Test that 1 set of timing = NA rows per category gives the fecundity of rows for every year with the same values.
   expect_identical(
-    object = FIMS:::read_fecundity(FIMSFrame(by_default), two_sexes),
-    expected = FIMS:::read_fecundity(FIMSFrame(by_year), two_sexes)
+    object = FIMS:::read_category_input(
+      FIMSFrame(by_default), two_sexes, "fecundity_at_age"
+    ),
+    expected = FIMS:::read_category_input(
+      FIMSFrame(by_year), two_sexes, "fecundity_at_age"
+    )
+  )
+})
+
+test_that("read_category_input() reads rows by length bin", {
+  bin_values <- seq_len(n_bins)
+  # The default rows in reverse order, and year 10 with lengths that differ
+  # from the lower edges by rounding.
+  data <- length_frame(
+    by_length_rows(observed = rev(bin_values), length = rev(lower_edges)),
+    by_length_rows(
+      observed = 2 * bin_values, timing = 10, length = lower_edges + 1e-12
+    )
+  )
+  expected <- matrix(bin_values, n_years, n_bins, byrow = TRUE)
+  expected[10, ] <- 2 * bin_values
+  #' @description Test that read_category_input() reads fecundity at length by the bin of each row, not the order of the rows, with the timed values in their year.
+  expect_identical(
+    object = FIMS:::read_category_input(data, no_axes, "fecundity_at_length"),
+    expected = list(expected)
+  )
+  # Maturity at length with NA for sex, which covers both sexes.
+  maturity <- FIMS:::read_category_input(
+    length_frame(
+      by_length_rows("maturity_at_length", observed = 0.5, sex = NA_character_)
+    ),
+    two_sexes, "maturity_at_length",
+    every_category = TRUE
+  )
+  #' @description Test that maturity at length rows with sex = NA are read for each sex.
+  expect_identical(
+    object = maturity,
+    expected = rep(list(matrix(0.5, n_years, n_bins)), 2)
   )
 })
 
@@ -150,16 +210,16 @@ test_that("spawning output reads fecundity at age", {
 })
 
 ## Edge handling ----
-test_that("read_fecundity() allows 1 category with fecundity 0 in every year", {
+test_that("read_category_input() allows 1 category with fecundity 0 in every year", {
   # Female rows are the default for every year, and male rows of 0 are given
   # for each year. Each year has male rows only, all 0, but female
   # fecundity from the default.
   male_by_year <- purrr::map(years, \(year) {
     fecundity_rows(observed = 0, timing = year, sex = "male")
   })
-  fecundity <- FIMS:::read_fecundity(
+  fecundity <- FIMS:::read_category_input(
     FIMSFrame(with_fecundity(fecundity_rows(sex = "female"), male_by_year)),
-    two_sexes
+    two_sexes, "fecundity_at_age"
   )
   #' @description Test that males with fecundity 0 in every year, given by year, do not stop a model whose females spawn from timing = NA rows.
   expect_identical(
@@ -169,7 +229,7 @@ test_that("read_fecundity() allows 1 category with fecundity 0 in every year", {
 })
 
 ## Error handling ----
-test_that("read_fecundity() returns correct error messages", {
+test_that("read_category_input() returns correct error messages", {
   # Rows for each model year but not the year after the last.
   model_years_only <- purrr::map(years[-n_years], \(year) {
     fecundity_rows(timing = year)
@@ -180,7 +240,7 @@ test_that("read_fecundity() returns correct error messages", {
       default_parameters, FIMSFrame(with_fecundity(model_years_only))
     ),
     regexp = paste0(
-      "Fecundity\\s+at\\s+age\\s+is\\s+missing\\s+year\\s+31\\.(.|\n)*",
+      "fecundity_at_age`\\s+is\\s+missing\\s+year\\s+31\\.(.|\n)*",
       "the\\s+year\\s+after\\s+the\\s+last\\s+one(.|\n)*",
       "set\\s+`timing\\s+=\\s+NA`"
     )
@@ -209,9 +269,9 @@ test_that("read_fecundity() returns correct error messages", {
   )
   #' @description Test that timing = NA rows without the oldest age stop, and name the default rows.
   expect_error(
-    object = FIMS:::read_fecundity(
+    object = FIMS:::read_category_input(
       FIMSFrame(with_fecundity(fecundity_rows()[-n_ages, ])),
-      no_axes
+      no_axes, "fecundity_at_age"
     ),
     regexp = "no\\s+row\\s+for\\s+some\\s+ages\\s+in\\s+year\\s+NA\\s+\\(the\\s+default\\s+rows\\)"
   )
@@ -223,7 +283,40 @@ test_that("read_fecundity() returns correct error messages", {
   )
   #' @description Test that a year with fecundity 0 at every age in every category stops, as spawning output would be 0, and names the year.
   expect_error(
-    object = FIMS:::read_fecundity(FIMSFrame(zero_in_year_7), two_sexes),
+    object = FIMS:::read_category_input(
+      FIMSFrame(zero_in_year_7), two_sexes, "fecundity_at_age"
+    ),
     regexp = "0\\s+at\\s+every\\s+age\\s+in\\s+every\\s+category\\s+in\\s+year\\s+7\\."
+  )
+})
+
+test_that("read_category_input() returns correct error messages for rows by length", {
+  #' @description Test that fecundity at length without the last length bin stops, and says how many bins each timing needs.
+  expect_error(
+    object = FIMS:::read_category_input(
+      length_frame(by_length_rows(length = lower_edges[-n_bins])),
+      no_axes, "fecundity_at_length"
+    ),
+    regexp = paste0(
+      "fecundity_at_length`\\s+has\\s+no\\s+row\\s+for\\s+some\\s+length\\s+",
+      "bins(.|\n)*23\\s+population\\s+length\\s+bins"
+    )
+  )
+  #' @description Test that maturity at length for 1 sex only stops when every category needs it, and names the sex without rows.
+  expect_error(
+    object = FIMS:::read_category_input(
+      length_frame(by_length_rows("maturity_at_length", sex = "female")),
+      two_sexes, "maturity_at_length",
+      every_category = TRUE
+    ),
+    regexp = "maturity_at_length`\\s+for\\s+\"male\"\\s+has\\s+no\\s+rows"
+  )
+  #' @description Test that fecundity at length of 0 in every bin in year 7 stops, and names the year.
+  expect_error(
+    object = FIMS:::read_category_input(
+      length_frame(by_length_rows(), by_length_rows(observed = 0, timing = 7)),
+      no_axes, "fecundity_at_length"
+    ),
+    regexp = "0\\s+in\\s+every\\s+length\\s+bin\\s+in\\s+year\\s+7\\."
   )
 })

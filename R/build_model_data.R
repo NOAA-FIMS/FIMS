@@ -54,14 +54,32 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
   fleet_edges <- Map(
     edges_from_lower_edges, fleets_with_bins, names(fleets_with_bins)
   )
-  # No part of an age-structured model reads the population length bins.
-  # Weight at age from growth reads no bins (add_weight_at_age()), and each
-  # fleet's age-to-length key is read at its own bins.
-  if (model_type == "AgeStructured" && length(population_bins) > 0) {
+  # An age-structured model reads the population length bins only for its
+  # inputs by length, as their mean at age over growth's length at age
+  # (mean_at_age_of_bins()), so growth must give length at age. Weight at
+  # age from growth reads no bins (add_weight_at_age()), and each fleet's
+  # age-to-length key is read at its own bins.
+  by_length <- inputs_by_length_read(data, parameters)
+  if (model_type == "AgeStructured" && length(by_length) > 0 &&
+    !growth_modules[[growth_type]][["models_length"]]) {
+    cli::cli_abort(c(
+      "x" = "The model reads {.val {by_length}} rows, but growth is
+      {.val {growth_type}}, which gives no length at age.",
+      "i" = "An age-structured model reads an input by length bin as its mean
+      at age over the length at age of growth. Use growth that models length,
+      such as {.code setup_default_Growth(data, \"VonBertalanffySchnute\")}.",
+      "i" = "Use {.code dplyr::filter(get_data(data), type %in%
+      c(\"fecundity_at_length\", \"maturity_at_length\"))} to find the rows."
+    ))
+  }
+  if (model_type == "AgeStructured" && length(population_bins) > 0 &&
+    length(by_length) == 0) {
     cli::cli_warn(c(
       "!" = "The population length bins, the {.var length_bin} rows with
       {.code fleet = NA}, are not used.",
-      "i" = "Weight at age from growth reads no length bins. Each fleet's
+      "i" = "An age-structured model reads them only for
+      {.var fecundity_at_length} rows and {.val EmpiricalAtLength} maturity.
+      Weight at age from growth reads no length bins. Each fleet's
       age-to-length conversion is read at that fleet's own bins.",
       "i" = "Remove the rows, or leave {.arg length_bins} in {.fn FIMSFrame}
       as {.code NULL}.",

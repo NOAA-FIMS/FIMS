@@ -120,8 +120,9 @@ run_modified_pars_fims <- function(
 #' ends in the last year with data and leaves out years added with the
 #' `years` argument of [FIMSFrame()] to project. Weight at age for the year
 #' after the new end year is kept, because biomass is also calculated at the
-#' start of that year. Fecundity at age for that year is kept the same way. A
-#' data stream that started after the new end year is removed.
+#' start of that year. Maturity and fecundity for that year, by age or by
+#' length, are kept the same way. A data stream that started after the new
+#' end year is removed.
 #'
 #' @param years_to_remove number of years to remove
 #' @param data full dataset used in base model run
@@ -164,8 +165,9 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
   } else {
     # Rows without a timing, e.g., length_bin rows, apply to every year.
     # Biomass is also calculated at the start of the year after the last year,
-    # which needs the weight at age in that year. Maturity and fecundity at
-    # age can have rows for that year too, so they are kept the same way.
+    # which needs the weight at age in that year. Maturity and fecundity, by
+    # age or by length, can have rows for that year too, so they are kept the
+    # same way.
     # A survey within the last year, such as at timing 2020.5 in 2020, is
     # kept, so rows are read by their year.
     data_mod <- data_to_use |>
@@ -173,7 +175,10 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
         is.na(.data[["year"]]) |
           .data[["year"]] <= last_year |
           (.data[["type"]] %in%
-            c("weight_at_age", "maturity_at_age", "fecundity_at_age") &
+            c(
+              "weight_at_age", "maturity_at_age", "maturity_at_length",
+              "fecundity_at_age", "fecundity_at_length"
+            ) &
             .data[["year"]] == last_year + 1)
       )
     # A data set of a fleet with only -999 rows left, e.g., age compositions

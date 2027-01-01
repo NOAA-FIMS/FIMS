@@ -46,14 +46,15 @@
 #' @noRd
 initialize_parameters <- function(parameters, axes = character(0)) {
   parameter_table <- parameters |>
-    # The EWAA weight_at_age row and the Empirical maturity_at_age row are
-    # placeholders: the values come from the data, whatever their estimation
-    # type. Any other row with no estimation type is a constant.
+    # The EWAA weight_at_age row and the maturity_at_age and
+    # maturity_at_length rows of the Empirical forms are placeholders: the
+    # values come from the data, whatever their estimation type. Any other
+    # row with no estimation type is a constant.
     dplyr::filter(
       !(.data[["module_name"]] %in% "Growth" &
         .data[["label"]] == "weight_at_age"),
       !(.data[["module_name"]] %in% "Maturity" &
-        .data[["label"]] == "maturity_at_age")
+        .data[["label"]] %in% maturity_data_types)
     ) |>
     # The reference age of weight-based natural mortality picks an age, so it
     # is an input, not a parameter (natural_mortality_inputs()).
@@ -393,7 +394,8 @@ check_finite_values <- function(parameter_table) {
       starts at its process mean.",
       "i" = "Find the rows with {.code dplyr::filter(parameters,
       !is.finite(value), !label %in% c(\"weight_at_age\",
-      \"maturity_at_age\"), !estimation_type %in% \"derived\",
+      \"maturity_at_age\", \"maturity_at_length\"),
+      !estimation_type %in% \"derived\",
       !(is.na(value) & estimation_type != \"constant\" &
       label %in% {deparse(mean_labels)}))}."
     ))

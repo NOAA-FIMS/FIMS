@@ -123,6 +123,7 @@ get_estimates(fit) |>
 | Biology, including maturity | `schedule_biology()` in `R/core_schedule_step_year.R` |
 | The function and its table of forms | `R/module_maturity.R` |
 | Maturity by year, and data for Empirical maturity | `maturity_by_year()` and `maturity_inputs()` in `R/module_maturity.R` |
+| Data for EmpiricalAtLength maturity, by category | `read_category_input()` in `R/build_schedule.R`, and in an age-structured model `mean_at_age_of_bins()` in `R/core_length_curves.R` |
 | Calling a module by type | `evaluate_by_year()` in `R/module_registry.R` |
 | Reporting | `report_model()` in `R/output_report.R` |
 | Tests | `tests/testthat/test-logistic_maturity.R` |

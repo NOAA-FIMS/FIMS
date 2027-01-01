@@ -2386,21 +2386,23 @@ validate_at_age_input <- function(data, type, ages, years) {
   invisible(TRUE)
 }
 
-# Maturity at age is a proportion mature, so it also needs values of 1 or less
-# and unit = "proportion". validate_at_age_input() checks everything else.
-validate_maturity_at_age <- function(data) {
-  maturity_rows <- dplyr::filter(data, .data[["type"]] == "maturity_at_age")
+# Maturity at age or length is a proportion mature, so it also needs values
+# of 1 or less and unit = "proportion". validate_at_age_input() and
+# validate_input_by_category() check everything else, and run first, so a
+# missing value gets their message.
+validate_proportion_mature <- function(data, type) {
+  maturity_rows <- dplyr::filter(data, .data[["type"]] == .env[["type"]])
   if (NROW(maturity_rows) == 0) {
     return(invisible(TRUE))
   }
   above_one <- maturity_rows[["observed"]][maturity_rows[["observed"]] > 1]
   if (length(above_one) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var maturity_at_age} has values above 1:
+      "x" = "{.var {type}} has values above 1:
       {.val {unique(above_one)}}.",
-      "i" = "{.var maturity_at_age} is the proportion mature at age, so every
-      value must be from 0 to 1.",
-      "i" = "Use {.code dplyr::filter(data, type == 'maturity_at_age',
+      "i" = "{.var {type}} is a proportion mature, so every value must be
+      from 0 to 1.",
+      "i" = "Use {.code dplyr::filter(data, type == '{type}',
       observed > 1)} to find the rows."
     ))
   }
@@ -2408,92 +2410,169 @@ validate_maturity_at_age <- function(data) {
   bad_units <- bad_units[is.na(bad_units) | bad_units != "proportion"]
   if (length(bad_units) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var maturity_at_age} has units other than {.val proportion}:
+      "x" = "{.var {type}} has units other than {.val proportion}:
       {.val {bad_units}}.",
-      "i" = "{.var maturity_at_age} is the proportion mature at age, so every
-      row needs {.code unit = \"proportion\"}.",
+      "i" = "{.var {type}} is a proportion mature, so every row needs
+      {.code unit = \"proportion\"}.",
       "i" = "Use {.code dplyr::count(dplyr::filter(data, type ==
-      'maturity_at_age'), unit)} to see the units."
+      '{type}'), unit)} to see the units."
     ))
   }
   invisible(TRUE)
 }
 
-# Fecundity at age can differ by category, such as sex, and FIMSFrame() does
-# not know the categories. So these are the checks that need none. The model
-# build checks that each category has 1 row for each age in each year
-# (read_fecundity()).
-validate_fecundity_at_age <- function(data, ages, years) {
-  # Without ages there is no age dimension to fill
-  if (!"age" %in% colnames(data)) {
+# Fecundity at age, fecundity at length, and maturity at length can differ by
+# category, such as sex, and FIMSFrame() does not know the categories. So
+# these are the checks that need none. The model build checks that each
+# category has 1 row for each bin in each year (read_category_input()). A
+# type by length gives each population length bin's value at the bin's lower
+# edge in `length`, as the length_bin rows do.
+validate_input_by_category <- function(data, type, bins, years) {
+  input_rows <- dplyr::filter(data, .data[["type"]] == .env[["type"]])
+  if (NROW(input_rows) == 0) {
     return(invisible(TRUE))
   }
-  fecundity_rows <- dplyr::filter(data, .data[["type"]] == "fecundity_at_age")
-  if (NROW(fecundity_rows) == 0) {
-    return(invisible(TRUE))
+  by_length <- endsWith(type, "_at_length")
+  bin_column <- if (by_length) "length" else "age"
+  # The type in words for messages, such as "fecundity-at-length".
+  type_label <- gsub("_", "-", type)
+  if (!bin_column %in% colnames(data)) {
+    cli::cli_abort(c(
+      "x" = "The data have {.var {type}} rows but no {.var {bin_column}}
+      column.",
+      "i" = "Each row gives its bin in {.var {bin_column}}."
+    ))
   }
 
   outside_timings <- setdiff(
-    stats::na.omit(unique(fecundity_rows[["timing"]])),
+    stats::na.omit(unique(input_rows[["timing"]])),
     years
   )
   if (length(outside_timings) > 0) {
     cli::cli_abort(c(
-      "x" = "The {.var fecundity_at_age} type in your input data contains
+      "x" = "The {.var {type}} type in your input data contains
       information for years outside {min(years)}-{max(years)}, the model
       years and the year after the last model year.",
-      "i" = "The invalid fecundity-at-age data occurs in the following
+      "i" = "The invalid {type_label} data occurs in the following
       timings: {outside_timings}.",
-      "i" = "Remove these rows of fecundity-at-age data, or extend the model
+      "i" = "Remove these rows of {type_label} data, or extend the model
       years with the {.arg years} argument of {.fn FIMSFrame}.",
       "i" = "Only the model years and the year after the last model year are
       allowed."
     ))
   }
 
-  # Fecundity is not fit to data, so -999 is not a missing observation. The
-  # model would use it as a number in spawning output. An infinite value
+  # These inputs are not fit to data, so -999 is not a missing observation.
+  # The model would use it as a number in spawning output. An infinite value
   # would make spawning output, and the objective, not a number.
-  invalid_values <- fecundity_rows[["observed"]][
-    !is.finite(fecundity_rows[["observed"]]) | fecundity_rows[["observed"]] < 0
+  invalid_values <- input_rows[["observed"]][
+    !is.finite(input_rows[["observed"]]) | input_rows[["observed"]] < 0
   ]
   if (length(invalid_values) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var fecundity_at_age} has values that are missing, negative or
+      "x" = "{.var {type}} has values that are missing, negative, or
       infinite: {.val {unique(invalid_values)}}.",
-      "i" = "Fecundity at age is used to calculate spawning output, so every
+      "i" = "{.var {type}} is used to calculate spawning output, so every
       row needs a finite value of 0 or more. Missing values, including -999,
       are not allowed.",
-      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
+      "i" = "Use {.code dplyr::filter(data, type == '{type}',
       !is.finite(observed) | observed < 0)} to find the rows."
     ))
   }
 
-  fecundity_fleets <- unique(stats::na.omit(fecundity_rows[["fleet"]]))
-  if (length(fecundity_fleets) > 0) {
+  input_fleets <- unique(stats::na.omit(input_rows[["fleet"]]))
+  if (length(input_fleets) > 0) {
     cli::cli_abort(c(
-      "x" = "{.var fecundity_at_age} has rows for
-      {cli::qty(length(fecundity_fleets))}fleet{?s} {.val {fecundity_fleets}}.",
-      "i" = "{.var fecundity_at_age} is an input for the population, so its
+      "x" = "{.var {type}} has rows for
+      {cli::qty(length(input_fleets))}fleet{?s} {.val {input_fleets}}.",
+      "i" = "{.var {type}} is an input for the population, so its
       rows need {.code fleet = NA}.",
-      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
+      "i" = "Use {.code dplyr::filter(data, type == '{type}',
       !is.na(fleet))} to find the rows."
     ))
   }
 
-  # The rows do not set the model ages, so a row for another age would not be
-  # read.
-  other_ages <- setdiff(fecundity_rows[["age"]], ages)
-  if (length(other_ages) > 0) {
+  # The rows do not set the model ages or length bins, so a row for another
+  # bin would not be read.
+  if (!by_length) {
+    other_ages <- setdiff(input_rows[["age"]], bins)
+    if (length(other_ages) > 0) {
+      cli::cli_abort(c(
+        "x" = "{.var {type}} has rows for ages that are not model ages
+        ({min(bins)}-{max(bins)}): {.val {other_ages}}.",
+        "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or
+        else from the age compositions ({.var age_comp}) and the population
+        weight at age ({.var weight_at_age} with {.code fleet = NA}).",
+        "i" = "Use {.code dplyr::filter(data, type == '{type}',
+        !age %in% {min(bins)}:{max(bins)})} to find the rows."
+      ))
+    }
+    return(invisible(TRUE))
+  }
+  if (length(bins) == 0) {
     cli::cli_abort(c(
-      "x" = "{.var fecundity_at_age} has rows for ages that are not model ages
-      ({min(ages)}-{max(ages)}): {.val {other_ages}}.",
-      "i" = "The model ages come from {.arg ages} in {.fn FIMSFrame}, or else
-      from the age compositions ({.var age_comp}) and the population weight
-      at age ({.var weight_at_age} with {.code fleet = NA}).",
-      "i" = "Use {.code dplyr::filter(data, type == 'fecundity_at_age',
-      !age %in% {min(ages)}:{max(ages)})} to find the rows."
+      "x" = "The data have {.var {type}} rows but no population length
+      bins.",
+      "i" = "Each row gives the value of 1 population length bin. Give their
+      lower edges in {.arg length_bins} of {.fn FIMSFrame}, such as
+      {.code seq(10, 80, by = 5)}."
     ))
+  }
+  if ("age" %in% colnames(data) && any(!is.na(input_rows[["age"]]))) {
+    cli::cli_abort(c(
+      "x" = "{.var {type}} has rows with an {.var age}.",
+      "i" = "Each row gives its population length bin in {.var length}, with
+      an {.var age} of {.code NA}.",
+      "i" = "Use {.code dplyr::filter(data, type == '{type}', !is.na(age))}
+      to find the rows."
+    ))
+  }
+  # A missing length is not an edge, so the message lists it as NA.
+  is_edge <- vapply(input_rows[["length"]], function(edge) {
+    !is.na(edge) && any(dplyr::near(edge, bins))
+  }, logical(1))
+  if (!all(is_edge)) {
+    other_lengths <- unique(input_rows[["length"]][!is_edge])
+    cli::cli_abort(c(
+      "x" = "{.var {type}} has rows for lengths that are not lower edges of
+      the population length bins: {.val {other_lengths}}.",
+      "i" = "Each row gives the value of the population length bin that
+      starts at its {.var length}. The lower edges are {.val {bins}}.",
+      "i" = "Use {.code dplyr::count(dplyr::filter(data, type == '{type}'),
+      length)} to see the lengths."
+    ))
+  }
+  invisible(TRUE)
+}
+
+# Fecundity and maturity are read by age or by length. A model with both
+# would have 2 values for the fish of 1 bin, so it stops. A length-structured
+# model has no ages, so it reads only the rows by length.
+validate_inputs_by_age_or_length <- function(data, model_type) {
+  types <- unique(data[["type"]])
+  for (input in c("fecundity", "maturity")) {
+    by_age <- paste0(input, "_at_age")
+    by_length <- paste0(input, "_at_length")
+    if (all(c(by_age, by_length) %in% types)) {
+      cli::cli_abort(c(
+        "x" = "The data have both {.val {by_age}} and {.val {by_length}}
+        rows.",
+        "i" = "A model reads {input} by age or by length, not both. Keep the
+        rows of 1 of them.",
+        "i" = "Use {.code dplyr::count(data, type)} to see the types."
+      ))
+    }
+    if (model_type == "LengthStructured" && by_age %in% types) {
+      cli::cli_abort(c(
+        "x" = "The data have {.val {by_age}} rows, but {.arg model_type} is
+        {.val LengthStructured}.",
+        "i" = "A length-structured model has no ages, so it reads {input} by
+        length bin. Give the rows as {.val {by_length}}, with the lower edge
+        of each population length bin in {.var length}.",
+        "i" = "Use {.code dplyr::filter(data, type == '{by_age}')} to find the
+        rows."
+      ))
+    }
   }
   invisible(TRUE)
 }
@@ -2769,7 +2848,8 @@ population_length_bins <- function(data) {
 }
 
 # The population length bins are the same in every year, and each row gives
-# the lower edge of 1 bin. The model does not read them, and
+# the lower edge of 1 bin. An age-structured model reads them only for
+# maturity_at_length and fecundity_at_length rows, and otherwise
 # initialize_fims() warns that they are not used.
 validate_population_length_bins <- function(data) {
   population_rows <- dplyr::filter(
@@ -2966,6 +3046,16 @@ add_population_length_bins <- function(data, length_bins) {
 #' they need 1 row for each model age. Fecundity-at-age rows can differ by
 #' sex or area, so the schedule core checks that each has 1 row for each age
 #' in each year it gives.
+#'
+#' Fecundity and maturity can also be given by length, as
+#' `fecundity_at_length` and `maturity_at_length` rows. Each gives the value
+#' of 1 population length bin, with the bin's lower edge in `length`, and
+#' follows the timing rules of the rows by age. Both can differ by sex or
+#' area, so the schedule core checks that each has 1 row for each population
+#' length bin in each year it gives.
+#'
+#' A model reads fecundity by age or by length, not both, and the same for
+#' maturity. A length-structured model reads only the rows by length.
 #' ### Ages
 #' Ages must be whole numbers, so FIMS cannot model an age of 1.5. The
 #' youngest model age is the age at which fish recruit to the population. So,
@@ -3103,8 +3193,9 @@ add_population_length_bins <- function(data, length_bins) {
 #' @param length_bins The lower edges of the population length bins, such as
 #'   `seq(10, 80, by = 5)`. The last bin is as wide as the bin before it.
 #'   A length-structured model counts its fish in these bins. An
-#'   age-structured model does not use them, and `initialize_fims()` warns
-#'   when they are given. `NULL`, the default, takes them from the
+#'   age-structured model reads them only for `fecundity_at_length` and
+#'   `maturity_at_length` rows, and `initialize_fims()` warns when the model
+#'   reads no such rows. `NULL`, the default, takes them from the
 #'   `length_bin` rows with `fleet = NA`, if the data have any. Given bins are
 #'   added to the data as those rows, and stop `FIMSFrame()` if the data have
 #'   such rows with other lengths.
@@ -3172,7 +3263,8 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL,
     data,
     !.data$type %in% c(
       "age_to_length_conversion", "weight_at_age", "ageing_error",
-      "fecundity_at_age", "maturity_at_age"
+      "fecundity_at_age", "fecundity_at_length", "maturity_at_age",
+      "maturity_at_length"
     )
   ) |>
     dplyr::pull(.data[["year"]])
@@ -3207,6 +3299,7 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL,
   validate_uncertainty(data)
   validate_observation_support(data)
 
+  validate_inputs_by_age_or_length(data, model_type)
   if (model_type == "LengthStructured") {
     validate_length_structured_data(data, dimensions_given)
     ages <- integer()
@@ -3332,12 +3425,18 @@ FIMSFrame <- function(data, ages = NULL, length_bins = NULL, years = NULL,
       years = start_year:(end_year + 1)
     )
   }
-  validate_maturity_at_age(data)
-  validate_fecundity_at_age(
-    data,
-    ages = ages,
-    years = start_year:(end_year + 1)
+  validate_input_by_category(
+    data, "fecundity_at_age",
+    bins = ages, years = start_year:(end_year + 1)
   )
+  for (by_length_type in c("fecundity_at_length", "maturity_at_length")) {
+    validate_input_by_category(
+      data, by_length_type,
+      bins = population_length_bins(data), years = start_year:(end_year + 1)
+    )
+  }
+  validate_proportion_mature(data, "maturity_at_age")
+  validate_proportion_mature(data, "maturity_at_length")
   validate_ageing_error(data, ages = ages, years = years)
   validate_conditional_age_at_length(data, ages = ages)
 

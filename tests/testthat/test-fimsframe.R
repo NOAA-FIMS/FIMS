@@ -344,8 +344,8 @@ test_that("`FIMSFrame()` accepts population length bins that do not line up with
   #' @description Test that population length bins that cover the fleet length bins are accepted and do not change the fleet lengths.
   covering_frame <- FIMSFrame(with_population_bins(seq(0, 1150, by = 25)))
   expect_equal(get_lengths(covering_frame), get_lengths(fims_frame))
-  # The model does not read the population bins, so they need not span or
-  # line up with the fleet bins.
+  # An age-structured model reads the population bins only for inputs by
+  # length, so they need not span or line up with the fleet bins.
   #' @description Test that population length bins that start above and end below the fleet length bins are accepted.
   expect_s4_class(
     FIMSFrame(with_population_bins(seq(100, 1050, by = 50))),

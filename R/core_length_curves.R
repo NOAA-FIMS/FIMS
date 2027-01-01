@@ -27,6 +27,13 @@
 # catch at age follow as for retention by age (R/module_retention.R).
 # Discard mortality is read by age.
 #
+# An input with 1 value per population length bin, such as fecundity at
+# length, is read as its mean at age in the same way as such a curve, as a
+# sum over the bins (mean_at_age_of_bins()). With maturity by length, the
+# mature fish of an age are its longer fish. So spawning reads the weight and
+# fecundity of the mature fish, E[m W] / E[m] and E[m f] / E[m], as each part
+# of a fleet's catch below has its own weight (mature_weight_at_age()).
+#
 # The fish a fleet catches are not a random draw of the lengths of their age.
 # So each part p of the catch (selected, retained, and discarded) has its own
 # weight at age, E[p W] / E[p], with W = a L^b from growth, and its own
@@ -137,7 +144,7 @@ curves_at_age <- function(curves, growth, year, edges, by_bin) {
 #'   curves of that year (length_curve()).
 #' @inheritParams curves_at_age
 #' @param varies TRUE when the curves or growth vary by year.
-#' @param n_years The number of model years.
+#' @param n_years The number of years to read, from year 1.
 #' @return A list by curve of `at_age` and `weight`, [year, age] matrices,
 #'   and `key`, 1 key or a list with 1 key per year (NULL with no edges).
 #' @noRd
@@ -412,4 +419,85 @@ pooled_length_key <- function(keys, numbers_by_category, groups, n_years) {
     }, keys, numbers_by_category)
     Reduce(`+`, in_year) / (total[year, ] + 1e-300)
   })
+}
+
+#' The mean at age of an input by population length bin, in every year
+#'
+#' An input such as fecundity at length gives each population length bin 1
+#' value, so the fish of a bin have its value. Its mean at age is
+#'   E[v(L) | a] = sum over bins b of v_b P_b(a),
+#' where P_b(a) is the normal length at age integrated over bin b
+#' (bin_probabilities()). The first bin holds all shorter fish and the last
+#' all longer fish, as in the age-to-length keys. This is exact for values
+#' that step at the bin edges. Gauss-Hermite nodes would read the step at
+#' lengths that move with growth, so the mean would jump as a node crossed an
+#' edge, with no derivative in growth between the jumps.
+#'
+#' @param values A [year, bin] matrix: the model years and the year after the
+#'   last, by population length bin.
+#' @param growth The growth at the time the input is read, with
+#'   `mean_length_at_age` and `sd_length_at_age`: vectors by age, or [year,
+#'   age] matrices.
+#' @param lower_edges The lower edges of the population length bins.
+#' @return A [year, age] matrix with the rows of `values`.
+#' @noRd
+mean_at_age_of_bins <- function(values, growth, lower_edges) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  edges <- edges_from_lower_edges(lower_edges, "population")
+  mean_length <- growth[["mean_length_at_age"]]
+  sd_length <- growth[["sd_length_at_age"]]
+  # Growth by year has the rows of `values` (check_growth_output()).
+  in_row <- function(value, row) {
+    if (is.matrix(value)) value[row, ] else value
+  }
+  # An SD of 0 would put the fish of an age at 1 length, where pnorm() has no
+  # derivative, as in length_distribution().
+  probability_in <- function(row) {
+    bin_probabilities(
+      in_row(mean_length, row), ad_max(in_row(sd_length, row), 1e-8), edges
+    )
+  }
+  # Growth that does not change by year gives 1 set of probabilities.
+  varies <- is.matrix(mean_length) || is.matrix(sd_length)
+  probability <- if (!varies) probability_in(1)
+  n_ages <- length(in_row(mean_length, 1))
+  at_age <- matrix(0, nrow(values), n_ages)
+  for (row in seq_len(nrow(values))) {
+    if (varies) {
+      probability <- probability_in(row)
+    }
+    at_age[row, ] <- RTMB::rowSums(
+      probability *
+        RTMB::matrix(values[row, ], n_ages, ncol(values), byrow = TRUE)
+    )
+  }
+  at_age
+}
+
+#' The weight at age of the mature fish, with maturity by population length
+#' bin, in every year
+#'
+#' The mature fish of an age are its longer fish, so their mean weight,
+#' E[m W] / E[m], is above the mean weight of the age. It is the weight of
+#' the fish a curve with 1 value per length bin picks, as for a part of a
+#' fleet's catch (curves_at_age()).
+#'
+#' @param maturity A [year, bin] matrix of the proportion mature in each
+#'   population length bin: the model years and the year after the last.
+#' @inheritParams mean_at_age_of_bins
+#' @return A [year, age] matrix with the rows of `maturity`.
+#' @noRd
+mature_weight_at_age <- function(maturity, growth, lower_edges) {
+  edges <- edges_from_lower_edges(lower_edges, "population")
+  mature_in_year <- function(year) {
+    list(mature = function(lengths, bin) maturity[year, bin])
+  }
+  # Maturity is data, so comparing its rows does not branch on an AD value.
+  varies <- is.matrix(growth[["mean_length_at_age"]]) ||
+    is.matrix(growth[["sd_length_at_age"]]) || nrow(unique(maturity)) > 1
+  curves_by_year(
+    mature_in_year, growth, edges,
+    by_bin = TRUE, varies = varies, n_years = nrow(maturity)
+  )[["mature"]][["weight"]]
 }

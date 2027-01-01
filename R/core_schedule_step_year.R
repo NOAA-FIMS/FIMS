@@ -304,29 +304,6 @@ schedule_biology <- function(module_parameters, model_data) {
     module_sets(values, prefix, schedule[["sets"]], n_categories)
   }
 
-  # Maturity at the spawning time in each model year and the year after the
-  # last (maturity_by_year()), from the same event time as spawning weight.
-  # Fish in a length bin keep it until the year boundary, so a
-  # length-structured model reads maturity at the bins themselves.
-  # Empirical maturity is data and has no parameters, so every category
-  # reads the same values.
-  maturity <- if (utils::hasName(module_parameters, "Maturity")) {
-    by_set(module_parameters[["Maturity"]], "Maturity")
-  } else {
-    list(set = rep(1, n_categories), values = list(list()))
-  }
-  proportion_mature_by_set <- lapply(maturity[["values"]], function(values) {
-    maturity_by_year(
-      module_types[["maturity"]], values, bins, n_years,
-      population_data[["maturity_inputs"]],
-      if (grows_within_year) {
-        schedule[["event_times"]][["spawning"]][seq_len(n_years)]
-      } else {
-        0
-      }
-    )
-  })
-  proportion_mature <- proportion_mature_by_set[maturity[["set"]]]
   # Growth gives weight at age, or at length in a length-structured model.
   # EWAA growth has no parameters.
   growth_parameters <- if (utils::hasName(module_parameters, "Growth")) {
@@ -361,6 +338,95 @@ schedule_biology <- function(module_parameters, model_data) {
   }
   weight_at_age <- category_weight(growth)
   weight_at_time <- lapply(growth_at_time, category_weight)
+  # Inputs by population length bin, by category (read_category_input()). A
+  # length-structured model reads them at its bins. An age-structured model
+  # reads their mean at age over the length at age of growth at the spawning
+  # time, when spawning reads them (mean_at_age_of_bins()).
+  by_length <- function(type) {
+    if (!utils::hasName(schedule, type)) {
+      return(NULL)
+    }
+    if (bin_column == "length") {
+      return(schedule[[type]])
+    }
+    Map(function(values, set) {
+      if (!is.null(values)) {
+        mean_at_age_of_bins(
+          values, growth_at_time[["spawning"]][[set]],
+          schedule[["population_length_bins"]]
+        )
+      }
+    }, schedule[[type]], growth_parameters[["set"]])
+  }
+  # Maturity at the spawning time in each model year and the year after the
+  # last (maturity_by_year()), from the same event time as spawning weight.
+  # Fish in a length bin keep it until the year boundary, so a
+  # length-structured model reads maturity at the bins themselves.
+  # Empirical maturity is data and has no parameters, so every category
+  # reads the same values. EmpiricalAtLength maturity is data by category.
+  maturity <- if (utils::hasName(module_parameters, "Maturity")) {
+    by_set(module_parameters[["Maturity"]], "Maturity")
+  } else {
+    list(set = rep(1, n_categories), values = list(list()))
+  }
+  maturity_at_length <- by_length("maturity_at_length")
+  proportion_mature <- if (!is.null(maturity_at_length)) {
+    lapply(maturity_at_length, function(values) {
+      maturity_by_year(
+        module_types[["maturity"]], list(), bins, n_years,
+        list(maturity_at_length = values)
+      )
+    })
+  } else {
+    proportion_mature_by_set <- lapply(maturity[["values"]], function(values) {
+      maturity_by_year(
+        module_types[["maturity"]], values, bins, n_years,
+        population_data[["maturity_inputs"]],
+        if (grows_within_year) {
+          schedule[["event_times"]][["spawning"]][seq_len(n_years)]
+        } else {
+          0
+        }
+      )
+    })
+    proportion_mature_by_set[maturity[["set"]]]
+  }
+  # Fecundity by category at the bins, or NULL for a category with no
+  # fecundity data.
+  fecundity <- by_length("fecundity_at_length") %||%
+    schedule[["fecundity_at_age"]]
+  spawning_weight <- weight_at_time[["spawning"]]
+  # With maturity by length, the mature fish of an age are its longer fish,
+  # so they weigh more than the mean fish of the age, and with fecundity by
+  # length they spawn more. Spawning multiplies proportion mature by weight
+  # and fecundity at age, so an age-structured model reads these for the
+  # mature fish, E[m W] / E[m] and E[m f] / E[m]. Spawning output per fish is
+  # then E[m f], not E[m] E[f]. Fecundity by age is the same for every fish of
+  # an age, and a length-structured model multiplies bin by bin, so neither
+  # needs this.
+  if (bin_column == "age" && !is.null(maturity_at_length)) {
+    lower_edges <- schedule[["population_length_bins"]]
+    fecundity_by_bin <- if (utils::hasName(schedule, "fecundity_at_length")) {
+      schedule[["fecundity_at_length"]]
+    }
+    for (category in seq_len(n_categories)) {
+      maturity_values <- schedule[["maturity_at_length"]][[category]]
+      growth_of_category <- growth_at_time[["spawning"]][[
+        growth_parameters[["set"]][category]
+      ]]
+      spawning_weight[[category]] <- mature_weight_at_age(
+        maturity_values, growth_of_category, lower_edges
+      )
+      if (!is.null(fecundity_by_bin[[category]])) {
+        # An age with no mature fish has E[m] of 0, so 1e-300 keeps its
+        # fecundity at 0, not 0 / 0.
+        fecundity[[category]] <- mean_at_age_of_bins(
+          maturity_values * fecundity_by_bin[[category]],
+          growth_of_category, lower_edges
+        ) / (proportion_mature[[category]] + 1e-300)
+      }
+    }
+  }
   # Natural mortality by category, from the NaturalMortality form with the
   # category's set of values, and the category's weight at age for a form
   # that reads weight.
@@ -386,7 +452,7 @@ schedule_biology <- function(module_parameters, model_data) {
   )
   categories <- category_biology(
     module_parameters, schedule, by_set, mortality_M, proportion_mature,
-    weight_at_age, weight_at_time[["spawning"]], fleets
+    weight_at_age, spawning_weight, fecundity, fleets
   )
   labels <- category_labels(schedule[["categories"]])
   # 1 value or 1 per age (check_rows_by_age()).
@@ -517,7 +583,10 @@ weight_by_year <- function(weight_at_age, n_years, n_bins) {
 #' @param mortality_M,proportion_mature,weight_at_age,spawning_weight_at_age
 #'   By category, [year, age] matrices. Proportion mature and spawning weight
 #'   are at the spawning fraction, and weight at age at the start of the
-#'   year.
+#'   year. Spawning weight is the mean weight of the mature fish.
+#' @param fecundity By category, a [year, age] matrix of the mean fecundity
+#'   of the mature fish at the spawning fraction, or NULL for a category with
+#'   no fecundity data.
 #' @param fleets The biology by fleet (fleet_biology()).
 #' @return A list by category with `mortality_M`, `mortality_F`,
 #'   `mortality_F_capture` (with retention only), `mortality_Z`, `fleets`
@@ -530,9 +599,8 @@ weight_by_year <- function(weight_at_age, n_years, n_bins) {
 #' @noRd
 category_biology <- function(module_parameters, schedule, by_set,
                              mortality_M, proportion_mature, weight_at_age,
-                             spawning_weight_at_age, fleets) {
+                             spawning_weight_at_age, fecundity, fleets) {
   population <- module_parameters[["Population"]]
-  fecundity_at_age <- schedule[["fecundity_at_age"]]
   female <- by_set(population["proportion_female"], "Population")
   shares <- if (utils::hasName(population, "recruitment_proportion")) {
     by_set(population["recruitment_proportion"], "Population")
@@ -578,11 +646,11 @@ category_biology <- function(module_parameters, schedule, by_set,
       weight_at_age = weight_at_age[[category]],
       spawning_weight_at_age = spawning_weight_at_age[[category]],
       # With no fecundity data, spawning output is spawning biomass
-      # (read_fecundity()).
-      fecundity_at_age = if (is.null(fecundity_at_age[[category]])) {
+      # (read_category_input()).
+      fecundity_at_age = if (is.null(fecundity[[category]])) {
         spawning_weight_at_age[[category]]
       } else {
-        fecundity_at_age[[category]]
+        fecundity[[category]]
       },
       proportion_female =
         female[["by_category"]][[category]][["proportion_female"]],
@@ -759,8 +827,10 @@ year_step_inputs <- function(categories, fleets, n_years, labels, bins,
       'dplyr::filter(parameters, module_name == "Maturity")',
     spawning_weight_at_age =
       'dplyr::filter(get_data(data), type == "weight_at_age")',
-    fecundity_at_age =
-      'dplyr::filter(get_data(data), type == "fecundity_at_age")'
+    fecundity_at_age = paste(
+      "dplyr::filter(get_data(data), type %in%",
+      'c("fecundity_at_age", "fecundity_at_length"))'
+    )
   )
   of_fleet <- function(fleet, condition) {
     sprintf('dplyr::filter(parameters, fleet == "%s"%s)', fleet, condition)

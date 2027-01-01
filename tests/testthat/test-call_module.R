@@ -175,8 +175,8 @@ expect_tape_matches_r <- function(evaluate, taped, label) {
 # (5 years), spawning biomass and phi_0 of a stock-recruit form, and the
 # unfished numbers at age (R0 of 1e6, M of 0.2) and cohort deviations of
 # Equilibrium initial numbers. Weight at age is data_big's in year 1, the
-# WeightBased reference age is the oldest age, and Empirical maturity is the
-# default logistic curve.
+# WeightBased reference age is the oldest age, and Empirical and
+# EmpiricalAtLength maturity are the default logistic curve.
 form_inputs <- list(
   x = ages,
   age = ages,
@@ -189,6 +189,7 @@ form_inputs <- list(
     dplyr::pull(observed),
   reference_age = max(ages),
   maturity_at_age = stats::plogis(ages, location = 2, scale = 1),
+  maturity_at_length = stats::plogis(ages, location = 2, scale = 1),
   unfished_numbers_at_age = 1e6 * exp(-0.2 * (seq_along(ages) - 1)),
   cohort_log_devs = c(0.3, -0.2, 0.1, rep(0, length(ages) - 3))
 )

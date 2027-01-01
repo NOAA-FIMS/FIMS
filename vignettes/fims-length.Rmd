@@ -321,6 +321,57 @@ A length-structured model keeps the number of fish in each bin, so their lengths
 
 The 2 model types also differ for fish near $-a / b$. In a length-structured model, fish do not shrink, so the spread carries some of them past $-a / b$ each year and the mean length of old fish keeps rising. In an age-structured model, the mean length at age approaches $-a / b$.
 
+### Categories in a length-structured model
+
+A length-structured model can be split by sex or maturity stage, as an age-structured model can (see `vignette("fims-partition")`). Its growth rows can name a sex or stage, such as `sex = "female"`, so each can have its own growth matrix and recruit size. An age-structured model shares growth across categories.
+
+A model split this way needs `fecundity_at_length` rows for each sex or stage. `EmpiricalAtLength` maturity reads `maturity_at_length` rows, which can also differ by sex or stage (see `vignette("fims-input-data")`). For a stock that stops molting at maturity, such as snow crab, the immature stage gets maturity and fecundity 0 and the mature stage gets maturity 1, so only mature fish count toward spawning biomass and spawning output.
+
+Here immature fish mature by a logistic curve of length, so half of the immature fish at 500 mm mature each year. Every fish is female.
+
+```{r maturity-stages}
+# Maturity and fecundity of each stage, 1 row per population length bin.
+stage_rows <- function(type, observed, unit, maturity) {
+  tibble::tibble(
+    type = type, fleet = NA_character_, age = NA_real_, length = lower_edges,
+    timing = NA_real_, observed = observed, unit = unit,
+    uncertainty = NA_character_, maturity = maturity
+  )
+}
+data_stages <- data_big |>
+  dplyr::filter(type %in% c("catch", "index", "length_comp")) |>
+  dplyr::bind_rows(
+    stage_rows("maturity_at_length", 0, "proportion", "immature"),
+    stage_rows("maturity_at_length", 1, "proportion", "mature"),
+    stage_rows("fecundity_at_length", 0, "eggs", "immature"),
+    stage_rows("fecundity_at_length", (lower_edges + 25)^3, "eggs", "mature")
+  ) |>
+  FIMSFrame(model_type = "LengthStructured", length_bins = lower_edges)
+parameters_stages <- setup_default_parameters(data_stages) |>
+  add_partition(maturity = c("immature", "mature")) |>
+  add_recruitment_split(maturity = c(immature = 1, mature = 0)) |>
+  add_transition(
+    transition_name = "Maturing", axis = "maturity", from = "immature",
+    to = "mature", module_type = "Logistic", inflection_point = 500,
+    slope = 0.02, estimation_type = "constant"
+  )
+# proportion_female needs 1 row per category.
+female <- dplyr::filter(parameters_stages, label == "proportion_female")
+parameters_stages <- parameters_stages |>
+  dplyr::filter(label != "proportion_female") |>
+  dplyr::bind_rows(dplyr::mutate(
+    female[c(1, 1), ],
+    maturity = c("immature", "mature"), value = 1
+  ))
+fit_stages <- initialize_fims(parameters_stages, data_stages) |>
+  fit_fims(optimize = FALSE)
+get_estimates(fit_stages) |>
+  dplyr::filter(label == "spawning_biomass", year == 1) |>
+  dplyr::select(label, maturity, estimated)
+```
+
+The mature stage holds all of the spawning biomass in year 1. The row with `maturity` of `NA` is the sum over both stages.
+
 ### Growth checks
 
 `initialize_fims()` stops when:

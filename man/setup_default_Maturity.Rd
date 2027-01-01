@@ -11,12 +11,17 @@ setup_default_Maturity(data, module_type = "Logistic")
 your long input data.}
 
 \item{module_type}{A string specifying the type of maturity module. The
-available options are Logistic, Empirical.
+available options are Logistic, Empirical, EmpiricalAtLength.
 \code{"Empirical"} reads the proportion mature at age from the
 \code{maturity_at_age} rows in \code{data}. It has no parameters, so it returns 1
-placeholder row. \code{"Logistic"} is evaluated at the exact ages of the fish
-at the spawning time, age + \code{spawning_fraction}, so its
-\code{inflection_point} is an exact age at the spawning time.}
+placeholder row. \code{"EmpiricalAtLength"} reads the proportion mature in
+each population length bin from the \code{maturity_at_length} rows, which can
+differ by category, such as a mature category with maturity 1. It also
+returns 1 placeholder row. An age-structured model reads their mean at
+age over the length at age of growth at the spawning time. \code{"Logistic"}
+is evaluated at the exact ages of the fish at the spawning time, age +
+\code{spawning_fraction}, so its \code{inflection_point} is an exact age at the
+spawning time.}
 }
 \value{
 A tibble containing default maturity parameters. See \code{\link{setup_default_parameters}}
@@ -42,8 +47,9 @@ conversion rows, as data written for EWAA do. With either default, a
 fleet's own weight-at-age rows give its catch and index weight.
 
 Maturity defaults are also chosen from the data. Models with
-\code{maturity_at_age} data default to \code{"Empirical"} maturity, and all other
-models default to \code{"Logistic"} maturity.
+\code{maturity_at_age} data default to \code{"Empirical"} maturity, models with
+\code{maturity_at_length} data to \code{"EmpiricalAtLength"} maturity, and all other
+models to \code{"Logistic"} maturity.
 
 By default, numbers at age in the first year are the unfished numbers at
 age, scaled by the recruitment deviations of the cohorts in them (the

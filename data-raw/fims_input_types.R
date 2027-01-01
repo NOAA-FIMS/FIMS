@@ -6,9 +6,11 @@ fims_input_types <- c(
   "catch",
   "conditional_age_at_length",
   "fecundity_at_age",
+  "fecundity_at_length",
   "length_bin",
   "length_comp",
   "maturity_at_age",
+  "maturity_at_length",
   "weight_at_age"
 )
 

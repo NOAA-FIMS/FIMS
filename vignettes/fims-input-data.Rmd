@@ -37,7 +37,7 @@ The input data for a FIMS model is a single long data frame with the following c
 
 Two drawbacks of the long format are (1) some information is duplicated, and (2) the long format is harder to read and understand by looking at the raw data frame. To meet this second challenge, the FIMS team is working on functions to summarize, visualize, and check for errors in the input data.
 
-The currently available values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "fecundity_at_age", "ageing_error", and "age_to_length_conversion" types are not currently treated as data in the sense that they are not included in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
+The values for the `type` column are `r glue::glue_collapse(glue::glue('\"{FIMS::fims_input_types}\"'), sep = ", ", last = ", and ")`. The "weight_at_age", "maturity_at_age", "maturity_at_length", "fecundity_at_age", "fecundity_at_length", "ageing_error", and "age_to_length_conversion" types are not data in the likelihood. They are used in the population dynamics calculations or, for "ageing_error", in the expected age compositions and conditional age-at-length.
 
 An optional `disposition` column is described in [Retained and discarded catch](#retained-and-discarded-catch) below.
 
@@ -161,7 +161,7 @@ The input has 1 fewer row than `data_big`. The stored data have that row restore
 
 ### Model dimensions
 
-The model dimensions are the ages and years the population is modeled on, and the population length bins, which an age model does not read. By default, `FIMSFrame()` takes them from the data.
+The model dimensions are the ages and years the population is modeled on, and the population length bins, which an age model reads only for maturity and fecundity by length. By default, `FIMSFrame()` takes them from the data.
 
 The ages run from the youngest to the oldest age of the age compositions and the population weight at age. The years run from the first to the last year of the catch, index and composition rows. Times within a year, such as a survey in July or a fishing season, are in `vignette("fims-timing", package = "FIMS")`. The population length bins come from the `length_bin` rows with `fleet = NA`, described below.
 
@@ -444,7 +444,7 @@ The `length_bin` data type defines length bins without providing length-composit
 
 For `length_bin` rows, the `length` column contains the lower edge of each length bin, the same as for length compositions. The `observed`, `age`, and `uncertainty` columns should usually be `NA`. The `fleet` column identifies which fleet or survey the length bins apply to. A fleet has 1 set of length bins for every year, made from all of its `length_bin` rows whatever their `timing`, so `timing` should be `NA`.
 
-`length_bin` rows with `fleet = NA` and `timing = NA` set the population length bins. The `length_bins` argument of `FIMSFrame()` writes these rows from the lower edges you give it. These bins are for the whole population and do not set bins for any fleet. This differs from `age_to_length_conversion` rows, where `fleet = NA` means the conversion is shared by all fleets. The model does not read the population bins, and `initialize_fims()` warns that they are not used.
+`length_bin` rows with `fleet = NA` and `timing = NA` set the population length bins. The `length_bins` argument of `FIMSFrame()` writes these rows from the lower edges you give it. These bins are for the whole population and do not set bins for any fleet. This differs from `age_to_length_conversion` rows, where `fleet = NA` means the conversion is shared by all fleets. An age-structured model reads the population bins only for `maturity_at_length` and `fecundity_at_length` rows, and otherwise `initialize_fims()` warns that they are not used.
 
 Growth gives the mean and SD of length at each age, and length at age is normal. Each fleet's age-to-length key, the share of fish of each age that fall in each length bin, reads that distribution at the fleet's own bins. For example, the share of age-5 fish in the bin from 250 to 300 mm is the normal probability of a length in that range.
 
@@ -658,6 +658,51 @@ data_with_fecundity <- FIMSFrame(
 get_data(data_with_fecundity) |>
   dplyr::filter(type == "fecundity_at_age") |>
   dplyr::count(timing)
+```
+
+## Maturity and fecundity by length (`type == "maturity_at_length"` and `type == "fecundity_at_length"`)
+
+Maturity and fecundity can also be given by length. Each row gives the value of 1 population length bin, from `length_bins` in `FIMSFrame()` (see "Length bins" above), with the bin's lower edge in `length` and `age = NA`. The `fleet`, `uncertainty`, and `timing` rules are those of the rows by age.
+
+A model reads maturity by age or by length, not both, and the same for fecundity. A length-structured model has no ages, so it reads only the rows by length. `maturity_at_length` rows make `EmpiricalAtLength` the default Maturity form, with a message.
+
+Unlike maturity at age, maturity at length can differ by sex or another category. In a model split by maturity stage, the immature stage can have maturity 0 and the mature stage maturity 1.
+
+Each category needs its own maturity rows, or rows with `NA` on an axis, which cover every level of it. Fecundity rows need a level on every axis (see `vignette("fims-partition")`).
+
+An age-structured model reads each value by length as its mean at age: the sum over bins of each bin's value times the probability that a fish of that age is in the bin at the spawning time. The first bin holds all shorter fish and the last all longer fish. Growth must give length at age, so EWAA growth stops the model.
+
+With maturity by length, the mature fish of an age are its longer fish. So spawning output at age is the sum over bins of maturity times fecundity times the probability of the bin, and spawning biomass uses the weight of the mature fish, not the mean weight of the age.
+
+The example below adds maturity and fecundity by length to an age-structured model of `data_big`. Fish are mature from 450 mm, and their fecundity grows with the cube of length.
+
+```{r data_big-inputs_by_length}
+lower_edges <- seq(0, 1100, by = 50)
+inputs_by_length <- tibble::tibble(
+  type = rep(
+    c("maturity_at_length", "fecundity_at_length"),
+    each = length(lower_edges)
+  ),
+  fleet = NA_character_,
+  age = NA_real_,
+  length = rep(lower_edges, times = 2),
+  timing = NA_real_,
+  observed = c(as.numeric(lower_edges >= 450), 1e-8 * (lower_edges + 25)^3),
+  unit = rep(c("proportion", "million eggs"), each = length(lower_edges)),
+  uncertainty = NA_character_
+)
+# With growth estimated in FIMS, weight at age and the age-to-length
+# conversion come from growth, so those rows are removed.
+data_by_length <- FIMS::data_big |>
+  dplyr::filter(
+    !(type == "weight_at_age" & is.na(fleet)),
+    type != "age_to_length_conversion"
+  ) |>
+  dplyr::bind_rows(inputs_by_length) |>
+  FIMSFrame(length_bins = lower_edges)
+parameters_by_length <- setup_default_parameters(data_by_length)
+dplyr::filter(parameters_by_length, module_name == "Maturity") |>
+  dplyr::select(module_type, label, value, estimation_type)
 ```
 
 ## Ageing error (`type == "ageing_error"`)
