@@ -373,8 +373,8 @@ draw <- function() {
     body = paste(
       "FIMSFrame() reads and checks the rows of each data type, with axis,",
       "key, and disposition columns, timing and fishing windows, inputs such",
-      "as weight, maturity, and fecundity at age, the model type (by age or",
-      "length), and the model ages, years, and length bins."
+      "as maturity and fecundity by age or length bin, the model type, and",
+      "the model ages, years, and length bins."
     ),
     col = user
   )
@@ -1185,8 +1185,9 @@ structure_events <- list(
     title = "Spawning, surveys", at = "at their fractions",
     text = paste(
       "Spawning output sums proportion female \u00d7 N \u00d7 maturity \u00d7",
-      "fecundity at age. A survey reads q \u00d7 selectivity \u00d7 N. Weight,",
-      "length, and maturity at age are read at each event's time."
+      "fecundity, by age or length bin. A survey reads q \u00d7 selectivity",
+      "\u00d7 N. Weight, length, and maturity at age are read at each event's",
+      "time, and inputs by length through the length at age."
     )
   ),
   list(
@@ -1285,8 +1286,8 @@ draw_structure <- function() {
     file = "FIMSFrame() in R/fimsframe.R, and 1 R/data_type_<type>.R per type",
     note = paste(
       "Inputs read as data: weight at age of the population or of a fleet,",
-      "maturity and fecundity at age, ageing error, length bins and the",
-      "age\u00adto\u00adlength conversion."
+      "maturity and fecundity by age or length, ageing error, length bins,",
+      "and the age\u00adto\u00adlength conversion."
     )
   )
   box_row(3, 97, 82.9, 89.8, list(
@@ -1328,7 +1329,8 @@ draw_structure <- function() {
       file = "R/module_<type>.R",
       body = paste(
         "M: AgeSpecific or WeightBased. Growth: EWAA, VonBertalanffySchnute,",
-        "or 2 increment forms. Maturity: Logistic or Empirical."
+        "or 2 increment forms. Maturity: Logistic, Empirical, or",
+        "EmpiricalAtLength."
       )
     ),
     list(
