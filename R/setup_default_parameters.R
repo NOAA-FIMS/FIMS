@@ -619,6 +619,15 @@ setup_default_Population <- function(
 #'
 #' @description
 #' This function sets up default parameters for a selectivity module.
+#'
+#' `"DoubleNormal"` is the double normal with a plateau of Methot and Wetzel
+#' (2013). It has 6 estimated rows: `peak`, `plateau_fraction`, `width_asc`,
+#' `width_desc`, `selectivity_first`, and `selectivity_last`.
+#'
+#' Its 3 constant rows tie the curve to the bins: `first_bin` and `last_bin`,
+#' where `selectivity_first` and `selectivity_last` apply, and `bin_width`,
+#' the shortest plateau. They start at the first and last bin and the median
+#' bin width, and they cannot be estimated. See `vignette("fims-length")`.
 #' @param fleet A string specifying the name of the fleet for which selectivity
 #'   parameters are being created.
 #' @param module_type A string specifying the desired form of selectivity. Allowable
@@ -632,6 +641,10 @@ setup_default_Population <- function(
 #'   is read through the length at age of growth, such as
 #'   `"VonBertalanffySchnute"`, and its defaults start from the fleet's own
 #'   length bins.
+#' @references Methot, R.D., and Wetzel, C.R. 2013. Stock synthesis: a
+#'   biological and statistical framework for fish stock assessment and
+#'   fishery management. Fisheries Research 142: 86-99.
+#'   \doi{10.1016/j.fishres.2012.10.012}
 #' @inherit setup_default_parameters
 #' @return A tibble containing the default selectivity parameters. See \code{\link{setup_default_parameters}}
 #' for full column descriptions.

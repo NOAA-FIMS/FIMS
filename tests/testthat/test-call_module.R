@@ -196,6 +196,11 @@ taped_form_inputs <- c(
   "index_without_q", "spawning_biomass", "phi_0", "unfished_numbers_at_age",
   "cohort_log_devs"
 )
+# The DoubleNormal curve has a kink where x is first_bin or last_bin. At
+# their defaults that is a bin, so central differences miss the derivative.
+# A fit never needs it, as check_double_normal_rows() stops an estimate of
+# either, so they are left off the tape here.
+untaped_labels <- list(DoubleNormal = c("first_bin", "last_bin"))
 declared_forms <- FIMS:::declared_forms()
 form_tables <- Map(function(forms, module_name) {
   input_names <- unique(unlist(lapply(forms, `[[`, "inputs")))
@@ -263,14 +268,19 @@ test_that("every module type in the `call_module()` tables runs, and its tape ma
         label = paste(module, "is.finite(output)")
       )
 
+      untaped <- parameters[
+        intersect(names(parameters), untaped_labels[[module_type]])
+      ]
+      taped <- c(
+        taped_inputs, parameters[setdiff(names(parameters), names(untaped))]
+      )
       # A form that reads only data, such as Empirical maturity, has nothing
       # on the tape.
-      taped <- c(taped_inputs, parameters)
       if (length(taped) == 0) {
         next
       }
       evaluate <- function(taped) {
-        do.call(module_function, c(data_inputs, taped))
+        do.call(module_function, c(data_inputs, untaped, taped))
       }
       expect_tape_matches_r(evaluate, taped, module)
     }

@@ -117,6 +117,7 @@ The column names come from C++ FIMS, so `module_name` holds the module type and 
 - Rows with `module_name = "Data"`, such as `index_log_sd`, replace a value in the `uncertainty` formula, so it can be estimated. A row for a multinomial offset stops, because the offsets are not estimated.
 - `spawning_fraction` and `recruitment_fraction` (Population), `recruitment_lag` (Recruitment), and `transition_fraction` (Transition, from the argument of the same name of `add_transition()`) are schedule inputs. Each is constant, as 1 row or 1 row per year. `recruitment_fraction` may have axis levels, and gives each category that recruits enter 1 time, such as a spring and a fall settlement. The others have `NA` on every axis. `initialize_fims()` stops otherwise. With no row, the lag is 1 and each fraction is 0, the year boundary.
 - `Recruitment` rows have `NA` on every axis, as all categories share 1 stock-recruit curve. `initialize_fims()` stops otherwise.
+- `first_bin`, `last_bin`, and `bin_width` of a `DoubleNormal` curve are constant, as they tie the curve to the bins. Each `last_bin` of a fleet's curve, at any axis level, is above each of its `first_bin` values. `initialize_fims()` stops otherwise (`check_double_normal_rows()`).
 
 ## Which row a category reads
 

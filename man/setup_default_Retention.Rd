@@ -19,7 +19,7 @@ your long input data.}
 
 \item{module_type}{A string specifying the form of retention, 1 of the
 selectivity forms. Allowable forms include
-Logistic, DoubleLogistic, AgeSpecific and the default is
+Logistic, DoubleLogistic, DoubleNormal, AgeSpecific and the default is
 Logistic.}
 
 \item{dimension}{The bins the form reads, written in the \code{dimension}

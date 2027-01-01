@@ -76,6 +76,136 @@ test_that("`double_logistic_selectivity()` works with correct inputs", {
 ## Error handling ----
 # No built-in errors to test.
 
+# double_normal_selectivity ----
+## Setup ----
+# The survey curve of a Gulf of Alaska Pacific cod model run in Stock
+# Synthesis 3.30.25.1, a double normal, in its years before the first time
+# block. Its population bins are 1 cm wide with midpoints 1 to 105 cm, and
+# its first data bin is the 5th. The parameters are those of its ss3.par,
+# and selectivity at each bin is from its Report.sso, which prints 6
+# significant digits.
+cod_survey <- function(x) {
+  FIMS:::double_normal_selectivity(
+    x,
+    peak = 60.2111360580,
+    plateau_fraction = stats::plogis(-10.8148234436),
+    width_asc = exp(5.35326459312),
+    width_desc = exp(4.73034845501),
+    selectivity_first = stats::plogis(-2.99742329175),
+    selectivity_last = stats::plogis(-1.25225773064),
+    first_bin = 5, last_bin = 105, bin_width = 1
+  )
+}
+cod_survey_bins <- c(
+  1:6, 10, 20, 30, 40, 50, 55, 60, 61, 65, 70, 80, 90, 100, 105
+)
+cod_survey_selectivity <- c(
+  0.0019017, 0.00760679, 0.0171153, 0.0304271, 0.0475424, 0.0475428,
+  0.0475482, 0.0479942, 0.0602149, 0.185341, 0.629026, 0.88513, 0.999805,
+  0.999991, 0.907517, 0.615741, 0.256837, 0.222828, 0.222311, 0.22231
+)
+# A dome on ages 1 to 20 whose ends are far from its joins.
+dome <- function(x, first_bin = 1) {
+  FIMS:::double_normal_selectivity(
+    x,
+    peak = 8, plateau_fraction = 0.3, width_asc = 10, width_desc = 20,
+    selectivity_first = 0.05, selectivity_last = 0.4,
+    first_bin = first_bin, last_bin = 20, bin_width = 1
+  )
+}
+
+## IO correctness ----
+test_that("`double_normal_selectivity()` works with correct inputs", {
+  #' @description Test that `double_normal_selectivity()` gives the survey selectivity of a Pacific cod model in Stock Synthesis at 20 of its bins within 5e-6, the precision of its report.
+  expect_equal(
+    object = cod_survey(cod_survey_bins),
+    expected = cod_survey_selectivity,
+    tolerance = 5e-6
+  )
+  #' @description Test that `double_normal_selectivity()` is selectivity_first at first_bin and selectivity_last at last_bin within 1e-6.
+  expect_equal(
+    object = dome(c(1, 20)), expected = c(0.05, 0.4), tolerance = 1e-6
+  )
+  #' @description Test that `double_normal_selectivity()` is 1 within 1e-5 on the plateau, from peak to 8 + 1 + 0.3 (0.99 * 20 - 8 - 1) = 12.24, at least 1 unit from either end, where the joins are about 1 unit wide.
+  expect_equal(
+    object = dome(c(9, 10, 11)), expected = rep(1, 3), tolerance = 1e-5
+  )
+  #' @description Test that `double_normal_selectivity()` on the descending limb, at x = 15 past the end of the plateau at 12.24, is the descending normal scaled to 1 at the plateau and selectivity_last at last_bin, within 1e-6.
+  expect_equal(
+    object = dome(15),
+    expected = 1 + (0.4 - 1) * (exp(-(15 - 12.24)^2 / 20) - 1) /
+      (exp(-(20 - 12.24)^2 / 20) - 1),
+    tolerance = 1e-6
+  )
+  #' @description Test that `double_normal_selectivity()` below first_bin is its value at first_bin times (x / first_bin)^2.
+  expect_equal(
+    object = cod_survey(c(0.5, 2.5)),
+    expected = cod_survey(5) * (c(0.5, 2.5) / 5)^2
+  )
+  #' @description Test that `double_normal_selectivity()` above last_bin keeps its value at last_bin.
+  expect_equal(object = dome(c(25, 40)), expected = rep(dome(20), 2))
+})
+
+## Edge handling ----
+test_that("`double_normal_selectivity()` returns correct outputs for edge cases", {
+  at_age <- dome(0:20, first_bin = 0)
+  #' @description Test that `double_normal_selectivity()` with a first_bin of 0, such as age 0, gives a finite value at every age.
+  expect_true(all(is.finite(at_age)))
+  #' @description Test that `double_normal_selectivity()` with a first_bin of 0 gives selectivity_first at age 0.
+  expect_equal(object = at_age[1], expected = 0.05, tolerance = 1e-6)
+})
+
+## Error handling ----
+test_that("`initialize_fims()` returns errors for wrong DoubleNormal inputs", {
+  data <- FIMSFrame(data_big)
+  double_normal <- setup_default_parameters(data) |>
+    dplyr::filter(!(module_name == "Selectivity" & fleet == "fleet1")) |>
+    dplyr::bind_rows(
+      setup_default_Selectivity(data, "fleet1", "DoubleNormal")
+    )
+  #' @description Test that `initialize_fims()` stops for an estimated first_bin, which places the curve on the bins.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(double_normal, estimation_type = dplyr::if_else(
+        label == "first_bin", "fixed_effects", estimation_type
+      )),
+      data
+    ),
+    regexp = "first_bin.*fleet1 Selectivity.*is estimated"
+  )
+  #' @description Test that `initialize_fims()` names both estimated constant inputs, first_bin and last_bin, in 1 message.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(double_normal, estimation_type = dplyr::if_else(
+        label %in% c("first_bin", "last_bin"), "fixed_effects",
+        estimation_type
+      )),
+      data
+    ),
+    regexp = "first_bin.*last_bin.*are estimated"
+  )
+  #' @description Test that `initialize_fims()` stops for a last_bin at or below first_bin.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(double_normal, value = dplyr::if_else(
+        label == "last_bin", 1, value
+      )),
+      data
+    ),
+    regexp = "fleet1 Selectivity.*curve has.*last_bin.*at or below.*first_bin"
+  )
+  #' @description Test that `initialize_fims()` stops for a missing last_bin with the message that names the row with no finite value.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(double_normal, value = dplyr::if_else(
+        label == "last_bin", NA_real_, value
+      )),
+      data
+    ),
+    regexp = "no finite value.*last_bin"
+  )
+})
+
 # age_specific_selectivity ----
 ## Setup ----
 # No setup required.

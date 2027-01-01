@@ -162,8 +162,9 @@ test_that("each use of a watched function in the model code is known", {
   # such as the default AgeSpecific selectivity values, and on the rows of
   # growth by year, round() on observed counts and on the times of data rows,
   # sort() on timing labels, flow keys, row numbers and the years in a
-  # message, median() on the ages for a starting value, and which.max() on
-  # the lengths of the names of catch quantities.
+  # message, median() on the ages for a starting value and on the bins for
+  # the DoubleNormal bin width, and which.max() on the lengths of the names
+  # of catch quantities.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
     "data_type_catch.R", "check_catch_link", "which.max",
@@ -181,6 +182,7 @@ test_that("each use of a watched function in the model code is known", {
     "setup_partition.R", "check_fishing_columns", "sort",
     "module_retention.R", "check_discard_data", "sort",
     "module_selectivity.R", "selectivity_forms", "pmin",
+    "module_selectivity.R", "selectivity_forms", "median",
     "setup_transitions.R", "transition_positions", "sort",
     "setup_transitions.R", "transition_proportions", "sort",
     "setup_transitions.R", "add_transition", "median",

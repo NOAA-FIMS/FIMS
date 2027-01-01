@@ -169,6 +169,56 @@ A Retention curve can read length the same way, with `setup_default_Retention(da
 
 When retention rises with length, the kept fish of an age are the longer ones. So the retained and discarded catch each have their own weight at age and length composition. Discard mortality is still read by age.
 
+### A double normal curve
+
+A curve that falls for the longest fish, called dome-shaped, suits gear such as a gillnet, which catches few fish much smaller or larger than its mesh fits. `DoubleNormal` is the double normal with a plateau of Methot and Wetzel (2013). Selectivity rises along a normal curve to 1 at `peak`, stays at 1 on a plateau, and then falls along a second normal curve.
+
+```{r double-normal}
+double_normal <- setup_default_Selectivity(
+  data_4_model, "fleet1", "DoubleNormal",
+  dimension = "length"
+)
+dplyr::select(double_normal, "label", "value", "estimation_type")
+```
+
+The 6 estimated rows are where the plateau starts (`peak`), where it ends (`plateau_fraction`), the width of each limb in length units squared (`width_asc` and `width_desc`), and the selectivity at `first_bin` and `last_bin` (`selectivity_first` and `selectivity_last`). `plateau_fraction` places the end of the plateau as a share of the lengths from `peak` plus `bin_width` to just below `last_bin`.
+
+They start as a dome on fleet1's length bins. `peak` is half way from the first to the last bin midpoint, 575 mm, `plateau_fraction` is 0.5, and the square root of each width is 275 mm, a quarter of the range of the bins. Selectivity is 0.01 at `first_bin` and 0.5 at `last_bin`.
+
+The 3 constant rows tie the curve to the bins and can be changed but not estimated. `first_bin` and `last_bin` are the lengths where `selectivity_first` and `selectivity_last` apply, and `bin_width` is the shortest plateau. They start at fleet1's first and last bin midpoints, 25 and 1,125 mm, and its bin width, 50 mm.
+
+Below `first_bin`, selectivity is its value at `first_bin` times (length / `first_bin`)^2, so it falls to 0 at length 0. Above `last_bin`, it keeps its value at `last_bin`. A curve by age works the same way, with ages in place of lengths.
+
+The values of a Stock Synthesis double normal map onto these rows. `peak` is its 1st parameter, `plateau_fraction`, `selectivity_first`, and `selectivity_last` are the logistic of its 2nd, 5th, and 6th, and `width_asc` and `width_desc` are `exp()` of its 3rd and 4th. Values of -999 or below for the 5th or 6th, which turn off the scaling of an end, have no match here.
+
+To match a Stock Synthesis model, `first_bin` is the midpoint of its first population length bin at or above its first data bin, `last_bin` is the midpoint of its last population bin, and `bin_width` is its population bin width. To match its double normal by age, `first_bin` is 0, `last_bin` is the oldest age, and `bin_width` is 1.
+
+The joins between the pieces of the curve are about 1 length unit wide, so the same values give the same curve only in the same length unit, usually cm.
+
+Here the plateau starts at 450 mm and is short, and the descending limb is narrower than its starting value, so the oldest fish are selected less:
+
+```{r double-normal-at-age}
+dome <- double_normal |>
+  dplyr::mutate(value = dplyr::case_when(
+    label == "peak" ~ 450,
+    label == "plateau_fraction" ~ 0.1,
+    label == "width_desc" ~ 150^2,
+    .default = value
+  ))
+fit_dome <- initialize_fims(
+  dplyr::bind_rows(other_rows, dome), data_4_model
+) |>
+  fit_fims(optimize = FALSE)
+estimates_dome <- get_estimates(fit_dome)
+mortality_at_age <- estimates_dome |>
+  dplyr::filter(label == "mortality_F", year == 1)
+fleet1_fmort <- estimates_dome |>
+  dplyr::filter(label == "Fmort", fleet == "fleet1", year == 1)
+round(mortality_at_age[["estimated"]] / fleet1_fmort[["estimated"]], 3)
+```
+
+Selectivity at age is highest, 0.99, at ages 3 and 4 and falls to 0.67 by age 12. It stays below 1 at every age, as the lengths of each age spread beyond the plateau.
+
 ### Checks
 
 `initialize_fims()` stops when:
@@ -177,5 +227,11 @@ When retention rises with length, the kept fish of an age are the longer ones. S
 - a curve has 1 value per length bin, but its fleet has no length bins
 - a curve by length bin has no row for 1 of its fleet's length bins
 - a process or prior targets the values of a curve by length bin
+- a `DoubleNormal` `first_bin`, `last_bin`, or `bin_width` is estimated
+- a `DoubleNormal` `last_bin` is at or below its `first_bin`
 
 Questions and ideas are welcome on the [FIMS Discussion Board](https://github.com/orgs/NOAA-FIMS/discussions). Please report bugs on the [Issues page](https://github.com/NOAA-FIMS/FIMS/issues).
+
+## References
+
+Methot, R.D. and Wetzel, C.R. 2013. Stock synthesis: a biological and statistical framework for fish stock assessment and fishery management. Fisheries Research 142: 86-99. [doi:10.1016/j.fishres.2012.10.012](https://doi.org/10.1016/j.fishres.2012.10.012)
