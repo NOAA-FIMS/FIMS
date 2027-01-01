@@ -286,9 +286,10 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
   sd_length <- matrix(0, n_rows, n_ages)
   previous_year <- NULL
   for (year in seq_len(n_rows)) {
-    values <- lapply(parameters, function(value) {
-      if (is.matrix(value)) value[min(year, n_years), ] else value
-    })
+    values <- lapply(
+      parameters, value_in_years,
+      years = year, n_years = n_years
+    )
     reference_lengths <- von_bertalanffy_reference_lengths(
       values[["log_mean_length_old"]],
       values[["log_difference_mean_length_old"]],
@@ -378,17 +379,31 @@ von_bertalanffy_schnute_growth_by_year <- function(inputs, parameters,
     }
   }
 
-  # 1 row per year has 1 value per year, and the year after the last has the
-  # last year's.
-  year_rows <- function(value) {
-    if (is.matrix(value)) value[pmin(seq_len(n_rows), n_years), 1] else value
-  }
   list(
     mean_length_at_age = mean_length,
     sd_length_at_age = sd_length,
-    length_weight_a = exp(year_rows(parameters[["log_length_weight_a"]])),
-    length_weight_b = exp(year_rows(parameters[["log_length_weight_b"]]))
+    length_weight_a = exp(value_in_years(
+      parameters[["log_length_weight_a"]], seq_len(n_rows), n_years
+    )),
+    length_weight_b = exp(value_in_years(
+      parameters[["log_length_weight_b"]], seq_len(n_rows), n_years
+    ))
   )
+}
+
+#' A growth value in some years
+#'
+#' A value by year is a matrix with 1 row per model year. The year after the
+#' last model year reads the last year's row, as the other rates do.
+#'
+#' @param value A value, or a matrix with 1 row per model year.
+#' @param years The years to read, from 1 to n_years + 1.
+#' @param n_years The number of model years.
+#' @return The value's row in each year, or the value when it does not vary
+#'   by year.
+#' @noRd
+value_in_years <- function(value, years, n_years) {
+  if (is.matrix(value)) value[pmin(years, n_years), ] else value
 }
 
 #' Mean length at age, von Bertalanffy with Schnute reference lengths
@@ -479,7 +494,7 @@ delta_method_length_sd <- function(age, mean_length, mean_length_young,
   )
   d_ratio_d_k <- (reference_span * exp(-growth_coefficient * reference_span) *
     numerator - age_from_young * exp(-growth_coefficient * age_from_young) *
-    denominator) / (denominator * denominator)
+      denominator) / (denominator * denominator)
   gradient_young <- (1 - ratio) / length_safe
   gradient_old <- ratio / length_safe
   gradient_k <- length_difference * d_ratio_d_k / length_safe
@@ -509,6 +524,213 @@ delta_method_length_sd <- function(age, mean_length, mean_length_young,
     2 * gradient_old * gradient_k * correlation[3] * sd_old * sd_k +
     gradient_k^2 * sd_k^2
   ad_max(mean_length * sqrt(ad_max(variance_log_length, 0)), 1e-8)
+}
+
+# Increment growth -------------------------------------------------------------
+#
+# An increment form gives m(L), the mean length 1 year after a length L, and
+# the spread of that length around m(L). It runs in both model types
+# (R/core_growth_increments.R): a length-structured model reads its growth
+# matrix, and an age-structured model its mean and SD of length at age.
+
+#' The mean length 1 year after a length, a linear increment
+#'
+#' m(L) = L + intercept + slope L. A slope below 0 gives smaller increments
+#' to larger fish, and the mean increment is 0 at L = -intercept / slope.
+#' With intercept Linf (1 - exp(-k)) and slope -(1 - exp(-k)) it is 1 year
+#' of von Bertalanffy growth.
+#'
+#' @param fish_length Lengths.
+#' @param values A list with `increment_intercept` and `increment_slope`.
+#' @return m(L) at each length.
+#' @noRd
+linear_increment <- function(fish_length, values) {
+  fish_length + values[["increment_intercept"]] +
+    values[["increment_slope"]] * fish_length
+}
+
+# The spreads of the length 1 year later around its mean m(L). Each has a
+# `label`, the name of its value in the growth labels (growth_scale and
+# recruit_scale, or growth_sd and recruit_sd), its CDF at lengths x, and its
+# variance, with `spread_value` the scale or the SD.
+# - gamma: the length 1 year later is gamma with mean m(L) and the scale,
+#   so shape m(L) / scale and variance m(L) scale. The SD grows with m(L).
+# - normal: the length 1 year later is normal with mean m(L) and the SD.
+growth_spreads <- list(
+  gamma = list(
+    label = "scale",
+    cdf = function(x, mean_length, spread_value) {
+      RTMB::pgamma(x, shape = mean_length / spread_value, scale = spread_value)
+    },
+    variance = function(mean_length, spread_value) mean_length * spread_value
+  ),
+  normal = list(
+    label = "sd",
+    cdf = function(x, mean_length, spread_value) {
+      RTMB::pnorm(x, mean_length, spread_value)
+    },
+    variance = function(mean_length, spread_value) spread_value^2
+  )
+)
+
+#' Linear increment growth with a gamma spread
+#'
+#' The mean length 1 year after a length L is m(L) = L + intercept + slope L
+#' (linear_increment()), and the length is gamma with mean m(L) and the
+#' growth scale. As in GMACS, the length after the molt is gamma, not the
+#' increment. Recruits have a gamma
+#' length with their mean and scale. See increment_growth() for the outputs.
+#'
+#' @param increment_inputs The inputs (increment_growth_inputs()).
+#' @param increment_intercept,increment_slope The linear increment.
+#' @param log_growth_scale Log of the scale of the gamma spread.
+#' @param log_recruit_mean_length,log_recruit_scale Log of the mean length of
+#'   recruits and of the scale of their gamma spread.
+#' @param log_length_weight_a,log_length_weight_b Log of alpha and beta of
+#'   weight at length, W = alpha L^beta.
+#' @noRd
+linear_gamma_increment_growth <- function(increment_inputs,
+                                          increment_intercept,
+                                          increment_slope, log_growth_scale,
+                                          log_recruit_mean_length,
+                                          log_recruit_scale,
+                                          log_length_weight_a,
+                                          log_length_weight_b) {
+  increment_growth(increment_inputs, list(
+    increment_intercept = increment_intercept,
+    increment_slope = increment_slope, log_growth_scale = log_growth_scale,
+    log_recruit_mean_length = log_recruit_mean_length,
+    log_recruit_scale = log_recruit_scale,
+    log_length_weight_a = log_length_weight_a,
+    log_length_weight_b = log_length_weight_b
+  ))
+}
+
+#' Linear increment growth with a normal spread
+#'
+#' As linear_gamma_increment_growth(), with a normal length 1 year later,
+#' with mean m(L) and the growth SD, the same at every length, as in GMACS.
+#' Recruits have a normal length with their mean and SD.
+#'
+#' @inheritParams linear_gamma_increment_growth
+#' @param log_growth_sd Log of the SD of the normal spread.
+#' @param log_recruit_sd Log of the SD of the length of recruits.
+#' @noRd
+linear_normal_increment_growth <- function(increment_inputs,
+                                           increment_intercept,
+                                           increment_slope, log_growth_sd,
+                                           log_recruit_mean_length,
+                                           log_recruit_sd,
+                                           log_length_weight_a,
+                                           log_length_weight_b) {
+  increment_growth(increment_inputs, list(
+    increment_intercept = increment_intercept,
+    increment_slope = increment_slope, log_growth_sd = log_growth_sd,
+    log_recruit_mean_length = log_recruit_mean_length,
+    log_recruit_sd = log_recruit_sd,
+    log_length_weight_a = log_length_weight_a,
+    log_length_weight_b = log_length_weight_b
+  ))
+}
+
+#' The outputs of an increment form with values by year
+#'
+#' Growth steps at the year boundary, so the fractions of the year are not
+#' read (evaluate_growth()).
+#'
+#' @inheritParams increment_growth
+#' @param inputs The inputs of the form, with `increment_inputs`.
+#' @param fractions Not read.
+#' @return The outputs of increment_growth().
+#' @noRd
+increment_growth_by_year <- function(inputs, parameters, n_years, fractions) {
+  increment_growth(inputs[["increment_inputs"]], parameters, n_years)
+}
+
+#' The outputs of an increment form in either model type
+#'
+#' In a length-structured model, the growth matrix from the spread at the
+#' population bin edges (growth_matrix_from_spread()), the share of recruits
+#' in each bin (recruit_size_from_spread()), and weight at length, alpha
+#' L^beta at the midpoint of each bin, the length the fish of a bin are read
+#' at. In an age-structured model, the mean and SD of length at age
+#' (length_at_age_from_increment()) and alpha and beta, from which
+#' evaluate_growth() gives weight at age.
+#'
+#' The recruits' mean length and spread are 1 value for every year. With
+#' growth values by year, year y's values grow every fish alive at the end
+#' of year y, in both model types. So a length-structured model has 1 growth
+#' matrix per year and the year after the last, which uses the last year's
+#' values, as the other rates do.
+#'
+#' @param inputs The inputs (increment_growth_inputs()).
+#' @param parameters The parameters by name, on the scales the forms take. A
+#'   parameter that varies by year is a matrix with 1 row per model year.
+#' @param n_years Number of model years, read when a parameter varies by
+#'   year.
+#' @return The outputs of the model type (see the top of this file).
+#' @noRd
+increment_growth <- function(inputs, parameters, n_years = NULL) {
+  # RTMB: lets `x[i, ] <- value` store AD values in a plain matrix.
+  "[<-" <- RTMB::ADoverload("[<-")
+  spread <- growth_spreads[[inputs[["spread"]]]]
+  spread_label <- spread[["label"]]
+  by_year <- any(vapply(parameters, is.matrix, logical(1)))
+  n_rows <- if (by_year) n_years + 1 else 1
+  in_year <- function(label, year) {
+    value_in_years(parameters[[label]], year, n_years)
+  }
+  year_values <- lapply(seq_len(n_rows), function(year) {
+    list(
+      increment_intercept = in_year("increment_intercept", year),
+      increment_slope = in_year("increment_slope", year),
+      spread_value = exp(in_year(paste0("log_growth_", spread_label), year))
+    )
+  })
+  recruit_mean_length <- exp(parameters[["log_recruit_mean_length"]])
+  recruit_spread <- exp(parameters[[paste0("log_recruit_", spread_label)]])
+  # alpha and beta of weight at length, 1 value or 1 per row of the outputs.
+  length_weight_a <- exp(in_year("log_length_weight_a", seq_len(n_rows)))
+  length_weight_b <- exp(in_year("log_length_weight_b", seq_len(n_rows)))
+  if (inputs[["model_type"]] == "LengthStructured") {
+    lower_edges <- inputs[["lower_edges"]]
+    midpoints <- inputs[["midpoints"]]
+    growth_matrix <- lapply(year_values, function(values) {
+      growth_matrix_from_spread(
+        lower_edges, linear_increment(midpoints, values), spread,
+        values[["spread_value"]]
+      )
+    })
+    weight_at_length <- matrix(0, n_rows, length(midpoints))
+    for (year in seq_len(n_rows)) {
+      weight_at_length[year, ] <-
+        length_weight_a[min(year, length(length_weight_a))] *
+          midpoints^length_weight_b[min(year, length(length_weight_b))]
+    }
+    return(list(
+      growth_matrix = if (by_year) growth_matrix else growth_matrix[[1]],
+      recruit_size = recruit_size_from_spread(
+        lower_edges, inputs[["recruit_max_length"]], recruit_mean_length,
+        spread, recruit_spread
+      ),
+      weight_at_length = if (by_year) {
+        weight_at_length
+      } else {
+        weight_at_length[1, ]
+      }
+    ))
+  }
+  length_at_age <- length_at_age_from_increment(
+    inputs[["n_ages"]], year_values, recruit_mean_length,
+    sqrt(spread[["variance"]](recruit_mean_length, recruit_spread)), spread,
+    linear_increment
+  )
+  list(
+    mean_length_at_age = length_at_age[["mean"]],
+    sd_length_at_age = length_at_age[["sd"]],
+    length_weight_a = length_weight_a,
+    length_weight_b = length_weight_b
+  )
 }
 
 # Inputs ----------------------------------------------------------------------
@@ -560,6 +782,97 @@ von_bertalanffy_schnute_growth_inputs <- function(data, parameters) {
       reference_age("reference_age_for_length_young"),
       reference_age("reference_age_for_length_old")
     )
+  )
+}
+
+#' The inputs of an increment form: its spread and the model's bins
+#'
+#' A length-structured model reads the lower edges and midpoints of the
+#' population length bins and `recruit_max_length`, the lower edge of the
+#' largest bin recruits enter (recruit_size_from_spread()). It is a constant
+#' input, 1 row for the population, as GMACS gives 1 number of size classes
+#' recruits enter. An age-structured model reads the number of ages, and no
+#' `recruit_max_length`, as its recruits have a length, not a bin.
+#'
+#' @param data The FIMSFrame.
+#' @param parameters The parameter tibble.
+#' @param spread The name of the form's spread in growth_spreads.
+#' @return A list with `increment_inputs`.
+#' @noRd
+increment_growth_inputs <- function(data, parameters, spread) {
+  model_type <- get_model_type(data)
+  recruit_max_rows <- dplyr::filter(
+    parameters,
+    .data[["module_name"]] %in% "Growth",
+    .data[["label"]] %in% "recruit_max_length"
+  )
+  find_rows <- "Find the row with {.code dplyr::filter(parameters, label ==
+    \"recruit_max_length\")}."
+  if (model_type != "LengthStructured") {
+    if (nrow(recruit_max_rows) > 0) {
+      cli::cli_abort(c(
+        "x" = "Growth has a {.val recruit_max_length} row, but the model is
+        {.val {model_type}}.",
+        "i" = "{.val recruit_max_length} is the largest length bin recruits
+        enter in a length-structured model. The recruits of an age-structured
+        model have a length at the youngest age, set by
+        {.val recruit_mean_length}.",
+        "i" = "Remove the row. {find_rows}"
+      ))
+    }
+    return(list(increment_inputs = list(
+      spread = spread, model_type = model_type, n_ages = get_n_ages(data)
+    )))
+  }
+  lower_edges <- population_length_bins(get_data(data))
+  estimation_type <- recruit_max_rows[["estimation_type"]]
+  is_estimated <- !standard_estimation_type(estimation_type) %in%
+    c("constant", NA)
+  if (nrow(recruit_max_rows) != 1 || is_estimated ||
+    !recruit_max_rows[["value"]] %in% lower_edges) {
+    cli::cli_abort(c(
+      "x" = if (nrow(recruit_max_rows) == 0) {
+        "Growth has no {.val recruit_max_length} row."
+      } else if (nrow(recruit_max_rows) > 1) {
+        "Growth has {nrow(recruit_max_rows)} {.val recruit_max_length} rows."
+      } else if (is_estimated) {
+        "The {.val recruit_max_length} row is estimated, as
+        {.val {estimation_type}}."
+      } else {
+        "The {.val recruit_max_length} is {.val {recruit_max_rows[['value']]}},
+        not a lower edge of the population length bins."
+      },
+      "i" = "Growth needs 1 constant {.val recruit_max_length} row whose value
+      is a lower edge of the population length bins,
+      {.val {lower_edges}}. Recruits enter the bins up to the one that starts
+      at {.val recruit_max_length}.",
+      "i" = find_rows
+    ))
+  }
+  list(increment_inputs = list(
+    spread = spread, model_type = model_type, lower_edges = lower_edges,
+    midpoints = length_bin_midpoints(lower_edges),
+    recruit_max_length = recruit_max_rows[["value"]]
+  ))
+}
+
+#' The scale each increment growth parameter is estimated on
+#'
+#' The spread, the recruits' mean length and spread, and alpha and beta of
+#' weight at length are above 0, so they are estimated on the log scale. The
+#' increment's intercept and slope are not transformed, as the slope is
+#' below 0 when larger fish grow less.
+#'
+#' @param rows The Growth rows of the parameter tibble.
+#' @return "log" or NA (no transform) for each row.
+#' @noRd
+increment_working_scale <- function(rows) {
+  log_scale_labels <- c(
+    "growth_scale", "growth_sd", "recruit_mean_length", "recruit_scale",
+    "recruit_sd", "length_weight_a", "length_weight_b"
+  )
+  dplyr::if_else(
+    rows[["label"]] %in% log_scale_labels, "log", NA_character_
   )
 }
 
@@ -1062,7 +1375,10 @@ length_weight_outputs <- c("length_weight_a", "length_weight_b")
 #' @return `growth`, with `weight_at_age` when the module models length.
 #' @noRd
 add_weight_at_age <- function(growth, growth_type) {
-  if (!growth_modules[[growth_type]][["models_length"]]) {
+  # In a length-structured model the module gives weight at length, so it
+  # has no length at age.
+  if (!growth_modules[[growth_type]][["models_length"]] ||
+    utils::hasName(growth, "growth_matrix")) {
     return(growth)
   }
   if (utils::hasName(growth, "weight_at_age")) {
@@ -1099,14 +1415,14 @@ add_weight_at_age <- function(growth, growth_type) {
 #   fraction of each year, called by evaluate_growth(), or NULL for a type
 #   with no parameters.
 # - inputs: its non-parameter inputs, from the data.
-# - models_length: TRUE if it gives length at age, so fleets' age-to-length
-#   keys come from growth.
+# - models_length: TRUE if it gives length at age in an age-structured model,
+#   so fleets' age-to-length keys come from growth.
 # - model_types: the model types it can run in (model_bins in
 #   R/core_model.R). A module of a length-structured model gives the outputs
 #   at the top of this file.
 # - working_scale: the scale each tibble row is estimated on ("log", "logit",
 #   "log_difference" or NA). initialize_fims() transforms them and names them
-#   log_*, logit_* or log_difference_*. Rows labeled reference_age_* are data
+#   log_*, logit_* or log_difference_*. Rows in growth_input_labels are data
 #   (see `inputs`).
 growth_modules <- list(
   EWAA = list(
@@ -1124,7 +1440,36 @@ growth_modules <- list(
     models_length = TRUE,
     model_types = "AgeStructured",
     working_scale = von_bertalanffy_schnute_working_scale
+  ),
+  # The first growth module of a length-structured model is its default
+  # (choose_default_Growth_module_type()).
+  LinearGammaIncrement = list(
+    evaluate = linear_gamma_increment_growth,
+    by_year = increment_growth_by_year,
+    inputs = function(data, parameters) {
+      increment_growth_inputs(data, parameters, "gamma")
+    },
+    models_length = TRUE,
+    model_types = c("AgeStructured", "LengthStructured"),
+    working_scale = increment_working_scale
+  ),
+  LinearNormalIncrement = list(
+    evaluate = linear_normal_increment_growth,
+    by_year = increment_growth_by_year,
+    inputs = function(data, parameters) {
+      increment_growth_inputs(data, parameters, "normal")
+    },
+    models_length = TRUE,
+    model_types = c("AgeStructured", "LengthStructured"),
+    working_scale = increment_working_scale
   )
+)
+
+# Growth rows that are inputs, not parameters: the von Bertalanffy reference
+# ages and the largest bin recruits enter (increment_growth_inputs()).
+growth_input_labels <- c(
+  "reference_age_for_length_young", "reference_age_for_length_old",
+  "recruit_max_length"
 )
 
 #' The growth modules that run in a model type
@@ -1143,7 +1488,10 @@ growth_types_of <- function(model_type) {
 # interpolation SDs may vary by year (von_bertalanffy_schnute_growth_by_year()).
 # The reference ages place the switch from the line to the curve, which the
 # model reads once, and the delta-method SDs and correlations are 1 covariance
-# matrix.
+# matrix. The increment, its spread, and the length-weight parameters of an
+# increment form may vary by year (increment_growth()). The recruits' mean
+# length and spread, and the largest bin they enter, are 1 value for every
+# year.
 growth_declaration <- list(
   forms = NULL,
   owner = "population",
@@ -1166,6 +1514,12 @@ growth_declaration <- list(
     "mean_length_young_growth_coefficient_logit_corr", NA, "no", FALSE,
     "identity", -Inf, Inf, FALSE, NA, NA,
     "mean_length_old_growth_coefficient_logit_corr", NA, "no", FALSE,
-    "identity", -Inf, Inf, FALSE, NA, NA
+    "identity", -Inf, Inf, FALSE, NA, NA,
+    "recruit_mean_length", NA, "no", FALSE, "identity", -Inf, Inf, FALSE, NA,
+    NA,
+    "recruit_scale", NA, "no", FALSE, "identity", -Inf, Inf, FALSE, NA, NA,
+    "recruit_sd", NA, "no", FALSE, "identity", -Inf, Inf, FALSE, NA, NA,
+    "recruit_max_length", NA, "no", FALSE, "identity", -Inf, Inf, FALSE, NA,
+    NA
   )
 )

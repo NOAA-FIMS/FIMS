@@ -3117,10 +3117,10 @@ add_population_length_bins <- function(data, length_bins) {
 #' @param model_type How the model counts its fish: `"AgeStructured"`, the
 #'   default, counts them by age, and `"LengthStructured"` by population
 #'   length bin. A length-structured model is experimental. It needs
-#'   population length bins and a growth module that moves fish between
-#'   them, and FIMS has no such module. It has no ages, so data rows with
-#'   an `age` stop `FIMSFrame()`, and each edge of a fleet's length bins must
-#'   be a population bin edge.
+#'   population length bins and growth that moves fish between them,
+#'   `LinearGammaIncrement` (the default) or `LinearNormalIncrement`. It has
+#'   no ages, so data rows with an `age` stop `FIMSFrame()`, and each edge of
+#'   a fleet's length bins must be a population bin edge.
 #'
 #' @return
 #' An object of the S4 class `FIMSFrame` class, or one of its child classes, is

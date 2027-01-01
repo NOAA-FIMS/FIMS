@@ -120,6 +120,94 @@ test_that("schedule_model() keeps a length-structured model at equilibrium", {
   )
 })
 
+test_that("schedule_model() reports the growth matrix and recruit size of a length-structured model", {
+  local_mocked_bindings(growth_modules = with_bin_shift(0.3, twin[["weight"]]))
+  length_report <- report_at_start(initialize_fims(
+    twin[["length"]][["parameters"]], twin[["length"]][["data"]]
+  ))
+  n_bins <- length(twin[["ages"]])
+  n_years <- get_n_years(twin[["length"]][["data"]])
+  growth_matrix <- diag(0.3, n_bins)
+  growth_matrix[cbind(1:(n_bins - 1), 2:n_bins)] <- 0.7
+  growth_matrix[n_bins, n_bins] <- 1
+  #' @description Test that schedule_model() reports the growth matrix of every model year, flattened by row, where row i is the bin the fish grow from.
+  expect_equal(
+    object = length_report[["growth_matrix"]],
+    expected = list(rep(c(t(growth_matrix)), n_years))
+  )
+  #' @description Test that schedule_model() reports the share of recruits in each length bin.
+  expect_equal(
+    object = length_report[["recruit_size"]],
+    expected = list(c(1, rep(0, n_bins - 1)))
+  )
+
+  # An increment of 300 mm at length 0 in year 2 and 220 mm in the others.
+  length_frame <- length_frame_big()
+  years <- get_start_year(length_frame):get_end_year(length_frame)
+  growth <- setup_default_Growth(length_frame, "LinearGammaIncrement")
+  intercept_rows <- dplyr::filter(growth, label == "increment_intercept")[
+    rep(1, length(years)),
+  ] |>
+    dplyr::mutate(timing = years, value = replace(value, 2, 300))
+  parameters <- suppressMessages(setup_default_parameters(length_frame)) |>
+    dplyr::filter(module_name != "Growth") |>
+    dplyr::bind_rows(
+      dplyr::filter(growth, label != "increment_intercept"),
+      intercept_rows
+    )
+  by_year_report <- report_at_start(initialize_fims(parameters, length_frame))
+  lower_edges <- seq(0, 1100, by = 50)
+  growth_matrix_of <- function(intercept) {
+    FIMS:::growth_matrix_from_spread(
+      lower_edges,
+      FIMS:::linear_increment(lower_edges + 25, list(
+        increment_intercept = intercept, increment_slope = -0.2
+      )),
+      FIMS:::growth_spreads[["gamma"]], 11
+    )
+  }
+  n_cells <- length(lower_edges)^2
+  reported <- function(year) {
+    cells <- (year - 1) * n_cells + seq_len(n_cells)
+    matrix(
+      by_year_report[["growth_matrix"]][[1]][cells],
+      length(lower_edges),
+      byrow = TRUE
+    )
+  }
+  #' @description Test that schedule_model() reports the growth matrix of each year's growth values, year 2's for year 2.
+  expect_equal(
+    object = reported(2),
+    expected = growth_matrix_of(300),
+    tolerance = 1e-12
+  )
+  #' @description Test that schedule_model() reports the growth matrix of the other years' values in those years.
+  expect_equal(
+    object = reported(3),
+    expected = growth_matrix_of(220),
+    tolerance = 1e-12
+  )
+  # Year 2's growth moves the fish from year 2 to year 3, so only the
+  # numbers from year 3 on differ from those with 220 mm in every year.
+  constant_report <- report_at_start(initialize_fims(
+    suppressMessages(setup_default_parameters(length_frame)), length_frame
+  ))
+  numbers_by_year <- function(report) {
+    matrix(
+      report[["numbers_at_length"]][[1]],
+      ncol = length(lower_edges),
+      byrow = TRUE
+    )
+  }
+  difference <- abs(
+    numbers_by_year(by_year_report) - numbers_by_year(constant_report)
+  )
+  #' @description Test that schedule_model() gives the numbers at length of years 1 and 2 with year 2's own growth values, which move the fish at the end of year 2.
+  expect_equal(object = max(difference[1:2, ]), expected = 0)
+  #' @description Test that schedule_model() gives different numbers at length in year 3 with year 2's own growth values.
+  expect_gt(object = max(difference[3, ]), expected = 0)
+})
+
 test_that("schedule_model() gives the first year the recruits of its initial numbers", {
   # An offset of 0.5 on log R0 scales the Equilibrium initial numbers by
   # exp(0.5), so the first year's recruits are R0 exp(0.5) in both models.

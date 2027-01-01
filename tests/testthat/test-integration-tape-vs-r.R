@@ -260,6 +260,26 @@ test_that("each growth option's tape matches plain R", {
       parameters = von_bertalanffy_parameters, data = data_no_length
     )
   )
+  # The increment forms in an age-structured model, and in a
+  # length-structured model of the same data (with_increment_growth() in
+  # helper-integration-tests-setup-function.R, length_frame_big() in
+  # helper-length-structured.R).
+  length_frame <- suppressMessages(length_frame_big())
+  length_defaults <- suppressMessages(setup_default_parameters(length_frame))
+  for (growth_type in c("LinearGammaIncrement", "LinearNormalIncrement")) {
+    growth_cases[[paste(growth_type, "by age")]] <- list(
+      parameters = with_increment_growth(
+        von_bertalanffy_parameters, data_von_bertalanffy, growth_type
+      ),
+      data = data_von_bertalanffy
+    )
+    growth_cases[[paste(growth_type, "by length")]] <- list(
+      parameters = with_increment_growth(
+        length_defaults, length_frame, growth_type
+      ),
+      data = length_frame
+    )
+  }
   for (case in names(growth_cases)) {
     #' @description Test that the tape with each growth option matches plain R near its starting values, with the growth parameters it uses estimated.
     expect_tape_matches_plain_r(

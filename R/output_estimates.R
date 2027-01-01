@@ -243,15 +243,15 @@ parameter_rows <- function(input, obj, gradient, sdreport, values) {
         density_functions[[density[["family"]]]][["distribution"]]
     }
   }
-  # Reference ages are data in the model. They are listed as constants, with
-  # the other growth inputs.
-  reference_ages <- input[["tibble"]] |>
+  # Growth inputs (growth_input_labels), such as the reference ages, are
+  # data in the model, so they are listed as constants.
+  growth_inputs <- input[["tibble"]] |>
     dplyr::filter(
       .data[["module_name"]] == "Growth",
-      grepl("^reference_age", .data[["label"]])
+      .data[["label"]] %in% growth_input_labels
     ) |>
     dplyr::mutate(estimated = .data[["value"]], estimation_type = "constant")
-  dplyr::bind_rows(parameter_table, reference_ages) |>
+  dplyr::bind_rows(parameter_table, growth_inputs) |>
     dplyr::mutate(
       type = "vector",
       year = .data[["timing"]],
@@ -436,7 +436,7 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
     "age_to_length_conversion", "age_to_length_conversion_derived",
     "age_to_length_conversion_derived_used",
     "age_to_length_conversion_selected", "growth_mean_WAA",
-    "growth_mean_LAA", "growth_sd_LAA"
+    "growth_mean_LAA", "growth_sd_LAA", "growth_matrix", "recruit_size"
   )
   rows <- list()
   # A length-structured model names its quantities by length bin.

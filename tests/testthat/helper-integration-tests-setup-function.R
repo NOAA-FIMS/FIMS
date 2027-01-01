@@ -203,3 +203,22 @@ with_delta_method_sd <- function(rows, correlations = c(0.5, 0.2, 0.1)) {
     dplyr::filter(!is_interpolation_sd) |>
     dplyr::bind_rows(delta_method_rows)
 }
+
+# Increment growth forms ----
+#' Replace the growth rows with those of an increment form, all estimated
+#'
+#' Every label of the form is estimated but `recruit_max_length`, which picks
+#' a bin and is an input.
+#'
+#' @param rows Parameter rows, such as from setup_default_parameters().
+#' @param data The FIMSFrame the rows are for.
+#' @param growth_type "LinearGammaIncrement" or "LinearNormalIncrement".
+#'
+#' @return `rows` with the form's default growth rows, estimated.
+with_increment_growth <- function(rows, data, growth_type) {
+  growth <- setup_default_Growth(data, growth_type) |>
+    dplyr::mutate(estimation_type = dplyr::if_else(
+      label == "recruit_max_length", "constant", "fixed_effects"
+    ))
+  dplyr::bind_rows(dplyr::filter(rows, module_name != "Growth"), growth)
+}

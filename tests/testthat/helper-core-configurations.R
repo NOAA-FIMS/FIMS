@@ -3,15 +3,16 @@
 # configuration uses 1 option of the model: a process, a prior, a likelihood,
 # a growth type, a form of a module type with a table of forms, or a data
 # set.
-# helper-ageing-error.R, helper-integration-tests-setup-function.R and
+# helper-ageing-error.R, helper-integration-tests-setup-function.R, and
 # helper-module-forms.R give ageing_error_rows(), with_delta_method_sd() and
-# with_form().
+# with_increment_growth(), and with_form().
 
 #' Model configurations, each with a parameter tibble and a data frame
 #'
-#' @return A named list of 43 configurations. Each is a list with
+#' @return A named list of 45 configurations. Each is a list with
 #'   `parameters` and `data`, a data frame for FIMSFrame(). The data of a
-#'   configuration with von Bertalanffy growth have no weight at age.
+#'   configuration with von Bertalanffy or increment growth have no weight at
+#'   age.
 core_configurations <- function() {
   quiet <- function(expr) suppressMessages(suppressWarnings(expr))
   data_4_model <- FIMSFrame(data_big)
@@ -97,8 +98,9 @@ core_configurations <- function() {
   data_age_only <- dplyr::filter(data_big, type != "length_comp")
 
   # Parameters ----
+  frame_von_bertalanffy <- FIMSFrame(data_von_bertalanffy)
   von_bertalanffy_parameters <- setup_default_parameters(
-    data = FIMSFrame(data_von_bertalanffy)
+    data = frame_von_bertalanffy
   ) |>
     dplyr::mutate(estimation_type = dplyr::if_else(
       module_name == "Growth" & !startsWith(label, "reference_age"),
@@ -304,6 +306,20 @@ core_configurations <- function() {
     ),
     growth_by_year = list(
       parameters = growth_by_year_parameters, data = data_von_bertalanffy
+    ),
+    linear_gamma_increment = list(
+      parameters = with_increment_growth(
+        von_bertalanffy_parameters, frame_von_bertalanffy,
+        "LinearGammaIncrement"
+      ),
+      data = data_von_bertalanffy
+    ),
+    linear_normal_increment = list(
+      parameters = with_increment_growth(
+        von_bertalanffy_parameters, frame_von_bertalanffy,
+        "LinearNormalIncrement"
+      ),
+      data = data_von_bertalanffy
     ),
     caal_key_from_data = list(
       parameters = default_parameters, data = data_caal_key_from_data
