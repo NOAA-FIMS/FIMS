@@ -1124,6 +1124,12 @@ schedule_model <- function(module_parameters, model_data) {
       biology, by_category, fished, model_data
     )
   }
+  # Each category's growth matrix and recruit size, which the report gives
+  # in a length-structured model (report_model()).
+  if (!is.null(biology[["growth_matrix"]])) {
+    model[["biology"]][["growth_matrix"]] <- biology[["growth_matrix"]]
+    model[["biology"]][["recruit_size"]] <- biology[["recruit_size"]]
+  }
   # The names a length-structured model reports, which its densities read.
   if (model_data[["model_type"]] == "LengthStructured") {
     for (name in intersect(

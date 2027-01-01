@@ -1,7 +1,7 @@
 # A length-structured model for tests, and the age-structured model it equals
 #
-# FIMS has no growth module for length-structured models, so the tests
-# add 1, BinShift, with testthat::local_mocked_bindings(). Its population
+# The tests add BinShift, a growth module that makes the length model equal
+# the age model, with testthat::local_mocked_bindings(). Its population
 # length bins have lower edges at the ages - 0.5 and are 1 wide, so the forms
 # read the ages as the bin midpoints. Each year, a share `stay` of the fish
 # in each bin stays in it and the rest grow into the next bin, and the last
@@ -114,4 +114,14 @@ report_at_start <- function(input) {
     input[["parameters"]],
     map = input[["map"]], random = input[["random"]], silent = TRUE
   )$report()
+}
+
+#' A length-structured model of data_big, with bins 50 mm wide from 0
+#'
+#' @return A FIMSFrame of the catch, index, and length compositions.
+length_frame_big <- function() {
+  FIMSFrame(
+    dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
+  )
 }

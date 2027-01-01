@@ -6,12 +6,13 @@
 \usage{
 setup_default_Growth(
   data = NULL,
-  module_type = c("EWAA", "VonBertalanffySchnute")
+  module_type = c("EWAA", "VonBertalanffySchnute", "LinearGammaIncrement",
+    "LinearNormalIncrement")
 )
 }
 \arguments{
 \item{data}{A \code{FIMSFrame} object returned from running \code{\link[=FIMSFrame]{FIMSFrame()}} on
-your long input data. Required when \code{module_type = "VonBertalanffySchnute"}.}
+your long input data. Required for every module type but \code{"EWAA"}.}
 
 \item{module_type}{A character string specifying the type of growth module.
 The default is \code{"EWAA"}.}
@@ -50,6 +51,62 @@ The oldest age is a plus group. It takes the length of the fish that
 enter it, the age before it grown 1 year, and does not average in the
 fish already in it. So its length can drop from 1 year to the next even
 when no fish shrink.
+
+\code{"LinearGammaIncrement"} and \code{"LinearNormalIncrement"} give the mean
+length 1 year after a length \eqn{L} as a linear increment,
+\deqn{m(L) = L + a + b L,}
+where:
+\itemize{
+\item \eqn{a} is \code{increment_intercept}, and
+\item \eqn{b} is \code{increment_slope}, below 0 when larger fish grow less.
+}
+
+The mean increment, \eqn{a + b L}, is 0 at \eqn{L = -a / b}. The length
+1 year later is spread around \eqn{m(L)}: gamma with mean \eqn{m(L)} and
+scale \code{growth_scale} for \code{"LinearGammaIncrement"}, so its variance is
+\eqn{m(L)} times the scale, or normal with SD \code{growth_sd} for
+\code{"LinearNormalIncrement"}. Both spreads follow
+\href{https://github.com/GMACS-project/GMACS_Assessment_code}{GMACS}, a model
+for crab assessments.
+
+Recruits have the same kind of spread, with mean \code{recruit_mean_length}
+and \code{recruit_scale} or \code{recruit_sd}. Both forms run in either model type.
+\code{"LinearGammaIncrement"} is the default of a length-structured model.
+\itemize{
+\item In a length-structured model, the fish of a length bin start at its
+midpoint and grow at the end of each year. The share that ends in each
+bin is the spread between its edges. Fish do not shrink, so a bin keeps
+the fish the spread puts below it, and the last bin takes the fish above
+its lower edge. Recruits enter the bins from the first to the one whose
+lower edge is \code{recruit_max_length}, which takes the recruits above it.
+Weight at length is \code{length_weight_a} times the bin midpoint to the power
+\code{length_weight_b}.
+\item In an age-structured model, length at the youngest age is normal with
+the recruits' mean and SD, and each age grows 1 year from the age before
+it. So each form gives the mean and SD of length at age, and weight at
+age as for von Bertalanffy growth. Growth steps at the year boundary, so
+length at age is the same all year. An age-structured model has no
+\code{recruit_max_length} row.
+}
+
+Fish near \eqn{-a / b} differ between the 2 model types. In a
+length-structured model, fish do not shrink, so the spread carries some of
+them past \eqn{-a / b} each year. In an age-structured model, the mean
+length at age approaches \eqn{-a / b}.
+
+The increment, the spread, and the length-weight values can vary by year.
+Year \eqn{y}'s values grow every fish alive at the end of year \eqn{y},
+in both model types. The recruit values do not vary by year.
+
+The default values are starting points from 2 lengths, \eqn{L_1} and
+\eqn{L_n}. In a length-structured model, \eqn{L_1} is the midpoint of the
+first population length bin and \eqn{L_n} the lower edge of the last. In
+an age-structured model, they are 275 and 725, the von Bertalanffy
+defaults. \code{increment_slope} is -0.2 and \code{increment_intercept} is 0.2
+\eqn{L_n}, so the mean increment is 0 at \eqn{L_n}. 1 year of growth has
+a CV of 0.1 at \eqn{L_n}, and the recruits a CV of 0.1 at \eqn{L_1}.
+\code{recruit_max_length} is \eqn{L_n}, so recruits can enter any bin.
+\code{increment_intercept} and \code{increment_slope} are estimated.
 }
 \examples{
 \dontrun{

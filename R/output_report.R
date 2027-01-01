@@ -212,6 +212,27 @@ report_model <- function(model_data, model, likelihood) {
       )
     }
   }
+  # In a length-structured model, each category's growth matrix in each
+  # model year, flattened by row, where row i is the bin the fish grow from,
+  # and its recruit size. They are by category only, with no pooled value
+  # first, as growth is not pooled over categories.
+  if (utils::hasName(biology, "growth_matrix")) {
+    population_report[["growth_matrix"]] <- lapply(
+      unname(biology[["growth_matrix"]]), function(growth_matrix) {
+        by_year <- if (is.list(growth_matrix)) {
+          growth_matrix[seq_len(n_years)]
+        } else {
+          rep(list(growth_matrix), n_years)
+        }
+        do.call(c, lapply(by_year, flatten_by_year))
+      }
+    )
+    recruit_size <- biology[["recruit_size"]]
+    population_report[["recruit_size"]] <- lapply(
+      seq_len(nrow(recruit_size)),
+      function(category) unname(recruit_size[category, ])
+    )
+  }
   # REPORT() or ADREPORT(), for quantities that get standard errors, each
   # element of a named list under its name. The variables are made in the
   # function's own frame, so a quantity cannot replace a variable here.

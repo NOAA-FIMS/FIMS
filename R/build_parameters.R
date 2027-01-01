@@ -559,8 +559,9 @@ levels_from_map <- function(input) {
 #' growth_modules). This transforms them and renames them log_*, logit_* or
 #' log_difference_*, so the transform is visible. The original label and
 #' value are kept for get_estimates(), which reports them on the natural
-#' scale. von Bertalanffy reference ages are data (see
-#' von_bertalanffy_schnute_growth_inputs()), so they are dropped here.
+#' scale. Growth inputs, such as the von Bertalanffy reference ages
+#' (von_bertalanffy_schnute_growth_inputs()), are data (growth_input_labels),
+#' so they are dropped here.
 #' A row by year reads the other length of its own year, or its only row
 #' (growth_value_in_year()).
 #' @noRd
@@ -604,8 +605,8 @@ growth_to_working_scale <- function(parameters) {
     parameters[["working_scale"]][is_transformed], "_",
     parameters[["label"]][is_transformed]
   )
-  is_reference_age <- is_growth & grepl("^reference_age", parameters[["label"]])
-  dplyr::filter(parameters, !is_reference_age)
+  is_input <- is_growth & parameters[["label"]] %in% growth_input_labels
+  dplyr::filter(parameters, !is_input)
 }
 
 #' The value of a growth parameter in the year of each row

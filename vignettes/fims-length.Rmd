@@ -6,7 +6,7 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
-summary: "How to read a fleet's selectivity or retention by length in an age-structured model, and what it gives at each age"
+summary: "How to read a fleet's selectivity or retention by length in an age-structured model, and how growth moves fish between length bins in a length-structured model"
 ---
 
 ```{r setup, include = FALSE}
@@ -21,7 +21,7 @@ withr::local_options(list(
 ))
 ```
 
-This vignette shows how FIMS models use length, starting with a fleet's selectivity and retention by length in a model of numbers at age.
+This vignette shows how FIMS models use length: a fleet's selectivity and retention by length in a model of numbers at age, and growth in a model of numbers at length.
 
 ## Selectivity by length in an age model
 
@@ -229,6 +229,107 @@ Selectivity at age is highest, 0.99, at ages 3 and 4 and falls to 0.67 by age 12
 - a process or prior targets the values of a curve by length bin
 - a `DoubleNormal` `first_bin`, `last_bin`, or `bin_width` is estimated
 - a `DoubleNormal` `last_bin` is at or below its `first_bin`
+
+## Growth in a length-structured model
+
+A length-structured model tracks numbers by length bin, for stocks that cannot be aged, such as crabs. Fish grow once a year, at the end of the year. For a stock that molts once a year, start the model year at the molt and count the fishery and survey times from it.
+
+The increment growth forms give the mean length after 1 year of growth of a fish of length L:
+
+$$m(L) = L + a + b L$$
+
+where:
+
+- $a$ is `increment_intercept`, the mean increment of a fish of length 0.
+- $b$ is `increment_slope`, the change in the mean increment for each unit of length. With $b$ below 0, the mean increment $a + b L$ falls as fish get longer and is 0 at $L = -a / b$.
+
+The lengths after growth spread around $m(L)$. `LinearGammaIncrement` has a gamma spread with scale `growth_scale`, so the variance is $m(L)$ times the scale. `LinearNormalIncrement` has a normal spread with SD `growth_sd`. Both spreads follow [GMACS](https://github.com/GMACS-project/GMACS_Assessment_code), a model for crab assessments.
+
+Here is the default growth of a length-structured model with 23 bins, 50 mm wide with lower edges from 0 to 1,100 mm. `setup_default_parameters()` chooses it, with a message to review the values before a fit.
+
+```{r increment-growth}
+data_length <- FIMSFrame(
+  dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
+  model_type = "LengthStructured",
+  length_bins = seq(0, 1100, by = 50)
+)
+increment_growth <- setup_default_Growth(data_length, "LinearGammaIncrement")
+increment_growth |>
+  dplyr::select("label", "value", "estimation_type") |>
+  dplyr::mutate(value = as.character(value))
+```
+
+The starting values come from the bins. The intercept is 220 mm, 0.2 times the last lower edge, and the slope is -0.2, so the mean increment is 0 at 1,100 mm. A scale of 11 gives 1 year of growth a CV of 0.1 at 1,100 mm, and only the intercept and slope are estimated.
+
+Row i of the growth matrix is the share of the fish of bin i that grow into each bin, from the spread around $m(L)$ at the midpoint of bin i. Fish do not shrink, so the share below the upper edge of bin i stays in bin i. The last bin holds every fish above its lower edge, so each row sums to 1.
+
+`get_report()` gives every model year's growth matrix in `growth_matrix`, flattened by row, and the share of recruits in each bin in `recruit_size`. Here are the first rows of year 1's matrix at the starting values, with the rows and columns named by the lower edges of the bins:
+
+```{r growth-matrix}
+fit_growth <- initialize_fims(
+  setup_default_parameters(data_length), data_length
+) |>
+  fit_fims(optimize = FALSE)
+growth_report <- get_report(fit_growth)
+lower_edges <- seq(0, 1100, by = 50)
+n_bins <- length(lower_edges)
+growth_matrix <- matrix(
+  growth_report[["growth_matrix"]][[1]][seq_len(n_bins^2)],
+  n_bins,
+  byrow = TRUE,
+  dimnames = list(from = lower_edges, to = lower_edges)
+)
+round(growth_matrix[1:4, 1:9], 3)
+```
+
+A fish in the first bin, at its midpoint of 25 mm, has a mean length of 240 mm a year later, so most move to the bins from 150 to 300 mm.
+
+Recruits enter with the same kind of spread, around `recruit_mean_length` with `recruit_scale`, here 25 mm and 0.25. They enter the bins up to the one whose lower edge is `recruit_max_length`, and that bin holds every recruit above its lower edge.
+
+Weight at length is `length_weight_a` times the bin midpoint to the power `length_weight_b`.
+
+Growth values can be given by year, with 1 row per model year and the year in `timing`. Year y's increment and spread move the fish from year y to year y + 1. The recruit values cannot vary by year.
+
+### The same growth in an age model
+
+An age-structured model reads the same rows, without `recruit_max_length`. The fish of the youngest age have the recruits' mean and spread of length. Each year, a cohort's mean length becomes the mean of $m(L)$ over its lengths, and its variance adds the spread of growth.
+
+Length at age is normal, as with the other growth forms, so selectivity by length and weight at age read it in the same way. With a linear $m(L)$, the mean and SD are exact, and with a normal spread, length at age is exactly normal. The starting values come from the default von Bertalanffy lengths, 275 and 725 mm.
+
+```{r increment-growth-by-age}
+growth_by_age <- setup_default_Growth(data_4_model, "LinearGammaIncrement")
+fit_increment <- initialize_fims(
+  dplyr::bind_rows(
+    dplyr::filter(other_rows, module_name != "Growth"),
+    selectivity_by_length,
+    growth_by_age
+  ),
+  data_4_model
+) |>
+  fit_fims(optimize = FALSE)
+report_increment <- get_report(fit_increment)
+ages <- get_ages(data_4_model)
+tibble::tibble(
+  age = ages,
+  mean_length = report_increment[["growth_mean_LAA"]][[1]][seq_along(ages)],
+  sd_length = report_increment[["growth_sd_LAA"]][[1]][seq_along(ages)]
+) |>
+  dplyr::mutate(dplyr::across(c("mean_length", "sd_length"), round))
+```
+
+A length-structured model keeps the number of fish in each bin, so their lengths can take any shape. An age-structured model assumes a normal length at each age, so the survivors of a fleet that takes the longer fish of an age keep the same mean length. Use a length-structured model when length drives what happens to the fish, such as a size limit or a molt that stops at maturity.
+
+The 2 model types also differ for fish near $-a / b$. In a length-structured model, fish do not shrink, so the spread carries some of them past $-a / b$ each year and the mean length of old fish keeps rising. In an age-structured model, the mean length at age approaches $-a / b$.
+
+### Growth checks
+
+`initialize_fims()` stops when:
+
+- an increment form has no row for 1 of its values, or a row it does not read, such as `growth_sd` with `LinearGammaIncrement`
+- `growth_scale`, `growth_sd`, `recruit_mean_length`, `recruit_scale`, `recruit_sd`, `length_weight_a`, or `length_weight_b` is at or below 0
+- `LinearGammaIncrement` has an `increment_intercept` at or below 0 or an `increment_slope` at or below -1, as the mean of a gamma spread must be above 0
+- a length-structured model has no `recruit_max_length` row, more than 1, 1 that is estimated, or 1 that is not a lower edge of the population bins
+- an age-structured model has a `recruit_max_length` row
 
 Questions and ideas are welcome on the [FIMS Discussion Board](https://github.com/orgs/NOAA-FIMS/discussions). Please report bugs on the [Issues page](https://github.com/NOAA-FIMS/FIMS/issues).
 

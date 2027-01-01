@@ -314,13 +314,12 @@ choose_default_Growth_module_type <- function(data) {
   model_type <- get_model_type(data)
   if (model_type != "AgeStructured") {
     growth_types <- growth_types_of(model_type)
-    if (length(growth_types) == 0) {
-      cli::cli_abort(c(
-        "x" = "FIMS has no growth module for a {.val {model_type}} model.",
-        "i" = "A length-structured model needs growth that moves fish between
-        length bins."
-      ))
-    }
+    cli::cli_inform(c(
+      "Growth defaults to {.val {growth_types[1]}} in a {.val {model_type}}
+      model. Review the growth values before fitting.",
+      "i" = "Use {.fn setup_default_Growth} to choose a different Growth
+      module explicitly."
+    ))
     return(growth_types[1])
   }
 
@@ -423,8 +422,60 @@ choose_default_Growth_module_type <- function(data) {
 #' enter it, the age before it grown 1 year, and does not average in the
 #' fish already in it. So its length can drop from 1 year to the next even
 #' when no fish shrink.
+#'
+#' `"LinearGammaIncrement"` and `"LinearNormalIncrement"` give the mean
+#' length 1 year after a length \eqn{L} as a linear increment,
+#' \deqn{m(L) = L + a + b L,}
+#' where:
+#' * \eqn{a} is `increment_intercept`, and
+#' * \eqn{b} is `increment_slope`, below 0 when larger fish grow less.
+#'
+#' The mean increment, \eqn{a + b L}, is 0 at \eqn{L = -a / b}. The length
+#' 1 year later is spread around \eqn{m(L)}: gamma with mean \eqn{m(L)} and
+#' scale `growth_scale` for `"LinearGammaIncrement"`, so its variance is
+#' \eqn{m(L)} times the scale, or normal with SD `growth_sd` for
+#' `"LinearNormalIncrement"`. Both spreads follow
+#' [GMACS](https://github.com/GMACS-project/GMACS_Assessment_code), a model
+#' for crab assessments.
+#'
+#' Recruits have the same kind of spread, with mean `recruit_mean_length`
+#' and `recruit_scale` or `recruit_sd`. Both forms run in either model type.
+#' `"LinearGammaIncrement"` is the default of a length-structured model.
+#' * In a length-structured model, the fish of a length bin start at its
+#'   midpoint and grow at the end of each year. The share that ends in each
+#'   bin is the spread between its edges. Fish do not shrink, so a bin keeps
+#'   the fish the spread puts below it, and the last bin takes the fish above
+#'   its lower edge. Recruits enter the bins from the first to the one whose
+#'   lower edge is `recruit_max_length`, which takes the recruits above it.
+#'   Weight at length is `length_weight_a` times the bin midpoint to the power
+#'   `length_weight_b`.
+#' * In an age-structured model, length at the youngest age is normal with
+#'   the recruits' mean and SD, and each age grows 1 year from the age before
+#'   it. So each form gives the mean and SD of length at age, and weight at
+#'   age as for von Bertalanffy growth. Growth steps at the year boundary, so
+#'   length at age is the same all year. An age-structured model has no
+#'   `recruit_max_length` row.
+#'
+#' Fish near \eqn{-a / b} differ between the 2 model types. In a
+#' length-structured model, fish do not shrink, so the spread carries some of
+#' them past \eqn{-a / b} each year. In an age-structured model, the mean
+#' length at age approaches \eqn{-a / b}.
+#'
+#' The increment, the spread, and the length-weight values can vary by year.
+#' Year \eqn{y}'s values grow every fish alive at the end of year \eqn{y},
+#' in both model types. The recruit values do not vary by year.
+#'
+#' The default values are starting points from 2 lengths, \eqn{L_1} and
+#' \eqn{L_n}. In a length-structured model, \eqn{L_1} is the midpoint of the
+#' first population length bin and \eqn{L_n} the lower edge of the last. In
+#' an age-structured model, they are 275 and 725, the von Bertalanffy
+#' defaults. `increment_slope` is -0.2 and `increment_intercept` is 0.2
+#' \eqn{L_n}, so the mean increment is 0 at \eqn{L_n}. 1 year of growth has
+#' a CV of 0.1 at \eqn{L_n}, and the recruits a CV of 0.1 at \eqn{L_1}.
+#' `recruit_max_length` is \eqn{L_n}, so recruits can enter any bin.
+#' `increment_intercept` and `increment_slope` are estimated.
 #' @param data A `FIMSFrame` object returned from running [FIMSFrame()] on
-#'   your long input data. Required when `module_type = "VonBertalanffySchnute"`.
+#'   your long input data. Required for every module type but `"EWAA"`.
 #' @param module_type A character string specifying the type of growth module.
 #'   The default is `"EWAA"`.
 #' @return
@@ -445,7 +496,10 @@ choose_default_Growth_module_type <- function(data) {
 #' }
 setup_default_Growth <- function(
   data = NULL,
-  module_type = c("EWAA", "VonBertalanffySchnute")
+  module_type = c(
+    "EWAA", "VonBertalanffySchnute", "LinearGammaIncrement",
+    "LinearNormalIncrement"
+  )
 ) {
   # Input check
   module_type <- rlang::arg_match(module_type)
@@ -483,12 +537,16 @@ setup_default_Growth <- function(
 
   if (is.null(data)) {
     cli::cli_abort(c(
-      "{.fn setup_default_Growth} requires {.var data} when {.code module_type = \"VonBertalanffySchnute\"}.",
-      "i" = "VonBertalanffySchnute defaults use the model ages to choose reference ages."
+      "{.fn setup_default_Growth} requires {.var data} when
+      {.code module_type = \"{module_type}\"}.",
+      "i" = "Its defaults use the model ages or length bins."
     ))
   }
 
   is.FIMSFrame(data)
+  if (module_type %in% c("LinearGammaIncrement", "LinearNormalIncrement")) {
+    return(increment_growth_defaults(data, module_type))
+  }
 
   ages <- get_ages(data)
   if (length(ages) == 0 || all(is.na(ages))) {
@@ -545,6 +603,53 @@ setup_default_Growth <- function(
     )
 
   return(default)
+}
+
+#' The default rows of an increment growth form
+#'
+#' The values come from the lengths of the model (setup_default_Growth()).
+#'
+#' @param data A FIMSFrame.
+#' @param module_type `"LinearGammaIncrement"` or `"LinearNormalIncrement"`.
+#' @return The Growth rows of the parameter tibble.
+#' @noRd
+increment_growth_defaults <- function(data, module_type) {
+  is_length_model <- get_model_type(data) == "LengthStructured"
+  if (is_length_model) {
+    lower_edges <- population_length_bins(get_data(data))
+    smallest <- length_bin_midpoints(lower_edges)[1]
+    largest <- max(lower_edges)
+  } else {
+    smallest <- 275
+    largest <- 725
+  }
+  spread <- if (module_type == "LinearGammaIncrement") "scale" else "sd"
+  # A CV of 0.1: the gamma variance is the mean times the scale.
+  spread_value <- function(mean_length) {
+    if (spread == "scale") 0.01 * mean_length else 0.1 * mean_length
+  }
+  labels <- c(
+    "increment_intercept", "increment_slope", paste0("growth_", spread),
+    "recruit_mean_length", paste0("recruit_", spread),
+    if (is_length_model) "recruit_max_length",
+    "length_weight_a", "length_weight_b"
+  )
+  values <- c(
+    0.2 * largest, -0.2, spread_value(largest), smallest,
+    spread_value(smallest), if (is_length_model) largest, 2.5e-11, 3
+  )
+  setup_default_parameters_template(n_parameters = length(labels)) |>
+    dplyr::mutate(
+      module_name = "Growth",
+      module_type = .env$module_type,
+      label = labels,
+      age = NA_real_,
+      value = values,
+      estimation_type = dplyr::if_else(
+        labels %in% c("increment_intercept", "increment_slope"),
+        "fixed_effects", "constant"
+      )
+    )
 }
 
 #' Set up default population parameters

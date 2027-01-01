@@ -52,10 +52,10 @@ missing year does.}
 \item{model_type}{How the model counts its fish: \code{"AgeStructured"}, the
 default, counts them by age, and \code{"LengthStructured"} by population
 length bin. A length-structured model is experimental. It needs
-population length bins and a growth module that moves fish between
-them, and FIMS has no such module. It has no ages, so data rows with
-an \code{age} stop \code{FIMSFrame()}, and each edge of a fleet's length bins must
-be a population bin edge.}
+population length bins and growth that moves fish between them,
+\code{LinearGammaIncrement} (the default) or \code{LinearNormalIncrement}. It has
+no ages, so data rows with an \code{age} stop \code{FIMSFrame()}, and each edge of
+a fleet's length bins must be a population bin edge.}
 }
 \value{
 An object of the S4 class \code{FIMSFrame} class, or one of its child classes, is

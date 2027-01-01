@@ -454,6 +454,37 @@ test_that("each growth option's tape is valid away from the start", {
       nonzero_gradient = von_bertalanffy_names
     )
   )
+  # The increment forms in an age-structured model, and in a
+  # length-structured model of the same data (with_increment_growth() in
+  # helper-integration-tests-setup-function.R, length_frame_big() in
+  # helper-length-structured.R).
+  length_frame <- suppressMessages(length_frame_big())
+  length_defaults <- suppressMessages(setup_default_parameters(length_frame))
+  for (growth_type in c("LinearGammaIncrement", "LinearNormalIncrement")) {
+    spread <- if (growth_type == "LinearGammaIncrement") "scale" else "sd"
+    increment_names <- paste0("Growth.", c(
+      "increment_intercept", "increment_slope",
+      paste0("log_growth_", spread), "log_recruit_mean_length",
+      paste0("log_recruit_", spread)
+    ))
+    growth_cases[[paste(growth_type, "by age")]] <- list(
+      parameters = with_increment_growth(
+        von_bertalanffy_parameters, data_von_bertalanffy, growth_type
+      ),
+      data = data_von_bertalanffy,
+      nonzero_gradient = c(
+        increment_names, "Growth.log_length_weight_a",
+        "Growth.log_length_weight_b"
+      )
+    )
+    growth_cases[[paste(growth_type, "by length")]] <- list(
+      parameters = with_increment_growth(
+        length_defaults, length_frame, growth_type
+      ),
+      data = length_frame,
+      nonzero_gradient = increment_names
+    )
+  }
   for (case in names(growth_cases)) {
     growth_case <- growth_cases[[case]]
     retape <- retape_difference(

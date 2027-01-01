@@ -43,7 +43,8 @@ initialize_model_data <- function(parameters, data, axes = character(0)) {
   # When growth models length, fleets' age-to-length keys come from growth,
   # otherwise from the fixed key in the data. A length-structured model has
   # a key from its population bins to each fleet's (population_to_fleet_key()).
-  growth_models_length <- growth_modules[[growth_type]][["models_length"]]
+  growth_models_length <- growth_modules[[growth_type]][["models_length"]] &&
+    model_type == "AgeStructured"
   length_bins <- resolve_fleet_length_bins(
     get_data(data),
     allow_global_conversion_fallback = !growth_models_length

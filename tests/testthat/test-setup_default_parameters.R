@@ -115,6 +115,24 @@ test_that("`setup_default_parameters()` defaults to VonBertalanffySchnute when w
   clear()
 })
 
+test_that("`setup_default_parameters()` defaults to LinearGammaIncrement in a length-structured model", {
+  withr::local_options(rlib_message_verbosity = "default")
+  length_frame <- length_frame_big()
+  #' @description Test that `setup_default_parameters()` says which growth a length-structured model defaults to.
+  expect_message(
+    result <- setup_default_parameters(length_frame),
+    regexp = "Growth defaults to \"LinearGammaIncrement\""
+  )
+  growth_type <- result |>
+    dplyr::filter(.data[["module_name"]] == "Growth") |>
+    dplyr::pull(.data[["module_type"]]) |>
+    unique()
+  #' @description Test that a length-structured model defaults to LinearGammaIncrement growth, the first growth module of its model type.
+  expect_equal(object = growth_type, expected = "LinearGammaIncrement")
+
+  clear()
+})
+
 test_that("`setup_default_parameters()` warns when the only weight-at-age rows have a fleet name and fixed conversion rows are present", {
   fleet_only_data <- data_big |>
     dplyr::mutate(
@@ -466,15 +484,6 @@ test_that("`setup_default_parameters()` returns correct error messages", {
   expect_error(
     object = setup_default_parameters(data = "not_a_fimsframe"),
     regexp = "FIMSFrame"
-  )
-  length_frame <- FIMSFrame(
-    dplyr::filter(data_big, type %in% c("catch", "index", "length_comp")),
-    model_type = "LengthStructured", length_bins = seq(0, 1100, by = 50)
-  )
-  #' @description Test that `setup_default_parameters()` stops a length-structured model, for which FIMS has no growth module.
-  expect_error(
-    object = setup_default_parameters(length_frame),
-    regexp = "no growth module for a \"LengthStructured\" model"
   )
 
   clear()

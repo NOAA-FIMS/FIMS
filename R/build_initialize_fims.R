@@ -977,12 +977,8 @@ check_model_type_pieces <- function(parameters, data) {
     cli::cli_abort(c(
       "x" = "Growth is {.val {growth_type}}, which does not run in a
       {.val {model_type}} model.",
-      "i" = if (length(growth_types) > 0) {
-        "The growth modules of a {.val {model_type}} model are
-        {.val {growth_types}}."
-      } else {
-        "FIMS has no growth module for a {.val {model_type}} model."
-      }
+      "i" = "The growth modules of a {.val {model_type}} model are
+      {.val {growth_types}}."
     ))
   }
   if (model_type == "AgeStructured") {
@@ -1730,6 +1726,88 @@ check_initialize_inputs <- function(parameters, data) {
   check_growth_process_labels(growth)
   if ("VonBertalanffySchnute" %in% growth[["module_type"]]) {
     validate_von_bertalanffy_schnute_growth_inputs(growth)
+  }
+  increment_forms <- c("LinearGammaIncrement", "LinearNormalIncrement")
+  growth_type <- intersect(growth[["module_type"]], increment_forms)
+  if (length(growth_type) == 1) {
+    validate_increment_growth_inputs(growth, growth_type)
+  }
+  invisible(TRUE)
+}
+
+#' Check the rows of an increment growth form
+#'
+#' Each label of the form has rows, no row has a label the form does not
+#' read, and each value the model estimates on the log scale is above 0
+#' (increment_working_scale()). The gamma form also needs a mean length after
+#' growth above 0 at every length. recruit_max_length is checked against the
+#' bins when the model is built (increment_growth_inputs()).
+#'
+#' @param growth The Growth rows of the parameter tibble.
+#' @param growth_type The increment form, such as "LinearGammaIncrement".
+#' @noRd
+validate_increment_growth_inputs <- function(growth, growth_type) {
+  check_growth_rows <- "Check the Growth rows with
+    {.code dplyr::filter(parameters, module_name == \"Growth\")}."
+  form_labels <- setdiff(
+    names(formals(growth_modules[[growth_type]][["evaluate"]])),
+    "increment_inputs"
+  )
+  form_labels <- sub("^log_", "", form_labels)
+  values <- dplyr::filter(
+    add_process_columns(growth), is.na(.data[["target_label"]])
+  )
+  missing_labels <- setdiff(form_labels, values[["label"]])
+  if (length(missing_labels) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {growth_type}} growth has no {.val {missing_labels}}
+      row{?s}.",
+      "i" = "{.fn setup_default_Growth} writes every label of the form.",
+      "i" = check_growth_rows
+    ))
+  }
+  form_labels <- c(form_labels, "recruit_max_length")
+  extra_labels <- setdiff(values[["label"]], form_labels)
+  if (length(extra_labels) > 0) {
+    cli::cli_abort(c(
+      "x" = "{.val {growth_type}} growth has {.val {extra_labels}} row{?s},
+      which it does not read.",
+      "i" = "Its labels are {.val {form_labels}}.",
+      "i" = check_growth_rows
+    ))
+  }
+  is_log <- increment_working_scale(values) %in% "log"
+  is_not_positive <- is_log & !(is.finite(values[["value"]]) &
+    values[["value"]] > 0)
+  if (any(is_not_positive)) {
+    cli::cli_abort(c(
+      "x" = "The {.val {growth_type}} {.val
+      {unique(values[['label']][is_not_positive])}} {?is/are}
+      {.val {values[['value']][is_not_positive]}}.",
+      "i" = "Growth values estimated on the log scale must be above 0.",
+      "i" = check_growth_rows
+    ))
+  }
+  if (growth_type == "LinearGammaIncrement") {
+    # The gamma spread has mean m(L) = a + (1 + b) L, which must be above 0.
+    # a above 0 and b above -1 keep it above 0 at every length from 0.
+    value <- values[["value"]]
+    is_out <- (values[["label"]] == "increment_intercept" &
+      !(is.finite(value) & value > 0)) |
+      (values[["label"]] == "increment_slope" &
+        !(is.finite(value) & value > -1))
+    if (any(is_out)) {
+      cli::cli_abort(c(
+        "x" = "The {.val {growth_type}} {.val
+        {unique(values[['label']][is_out])}} {?is/are}
+        {.val {value[is_out]}}.",
+        "i" = "The mean length after growth, L + {.val increment_intercept} +
+        {.val increment_slope} L, is the mean of a gamma spread, so it must be
+        above 0 at every length. {.val increment_intercept} must be above 0
+        and {.val increment_slope} above -1.",
+        "i" = check_growth_rows
+      ))
+    }
   }
   invisible(TRUE)
 }

@@ -174,7 +174,7 @@ test_that("each use of a watched function in the model code is known", {
     "module_growth.R", "von_bertalanffy_length_at_age", "pmax",
     "module_growth.R", "von_bertalanffy_schnute_growth", "pmax",
     "module_growth.R", "von_bertalanffy_schnute_growth", "pmin",
-    "module_growth.R", "von_bertalanffy_schnute_growth_by_year", "pmin",
+    "module_growth.R", "value_in_years", "pmin",
     "build_parameters.R", "map_levels", "as.integer",
     "build_parameters.R", "check_shared_values", "as.integer",
     "build_parameters.R", "levels_from_map", "as.integer",

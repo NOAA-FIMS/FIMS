@@ -52,6 +52,52 @@ test_that("`setup_default_Growth()` requires empirical weight-at-age data for EW
   clear()
 })
 
+test_that("`setup_default_Growth()` gives the increment forms defaults from the model's lengths", {
+  length_frame <- length_frame_big()
+  gamma <- setup_default_Growth(length_frame, "LinearGammaIncrement")
+  value <- function(rows, label) rows[["value"]][rows[["label"]] == label]
+  # The first bin's midpoint is 25 mm and the last bin starts at 1100 mm.
+  #' @description Test that the length-structured defaults of LinearGammaIncrement approach the last bin, start recruits at the first midpoint, and let recruits enter any bin.
+  expect_equal(
+    object = c(
+      value(gamma, "increment_intercept") / -value(gamma, "increment_slope"),
+      value(gamma, "recruit_mean_length"), value(gamma, "recruit_max_length")
+    ),
+    expected = c(1100, 25, 1100)
+  )
+  # A gamma spread with mean m and scale s has CV sqrt(s / m).
+  #' @description Test that the default gamma spreads have a CV of 0.1 at the last bin and at the recruits' mean.
+  expect_equal(
+    object = sqrt(c(
+      value(gamma, "growth_scale") / 1100, value(gamma, "recruit_scale") / 25
+    )),
+    expected = c(0.1, 0.1)
+  )
+  #' @description Test that the increment is estimated and the other default growth values are constant.
+  expect_equal(
+    object = gamma[["label"]][gamma[["estimation_type"]] == "fixed_effects"],
+    expected = c("increment_intercept", "increment_slope")
+  )
+  normal <- setup_default_Growth(FIMSFrame(data_big), "LinearNormalIncrement")
+  #' @description Test that the age-structured defaults of LinearNormalIncrement have SD labels and no recruit_max_length.
+  expect_equal(
+    object = normal[["label"]],
+    expected = c(
+      "increment_intercept", "increment_slope", "growth_sd",
+      "recruit_mean_length", "recruit_sd", "length_weight_a",
+      "length_weight_b"
+    )
+  )
+  #' @description Test that the age-structured defaults of LinearNormalIncrement start recruits at 275 mm with an SD of 27.5 mm, a CV of 0.1.
+  expect_equal(
+    object = value(normal, "recruit_mean_length") +
+      c(0, value(normal, "recruit_sd")),
+    expected = c(275, 302.5)
+  )
+
+  clear()
+})
+
 ## Edge handling ----
 # Please remove/comment out the test template below if no edge cases are being tested.
 # No edge cases to test.
@@ -62,6 +108,11 @@ test_that("`setup_default_Growth()` returns correct error messages", {
   expect_error(
     object = setup_default_Growth(module_type = "invalid"),
     regexp = "not \"invalid\""
+  )
+  #' @description Test that the increment forms need data, as their defaults read the model's lengths.
+  expect_error(
+    object = setup_default_Growth(module_type = "LinearNormalIncrement"),
+    regexp = "requires `data`"
   )
 
   clear()
