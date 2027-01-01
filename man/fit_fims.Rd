@@ -107,6 +107,14 @@ are estimated. If all fixed effects are held constant, the random-effects
 model is evaluated without an outer optimizer. If every value is held
 constant, use \code{optimize = FALSE}.
 
+With \code{\link[=add_reference_points]{add_reference_points()}}, the model is fitted without its reference
+points. They are added after the fit, at the estimates, so they do not
+change the estimates, and the sdreport gives their standard errors. For a
+target that no F reaches, \code{fit_fims()} warns, and the target's reference
+points are \code{NA}. With \code{optimize = FALSE}, they are solved at the starting
+values. \code{\link[=get_obj]{get_obj()}} of a fit read from a file solves them again at the
+fit's estimates.
+
 A fit with random effects can need several GB of memory for a long time
 series. While it runs, \code{fit_fims()} records each matrix product as 1 atomic
 operation, with \code{RTMB::TapeConfig(atomic = "enable")}. This gives the same

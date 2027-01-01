@@ -52,6 +52,11 @@ simulate_fims <- function(fit, number_of_simulations = 1,
                           random_effects = c("keep", "redraw")) {
   random_effects <- match.arg(random_effects)
   input <- get_input(fit)
+  # A fit with no reference points in its report, such as a failed fit, has
+  # no roots to start from, so they are not solved at its point.
+  if (!utils::hasName(get_report(fit), "reference_points")) {
+    input[["model_data"]][["reference_points"]] <- NULL
+  }
   obj <- get_obj(fit)
   fitted_parameters <- obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]])
   lapply(seq_len(number_of_simulations), function(i) {

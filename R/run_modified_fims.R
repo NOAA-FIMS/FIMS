@@ -127,7 +127,8 @@ run_modified_pars_fims <- function(
 #' @param data full dataset used in base model run
 #' @param parameters input parameters used in base FIMS model. Rows with a
 #'   `timing` after the new end year, such as `Fmort`, `log_devs`, and
-#'   `M`, are removed.
+#'   `M`, are removed. It stops if the reference points of
+#'   [add_reference_points()] use a year after the new end year.
 #' @return FIMS model fitted with years of data removed
 #' @export
 #' @keywords diagnostics
@@ -189,6 +190,7 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
           all(.data[["observed"]] %in% -999)),
         .by = dplyr::any_of(c("fleet", "type", "disposition", "unit"))
       )
+    check_reference_years_in_peel(parameters, last_year, years_to_remove)
     # Parameters with a timing, e.g., Fmort, log_devs, and M, keep
     # only their values for the years of the peel
     parameters_mod <- parameters |>
@@ -213,4 +215,31 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
     FIMS::fit_fims(optimize = TRUE)
 
   return(fit)
+}
+
+#' Stop if a peel would drop a year of the reference points
+#'
+#' The reference points keep the user's years, so a peel that ends before
+#' them stops rather than changing the reference period.
+#'
+#' @param parameters The parameter tibble.
+#' @param last_year The last year of the peel.
+#' @param years_to_remove The number of years the peel removes.
+#' @return NULL, invisibly.
+#' @noRd
+check_reference_years_in_peel <- function(parameters, last_year,
+                                          years_to_remove) {
+  reference_years <- parameters[["timing"]][
+    parameters[["module_name"]] %in% "ReferencePoints"
+  ]
+  if (any(reference_years > last_year, na.rm = TRUE)) {
+    cli::cli_abort(c(
+      "x" = "The reference points use years after {last_year}, the last year
+      of the model with {years_to_remove} year{?s} removed.",
+      "i" = "Remove them before a retrospective, with
+      {.code dplyr::filter(parameters, module_name != \"ReferencePoints\")},
+      or choose years that every peel has in {.fn add_reference_points}."
+    ))
+  }
+  invisible(NULL)
 }

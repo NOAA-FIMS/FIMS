@@ -249,11 +249,37 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   # reads the saved model data by name, so a fit saved by another version of
   # FIMS can stop here.
   get_obj_env <- environment()
+  # FIMSFit() computed the fit's report at this point. Evaluating the model
+  # later can move last.par.best.
+  report_point <- obj[["env"]][["fims_report_point"]]
+  if (is.null(report_point)) {
+    report_point <- obj[["env"]][["last.par.best"]]
+  }
+  input <- x@input
   rebuilt_fit <- tryCatch(
-    do.call(
-      fit_fims,
-      c(list(x@input, optimize = FALSE), obj[["env"]][["fit_fims_arguments"]])
-    ),
+    {
+      # fit_fims() solves the reference points at the point where it records
+      # the model, so a fit with reference points is recorded at its
+      # estimates. A fit without them in its report, such as a failed fit,
+      # is recorded without them.
+      if (utils::hasName(x@report, "reference_points")) {
+        input[["parameters"]] <- obj[["env"]][["parList"]](par = report_point)
+      } else {
+        input[["model_data"]][["reference_points"]] <- NULL
+      }
+      # The fit warned for a target that no F reaches when it was made. A
+      # target that the new model reaches differently is caught below.
+      withCallingHandlers(
+        do.call(
+          fit_fims,
+          c(
+            list(input, optimize = FALSE),
+            obj[["env"]][["fit_fims_arguments"]]
+          )
+        ),
+        fims_target_not_reached = function(w) invokeRestart("muffleWarning")
+      )
+    },
     error = function(e) {
       cli::cli_abort(c(
         "x" = "The model of this fit could not be recorded again.",
@@ -278,17 +304,18 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   for (name in c("last.par", "last.par.best", "value.best")) {
     rebuilt[["env"]][[name]] <- obj[["env"]][[name]]
   }
-  # FIMSFit() computed the fit's report at this point. Evaluating the model
-  # later can move last.par.best.
-  report_point <- obj[["env"]][["fims_report_point"]]
-  if (is.null(report_point)) {
-    report_point <- obj[["env"]][["last.par.best"]]
-  }
+  # The starting values are the fit's, wherever the model was recorded.
+  rebuilt[["par"]] <- obj[["par"]]
+  rebuilt[["env"]][["par"]] <- obj[["env"]][["par"]]
   rebuilt_report <- rebuilt[["report"]](report_point)
-  if (!isTRUE(all.equal(rebuilt_report[["jnll"]], x@report[["jnll"]]))) {
+  # Reference points are not in jnll, so they are compared on their own.
+  if (!isTRUE(all.equal(rebuilt_report[["jnll"]], x@report[["jnll"]])) ||
+    !isTRUE(all.equal(
+      rebuilt_report[["reference_points"]], x@report[["reference_points"]]
+    ))) {
     cli::cli_warn(c(
       "!" = "The model recorded again for this fit gives a different
-      {.val jnll} at the fit's estimates.",
+      {.val jnll} or other reference points at the fit's estimates.",
       "i" = "FIMS or the fit's input may have changed since the fit was
       made. Refit the model."
     ))
@@ -404,6 +431,81 @@ methods::setMethod(
       ))
     }
     x@estimates
+  }
+)
+
+#' @return
+#' [get_reference_points()] returns a tibble with 1 row per reference point
+#' and quantity, from [add_reference_points()], with these columns:
+#' * `reference_point`, such as `"unfished"`, `"spr_0.4"`, or
+#'   `"biomass_fraction_0.4"`.
+#' * `quantity`, such as `"F_apical"`, `"spawning_output"`, or
+#'   `"yield_retained"`.
+#' * `fleet`, and 1 column per partition axis, such as `sex`, each `NA`
+#'   where summed.
+#' * `estimated`, and `uncertainty`, its standard error.
+#' * `residual`, SPR at the F found minus its target, on the `"spr"` row of
+#'   each SPR target.
+#' * `status`, on the rows of each SPR target: `"solved"`, or
+#'   `"not reached"` when no F reaches the target, whose rows are then `NA`.
+#'
+#' It stops for a model without reference points, and for a fit that failed
+#' before they were solved.
+#' @export
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setGeneric(
+  "get_reference_points",
+  function(x) standardGeneric("get_reference_points")
+)
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setMethod(
+  "get_reference_points",
+  "FIMSFit",
+  function(x) {
+    model_data <- get_input(x)[["model_data"]]
+    if (!utils::hasName(model_data, "reference_points")) {
+      cli::cli_abort(c(
+        "x" = "The model has no reference points.",
+        "i" = "Add them with {.fn add_reference_points} before
+        {.fn initialize_fims}."
+      ))
+    }
+    axes <- names(model_data[["schedule"]][["categories"]])
+    rows <- get_estimates(x)
+    rows <- rows[rows[["module_name"]] %in% "ReferencePoints", ]
+    if (nrow(rows) == 0) {
+      cli::cli_abort(c(
+        "x" = "The model's reference points were not solved.",
+        "i" = "They are solved at the estimates after the optimizer
+        succeeds, or at the starting values with {.code optimize = FALSE}."
+      ))
+    }
+    table <- tibble::tibble(
+      reference_point = rows[["module_type"]],
+      quantity = rows[["label"]],
+      fleet = rows[["fleet"]],
+      rows[axes],
+      estimated = rows[["estimated"]],
+      uncertainty = rows[["uncertainty"]],
+      residual = NA_real_,
+      status = NA_character_
+    )
+    targets <- paste0("spr_", model_data[["reference_points"]][["spr_targets"]])
+    residuals <- get_report(x)[["reference_point_residuals"]]
+    is_spr <- table[["quantity"]] == "spr" &
+      is.na(table[["fleet"]]) & table[["reference_point"]] %in% targets
+    table[["residual"]][is_spr] <- residuals[
+      match(table[["reference_point"]][is_spr], targets)
+    ]
+    # A target whose residual is NA was not reached.
+    is_target <- table[["reference_point"]] %in% targets
+    table[["status"]][is_target] <- dplyr::if_else(
+      is.na(residuals[match(table[["reference_point"]][is_target], targets)]),
+      "not reached", "solved"
+    )
+    table
   }
 )
 
@@ -815,6 +917,14 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #' model is evaluated without an outer optimizer. If every value is held
 #' constant, use `optimize = FALSE`.
 #'
+#' With [add_reference_points()], the model is fitted without its reference
+#' points. They are added after the fit, at the estimates, so they do not
+#' change the estimates, and the sdreport gives their standard errors. For a
+#' target that no F reaches, `fit_fims()` warns, and the target's reference
+#' points are `NA`. With `optimize = FALSE`, they are solved at the starting
+#' values. [get_obj()] of a fit read from a file solves them again at the
+#' fit's estimates.
+#'
 #' A fit with random effects can need several GB of memory for a long time
 #' series. While it runs, `fit_fims()` records each matrix product as 1 atomic
 #' operation, with `RTMB::TapeConfig(atomic = "enable")`. This gives the same
@@ -945,30 +1055,79 @@ fit_fims <- function(input,
       ), call = fit_fims_env)
     }
   }
-  obj <- withCallingHandlers(
-    RTMB::MakeADFun(
-      function(parameters) fims_model(parameters, model_data),
-      input[["parameters"]],
-      map = input[["map"]],
-      random = if (length(input[["random"]]) > 0) input[["random"]],
-      silent = TRUE
-    ),
-    warning = function(condition) {
-      stop_on_ordinary_number(condition, dropped_value_warning)
-    },
-    error = function(condition) {
-      stop_on_ordinary_number(condition, unordered_value_error)
+  record_model <- function(model_data, parameters) {
+    obj <- withCallingHandlers(
+      RTMB::MakeADFun(
+        function(parameters) fims_model(parameters, model_data),
+        parameters,
+        map = input[["map"]],
+        random = if (length(input[["random"]]) > 0) input[["random"]],
+        silent = TRUE
+      ),
+      warning = function(condition) {
+        stop_on_ordinary_number(condition, dropped_value_warning)
+      },
+      error = function(condition) {
+        stop_on_ordinary_number(condition, unordered_value_error)
+      }
+    )
+    # get_obj() uses these to record the model again for a fit read from a
+    # file (see `fims_session`).
+    obj[["env"]][["fims_session"]] <- fims_session
+    obj[["env"]][["fit_fims_arguments"]] <- list(
+      get_sd = get_sd,
+      report_age_to_length_conversion_derived =
+        report_age_to_length_conversion_derived,
+      jacobian = jacobian
+    )
+    obj
+  }
+  # Reference points are solved at the estimates, so the model is optimized
+  # without them and recorded again with them after the fit
+  # (record_with_reference_points() below). The fit's input keeps the roots
+  # of its solves and the bins with fish, which its report in plain numbers
+  # reads (estimates_table()). A new fit finds them again at its own point.
+  plain_results <- c("log_multiplier_starts", "bins_with_fish")
+  reference_settings <- NULL
+  if (utils::hasName(model_data, "reference_points")) {
+    reference_settings <- model_data[["reference_points"]]
+    # list(NULL) keeps the names, which the model code reads.
+    reference_settings[plain_results] <- list(NULL)
+    model_data[["reference_points"]] <- NULL
+  }
+  # Records the model again at the point of obj, the estimates or the
+  # starting values, with its reference points. Each is solved there in
+  # plain numbers, and its root starts the Newton steps of the new tape,
+  # which give its derivatives (reference_points()). A target that no F
+  # reaches warns here, and its root of NA gives it NA values on the new
+  # tape, so the fit is kept. The reference points feed only REPORT() and
+  # ADREPORT(), so the new tape has the objective and gradient of the fit,
+  # and it takes the fit's point.
+  record_with_reference_points <- function(obj) {
+    parameters <- obj[["env"]][["parList"]](
+      par = obj[["env"]][["last.par.best"]]
+    )
+    with_reference <- model_data
+    with_reference[["reference_points"]] <- reference_settings
+    at_point <- model_predictions(parameters, with_reference)
+    for (name in plain_results) {
+      with_reference[["reference_points"]][[name]] <-
+        at_point[["reference_points"]][[name]]
     }
-  )
-  # get_obj() uses these to record the model again for a fit read from a
-  # file (see `fims_session`).
-  obj[["env"]][["fims_session"]] <- fims_session
-  obj[["env"]][["fit_fims_arguments"]] <- list(
-    get_sd = get_sd,
-    report_age_to_length_conversion_derived =
-      report_age_to_length_conversion_derived,
-    jacobian = jacobian
-  )
+    recorded <- record_model(with_reference, parameters)
+    for (name in c("last.par", "last.par.best", "value.best")) {
+      recorded[["env"]][[name]] <- obj[["env"]][[name]]
+    }
+    # The new tape is recorded at the fit's point, and keeps the starting
+    # values of the 1st tape.
+    recorded[["par"]] <- obj[["par"]]
+    recorded[["env"]][["par"]] <- obj[["env"]][["par"]]
+    # As for the 1st tape, the Hessian of the random effects is taped while
+    # atomic matrix products are on.
+    force(recorded[["env"]][["spHess"]])
+    list(obj = recorded, settings = with_reference[["reference_points"]])
+  }
+  obj <- record_model(model_data, input[["parameters"]])
   # The map can be edited by name after initialize_fims(), so each row's map
   # level is read from the map used here. This comes after RTMB has checked
   # the map, so a map RTMB refuses gets RTMB's message.
@@ -986,6 +1145,13 @@ fit_fims <- function(input,
     input[["parameter_table"]]
   )
   if (!optimize) {
+    # The reference points are solved at the starting values, where the
+    # other derived quantities are reported.
+    if (!is.null(reference_settings)) {
+      recorded <- record_with_reference_points(obj)
+      obj <- recorded[["obj"]]
+      input[["model_data"]][["reference_points"]] <- recorded[["settings"]]
+    }
     initial_fit <- FIMSFit(
       input = input,
       obj = obj,
@@ -1128,6 +1294,11 @@ fit_fims <- function(input,
   }
   time_optimization <- Sys.time() - t0
   cli::cli_inform(c("v" = "Finished optimization"))
+  if (!is.null(reference_settings)) {
+    recorded <- record_with_reference_points(obj)
+    obj <- recorded[["obj"]]
+    input[["model_data"]][["reference_points"]] <- recorded[["settings"]]
+  }
 
   mle_convergence <- check_mle_convergence(
     opt,

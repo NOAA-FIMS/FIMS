@@ -1,7 +1,8 @@
 # per_recruit() gives numbers, spawning output, and catch per recruit at
 # equilibrium. It is the source of unfished numbers at age, the Equilibrium
-# initial numbers, and phi_0 (the spawning output per recruit that the
-# stock-recruit curve reads).
+# initial numbers, phi_0 (the spawning output per recruit that the
+# stock-recruit curve reads), and the reference points
+# (R/core_reference_points.R).
 
 #' Numbers, spawning output, and catch per recruit at equilibrium
 #'

@@ -1,0 +1,179 @@
+---
+title: "Reference points in FIMS"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Reference points in FIMS}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+level: "intermediate-user"
+summary: "How to add SPR reference points, such as F40% and B40%, to a FIMS model and read them with their standard errors"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# Set local options so vignette output is clean and consistent
+# (avoids color codes and subtle formatting in rendered docs)
+withr::local_options(list(
+  cli.num_colors = 1,
+  crayon.enabled = FALSE,
+  pillar.subtle = FALSE,
+  width = 100
+))
+```
+
+## What FIMS computes
+
+A reference point is a level of fishing or of stock size that advice is measured against. FIMS bases them on spawning output per recruit, the spawning output 1 recruit gives over its life when every year has the same biology and F. SPR, the spawning potential ratio, is spawning output per recruit at an F divided by its value with no fishing. So SPR is 1 with no fishing and falls as F rises.
+
+F40% is the F at which SPR is 0.4. Spawning output and yield at F40% are their values per recruit times recruitment. B40% is 40% of unfished spawning output, the spawning output per recruit with no fishing times the same recruitment.
+
+FIMS computes the reference points after the fit, at the estimates. They do not change the likelihood or the estimates. Their standard errors come from the same `sdreport()` as the other derived quantities, so they carry the uncertainty of every estimated parameter.
+
+## Add reference points
+
+`add_reference_points()` adds rows to the parameter tibble. Every choice is yours, so each argument is required. Call it last, after the other steps that add rows.
+
+This example uses `data_big`, with years 1 to 30, ages 1 to 12, and 1 fishing fleet. It asks for F at 8 SPR levels from 0.2 to 0.8, including F35% and F40%, and for B40%. The biology and F are the mean of the last 5 years.
+
+```{r add}
+library(FIMS)
+data_4_model <- FIMSFrame(data_big)
+parameters <- setup_default_parameters(data_4_model) |>
+  add_reference_points(
+    spr_targets = c(0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8),
+    biomass_fractions = 0.4,
+    biology_years = 26:30,
+    biology_statistic = "mean",
+    fishing_years = 26:30,
+    fishing_statistic = "mean",
+    fishing_pattern = "by_fleet",
+    f_shares = NULL,
+    event_year = 30,
+    yield = "retained",
+    yield_fleets = "fleet1",
+    biomass = "spawning_output",
+    recruitment = "mean",
+    recruitment_years = 1:30,
+    f_ages = 2:5,
+    newton_steps = 3
+  )
+```
+
+| Argument | What it sets |
+|---|---|
+| `spr_targets` | The SPR levels to find F for, or `NULL` for none |
+| `biomass_fractions` | The fractions of unfished biomass to report, or `NULL` for none |
+| `biology_years`, `biology_statistic` | The years of M, maturity, fecundity, weight at age, and transitions, and their `"mean"`, `"median"`, or `"geometric_mean"` |
+| `fishing_years`, `fishing_statistic` | The years of F at age, selectivity, retention (the share of the catch kept), and discard mortality, and their statistic |
+| `fishing_pattern`, `f_shares` | How the fleets' F at age is built (see Several fleets below) |
+| `event_year` | The year whose times of spawning, recruitment, and fishing are used |
+| `yield`, `yield_fleets` | The yield to report, `"retained"`, `"total"`, or `"both"`, and the fleets it sums |
+| `biomass` | `"spawning_output"`, from fecundity at age, or `"spawning_biomass"`, from spawning weight at age |
+| `recruitment`, `recruitment_years` | The `"mean"` or `"median"` of the model's recruitment in these years |
+| `f_ages` | The ages of mean F, or `NULL` for none |
+| `newton_steps` | The steps that give each F its standard error (see How each F is found below) |
+
+Proportions that sum to 1 (the fleets' shares of F, the rows of a growth matrix, and the flows of a transition) always take the mean, because a median or geometric mean would not keep their sum at 1.
+
+`recruitment_years` are the years the recruits enter the model, as `expected_recruitment` in `get_estimates()` gives them. With a youngest age of 1, the recruits of year 10 were spawned in year 9.
+
+## Read the reference points
+
+`fit_fims()` solves the reference points after the optimizer, and `get_reference_points()` returns them.
+
+```{r fit}
+fit <- initialize_fims(parameters, data_4_model) |>
+  fit_fims()
+reference_points <- get_reference_points(fit)
+reference_points |>
+  dplyr::filter(
+    reference_point %in%
+      c("unfished", "spr_0.35", "spr_0.4", "biomass_fraction_0.4"),
+    quantity %in% c("F_apical", "spawning_output", "yield_retained"),
+    is.na(fleet)
+  ) |>
+  dplyr::select(reference_point, quantity, estimated, uncertainty, status)
+```
+
+Each row is 1 quantity at 1 reference point. `reference_point` is `"unfished"` for no fishing, `"spr_0.4"` for F40%, and `"biomass_fraction_0.4"` for B40%. `uncertainty` is the standard error.
+
+The quantities are:
+
+* `F_multiplier`, the multiple of the reference F, the mean F of `fishing_years`. A multiplier of 0.5 means every fleet fishes at half its reference F.
+* `F_apical`, the highest F at any age, with the fleets' F summed.
+* `F_mean`, the mean F at the ages in `f_ages`.
+* `F_sum`, the sum of the fleets' `Fmort`, each fleet's F at a selectivity of 1.
+* `spr`, `recruitment`, `spawning_output`, and `spawning_biomass`.
+* `yield_retained`, `yield_discarded_dead`, and `yield_total`, yield in weight.
+
+Each F but `F_sum` is removal F, the F of the fish that die: the fish kept, and the discards that die. `F_sum` is capture F, the F of every fish caught. With no retention (every fish caught is kept), as here, the 2 are the same.
+
+## The per-recruit curve
+
+The SPR targets trace SPR and yield against F.
+
+```{r curve, fig.width = 6, fig.height = 5, fig.alt = "SPR falls from 1 as apical F rises, and yield rises to a peak and then falls."}
+f_apical <- reference_points |>
+  dplyr::filter(is.na(fleet), quantity == "F_apical") |>
+  dplyr::select(reference_point, F_apical = estimated)
+curve <- reference_points |>
+  dplyr::filter(is.na(fleet), quantity %in% c("spr", "yield_retained")) |>
+  dplyr::inner_join(f_apical, by = "reference_point")
+ggplot2::ggplot(curve, ggplot2::aes(F_apical, estimated)) +
+  ggplot2::geom_line() +
+  ggplot2::geom_point() +
+  ggplot2::facet_wrap(~quantity, ncol = 1, scales = "free_y") +
+  ggplot2::labs(x = "Apical F", y = NULL)
+```
+
+Yield here is yield per recruit times mean recruitment. It peaks and then falls as F rises, because more fish are caught before they grow. This is not MSY, which needs a stock-recruitment curve.
+
+## Several fleets
+
+With more than 1 fleet, 1 multiplier scales the F of every fleet. So each SPR target has 1 F, and the fleets keep their shares of it.
+
+`fishing_pattern = "by_fleet"` builds each fleet's F at age from 3 parts, each averaged over `fishing_years`: the total F of all fleets, the fleet's share of it, and the fleet's selectivity. With `f_shares = NULL`, each share is the fleet's share of F in those years. Fixed shares ask another question, such as F40% if fleet1 took 70% of F, with `f_shares = c(fleet1 = 0.7, fleet2 = 0.3)`.
+
+`fishing_pattern = "total"` averages each fleet's F at age as a whole, with `f_shares = NULL`. The 2 differ when a fleet's share or selectivity changes over the years.
+
+## Retained and total yield
+
+A fleet with retention keeps only part of its catch. `yield_retained` is the catch kept, `yield_discarded_dead` is the discards that die, and `yield_total` is all catch, kept and discarded. fleet1 has no retention, so its retained and total yield are equal and its dead discards are 0.
+
+`yield_fleets` names the fleets summed in the rows with no fleet. Every fleet still fishes, and its own yield is in the rows with its name.
+
+## How each F is found
+
+FIMS finds each F in 2 steps. A root finder first finds the multiplier at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error. 1 step is enough from an exact root, and more steps guard against a root that is not exact.
+
+The `residual` column holds SPR at the F found minus its target, on the `spr` row of each target. A residual near 0 shows the root was found.
+
+```{r residual}
+reference_points |>
+  dplyr::filter(quantity == "spr", !is.na(residual)) |>
+  dplyr::select(reference_point, estimated, residual)
+```
+
+## A target that no F reaches
+
+When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches up to an apical F of 20. For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. The fit and the other reference points are kept.
+
+## Reference points at the starting values
+
+`fit_fims(input, optimize = FALSE)` solves the reference points at the starting values, with no standard errors. It is a quick check of the choices before a long fit.
+
+```{r starting-values}
+start <- initialize_fims(parameters, data_4_model) |>
+  fit_fims(optimize = FALSE)
+get_reference_points(start) |>
+  dplyr::filter(reference_point == "spr_0.4", is.na(fleet)) |>
+  dplyr::select(quantity, estimated)
+```
+
+## Credit
+
+SPR reference points such as F35% and F40% come from Clark (1991, 1993). The names of these reference points and their test cases follow the `dev-rp-investigation` branch of FIMS by Matthew Supernaw and Jon Brodziak.
+
+Clark, W.G. 1991. Groundfish exploitation rates based on life history parameters. Canadian Journal of Fisheries and Aquatic Sciences 48(5): 734-750. <https://doi.org/10.1139/f91-088>
+
+Clark, W.G. 1993. The effect of recruitment variability on the choice of a target level of spawning biomass per recruit. Pages 233-246 in G. Kruse, D.M. Eggers, R.J. Marasco, C. Pautzke, and T.J. Quinn II, editors. Proceedings of the International Symposium on Management Strategies for Exploited Fish Populations. Alaska Sea Grant College Program Report AK-SG-93-02, University of Alaska Fairbanks.

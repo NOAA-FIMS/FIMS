@@ -20,6 +20,8 @@
 \alias{get_convergence,FIMSFit-method}
 \alias{get_estimates}
 \alias{get_estimates,FIMSFit-method}
+\alias{get_reference_points}
+\alias{get_reference_points,FIMSFit-method}
 \alias{get_number_of_parameters}
 \alias{get_number_of_parameters,FIMSFit-method}
 \alias{get_run_time}
@@ -65,6 +67,10 @@ get_convergence(x)
 get_estimates(x)
 
 \S4method{get_estimates}{FIMSFit}(x)
+
+get_reference_points(x)
+
+\S4method{get_reference_points}{FIMSFit}(x)
 
 get_number_of_parameters(x)
 
@@ -145,6 +151,25 @@ close to this one with those parameters fixed. A process from
 \code{\link[=add_process]{add_process()}} with \code{cbind()} adds 1 derived-quantity row per pair of its
 parameters, such as \code{inflection_point:slope_correlation}, with the pair's
 correlation and its delta-method standard error.
+
+\code{\link[=get_reference_points]{get_reference_points()}} returns a tibble with 1 row per reference point
+and quantity, from \code{\link[=add_reference_points]{add_reference_points()}}, with these columns:
+\itemize{
+\item \code{reference_point}, such as \code{"unfished"}, \code{"spr_0.4"}, or
+\code{"biomass_fraction_0.4"}.
+\item \code{quantity}, such as \code{"F_apical"}, \code{"spawning_output"}, or
+\code{"yield_retained"}.
+\item \code{fleet}, and 1 column per partition axis, such as \code{sex}, each \code{NA}
+where summed.
+\item \code{estimated}, and \code{uncertainty}, its standard error.
+\item \code{residual}, SPR at the F found minus its target, on the \code{"spr"} row of
+each SPR target.
+\item \code{status}, on the rows of each SPR target: \code{"solved"}, or
+\code{"not reached"} when no F reaches the target, whose rows are then \code{NA}.
+}
+
+It stops for a model without reference points, and for a fit that failed
+before they were solved.
 
 \code{\link[=get_number_of_parameters]{get_number_of_parameters()}} returns a vector of integers specifying the
 number of fixed-effect parameters and the number of random-effect parameters
