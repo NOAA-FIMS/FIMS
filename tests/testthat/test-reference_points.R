@@ -694,6 +694,8 @@ test_that("fit_fims() adds reference points on a 2nd tape after the fit", {
   not_reached <- table[table[["reference_point"]] == "spr_1e-05", ]
   #' @description Test that a target that no F reaches has NA values.
   expect_true(all(is.na(not_reached[["estimated"]])))
+  #' @description Test that a target that no F reaches has no standard errors.
+  expect_true(all(is.na(not_reached[["uncertainty"]])))
   #' @description Test that every row of a target that no F reaches has the status not reached.
   expect_true(all(not_reached[["status"]] == "not reached"))
 })

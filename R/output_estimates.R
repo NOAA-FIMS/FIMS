@@ -542,6 +542,9 @@ reference_point_rows <- function(input, report, sdreport, model) {
     uncertainty <- sdreport[["sd"]][
       names(sdreport[["value"]]) == "reference_points"
     ]
+    # A target that no F reaches is a constant NA on the tape, whose standard
+    # error of 0 would read as known exactly.
+    uncertainty[is.na(report[["reference_points"]])] <- NA_real_
   }
   rows <- tibble::tibble(
     module_name = "ReferencePoints",
