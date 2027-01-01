@@ -44,8 +44,8 @@ double_logistic_selectivity <- function(x, inflection_point_asc, slope_asc,
 
 #' Double normal selectivity
 #'
-#' The double normal with a plateau of Methot and Wetzel (2013), size pattern
-#' 24 and age pattern 20 in Stock Synthesis. A normal ascending limb rises
+#' The double normal with a plateau of Methot and Wetzel (2013), as in Stock
+#' Synthesis. A normal ascending limb rises
 #' from selectivity_first at first_bin to 1 at peak, selectivity is 1 from
 #' peak to top, and a normal descending limb falls to selectivity_last at
 #' last_bin:

@@ -189,9 +189,9 @@ The 3 constant rows tie the curve to the bins and can be changed but not estimat
 
 Below `first_bin`, selectivity is its value at `first_bin` times (length / `first_bin`)^2, so it falls to 0 at length 0. Above `last_bin`, it keeps its value at `last_bin`. A curve by age works the same way, with ages in place of lengths.
 
-The values of a Stock Synthesis double normal (size pattern 24) map onto these rows. `peak` is its 1st parameter, `plateau_fraction`, `selectivity_first`, and `selectivity_last` are the logistic of its 2nd, 5th, and 6th, and `width_asc` and `width_desc` are `exp()` of its 3rd and 4th. Values of -999 or below for the 5th or 6th, which turn off the scaling of an end, have no match here.
+The values of a Stock Synthesis double normal map onto these rows. `peak` is its 1st parameter, `plateau_fraction`, `selectivity_first`, and `selectivity_last` are the logistic of its 2nd, 5th, and 6th, and `width_asc` and `width_desc` are `exp()` of its 3rd and 4th. Values of -999 or below for the 5th or 6th, which turn off the scaling of an end, have no match here.
 
-To match a Stock Synthesis model, `first_bin` is the midpoint of its first population length bin at or above its first data bin, `last_bin` is the midpoint of its last population bin, and `bin_width` is its population bin width. To match its age pattern 20, `first_bin` is 0, `last_bin` is the oldest age, and `bin_width` is 1.
+To match a Stock Synthesis model, `first_bin` is the midpoint of its first population length bin at or above its first data bin, `last_bin` is the midpoint of its last population bin, and `bin_width` is its population bin width. To match its double normal by age, `first_bin` is 0, `last_bin` is the oldest age, and `bin_width` is 1.
 
 The joins between the pieces of the curve are about 1 length unit wide, so the same values give the same curve only in the same length unit, usually cm.
 

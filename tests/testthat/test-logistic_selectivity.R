@@ -79,7 +79,7 @@ test_that("`double_logistic_selectivity()` works with correct inputs", {
 # double_normal_selectivity ----
 ## Setup ----
 # The survey curve of a Gulf of Alaska Pacific cod model run in Stock
-# Synthesis 3.30.25.1, size pattern 24, in its years before the first time
+# Synthesis 3.30.25.1, a double normal, in its years before the first time
 # block. Its population bins are 1 cm wide with midpoints 1 to 105 cm, and
 # its first data bin is the 5th. The parameters are those of its ss3.par,
 # and selectivity at each bin is from its Report.sso, which prints 6
