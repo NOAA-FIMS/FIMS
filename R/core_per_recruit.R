@@ -1,8 +1,9 @@
-# Numbers and spawning output per recruit at equilibrium: per_recruit(), the
-# source of unfished numbers at age, the Equilibrium initial numbers, and
-# phi_0, the spawning output per recruit that the stock-recruit curve reads.
+# per_recruit() gives numbers, spawning output, and catch per recruit at
+# equilibrium. It is the source of unfished numbers at age, the Equilibrium
+# initial numbers, and phi_0 (the spawning output per recruit that the
+# stock-recruit curve reads).
 
-#' Numbers and spawning output per recruit at equilibrium
+#' Numbers, spawning output, and catch per recruit at equilibrium
 #'
 #' The equilibrium repeats the first model year. 1 recruit enters the
 #' population, and each category gets its share at its recruitment time. Each
@@ -32,23 +33,38 @@
 #'
 #' Spawning output per recruit is the sum, over categories and ages, of
 #' numbers at spawning multiplied by proportion female, proportion mature,
-#' and fecundity. Numbers at spawning are the numbers at the last change
+#' and fecundity. Spawning biomass per recruit uses spawning weight at age in
+#' place of fecundity. Numbers at spawning are the numbers at the last change
 #' before it, times their survival since then.
+#'
+#' Catch per recruit is taken as the year step takes it. Over each interval
+#' between events, each fleet catches F dt N (1 - exp(-Z dt)) / (Z dt), with
+#' F its capture F divided by the length of its fishing window
+#' (event_mortality()) and N the numbers at the start of the interval. In a
+#' pulse, each fleet catches F N (1 - exp(-R)) / R, and numbers decline by
+#' exp(-R), where R is the sum of the removal F of the pulse's fleets
+#' (event_pulse()).
 #'
 #' @param events The events of 1 year: the first year of the unfished
 #'   schedule (unfished_schedule()), or a year with fishing at constant
-#'   rates. Pulse catches are not read, so the year has none. Its events at
-#'   the year boundary are not read, as they belong to the next year.
+#'   rates. Its events at the year boundary are not read, as they belong to
+#'   the next year.
 #' @param biology The biology of the population (schedule_biology()), with
 #'   `n_bins`, `by_year`, `fleets`, `proportion_female`, and `transitions`.
+#'   The rates of its first year are read.
 #' @param shares The share of recruits of each category, 0 where recruits do
 #'   not enter.
 #' @param entry The fraction of the first year at which recruits enter each
 #'   category. 0 is the year boundary.
 #' @return A list with `numbers`, numbers per recruit at the start of the
 #'   year, [category, age], whose youngest age holds the recruits at entry,
-#'   `recruits`, the recruits of each category per recruit (`shares`), and
-#'   `spawning_output`, spawning output per recruit.
+#'   `recruits`, the recruits of each category per recruit (`shares`),
+#'   `spawning_output` and `spawning_biomass`, spawning output and spawning
+#'   biomass per recruit, the same by category in
+#'   `spawning_output_by_category` and `spawning_biomass_by_category`, lists
+#'   with 1 value per category, and `catch`, catch numbers per recruit of
+#'   each fishing fleet, [category, age], 0 in the categories it does not
+#'   fish.
 #' @noRd
 per_recruit <- function(events, biology, shares, entry) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
@@ -83,6 +99,32 @@ per_recruit <- function(events, biology, shares, entry) {
     }
     numbers
   }
+  # Each fishing fleet's capture F at 1 age divided by `lengths`, by category,
+  # 0 in the categories it does not fish.
+  fishing_fleets <- names(rates[["fishing_mortality_at_age"]])
+  capture_at_bin <- function(lengths, bin) {
+    capture <- list()
+    for (fleet in names(lengths)) {
+      by_category <- rep(0, n_categories)
+      by_category[biology[["fleets"]][[fleet]][["reach"]]] <-
+        rates[["fishing_mortality_at_age"]][[fleet]][, bin] / lengths[[fleet]]
+      capture[[fleet]] <- by_category
+    }
+    capture
+  }
+  # The catch over a step with capture F `capture` and total hazard
+  # `step_hazard` over the step: F N (1 - exp(-H)) / H. expm1() keeps it
+  # exact for small H, and 1e-200 keeps it at F N, not 0 / 0, where H is 0.
+  take_catch <- function(catch, numbers, capture, step_hazard) {
+    if (length(capture) == 0) {
+      return(catch)
+    }
+    caught <- -expm1(-(step_hazard + 1e-200)) / (step_hazard + 1e-200)
+    for (fleet in names(capture)) {
+      catch[[fleet]] <- catch[[fleet]] + capture[[fleet]] * numbers * caught
+    }
+    catch
+  }
 
   # 1 age through the year. Numbers are kept as the numbers at a change and
   # the hazard, the sum of Z dt, since then, in 2 ways. `changed` and
@@ -93,14 +135,20 @@ per_recruit <- function(events, biology, shares, entry) {
   # numbers at spawning and at a transition. `changed` is a vector by
   # category, or a [category, unit] matrix to step 1 fish of each category
   # at once. Returns the numbers at the start of the year, the numbers at the
-  # last change before spawning with their survival to spawning, and
-  # `changed` and `hazard` at the end of the year.
+  # last change before spawning with their survival to spawning, `changed`
+  # and `hazard` at the end of the year, and the catch of each fishing fleet
+  # over the year.
   through_year <- function(changed, hazard, bin) {
     start <- changed * exp(-hazard)
     base <- start
     since <- rep(0, n_categories)
     time <- 0
     mortality_Z <- NULL
+    capture <- list()
+    catch <- stats::setNames(
+      lapply(fishing_fleets, function(fleet) rep(0, n_categories)),
+      fishing_fleets
+    )
     for (event in within_year) {
       dt <- event[["fraction"]] - time
       if (event[["run"]] == "spawning_output") {
@@ -112,6 +160,11 @@ per_recruit <- function(events, biology, shares, entry) {
         next
       }
       if (dt > 0) {
+        catch <- take_catch(
+          catch, base * exp(-since),
+          lapply(capture, function(fleet_F) fleet_F * dt),
+          mortality_Z[, bin] * dt
+        )
         hazard <- hazard + mortality_Z[, bin] * dt
         since <- since + mortality_Z[, bin] * dt
         time <- event[["fraction"]]
@@ -119,6 +172,18 @@ per_recruit <- function(events, biology, shares, entry) {
       if (event[["run"]] == "mortality") {
         mortality_Z <- mortality_M +
           fishing_removal(event[["fishing"]], rates, biology)
+        capture <- capture_at_bin(event[["fishing"]], bin)
+      } else if (event[["run"]] == "pulse") {
+        # A window of length 0: the fleets share the fish by F alone.
+        whole <- stats::setNames(
+          rep(1, length(event[["fishing"]])), names(event[["fishing"]])
+        )
+        removal <- fishing_removal(whole, rates, biology)[, bin]
+        catch <- take_catch(
+          catch, base * exp(-since), capture_at_bin(whole, bin), removal
+        )
+        hazard <- hazard + removal
+        since <- since + removal
       } else if (event[["run"]] == "transition") {
         changed <- flow_matrix(transitions[[event[["name"]]]], bin) %*%
           (base * exp(-since))
@@ -135,9 +200,17 @@ per_recruit <- function(events, biology, shares, entry) {
       }
     }
     if (time < 1) {
+      catch <- take_catch(
+        catch, base * exp(-since),
+        lapply(capture, function(fleet_F) fleet_F * (1 - time)),
+        mortality_Z[, bin] * (1 - time)
+      )
       hazard <- hazard + mortality_Z[, bin] * (1 - time)
     }
-    list(start = start, spawning = spawning, changed = changed, hazard = hazard)
+    list(
+      start = start, spawning = spawning, changed = changed, hazard = hazard,
+      catch = catch
+    )
   }
 
   # Numbers n that keep a share `stay` (by category) of their own survivors
@@ -231,14 +304,28 @@ per_recruit <- function(events, biology, shares, entry) {
   # Survival multiplies fecundity, and the categories are summed 1 at a time,
   # so with every event at the year boundary the result is bitwise the closed
   # form of test-per_recruit.R.
-  spawning <- by_bin("spawning", "numbers") *
-    biology[["proportion_female"]] * rates[["proportion_mature_at_age"]] *
-    (rates[["fecundity_at_age"]] * by_bin("spawning", "survival"))
+  mature_females <- by_bin("spawning", "numbers") *
+    biology[["proportion_female"]] * rates[["proportion_mature_at_age"]]
+  survival <- by_bin("spawning", "survival")
+  by_category <- function(at_age) {
+    lapply(seq_len(n_categories), function(row) sum(at_age[row, ]))
+  }
+  output <- by_category(
+    mature_females * (rates[["fecundity_at_age"]] * survival)
+  )
+  biomass <- by_category(
+    mature_females * (rates[["spawning_weight_at_age"]] * survival)
+  )
   list(
     numbers = numbers,
     recruits = shares,
-    spawning_output = Reduce(`+`, lapply(seq_len(n_categories), function(row) {
-      sum(spawning[row, ])
-    }))
+    spawning_output = Reduce(`+`, output),
+    spawning_biomass = Reduce(`+`, biomass),
+    spawning_output_by_category = output,
+    spawning_biomass_by_category = biomass,
+    catch = stats::setNames(
+      lapply(fishing_fleets, function(fleet) by_bin("catch", fleet)),
+      fishing_fleets
+    )
   )
 }
