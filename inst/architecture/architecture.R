@@ -1315,7 +1315,8 @@ draw_structure <- function() {
   band(62.4, 81.1, "Parameters", user,
     file = paste(
       "R/setup_default_parameters.R, R/setup_partition.R,",
-      "R/setup_transitions.R, R/setup_processes.R"
+      "R/setup_transitions.R, R/setup_processes.R,",
+      "R/setup_reference_points.R"
     )
   )
   box_row(3, 97, 70.4, 77.3, list(

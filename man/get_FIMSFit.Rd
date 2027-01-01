@@ -161,11 +161,12 @@ and quantity, from \code{\link[=add_reference_points]{add_reference_points()}}, 
 \code{"yield_retained"}.
 \item \code{fleet}, and 1 column per partition axis, such as \code{sex}, each \code{NA}
 where summed.
-\item \code{estimated}, and \code{uncertainty}, its standard error.
+\item \code{estimated} and \code{uncertainty}, the estimate and its standard error.
 \item \code{residual}, SPR at the F found minus its target, on the \code{"spr"} row of
 each SPR target.
 \item \code{status}, on the rows of each SPR target: \code{"solved"}, or
-\code{"not reached"} when no F reaches the target, whose rows are then \code{NA}.
+\code{"not reached"} when no F reaches the target, whose rows are then \code{NA},
+with no standard error.
 }
 
 It stops for a model without reference points, and for a fit that failed

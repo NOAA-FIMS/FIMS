@@ -25,19 +25,18 @@ reference_point_words <- list(
 #' targets such as F40%, the F at which spawning output per recruit is 40% of
 #' its value with no fishing. FIMS computes them after the fit, at the
 #' estimates, with standard errors from the same sdreport as the other
-#' derived quantities. They do not change the likelihood or the estimates.
-#' Get them with [get_reference_points()].
+#' derived quantities. Get them with [get_reference_points()].
 #'
 #' The equilibrium repeats 1 year, `event_year`, with the biology and
 #' fishing of a reference period:
-#' * Each input that changes by year, such as M, maturity, fecundity,
-#'   spawning and catch weight at age, retention, discard mortality, and
-#'   transitions, is its mean, median, or geometric mean over
-#'   `biology_years`. Survival deviations are left out.
-#' * The reference F at age of each fleet comes from `fishing_years`. 1
-#'   multiplier scales the F of every fleet, so each target is 1 multiplier,
-#'   and the fleets keep their shares of F. A multiplier of 1 is the
-#'   reference F.
+#' * Each biological input that changes by year, such as M, maturity,
+#'   fecundity, and spawning and catch weight at age, is its mean, median,
+#'   or geometric mean over `biology_years`. Survival deviations are left
+#'   out.
+#' * The reference F at age of each fleet, with its retention and discard
+#'   mortality, comes from `fishing_years`. 1 multiplier scales the F of
+#'   every fleet, so each target is 1 multiplier, and the fleets keep their
+#'   shares of F. A multiplier of 1 is the reference F.
 #' * The times of spawning, recruitment, transitions, and each fleet's
 #'   fishing window are those of `event_year`.
 #'
@@ -54,11 +53,12 @@ reference_point_words <- list(
 #' When fish spawn before they are caught, such as young fish of low
 #' selectivity or old fish under dome-shaped selectivity, SPR cannot fall
 #' below a floor. For a target that no F reaches, FIMS warns after the fit,
-#' and the target's reference points are `NA`.
+#' and the target's reference points are `NA`, with no standard error.
 #'
-#' Every choice is the user's. Each argument is required, and `NULL` is a
-#' choice where it is allowed. Call this last, after [add_partition()] and
-#' the other steps that add rows.
+#' FIMS makes no reference point choice for you, so each argument is
+#' required. `NULL` is a choice for `spr_targets`, `biomass_fractions`,
+#' `f_shares`, and `f_ages`. Call this last, after [add_partition()] and the
+#' other steps that add rows.
 #'
 #' @param parameters The parameter tibble.
 #' @param spr_targets The SPR levels to find F for, each above 0 and below 1,
@@ -75,11 +75,11 @@ reference_point_words <- list(
 #'   fleets' selectivity, retention, and discard mortality.
 #' @param fishing_statistic How F is averaged over `fishing_years`:
 #'   `"mean"`, `"median"`, or `"geometric_mean"`.
-#' @param fishing_pattern `"by_fleet"`: each fleet's F at age is built from 3
-#'   parts, each averaged separately over `fishing_years`: the total F of
-#'   the fleets that fish the same fish (the sum of their `Fmort`), the
-#'   fleet's share of it, and its selectivity (times its
-#'   `Fmort_multiplier`). `"total"`: each fleet's F at age is averaged as a
+#' @param fishing_pattern `"by_fleet"` builds each fleet's F at age from 3
+#'   parts, each averaged separately over `fishing_years`. They are the
+#'   total F of the fleets that fish the same fish (the sum of their
+#'   `Fmort`), the fleet's share of it, and its selectivity (times its
+#'   `Fmort_multiplier`). `"total"` averages each fleet's F at age as a
 #'   whole.
 #' @param f_shares With `"by_fleet"`, `NULL` for each fleet's share of F in
 #'   `fishing_years`, or fixed shares named by fleet, such as
@@ -109,8 +109,7 @@ reference_point_words <- list(
 #' @param newton_steps The number of Newton steps, 1 or more, taken inside
 #'   the model from each F that a root finder first finds at the estimates.
 #'   The steps give F its standard error. 1 step is enough from an exact
-#'   root, and more steps guard against a root that is not exact. The
-#'   residual of each target is reported.
+#'   root, and more steps guard against a root that is not exact.
 #' @return The parameter tibble with the ReferencePoints rows.
 #' @keywords setup_default_parameters
 #' @export
@@ -141,7 +140,7 @@ add_reference_points <- function(parameters, spr_targets, biomass_fractions,
   if (length(not_given) > 0) {
     cli::cli_abort(c(
       "x" = "{.fn add_reference_points} was not given {.arg {not_given}}.",
-      "i" = "Every choice of the reference points is the user's, so each
+      "i" = "FIMS makes no reference point choice for you, so each
       argument is required. {.code NULL} is a choice for {.arg spr_targets},
       {.arg biomass_fractions}, {.arg f_shares}, and {.arg f_ages}."
     ))
@@ -267,8 +266,8 @@ check_reference_choices <- function(choices) {
       anyNA(yield_fleets) || anyDuplicated(yield_fleets) > 0) {
       cli::cli_abort(c(
         "x" = "{.arg yield_fleets} is {.val {yield_fleets}}.",
-        "i" = "Name each fleet whose yield is summed once, such as
-        {.code \"fleet1\"}."
+        "i" = "Name each fleet whose yield is summed, each only once, such
+        as {.code \"fleet1\"}."
       ))
     }
   }

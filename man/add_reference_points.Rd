@@ -47,11 +47,11 @@ fleets' selectivity, retention, and discard mortality.}
 \item{fishing_statistic}{How F is averaged over \code{fishing_years}:
 \code{"mean"}, \code{"median"}, or \code{"geometric_mean"}.}
 
-\item{fishing_pattern}{\code{"by_fleet"}: each fleet's F at age is built from 3
-parts, each averaged separately over \code{fishing_years}: the total F of
-the fleets that fish the same fish (the sum of their \code{Fmort}), the
-fleet's share of it, and its selectivity (times its
-\code{Fmort_multiplier}). \code{"total"}: each fleet's F at age is averaged as a
+\item{fishing_pattern}{\code{"by_fleet"} builds each fleet's F at age from 3
+parts, each averaged separately over \code{fishing_years}. They are the
+total F of the fleets that fish the same fish (the sum of their
+\code{Fmort}), the fleet's share of it, and its selectivity (times its
+\code{Fmort_multiplier}). \code{"total"} averages each fleet's F at age as a
 whole.}
 
 \item{f_shares}{With \code{"by_fleet"}, \code{NULL} for each fleet's share of F in
@@ -90,8 +90,7 @@ age-structured model only.}
 \item{newton_steps}{The number of Newton steps, 1 or more, taken inside
 the model from each F that a root finder first finds at the estimates.
 The steps give F its standard error. 1 step is enough from an exact
-root, and more steps guard against a root that is not exact. The
-residual of each target is reported.}
+root, and more steps guard against a root that is not exact.}
 }
 \value{
 The parameter tibble with the ReferencePoints rows.
@@ -101,21 +100,20 @@ Reference points are F, spawning output, and yield at equilibrium, for
 targets such as F40\%, the F at which spawning output per recruit is 40\% of
 its value with no fishing. FIMS computes them after the fit, at the
 estimates, with standard errors from the same sdreport as the other
-derived quantities. They do not change the likelihood or the estimates.
-Get them with \code{\link[=get_reference_points]{get_reference_points()}}.
+derived quantities. Get them with \code{\link[=get_reference_points]{get_reference_points()}}.
 }
 \details{
 The equilibrium repeats 1 year, \code{event_year}, with the biology and
 fishing of a reference period:
 \itemize{
-\item Each input that changes by year, such as M, maturity, fecundity,
-spawning and catch weight at age, retention, discard mortality, and
-transitions, is its mean, median, or geometric mean over
-\code{biology_years}. Survival deviations are left out.
-\item The reference F at age of each fleet comes from \code{fishing_years}. 1
-multiplier scales the F of every fleet, so each target is 1 multiplier,
-and the fleets keep their shares of F. A multiplier of 1 is the
-reference F.
+\item Each biological input that changes by year, such as M, maturity,
+fecundity, and spawning and catch weight at age, is its mean, median,
+or geometric mean over \code{biology_years}. Survival deviations are left
+out.
+\item The reference F at age of each fleet, with its retention and discard
+mortality, comes from \code{fishing_years}. 1 multiplier scales the F of
+every fleet, so each target is 1 multiplier, and the fleets keep their
+shares of F. A multiplier of 1 is the reference F.
 \item The times of spawning, recruitment, transitions, and each fleet's
 fishing window are those of \code{event_year}.
 }
@@ -133,11 +131,12 @@ recruit times the mean or median of the model's recruitment over
 When fish spawn before they are caught, such as young fish of low
 selectivity or old fish under dome-shaped selectivity, SPR cannot fall
 below a floor. For a target that no F reaches, FIMS warns after the fit,
-and the target's reference points are \code{NA}.
+and the target's reference points are \code{NA}, with no standard error.
 
-Every choice is the user's. Each argument is required, and \code{NULL} is a
-choice where it is allowed. Call this last, after \code{\link[=add_partition]{add_partition()}} and
-the other steps that add rows.
+FIMS makes no reference point choice for you, so each argument is
+required. \code{NULL} is a choice for \code{spr_targets}, \code{biomass_fractions},
+\code{f_shares}, and \code{f_ages}. Call this last, after \code{\link[=add_partition]{add_partition()}} and the
+other steps that add rows.
 }
 \examples{
 \dontrun{

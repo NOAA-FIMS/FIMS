@@ -23,7 +23,9 @@ withr::local_options(list(
 
 ## What FIMS computes
 
-A reference point is a level of fishing or of stock size that advice is measured against. FIMS bases them on spawning output per recruit, the spawning output 1 recruit gives over its life when every year has the same biology and F. SPR, the spawning potential ratio, is spawning output per recruit at an F divided by its value with no fishing. So SPR is 1 with no fishing and falls as F rises.
+A reference point is a level of fishing or of stock size that advice is measured against. FIMS bases them on spawning output per recruit, the spawning output 1 recruit gives over its life when every year has the same biology and F.
+
+SPR, the spawning potential ratio, is spawning output per recruit at an F divided by its value with no fishing. So SPR is 1 with no fishing and falls as F rises.
 
 F40% is the F at which SPR is 0.4. Spawning output and yield at F40% are their values per recruit times recruitment. B40% is 40% of unfished spawning output, the spawning output per recruit with no fishing times the same recruitment.
 
@@ -63,7 +65,7 @@ parameters <- setup_default_parameters(data_4_model) |>
 |---|---|
 | `spr_targets` | The SPR levels to find F for, or `NULL` for none |
 | `biomass_fractions` | The fractions of unfished biomass to report, or `NULL` for none |
-| `biology_years`, `biology_statistic` | The years of M, maturity, fecundity, weight at age, and transitions, and their `"mean"`, `"median"`, or `"geometric_mean"` |
+| `biology_years`, `biology_statistic` | The years of M, maturity, fecundity, weight at age, transitions, and growth, and their `"mean"`, `"median"`, or `"geometric_mean"` |
 | `fishing_years`, `fishing_statistic` | The years of F at age, selectivity, retention (the share of the catch kept), and discard mortality, and their statistic |
 | `fishing_pattern`, `f_shares` | How the fleets' F at age is built (see Several fleets below) |
 | `event_year` | The year whose times of spawning, recruitment, and fishing are used |
@@ -99,14 +101,14 @@ Each row is 1 quantity at 1 reference point. `reference_point` is `"unfished"` f
 
 The quantities are:
 
-* `F_multiplier`, the multiple of the reference F, the mean F of `fishing_years`. A multiplier of 0.5 means every fleet fishes at half its reference F.
+* `F_multiplier`, the multiple of the reference F at age, which `fishing_pattern` and `fishing_statistic` build from `fishing_years`. A multiplier of 0.5 means every fleet fishes at half its reference F.
 * `F_apical`, the highest F at any age, with the fleets' F summed.
 * `F_mean`, the mean F at the ages in `f_ages`.
-* `F_sum`, the sum of the fleets' `Fmort`, each fleet's F at a selectivity of 1.
+* `F_sum`, the sum of the fleets' `Fmort` at the target, before any `Fmort_multiplier`. With more than 1 category, it is the mean of each category's sum, weighted by its numbers.
 * `spr`, `recruitment`, `spawning_output`, and `spawning_biomass`.
 * `yield_retained`, `yield_discarded_dead`, and `yield_total`, yield in weight.
 
-Each F but `F_sum` is removal F, the F of the fish that die: the fish kept, and the discards that die. `F_sum` is capture F, the F of every fish caught. With no retention (every fish caught is kept), as here, the 2 are the same.
+Each F but `F_sum` is removal F, the F of the fish that die: the fish kept, and the discards that die. `F_sum` is capture F, the F of every fish caught. With no Retention module (every fish caught is kept), as here, the 2 are the same.
 
 ## The per-recruit curve
 
@@ -138,15 +140,15 @@ With more than 1 fleet, 1 multiplier scales the F of every fleet. So each SPR ta
 
 ## Retained and total yield
 
-A fleet with retention keeps only part of its catch. `yield_retained` is the catch kept, `yield_discarded_dead` is the discards that die, and `yield_total` is all catch, kept and discarded. fleet1 has no retention, so its retained and total yield are equal and its dead discards are 0.
+A fleet with retention keeps only part of its catch. `yield_retained` is the catch kept, `yield_discarded_dead` is the discards that die, and `yield_total` is all catch, kept and discarded. fleet1 has no Retention module, so its retained and total yield are equal and its dead discards are 0.
 
 `yield_fleets` names the fleets summed in the rows with no fleet. Every fleet still fishes, and its own yield is in the rows with its name.
 
 ## How each F is found
 
-FIMS finds each F in 2 steps. A root finder first finds the multiplier at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error. 1 step is enough from an exact root, and more steps guard against a root that is not exact.
+FIMS finds each F in 2 steps. A root finder first finds the multiplier at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error.
 
-The `residual` column holds SPR at the F found minus its target, on the `spr` row of each target. A residual near 0 shows the root was found.
+1 step is enough from an exact root, and more steps guard against a root that is not exact. The `residual` column holds SPR at the F found minus its target, on the `spr` row of each target. A residual near 0 shows the root was found.
 
 ```{r residual}
 reference_points |>
@@ -156,7 +158,9 @@ reference_points |>
 
 ## A target that no F reaches
 
-When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches up to an apical F of 20. For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. The fit and the other reference points are kept.
+When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches until the highest F at any age, in any category, reaches 20.
+
+For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. The fit and the other reference points are kept.
 
 ## Reference points at the starting values
 

@@ -315,7 +315,7 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
     ))) {
     cli::cli_warn(c(
       "!" = "The model recorded again for this fit gives a different
-      {.val jnll} or other reference points at the fit's estimates.",
+      {.val jnll} or different reference points at the fit's estimates.",
       "i" = "FIMS or the fit's input may have changed since the fit was
       made. Refit the model."
     ))
@@ -443,11 +443,12 @@ methods::setMethod(
 #'   `"yield_retained"`.
 #' * `fleet`, and 1 column per partition axis, such as `sex`, each `NA`
 #'   where summed.
-#' * `estimated`, and `uncertainty`, its standard error.
+#' * `estimated` and `uncertainty`, the estimate and its standard error.
 #' * `residual`, SPR at the F found minus its target, on the `"spr"` row of
 #'   each SPR target.
 #' * `status`, on the rows of each SPR target: `"solved"`, or
-#'   `"not reached"` when no F reaches the target, whose rows are then `NA`.
+#'   `"not reached"` when no F reaches the target, whose rows are then `NA`,
+#'   with no standard error.
 #'
 #' It stops for a model without reference points, and for a fit that failed
 #' before they were solved.
@@ -919,11 +920,12 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #'
 #' With [add_reference_points()], the model is fitted without its reference
 #' points. They are added after the fit, at the estimates, so they do not
-#' change the estimates, and the sdreport gives their standard errors. For a
-#' target that no F reaches, `fit_fims()` warns, and the target's reference
-#' points are `NA`. With `optimize = FALSE`, they are solved at the starting
-#' values. [get_obj()] of a fit read from a file solves them again at the
-#' fit's estimates.
+#' change the estimates, and the sdreport gives their standard errors.
+#'
+#' For a target that no F reaches, `fit_fims()` warns, and the target's
+#' reference points are `NA`. With `optimize = FALSE`, they are solved at the
+#' starting values. [get_obj()] of a fit read from a file solves them again
+#' at the fit's estimates.
 #'
 #' A fit with random effects can need several GB of memory for a long time
 #' series. While it runs, `fit_fims()` records each matrix product as 1 atomic

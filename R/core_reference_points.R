@@ -375,7 +375,7 @@ solve_log_multiplier <- function(residual, start, n_steps, max_log_multiplier,
     if (!is.finite(upper)) {
       cli::cli_warn(c(
         "!" = "The reference period has no fishing, so no F reaches
-        {target_words}. Its reference points are NA.",
+        {target_words}. The reference points at {target_words} are NA.",
         "i" = "The reference F is the F of {.arg fishing_years} in
         {.fn add_reference_points}. Choose years with fishing."
       ), class = "fims_target_not_reached")
@@ -383,7 +383,8 @@ solve_log_multiplier <- function(residual, start, n_steps, max_log_multiplier,
     }
     if (residual(upper) > 0) {
       cli::cli_warn(c(
-        "!" = "No F reaches {target_words}. Its reference points are NA.",
+        "!" = "No F reaches {target_words}. The reference points at
+        {target_words} are NA.",
         "i" = "With the largest removal F at age at 20, the target is still
         not reached. Fish that spawn before the fleets catch them, such as
         young fish of low selectivity or old fish under dome-shaped
@@ -397,7 +398,7 @@ solve_log_multiplier <- function(residual, start, n_steps, max_log_multiplier,
     if (residual(lower) < 0) {
       cli::cli_warn(c(
         "!" = "The F of {target_words} is below 1e-6 times the reference F.
-        Its reference points are NA.",
+        The reference points at {target_words} are NA.",
         "i" = "A target close to 1 needs almost no fishing. Choose a target
         further below 1 in {.fn add_reference_points}."
       ), class = "fims_target_not_reached")

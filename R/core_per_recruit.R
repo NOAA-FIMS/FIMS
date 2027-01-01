@@ -6,7 +6,9 @@
 
 #' Numbers, spawning output, and catch per recruit at equilibrium
 #'
-#' The equilibrium repeats the first model year. 1 recruit enters the
+#' The equilibrium repeats 1 year: the first model year for unfished
+#' numbers and phi_0, or the year that reference_inputs() builds for
+#' reference points. 1 recruit enters the
 #' population, and each category gets its share at its recruitment time. Each
 #' age steps through the year's events: survival between events, the
 #' transitions within the year at their times, spawning, and recruits into the
@@ -57,15 +59,16 @@
 #'   not enter.
 #' @param entry The fraction of the first year at which recruits enter each
 #'   category. 0 is the year boundary.
-#' @return A list with `numbers`, numbers per recruit at the start of the
-#'   year, [category, age], whose youngest age holds the recruits at entry,
-#'   `recruits`, the recruits of each category per recruit (`shares`),
-#'   `spawning_output` and `spawning_biomass`, spawning output and spawning
-#'   biomass per recruit, the same by category in
-#'   `spawning_output_by_category` and `spawning_biomass_by_category`, lists
-#'   with 1 value per category, and `catch`, catch numbers per recruit of
-#'   each fishing fleet, [category, age], 0 in the categories it does not
-#'   fish.
+#' @return A list with:
+#' * `numbers`, numbers per recruit at the start of the year, [category,
+#'   age], whose youngest age holds the recruits at entry.
+#' * `recruits`, the recruits of each category per recruit (`shares`).
+#' * `spawning_output` and `spawning_biomass`, spawning output and spawning
+#'   biomass per recruit.
+#' * `spawning_output_by_category` and `spawning_biomass_by_category`, the
+#'   same as lists with 1 value per category.
+#' * `catch`, catch numbers per recruit of each fishing fleet, [category,
+#'   age], 0 in the categories it does not fish.
 #' @noRd
 per_recruit <- function(events, biology, shares, entry) {
   # RTMB: lets `x[i] <- value` store AD values in a plain vector or matrix.
