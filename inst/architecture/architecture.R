@@ -1145,7 +1145,7 @@ structure_events <- list(
       "Each age moves up 1. The plus group keeps its own survivors. Survival",
       "deviations, if any, then scale each age above the youngest. In a",
       "length\u00adstructured model, fish grow between length bins by the growth",
-      "matrix instead."
+      "matrix of an increment form instead."
     )
   ),
   list(
@@ -1327,8 +1327,8 @@ draw_structure <- function() {
       title = "Biology",
       file = "R/module_<type>.R",
       body = paste(
-        "M: AgeSpecific or WeightBased. Growth: EWAA or VonBertalanffySchnute.",
-        "Maturity: Logistic or Empirical."
+        "M: AgeSpecific or WeightBased. Growth: EWAA, VonBertalanffySchnute,",
+        "or 2 increment forms. Maturity: Logistic or Empirical."
       )
     ),
     list(
