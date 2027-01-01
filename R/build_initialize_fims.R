@@ -1976,7 +1976,7 @@ check_steep_max <- function(parameters) {
   invisible(TRUE)
 }
 
-#' Check the fixed inputs of double normal selectivity
+#' Check the constant inputs of double normal selectivity
 #'
 #' first_bin and last_bin are where a DoubleNormal curve reaches
 #' selectivity_first and selectivity_last, and bin_width is its shortest
@@ -2008,8 +2008,8 @@ check_double_normal_rows <- function(parameters) {
       "x" = "The DoubleNormal {.val {estimated_labels}} of
       {.val {estimated_curves}} {cli::qty(length(estimated_labels))}{?is/are}
       estimated.",
-      "i" = "first_bin, last_bin, and bin_width are fixed inputs that tie the
-      curve to the bins. Set their {.var estimation_type} to
+      "i" = "first_bin, last_bin, and bin_width are constant inputs that tie
+      the curve to the bins. Set their {.var estimation_type} to
       {.val constant}.",
       "i" = find_rows
     ))

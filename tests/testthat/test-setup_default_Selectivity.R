@@ -91,13 +91,13 @@ test_that("`setup_default_Selectivity()` starts DoubleNormal from the bins", {
     fleet = fleet,
     module_type = "DoubleNormal"
   )
-  #' @description Test that DoubleNormal by age peaks half way from age 1 to age 12, at 6.5, with limbs of width ((12 - 1) / 4)^2, and fixed inputs at the first age, the last age, and 1 year.
+  #' @description Test that DoubleNormal by age peaks half way from age 1 to age 12, at 6.5, with limbs of width ((12 - 1) / 4)^2, and constant inputs at the first age, the last age, and 1 year.
   expect_equal(by_age[["label"]], labels)
   expect_equal(
     by_age[["value"]],
     c(6.5, 0.5, (11 / 4)^2, (11 / 4)^2, 0.01, 0.5, 1, 12, 1)
   )
-  #' @description Test that the fixed inputs of DoubleNormal are constant and its other parameters estimated.
+  #' @description Test that first_bin, last_bin, and bin_width of DoubleNormal are constant and its other parameters estimated.
   expect_equal(
     by_age[["estimation_type"]],
     c(rep("fixed_effects", 6), rep("constant", 3))

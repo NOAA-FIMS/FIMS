@@ -173,7 +173,7 @@ test_that("`initialize_fims()` returns errors for wrong DoubleNormal inputs", {
     ),
     regexp = "first_bin.*fleet1 Selectivity.*is estimated"
   )
-  #' @description Test that `initialize_fims()` names both estimated fixed inputs, first_bin and last_bin, in 1 message.
+  #' @description Test that `initialize_fims()` names both estimated constant inputs, first_bin and last_bin, in 1 message.
   expect_error(
     object = initialize_fims(
       dplyr::mutate(double_normal, estimation_type = dplyr::if_else(

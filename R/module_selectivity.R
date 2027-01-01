@@ -191,7 +191,7 @@ selectivity_forms <- list(
   # limbs whose sqrt(width) is a
   # quarter of the range of the bins, and selectivity 0.01 at the first bin
   # and 0.5 at the last. first_bin, last_bin, and bin_width start at the
-  # first and last bins and their median width. They are the user's fixed
+  # first and last bins and their median width. They are the user's constant
   # inputs and are not estimated (check_double_normal_rows()).
   DoubleNormal = fims_form(
     evaluate = double_normal_selectivity,
