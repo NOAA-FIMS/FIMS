@@ -113,11 +113,12 @@ reference point: \code{"apical"}, the largest removal F at age, \code{"mean"}, t
 mean removal F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the
 fleets' \code{Fmort}.}
 
-\item{dynamic_b0}{The recruitment of dynamic B0, spawning output (or
-spawning biomass, as \code{biomass} chooses) by year with no fishing, from
-the unfished numbers: \code{"curve"}, the stock-recruit curve at the spawning
-output with no fishing times the model's recruitment deviations, or
-\code{"rzero"}, R0 in every year. \code{NULL} for no dynamic B0.}
+\item{dynamic_b0}{The recruits of dynamic B0, or \code{NULL} for no dynamic
+B0. Dynamic B0 is spawning output (or spawning biomass, as \code{biomass}
+chooses) by year with no fishing, from the unfished numbers. Its
+recruits are \code{"curve"}, the stock-recruit curve at that spawning output
+times the model's recruitment deviations, or \code{"rzero"}, R0 in every
+year.}
 }
 \value{
 The parameter tibble with the ReferencePoints rows.

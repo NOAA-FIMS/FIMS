@@ -154,11 +154,12 @@ yield_kinds <- c("retained", "dead", "total")
 #'   reference point: `"apical"`, the largest removal F at age, `"mean"`, the
 #'   mean removal F at the ages in `f_ages`, or `"sum"`, the sum of the
 #'   fleets' `Fmort`.
-#' @param dynamic_b0 The recruitment of dynamic B0, spawning output (or
-#'   spawning biomass, as `biomass` chooses) by year with no fishing, from
-#'   the unfished numbers: `"curve"`, the stock-recruit curve at the spawning
-#'   output with no fishing times the model's recruitment deviations, or
-#'   `"rzero"`, R0 in every year. `NULL` for no dynamic B0.
+#' @param dynamic_b0 The recruits of dynamic B0, or `NULL` for no dynamic
+#'   B0. Dynamic B0 is spawning output (or spawning biomass, as `biomass`
+#'   chooses) by year with no fishing, from the unfished numbers. Its
+#'   recruits are `"curve"`, the stock-recruit curve at that spawning output
+#'   times the model's recruitment deviations, or `"rzero"`, R0 in every
+#'   year.
 #' @return The parameter tibble with the ReferencePoints rows.
 #' @keywords setup_default_parameters
 #' @export

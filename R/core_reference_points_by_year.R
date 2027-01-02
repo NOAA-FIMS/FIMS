@@ -6,8 +6,10 @@
 # Each of its rows has the model year it is of, and the equilibrium rows
 # have none. The ratios find each reference point by its rows, not by its
 # name, so a new kind of reference point gets its ratios with no code here.
-# The choices follow the dev-rp-investigation branch of FIMS by Matthew
-# Supernaw and Jon Brodziak.
+# The ratios follow build_stock_status() of the dev-rp-investigation branch
+# of FIMS by Matthew Supernaw and Jon Brodziak, which gives spawning biomass
+# and F of each year over those at MSY, with only the biomass ratio in the
+# year after the last.
 
 #' Each year's F in the measure of `f_basis`
 #'

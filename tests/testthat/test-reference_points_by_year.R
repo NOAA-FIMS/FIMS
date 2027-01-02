@@ -9,8 +9,8 @@
 
 # reference_points_by_year ----
 ## Setup ----
-# The choices follow the dev-rp-investigation branch of FIMS, by Matthew
-# Supernaw and Jon Brodziak.
+# The ratios follow build_stock_status() of the dev-rp-investigation branch
+# of FIMS, by Matthew Supernaw and Jon Brodziak.
 data_4_model <- FIMSFrame(data_big)
 model_years <- get_start_year(data_4_model):get_end_year(data_4_model)
 n_years <- length(model_years)
