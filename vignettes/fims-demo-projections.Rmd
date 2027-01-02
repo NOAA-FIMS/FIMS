@@ -1,266 +1,188 @@
 ---
-title: "Simple projections using FIMS"
-output: github_document
+title: "Projections in FIMS"
+output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Simple projections using FIMS}
+  %\VignetteIndexEntry{Projections in FIMS}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
-summary: "Instructions for running a FIMS model with projections."
+summary: "How to project a FIMS model forward with a catch or an F in each year, and read the projection with its standard errors"
 ---
 
-
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 # Set local options so vignette output is clean and consistent
 # (avoids color codes and subtle formatting in rendered docs)
 withr::local_options(list(
   cli.num_colors = 1,
   crayon.enabled = FALSE,
-  pillar.subtle = FALSE
+  pillar.subtle = FALSE,
+  width = 100
 ))
 ```
 
-## Projections in FIMS
+## What FIMS projects
 
-Projections in FIMS can occur during the model-fitting process. That is, you can extend your time series as many years into the future that you wish with fixed values of catch or fixed fishing mortality values to project the population forward in time while estimating parameters. This dual process during the estimation phase allows you to set priors on future values and integrate estimated uncertainty into the projection period.
+A projection runs the population forward from the last year with data, with the fishing you choose in each year. It answers questions such as the spawning biomass after 5 years of a given catch.
 
-As we work to set up various inputs and outputs for necessary management quantities for each region, we encourage you to join the [FIMS Discussion Board](https://github.com/orgs/NOAA-FIMS/discussions) to voice your thoughts about quantities that should be included. Second, please report bugs in the code to our [Issues page](https://github.com/NOAA-FIMS/FIMS/issues).
+FIMS fits the model first, and then runs the projection at the estimates, so the projection does not change the estimates or the likelihood. For that reason, `initialize_fims()` stops on a penalty on a model quantity, such as spawning biomass, in a projection year. The standard errors come from the same `sdreport()` as the other derived quantities, so they carry the uncertainty of every estimated parameter.
 
-```{r memory, warning=FALSE, message=FALSE}
+In each projection year, you set each fleet's F with 1 of 3 rules: an F you give, the mean F of some past years, or the F that gives a catch you set. A fleet with no rule in a year does not fish.
+
+## Add the projection years
+
+The projection years are the model years after the last year with data. Add them with the `years` argument of `FIMSFrame()`. `data_big` has data in years 1 to 30, so `years = 1:35` adds 5 projection years.
+
+Weight at age is data, so the projection years need it, as any model year does. The year after the last model year needs it too, for the biomass at the start of that year. Here the weight at age of year 31 is repeated to year 36.
+
+```{r data}
 library(FIMS)
-library(ggplot2)
-library(stockplotr)
-
-# Use the {stockplotr} theme for all figures
-# ggplot2::theme_set(stockplotr::theme_noaa())
+weight_added <- lapply(32:36, function(year) {
+  data_big |>
+    dplyr::filter(type == "weight_at_age", timing == 31) |>
+    dplyr::mutate(timing = year)
+})
+data_4_model <- data_big |>
+  dplyr::bind_rows(weight_added) |>
+  FIMSFrame(years = 1:35)
 ```
 
-## Without projections
+## Add a projection
 
-The code below uses the built-in data within FIMS and sets up a simple catch-at-age configuration object that will work with the data. These data and configuration objects will be used for to create an extended data set in the next section. More details about the chunk below can be found in the [introductory vignette](fims-demo.html).
+`add_projection()` adds rows to the parameter tibble. Every choice is yours, so each argument is required. Call it last, after the other steps that add rows.
 
-```{r data-without-projections}
-# Bring the package data into your environment
-data("data_big")
-# Prepare the package data for being used in a FIMS model
-data_4_model <- FIMSFrame(data_big)
-```
+The `fishing` table has at most 1 row per fleet and projection year. This projection sets a catch of 1,000 mt in year 31, fishes at the mean F of years 26 to 30 in year 32, and fishes at an F of 0.2 in years 33 to 35.
 
-## Projections
-
-Here we specify how many years beyond the terminal data year that projections extend out. This could be short (<10) for constant catch scenarios or long (one or more generations) to calculate equilibrium reference points such as fishing mortality at maximum sustainable yield or biomass at maximum sustainable yield.
-
-```{r projections}
-years_of_projection <- 10
-```
-
-### Data
-
-Below, we show how you can update your data to include `r years_of_projection` years of projections by extending the terminal year. Second, `FIMS::FIMSFrame()` will fill in missing years of data for each data type based on your new maximum year in your data. These missing years use a observation of -999 for each data type but users must provide the uncertainty level associated with the missing data because by default it will be filled with `NA`.
-
-In the future, we will integrate more of the process below coded below into wrapper functions but as of FIMS version 0.8.0 some manipulation of the data is needed.
-
-```{r projection-data}
-# Add a single row of catch to the original data for the maximum year you
-# want to project to
-data_big_with_extra_year <- dplyr::add_row(
-  data_big,
-  type = "catch",
-  timing = get_end_year(data_4_model) + years_of_projection,
-  fleet = "fleet1",
-  observed = -999,
-  unit = "mt"
-) |>
-  dplyr::filter(
-    !(type == "age_to_length_conversion" | type == "length_comp")
+```{r add}
+parameters <- setup_default_parameters(data_4_model) |>
+  add_projection(
+    fishing = tibble::tribble(
+      ~type,        ~fleet,   ~timing, ~value, ~unit, ~disposition,
+      "catch",      "fleet1", 31,      1000,   "mt",  NA,
+      "mean_Fmort", "fleet1", 32,      NA,     NA,    NA,
+      "Fmort",      "fleet1", 33,      0.2,    NA,    NA,
+      "Fmort",      "fleet1", 34,      0.2,    NA,    NA,
+      "Fmort",      "fleet1", 35,      0.2,    NA,    NA
+    ),
+    fmort_years = 26:30,
+    share_years = 26:30,
+    recruitment = "mean",
+    recruitment_years = 1:30,
+    newton_steps = 3
   )
-data_4_projections <- data_big_with_extra_year |>
-  # Add weight_at_age for the projection years, which are now model years
-  dplyr::bind_rows(
-    dplyr::filter(
-      data_big,
-      type == "weight_at_age",
-      timing == 1
-    ) |>
-      dplyr::select(-timing) |>
-      merge(
-        data.frame(timing = max(data_big[["timing"]], na.rm = TRUE) + 1:years_of_projection)
-      )
-  ) |>
-  # Make a FIMSFrame object out of this data frame with the extra row to add all
-  # of the other missing years for each data type
-  FIMSFrame() |>
-  # Extract the data object
-  get_data() |>
-  # Change the uncertainty values for each data type these values will
-  # propagate forward into the log standard deviation values in the model
-  # specifications
+```
+
+| Argument | What it sets |
+|---|---|
+| `fishing` | The rule of each fleet in each projection year, or `NULL` for no fishing |
+| `fmort_years` | The years whose mean `Fmort` a `"mean_Fmort"` row uses, or `NULL` with no such row |
+| `share_years` | The years whose mean `Fmort` a `"catch"` row scales, or `NULL` with no such row |
+| `recruitment`, `recruitment_years` | `"process"`, or the `"mean"` or `"median"` of the recruits of these years |
+| `newton_steps` | The number of Newton steps that give each F found for a catch its standard error (see How each F is found below) |
+
+The rules of the `fishing` table are:
+
+* `"Fmort"` sets the fleet's `Fmort` to `value`.
+* `"mean_Fmort"` sets it to the mean of its estimated `Fmort` over `fmort_years`, the status quo F. `value` is `NA`.
+* `"catch"` finds the F that gives a catch of `value`, in the `unit` `"mt"` or `"number"`. `disposition` is `NA` for all of the catch, or `"retained"` for the catch kept by a fleet with retention.
+
+A fleet's F at age is its `Fmort` times its `Fmort_multiplier` and its selectivity of that year, as in the other model years. For a catch, FIMS scales the fleet's mean `Fmort` over `share_years` until the catch is reached. With `fleet = NA`, the catch is the total of every fleet that fishes, and 1 multiplier scales each fleet's mean `Fmort` over `share_years`, so the fleets keep their shares.
+
+## Read the projection
+
+`fit_fims()` runs the projection after the optimizer, and `get_projection()` returns it, with 1 row per year, fleet, and quantity.
+
+```{r fit}
+fit <- initialize_fims(parameters, data_4_model) |>
+  fit_fims()
+projection <- get_projection(fit)
+projection |>
+  dplyr::select(year, quantity, rule, target, estimated, uncertainty, status)
+```
+
+`quantity` is `"Fmort"`, the fleet's F, or `"catch"`, its catch. The catch is in the unit of its catch rule, or else in the unit of the fleet's catch data.
+
+`uncertainty` is the standard error. The catch of year 31 is its target, so its standard error is near 0, and the F that gives it has a standard error.
+
+Each projected quantity is also in `get_estimates()`, in the years after the data. The `Fmort` rows of the projection years are those of the projection, with module name `"Projection"`. To plot `Fmort` by year into the projection, keep both modules, as with `module = c("Fleet", "Projection")` in `stockplotr::filter_data()`.
+
+```{r biomass, fig.width = 6, fig.height = 4, fig.alt = "Spawning biomass by year with 95% intervals. The intervals widen in the projection years after year 30."}
+spawning_biomass <- get_estimates(fit) |>
+  dplyr::filter(label == "spawning_biomass") |>
   dplyr::mutate(
-    uncertainty = ifelse(
-      type %in% c("catch") & observed == -999,
-      "~ dlnorm(meanlog = log_catch_expected, sdlog = 0.00999975)",
-      uncertainty
-    ),
-    uncertainty = ifelse(
-      type %in% c("index") & observed == -999,
-      "~ dlnorm(meanlog = log_index_expected, sdlog = 0.19804220)",
-      uncertainty
-    ),
-    uncertainty = ifelse(
-      type == "age_comp" & observed == -999,
-      "~ dmultinom(prob = agecomp_proportion, size = 0)",
-      uncertainty
-    ),
-    uncertainty = ifelse(
-      type == "length_comp" & observed == -999,
-      "~ dmultinom(prob = lengthcomp_proportion, size = 0)",
-      uncertainty
-    )
-  ) |>
-  # Make a FIMSFrame out of the altered data frame
-  FIMSFrame()
+    lower = estimated - 1.96 * uncertainty,
+    upper = estimated + 1.96 * uncertainty
+  )
+ggplot2::ggplot(spawning_biomass, ggplot2::aes(year, estimated)) +
+  ggplot2::geom_ribbon(
+    ggplot2::aes(ymin = lower, ymax = upper),
+    alpha = 0.3
+  ) +
+  ggplot2::geom_line() +
+  ggplot2::geom_vline(xintercept = 30.5, linetype = "dashed") +
+  ggplot2::labs(x = "Year", y = "Spawning biomass")
 ```
 
-### Model
+`print(fit)` adds 1 line per projection year, with each fleet's `Fmort` and its rule.
 
-The default configuration from a model without projections can be used as the default configuration. After the parameter configuration is created it must be manipulated to alter the default parameters for things like selectivity, fishing mortality, etc. We believe that it is easier to alter default configurations rather than creating your own from scratch. So, much of what is done below for projections was also done in the [introductory vignette](fims-demo.html).
+## Recruitment
 
-The major difference below compared to a model without projections is that fishing mortality is fixed for the projection years. Because the new data object has all years, `FIMS::setup_default_parameters()` will ensure that all time-series parameters, e.g., natural mortality, have the correct dimensions.
+With `recruitment = "process"`, the recruits of the projection years follow the stock-recruit curve at the projected spawning output, with the recruitment deviations, or `log_r` values, of those years. When they are random effects, no data inform them, so each takes the value its process predicts from the fitted years: the curve for independent deviations, or a deviation that decays toward 0 for deviations correlated from year to year (AR1). Their variance is in the standard errors of the projection.
 
-The recruitment deviations for the projection years are random effects, as in the other years. No data or priors inform them in this example, so they are estimated at zero and do not change the estimates for the years with data. Their variability is included in the standard errors of projected quantities such as spawning biomass. Do not fix them at zero when the recruitment standard deviation (`sd`) is estimated. The recruitment likelihood includes every deviation, so deviations fixed at zero would bias `sd` low.
+With `"mean"` or `"median"`, every projection year has that statistic of the recruits that enter in `recruitment_years`, as `expected_recruitment` in `get_estimates()` gives them. Here it is the mean of years 1 to 30.
 
-```{r projection-model}
-# Take the default configuration with the new data to create some default
-# parameters that we alter to make the model behave a little better. The
-# initial numbers at age are set from the operating model below, so they are
-# Free.
-parameters_projection <- setup_default_parameters(
-  data = data_4_projections,
-  initial_numbers = "Free"
-) |>
-  # Update Fmort initial values for Fleet1
-  # Project the population forward with the terminal year mortality values.
-  # Projections with a projected catch are in
-  # tests/testthat/test-integration-projections.R
-  dplyr::rows_update(
-    tibble::tibble(
-      fleet = "fleet1",
-      label = "Fmort",
-      timing = get_start_year(data_4_projections):
-      get_end_year(data_4_projections),
-      value = c(
-        0.009459165, 0.027288858, 0.045063639,
-        0.061017825, 0.048600752, 0.087420554,
-        0.088447204, 0.186607929, 0.109008958,
-        0.132704335, 0.150615473, 0.161242955,
-        0.116640187, 0.169346119, 0.180191913,
-        0.161240483, 0.314573212, 0.257247574,
-        0.254887252, 0.251462108, 0.349101406,
-        0.254107720, 0.418478117, 0.345721184,
-        0.343685540, 0.314171227, 0.308026829,
-        0.431745298, 0.328030899, 0.499675368,
-        rep(0.499675368, years_of_projection)
-      )
-    ),
-    by = c("fleet", "label", "timing")
-  ) |>
-  # Fix the projection period Fmort to constant
-  dplyr::rows_update(
-    tibble::tibble(
-      label = "Fmort",
-      timing = (get_end_year(data_4_projections) - years_of_projection + 1):
-      get_end_year(data_4_projections),
-      estimation_type = rep("constant", years_of_projection)
-    ),
-    by = c("label", "timing")
-  ) |>
-  # Update selectivity parameters and q for survey1
-  dplyr::rows_update(
-    tibble::tibble(
-      fleet = "survey1",
-      label = c("inflection_point", "slope", "q"),
-      value = c(1.5, 2, 3.315143e-07)
-    ),
-    by = c("fleet", "label")
-  ) |>
-  # Update log_devs in the Recruitment module (timing steps 2-end)
-  dplyr::rows_update(
-    tibble::tibble(
-      label = "log_devs",
-      timing = (get_start_year(data_4_projections) + 1):
-      get_end_year(data_4_projections),
-      value = c(
-        0.43787763, -0.13299042, -0.43251973, 0.64861200, 0.50640852,
-        -0.06958319, 0.30246260, -0.08257384, 0.20740372, 0.15289604,
-        -0.21709207, -0.13320626, 0.11225374, -0.10650836, 0.26877132,
-        0.24094126, -0.54480751, -0.23680557, -0.58483386, 0.30122785,
-        0.21930545, -0.22281699, -0.51358369, 0.15740234, -0.53988240,
-        -0.19556523, 0.20094360, 0.37248740, -0.07163145,
-        # projection recruitment deviations start at zero
-        rep(0, years_of_projection)
-      ),
-      estimation_type = "random_effects"
-    ),
-    by = c("label", "timing")
-  ) |>
-  # Start the sd of log_devs in the Recruitment module at 0.4, the operating
-  # model's sigmaR
-  dplyr::rows_update(
-    tibble::tibble(
-      module_name = "Recruitment",
-      label = "sd",
-      value = 0.4,
-      estimation_type = "fixed_effects"
-    ),
-    by = c("module_name", "label")
-  ) |>
-  # Update inflection point and slope parameters in the Maturity module
-  dplyr::rows_update(
-    tibble::tibble(
-      module_name = "Maturity",
-      label = c("inflection_point", "slope"),
-      value = c(2.25, 3)
-    ),
-    by = c("module_name", "label")
-  ) |>
-  # Update init_naa values in the InitialNumbers module
-  dplyr::rows_update(
-    tibble::tibble(
-      label = "init_naa",
-      age = 1:get_n_ages(data_4_projections),
-      value = c(
-        993948, 811711, 661437, 537804, 436664, 354304,
-        287397, 233099, 189054, 153329, 124353, 533679
-      )
-    ),
-    by = c("label", "age")
+```{r recruitment}
+get_estimates(fit) |>
+  dplyr::filter(label == "expected_recruitment", year > 28) |>
+  dplyr::select(year, estimated, uncertainty)
+```
+
+## How each F is found
+
+FIMS finds the F for each catch in 2 steps. A root finder first finds it at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error.
+
+The catches of all fleets in 1 year are solved together. The `residual` column holds the log of the catch at the F found minus the log of its target. A residual near 0 shows the root was found.
+
+```{r residual}
+projection |>
+  dplyr::filter(!is.na(residual)) |>
+  dplyr::select(year, fleet, estimated, residual)
+```
+
+## A catch that no F reaches
+
+A catch can be more than the stock holds. FIMS searches until the largest F at age of the fish that die reaches 20. For a catch that no F reaches, FIMS warns after the fit and names the year.
+
+That year and the later ones are `NA` in `get_projection()` and `get_estimates()`, with the status `"not reached"`, as are reference points that average F or recruitment over them. The fit and the estimates of the years with data are kept.
+
+## No fishing
+
+`fishing = NULL` gives every fleet an F of 0 in every projection year. With no `"mean_Fmort"` or `"catch"` row, `fmort_years` and `share_years` are `NULL`.
+
+```{r no-fishing, eval = FALSE}
+no_fishing <- setup_default_parameters(data_4_model) |>
+  add_projection(
+    fishing = NULL,
+    fmort_years = NULL,
+    share_years = NULL,
+    recruitment = "mean",
+    recruitment_years = 1:30,
+    newton_steps = 3
   )
 ```
 
-The full projection approach, with a target for the projected `spawning_biomass_ratio`, needs a prior on a derived quantity, which FIMS does not have. It is not included here.  
+## The projection at the starting values
 
-### Model fit
+`fit_fims(input, optimize = FALSE)` runs the projection at the starting values, with no standard errors. It is a quick check of the choices before a long fit.
 
-Regardless if there are projections or not, the model is fit using the `FIMS::fit_fims()`, which facilitates that the model output will be in the same format that users are used to.
-
-```{r projection-fit}
-projection_fit <- parameters_projection |>
-  initialize_fims(data = data_4_projections) |>
-  fit_fims(optimize = TRUE)
+```{r starting-values}
+start <- initialize_fims(parameters, data_4_model) |>
+  fit_fims(optimize = FALSE)
+get_projection(start) |>
+  dplyr::filter(quantity == "catch") |>
+  dplyr::select(year, rule, target, estimated)
 ```
 
-### Model summaries
+## Retrospective peels
 
-We use {stockplotr} to plot the model results. In the code below, we pass a single model to `stockplotr::plot_biomass()` but the input can contain multiple models, where the start and end year of each model that is included need not align. Thus, if we had fit the model without projections we could have plotted that here as well for comparison.
-
-```{r fit-plot-projections}
-#| fig.alt: >
-#|   Plot of spawning biomass for projection model.
-stockplotr::plot_biomass(
-  stockplotr::convert_output(
-    get_estimates(projection_fit),
-    model = "fims"
-  )
-)
-```
+A retrospective peel ends at its own last year with data, so it has no years to project. `run_fims_retrospective()` fits each peel without the projection, and says so.

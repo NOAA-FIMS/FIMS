@@ -249,7 +249,11 @@ event_growth <- function(state, event, biology) {
 #' curve, at the spawning output of the year `recruitment_lag` years before
 #' the year they enter, and the recruitment process value of that year. It
 #' records each category's share. Recruits after the last model year have no
-#' process value. Every event adds the recorded recruits of its categories.
+#' process value. With a projection whose recruitment is the mean or median
+#' of some years (add_projection()), the recruits of each projection year
+#' and of the year after the last are that statistic. The curve is also
+#' recorded in those years, so the log_r process keeps its mean there. Every
+#' event adds the recorded recruits of its categories.
 #' The first year's recruits are recorded from the initial numbers, and the
 #' unfished history's are R0 times each category's share (run_history() in
 #' R/core_schedule_step_year.R). In a length-structured model, each
@@ -280,6 +284,18 @@ event_recruitment <- function(state, event, biology) {
       ))
     } else {
       recruits <- from_curve
+    }
+    # With fixed projection recruitment (run_history()), each projection year
+    # and the year after the last take the mean or median of the recruits of
+    # `recruitment_years`, all before the first projection year.
+    if (utils::hasName(recruitment, "projected") &&
+      year >= recruitment[["projected"]][["first_year"]]) {
+      projected <- recruitment[["projected"]]
+      past <- state[["records"]][["expected_recruitment"]][projected[["years"]]]
+      recruits <- year_statistic(
+        lapply(seq_along(past), function(position) past[position]),
+        projected[["statistic"]]
+      )
     }
     state[["records"]][["expected_recruitment"]][year] <- recruits
     for (category in recruitment[["categories"]]) {

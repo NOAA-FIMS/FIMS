@@ -52,17 +52,33 @@ simulate_fims <- function(fit, number_of_simulations = 1,
                           random_effects = c("keep", "redraw")) {
   random_effects <- match.arg(random_effects)
   input <- get_input(fit)
-  # A fit with no reference points in its report, such as a failed fit, has
-  # no roots to start from, so they are not solved at its point.
-  if (!utils::hasName(get_report(fit), "reference_points")) {
-    input[["model_data"]][["reference_points"]] <- NULL
+  # A fit with no reference points or projection in its report, such as a
+  # failed fit, has no roots to start from, so they are not solved at its
+  # point.
+  for (name in c("reference_points", "projection")) {
+    if (!utils::hasName(get_report(fit), name)) {
+      input[["model_data"]][[name]] <- NULL
+    }
+  }
+  # Redrawn random effects change the population, so the projection finds
+  # its F at each draw from the start, as at the fit.
+  if (random_effects == "redraw" &&
+    utils::hasName(input[["model_data"]], "projection")) {
+    input[["model_data"]][["projection"]]["log_multiplier_starts"] <-
+      list(NULL)
   }
   obj <- get_obj(fit)
   fitted_parameters <- obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]])
   lapply(seq_len(number_of_simulations), function(i) {
     parameters <- fitted_parameters
     if (random_effects == "redraw") {
-      parameters <- redraw_random_effects(parameters, input)
+      # The process means are filled in passes through the model, with the
+      # random effects of later years still NA, so their catches are not
+      # reached until the last pass. The final run below warns if one is not.
+      parameters <- withCallingHandlers(
+        redraw_random_effects(parameters, input),
+        fims_target_not_reached = function(w) invokeRestart("muffleWarning")
+      )
     }
     truth <- model_predictions(parameters, input[["model_data"]])
     list(

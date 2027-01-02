@@ -219,19 +219,28 @@ report_model <- function(model_data, model, likelihood) {
     log_expected_recruitment =
       model[["population"]][["log_expected_recruitment"]]
   ))
-  # Reference points are 1 vector, in the order of their labels
-  # (reference_points() in R/core_reference_points.R).
-  reference_values <- NULL
+  # Reference points and the projection's values are each 1 vector, in the
+  # order of their labels (reference_points() in R/core_reference_points.R and
+  # projection_results() in R/core_projection.R). Both come from the tape
+  # recorded after the fit.
+  after_fit_values <- list()
   if (utils::hasName(model, "reference_points")) {
-    reference_values <- list(
-      reference_points = model[["reference_points"]][["values"]]
-    )
-    report_list(c(reference_values, list(
+    after_fit_values[["reference_points"]] <-
+      model[["reference_points"]][["values"]]
+    report_list(list(
+      reference_points = model[["reference_points"]][["values"]],
       reference_point_residuals = model[["reference_points"]][["residuals"]]
-    )))
+    ))
+  }
+  if (utils::hasName(model, "projection")) {
+    after_fit_values[["projection"]] <- model[["projection"]][["values"]]
+    report_list(list(
+      projection = model[["projection"]][["values"]],
+      projection_residuals = model[["projection"]][["residuals"]]
+    ))
   }
   if (model_data[["adreport"]]) {
-    report_list(reference_values, reporter = "ADREPORT")
+    report_list(after_fit_values, reporter = "ADREPORT")
     # Standard errors for the population and fleet quantities. The growth
     # quantities and the age-to-length keys are reported without them.
     report_list(population_values, reporter = "ADREPORT")

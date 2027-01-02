@@ -14,7 +14,9 @@ run_modified_data_fims(years_to_remove = 0, data, parameters)
 \item{parameters}{input parameters used in base FIMS model. Rows with a
 \code{timing} after the new end year, such as \code{Fmort}, \code{log_devs}, and
 \code{M}, are removed. It stops if the reference points of
-\code{\link[=add_reference_points]{add_reference_points()}} use a year after the new end year.}
+\code{\link[=add_reference_points]{add_reference_points()}} use a year after the new end year. The rows of
+\code{\link[=add_projection]{add_projection()}} are removed with a message, so each peel is fitted
+without the projection.}
 }
 \value{
 FIMS model fitted with years of data removed

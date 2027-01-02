@@ -150,6 +150,54 @@ methods::setMethod(
         }
       )
     }
+    # With a projection, spawning biomass is given in the 1st projection year
+    # and after the last, NA from a year whose catch no F reaches, as in
+    # get_estimates(). 1 line per projection year gives each fleet's Fmort
+    # and its rule, with "none" for a fleet with no rule, whose F is 0.
+    terminal_words <- "Terminal SB"
+    projection_bullets <- character(0)
+    model_data <- x@input[["model_data"]]
+    if (utils::hasName(model_data, "projection") &&
+      utils::hasName(x@report, "projection")) {
+      projection <- model_data[["projection"]]
+      labels <- projection[["labels"]]
+      is_reached <- labels[["status"]] != "not reached"
+      first_year <- projection[["model_years"]][1]
+      terminal_words <- paste0(
+        "SB in ", first_year, ", the 1st projection year"
+      )
+      terminal_sb <- vapply(x@report[["spawning_biomass"]], function(values) {
+        values[projection[["years"]][1]]
+      }, numeric(1))
+      if (!all(is_reached[labels[["year"]] == first_year])) {
+        terminal_sb[] <- NA
+      }
+      projected_sb <- vapply(x@report[["spawning_biomass"]], function(values) {
+        utils::tail(values, 1)
+      }, numeric(1))
+      if (!all(is_reached)) {
+        projected_sb[] <- NA
+      }
+      values <- signif(x@report[["projection"]], 3)
+      is_fmort <- labels[["quantity"]] == "Fmort"
+      lines <- vapply(unique(labels[["year"]]), function(year) {
+        in_year <- is_fmort & labels[["year"]] == year
+        paste0(
+          year, ": Fmort ",
+          paste0(
+            labels[["fleet"]][in_year], " ", values[in_year], " (",
+            labels[["rule"]][in_year], ")",
+            collapse = ", "
+          ),
+          if (!all(is_reached[in_year])) ", catch not reached"
+        )
+      }, character(1))
+      projection_bullets <- c(
+        "i" = "Projection (Fmort by fleet, with its rule):",
+        stats::setNames(lines, rep("*", length(lines))),
+        "i" = "SB after the projection= {.val {projected_sb}}"
+      )
+    }
     cli::cli_inform(c(
       convergence_bullet,
       "i" = "FIMS model version: {.val {x@version}}",
@@ -160,7 +208,8 @@ methods::setMethod(
       "i" = "Negative log likelihood (NLL):",
       "*" = "Marginal NLL= {.val {x@opt$objective}}",
       "*" = "Total NLL= {.val {x@report$jnll}}",
-      "i" = "Terminal SB= {.val {terminal_sb}}"
+      "i" = paste0(terminal_words, "= {.val {terminal_sb}}"),
+      projection_bullets
     ))
     cli::cli_end(div_digit)
   }
@@ -258,14 +307,15 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   input <- x@input
   rebuilt_fit <- tryCatch(
     {
-      # fit_fims() solves the reference points at the point where it records
-      # the model, so a fit with reference points is recorded at its
-      # estimates. A fit without them in its report, such as a failed fit,
-      # is recorded without them.
-      if (utils::hasName(x@report, "reference_points")) {
+      # fit_fims() solves the reference points and the projection at the
+      # point where it records the model, so a fit with them is recorded at
+      # its estimates. A fit without them in its report, such as a failed
+      # fit, is recorded without them.
+      after_fit_names <- c("reference_points", "projection")
+      if (any(utils::hasName(x@report, after_fit_names))) {
         input[["parameters"]] <- obj[["env"]][["parList"]](par = report_point)
       } else {
-        input[["model_data"]][["reference_points"]] <- NULL
+        input[["model_data"]][after_fit_names] <- NULL
       }
       # The fit warned for a target that no F reaches when it was made. A
       # target that the new model reaches differently is caught below.
@@ -308,14 +358,15 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
   rebuilt[["par"]] <- obj[["par"]]
   rebuilt[["env"]][["par"]] <- obj[["env"]][["par"]]
   rebuilt_report <- rebuilt[["report"]](report_point)
-  # Reference points are not in jnll, so they are compared on their own.
-  if (!isTRUE(all.equal(rebuilt_report[["jnll"]], x@report[["jnll"]])) ||
-    !isTRUE(all.equal(
-      rebuilt_report[["reference_points"]], x@report[["reference_points"]]
-    ))) {
+  # Reference points and the projection's values are not in jnll, so they are
+  # compared on their own.
+  differs <- function(name) {
+    !isTRUE(all.equal(rebuilt_report[[name]], x@report[[name]]))
+  }
+  if (differs("jnll") || differs("reference_points") || differs("projection")) {
     cli::cli_warn(c(
       "!" = "The model recorded again for this fit gives a different
-      {.val jnll} or different reference points at the fit's estimates.",
+      {.val jnll}, reference points, or projection at the fit's estimates.",
       "i" = "FIMS or the fit's input may have changed since the fit was
       made. Refit the model."
     ))
@@ -506,7 +557,85 @@ methods::setMethod(
       is.na(residuals[match(table[["reference_point"]][is_target], targets)]),
       "not reached", "solved"
     )
+    # Points that average over a projection year whose catch no F reaches
+    # are NA in get_estimates(), so their solves are not reached either.
+    if (utils::hasName(model_data, "projection") &&
+      reference_points_read_not_reached(
+        model_data, model_data[["projection"]][["labels"]]
+      )) {
+      table[["residual"]] <- NA_real_
+      table[["status"]][is_target] <- "not reached"
+    }
     table
+  }
+)
+
+#' @return
+#' [get_projection()] returns a tibble with 1 row per projection year, fleet,
+#' and quantity, from [add_projection()], with these columns:
+#' * `year` and `fleet`, with a `fleet` of `NA` for a total catch, and 1
+#'   column per partition axis, such as `sex`, each `NA` where summed.
+#' * `quantity`: `"Fmort"`, the fleet's F, or `"catch"`, its catch.
+#' * `rule`: the fleet's `type` in the `fishing` table, or `"none"` for a
+#'   fleet with no row, whose F is 0.
+#' * `target`: the `value` of the rule, on the row it sets.
+#' * `unit` and `disposition` of the catch: those of a catch rule, or else
+#'   the unit of the fleet's catch data, for all of the catch.
+#' * `estimated` and `uncertainty`, the value and its standard error.
+#' * `residual`: the log of the catch minus the log of its target, on the row
+#'   of each catch target.
+#' * `status`: `"set"` for a year with no catch target, `"solved"` for a
+#'   year whose catch targets are reached, or `"not reached"` from a year
+#'   whose catch no F reaches, where the values are `NA`.
+#'
+#' It stops for a model without a projection, and for a fit that failed
+#' before the projection ran.
+#' @export
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setGeneric(
+  "get_projection",
+  function(x) standardGeneric("get_projection")
+)
+#' @rdname get_FIMSFit
+#' @keywords fit_fims
+methods::setMethod(
+  "get_projection",
+  "FIMSFit",
+  function(x) {
+    model_data <- get_input(x)[["model_data"]]
+    if (!utils::hasName(model_data, "projection")) {
+      cli::cli_abort(c(
+        "x" = "The model has no projection.",
+        "i" = "Add it with {.fn add_projection} before {.fn initialize_fims}."
+      ))
+    }
+    report <- get_report(x)
+    if (!utils::hasName(report, "projection")) {
+      cli::cli_abort(c(
+        "x" = "The model's projection did not run.",
+        "i" = "It runs at the estimates after the optimizer succeeds, or at
+        the starting values with {.code optimize = FALSE}."
+      ))
+    }
+    axes <- names(model_data[["schedule"]][["categories"]])
+    rows <- get_estimates(x)
+    rows <- rows[rows[["module_name"]] %in% "Projection", ]
+    labels <- model_data[["projection"]][["labels"]]
+    tibble::tibble(
+      year = labels[["year"]],
+      fleet = labels[["fleet"]],
+      rows[axes],
+      quantity = labels[["quantity"]],
+      rule = labels[["rule"]],
+      target = labels[["target"]],
+      unit = labels[["unit"]],
+      disposition = labels[["disposition"]],
+      estimated = rows[["estimated"]],
+      uncertainty = rows[["uncertainty"]],
+      residual = report[["projection_residuals"]],
+      status = labels[["status"]]
+    )
   }
 )
 
@@ -927,6 +1056,13 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #' starting values. [get_obj()] of a fit read from a file solves them again
 #' at the fit's estimates.
 #'
+#' With [add_projection()], the model is fitted with the `Fmort` rows of the
+#' projection years held at their values, and the projection is added after
+#' the fit in the same way. Random effects of the projection years, such as
+#' `log_r`, are found again with the projected F, and the standard errors use
+#' the Hessian of the fixed effects from the fit. For a catch that no F reaches, `fit_fims()`
+#' warns, and the projection is `NA` from that year on.
+#'
 #' A fit with random effects can need several GB of memory for a long time
 #' series. While it runs, `fit_fims()` records each matrix product as 1 atomic
 #' operation, with `RTMB::TapeConfig(atomic = "enable")`. This gives the same
@@ -1084,39 +1220,50 @@ fit_fims <- function(input,
     )
     obj
   }
-  # Reference points are solved at the estimates, so the model is optimized
-  # without them and recorded again with them after the fit
-  # (record_with_reference_points() below). The fit's input keeps the roots
-  # of its solves and the bins with fish, which its report in plain numbers
-  # reads (estimates_table()). A new fit finds them again at its own point.
-  plain_results <- c("log_multiplier_starts", "bins_with_fish")
-  reference_settings <- NULL
-  if (utils::hasName(model_data, "reference_points")) {
-    reference_settings <- model_data[["reference_points"]]
-    # list(NULL) keeps the names, which the model code reads.
-    reference_settings[plain_results] <- list(NULL)
-    model_data[["reference_points"]] <- NULL
+  # Reference points and the projection are solved at the estimates, so the
+  # model is optimized without them and recorded again with them after the
+  # fit (record_after_fit() below). The fit's input keeps the roots of their
+  # solves and the bins with fish, which its report in plain numbers reads
+  # (estimates_table()). A new fit finds them again at its own point.
+  plain_results <- list(
+    reference_points = c("log_multiplier_starts", "bins_with_fish"),
+    # get_projection() reads the labels, and the model code does not.
+    projection = c("log_multiplier_starts", "labels")
+  )
+  after_fit_settings <- list()
+  for (name in names(plain_results)) {
+    if (utils::hasName(model_data, name)) {
+      after_fit_settings[[name]] <- model_data[[name]]
+      # list(NULL) keeps the names, which the model code reads.
+      after_fit_settings[[name]][plain_results[[name]]] <- list(NULL)
+      model_data[[name]] <- NULL
+    }
+  }
+  # The model data with the reference points and the projection, and their
+  # roots in plain numbers at a point of the model.
+  settings_at <- function(obj, point) {
+    parameters <- obj[["env"]][["parList"]](par = point)
+    with_settings <- model_data
+    with_settings[names(after_fit_settings)] <- after_fit_settings
+    at_point <- model_predictions(parameters, with_settings)
+    for (name in names(after_fit_settings)) {
+      for (result in plain_results[[name]]) {
+        with_settings[[name]][[result]] <- at_point[[name]][[result]]
+      }
+    }
+    list(parameters = parameters, model_data = with_settings)
   }
   # Records the model again at the point of obj, the estimates or the
-  # starting values, with its reference points. Each is solved there in
-  # plain numbers, and its root starts the Newton steps of the new tape,
-  # which give its derivatives (reference_points()). A target that no F
-  # reaches warns here, and its root of NA gives it NA values on the new
-  # tape, so the fit is kept. The reference points feed only REPORT() and
-  # ADREPORT(), so the new tape has the objective and gradient of the fit,
-  # and it takes the fit's point.
-  record_with_reference_points <- function(obj) {
-    parameters <- obj[["env"]][["parList"]](
-      par = obj[["env"]][["last.par.best"]]
-    )
-    with_reference <- model_data
-    with_reference[["reference_points"]] <- reference_settings
-    at_point <- model_predictions(parameters, with_reference)
-    for (name in plain_results) {
-      with_reference[["reference_points"]][[name]] <-
-        at_point[["reference_points"]][[name]]
-    }
-    recorded <- record_model(with_reference, parameters)
+  # starting values, with its reference points and projection. Each root
+  # found there in plain numbers starts the Newton steps of the new tape,
+  # which give its derivatives (reference_points() and project_year()). A
+  # target that no F reaches warns here, and its root of NA gives it NA
+  # values on the new tape, so the fit is kept. The reference points feed
+  # only REPORT() and ADREPORT(), and the projection changes only the years
+  # that no data inform, so the new tape has the objective of the fit, and
+  # it takes the fit's point.
+  record_after_fit <- function(obj, at) {
+    recorded <- record_model(at[["model_data"]], at[["parameters"]])
     for (name in c("last.par", "last.par.best", "value.best")) {
       recorded[["env"]][[name]] <- obj[["env"]][[name]]
     }
@@ -1127,7 +1274,7 @@ fit_fims <- function(input,
     # As for the 1st tape, the Hessian of the random effects is taped while
     # atomic matrix products are on.
     force(recorded[["env"]][["spHess"]])
-    list(obj = recorded, settings = with_reference[["reference_points"]])
+    recorded
   }
   obj <- record_model(model_data, input[["parameters"]])
   # The map can be edited by name after initialize_fims(), so each row's map
@@ -1147,12 +1294,13 @@ fit_fims <- function(input,
     input[["parameter_table"]]
   )
   if (!optimize) {
-    # The reference points are solved at the starting values, where the
-    # other derived quantities are reported.
-    if (!is.null(reference_settings)) {
-      recorded <- record_with_reference_points(obj)
-      obj <- recorded[["obj"]]
-      input[["model_data"]][["reference_points"]] <- recorded[["settings"]]
+    # The reference points and the projection are solved at the starting
+    # values, where the other derived quantities are reported.
+    if (length(after_fit_settings) > 0) {
+      at <- settings_at(obj, obj[["env"]][["last.par.best"]])
+      obj <- record_after_fit(obj, at)
+      input[["model_data"]][names(after_fit_settings)] <-
+        at[["model_data"]][names(after_fit_settings)]
     }
     initial_fit <- FIMSFit(
       input = input,
@@ -1296,10 +1444,55 @@ fit_fims <- function(input,
   }
   time_optimization <- Sys.time() - t0
   cli::cli_inform(c("v" = "Finished optimization"))
-  if (!is.null(reference_settings)) {
-    recorded <- record_with_reference_points(obj)
-    obj <- recorded[["obj"]]
-    input[["model_data"]][["reference_points"]] <- recorded[["settings"]]
+  fitted_obj <- obj
+  if (length(after_fit_settings) > 0) {
+    # The projection moves the random effects of its years, such as log_r,
+    # which follow the projected spawning output. They are found again on
+    # the new tape, and the roots at that point are the ones kept, so a
+    # target that no F reaches warns there.
+    finds_random_again <- utils::hasName(after_fit_settings, "projection") &&
+      length(obj[["env"]][["random"]]) > 0
+    at <- withCallingHandlers(
+      settings_at(obj, obj[["env"]][["last.par.best"]]),
+      fims_target_not_reached = function(condition) {
+        if (finds_random_again) invokeRestart("muffleWarning")
+      }
+    )
+    obj <- record_after_fit(obj, at)
+    if (utils::hasName(after_fit_settings, "projection")) {
+      objective <- obj[["fn"]](opt[["par"]])
+      if (finds_random_again) {
+        moved <- settings_at(obj, obj[["env"]][["last.par"]])
+        # If the roots move, the model is recorded again from them, so the
+        # Newton steps start at the root.
+        starts <- function(at) {
+          unlist(at[["model_data"]][["projection"]][["log_multiplier_starts"]])
+        }
+        if (!isTRUE(all.equal(starts(moved), starts(at), tolerance = 1e-10))) {
+          at <- moved
+          obj <- record_after_fit(obj, at)
+          objective <- obj[["fn"]](opt[["par"]])
+        }
+        obj[["env"]][["last.par.best"]] <- obj[["env"]][["last.par"]]
+        obj[["env"]][["value.best"]] <- objective
+      }
+      # No density of the fit reads a projection year
+      # (check_projection_reads()), so the projection keeps the objective.
+      keeps_objective <- isTRUE(
+        all.equal(objective, opt[["objective"]], tolerance = 1e-8)
+      )
+      if (!keeps_objective) {
+        cli::cli_warn(c(
+          "!" = "With the projection, the objective at the estimates is
+          {.val {objective}}, where the fit gave {.val {opt[['objective']]}}.",
+          "i" = "The projection should not change the objective, so the
+          estimates may not be those of the model with the projection. The
+          standard errors are computed on the model with the projection."
+        ))
+      }
+    }
+    input[["model_data"]][names(after_fit_settings)] <-
+      at[["model_data"]][names(after_fit_settings)]
   }
 
   mle_convergence <- check_mle_convergence(
@@ -1319,9 +1512,21 @@ fit_fims <- function(input,
   time_sdreport <- NA
   if (get_sd && !gradient_failed) {
     t2 <- Sys.time()
+    # With a projection, the Hessian of the fixed effects comes from the
+    # fit's tape, as RTMB::sdreport() would compute it, so it does not find
+    # the random effects again through the projection's solves for each
+    # finite difference. Both tapes have the same objective, checked after
+    # the fit.
+    hessian_fixed <- NULL
+    if (utils::hasName(after_fit_settings, "projection") && keeps_objective) {
+      hessian_fixed <- stats::optimHess(
+        opt[["par"]], fitted_obj[["fn"]], fitted_obj[["gr"]]
+      )
+    }
     sdreport <- RTMB::sdreport(
       obj,
       par.fixed = opt[["par"]],
+      hessian.fixed = hessian_fixed,
       getReportCovariance = getReportCovariance
     )
     cli::cli_inform(c("v" = "Finished sdreport"))

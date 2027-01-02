@@ -116,6 +116,13 @@ reference points are \code{NA}. With \code{optimize = FALSE}, they are solved at
 starting values. \code{\link[=get_obj]{get_obj()}} of a fit read from a file solves them again
 at the fit's estimates.
 
+With \code{\link[=add_projection]{add_projection()}}, the model is fitted with the \code{Fmort} rows of the
+projection years held at their values, and the projection is added after
+the fit in the same way. Random effects of the projection years, such as
+\code{log_r}, are found again with the projected F, and the standard errors use
+the Hessian of the fixed effects from the fit. For a catch that no F reaches, \code{fit_fims()}
+warns, and the projection is \code{NA} from that year on.
+
 A fit with random effects can need several GB of memory for a long time
 series. While it runs, \code{fit_fims()} records each matrix product as 1 atomic
 operation, with \code{RTMB::TapeConfig(atomic = "enable")}. This gives the same

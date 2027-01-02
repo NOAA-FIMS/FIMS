@@ -14,7 +14,7 @@ testthat::skip_if(
   "Skipping: RUN_SLOW_TESTS is not set to true."
 )
 
-# Age data only, as in the projection vignette.
+# Age data only.
 base_data <- FIMS::data_big |>
   dplyr::filter(!type %in% c("age_to_length_conversion", "length_comp"))
 n_projection_years <- 5
