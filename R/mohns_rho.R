@@ -99,9 +99,13 @@ calculate_mohns_rho <- function(retro_fit, quantity) {
     ))
   }
 
-  # Filter estimates for the specified quantity
+  # Filter estimates for the specified quantity. Reference points by year,
+  # such as dynamic B0, can share its label and years.
   retro_estimates <- retro_fit[["estimates"]] |>
-    dplyr::filter(.data$label %in% quantity)
+    dplyr::filter(
+      .data$label %in% quantity,
+      !.data$module_name %in% "ReferencePoints"
+    )
 
   # Check that the quantity exists in the estimates
   if (nrow(retro_estimates) == 0) {
