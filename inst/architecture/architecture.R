@@ -1452,8 +1452,8 @@ draw_structure <- function() {
     list(
       title = "Reference points", file = "R/core_reference_points*.R",
       body = paste(
-        "get_reference_points(): F, SPR, biomass, and yield at each point,",
-        "ratios by year"
+        "get_reference_points(): F, SPR, biomass, yield, and ratios by",
+        "year"
       )
     ),
     list(
