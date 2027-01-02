@@ -93,6 +93,15 @@ test_that("`fims_form()` works with correct inputs", {
   )
 })
 
+test_that("`fims_form()` keeps the equilibrium of a stock-recruit form", {
+  beverton_holt <- FIMS:::recruitment_forms[["BevertonHolt"]]
+  #' @description Test that `fims_form()` keeps a stock-recruit form's recruitment at equilibrium beside its function.
+  expect_identical(
+    object = beverton_holt[["equilibrium"]],
+    expected = FIMS:::beverton_holt_equilibrium
+  )
+})
+
 test_that("every form in FIMS has a rule for each label of its default rows", {
   data <- FIMSFrame(data_big)
   for (module_name in names(FIMS:::declared_forms())) {
@@ -114,6 +123,17 @@ test_that("every form in FIMS has a rule for each label of its default rows", {
 
 ## Error handling ----
 test_that("`fims_form()` returns correct error messages", {
+  beverton_holt <- FIMS:::recruitment_forms[["BevertonHolt"]]
+  #' @description Test that `fims_form()` errors when a stock-recruit form's equilibrium does not take the form's arguments with spawning_per_recruit first.
+  expect_error(
+    object = FIMS:::fims_form(
+      evaluate = FIMS:::beverton_holt_recruitment,
+      parameters = beverton_holt[["parameters"]],
+      inputs = beverton_holt[["inputs"]], rules = beverton_holt[["rules"]],
+      equilibrium = function(spawning_per_recruit, phi_0, R0) R0
+    ),
+    regexp = "The equilibrium of the form"
+  )
   #' @description Test that `fims_form()` errors when the first argument of the form's function is not `age`.
   expect_error(
     object = FIMS:::fims_form(

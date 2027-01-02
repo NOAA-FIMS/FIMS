@@ -70,6 +70,57 @@ mean_recruitment <- function(spawning_biomass, phi_0, R0) {
   R0
 }
 
+# Recruitment at equilibrium
+#
+# At equilibrium each recruit gives phi spawning output, so spawning output
+# is S = R phi and the curve gives R = f(R phi). Each function below solves
+# this for R in closed form. Reference points with recruitment from the
+# curve read them (R/core_reference_points.R). A result of 0 or less means
+# no stock persists at that phi.
+
+#' Beverton-Holt recruitment at equilibrium
+#'
+#' R = R0 (0.8 h phi - 0.2 phi0 (1 - h)) / (phi (h - 0.2)), from R = f(R phi)
+#' with f the curve of beverton_holt_recruitment(). It is R0 at phi = phi0,
+#' and 0 at phi / phi0 = (1 - h) / (4 h), below which no stock persists.
+#'
+#' @inheritParams beverton_holt_recruitment
+#' @param spawning_per_recruit Spawning output per recruit, phi.
+#' @noRd
+beverton_holt_equilibrium <- function(spawning_per_recruit, phi_0, R0,
+                                      steepness) {
+  R0 * (0.8 * steepness * spawning_per_recruit -
+    0.2 * phi_0 * (1 - steepness)) /
+    (spawning_per_recruit * (steepness - 0.2))
+}
+
+#' Ricker recruitment at equilibrium
+#'
+#' R = (phi0 R0 / phi) (1 - log(phi0 / phi) / (1.25 log(5 h))), from
+#' R = f(R phi) with f the curve of ricker_recruitment(). It is R0 at
+#' phi = phi0, and 0 at phi / phi0 = (5 h)^-1.25, below which no stock
+#' persists.
+#'
+#' @inheritParams ricker_recruitment
+#' @param spawning_per_recruit Spawning output per recruit, phi.
+#' @noRd
+ricker_equilibrium <- function(spawning_per_recruit, phi_0, R0, steepness,
+                               steep_max) {
+  (phi_0 * R0 / spawning_per_recruit) *
+    (1 - log(phi_0 / spawning_per_recruit) / (1.25 * log(5 * steepness)))
+}
+
+#' Mean recruitment at equilibrium
+#'
+#' R0 at every phi, as the curve does not read spawning output.
+#'
+#' @inheritParams mean_recruitment
+#' @param spawning_per_recruit Spawning output per recruit, phi.
+#' @noRd
+mean_equilibrium <- function(spawning_per_recruit, phi_0, R0) {
+  R0
+}
+
 # Recruitment processes
 #
 # A process gives log recruitment in a year from that year's value of its
@@ -108,14 +159,16 @@ log_r_recruitment_process <- function(log_expected_recruitment,
 }
 
 # Forms, by the `module_type` in the parameter tibble: each stock-recruit
-# function, its default parameter rows and their rules (see R/core_forms.R). The
-# inputs are spawning biomass and phi_0, not age, and each form returns 1
-# value. Every form has R0, because the unfished numbers at age start from
-# R0. The stock-recruit parameters are read as 1 value for all years.
+# function, its default parameter rows, their rules, and its recruitment at
+# equilibrium, which reference points read (see R/core_forms.R). The inputs
+# are spawning biomass and phi_0, not age, and each form returns 1 value.
+# Every form has R0, as the unfished numbers at age start from R0, and its
+# stock-recruit parameters are read as 1 value for all years.
 recruitment_forms <- list(
   # R0 of 1e6, estimated, and steepness of 0.75, constant.
   BevertonHolt = fims_form(
     evaluate = beverton_holt_recruitment,
+    equilibrium = beverton_holt_equilibrium,
     parameters = function(data) {
       tibble::tibble(
         label = c("R0", "steepness"),
@@ -136,6 +189,7 @@ recruitment_forms <- list(
   # (check_steep_max()). The rules name it as the upper bound of steepness.
   Ricker = fims_form(
     evaluate = ricker_recruitment,
+    equilibrium = ricker_equilibrium,
     parameters = function(data) {
       tibble::tibble(
         label = c("R0", "steepness", "steep_max"),
@@ -155,6 +209,7 @@ recruitment_forms <- list(
   # R0 of 1e6, estimated.
   Mean = fims_form(
     evaluate = mean_recruitment,
+    equilibrium = mean_equilibrium,
     parameters = function(data) {
       tibble::tibble(
         label = "R0",
