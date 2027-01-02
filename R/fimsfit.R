@@ -557,6 +557,15 @@ methods::setMethod(
       is.na(residuals[match(table[["reference_point"]][is_target], targets)]),
       "not reached", "solved"
     )
+    # Points that average over a projection year whose catch no F reaches
+    # are NA in get_estimates(), so their solves are not reached either.
+    if (utils::hasName(model_data, "projection") &&
+      reference_points_read_not_reached(
+        model_data, model_data[["projection"]][["labels"]]
+      )) {
+      table[["residual"]] <- NA_real_
+      table[["status"]][is_target] <- "not reached"
+    }
     table
   }
 )
@@ -1049,9 +1058,9 @@ check_tape_matches_report <- function(obj, report, sdreport) {
 #'
 #' With [add_projection()], the model is fitted with the `Fmort` rows of the
 #' projection years held at their values, and the projection is added after
-#' the fit in the same way. Random effects of the projection years, such as `log_r`, are found
-#' again with the projected F, and the standard errors use the Hessian of the
-#' fixed effects from the fit. For a catch that no F reaches, `fit_fims()`
+#' the fit in the same way. Random effects of the projection years, such as
+#' `log_r`, are found again with the projected F, and the standard errors use
+#' the Hessian of the fixed effects from the fit. For a catch that no F reaches, `fit_fims()`
 #' warns, and the projection is `NA` from that year on.
 #'
 #' A fit with random effects can need several GB of memory for a long time

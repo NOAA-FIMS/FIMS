@@ -17,11 +17,11 @@ add_projection(
 \arguments{
 \item{parameters}{The parameter tibble.}
 
-\item{fishing}{A data frame with 1 row per fleet and projection year, and
-the columns \code{type} (\code{"Fmort"}, \code{"mean_Fmort"}, or \code{"catch"}), \code{fleet},
-\code{timing} (the year), \code{value}, \code{unit}, and \code{disposition}. \code{value} is \code{NA}
-for \code{"mean_Fmort"}, and \code{unit} and \code{disposition} are \code{NA} except for
-\code{"catch"}. \code{NULL} for no fishing.}
+\item{fishing}{A data frame with at most 1 row per fleet and projection
+year, and the columns \code{type} (\code{"Fmort"}, \code{"mean_Fmort"}, or \code{"catch"}),
+\code{fleet}, \code{timing} (the year), \code{value}, \code{unit}, and \code{disposition}.
+\code{value} is \code{NA} for \code{"mean_Fmort"}, and \code{unit} and \code{disposition} are
+\code{NA} except for \code{"catch"}. \code{NULL} for no fishing.}
 
 \item{fmort_years}{The model years with data whose \code{Fmort} is averaged for
 \code{"mean_Fmort"}, or \code{NULL} with no \code{"mean_Fmort"} row.}
@@ -46,11 +46,12 @@ A projection runs the population forward through the model years after
 the last year with data, with the fishing you choose in each year. FIMS
 fits the model first and then runs the projection at the estimates, so the
 projection does not change the estimates. Its standard errors come from
-the same \code{sdreport()} as the other derived quantities. Get it with
-\code{\link[=get_projection]{get_projection()}}, and each projected quantity, such as spawning biomass,
-from \code{\link[=get_estimates]{get_estimates()}}.
+the same \code{sdreport()} as the other derived quantities.
 }
 \details{
+Get the projection with \code{\link[=get_projection]{get_projection()}}, and each projected quantity,
+such as spawning biomass, from \code{\link[=get_estimates]{get_estimates()}}.
+
 The projection years are the model years after the last year with data.
 Add them with the \code{years} argument of \code{\link[=FIMSFrame]{FIMSFrame()}}, such as
 \code{FIMSFrame(data, years = 1:35)} for data that end in year 30. Weight at
@@ -59,21 +60,24 @@ those years and the year after the last, as in any model.
 
 Each row of \code{fishing} sets 1 fleet's F in 1 projection year:
 \itemize{
-\item \code{"Fmort"} sets the fleet's \code{Fmort} to \code{value}.
+\item \code{"Fmort"} sets the fleet's \code{Fmort} to \code{value}, in every category the
+fleet fishes.
 \item \code{"mean_Fmort"} sets it to the mean of its estimated \code{Fmort} over
 \code{fmort_years}, the status quo F.
 \item \code{"catch"} finds the F that gives a catch of \code{value}, in the \code{unit}
 \code{"mt"} (weight) or \code{"number"}. \code{disposition} is \code{NA} for all of the
-catch, or \code{"retained"} for the retained catch. With \code{fleet = NA}, the
-catch is the sum over every fleet that fishes, and 1 multiplier scales
-each fleet's mean \code{Fmort} over \code{share_years}, so the fleets keep those
-shares of F. With a fleet, the catch is that fleet's, and its mean
-\code{Fmort} over \code{share_years} is scaled. The fleets with a catch in 1 year
-are solved together.
+catch, or \code{"retained"} for the retained catch.
 }
+
+With a fleet, a catch is that fleet's, and its mean \code{Fmort} over
+\code{share_years} is scaled. With \code{fleet = NA}, the catch is the sum over every
+fleet that fishes, and 1 multiplier scales each fleet's mean \code{Fmort} over
+\code{share_years}, so the fleets keep those shares of F. The catches of 1 year
+are solved together.
 
 A fleet that fishes but has no row in a projection year has an F of 0
 that year. \code{NULL} for \code{fishing} gives no fishing in any projection year.
+
 A fleet's F at age is its \code{Fmort} times its \code{Fmort_multiplier} and its
 selectivity of that year, as in the other model years. The \code{Fmort} rows of
 the projection years are not read, and \code{\link[=initialize_fims]{initialize_fims()}} holds those
@@ -81,31 +85,35 @@ that are fixed effects constant.
 
 Each F for a catch is found by a root finder at the estimates, and then
 \code{newton_steps} Newton steps inside the model give it its standard error.
-The root finder searches up to an F at age of 20 for the fish that die.
-When no F in that range reaches the catch, FIMS warns after the fit. That
-year and the later projection years are then \code{NA} in \code{\link[=get_estimates]{get_estimates()}}
-and \code{\link[=get_projection]{get_projection()}}, as are reference points that average F or
-recruitment over them, and the fit is kept.
+The root finder searches until the largest F at age of the fish that die
+reaches 20.
+
+When no F in that range reaches the catch, FIMS warns after the fit, and
+the fit is kept. That year and the later projection years are then \code{NA} in
+\code{\link[=get_estimates]{get_estimates()}} and \code{\link[=get_projection]{get_projection()}}, as are reference points that
+average F or recruitment over them. \code{\link[=get_report]{get_report()}} keeps the values of
+the model, in which every fleet has an F of 0 from that year on.
 
 The fit holds the F of the projection years at their \code{Fmort} values, so
 those years must not change the fit. \code{\link[=initialize_fims]{initialize_fims()}} stops on a
 penalty on a model quantity in a projection year, such as on spawning
-biomass, and on a fixed effect there whose process mean is a model
-quantity, such as \code{log_r}. Random effects there integrate out, as only
-their own process scores them.
+biomass, and on a fixed effect there whose mean reads the model, such as a
+fixed-effect \code{log_r}, whose mean is the stock-recruit curve. Random effects
+there do not change the fit, as only their own process scores them.
 
 Recruitment in the projection years is either the recruitment process,
-or a fixed number:
+or 1 number for every projection year:
 \itemize{
 \item \code{"process"}: the stock-recruit curve at the projected spawning output,
 with the recruitment deviations or \code{log_r} values of those years. When
 they are random effects, no data inform them, so each takes the value
 its process predicts from the fitted years: the curve for independent
-deviations, or a deviation that decays toward 0 for AR1 deviations.
-Their variance is in the standard errors of the projection.
+deviations, or a deviation that decays toward 0 for deviations
+correlated from year to year (AR1). Their variance is in the standard
+errors of the projection.
 \item \code{"mean"} or \code{"median"}: that statistic of the recruits that enter in
 \code{recruitment_years}, as \code{expected_recruitment} in \code{\link[=get_estimates]{get_estimates()}}
-gives them, the same in every projection year.
+gives them.
 }
 
 FIMS makes no projection choice for you, so each argument is required.

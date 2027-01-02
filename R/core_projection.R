@@ -267,9 +267,9 @@ solve_catch_multipliers <- function(residual, start, n_steps, upper,
       cli::cli_warn(c(
         "!" = "No F reaches {target_words}. The projection is NA from that
         year on.",
-        "i" = "The search goes up to an F at age of 20 for the fish that
-        die, and no F in that range gives the catch. Choose a lower catch in
-        {.fn add_projection}."
+        "i" = "The search goes until the largest F at age of the fish that
+        die reaches 20, and no F in that range gives the catch. Choose a
+        lower catch in {.fn add_projection}."
       ), class = "fims_target_not_reached")
       return(not_reached)
     }
@@ -368,7 +368,11 @@ project_year <- function(populations, events, biology, year, projection,
       paste(
         prettyNum(signif(target[["value"]], 6), big.mark = ","),
         target[["unit"]],
-        if (is.na(target[["fleet"]])) "in total" else paste("of", target[["fleet"]])
+        if (is.na(target[["fleet"]])) {
+          "in total"
+        } else {
+          paste("of", target[["fleet"]])
+        }
       )
     }, character(1)), collapse = " and "),
     " in year ", model_year
@@ -455,7 +459,8 @@ with_projected_fishing <- function(biology, projected) {
           sum_over_fleets("fishing_mortality_at_age")
       }
       by_category[["mortality_Z"]][year, ] <-
-        by_category[["mortality_M"]][year, ] + by_category[["mortality_F"]][year, ]
+        by_category[["mortality_M"]][year, ] +
+        by_category[["mortality_F"]][year, ]
       biology[["categories"]][[category]] <- by_category
     }
   }
@@ -519,7 +524,11 @@ projection_results <- function(projected, records, biology, projection) {
         add_row(
           label(fleet, if (n_categories > 1) reach[row] else NA_integer_,
             "Fmort", rule[["type"]],
-            target = if (rule[["type"]] == "Fmort") rule[["value"]] else NA_real_
+            target = if (rule[["type"]] == "Fmort") {
+              rule[["value"]]
+            } else {
+              NA_real_
+            }
           ),
           masked(result[["fmort"]][[fleet]][[row]])
         )

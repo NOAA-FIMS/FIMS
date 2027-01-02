@@ -234,14 +234,22 @@ test_that("an Fmort rule gives the history of Fmort rows of the same value", {
     unit = NA, disposition = NA
   )
   # 2 areas, where fleet1's Fmort_multiplier of 0.5 in the south scales its
-  # F at age there in both.
+  # F at age there in both. Spawning at half the year reads the F of the
+  # year, so the spawning biomass of the year after the last reads the last
+  # year's F.
   halved <- two_area_parameters |>
     dplyr::filter(!label %in% "Fmort_multiplier") |>
-    dplyr::bind_rows(tibble::tibble(
-      module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
-      area = c("north", "south"), value = c(1, 0.5),
-      estimation_type = "constant"
-    ))
+    dplyr::bind_rows(
+      tibble::tibble(
+        module_name = "Fleet", fleet = "fleet1", label = "Fmort_multiplier",
+        area = c("north", "south"), value = c(1, 0.5),
+        estimation_type = "constant"
+      ),
+      tibble::tibble(
+        module_name = "Population", label = "spawning_fraction", value = 0.5,
+        timing = NA_real_, estimation_type = "constant"
+      )
+    )
   projected <- start_projection(
     with_projection(
       halved,
@@ -257,7 +265,7 @@ test_that("an Fmort rule gives the history of Fmort rows of the same value", {
   constant[["estimation_type"]][is_projected] <- "constant"
   input <- initialize_fims(constant, data_two_areas)
   rows <- FIMS:::model_predictions(input[["parameters"]], input[["model_data"]])
-  #' @description Test that an Fmort rule gives the spawning biomass of constant Fmort rows of the same value, in 2 areas with an Fmort_multiplier of 0.5 in 1, bit for bit.
+  #' @description Test that an Fmort rule gives the spawning biomass of constant Fmort rows of the same value, in 2 areas with an Fmort_multiplier of 0.5 in 1 and spawning at half the year, bit for bit.
   expect_identical(
     object = projected[["population"]][["spawning_biomass"]],
     expected = rows[["population"]][["spawning_biomass"]]
@@ -565,12 +573,18 @@ test_that("reference points over a projection year whose catch is not reached ar
       initialize_fims(parameters, data_4_model),
       optimize = FALSE
     )))
-    get_reference_points(fit)[["estimated"]]
+    get_reference_points(fit)
   }
+  masked <- reference_points_over(12:13)
   #' @description Test that reference points whose fishing years include a projection year whose catch is not reached are NA.
-  expect_true(all(is.na(reference_points_over(12:13))))
+  expect_true(all(is.na(masked[["estimated"]])))
+  #' @description Test that each target of reference points over a projection year whose catch is not reached has the status not reached.
+  expect_setequal(
+    object = stats::na.omit(masked[["status"]]),
+    expected = "not reached"
+  )
   #' @description Test that reference points whose fishing years end before a catch that is not reached have values.
-  expect_true(all(is.finite(reference_points_over(10:11))))
+  expect_true(all(is.finite(reference_points_over(10:11)[["estimated"]])))
 })
 
 test_that("the tape gives the derivatives of the projection", {
@@ -690,6 +704,16 @@ test_that("fit_fims() adds the projection on a 2nd tape after the fit", {
   )
   table <- get_projection(fit)
   reached <- table[table[["year"]] < 14, ]
+  estimates <- get_estimates(fit)
+  log_r_of <- function(year) {
+    estimates[["estimated"]][
+      estimates[["label"]] %in% "log_r" & estimates[["year"]] %in% year
+    ]
+  }
+  #' @description Test that the log_r random effect of a year whose catch is not reached is NA in get_estimates(), as it is found at the F of 0 the model takes there.
+  expect_true(length(log_r_of(14)) == 1 && is.na(log_r_of(14)))
+  #' @description Test that the log_r random effect of the year before a catch that is not reached has a value.
+  expect_true(is.finite(log_r_of(13)))
   #' @description Test that every projected value before a catch that is not reached has a standard error.
   expect_true(all(is.finite(reached[["uncertainty"]])))
   #' @description Test that a projected F solved for a catch has a standard error above 0.
@@ -1011,8 +1035,8 @@ test_that("add_projection() returns correct error messages", {
     object = with_projection(newton_steps = 0),
     regexp = "newton_steps"
   )
-  for (axis in c("unit", "disposition")) {
-    #' @description Test that add_partition() stops for an axis named unit or disposition, columns of the Projection rows.
+  for (axis in c("unit", "disposition", "rule", "target")) {
+    #' @description Test that add_partition() stops for an axis named unit, disposition, rule, or target, columns of the Projection rows or of get_projection().
     expect_error(
       object = uniform_partition(default_parameters, axis, c("a", "b")),
       regexp = "cannot be"

@@ -601,7 +601,7 @@ projection_rows <- function(input, report, sdreport, model) {
 #' The Fmort rows of the projection years are not read, as the projection's
 #' rules give F there, so they are left out, and the Projection rows give
 #' the F found. From a year whose catch no F reaches, the derived quantities
-#' are NA, as the projection stops in that year. So are the reference points
+#' and random effects are NA, as the projection stops in that year. So are the reference points
 #' that average F or recruitment over such a year, as they would read the F
 #' of 0 the model takes there.
 #'
@@ -620,30 +620,51 @@ with_projected_years <- function(estimates, input, model) {
     estimates[["label"]] %in% "Fmort" &
     estimates[["year"]] %in% years
   estimates <- estimates[!is_unread, ]
-  not_reached <- projection[["labels"]][["year"]][
-    projection[["labels"]][["status"]] == "not reached"
-  ]
+  labels <- projection[["labels"]]
+  not_reached <- labels[["year"]][labels[["status"]] == "not reached"]
   if (length(not_reached) > 0) {
-    is_masked <- estimates[["estimation_type"]] %in% "derived_quantity" &
+    # Random effects of those years are found again at the F of 0 that the
+    # model takes there, as are the derived quantities.
+    is_masked <- estimates[["estimation_type"]] %in%
+      c("derived_quantity", "random_effects") &
       (estimates[["year"]] >= min(not_reached)) %in% TRUE
-    if (utils::hasName(input[["model_data"]], "reference_points")) {
-      settings <- input[["model_data"]][["reference_points"]]
-      # The reference point years are positions in the model years.
-      settings_of_projection <- input[["model_data"]][["projection"]]
-      first <- settings_of_projection[["years"]][
-        match(min(not_reached), settings_of_projection[["model_years"]])
-      ]
-      reads_not_reached <- any(
-        c(settings[["fishing_years"]], settings[["recruitment_years"]]) >= first
-      )
-      is_masked <- is_masked | (
-        estimates[["module_name"]] %in% "ReferencePoints" & reads_not_reached
-      )
+    if (reference_points_read_not_reached(input[["model_data"]], labels)) {
+      is_masked <- is_masked |
+        estimates[["module_name"]] %in% "ReferencePoints"
     }
     estimates[["estimated"]][is_masked] <- NA_real_
     estimates[["uncertainty"]][is_masked] <- NA_real_
   }
   estimates
+}
+
+#' Whether the reference points average over a year the projection stops in
+#'
+#' From a year whose catch no F reaches, every fleet has an F of 0, so
+#' reference points that average F or recruitment over such a year read that
+#' F of 0.
+#'
+#' @param model_data The model data.
+#' @param labels The labels of the projection at the estimates, with their
+#'   `year` and `status`.
+#' @return TRUE or FALSE.
+#' @noRd
+reference_points_read_not_reached <- function(model_data, labels) {
+  if (!utils::hasName(model_data, "reference_points") ||
+    !utils::hasName(model_data, "projection")) {
+    return(FALSE)
+  }
+  not_reached <- labels[["year"]][labels[["status"]] == "not reached"]
+  if (length(not_reached) == 0) {
+    return(FALSE)
+  }
+  # The reference point years are positions in the model years.
+  projection <- model_data[["projection"]]
+  first <- projection[["years"]][
+    match(min(not_reached), projection[["model_years"]])
+  ]
+  settings <- model_data[["reference_points"]]
+  any(c(settings[["fishing_years"]], settings[["recruitment_years"]]) >= first)
 }
 
 #' The groups of the report's population and fleet quantities

@@ -25,7 +25,7 @@ withr::local_options(list(
 
 A projection runs the population forward from the last year with data, with the fishing you choose in each year. It answers questions such as the spawning biomass after 5 years of a given catch.
 
-FIMS fits the model first, and then runs the projection at the estimates. So the projection does not change the estimates or the likelihood, and a penalty on a model quantity, such as spawning biomass, cannot score a projection year. Its standard errors come from the same `sdreport()` as the other derived quantities, so they carry the uncertainty of every estimated parameter.
+FIMS fits the model first, and then runs the projection at the estimates, so the projection does not change the estimates or the likelihood. For that reason, `initialize_fims()` stops on a penalty on a model quantity, such as spawning biomass, in a projection year. The standard errors come from the same `sdreport()` as the other derived quantities, so they carry the uncertainty of every estimated parameter.
 
 In each projection year, you set each fleet's F with 1 of 3 rules: an F you give, the mean F of some past years, or the F that gives a catch you set. A fleet with no rule in a year does not fish.
 
@@ -51,7 +51,7 @@ data_4_model <- data_big |>
 
 `add_projection()` adds rows to the parameter tibble. Every choice is yours, so each argument is required. Call it last, after the other steps that add rows.
 
-The `fishing` table has 1 row per fleet and projection year. This projection sets a catch of 1,000 mt in year 31, fishes at the mean F of years 26 to 30 in year 32, and fishes at an F of 0.2 in years 33 to 35.
+The `fishing` table has at most 1 row per fleet and projection year. This projection sets a catch of 1,000 mt in year 31, fishes at the mean F of years 26 to 30 in year 32, and fishes at an F of 0.2 in years 33 to 35.
 
 ```{r add}
 parameters <- setup_default_parameters(data_4_model) |>
@@ -86,7 +86,7 @@ The rules of the `fishing` table are:
 * `"mean_Fmort"` sets it to the mean of its estimated `Fmort` over `fmort_years`, the status quo F. `value` is `NA`.
 * `"catch"` finds the F that gives a catch of `value`, in the `unit` `"mt"` or `"number"`. `disposition` is `NA` for all of the catch, or `"retained"` for the catch kept by a fleet with retention.
 
-A fleet's F at age is its `Fmort` times its selectivity of that year, as in the other model years. For a catch, FIMS scales the fleet's mean `Fmort` over `share_years` until the catch is reached. With `fleet = NA`, the catch is the total of every fleet that fishes, and 1 multiplier scales each fleet's mean `Fmort` over `share_years`, so the fleets keep their shares.
+A fleet's F at age is its `Fmort` times its `Fmort_multiplier` and its selectivity of that year, as in the other model years. For a catch, FIMS scales the fleet's mean `Fmort` over `share_years` until the catch is reached. With `fleet = NA`, the catch is the total of every fleet that fishes, and 1 multiplier scales each fleet's mean `Fmort` over `share_years`, so the fleets keep their shares.
 
 ## Read the projection
 
@@ -100,7 +100,9 @@ projection |>
   dplyr::select(year, quantity, rule, target, estimated, uncertainty, status)
 ```
 
-`quantity` is `"Fmort"`, the fleet's F, or `"catch"`, its catch. The catch is in the unit of its catch rule, or else in the unit of the fleet's catch data. `uncertainty` is the standard error. The catch of year 31 is a target, so its standard error is near 0, and the F that takes it has a standard error.
+`quantity` is `"Fmort"`, the fleet's F, or `"catch"`, its catch. The catch is in the unit of its catch rule, or else in the unit of the fleet's catch data.
+
+`uncertainty` is the standard error. The catch of year 31 is its target, so its standard error is near 0, and the F that gives it has a standard error.
 
 Each projected quantity is also in `get_estimates()`, in the years after the data. The `Fmort` rows of the projection years are those of the projection, with module name `"Projection"`. To plot `Fmort` by year into the projection, keep both modules, as with `module = c("Fleet", "Projection")` in `stockplotr::filter_data()`.
 
@@ -125,7 +127,7 @@ ggplot2::ggplot(spawning_biomass, ggplot2::aes(year, estimated)) +
 
 ## Recruitment
 
-With `recruitment = "process"`, the recruits of the projection years follow the stock-recruit curve at the projected spawning output, with the recruitment deviations, or `log_r` values, of those years. When they are random effects, no data inform them, so each takes the value its process predicts from the fitted years: the curve for independent deviations, or a deviation that decays toward 0 for AR1 deviations. Their variance is in the standard errors of the projection.
+With `recruitment = "process"`, the recruits of the projection years follow the stock-recruit curve at the projected spawning output, with the recruitment deviations, or `log_r` values, of those years. When they are random effects, no data inform them, so each takes the value its process predicts from the fitted years: the curve for independent deviations, or a deviation that decays toward 0 for deviations correlated from year to year (AR1). Their variance is in the standard errors of the projection.
 
 With `"mean"` or `"median"`, every projection year has that statistic of the recruits that enter in `recruitment_years`, as `expected_recruitment` in `get_estimates()` gives them. Here it is the mean of years 1 to 30.
 
@@ -137,9 +139,9 @@ get_estimates(fit) |>
 
 ## How each F is found
 
-FIMS finds the F for each catch in 2 steps. A root finder first finds it at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error. The catches of all fleets in 1 year are solved together.
+FIMS finds the F for each catch in 2 steps. A root finder first finds it at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error.
 
-The `residual` column holds the log of the catch at the F found minus the log of its target. A residual near 0 shows the root was found.
+The catches of all fleets in 1 year are solved together. The `residual` column holds the log of the catch at the F found minus the log of its target. A residual near 0 shows the root was found.
 
 ```{r residual}
 projection |>
@@ -149,7 +151,9 @@ projection |>
 
 ## A catch that no F reaches
 
-A catch can be more than the stock holds. FIMS searches until the highest F at any age reaches 20. For a catch that no F reaches, FIMS warns after the fit and names the year. That year and the later ones are `NA` in `get_projection()` and `get_estimates()`, with the status `"not reached"`. The fit and the estimates of the years with data are kept.
+A catch can be more than the stock holds. FIMS searches until the largest F at age of the fish that die reaches 20. For a catch that no F reaches, FIMS warns after the fit and names the year.
+
+That year and the later ones are `NA` in `get_projection()` and `get_estimates()`, with the status `"not reached"`, as are reference points that average F or recruitment over them. The fit and the estimates of the years with data are kept.
 
 ## No fishing
 

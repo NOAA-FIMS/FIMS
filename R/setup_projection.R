@@ -29,9 +29,10 @@ projection_fishing_columns <- c(
 #' the last year with data, with the fishing you choose in each year. FIMS
 #' fits the model first and then runs the projection at the estimates, so the
 #' projection does not change the estimates. Its standard errors come from
-#' the same `sdreport()` as the other derived quantities. Get it with
-#' [get_projection()], and each projected quantity, such as spawning biomass,
-#' from [get_estimates()].
+#' the same `sdreport()` as the other derived quantities.
+#'
+#' Get the projection with [get_projection()], and each projected quantity,
+#' such as spawning biomass, from [get_estimates()].
 #'
 #' The projection years are the model years after the last year with data.
 #' Add them with the `years` argument of [FIMSFrame()], such as
@@ -40,20 +41,23 @@ projection_fishing_columns <- c(
 #' those years and the year after the last, as in any model.
 #'
 #' Each row of `fishing` sets 1 fleet's F in 1 projection year:
-#' * `"Fmort"` sets the fleet's `Fmort` to `value`.
+#' * `"Fmort"` sets the fleet's `Fmort` to `value`, in every category the
+#'   fleet fishes.
 #' * `"mean_Fmort"` sets it to the mean of its estimated `Fmort` over
 #'   `fmort_years`, the status quo F.
 #' * `"catch"` finds the F that gives a catch of `value`, in the `unit`
 #'   `"mt"` (weight) or `"number"`. `disposition` is `NA` for all of the
-#'   catch, or `"retained"` for the retained catch. With `fleet = NA`, the
-#'   catch is the sum over every fleet that fishes, and 1 multiplier scales
-#'   each fleet's mean `Fmort` over `share_years`, so the fleets keep those
-#'   shares of F. With a fleet, the catch is that fleet's, and its mean
-#'   `Fmort` over `share_years` is scaled. The fleets with a catch in 1 year
-#'   are solved together.
+#'   catch, or `"retained"` for the retained catch.
+#'
+#' With a fleet, a catch is that fleet's, and its mean `Fmort` over
+#' `share_years` is scaled. With `fleet = NA`, the catch is the sum over every
+#' fleet that fishes, and 1 multiplier scales each fleet's mean `Fmort` over
+#' `share_years`, so the fleets keep those shares of F. The catches of 1 year
+#' are solved together.
 #'
 #' A fleet that fishes but has no row in a projection year has an F of 0
 #' that year. `NULL` for `fishing` gives no fishing in any projection year.
+#'
 #' A fleet's F at age is its `Fmort` times its `Fmort_multiplier` and its
 #' selectivity of that year, as in the other model years. The `Fmort` rows of
 #' the projection years are not read, and [initialize_fims()] holds those
@@ -61,30 +65,34 @@ projection_fishing_columns <- c(
 #'
 #' Each F for a catch is found by a root finder at the estimates, and then
 #' `newton_steps` Newton steps inside the model give it its standard error.
-#' The root finder searches up to an F at age of 20 for the fish that die.
-#' When no F in that range reaches the catch, FIMS warns after the fit. That
-#' year and the later projection years are then `NA` in [get_estimates()]
-#' and [get_projection()], as are reference points that average F or
-#' recruitment over them, and the fit is kept.
+#' The root finder searches until the largest F at age of the fish that die
+#' reaches 20.
+#'
+#' When no F in that range reaches the catch, FIMS warns after the fit, and
+#' the fit is kept. That year and the later projection years are then `NA` in
+#' [get_estimates()] and [get_projection()], as are reference points that
+#' average F or recruitment over them. [get_report()] keeps the values of
+#' the model, in which every fleet has an F of 0 from that year on.
 #'
 #' The fit holds the F of the projection years at their `Fmort` values, so
 #' those years must not change the fit. [initialize_fims()] stops on a
 #' penalty on a model quantity in a projection year, such as on spawning
-#' biomass, and on a fixed effect there whose process mean is a model
-#' quantity, such as `log_r`. Random effects there integrate out, as only
-#' their own process scores them.
+#' biomass, and on a fixed effect there whose mean reads the model, such as a
+#' fixed-effect `log_r`, whose mean is the stock-recruit curve. Random effects
+#' there do not change the fit, as only their own process scores them.
 #'
 #' Recruitment in the projection years is either the recruitment process,
-#' or a fixed number:
+#' or 1 number for every projection year:
 #' * `"process"`: the stock-recruit curve at the projected spawning output,
 #'   with the recruitment deviations or `log_r` values of those years. When
 #'   they are random effects, no data inform them, so each takes the value
 #'   its process predicts from the fitted years: the curve for independent
-#'   deviations, or a deviation that decays toward 0 for AR1 deviations.
-#'   Their variance is in the standard errors of the projection.
+#'   deviations, or a deviation that decays toward 0 for deviations
+#'   correlated from year to year (AR1). Their variance is in the standard
+#'   errors of the projection.
 #' * `"mean"` or `"median"`: that statistic of the recruits that enter in
 #'   `recruitment_years`, as `expected_recruitment` in [get_estimates()]
-#'   gives them, the same in every projection year.
+#'   gives them.
 #'
 #' FIMS makes no projection choice for you, so each argument is required.
 #' `NULL` is a choice for `fishing`, `fmort_years`, `share_years`, and
@@ -92,11 +100,11 @@ projection_fishing_columns <- c(
 #' steps that add rows.
 #'
 #' @param parameters The parameter tibble.
-#' @param fishing A data frame with 1 row per fleet and projection year, and
-#'   the columns `type` (`"Fmort"`, `"mean_Fmort"`, or `"catch"`), `fleet`,
-#'   `timing` (the year), `value`, `unit`, and `disposition`. `value` is `NA`
-#'   for `"mean_Fmort"`, and `unit` and `disposition` are `NA` except for
-#'   `"catch"`. `NULL` for no fishing.
+#' @param fishing A data frame with at most 1 row per fleet and projection
+#'   year, and the columns `type` (`"Fmort"`, `"mean_Fmort"`, or `"catch"`),
+#'   `fleet`, `timing` (the year), `value`, `unit`, and `disposition`.
+#'   `value` is `NA` for `"mean_Fmort"`, and `unit` and `disposition` are
+#'   `NA` except for `"catch"`. `NULL` for no fishing.
 #' @param fmort_years The model years with data whose `Fmort` is averaged for
 #'   `"mean_Fmort"`, or `NULL` with no `"mean_Fmort"` row.
 #' @param share_years The model years with data whose `Fmort` is averaged and
