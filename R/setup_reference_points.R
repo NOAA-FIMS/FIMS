@@ -15,7 +15,9 @@ reference_point_words <- list(
   fishing_statistic = c("mean", "median", "geometric_mean"),
   fishing_pattern = c("by_fleet", "total"),
   biomass = c("spawning_output", "spawning_biomass"),
-  recruitment = c("mean", "median", "curve")
+  recruitment = c("mean", "median", "curve"),
+  f_basis = c("apical", "mean", "sum"),
+  dynamic_b0 = c("curve", "rzero")
 )
 
 # The kinds of yield, any of which `yield` takes.
@@ -78,10 +80,15 @@ yield_kinds <- c("retained", "dead", "total")
 #' settle. FIMS warns when the slope of the curve times spawning output per
 #' recruit is below -1 there.
 #'
+#' Each year's spawning output (or spawning biomass) and F are reported over
+#' each reference point, such as B_y / B40% and F_y / F40%. Dynamic B0 is
+#' spawning output by year with no fishing, and B_y over it is reported
+#' beside it.
+#'
 #' FIMS makes no reference point choice for you, so each argument is
 #' required. `NULL` is a choice for `spr_targets`, `biomass_fractions`,
-#' `f_shares`, `recruitment_years`, `curve_phi0`, and `f_ages`. Call this
-#' last, after [add_partition()] and the other steps that add rows.
+#' `f_shares`, `recruitment_years`, `curve_phi0`, `f_ages`, and `dynamic_b0`.
+#' Call this last, after [add_partition()] and the other steps that add rows.
 #'
 #' @param parameters The parameter tibble.
 #' @param spr_targets The SPR levels to find F for, each above 0 and below 1,
@@ -143,6 +150,15 @@ yield_kinds <- c("retained", "dead", "total")
 #'   the model from each F that a root finder first finds at the estimates.
 #'   The steps give F its standard error. 1 step is enough from an exact
 #'   root, and more steps guard against a root that is not exact.
+#' @param f_basis The measure of F in each year's F over the F of each
+#'   reference point: `"apical"`, the largest removal F at age, `"mean"`, the
+#'   mean removal F at the ages in `f_ages`, or `"sum"`, the sum of the
+#'   fleets' `Fmort`.
+#' @param dynamic_b0 The recruitment of dynamic B0, spawning output (or
+#'   spawning biomass, as `biomass` chooses) by year with no fishing, from
+#'   the unfished numbers: `"curve"`, the stock-recruit curve at the spawning
+#'   output with no fishing times the model's recruitment deviations, or
+#'   `"rzero"`, R0 in every year. `NULL` for no dynamic B0.
 #' @return The parameter tibble with the ReferencePoints rows.
 #' @keywords setup_default_parameters
 #' @export
@@ -158,7 +174,7 @@ yield_kinds <- c("retained", "dead", "total")
 #'     yield = "retained", yield_fleets = "fleet1",
 #'     biomass = "spawning_output", recruitment = "curve",
 #'     recruitment_years = NULL, curve_phi0 = "fitted", f_ages = NULL,
-#'     newton_steps = 3
+#'     newton_steps = 3, f_basis = "apical", dynamic_b0 = "curve"
 #'   )
 #' fit <- initialize_fims(parameters, data_4_model) |> fit_fims()
 #' get_reference_points(fit)
@@ -169,7 +185,7 @@ add_reference_points <- function(parameters, spr_targets, biomass_fractions,
                                  fishing_pattern, f_shares, event_year, yield,
                                  yield_fleets, biomass, recruitment,
                                  recruitment_years, curve_phi0, f_ages,
-                                 newton_steps) {
+                                 newton_steps, f_basis, dynamic_b0) {
   choice_names <- setdiff(names(formals()), "parameters")
   not_given <- setdiff(choice_names, names(match.call()))
   if (length(not_given) > 0) {
@@ -178,7 +194,7 @@ add_reference_points <- function(parameters, spr_targets, biomass_fractions,
       "i" = "FIMS makes no reference point choice for you, so each
       argument is required. {.code NULL} is a choice for {.arg spr_targets},
       {.arg biomass_fractions}, {.arg f_shares}, {.arg recruitment_years},
-      {.arg curve_phi0}, and {.arg f_ages}."
+      {.arg curve_phi0}, {.arg f_ages}, and {.arg dynamic_b0}."
     ))
   }
   if (any(parameters[["module_name"]] %in% "ReferencePoints")) {
@@ -222,7 +238,9 @@ add_reference_points <- function(parameters, spr_targets, biomass_fractions,
     },
     if (length(curve_phi0) > 0) rows("curve_phi0", choice = curve_phi0),
     if (length(f_ages) > 0) rows("f_age", age = f_ages),
-    rows("newton_steps", value = newton_steps)
+    rows("newton_steps", value = newton_steps),
+    rows("f_basis", choice = f_basis),
+    if (!is.null(dynamic_b0)) rows("dynamic_b0", choice = dynamic_b0)
   )
   dplyr::bind_rows(parameters, new_rows)
 }
@@ -252,6 +270,10 @@ check_reference_choices <- function(choices) {
     }
   }
   for (name in intersect(names(reference_point_words), names(choices))) {
+    # NULL is the choice of no dynamic B0.
+    if (name == "dynamic_b0" && is.null(choices[[name]])) {
+      next
+    }
     allowed <- reference_point_words[[name]]
     if (!rlang::is_string(choices[[name]]) || !choices[[name]] %in% allowed) {
       cli::cli_abort(c(
@@ -372,6 +394,14 @@ check_reference_choices <- function(choices) {
       "i" = "Give each age of mean F once, or {.code NULL} for none."
     ))
   }
+  if (identical(choices[["f_basis"]], "mean") &&
+    "f_ages" %in% names(choices) && is.null(f_ages)) {
+    cli::cli_abort(c(
+      "x" = "{.arg f_basis} is {.val mean}, with {.code f_ages = NULL}.",
+      "i" = "Mean F is over the ages in {.arg f_ages}. Give them, or use
+      {.val apical} or {.val sum}."
+    ))
+  }
   if ("newton_steps" %in% names(choices)) {
     newton_steps <- choices[["newton_steps"]]
     # With no step, F would be a constant on the tape, with a standard error
@@ -414,12 +444,12 @@ read_reference_points <- function(rows, data, schedule) {
   required <- c(
     "msy", "biology_year", "biology_statistic", "fishing_year",
     "fishing_statistic", "fishing_pattern", "event_year", "yield",
-    "yield_fleet", "biomass", "recruitment", "newton_steps"
+    "yield_fleet", "biomass", "recruitment", "newton_steps", "f_basis"
   )
   missing_labels <- setdiff(required, rows[["label"]])
   optional <- c(
     "spr_target", "biomass_fraction", "f_share", "recruitment_year",
-    "curve_phi0", "f_age"
+    "curve_phi0", "f_age", "dynamic_b0"
   )
   unknown_labels <- setdiff(rows[["label"]], c(required, optional))
   if (length(missing_labels) > 0 || length(unknown_labels) > 0) {
@@ -448,6 +478,7 @@ read_reference_points <- function(rows, data, schedule) {
   curve_phi0 <- word_of("curve_phi0")
   # add_reference_points() writes msy as 1 or 0.
   msy <- of_label("msy")[["value"]]
+  dynamic_b0 <- word_of("dynamic_b0")
   choices <- list(
     spr_targets = of_label("spr_target")[["value"]],
     biomass_fractions = of_label("biomass_fraction")[["value"]],
@@ -466,7 +497,9 @@ read_reference_points <- function(rows, data, schedule) {
     recruitment_years = if (length(recruitment_years) > 0) recruitment_years,
     curve_phi0 = if (length(curve_phi0) > 0) curve_phi0,
     f_ages = if (length(f_ages) > 0) f_ages,
-    newton_steps = of_label("newton_steps")[["value"]]
+    newton_steps = of_label("newton_steps")[["value"]],
+    f_basis = word_of("f_basis"),
+    dynamic_b0 = if (length(dynamic_b0) > 0) dynamic_b0
   )
   tryCatch(check_reference_choices(choices), error = function(e) {
     cli::cli_abort(c(
@@ -584,6 +617,8 @@ read_reference_points <- function(rows, data, schedule) {
     curve_phi0 = choices[["curve_phi0"]],
     f_ages = choices[["f_ages"]],
     newton_steps = choices[["newton_steps"]],
+    f_basis = choices[["f_basis"]],
+    dynamic_b0 = choices[["dynamic_b0"]],
     log_multiplier_starts = NULL,
     bins_with_fish = NULL,
     statuses = NULL

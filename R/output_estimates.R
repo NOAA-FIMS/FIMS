@@ -524,7 +524,9 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
 #' Rows have module_name "ReferencePoints", the reference point, such as
 #' "spr_0.4", in `module_type`, as a form is named there, and the quantity,
 #' such as "F_apical", in `label`. `type` is NA, as on the other derived
-#' quantities.
+#' quantities. Rows by year, such as each year's spawning output over a
+#' reference point, have the calendar year in `year`, and the other rows
+#' have NA.
 #' The labels come from the plain run of the model at the estimates, whose
 #' values are those of the report.
 #'
@@ -550,6 +552,7 @@ reference_point_rows <- function(input, report, sdreport, model) {
     module_name = "ReferencePoints",
     module_type = labels[["reference_point"]], label = labels[["quantity"]],
     fleet = labels[["fleet"]],
+    year = input[["model_data"]][["start_year"]] + labels[["year"]] - 1L,
     estimated = report[["reference_points"]], uncertainty = uncertainty,
     estimation_type = "derived_quantity"
   )

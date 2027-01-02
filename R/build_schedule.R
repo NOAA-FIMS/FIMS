@@ -1084,10 +1084,15 @@ recruitment_events <- function(year, fractions, recruits_enter, lag) {
 #' (run_history() in R/core_schedule_step_year.R). The schedule has no
 #' surveys, catch, or states.
 #'
+#' The history of dynamic B0 (reference_points_by_year()) keeps the survival
+#' deviations, and its recruits come from the stock-recruit curve, as in the
+#' schedule.
+#'
 #' @param schedule The output of build_schedule().
+#' @param dynamic TRUE for the events of dynamic B0.
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
-unfished_schedule <- function(schedule) {
+unfished_schedule <- function(schedule, dynamic = FALSE) {
   lapply(schedule, function(events) {
     kept <- Filter(function(event) {
       event[["run"]] %in% c(
@@ -1100,10 +1105,15 @@ unfished_schedule <- function(schedule) {
         event[["name"]] <- "mortality (no fishing)"
         event[["fishing"]] <- numeric(0)
       } else if (event[["run"]] == "ageing") {
-        event[["survival_deviations"]] <- FALSE
+        event[["survival_deviations"]] <- dynamic &&
+          event[["survival_deviations"]]
       } else if (event[["run"]] == "recruitment") {
-        event[["name"]] <- "recruitment (R0)"
-        event[["from_curve"]] <- FALSE
+        event[["name"]] <- if (dynamic) {
+          "recruitment (no fishing)"
+        } else {
+          "recruitment (R0)"
+        }
+        event[["from_curve"]] <- dynamic && event[["from_curve"]]
       }
       event
     })

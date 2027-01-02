@@ -214,6 +214,26 @@ new_state <- function(biology, schedule, numbers, recruits = NULL) {
   )
 }
 
+#' The recruits of the unfished history
+#'
+#' In every year, each category's unfished recruits are R0 times its share
+#' (per_recruit()), which in an age-structured model are its unfished
+#' numbers at the youngest age.
+#'
+#' @param biology The output of schedule_biology().
+#' @return A list by category of vectors by year, the model years then the
+#'   year after the last, as run_history() reads them.
+#' @noRd
+unfished_recruits <- function(biology) {
+  lapply(seq_along(biology[["categories"]]), function(category) {
+    rep(
+      biology[["recruitment"]][["rzero"]] *
+        biology[["per_recruit"]][["recruits"]][category],
+      biology[["n_years"]] + 1
+    )
+  })
+}
+
 #' The history: every model year, then the start of the year after the last
 #'
 #' The history runs the schedule's events from the initial numbers, and the
@@ -986,21 +1006,9 @@ schedule_model <- function(module_parameters, model_data) {
       biology, schedule, schedule[["events"]], biology[["numbers"]]
     )[["records"]]
   )
-  # In every year, each category's unfished recruits are R0 times its share
-  # (per_recruit()), which in an age-structured model are its unfished
-  # numbers at the youngest age.
-  unfished_recruits <- lapply(
-    seq_along(biology[["categories"]]), function(category) {
-      rep(
-        biology[["recruitment"]][["rzero"]] *
-          biology[["per_recruit"]][["recruits"]][category],
-        biology[["n_years"]] + 1
-      )
-    }
-  )
   unfished <- run_history(
     biology, schedule, schedule[["unfished_events"]],
-    biology[["unfished_numbers"]], unfished_recruits
+    biology[["unfished_numbers"]], unfished_recruits(biology)
   )[["records"]]
   categories <- biology[["categories"]]
   weight_at_age <- lapply(categories, `[[`, "weight_at_age")
@@ -1082,11 +1090,16 @@ schedule_model <- function(module_parameters, model_data) {
     )
   }
   # Only fit_fims()'s 2nd tape, at the estimates, and plain runs have
-  # reference points (R/core_reference_points.R).
+  # reference points (R/core_reference_points.R), with their ratios by year
+  # (R/core_reference_points_by_year.R).
   if (utils::hasName(model_data, "reference_points")) {
     model[["reference_points"]] <- reference_points(
       biology, fished, model_data
-    )
+    ) |>
+      reference_points_by_year(
+        biology, fished, unfished, model[["biology"]][["mortality_F"]],
+        model_data
+      )
   }
   # The names a length-structured model reports, which its densities read.
   if (model_data[["model_type"]] == "LengthStructured") {

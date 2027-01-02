@@ -445,17 +445,23 @@ methods::setMethod(
 #'   `"biomass_fraction_0.4"`, or `"msy_retained"`.
 #' * `quantity`, such as `"F_apical"`, `"spawning_output"`, or
 #'   `"yield_retained"`.
+#' * `year`, on the rows by year: `"biomass_ratio"`, each year's spawning
+#'   output (or spawning biomass) over that of the reference point,
+#'   `"F_ratio"`, each year's F over that of the reference point, and the
+#'   rows of `"dynamic_b0"`. Spawning output is by model year and the start
+#'   of the year after the last, and F by model year. `NA` on the other rows.
 #' * `fleet`, and 1 column per partition axis, such as `sex`, each `NA`
 #'   where summed.
 #' * `estimated` and `uncertainty`, the estimate and its standard error.
 #' * `residual`, near 0 when the solve worked: SPR at the F found minus its
 #'   target, on the `"spr"` row of each SPR target, and the slope of log
 #'   yield in log F, 0 at the peak, on the yield row of each MSY.
-#' * `status`: `"solved"`, `"not reached"` when no F reaches an SPR target
-#'   or yield has no peak, or `"collapsed"` when recruitment from the curve
-#'   is 0 or less, so no stock persists. A point that is not solved has rows
-#'   of `NA`, with no standard error. Every point is collapsed when the
-#'   `"unfished"` point is.
+#' * `status`, on the rows of each reference point, those by year included:
+#'   `"solved"`, `"not reached"` when no F reaches an SPR target or yield has
+#'   no peak, or `"collapsed"` when recruitment from the curve is 0 or less,
+#'   so no stock persists. A point that is not solved has rows of `NA`, with
+#'   no standard error. Every point is collapsed when the `"unfished"` point
+#'   is. `NA` on the rows of `"dynamic_b0"`.
 #'
 #' It stops for a model without reference points, and for a fit that failed
 #' before they were solved.
@@ -493,6 +499,7 @@ methods::setMethod(
     table <- tibble::tibble(
       reference_point = rows[["module_type"]],
       quantity = rows[["label"]],
+      year = rows[["year"]],
       fleet = rows[["fleet"]],
       rows[axes],
       estimated = rows[["estimated"]],

@@ -31,7 +31,7 @@ with_reference_points <- function(parameters, ...) {
     yield = c("retained", "total"), yield_fleets = "fleet1",
     biomass = "spawning_output", recruitment = "mean",
     recruitment_years = model_years, curve_phi0 = NULL, f_ages = NULL,
-    newton_steps = 3
+    newton_steps = 3, f_basis = "apical", dynamic_b0 = NULL
   )
   changed <- list(...)
   choices[names(changed)] <- changed
