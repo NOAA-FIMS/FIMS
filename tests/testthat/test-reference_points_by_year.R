@@ -310,6 +310,7 @@ test_that("reference points by year of 2 areas", {
       tolerance = 1e-10
     )
   }
+  # Dynamic B0 does not depend on f_basis, so the last split model serves.
   #' @description Test that each year's spawning output over dynamic B0, pooled over 2 areas of an even split, is that of the 1-area model.
   expect_equal(
     object = values_of(split, "dynamic_b0", "biomass_ratio"),

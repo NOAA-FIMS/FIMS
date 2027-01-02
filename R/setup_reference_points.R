@@ -81,9 +81,15 @@ yield_kinds <- c("retained", "dead", "total")
 #' recruit is below -1 there.
 #'
 #' Each year's spawning output (or spawning biomass) and F are reported over
-#' each reference point, such as B_y / B40% and F_y / F40%. Dynamic B0 is
-#' spawning output by year with no fishing, and B_y over it is reported
-#' beside it.
+#' those of each reference point, such as each year's F over F40%. Dynamic
+#' B0, spawning output by year with no fishing, is reported with each year's
+#' spawning output over it.
+#'
+#' Dynamic B0 from the curve starts from the unfished numbers times the
+#' recruitment deviation of each cohort in the first year, as the fit's
+#' initial numbers do. It leaves out the fit's `log_init_rzero_offset`, which
+#' stands in for fishing before the first year. With states of numbers at
+#' age, dynamic B0 leaves out their process errors.
 #'
 #' FIMS makes no reference point choice for you, so each argument is
 #' required. `NULL` is a choice for `spr_targets`, `biomass_fractions`,
@@ -150,19 +156,15 @@ yield_kinds <- c("retained", "dead", "total")
 #'   the model from each F that a root finder first finds at the estimates.
 #'   The steps give F its standard error. 1 step is enough from an exact
 #'   root, and more steps guard against a root that is not exact.
-#' @param f_basis The measure of F in each year's F over the F of each
-#'   reference point: `"apical"`, the largest removal F at age, `"mean"`, the
-#'   mean removal F at the ages in `f_ages`, or `"sum"`, the sum of the
-#'   fleets' `Fmort`.
-#' @param dynamic_b0 The recruits of dynamic B0, or `NULL` for no dynamic
-#'   B0. Dynamic B0 is spawning output (or spawning biomass, as `biomass`
-#'   chooses) by year with no fishing. `"curve"` takes its recruits from the
-#'   stock-recruit curve at that spawning output times the model's
-#'   recruitment deviations, and starts from the unfished numbers times the
-#'   deviation of each cohort in the first year, as the fit does, with no
-#'   offset on R0. `"rzero"` takes R0 in every year, from the unfished
-#'   numbers. In a state-space model, dynamic B0 leaves out the process
-#'   errors of the numbers at age.
+#' @param f_basis The F of each year's F over F at each reference point:
+#'   `"apical"`, the highest removal F at any age, `"mean"`, the mean removal
+#'   F at the ages in `f_ages`, or `"sum"`, the sum of the fleets' `Fmort`.
+#' @param dynamic_b0 The recruits of dynamic B0, spawning output (or
+#'   spawning biomass, as `biomass` chooses) by year with no fishing:
+#'   `"curve"`, `"rzero"`, or `NULL` for no dynamic B0. `"curve"` takes its
+#'   recruits from the stock-recruit curve at that spawning output times the
+#'   model's recruitment deviations, and keeps survival deviations.
+#'   `"rzero"` starts from the unfished numbers and takes R0 in every year.
 #' @return The parameter tibble with the ReferencePoints rows.
 #' @keywords setup_default_parameters
 #' @export

@@ -440,16 +440,18 @@ methods::setMethod(
 
 #' @return
 #' [get_reference_points()] returns a tibble with 1 row per reference point
-#' and quantity, from [add_reference_points()], with these columns:
+#' and quantity, and per year for the rows by year, from
+#' [add_reference_points()], with these columns:
 #' * `reference_point`, such as `"unfished"`, `"spr_0.4"`,
 #'   `"biomass_fraction_0.4"`, or `"msy_retained"`.
 #' * `quantity`, such as `"F_apical"`, `"spawning_output"`, or
 #'   `"yield_retained"`.
-#' * `year`, on the rows by year: `"biomass_ratio"`, each year's spawning
-#'   output (or spawning biomass) over that of the reference point,
-#'   `"F_ratio"`, each year's F over that of the reference point, and the
-#'   rows of `"dynamic_b0"`. Spawning output is by model year and the start
-#'   of the year after the last, and F by model year. `NA` on the other rows.
+#' * `year`, the calendar year of the rows by year, and `NA` on the others.
+#'   The rows by year are `"biomass_ratio"` (each year's spawning output, or
+#'   spawning biomass, over that of the reference point), `"F_ratio"` (each
+#'   year's F over that of the reference point), and the rows of
+#'   `"dynamic_b0"`. Spawning output is by model year and the start of the
+#'   year after the last, and F by model year.
 #' * `fleet`, and 1 column per partition axis, such as `sex`, each `NA`
 #'   where summed.
 #' * `estimated` and `uncertainty`, the estimate and its standard error.

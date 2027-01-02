@@ -108,20 +108,16 @@ the model from each F that a root finder first finds at the estimates.
 The steps give F its standard error. 1 step is enough from an exact
 root, and more steps guard against a root that is not exact.}
 
-\item{f_basis}{The measure of F in each year's F over the F of each
-reference point: \code{"apical"}, the largest removal F at age, \code{"mean"}, the
-mean removal F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the
-fleets' \code{Fmort}.}
+\item{f_basis}{The F of each year's F over F at each reference point:
+\code{"apical"}, the highest removal F at any age, \code{"mean"}, the mean removal
+F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the fleets' \code{Fmort}.}
 
-\item{dynamic_b0}{The recruits of dynamic B0, or \code{NULL} for no dynamic
-B0. Dynamic B0 is spawning output (or spawning biomass, as \code{biomass}
-chooses) by year with no fishing. \code{"curve"} takes its recruits from the
-stock-recruit curve at that spawning output times the model's
-recruitment deviations, and starts from the unfished numbers times the
-deviation of each cohort in the first year, as the fit does, with no
-offset on R0. \code{"rzero"} takes R0 in every year, from the unfished
-numbers. In a state-space model, dynamic B0 leaves out the process
-errors of the numbers at age.}
+\item{dynamic_b0}{The recruits of dynamic B0, spawning output (or
+spawning biomass, as \code{biomass} chooses) by year with no fishing:
+\code{"curve"}, \code{"rzero"}, or \code{NULL} for no dynamic B0. \code{"curve"} takes its
+recruits from the stock-recruit curve at that spawning output times the
+model's recruitment deviations, and keeps survival deviations.
+\code{"rzero"} starts from the unfished numbers and takes R0 in every year.}
 }
 \value{
 The parameter tibble with the ReferencePoints rows.
@@ -186,9 +182,15 @@ settle. FIMS warns when the slope of the curve times spawning output per
 recruit is below -1 there.
 
 Each year's spawning output (or spawning biomass) and F are reported over
-each reference point, such as B_y / B40\% and F_y / F40\%. Dynamic B0 is
-spawning output by year with no fishing, and B_y over it is reported
-beside it.
+those of each reference point, such as each year's F over F40\%. Dynamic
+B0, spawning output by year with no fishing, is reported with each year's
+spawning output over it.
+
+Dynamic B0 from the curve starts from the unfished numbers times the
+recruitment deviation of each cohort in the first year, as the fit's
+initial numbers do. It leaves out the fit's \code{log_init_rzero_offset}, which
+stands in for fishing before the first year. With states of numbers at
+age, dynamic B0 leaves out their process errors.
 
 FIMS makes no reference point choice for you, so each argument is
 required. \code{NULL} is a choice for \code{spr_targets}, \code{biomass_fractions},

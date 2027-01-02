@@ -6,6 +6,7 @@
 # Each of its rows has the model year it is of, and the equilibrium rows
 # have none. The ratios find each reference point by its rows, not by its
 # name, so a new kind of reference point gets its ratios with no code here.
+# Only the unfished point, whose F is 0, has no F ratio.
 # The ratios follow build_stock_status() of the dev-rp-investigation branch
 # of FIMS by Matthew Supernaw and Jon Brodziak, which gives spawning biomass
 # and F of each year over those at MSY, with only the biomass ratio in the
@@ -116,6 +117,8 @@ dynamic_b0_history <- function(biology, fished, model_data) {
   # Deviations are by the year the recruits enter, from the 2nd year.
   years <- seq_len(biology[["n_years"]])[-1]
   dynamic <- biology
+  # Recruitment from the curve multiplies the curve by exp(process_values)
+  # under log_devs, so d is given as log_devs whatever the fit's process.
   dynamic[["recruitment"]][["process"]] <- "log_devs"
   dynamic[["recruitment"]][["process_values"]] <-
     log(fished[["expected_recruitment"]][years]) -
@@ -151,8 +154,8 @@ dynamic_b0_history <- function(biology, fished, model_data) {
 #'
 #' A reference point that is not solved has NA values, so its ratios are NA
 #' in plain numbers. Which points are NA is fixed when the roots are found,
-#' so the test reads the same at every parameter value, and no NA enters the
-#' tape's arithmetic.
+#' so `is.na()` takes the same branch at every parameter value, and no NA
+#' enters the tape's arithmetic.
 #'
 #' @param points The output of reference_points().
 #' @param biology The output of schedule_biology().
@@ -226,7 +229,8 @@ reference_points_by_year <- function(points, biology, fished, unfished,
       year_rows("dynamic_b0", "biomass_ratio", biomass / dynamic_b0)
     ))
   }
-  # The year column is added even with no rows by year.
+  # The year column is added even with no rows by year, so
+  # get_reference_points() always has a `year` column.
   by_year_labels <- dplyr::bind_rows(
     tibble::tibble(year = integer(0)), lapply(rows, `[[`, "label")
   )
