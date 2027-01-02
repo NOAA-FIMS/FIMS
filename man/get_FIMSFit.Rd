@@ -153,23 +153,31 @@ parameters, such as \code{inflection_point:slope_correlation}, with the pair's
 correlation and its delta-method standard error.
 
 \code{\link[=get_reference_points]{get_reference_points()}} returns a tibble with 1 row per reference point
-and quantity, from \code{\link[=add_reference_points]{add_reference_points()}}, with these columns:
+and quantity, and per year for the rows by year, from
+\code{\link[=add_reference_points]{add_reference_points()}}, with these columns:
 \itemize{
 \item \code{reference_point}, such as \code{"unfished"}, \code{"spr_0.4"},
 \code{"biomass_fraction_0.4"}, or \code{"msy_retained"}.
 \item \code{quantity}, such as \code{"F_apical"}, \code{"spawning_output"}, or
 \code{"yield_retained"}.
+\item \code{year}, the calendar year of the rows by year, and \code{NA} on the others.
+The rows by year are \code{"biomass_ratio"} (each year's spawning output, or
+spawning biomass, over that of the reference point), \code{"F_ratio"} (each
+year's F over that of the reference point), and the rows of
+\code{"dynamic_b0"}. Spawning output is by model year and the start of the
+year after the last, and F by model year.
 \item \code{fleet}, and 1 column per partition axis, such as \code{sex}, each \code{NA}
 where summed.
 \item \code{estimated} and \code{uncertainty}, the estimate and its standard error.
 \item \code{residual}, near 0 when the solve worked: SPR at the F found minus its
 target, on the \code{"spr"} row of each SPR target, and the slope of log
 yield in log F, 0 at the peak, on the yield row of each MSY.
-\item \code{status}: \code{"solved"}, \code{"not reached"} when no F reaches an SPR target
-or yield has no peak, or \code{"collapsed"} when recruitment from the curve
-is 0 or less, so no stock persists. A point that is not solved has rows
-of \code{NA}, with no standard error. Every point is collapsed when the
-\code{"unfished"} point is.
+\item \code{status}, on the rows of each reference point, those by year included:
+\code{"solved"}, \code{"not reached"} when no F reaches an SPR target or yield has
+no peak, or \code{"collapsed"} when recruitment from the curve is 0 or less,
+so no stock persists. A point that is not solved has rows of \code{NA}, with
+no standard error. Every point is collapsed when the \code{"unfished"} point
+is. \code{NA} on the rows of \code{"dynamic_b0"}.
 }
 
 It stops for a model without reference points, and for a fit that failed

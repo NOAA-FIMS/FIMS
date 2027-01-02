@@ -18,12 +18,14 @@ retro_fit <- list(
   years_to_remove = c(0, 1, 2),
   estimates = dplyr::bind_rows(
     tibble::tibble(
+      module_name = "Fleet",
       label = "Fmort",
       year = c(2001:2010, 2001:2009, 2001:2008),
       retrospective_peel = rep(0:2, times = c(10, 9, 8)),
       estimated = exp(-2)
     ),
     tibble::tibble(
+      module_name = "Population",
       label = "spawning_biomass",
       year = c(2001:2011, 2001:2010, 2001:2009),
       retrospective_peel = rep(0:2, times = c(11, 10, 9)),
@@ -41,6 +43,26 @@ test_that("calculate_mohns_rho() works with correct inputs", {
   #' @description Test that peels estimating more than the reference model give a positive rho equal to the mean relative difference in their last model years.
   expect_equal(
     object = calculate_mohns_rho(retro_fit, quantity = "spawning_biomass"),
+    expected = 0.15
+  )
+})
+
+test_that("calculate_mohns_rho() leaves out reference points by year", {
+  # Dynamic B0 of spawning biomass has the label and years of spawning
+  # biomass.
+  with_dynamic_b0 <- retro_fit
+  with_dynamic_b0[["estimates"]] <- dplyr::bind_rows(
+    retro_fit[["estimates"]],
+    retro_fit[["estimates"]] |>
+      dplyr::filter(label == "spawning_biomass") |>
+      dplyr::mutate(module_name = "ReferencePoints", estimated = 500)
+  )
+  #' @description Test that rows of dynamic B0 with the label and years of the quantity do not change Mohn's rho.
+  expect_equal(
+    object = calculate_mohns_rho(
+      with_dynamic_b0,
+      quantity = "spawning_biomass"
+    ),
     expected = 0.15
   )
 })

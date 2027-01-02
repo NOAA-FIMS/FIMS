@@ -23,7 +23,9 @@ add_reference_points(
   recruitment_years,
   curve_phi0,
   f_ages,
-  newton_steps
+  newton_steps,
+  f_basis,
+  dynamic_b0
 )
 }
 \arguments{
@@ -105,6 +107,18 @@ age-structured model only.}
 the model from each F that a root finder first finds at the estimates.
 The steps give F its standard error. 1 step is enough from an exact
 root, and more steps guard against a root that is not exact.}
+
+\item{f_basis}{The F of the F ratios, each year's F over F at each
+reference point: \code{"apical"}, the highest removal F at any age, \code{"mean"},
+the mean removal F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the
+fleets' \code{Fmort}.}
+
+\item{dynamic_b0}{The recruits of dynamic B0, spawning output (or
+spawning biomass, as \code{biomass} chooses) by year with no fishing:
+\code{"curve"}, \code{"rzero"}, or \code{NULL} for no dynamic B0. \code{"curve"} takes its
+recruits from the stock-recruit curve at that spawning output times the
+model's recruitment deviations, and keeps survival deviations.
+\code{"rzero"} starts from the unfished numbers and takes R0 in every year.}
 }
 \value{
 The parameter tibble with the ReferencePoints rows.
@@ -168,10 +182,22 @@ A Ricker equilibrium where the curve falls steeply can cycle rather than
 settle. FIMS warns when the slope of the curve times spawning output per
 recruit is below -1 there.
 
+Each year's spawning output (or spawning biomass) is reported over that of
+each reference point, and each year's F over that of each point with an
+F, such as F40\%. Dynamic B0, spawning output by year with no fishing, is
+reported with each year's spawning output over it.
+
+In an age-structured model with Equilibrium initial numbers, dynamic B0
+from the curve starts from the unfished numbers times the recruitment
+deviation of each cohort in the first year, as the fit does, but without
+the fit's \code{log_init_rzero_offset}, which stands in for fishing before the
+first year. Otherwise it starts from the unfished numbers. With states of
+numbers at age, dynamic B0 leaves out their process errors.
+
 FIMS makes no reference point choice for you, so each argument is
 required. \code{NULL} is a choice for \code{spr_targets}, \code{biomass_fractions},
-\code{f_shares}, \code{recruitment_years}, \code{curve_phi0}, and \code{f_ages}. Call this
-last, after \code{\link[=add_partition]{add_partition()}} and the other steps that add rows.
+\code{f_shares}, \code{recruitment_years}, \code{curve_phi0}, \code{f_ages}, and \code{dynamic_b0}.
+Call this last, after \code{\link[=add_partition]{add_partition()}} and the other steps that add rows.
 }
 \examples{
 \dontrun{
@@ -185,7 +211,7 @@ parameters <- setup_default_parameters(data_4_model) |>
     yield = "retained", yield_fleets = "fleet1",
     biomass = "spawning_output", recruitment = "curve",
     recruitment_years = NULL, curve_phi0 = "fitted", f_ages = NULL,
-    newton_steps = 3
+    newton_steps = 3, f_basis = "apical", dynamic_b0 = "curve"
   )
 fit <- initialize_fims(parameters, data_4_model) |> fit_fims()
 get_reference_points(fit)

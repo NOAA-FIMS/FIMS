@@ -6,7 +6,7 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
-summary: "How to add SPR and MSY reference points, such as F40%, B40%, and Fmsy, to a FIMS model and read them with their standard errors"
+summary: "How to add SPR and MSY reference points, such as F40%, B40%, and Fmsy, to a FIMS model and read them and each year's ratios to them with standard errors"
 ---
 
 ```{r setup, include = FALSE}
@@ -63,7 +63,9 @@ parameters <- setup_default_parameters(data_4_model) |>
     recruitment_years = 1:30,
     curve_phi0 = NULL,
     f_ages = 2:5,
-    newton_steps = 3
+    newton_steps = 3,
+    f_basis = "apical",
+    dynamic_b0 = "curve"
   )
 ```
 
@@ -82,6 +84,8 @@ parameters <- setup_default_parameters(data_4_model) |>
 | `curve_phi0` | With `"curve"`, the unfished spawning output per recruit inside the curve, `"fitted"` or `"reference"` (see MSY below), and `NULL` otherwise |
 | `f_ages` | The ages of mean F, or `NULL` for none |
 | `newton_steps` | The steps that give each F its standard error (see How each F is found below) |
+| `f_basis` | The F of each year's F ratio: `"apical"`, `"mean"`, or `"sum"` (see Each year against the reference points below) |
+| `dynamic_b0` | The recruits of dynamic B0, `"curve"` or `"rzero"`, or `NULL` for none (see Dynamic B0 below) |
 
 Proportions that sum to 1 (the fleets' shares of F, the rows of a growth matrix, and the flows of a transition) always take the mean, because a median or geometric mean would not keep their sum at 1.
 
@@ -100,12 +104,12 @@ reference_points |>
     reference_point %in%
       c("unfished", "spr_0.35", "spr_0.4", "biomass_fraction_0.4"),
     quantity %in% c("F_apical", "spawning_output", "yield_retained"),
-    is.na(fleet)
+    is.na(fleet), is.na(year)
   ) |>
   dplyr::select(reference_point, quantity, estimated, uncertainty, status)
 ```
 
-Each row is 1 quantity at 1 reference point. `reference_point` is `"unfished"` for no fishing, `"spr_0.4"` for F40%, and `"biomass_fraction_0.4"` for B40%. `uncertainty` is the standard error.
+Each row is 1 quantity at 1 reference point. `reference_point` is `"unfished"` for no fishing, `"spr_0.4"` for F40%, and `"biomass_fraction_0.4"` for B40%. `uncertainty` is the standard error. The rows with a `year` are by year: the ratios and dynamic B0 (see Each year against the reference points below).
 
 The quantities are:
 
@@ -164,7 +168,9 @@ msy_parameters <- setup_default_parameters(data_4_model) |>
     recruitment_years = NULL,
     curve_phi0 = "reference",
     f_ages = 2:5,
-    newton_steps = 3
+    newton_steps = 3,
+    f_basis = "apical",
+    dynamic_b0 = NULL
   )
 msy_fit <- initialize_fims(msy_parameters, data_4_model) |>
   fit_fims()
@@ -182,6 +188,55 @@ get_reference_points(msy_fit) |>
 `curve_phi0` is the unfished spawning output per recruit, phi0, at which the curve gives R0. `"fitted"` uses phi0 of the first model year, as in the fit, and `"reference"` that of the reference biology, so no fishing gives R0. The 2 are the same when the biology does not change over the years.
 
 With `recruitment = "mean"` or `"median"`, recruitment does not depend on spawning output, so `msy = TRUE` finds Fmax, the F at the peak of yield per recruit. Its rows keep the name `"msy_retained"`.
+
+## Each year against the reference points
+
+Each reference point also has rows by year. `biomass_ratio` is each year's spawning output over that of the reference point, such as over B40%. `F_ratio` is each year's F over F at the reference point, such as over F40%, on each point with an F.
+
+A ratio above 1 means more spawning output, or more fishing, than at the reference point. Spawning output has a ratio for each model year and for the start of the year after the last, as in `get_estimates()`. F has a ratio for each model year.
+
+`f_basis` picks the F of the F ratio: `"apical"`, the highest removal F at any age, `"mean"`, the mean removal F at the ages in `f_ages`, or `"sum"`, the sum of the fleets' `Fmort`.
+
+```{r by-year, fig.width = 6, fig.height = 5, fig.alt = "Spawning output over that at F40% and apical F over F40% by year, each with a band of 2 standard errors either side."}
+reference_points |>
+  dplyr::filter(
+    reference_point == "spr_0.4",
+    quantity %in% c("biomass_ratio", "F_ratio")
+  ) |>
+  ggplot2::ggplot(ggplot2::aes(year, estimated)) +
+  ggplot2::geom_ribbon(
+    ggplot2::aes(
+      ymin = estimated - 2 * uncertainty,
+      ymax = estimated + 2 * uncertainty
+    ),
+    alpha = 0.3
+  ) +
+  ggplot2::geom_line() +
+  ggplot2::geom_hline(yintercept = 1, linetype = "dashed") +
+  ggplot2::facet_wrap(~quantity, ncol = 1, scales = "free_y") +
+  ggplot2::labs(x = "Year", y = "Ratio to the values at F40%")
+```
+
+The band is 2 standard errors either side of each ratio. The standard errors come from the same `sdreport()` as the reference points, so they include the uncertainty of the reference point itself.
+
+### Dynamic B0
+
+Dynamic B0 is the spawning output that each year would have had with no fishing.
+
+`dynamic_b0 = "curve"` takes each year's recruits from the stock-recruit curve at the spawning output with no fishing, times the model's recruitment deviations. So spawning output over dynamic B0 shows how much of a change in spawning output comes from fishing, not from recruitment. `"rzero"` takes R0 in every year, and `NULL` leaves dynamic B0 out.
+
+With Equilibrium initial numbers, `"curve"` starts from the unfished numbers times the recruitment deviation of each cohort in the first year, as the fit does. It leaves out the fit's `log_init_rzero_offset`, which stands in for fishing before the first year. Otherwise, and for `"rzero"`, dynamic B0 starts from the unfished numbers.
+
+`"curve"` keeps the survival deviations of the fit. With states of numbers at age, dynamic B0 leaves out their process errors.
+
+```{r dynamic-b0}
+reference_points |>
+  dplyr::filter(reference_point == "dynamic_b0") |>
+  dplyr::select(quantity, year, estimated, uncertainty) |>
+  utils::tail()
+```
+
+The `"dynamic_b0"` rows hold dynamic B0 by year, named by the `biomass` choice, such as `"spawning_output"`, and its `biomass_ratio`. `spawning_biomass_ratio` in `get_estimates()` is a different ratio: each year's spawning biomass over unfished spawning biomass in the first year.
 
 ## Several fleets
 
@@ -213,7 +268,7 @@ get_reference_points(msy_fit) |>
 
 When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches until the highest F at any age, in any area or sex, reaches 20.
 
-For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. MSY gets the same warning and status when yield still rises at that F, or is 0 at every F, as for retained yield when no fleet keeps a fish.
+For a target that no F reaches, FIMS warns after the fit, and the target's rows, its ratios by year included, are `NA` with the status `"not reached"`. MSY gets the same warning and status when yield still rises at that F, or is 0 at every F, as for retained yield when no fleet keeps a fish.
 
 With recruitment from the curve, a low enough SPR gives recruitment at equilibrium of 0 or less, so no stock persists. With `curve_phi0 = "reference"`, that SPR is (1 - h) / (4 h) for Beverton-Holt and (5 h)^-1.25 for Ricker, with h the steepness: 0.083 and 0.19 at a steepness of 0.75. A target below it warns, and its rows are `NA` with the status `"collapsed"`.
 
@@ -231,13 +286,13 @@ A Ricker curve falls at high spawning output, and when it falls steeply at an eq
 start <- initialize_fims(parameters, data_4_model) |>
   fit_fims(optimize = FALSE)
 get_reference_points(start) |>
-  dplyr::filter(reference_point == "spr_0.4", is.na(fleet)) |>
+  dplyr::filter(reference_point == "spr_0.4", is.na(fleet), is.na(year)) |>
   dplyr::select(quantity, estimated)
 ```
 
 ## Credit
 
-SPR reference points such as F35% and F40% come from Clark (1991, 1993). Recruitment at equilibrium from spawning output per recruit and the stock-recruit curve follows Sissenwine and Shepherd (1987). The names of these reference points and their test cases follow the `dev-rp-investigation` branch of FIMS by Matthew Supernaw and Jon Brodziak.
+SPR reference points such as F35% and F40% come from Clark (1991, 1993). Recruitment at equilibrium from spawning output per recruit and the stock-recruit curve follows Sissenwine and Shepherd (1987). The names of these reference points and their test cases follow the `dev-rp-investigation` branch of FIMS by Matthew Supernaw and Jon Brodziak, and the ratios by year follow its `build_stock_status()`.
 
 Clark, W.G. 1991. Groundfish exploitation rates based on life history parameters. Canadian Journal of Fisheries and Aquatic Sciences 48(5): 734-750. <https://doi.org/10.1139/f91-088>
 
