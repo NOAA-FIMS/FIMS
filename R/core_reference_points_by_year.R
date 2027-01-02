@@ -72,8 +72,13 @@ year_f <- function(mortality_F, biology, fished, bins_with_fish, model_data) {
 
 #' The records of the history of dynamic B0 from the stock-recruit curve
 #'
-#' The history has no fishing and starts from the unfished numbers, with R0
-#' recruits in the first year, as the unfished history. Each later year's
+#' The history has no fishing. It starts from the unfished numbers times the
+#' recruitment deviation of each cohort in the first-year numbers, as the
+#' fit's initial numbers do when their form reads them
+#' (initial_numbers_reads_cohort_devs()). The fit's offset on log R0 of the
+#' initial numbers stands in for fishing before the first year, so it is
+#' left out. The first year's recruits are R0, as in the unfished history.
+#' Each later year's
 #' recruits are the stock-recruit curve at the history's own spawning output
 #' times exp(d), with d the model's recruitment deviation of the year: log
 #' recruitment of the fished history minus the log of the curve at the
@@ -84,10 +89,27 @@ year_f <- function(mortality_F, biology, fished, bins_with_fish, model_data) {
 #'
 #' @param biology The output of schedule_biology().
 #' @param fished The records of the fished history (run_history()).
-#' @param schedule The `schedule` element of the model data.
+#' @param model_data The `model_data` element of initialize_fims().
 #' @return The records of the history.
 #' @noRd
-dynamic_b0_history <- function(biology, fished, schedule) {
+dynamic_b0_history <- function(biology, fished, model_data) {
+  # RTMB: lets `x[i, ] <- value` keep AD values.
+  "[<-" <- RTMB::ADoverload("[<-")
+  schedule <- model_data[["schedule"]]
+  start_numbers <- biology[["unfished_numbers"]]
+  initial_form <- model_data[["populations"]][[1]][["module_types"]][[
+    "initial_numbers"
+  ]]
+  if (initial_numbers_reads_cohort_devs(
+    initial_form, model_data[["model_type"]]
+  )) {
+    cohort_devs <- exp(cohort_log_devs(
+      biology[["recruitment"]][["initial_devs"]], ncol(start_numbers)
+    ))
+    for (category in seq_len(nrow(start_numbers))) {
+      start_numbers[category, ] <- start_numbers[category, ] * cohort_devs
+    }
+  }
   # Deviations are by the year the recruits enter, from the 2nd year.
   years <- seq_len(biology[["n_years"]])[-1]
   dynamic <- biology
@@ -97,7 +119,7 @@ dynamic_b0_history <- function(biology, fished, schedule) {
     fished[["log_expected_recruitment"]][years - 1]
   run_history(
     dynamic, schedule, unfished_schedule(schedule[["events"]], dynamic = TRUE),
-    biology[["unfished_numbers"]], unfished_recruits(biology)
+    start_numbers, unfished_recruits(biology)
   )[["records"]]
 }
 
@@ -184,7 +206,7 @@ reference_points_by_year <- function(points, biology, fished, unfished,
   }
   if (!is.null(settings[["dynamic_b0"]])) {
     history <- if (settings[["dynamic_b0"]] == "curve") {
-      dynamic_b0_history(biology, fished, model_data[["schedule"]])
+      dynamic_b0_history(biology, fished, model_data)
     } else {
       unfished
     }

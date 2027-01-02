@@ -248,6 +248,28 @@ test_that("dynamic B0 is the spawning output of the model with no fishing", {
   )
 })
 
+test_that("dynamic B0 starts from the cohort deviations, with no offset on R0", {
+  # The cohorts in the first-year numbers have recruitment deviations, and
+  # the initial numbers an offset of 0.5 on log R0. Dynamic B0 from the
+  # curve keeps the deviations and leaves out the offset.
+  with_cohorts <- with_deviations(default_parameters) |>
+    dplyr::mutate(value = dplyr::if_else(
+      label %in% "log_devs" & timing < 2, 0.3 * cos(timing), value
+    ))
+  with_offset <- dplyr::mutate(with_cohorts, value = dplyr::if_else(
+    label %in% "log_init_rzero_offset", 0.5, value
+  ))
+  model <- run_at_start(with_reference_points(with_offset))
+  #' @description Test that dynamic B0 from the curve is the spawning output of the model with F near 0, with the first-year cohort deviations and no offset on log R0.
+  expect_equal(
+    object = values_of(model, "dynamic_b0", "spawning_output"),
+    expected = run_at_start(without_fishing(with_cohorts))[["population"]][[
+      "spawning_output"
+    ]],
+    tolerance = 1e-8
+  )
+})
+
 test_that("reference points by year of 2 areas", {
   one_area <- run_at_start(with_reference_points(default_parameters))
   split_data <- FIMSFrame(data_with_axis(
@@ -359,8 +381,23 @@ test_that("fit_fims() gives reference points by year with standard errors", {
   table <- get_reference_points(fit)
   by_year <- table[!is.na(table[["year"]]), ]
   reached <- by_year[by_year[["reference_point"]] != "spr_1e-05", ]
-  #' @description Test that every reference point by year of a target that is reached, and of dynamic B0, has a standard error.
-  expect_true(all(is.finite(reached[["uncertainty"]]) & reached[["uncertainty"]] > 0))
+  # Spawning is at the start of the year, before any fishing, and dynamic B0
+  # starts from the fit's first-year numbers with its offset on R0 of 0, so
+  # the first year's ratio to dynamic B0 is 1, with no standard error.
+  first_ratio <- reached[["reference_point"]] == "dynamic_b0" &
+    reached[["quantity"]] == "biomass_ratio" &
+    reached[["year"]] == min(model_years)
+  #' @description Test that every other reference point by year of a target that is reached, and of dynamic B0, has a standard error.
+  expect_true(all(
+    is.finite(reached[["uncertainty"]]) &
+      (reached[["uncertainty"]] > 0 | first_ratio)
+  ))
+  #' @description Test that the first year's spawning output over dynamic B0 is 1 with no offset on R0.
+  expect_equal(
+    object = reached[["estimated"]][first_ratio],
+    expected = 1,
+    tolerance = 1e-12
+  )
   #' @description Test that the ratios of spawning output by year are in the calendar years of the model and the year after the last.
   expect_identical(
     object = reached[["year"]][

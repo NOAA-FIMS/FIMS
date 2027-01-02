@@ -115,10 +115,13 @@ fleets' \code{Fmort}.}
 
 \item{dynamic_b0}{The recruits of dynamic B0, or \code{NULL} for no dynamic
 B0. Dynamic B0 is spawning output (or spawning biomass, as \code{biomass}
-chooses) by year with no fishing, from the unfished numbers. Its
-recruits are \code{"curve"}, the stock-recruit curve at that spawning output
-times the model's recruitment deviations, or \code{"rzero"}, R0 in every
-year.}
+chooses) by year with no fishing. \code{"curve"} takes its recruits from the
+stock-recruit curve at that spawning output times the model's
+recruitment deviations, and starts from the unfished numbers times the
+deviation of each cohort in the first year, as the fit does, with no
+offset on R0. \code{"rzero"} takes R0 in every year, from the unfished
+numbers. In a state-space model, dynamic B0 leaves out the process
+errors of the numbers at age.}
 }
 \value{
 The parameter tibble with the ReferencePoints rows.

@@ -221,7 +221,9 @@ The band is 2 standard errors either side of each ratio. The standard errors com
 
 Dynamic B0 is the spawning output that each year would have had with no fishing.
 
-`dynamic_b0 = "curve"` takes each year's recruits from the stock-recruit curve at the spawning output with no fishing, times the model's recruitment deviations. So spawning output over dynamic B0 shows how much of a change in spawning output comes from fishing, not from recruitment. `"rzero"` takes R0 in every year. Both start from the unfished numbers in the first year, and `NULL` leaves dynamic B0 out.
+`dynamic_b0 = "curve"` takes each year's recruits from the stock-recruit curve at the spawning output with no fishing, times the model's recruitment deviations. So spawning output over dynamic B0 shows how much of a change in spawning output comes from fishing, not from recruitment. `"rzero"` takes R0 in every year, and `NULL` leaves dynamic B0 out.
+
+`"curve"` starts from the unfished numbers times the recruitment deviation of each cohort in the first year, as the fit's initial numbers do. It leaves out the fit's offset on R0 of the initial numbers, which stands in for fishing before the first year. `"rzero"` starts from the unfished numbers. In a state-space model, dynamic B0 keeps the survival deviations but leaves out the process errors of the numbers at age.
 
 ```{r dynamic-b0}
 reference_points |>
