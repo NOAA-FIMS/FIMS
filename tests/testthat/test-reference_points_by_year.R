@@ -268,6 +268,23 @@ test_that("dynamic B0 starts from the cohort deviations, with no offset on R0", 
     ]],
     tolerance = 1e-8
   )
+  # Recruits that enter within the year replace the youngest age of the
+  # first-year numbers, so that cohort's deviation must carry over to them.
+  within_year <- function(parameters) {
+    dplyr::bind_rows(parameters, tibble::tibble(
+      module_name = "Population", label = "recruitment_fraction",
+      value = 0.5, estimation_type = "constant"
+    ))
+  }
+  model <- run_at_start(with_reference_points(within_year(with_offset)))
+  #' @description Test that with recruits entering at half the year, dynamic B0 from the curve is the spawning output of the model with F near 0, with the first-year cohort deviations and no offset on log R0.
+  expect_equal(
+    object = values_of(model, "dynamic_b0", "spawning_output"),
+    expected = run_at_start(
+      without_fishing(within_year(with_cohorts))
+    )[["population"]][["spawning_output"]],
+    tolerance = 1e-8
+  )
 })
 
 test_that("reference points by year of 2 areas", {
