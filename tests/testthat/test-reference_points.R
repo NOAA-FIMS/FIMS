@@ -23,13 +23,14 @@ default_parameters <- setup_default_parameters(data_4_model)
 #'   `spr_targets = 0.3`.
 with_reference_points <- function(parameters, ...) {
   choices <- list(
-    spr_targets = c(0.35, 0.40), biomass_fractions = 0.40,
+    spr_targets = c(0.35, 0.40), biomass_fractions = 0.40, msy = FALSE,
     biology_years = utils::tail(model_years, 5), biology_statistic = "mean",
     fishing_years = utils::tail(model_years, 5), fishing_statistic = "mean",
     fishing_pattern = "by_fleet", f_shares = NULL,
-    event_year = utils::tail(model_years, 1), yield = "both",
-    yield_fleets = "fleet1", biomass = "spawning_output",
-    recruitment = "mean", recruitment_years = model_years, f_ages = NULL,
+    event_year = utils::tail(model_years, 1),
+    yield = c("retained", "total"), yield_fleets = "fleet1",
+    biomass = "spawning_output", recruitment = "mean",
+    recruitment_years = model_years, curve_phi0 = NULL, f_ages = NULL,
     newton_steps = 3
   )
   changed <- list(...)
@@ -142,7 +143,66 @@ two_fleet_parameters <- setup_default_parameters(data_two_fleets) |>
     .default = value
   ))
 
+#' The default parameters with another stock-recruit curve
+#'
+#' @param module_type The form, such as "Ricker".
+#' @param steepness The steepness, or NULL for the form's default.
+with_curve <- function(module_type = "BevertonHolt", steepness = NULL) {
+  recruitment <- setup_default_Recruitment(data_4_model, module_type)
+  if (!is.null(steepness)) {
+    recruitment <- dplyr::mutate(recruitment, value = dplyr::if_else(
+      label %in% "steepness", steepness, value
+    ))
+  }
+  default_parameters |>
+    dplyr::filter(module_name != "Recruitment") |>
+    dplyr::bind_rows(recruitment)
+}
+
+#' with_reference_points() with recruitment from the curve
+#'
+#' @inheritParams with_reference_points
+with_curve_reference_points <- function(parameters, ...) {
+  with_reference_points(
+    parameters,
+    recruitment = "curve", recruitment_years = NULL,
+    curve_phi0 = "reference", ...
+  )
+}
+
 ## IO correctness ----
+test_that("every recruitment form gives its recruitment at equilibrium", {
+  # At equilibrium each recruit gives phi spawning output, so R = f(R phi)
+  # for the curve f. Each form's equilibrium is that fixed point of its own
+  # curve, and R0 at phi0.
+  for (form_name in names(FIMS:::recruitment_forms)) {
+    form <- FIMS:::recruitment_forms[[form_name]]
+    #' @description Test that every recruitment form has its recruitment at equilibrium, which reference points read.
+    expect_true(is.function(form[["equilibrium"]]), label = form_name)
+    rows <- form[["parameters"]](data_4_model)
+    parameters <- stats::setNames(as.list(rows[["value"]]), rows[["label"]])
+    parameters[["R0"]] <- 1000
+    phi_0 <- 0.3
+    for (phi in c(0.3, 0.2, 0.1)) {
+      recruitment <- FIMS:::call_module(
+        lapply(FIMS:::recruitment_forms, `[[`, "equilibrium"), form_name,
+        spawning_per_recruit = phi, phi_0 = phi_0, parameters = parameters
+      )
+      #' @description Test that each recruitment form's equilibrium R solves R = f(R phi) for its curve f.
+      expect_equal(
+        object = FIMS:::call_module(
+          lapply(FIMS:::recruitment_forms, `[[`, "evaluate"), form_name,
+          spawning_biomass = recruitment * phi, phi_0 = phi_0,
+          parameters = parameters
+        ),
+        expected = recruitment,
+        tolerance = 1e-12,
+        label = paste(form_name, phi)
+      )
+    }
+  }
+})
+
 test_that("year_statistic() works with correct inputs", {
   values <- list(c(1, 10), c(6, 20), c(2, 40))
   #' @description Test that year_statistic() gives the mean of each element over the years.
@@ -406,7 +466,8 @@ test_that("reference points scale capture F and catch by the share of the catch 
       .default = value
     ))
   kept <- start_reference_points(with_reference_points(
-    dplyr::bind_rows(default_parameters, retention)
+    dplyr::bind_rows(default_parameters, retention),
+    yield = c("retained", "dead", "total")
   ))
   all_kept <- start_reference_points(with_reference_points(default_parameters))
   per_recruit_of <- function(result, quantity) {
@@ -431,14 +492,21 @@ test_that("reference points scale capture F and catch by the share of the catch 
     expected = per_recruit_of(all_kept, "yield_total") / 0.8,
     tolerance = 1e-10
   )
-  #' @description Test that retained yield at F40% is 0.6 of total yield, and dead discards 0.5 of the other 0.4.
+  #' @description Test that retained yield at F40% is 0.6 of total yield, dead discards 0.5 of the other 0.4, and dead catch 0.8.
   expect_equal(
     object = c(
       per_recruit_of(kept, "yield_retained"),
-      per_recruit_of(kept, "yield_discarded_dead")
+      per_recruit_of(kept, "yield_discarded_dead"),
+      per_recruit_of(kept, "yield_dead")
     ),
-    expected = c(0.6, 0.2) * per_recruit_of(kept, "yield_total"),
+    expected = c(0.6, 0.2, 0.8) * per_recruit_of(kept, "yield_total"),
     tolerance = 1e-10
+  )
+  #' @description Test that the pooled dead yield of 1 yield fleet is that fleet's dead catch.
+  expect_equal(
+    object = value_of(kept, "spr_0.4", "yield_dead"),
+    expected = value_of(kept, "spr_0.4", "yield_dead", "fleet1"),
+    tolerance = 1e-14
   )
 })
 
@@ -472,6 +540,304 @@ test_that("reference points take retention over the fishing years", {
     object = yield("yield_discarded_dead"),
     expected = 0.2 * (yield("yield_total") - yield("yield_retained")),
     tolerance = 1e-12
+  )
+})
+
+test_that("recruitment from the curve gives the closed forms of each curve", {
+  # With phi0 of the reference biology, the curve gives R0 with no fishing
+  # and depends only on SPR. Beverton-Holt gives R / R0 = (0.8 h p - 0.2
+  # (1 - h)) / (p (h - 0.2)) at an SPR of p, and Ricker gives (1 / p) (1 -
+  # log(1 / p) / (1.25 log(5 h))).
+  beverton_holt <- start_reference_points(
+    with_curve_reference_points(default_parameters)
+  )
+  r0 <- 1e6
+  #' @description Test that recruitment from the curve with no fishing is R0, with phi0 of the reference biology.
+  expect_equal(
+    object = value_of(beverton_holt, "unfished", "recruitment"),
+    expected = r0,
+    tolerance = 1e-12
+  )
+  #' @description Test that Beverton-Holt recruitment at F40% with steepness 0.75 is (0.19 / 0.22) R0, the value of dev-rp-investigation.
+  expect_equal(
+    object = value_of(beverton_holt, "spr_0.4", "recruitment"),
+    expected = r0 * 863.636363636 / 1000,
+    tolerance = 1e-10
+  )
+  #' @description Test that spawning output at F40% with recruitment from the curve is 0.4 of unfished spawning output times recruitment over R0.
+  expect_equal(
+    object = value_of(beverton_holt, "spr_0.4", "spawning_output"),
+    expected = 0.4 * value_of(beverton_holt, "unfished", "spawning_output") *
+      value_of(beverton_holt, "spr_0.4", "recruitment") / r0,
+    tolerance = 1e-12
+  )
+  ricker <- start_reference_points(
+    with_curve_reference_points(with_curve("Ricker"))
+  )
+  #' @description Test that Ricker recruitment at F35% and F40% with steepness 0.75 is its closed form, (1 / p) (1 - log(1 / p) / (1.25 log(3.75))) R0.
+  expect_equal(
+    object = c(
+      value_of(ricker, "spr_0.35", "recruitment"),
+      value_of(ricker, "spr_0.4", "recruitment")
+    ),
+    expected = r0 * c(1041.683938908, 1113.524973135) / 1000,
+    tolerance = 1e-10
+  )
+  # Weight at age 1.2 times higher in the reference years gives the
+  # reference biology 1.2 times the spawning output per recruit of the first
+  # year. With phi0 of the first year, as in the fit, no fishing gives
+  # Beverton-Holt recruitment of (0.72 - 0.05) / 0.66 of R0.
+  heavier <- data_big |>
+    dplyr::mutate(observed = dplyr::if_else(
+      type == "weight_at_age" & timing > 25, 1.2 * observed, observed
+    )) |>
+    FIMSFrame()
+  heavier_reference <- function(curve_phi0) {
+    start_reference_points(
+      with_curve_reference_points(
+        default_parameters,
+        biology_years = 26:30, curve_phi0 = curve_phi0
+      ),
+      heavier
+    )
+  }
+  reference_phi0 <- heavier_reference("reference")
+  fitted_phi0 <- heavier_reference("fitted")
+  per_recruit <- function(result) {
+    value_of(result, "unfished", "spawning_output") /
+      value_of(result, "unfished", "recruitment")
+  }
+  #' @description Test that weight at age 1.2 times higher in the reference years gives 1.2 times the unfished spawning output per recruit.
+  expect_equal(
+    object = per_recruit(fitted_phi0),
+    expected = 1.2 * per_recruit(start_reference_points(
+      with_curve_reference_points(default_parameters)
+    )),
+    tolerance = 1e-12
+  )
+  #' @description Test that recruitment from the curve with no fishing, with phi0 of the first year, is Beverton-Holt at 1.2 times phi0.
+  expect_equal(
+    object = value_of(fitted_phi0, "unfished", "recruitment"),
+    expected = r0 * 0.67 / 0.66,
+    tolerance = 1e-12
+  )
+  #' @description Test that recruitment from the curve with no fishing, with phi0 of the reference biology, is R0.
+  expect_equal(
+    object = value_of(reference_phi0, "unfished", "recruitment"),
+    expected = r0,
+    tolerance = 1e-12
+  )
+})
+
+test_that("MSY matches the operating model of the integration tests", {
+  # The operating model's Fmsy and MSY are the highest yield on its grid of
+  # F, with steps of 0.001, and Beverton-Holt recruitment of R0 1e6 and
+  # steepness 0.75.
+  load(test_path("fixtures", "integration_test_data.RData"))
+  om_input <- om_input_list[[1]]
+  om_msy <- om_output_list[[1]][["msy"]]
+  at_om <- default_parameters |>
+    dplyr::rows_update(
+      tibble::tibble(
+        fleet = "fleet1", label = "Fmort",
+        timing = seq_along(model_years),
+        value = om_output_list[[1]][["f"]]
+      ),
+      by = c("fleet", "label", "timing")
+    ) |>
+    dplyr::rows_update(
+      tibble::tibble(
+        module_name = "Maturity", label = c("inflection_point", "slope"),
+        value = c(om_input[["A50.mat"]], om_input[["slope.mat"]])
+      ),
+      by = c("module_name", "label")
+    )
+  result <- start_reference_points(with_curve_reference_points(
+    at_om,
+    msy = TRUE, yield = "total"
+  ))
+  #' @description Test that Fmsy is the operating model's Fmsy of 0.192 within half its grid step.
+  expect_lt(
+    object = abs(value_of(result, "msy_total", "F_sum") - om_msy[["Fmsy"]]),
+    expected = 0.0005
+  )
+  msy <- value_of(result, "msy_total", "yield_total")
+  #' @description Test that MSY is at least the highest yield on the operating model's grid of F.
+  expect_gte(object = msy, expected = om_msy[["msy"]] * (1 - 1e-12))
+  #' @description Test that MSY is within 1e-6 of the highest yield on the operating model's grid of F.
+  expect_lt(object = msy / om_msy[["msy"]] - 1, expected = 1e-6)
+  spr <- value_of(result, "msy_total", "spr")
+  #' @description Test that recruitment at MSY is Beverton-Holt at SPR at MSY.
+  expect_equal(
+    object = value_of(result, "msy_total", "recruitment"),
+    expected = 1e6 * (0.6 * spr - 0.05) / (0.55 * spr),
+    tolerance = 1e-12
+  )
+  #' @description Test that the residual of MSY, the slope of log yield in log F, is below 1e-10.
+  expect_lt(
+    object = abs(utils::tail(result[["residuals"]], 1)),
+    expected = 1e-10
+  )
+})
+
+test_that("MSY of each kind of yield is the peak of that yield", {
+  # Retention rises with age, so the kinds of yield peak at different F.
+  # Each MSY is at least its kind of yield at every other point.
+  retention <- setup_default_Retention(data_4_model, "fleet1") |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "inflection_point" ~ 4,
+        label == "discard_mortality" ~ 0.5,
+        .default = value
+      ),
+      estimation_type = "constant"
+    )
+  kinds <- c("retained", "dead", "total")
+  result <- start_reference_points(with_curve_reference_points(
+    dplyr::bind_rows(default_parameters, retention),
+    msy = TRUE, yield = kinds
+  ))
+  points <- c("unfished", "spr_0.35", "spr_0.4", paste0("msy_", kinds))
+  for (kind in kinds) {
+    yields <- vapply(points, function(point) {
+      value_of(result, point, paste0("yield_", kind))
+    }, numeric(1))
+    #' @description Test that MSY of each kind of yield is the highest of that yield over the reference points.
+    expect_identical(
+      object = names(which.max(yields)),
+      expected = paste0("msy_", kind),
+      label = kind
+    )
+  }
+  #' @description Test that MSY of retained yield is at a lower F than MSY of total yield when retention rises with age.
+  expect_lt(
+    object = value_of(result, "msy_retained", "F_sum"),
+    expected = value_of(result, "msy_total", "F_sum")
+  )
+  # Each fleet's yields at MSY of fleet1 alone and of fleet1 and survey1,
+  # which catches older fish.
+  older_survey <- dplyr::mutate(two_fleet_parameters, value = dplyr::if_else(
+    module_name %in% "Selectivity" & fleet %in% "survey1" &
+      label %in% "inflection_point", 6, value
+  ))
+  two_fleet_msy <- function(yield_fleets) {
+    start_reference_points(
+      with_curve_reference_points(
+        older_survey,
+        msy = TRUE, yield = "total", yield_fleets = yield_fleets
+      ),
+      data_two_fleets
+    )
+  }
+  fleet1 <- two_fleet_msy("fleet1")
+  both <- two_fleet_msy(c("fleet1", "survey1"))
+  sum_of <- function(result) {
+    value_of(result, "msy_total", "yield_total", "fleet1") +
+      value_of(result, "msy_total", "yield_total", "survey1")
+  }
+  #' @description Test that MSY of fleet1 alone gives fleet1 more yield than MSY of fleet1 and survey1.
+  expect_gt(
+    object = value_of(fleet1, "msy_total", "yield_total"),
+    expected = value_of(both, "msy_total", "yield_total", "fleet1")
+  )
+  #' @description Test that MSY of fleet1 and survey1 gives them more yield than MSY of fleet1 alone.
+  expect_gt(object = sum_of(both), expected = sum_of(fleet1))
+  #' @description Test that MSY of fleet1 and survey1 is the sum of their yields.
+  expect_equal(
+    object = value_of(both, "msy_total", "yield_total"),
+    expected = sum_of(both),
+    tolerance = 1e-14
+  )
+})
+
+test_that("MSY of a kind of yield that no fleet catches is not reached", {
+  # fleet1's retention is 0 at every age, so it keeps no fish and its
+  # retained yield is 0 at every F.
+  retention <- setup_default_Retention(data_4_model, "fleet1") |>
+    dplyr::mutate(
+      value = dplyr::case_when(
+        label == "inflection_point" ~ 1e6,
+        label == "discard_mortality" ~ 0.5,
+        .default = value
+      ),
+      estimation_type = "constant"
+    )
+  #' @description Test that MSY of retained yield warns when no fleet keeps a fish.
+  expect_warning(
+    object = result <- start_reference_points(with_reference_points(
+      dplyr::bind_rows(default_parameters, retention),
+      msy = TRUE
+    )),
+    class = "fims_target_not_reached"
+  )
+  #' @description Test that MSY of retained yield is not reached, and MSY of total yield solved, when no fleet keeps a fish.
+  expect_identical(
+    object = result[["statuses"]][c("msy_retained", "msy_total")],
+    expected = c(msy_retained = "not reached", msy_total = "solved")
+  )
+})
+
+test_that("no stock at no fishing makes every reference point collapsed", {
+  # Weight at age 0.05 times as high in the reference years gives the
+  # reference biology 0.05 times the spawning output per recruit of the
+  # first year. With phi0 of the first year, that is below (1 - 0.75) / 3,
+  # the lowest SPR at which a stock persists under Beverton-Holt recruitment
+  # with steepness 0.75.
+  lighter <- data_big |>
+    dplyr::mutate(observed = dplyr::if_else(
+      type == "weight_at_age" & timing > 25, 0.05 * observed, observed
+    )) |>
+    FIMSFrame()
+  warnings <- testthat::capture_warnings(
+    result <- start_reference_points(
+      with_curve_reference_points(
+        default_parameters,
+        msy = TRUE, yield = "total", biology_years = 26:30,
+        curve_phi0 = "fitted"
+      ),
+      lighter
+    )
+  )
+  #' @description Test that no stock at no fishing warns once, for no fishing.
+  expect_identical(
+    object = grepl("No stock persists at no fishing", warnings),
+    expected = TRUE
+  )
+  #' @description Test that no stock at no fishing makes every reference point collapsed, MSY and the biomass fraction included.
+  expect_identical(
+    object = result[["statuses"]],
+    expected = c(
+      unfished = "collapsed", spr_0.35 = "collapsed", spr_0.4 = "collapsed",
+      biomass_fraction_0.4 = "collapsed", msy_total = "collapsed"
+    )
+  )
+  #' @description Test that every reference point is NA when no stock persists at no fishing.
+  expect_true(all(is.na(result[["labels"]][["value"]])))
+})
+
+test_that("MSY with recruitment that does not change with F is the peak of yield per recruit", {
+  # The Mean curve gives R0 at every F, as mean recruitment gives its mean,
+  # so both find the F of the highest yield per recruit, often called Fmax.
+  curve_mean <- start_reference_points(with_curve_reference_points(
+    with_curve("Mean"),
+    msy = TRUE, yield = "total"
+  ))
+  years_mean <- start_reference_points(with_reference_points(
+    with_curve("Mean"),
+    msy = TRUE, yield = "total"
+  ))
+  #' @description Test that Fmsy with the Mean curve is Fmsy with mean recruitment over the years, Fmax.
+  expect_equal(
+    object = value_of(curve_mean, "msy_total", "F_sum"),
+    expected = value_of(years_mean, "msy_total", "F_sum"),
+    tolerance = 1e-10
+  )
+  #' @description Test that MSY with the Mean curve is R0 times yield per recruit at Fmax.
+  expect_equal(
+    object = value_of(curve_mean, "msy_total", "yield_total") / 1e6,
+    expected = value_of(years_mean, "msy_total", "yield_total") /
+      value_of(years_mean, "msy_total", "recruitment"),
+    tolerance = 1e-10
   )
 })
 
@@ -604,7 +970,7 @@ test_that("the tape gives the derivatives of the reference points", {
   model_data <- input[["model_data"]]
   at_start <- FIMS:::model_predictions(input[["parameters"]], model_data)
   # The tape reads what was found in plain numbers, as in fit_fims().
-  for (name in c("log_multiplier_starts", "bins_with_fish")) {
+  for (name in c("log_multiplier_starts", "bins_with_fish", "statuses")) {
     model_data[["reference_points"]][[name]] <-
       at_start[["reference_points"]][[name]]
   }
@@ -650,7 +1016,7 @@ test_that("the tape gives the derivatives of reference points pooled over 2 area
   )
   model_data <- input[["model_data"]]
   at_start <- FIMS:::model_predictions(input[["parameters"]], model_data)
-  for (name in c("log_multiplier_starts", "bins_with_fish")) {
+  for (name in c("log_multiplier_starts", "bins_with_fish", "statuses")) {
     model_data[["reference_points"]][[name]] <-
       at_start[["reference_points"]][[name]]
   }
@@ -678,6 +1044,65 @@ test_that("the tape gives the derivatives of reference points pooled over 2 area
     expected = central,
     tolerance = 1e-6
   )
+})
+
+test_that("the tape gives the derivatives of MSY and recruitment from the curve", {
+  # MSY takes Newton steps on the slope of log yield, from a tape of log
+  # yield inside the model's tape. Steepness is estimated here, so the curve
+  # has a derivative with respect to it.
+  parameters <- with_curve_reference_points(
+    dplyr::mutate(default_parameters, estimation_type = dplyr::if_else(
+      label %in% "steepness", "fixed_effects", estimation_type
+    )),
+    msy = TRUE, yield = "total"
+  )
+  input <- initialize_fims(parameters, data_4_model)
+  model_data <- input[["model_data"]]
+  at_start <- FIMS:::model_predictions(input[["parameters"]], model_data)
+  for (name in c("log_multiplier_starts", "bins_with_fish", "statuses")) {
+    model_data[["reference_points"]][[name]] <-
+      at_start[["reference_points"]][[name]]
+  }
+  labels <- at_start[["reference_points"]][["labels"]]
+  rows <- which(
+    labels[["reference_point"]] %in% c("spr_0.4", "msy_total") &
+      labels[["quantity"]] %in% c("F_sum", "recruitment", "yield_total") &
+      is.na(labels[["fleet"]])
+  )
+  names <- c(
+    "NaturalMortality.log_M", "Recruitment.logit_steepness",
+    "Selectivity.fleet1.inflection_point"
+  )
+  for (name in names) {
+    values_at <- function(value) {
+      parameters <- input[["parameters"]]
+      parameters[[name]] <- value
+      FIMS:::model_predictions(parameters, model_data)[["reference_points"]][[
+        "values"
+      ]][rows]
+    }
+    start <- input[["parameters"]][[name]]
+    tape <- RTMB::MakeTape(values_at, start)
+    step <- 1e-5
+    central <- (values_at(start + step) - values_at(start - step)) / (2 * step)
+    derivatives <- as.vector(tape$jacobian(start))
+    # Each row on its own, over its value, so the large derivatives of
+    # recruitment do not hide an error in those of F. Some are 0, as
+    # recruitment at F40% depends only on SPR, R0, and steepness.
+    values <- values_at(start)
+    for (row in seq_along(rows)) {
+      #' @description Test that each of the tape's derivatives of Fmsy, MSY, and recruitment from the curve at F40% and MSY matches its central difference.
+      expect_equal(
+        object = derivatives[row] / values[row],
+        expected = central[row] / values[row],
+        tolerance = 1e-6,
+        label = paste(
+          name, labels[["reference_point"]][rows[row]],
+          labels[["quantity"]][rows[row]]
+        )
+      )
+    }
+  }
 })
 
 test_that("fit_fims() adds reference points on a 2nd tape after the fit", {
@@ -855,7 +1280,147 @@ test_that("fit_fims() with optimize = FALSE gives reference points at the starti
   )
 })
 
+test_that("get_reference_points() gives the status and residual of each point", {
+  # With Beverton-Holt steepness of 0.4, no stock persists below an SPR of
+  # (1 - 0.4) / (4 0.4) = 0.375, so F35% is collapsed and F40% is not.
+  parameters <- with_curve_reference_points(
+    with_curve(steepness = 0.4),
+    msy = TRUE, yield = c("retained", "total")
+  )
+  #' @description Test that fit_fims() warns for an SPR target at which no stock persists.
+  expect_warning(
+    object = fit <- suppressMessages(
+      fit_fims(initialize_fims(parameters, data_4_model))
+    ),
+    class = "fims_stock_collapsed"
+  )
+  table <- get_reference_points(fit)
+  status_of <- function(point) {
+    unique(table[["status"]][table[["reference_point"]] == point])
+  }
+  points <- c(
+    "unfished", "spr_0.35", "spr_0.4", "biomass_fraction_0.4",
+    "msy_retained", "msy_total"
+  )
+  #' @description Test that each point has 1 status: collapsed below the lowest SPR at which the stock persists, and solved otherwise.
+  expect_identical(
+    object = vapply(points, status_of, character(1)),
+    expected = c(
+      unfished = "solved", spr_0.35 = "collapsed", spr_0.4 = "solved",
+      biomass_fraction_0.4 = "solved", msy_retained = "solved",
+      msy_total = "solved"
+    )
+  )
+  collapsed <- table[table[["reference_point"]] == "spr_0.35", ]
+  #' @description Test that a collapsed point has NA values and no standard errors.
+  expect_true(all(
+    is.na(collapsed[["estimated"]]) & is.na(collapsed[["uncertainty"]])
+  ))
+  at_msy <- table[table[["reference_point"]] == "msy_total", ]
+  #' @description Test that every reference point at MSY has a standard error.
+  expect_true(all(is.finite(at_msy[["uncertainty"]])))
+  residual_rows <- table[!is.na(table[["residual"]]), ]
+  #' @description Test that the residual of each solve is on the SPR row of F40% and the yield row of each MSY.
+  expect_identical(
+    object = paste(
+      residual_rows[["reference_point"]], residual_rows[["quantity"]]
+    ),
+    expected = c(
+      "spr_0.4 spr", "msy_retained yield_retained", "msy_total yield_total"
+    )
+  )
+  #' @description Test that the residual of each solve is below 1e-10.
+  expect_lt(object = max(abs(residual_rows[["residual"]])), expected = 1e-10)
+  # The reference points in plain numbers at the estimates, solved again.
+  obj <- get_obj(fit)
+  model_data <- get_input(fit)[["model_data"]]
+  model_data[["reference_points"]][
+    c("log_multiplier_starts", "bins_with_fish", "statuses")
+  ] <- list(NULL)
+  at_estimates <- suppressWarnings(FIMS:::model_predictions(
+    obj[["env"]][["parList"]](par = obj[["env"]][["last.par.best"]]),
+    model_data
+  ))
+  #' @description Test that the 2nd tape gives the reference points solved in plain numbers at the estimates.
+  expect_equal(
+    object = table[["estimated"]],
+    expected = at_estimates[["reference_points"]][["values"]],
+    tolerance = 1e-10
+  )
+  saved_fit <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(fit, saved_fit)
+  #' @description Test that get_obj() of a saved fit does not warn again for a point at which no stock persists.
+  expect_no_warning(
+    object = suppressMessages(get_obj(readRDS(saved_fit)))
+  )
+})
+
 ## Edge handling ----
+test_that("search_msy() returns correct outputs for edge cases", {
+  no_limit <- function() 3
+  # 2 peaks, at log m of -1 and 1, the 2nd higher.
+  two_peaks <- function(log_m) {
+    stats::dnorm(log_m, -1, 0.3) + 2 * stats::dnorm(log_m, 1, 0.3)
+  }
+  #' @description Test that search_msy() finds the higher of 2 peaks of yield, as in dev-rp-investigation.
+  expect_equal(
+    object = FIMS:::search_msy(two_peaks, no_limit, "MSY")[["start"]],
+    expected = 1,
+    tolerance = 1e-6
+  )
+  #' @description Test that search_msy() warns when yield still rises where the largest removal F at age reaches 20.
+  expect_warning(
+    object = rising <- FIMS:::search_msy(
+      function(log_m) log_m + 20, no_limit, "MSY"
+    ),
+    class = "fims_target_not_reached"
+  )
+  #' @description Test that search_msy() gives NA and the status not reached when yield has no peak.
+  expect_identical(
+    object = rising,
+    expected = list(start = NA_real_, status = "not reached")
+  )
+  #' @description Test that search_msy() warns when yield is 0 or less, or not a number, at every F.
+  expect_warning(
+    object = no_yield <- FIMS:::search_msy(
+      function(log_m) if (log_m < 0) NaN else 0, no_limit, "MSY"
+    ),
+    class = "fims_target_not_reached"
+  )
+  #' @description Test that search_msy() gives NA and the status not reached when yield is 0 or less at every F.
+  expect_identical(
+    object = no_yield,
+    expected = list(start = NA_real_, status = "not reached")
+  )
+  #' @description Test that search_msy() warns and gives NA for a reference period with no fishing.
+  expect_warning(
+    object = no_fishing <- FIMS:::search_msy(two_peaks, function() Inf, "MSY"),
+    regexp = "no fishing"
+  )
+  expect_true(is.na(no_fishing[["start"]]))
+})
+
+test_that("reference points warn for a Ricker equilibrium that may cycle", {
+  # At equilibrium the slope of the Ricker curve times spawning output per
+  # recruit is 1 - 1.25 log(5 h) S / S0. With steepness 1.5 that is -1.52
+  # with no fishing, below -1, and -0.60 at F40%.
+  warnings <- testthat::capture_warnings(start_reference_points(
+    with_curve_reference_points(with_curve("Ricker", steepness = 1.5))
+  ))
+  #' @description Test that a Ricker curve with steepness 1.5 warns only that the stock may cycle at the equilibrium with no fishing.
+  expect_identical(
+    object = grepl("may cycle rather than settle at the equilibrium at no fishing", warnings),
+    expected = TRUE
+  )
+  #' @description Test that a Ricker curve with steepness 0.75 does not warn that the stock may cycle.
+  expect_no_warning(start_reference_points(
+    with_curve_reference_points(
+      with_curve("Ricker"),
+      msy = TRUE, yield = "total"
+    )
+  ))
+})
+
 test_that("reference points return correct outputs for edge cases", {
   # Fish of both ages are mature and spawn at the start of the year, and the
   # fleet catches only age 2. Every fish spawns at age 1, and at age 2 before
@@ -946,6 +1511,42 @@ test_that("add_reference_points() returns correct error messages", {
   expect_error(
     object = with_reference_points(default_parameters, biology_years = c(29, 30, 30)),
     regexp = "biology_years"
+  )
+  #' @description Test that add_reference_points() stops for msy that is not TRUE or FALSE.
+  expect_error(
+    object = with_reference_points(default_parameters, msy = "yes"),
+    regexp = "msy"
+  )
+  #' @description Test that add_reference_points() stops for a kind of yield it does not know, such as both, which 1 or more kinds replace.
+  expect_error(
+    object = with_reference_points(default_parameters, yield = "both"),
+    regexp = "yield"
+  )
+  #' @description Test that add_reference_points() stops for recruitment years with recruitment from the curve.
+  expect_error(
+    object = with_curve_reference_points(
+      default_parameters,
+      recruitment_years = model_years
+    ),
+    regexp = "recruitment_years = NULL"
+  )
+  #' @description Test that add_reference_points() stops for no recruitment years with mean recruitment.
+  expect_error(
+    object = with_reference_points(
+      default_parameters,
+      recruitment_years = NULL
+    ),
+    regexp = "recruitment_years"
+  )
+  #' @description Test that add_reference_points() stops for recruitment from the curve with no curve_phi0.
+  expect_error(
+    object = with_curve_reference_points(default_parameters, curve_phi0 = NULL),
+    regexp = "curve_phi0"
+  )
+  #' @description Test that add_reference_points() stops for curve_phi0 with mean recruitment, which does not read it.
+  expect_error(
+    object = with_reference_points(default_parameters, curve_phi0 = "fitted"),
+    regexp = "curve_phi0 = NULL"
   )
   #' @description Test that add_partition() stops for an axis named choice, the column of the ReferencePoints rows.
   expect_error(
@@ -1065,6 +1666,17 @@ test_that("initialize_fims() returns correct error messages for reference points
       dplyr::mutate(
         parameters,
         value = dplyr::if_else(is_row("newton_steps"), 0, value)
+      ),
+      data_4_model
+    ),
+    regexp = "valid choices"
+  )
+  #' @description Test that initialize_fims() stops for a ReferencePoints msy row edited to 2.
+  expect_error(
+    object = initialize_fims(
+      dplyr::mutate(
+        parameters,
+        value = dplyr::if_else(is_row("msy"), 2, value)
       ),
       data_4_model
     ),

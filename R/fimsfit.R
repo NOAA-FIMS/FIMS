@@ -267,8 +267,10 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
       } else {
         input[["model_data"]][["reference_points"]] <- NULL
       }
-      # The fit warned for a target that no F reaches when it was made. A
-      # target that the new model reaches differently is caught below.
+      # The fit warned for each point that is not solved, and each that may
+      # cycle, when it was made. A point that the new model solves
+      # differently is caught below.
+      muffle <- function(w) invokeRestart("muffleWarning")
       withCallingHandlers(
         do.call(
           fit_fims,
@@ -277,7 +279,9 @@ methods::setMethod("get_obj", "FIMSFit", function(x) {
             obj[["env"]][["fit_fims_arguments"]]
           )
         ),
-        fims_target_not_reached = function(w) invokeRestart("muffleWarning")
+        fims_target_not_reached = muffle,
+        fims_stock_collapsed = muffle,
+        fims_equilibrium_may_cycle = muffle
       )
     },
     error = function(e) {
@@ -437,18 +441,21 @@ methods::setMethod(
 #' @return
 #' [get_reference_points()] returns a tibble with 1 row per reference point
 #' and quantity, from [add_reference_points()], with these columns:
-#' * `reference_point`, such as `"unfished"`, `"spr_0.4"`, or
-#'   `"biomass_fraction_0.4"`.
+#' * `reference_point`, such as `"unfished"`, `"spr_0.4"`,
+#'   `"biomass_fraction_0.4"`, or `"msy_retained"`.
 #' * `quantity`, such as `"F_apical"`, `"spawning_output"`, or
 #'   `"yield_retained"`.
 #' * `fleet`, and 1 column per partition axis, such as `sex`, each `NA`
 #'   where summed.
 #' * `estimated` and `uncertainty`, the estimate and its standard error.
-#' * `residual`, SPR at the F found minus its target, on the `"spr"` row of
-#'   each SPR target.
-#' * `status`, on the rows of each SPR target: `"solved"`, or
-#'   `"not reached"` when no F reaches the target, whose rows are then `NA`,
-#'   with no standard error.
+#' * `residual`, near 0 when the solve worked: SPR at the F found minus its
+#'   target, on the `"spr"` row of each SPR target, and the slope of log
+#'   yield in log F, 0 at the peak, on the yield row of each MSY.
+#' * `status`: `"solved"`, `"not reached"` when no F reaches an SPR target
+#'   or yield has no peak, or `"collapsed"` when recruitment from the curve
+#'   is 0 or less, so no stock persists. A point that is not solved has rows
+#'   of `NA`, with no standard error. Every point is collapsed when the
+#'   `"unfished"` point is.
 #'
 #' It stops for a model without reference points, and for a fit that failed
 #' before they were solved.
@@ -493,18 +500,29 @@ methods::setMethod(
       residual = NA_real_,
       status = NA_character_
     )
-    targets <- paste0("spr_", model_data[["reference_points"]][["spr_targets"]])
-    residuals <- get_report(x)[["reference_point_residuals"]]
-    is_spr <- table[["quantity"]] == "spr" &
-      is.na(table[["fleet"]]) & table[["reference_point"]] %in% targets
-    table[["residual"]][is_spr] <- residuals[
-      match(table[["reference_point"]][is_spr], targets)
+    settings <- model_data[["reference_points"]]
+    # The solves in the order of their residuals (reference_points()), each
+    # with the quantity it solves for.
+    # sprintf() gives no name for no target, where paste0() would give 1.
+    spr_targets <- settings[["spr_targets"]]
+    msy_kinds <- if (settings[["msy"]]) settings[["yield"]] else character(0)
+    solves <- tibble::tibble(
+      reference_point = c(
+        sprintf("spr_%s", spr_targets), sprintf("msy_%s", msy_kinds)
+      ),
+      quantity = c(
+        rep("spr", length(spr_targets)), sprintf("yield_%s", msy_kinds)
+      ),
+      residual = get_report(x)[["reference_point_residuals"]]
+    )
+    row_of <- paste(table[["reference_point"]], table[["quantity"]])
+    solve_of <- paste(solves[["reference_point"]], solves[["quantity"]])
+    is_solved <- is.na(table[["fleet"]]) & row_of %in% solve_of
+    table[["residual"]][is_solved] <- solves[["residual"]][
+      match(row_of[is_solved], solve_of)
     ]
-    # A target whose residual is NA was not reached.
-    is_target <- table[["reference_point"]] %in% targets
-    table[["status"]][is_target] <- dplyr::if_else(
-      is.na(residuals[match(table[["reference_point"]][is_target], targets)]),
-      "not reached", "solved"
+    table[["status"]] <- unname(
+      settings[["statuses"]][table[["reference_point"]]]
     )
     table
   }
@@ -1087,9 +1105,10 @@ fit_fims <- function(input,
   # Reference points are solved at the estimates, so the model is optimized
   # without them and recorded again with them after the fit
   # (record_with_reference_points() below). The fit's input keeps the roots
-  # of its solves and the bins with fish, which its report in plain numbers
-  # reads (estimates_table()). A new fit finds them again at its own point.
-  plain_results <- c("log_multiplier_starts", "bins_with_fish")
+  # of its solves, the bins with fish, and the status of each point, which
+  # its report in plain numbers reads (estimates_table()). A new fit finds
+  # them again at its own point.
+  plain_results <- c("log_multiplier_starts", "bins_with_fish", "statuses")
   reference_settings <- NULL
   if (utils::hasName(model_data, "reference_points")) {
     reference_settings <- model_data[["reference_points"]]

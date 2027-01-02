@@ -421,12 +421,13 @@ solve_log_multiplier <- function(residual, start, n_steps, max_log_multiplier,
 
 #' Reference points at the estimates
 #'
-#' For no fishing and each SPR target: F in every basis, SPR, recruitment,
-#' spawning output and spawning biomass, and yield by fleet, pooled and by
-#' category. For each biomass fraction: that fraction of the biomass with no
-#' fishing. Recruitment is the mean or median of the recruits of
-#' `recruitment_years`, the same at every F, so biomass at a target is its
-#' per-recruit value times that recruitment.
+#' For no fishing, each SPR target, and MSY of each kind of yield: F in every
+#' basis, SPR, recruitment, spawning output and spawning biomass, and yield
+#' by fleet, pooled and by category. For each biomass fraction: that fraction
+#' of the biomass with no fishing. Biomass and yield at a point are their
+#' values per recruit times recruitment at the point: the mean or median of
+#' the recruits of `recruitment_years`, the same at every F, or recruitment
+#' at equilibrium from the stock-recruit curve (recruitment_at() below).
 #'
 #' The F bases are each a removal F but the last:
 #' * the multiplier m,
@@ -445,19 +446,26 @@ solve_log_multiplier <- function(residual, start, n_steps, max_log_multiplier,
 #' growth reaches has no fish at any parameter values.
 #'
 #' Yield is in weight. Each fleet's yield is retained catch R C, dead
-#' discards d (1 - R) C, and total catch C, all its catch, with R its
-#' retention and d its discard mortality. A fleet with no retention keeps
-#' every fish. The pooled yield of each kind in `yield` sums the fleets in
-#' `yield_fleets`.
+#' discards d (1 - R) C, dead catch, their sum, and total catch C, all its
+#' catch, with R its retention and d its discard mortality. A fleet with no
+#' retention keeps every fish. The pooled yield of each kind in `yield` sums
+#' the fleets in `yield_fleets`.
+#'
+#' Each point's status is `"solved"`, `"not reached"` (no F reaches the SPR
+#' target, or yield has no peak), or `"collapsed"` (recruitment from the
+#' curve is 0 or less, so no stock persists). Every point is collapsed when
+#' no fishing is. The statuses are found in plain numbers, when the roots
+#' are, and a point that is not solved has NA values.
 #'
 #' @param biology The output of schedule_biology().
 #' @param records The records of the fished history (run_history()).
 #' @param model_data The `model_data` element of initialize_fims().
 #' @return A list with `labels`, a tibble with `reference_point`,
 #'   `quantity`, `fleet`, and `category` (NA where pooled), `values` in the
-#'   same order, `residuals` of each solve, `log_multiplier_starts`, the
-#'   root of each solve in plain numbers, and `bins_with_fish`, TRUE for
-#'   each bin with fish. fit_fims() keeps the last 2 for the 2nd tape.
+#'   same order, `residuals` of each solve (SPR targets, then MSY), and the
+#'   results in plain numbers that fit_fims() keeps for the 2nd tape:
+#'   `log_multiplier_starts`, the root of each solve, `bins_with_fish`, TRUE
+#'   for each bin with fish, and `statuses`, the status of each point.
 #' @noRd
 reference_points <- function(biology, records, model_data) {
   # RTMB: lets c() and `x[i] <- value` keep AD values.
@@ -468,11 +476,6 @@ reference_points <- function(biology, records, model_data) {
   n_categories <- length(biology[["categories"]])
   fishing_fleets <- names(reference[["capture"]])
   bins <- model_data[["bins"]]
-  recruits <- records[["expected_recruitment"]][settings[["recruitment_years"]]]
-  recruitment <- year_statistic(
-    lapply(seq_along(recruits), function(year) recruits[year]),
-    settings[["recruitment"]]
-  )
   # Total removal F at age of each category, at the reference F times m.
   total_removal <- function(multiplier) {
     Reduce(`+`, lapply(fishing_fleets, function(fleet) {
@@ -499,6 +502,93 @@ reference_points <- function(biology, records, model_data) {
     bins_with_fish <- colSums(unfished[["numbers"]]) > 0
   }
   pooled_bins <- if (n_categories > 1) bins[bins_with_fish] else bins
+  in_plain_numbers <- is.null(settings[["statuses"]])
+
+  # Recruitment at equilibrium, at a point's spawning output per recruit.
+  # The curve reads spawning output, as in the model (event_recruitment()),
+  # and gives the median recruitment, with no recruitment deviation.
+  curve <- biology[["recruitment"]]
+  if (settings[["recruitment"]] == "curve") {
+    curve_phi_0 <- curve[["phi_0"]]
+    if (settings[["curve_phi0"]] == "reference") {
+      curve_phi_0 <- unfished[["spawning_output"]]
+    }
+    equilibria <- lapply(recruitment_forms, `[[`, "equilibrium")
+    recruitment_at <- function(result) {
+      call_module(
+        equilibria, curve[["type"]],
+        spawning_per_recruit = result[["spawning_output"]],
+        phi_0 = curve_phi_0, parameters = curve[["stock_recruit_parameters"]]
+      )
+    }
+  } else {
+    recruits <- records[["expected_recruitment"]][
+      settings[["recruitment_years"]]
+    ]
+    recruitment <- year_statistic(
+      lapply(seq_along(recruits), function(year) recruits[year]),
+      settings[["recruitment"]]
+    )
+    recruitment_at <- function(result) recruitment
+  }
+  # A small change in spawning output returns after 1 generation times
+  # f'(S) phi, the slope of the curve f at the equilibrium S times spawning
+  # output per recruit. Between -1 and 0 each return overshoots the
+  # equilibrium by less than the last, so the stock settles, and below -1 by
+  # more, so it may cycle, as under a Ricker curve. The test treats the fish
+  # as spawning at 1 age, and it runs in plain numbers, as the statuses do.
+  warn_if_may_cycle <- function(result, recruitment, point_words) {
+    if (!in_plain_numbers || settings[["recruitment"]] != "curve") {
+      return(invisible(NULL))
+    }
+    curve_functions <- lapply(recruitment_forms, `[[`, "evaluate")
+    curve_at <- function(spawning) {
+      call_module(
+        curve_functions, curve[["type"]],
+        spawning_biomass = spawning, phi_0 = curve_phi_0,
+        parameters = curve[["stock_recruit_parameters"]]
+      )
+    }
+    spawning <- recruitment * result[["spawning_output"]]
+    slope <- RTMB::MakeTape(curve_at, spawning)$jacfun()(spawning)[1]
+    if (slope * result[["spawning_output"]] < -1) {
+      cli::cli_warn(c(
+        "!" = "The stock may cycle rather than settle at the equilibrium at
+        {point_words}.",
+        "i" = "There the stock-recruit curve falls so steeply as spawning
+        output rises that each return of spawning output overshoots the
+        equilibrium by more than the last."
+      ), class = "fims_equilibrium_may_cycle")
+    }
+    invisible(NULL)
+  }
+  # The status of a point at its recruitment, which only the curve can make
+  # 0 or less. It is found in plain numbers and read on the 2nd tape, so no
+  # AD value is compared.
+  status_at <- function(point, recruitment, point_words) {
+    if (!in_plain_numbers) {
+      return(settings[["statuses"]][[point]])
+    }
+    if (recruitment > 0) {
+      return("solved")
+    }
+    choice <- if (point == "unfished") {
+      "Check the steepness, or {.arg curve_phi0} in
+      {.fn add_reference_points}: with {.val reference} no fishing gives R0."
+    } else {
+      "Choose a higher SPR target in {.fn add_reference_points}, or check the
+      steepness."
+    }
+    cli::cli_warn(c(
+      "!" = "No stock persists at {point_words}. The reference points at
+      {point_words} are NA.",
+      "i" = "There the stock-recruit curve gives recruitment at equilibrium
+      of 0 or less, as spawning output per recruit is too low for the
+      recruits to replace themselves.",
+      "i" = choice
+    ), class = "fims_stock_collapsed")
+    "collapsed"
+  }
 
   # 1 row of the result.
   point_row <- function(point, quantity, value, fleet = NA_character_,
@@ -511,8 +601,41 @@ reference_points <- function(biology, records, model_data) {
       value = value
     )
   }
+  # Each fleet's yield of each kind, by the categories it fishes.
+  fleet_yields <- function(result, recruitment) {
+    lapply(stats::setNames(nm = fishing_fleets), function(fleet) {
+      reach <- biology[["fleets"]][[fleet]][["reach"]]
+      catch <- result[["catch"]][[fleet]][reach, , drop = FALSE] *
+        recruitment * reference[["catch_weight"]][[fleet]]
+      retention <- reference[["retention"]][[fleet]]
+      if (is.null(retention)) {
+        kept <- catch
+        dead <- 0 * catch
+      } else {
+        at_age <- function(name) do.call(rbind, lapply(retention, `[[`, name))
+        kept <- at_age("retention_at_age") * catch
+        dead <- at_age("discard_mortality_at_age") * (catch - kept)
+      }
+      by_row <- function(at_age) {
+        lapply(seq_along(reach), function(category_row) {
+          sum(at_age[category_row, ])
+        })
+      }
+      list(
+        reach = reach, retained = by_row(kept),
+        discarded_dead = by_row(dead), dead = by_row(kept + dead),
+        total = by_row(catch)
+      )
+    })
+  }
+  # The yield of 1 kind, summed over the fleets in yield_fleets.
+  pooled_yield <- function(yields, kind) {
+    Reduce(`+`, lapply(settings[["yield_fleets"]], function(fleet) {
+      Reduce(`+`, yields[[fleet]][[kind]])
+    }))
+  }
   # The rows of 1 reference point at the reference F times m.
-  point_rows <- function(point, multiplier, result) {
+  point_rows <- function(point, multiplier, result, recruitment) {
     numbers <- result[["numbers"]]
     # With 1 category, F at age is its own, as in the report, so a bin with
     # no fish does not divide by 0. With more, the pooled F of a bin with no
@@ -552,38 +675,14 @@ reference_points <- function(biology, records, model_data) {
         }))
       }
     }
-    # Each fleet's yield of each kind, by the categories it fishes.
-    yields <- lapply(stats::setNames(nm = fishing_fleets), function(fleet) {
-      reach <- biology[["fleets"]][[fleet]][["reach"]]
-      catch <- result[["catch"]][[fleet]][reach, , drop = FALSE] *
-        recruitment * reference[["catch_weight"]][[fleet]]
-      retention <- reference[["retention"]][[fleet]]
-      if (is.null(retention)) {
-        kept <- catch
-        dead <- 0 * catch
-      } else {
-        at_age <- function(name) do.call(rbind, lapply(retention, `[[`, name))
-        kept <- at_age("retention_at_age") * catch
-        dead <- at_age("discard_mortality_at_age") * (catch - kept)
-      }
-      by_row <- function(at_age) {
-        lapply(seq_along(reach), function(category_row) {
-          sum(at_age[category_row, ])
-        })
-      }
-      list(
-        reach = reach, retained = by_row(kept),
-        discarded_dead = by_row(dead), total = by_row(catch)
-      )
-    })
+    yields <- fleet_yields(result, recruitment)
     for (kind in settings[["yield"]]) {
-      yield <- Reduce(`+`, lapply(settings[["yield_fleets"]], function(fleet) {
-        Reduce(`+`, yields[[fleet]][[kind]])
-      }))
-      rows <- c(rows, list(point_row(point, paste0("yield_", kind), yield)))
+      rows <- c(rows, list(
+        point_row(point, paste0("yield_", kind), pooled_yield(yields, kind))
+      ))
     }
     for (fleet in fishing_fleets) {
-      for (kind in c("retained", "discarded_dead", "total")) {
+      for (kind in c("retained", "discarded_dead", "dead", "total")) {
         by_category <- yields[[fleet]][[kind]]
         name <- paste0("yield_", kind)
         rows <- c(rows, list(
@@ -598,43 +697,123 @@ reference_points <- function(biology, records, model_data) {
     }
     Filter(Negate(is.null), rows)
   }
+  # The rows of a point that is not solved, with values of NA.
+  na_rows <- function(point) {
+    lapply(point_rows(point, 0, unfished, 1), function(row) {
+      row[["value"]] <- NA_real_
+      row
+    })
+  }
 
-  rows <- point_rows("unfished", 0, unfished)
+  statuses <- list()
   residuals <- list()
   log_multiplier_starts <- list()
+  unfished_recruitment <- recruitment_at(unfished)
+  statuses[["unfished"]] <- status_at(
+    "unfished", unfished_recruitment, "no fishing"
+  )
+  if (statuses[["unfished"]] == "solved") {
+    warn_if_may_cycle(unfished, unfished_recruitment, "no fishing")
+    rows <- point_rows("unfished", 0, unfished, unfished_recruitment)
+  } else {
+    rows <- na_rows("unfished")
+  }
   for (target in settings[["spr_targets"]]) {
     point <- paste0("spr_", target)
+    point_words <- paste("an SPR of", target)
+    if (statuses[["unfished"]] != "solved") {
+      # Fishing lowers spawning output per recruit, so with no stock at no
+      # fishing there is none at any F, and no fishing has warned.
+      statuses[[point]] <- statuses[["unfished"]]
+      log_multiplier_starts[[point]] <- NA_real_
+      residuals[[point]] <- NA_real_
+      rows <- c(rows, na_rows(point))
+      next
+    }
     residual <- function(log_m) {
       per_recruit_at(reference, exp(log_m))[[biomass_name]] / phi_zero -
         target
     }
     root <- solve_log_multiplier(
       residual, settings[["log_multiplier_starts"]][[point]],
-      settings[["newton_steps"]], max_log_multiplier,
-      paste("an SPR of", target)
+      settings[["newton_steps"]], max_log_multiplier, point_words
     )
     log_multiplier_starts[[point]] <- root[["start"]]
     if (is.na(root[["start"]])) {
-      # The rows of a target that no F reaches, with values of NA.
+      statuses[[point]] <- "not reached"
       residuals[[point]] <- NA_real_
-      rows <- c(rows, lapply(point_rows(point, 0, unfished), function(row) {
-        row[["value"]] <- NA_real_
-        row
-      }))
+      rows <- c(rows, na_rows(point))
       next
     }
-    residuals[[point]] <- residual(root[["log_multiplier"]])
     multiplier <- exp(root[["log_multiplier"]])
-    rows <- c(rows, point_rows(
-      point, multiplier, per_recruit_at(reference, multiplier)
-    ))
+    result <- per_recruit_at(reference, multiplier)
+    recruitment <- recruitment_at(result)
+    statuses[[point]] <- status_at(point, recruitment, point_words)
+    if (statuses[[point]] != "solved") {
+      residuals[[point]] <- NA_real_
+      rows <- c(rows, na_rows(point))
+      next
+    }
+    warn_if_may_cycle(result, recruitment, point_words)
+    residuals[[point]] <- residual(root[["log_multiplier"]])
+    rows <- c(rows, point_rows(point, multiplier, result, recruitment))
   }
-  unfished_biomass <- phi_zero * recruitment
+  unfished_biomass <- phi_zero * unfished_recruitment
   for (fraction in settings[["biomass_fractions"]]) {
-    rows <- c(rows, list(point_row(
-      paste0("biomass_fraction_", fraction), biomass_name,
-      fraction * unfished_biomass
-    )))
+    point <- paste0("biomass_fraction_", fraction)
+    # A fraction of the biomass with no fishing, so it follows no fishing.
+    statuses[[point]] <- statuses[["unfished"]]
+    value <- fraction * unfished_biomass
+    if (statuses[[point]] != "solved") {
+      value <- NA_real_
+    }
+    rows <- c(rows, list(point_row(point, biomass_name, value)))
+  }
+  if (settings[["msy"]]) {
+    for (kind in settings[["yield"]]) {
+      point <- paste0("msy_", kind)
+      point_words <- paste("MSY of", kind, "yield")
+      yield <- function(log_m) {
+        result <- per_recruit_at(reference, exp(log_m))
+        pooled_yield(fleet_yields(result, recruitment_at(result)), kind)
+      }
+      start <- settings[["log_multiplier_starts"]][[point]]
+      if (statuses[["unfished"]] != "solved") {
+        # No stock persists with no fishing, so none persists at any F, and
+        # no fishing has warned.
+        start <- NA_real_
+        statuses[[point]] <- statuses[["unfished"]]
+      } else if (is.null(start)) {
+        search <- search_msy(yield, max_log_multiplier, point_words)
+        start <- search[["start"]]
+        statuses[[point]] <- search[["status"]]
+      } else {
+        statuses[[point]] <- settings[["statuses"]][[point]]
+      }
+      log_multiplier_starts[[point]] <- start
+      if (is.na(start)) {
+        residuals[[point]] <- NA_real_
+        rows <- c(rows, na_rows(point))
+        next
+      }
+      # MSY is where the slope of log yield in log m is 0. Its slope comes
+      # from a tape of log yield, and solve_log_multiplier() tapes that slope
+      # again for its Newton steps. The outer tape keeps the derivatives of
+      # both in the model's parameters.
+      log_yield <- function(log_m) log(yield(log_m))
+      slope <- RTMB::MakeTape(log_yield, start)$jacfun()
+      residual <- function(log_m) slope(log_m)[1]
+      root <- solve_log_multiplier(
+        residual, start, settings[["newton_steps"]], max_log_multiplier,
+        point_words
+      )
+      multiplier <- exp(root[["log_multiplier"]])
+      result <- per_recruit_at(reference, multiplier)
+      recruitment <- recruitment_at(result)
+      warn_if_may_cycle(result, recruitment, point_words)
+      residuals[[point]] <- residual(root[["log_multiplier"]])
+      rows <- c(rows, point_rows(point, multiplier, result, recruitment))
+    }
   }
   list(
     labels = dplyr::bind_rows(lapply(rows, `[[`, "label")),
@@ -645,6 +824,66 @@ reference_points <- function(biology, records, model_data) {
       numeric(0)
     },
     log_multiplier_starts = log_multiplier_starts,
-    bins_with_fish = bins_with_fish
+    bins_with_fish = bins_with_fish,
+    statuses = unlist(statuses)
   )
+}
+
+#' Find MSY in plain numbers
+#'
+#' Yield is found on a grid of 100 values of log m, from log(1e-6) to the
+#' log m at which the largest removal F at age reaches 20. stats::optimize()
+#' then finds the peak between the neighbors of the highest grid point, so
+#' of 2 peaks more than a grid step apart, the higher one is found.
+#'
+#' A peak at the top of the grid is not reached, and so is yield of 0 or
+#' less at every F, as for retained yield when no fleet in yield_fleets keeps
+#' a fish. Both warn, and the fit is kept.
+#'
+#' @param yield A function of log m, the yield to maximize.
+#' @param max_log_multiplier As in solve_log_multiplier().
+#' @param point_words The point, for the messages.
+#' @return A list with the `start`, the log m of MSY or NA, and the
+#'   `status`.
+#' @noRd
+search_msy <- function(yield, max_log_multiplier, point_words) {
+  upper <- max_log_multiplier()
+  if (!is.finite(upper)) {
+    cli::cli_warn(c(
+      "!" = "The reference period has no fishing, so there is no
+      {point_words}. The reference points at {point_words} are NA.",
+      "i" = "The reference F is the F of {.arg fishing_years} in
+      {.fn add_reference_points}. Choose years with fishing."
+    ), class = "fims_target_not_reached")
+    return(list(start = NA_real_, status = "not reached"))
+  }
+  grid <- seq(log(1e-6), upper, length.out = 100)
+  yields <- vapply(grid, yield, numeric(1))
+  if (!any(yields > 0, na.rm = TRUE)) {
+    cli::cli_warn(c(
+      "!" = "Yield is 0 or less at every F, so there is no {point_words}. The
+      reference points at {point_words} are NA.",
+      "i" = "No fleet in {.arg yield_fleets} of {.fn add_reference_points}
+      catches this kind of yield, as when no fleet keeps a fish and the yield
+      is retained."
+    ), class = "fims_target_not_reached")
+    return(list(start = NA_real_, status = "not reached"))
+  }
+  best <- which.max(yields)
+  if (best == length(grid)) {
+    cli::cli_warn(c(
+      "!" = "Yield still rises where the largest removal F at age reaches
+      20, so there is no {point_words}. The reference points at
+      {point_words} are NA.",
+      "i" = "With mean or median recruitment, yield per recruit can rise at
+      every F when fish are first caught at or after the age at which the
+      biomass of their cohort peaks."
+    ), class = "fims_target_not_reached")
+    return(list(start = NA_real_, status = "not reached"))
+  }
+  interval <- grid[c(max(best - 1, 1), best + 1)]
+  start <- stats::optimize(yield, interval, maximum = TRUE, tol = 1e-10)[[
+    "maximum"
+  ]]
+  list(start = start, status = "solved")
 }

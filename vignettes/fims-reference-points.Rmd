@@ -6,7 +6,7 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 level: "intermediate-user"
-summary: "How to add SPR reference points, such as F40% and B40%, to a FIMS model and read them with their standard errors"
+summary: "How to add SPR and MSY reference points, such as F40%, B40%, and Fmsy, to a FIMS model and read them with their standard errors"
 ---
 
 ```{r setup, include = FALSE}
@@ -27,7 +27,11 @@ A reference point is a level of fishing or of stock size that advice is measured
 
 SPR, the spawning potential ratio, is spawning output per recruit at an F divided by its value with no fishing. So SPR is 1 with no fishing and falls as F rises.
 
-F40% is the F at which SPR is 0.4. Spawning output and yield at F40% are their values per recruit times recruitment. B40% is 40% of unfished spawning output, the spawning output per recruit with no fishing times the same recruitment.
+F40% is the F at which SPR is 0.4. Spawning output and yield at F40% are their values per recruit times recruitment. B40% is 40% of unfished spawning output, the spawning output per recruit with no fishing times recruitment with no fishing.
+
+Recruitment is either the mean or median of the model's recruitment over years you choose, the same at every F, or recruitment at equilibrium from the model's stock-recruit curve, which changes with F. It falls at high F, and under a Ricker curve it can first rise above R0.
+
+MSY, the maximum sustainable yield, is the highest yield at equilibrium, and Fmsy is the F that gives it.
 
 FIMS computes the reference points after the fit, at the estimates. They do not change the likelihood or the estimates. Their standard errors come from the same `sdreport()` as the other derived quantities, so they carry the uncertainty of every estimated parameter.
 
@@ -44,6 +48,7 @@ parameters <- setup_default_parameters(data_4_model) |>
   add_reference_points(
     spr_targets = c(0.2, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8),
     biomass_fractions = 0.4,
+    msy = FALSE,
     biology_years = 26:30,
     biology_statistic = "mean",
     fishing_years = 26:30,
@@ -56,6 +61,7 @@ parameters <- setup_default_parameters(data_4_model) |>
     biomass = "spawning_output",
     recruitment = "mean",
     recruitment_years = 1:30,
+    curve_phi0 = NULL,
     f_ages = 2:5,
     newton_steps = 3
   )
@@ -65,13 +71,15 @@ parameters <- setup_default_parameters(data_4_model) |>
 |---|---|
 | `spr_targets` | The SPR levels to find F for, or `NULL` for none |
 | `biomass_fractions` | The fractions of unfished biomass to report, or `NULL` for none |
+| `msy` | `TRUE` to find MSY for each kind of yield in `yield` (see MSY below) |
 | `biology_years`, `biology_statistic` | The years of M, maturity, fecundity, weight at age, transitions, and growth, and their `"mean"`, `"median"`, or `"geometric_mean"` |
 | `fishing_years`, `fishing_statistic` | The years of F at age, selectivity, retention (the share of the catch kept), and discard mortality, and their statistic |
 | `fishing_pattern`, `f_shares` | How the fleets' F at age is built (see Several fleets below) |
 | `event_year` | The year whose times of spawning, recruitment, and fishing are used |
-| `yield`, `yield_fleets` | The yield to report, `"retained"`, `"total"`, or `"both"`, and the fleets it sums |
+| `yield`, `yield_fleets` | The kinds of yield to sum, 1 or more of `"retained"`, `"dead"`, and `"total"`, and the fleets they sum |
 | `biomass` | `"spawning_output"`, from fecundity at age, or `"spawning_biomass"`, from spawning weight at age |
-| `recruitment`, `recruitment_years` | The `"mean"` or `"median"` of the model's recruitment in these years |
+| `recruitment`, `recruitment_years` | The `"mean"` or `"median"` of the model's recruitment in these years, or `"curve"` with `recruitment_years = NULL` |
+| `curve_phi0` | With `"curve"`, the unfished spawning output per recruit inside the curve, `"fitted"` or `"reference"` (see MSY below), and `NULL` otherwise |
 | `f_ages` | The ages of mean F, or `NULL` for none |
 | `newton_steps` | The steps that give each F its standard error (see How each F is found below) |
 
@@ -106,7 +114,7 @@ The quantities are:
 * `F_mean`, the mean F at the ages in `f_ages`.
 * `F_sum`, the sum of the fleets' `Fmort` at the target, before any `Fmort_multiplier`. With more than 1 area or sex, it is the mean of the sums in each, weighted by their numbers.
 * `spr`, `recruitment`, `spawning_output`, and `spawning_biomass`.
-* `yield_retained`, `yield_discarded_dead`, and `yield_total`, yield in weight.
+* `yield_retained`, `yield_discarded_dead`, `yield_dead`, and `yield_total`, yield in weight.
 
 Each F but `F_sum` is removal F, the F of the fish that die: the fish kept, and the discards that die. `F_sum` is capture F, the F of every fish caught. With no Retention module (every fish caught is kept), as here, the 2 are the same.
 
@@ -128,7 +136,52 @@ ggplot2::ggplot(curve, ggplot2::aes(F_apical, estimated)) +
   ggplot2::labs(x = "Apical F", y = NULL)
 ```
 
-Yield here is yield per recruit times mean recruitment. It peaks and then falls as F rises, because more fish are caught before they grow. This is not MSY, which needs a stock-recruitment curve.
+Yield here is yield per recruit times mean recruitment. It peaks and then falls as F rises, because more fish are caught before they grow. The F at that peak is often called Fmax, and it is not Fmsy, because mean recruitment does not depend on spawning output.
+
+## MSY
+
+With `recruitment = "curve"`, recruitment at each F is the recruitment at equilibrium: the recruitment R whose spawning output, R times spawning output per recruit, gives R again on the model's stock-recruit curve. It is the median recruitment, with no recruitment deviation. Yield then falls at high F, as recruitment falls, and `msy = TRUE` finds its peak.
+
+This example keeps the choices above, with recruitment from the Beverton-Holt curve of the model and MSY of retained yield.
+
+```{r msy}
+msy_parameters <- setup_default_parameters(data_4_model) |>
+  add_reference_points(
+    spr_targets = c(0.35, 0.4),
+    biomass_fractions = 0.4,
+    msy = TRUE,
+    biology_years = 26:30,
+    biology_statistic = "mean",
+    fishing_years = 26:30,
+    fishing_statistic = "mean",
+    fishing_pattern = "by_fleet",
+    f_shares = NULL,
+    event_year = 30,
+    yield = "retained",
+    yield_fleets = "fleet1",
+    biomass = "spawning_output",
+    recruitment = "curve",
+    recruitment_years = NULL,
+    curve_phi0 = "reference",
+    f_ages = 2:5,
+    newton_steps = 3
+  )
+msy_fit <- initialize_fims(msy_parameters, data_4_model) |>
+  fit_fims()
+get_reference_points(msy_fit) |>
+  dplyr::filter(
+    reference_point %in% c("unfished", "spr_0.4", "msy_retained"),
+    quantity %in% c("F_apical", "recruitment", "spawning_output", "yield_retained"),
+    is.na(fleet)
+  ) |>
+  dplyr::select(reference_point, quantity, estimated, uncertainty, status)
+```
+
+`reference_point` is `"msy_retained"` for MSY of retained yield. Its rows hold Fmsy in every measure of F, SPR at Fmsy, and recruitment, spawning output, and yield there.
+
+`curve_phi0` is the unfished spawning output per recruit, phi0, at which the curve gives R0. `"fitted"` uses phi0 of the first model year, as in the fit, and `"reference"` that of the reference biology, so no fishing gives R0. The 2 are the same when the biology does not change over the years.
+
+With `recruitment = "mean"` or `"median"`, recruitment does not depend on spawning output, so `msy = TRUE` finds Fmax, the F at the peak of yield per recruit. Its rows keep the name `"msy_retained"`.
 
 ## Several fleets
 
@@ -138,29 +191,37 @@ With more than 1 fleet, 1 multiplier scales the F of every fleet. So each SPR ta
 
 `fishing_pattern = "total"` averages each fleet's F at age as a whole, with `f_shares = NULL`. The 2 differ when a fleet's share or selectivity changes over the years.
 
-## Retained and total yield
+## Kinds of yield
 
-A fleet with retention keeps only part of its catch. `yield_retained` is the catch kept, `yield_discarded_dead` is the discards that die, and `yield_total` is all catch, kept and discarded. fleet1 has no Retention module, so its retained and total yield are equal and its dead discards are 0.
+A fleet with retention keeps only part of its catch. `yield_retained` is the catch kept, `yield_discarded_dead` is the discards that die, `yield_dead` is the 2 together, and `yield_total` is all catch, kept and discarded. fleet1 has no Retention module, so its retained, dead, and total yield are equal and its dead discards are 0.
 
-`yield_fleets` names the fleets summed in the rows with no fleet. Every fleet still fishes, and its own yield is in the rows with its name.
+`yield` names the kinds summed over `yield_fleets` in the rows with no fleet, and MSY is found for each. Every fleet still fishes, and its own yield of every kind is in the rows with its name.
 
 ## How each F is found
 
-FIMS finds each F in 2 steps. A root finder first finds the multiplier at the estimates. Then `newton_steps` Newton steps from that root, taken inside the model, let `sdreport()` give F a standard error.
+FIMS finds each F in 2 steps. A search first finds the multiplier at the estimates: the root of SPR minus its target, or the peak of yield for MSY. Then `newton_steps` Newton steps from there, taken inside the model, let `sdreport()` give F a standard error, and for MSY they find where the slope of log yield in log F is 0.
 
-1 step is enough from an exact root, and more steps guard against a root that is not exact. The `residual` column holds SPR at the F found minus its target, on the `spr` row of each target. A residual near 0 shows the root was found.
+1 step is enough from an exact root, and more steps guard against a root that is not exact. The `residual` column holds SPR at the F found minus its target, on the `spr` row of each target, and the slope of log yield, on the yield row of each MSY. A residual near 0 shows the root was found.
 
 ```{r residual}
-reference_points |>
-  dplyr::filter(quantity == "spr", !is.na(residual)) |>
-  dplyr::select(reference_point, estimated, residual)
+get_reference_points(msy_fit) |>
+  dplyr::filter(!is.na(residual)) |>
+  dplyr::select(reference_point, quantity, estimated, residual)
 ```
 
-## A target that no F reaches
+## Points that are not solved
 
 When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches until the highest F at any age, in any area or sex, reaches 20.
 
-For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. The fit and the other reference points are kept.
+For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. MSY gets the same warning and status when yield still rises at that F, or is 0 at every F, as for retained yield when no fleet keeps a fish.
+
+With recruitment from the curve, a low enough SPR gives recruitment at equilibrium of 0 or less, so no stock persists. With `curve_phi0 = "reference"`, that SPR is (1 - h) / (4 h) for Beverton-Holt and (5 h)^-1.25 for Ricker, with h the steepness: 0.083 and 0.19 at a steepness of 0.75. A target below it warns, and its rows are `NA` with the status `"collapsed"`.
+
+With `curve_phi0 = "fitted"`, no stock persists even with no fishing when the reference biology's spawning output per recruit is below (1 - h) / (4 h) times the first year's, or (5 h)^-1.25 times it for Ricker. FIMS then warns once, and every reference point is `NA` with the status `"collapsed"`.
+
+In each case the fit and the other reference points are kept.
+
+A Ricker curve falls at high spawning output, and when it falls steeply at an equilibrium, the stock can cycle around it rather than settle. FIMS warns that the stock may cycle when the slope of the curve times spawning output per recruit is below -1 there, a test that treats the fish as spawning at 1 age.
 
 ## Reference points at the starting values
 
@@ -176,8 +237,10 @@ get_reference_points(start) |>
 
 ## Credit
 
-SPR reference points such as F35% and F40% come from Clark (1991, 1993). The names of these reference points and their test cases follow the `dev-rp-investigation` branch of FIMS by Matthew Supernaw and Jon Brodziak.
+SPR reference points such as F35% and F40% come from Clark (1991, 1993). Recruitment at equilibrium from spawning output per recruit and the stock-recruit curve follows Sissenwine and Shepherd (1987). The names of these reference points and their test cases follow the `dev-rp-investigation` branch of FIMS by Matthew Supernaw and Jon Brodziak.
 
 Clark, W.G. 1991. Groundfish exploitation rates based on life history parameters. Canadian Journal of Fisheries and Aquatic Sciences 48(5): 734-750. <https://doi.org/10.1139/f91-088>
 
 Clark, W.G. 1993. The effect of recruitment variability on the choice of a target level of spawning biomass per recruit. Pages 233-246 in G. Kruse, D.M. Eggers, R.J. Marasco, C. Pautzke, and T.J. Quinn II, editors. Proceedings of the International Symposium on Management Strategies for Exploited Fish Populations. Alaska Sea Grant College Program Report AK-SG-93-02, University of Alaska Fairbanks.
+
+Sissenwine, M.P., and J.G. Shepherd. 1987. An alternative perspective on recruitment overfishing and biological reference points. Canadian Journal of Fisheries and Aquatic Sciences 44(4): 913-918. <https://doi.org/10.1139/f87-110>
