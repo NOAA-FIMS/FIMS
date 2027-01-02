@@ -49,7 +49,9 @@ year_f <- function(mortality_F, biology, fished, bins_with_fish, model_data) {
       f_at_age[, match(f_ages, bins), drop = FALSE]
     ) / length(f_ages))
   }
-  fishing_fleets <- names(biology[["by_year"]][[1]][["fishing_mortality_at_age"]])
+  fishing_fleets <- names(
+    biology[["by_year"]][[1]][["fishing_mortality_at_age"]]
+  )
   fmort <- lapply(seq_len(n_categories), function(category) {
     Reduce(`+`, lapply(fishing_fleets, function(fleet) {
       by_year <- biology[["fleets"]][[fleet]][["fmort"]][[category]]
@@ -126,8 +128,8 @@ dynamic_b0_history <- function(biology, fished, model_data) {
     recruits <- unfished_recruits(biology)
   }
   run_history(
-    dynamic, schedule, unfished_schedule(schedule[["events"]], dynamic = TRUE),
-    start_numbers, recruits
+    dynamic, schedule, schedule[["dynamic_b0_events"]], start_numbers,
+    recruits
   )[["records"]]
 }
 
@@ -176,7 +178,7 @@ reference_points_by_year <- function(points, biology, fished, unfished,
       is_pooled & labels[["reference_point"]] == point &
         labels[["quantity"]] == quantity
     )
-    if (length(row) == 1) points[["values"]][row]
+    if (length(row) == 1) points[["values"]][row] else NULL
   }
   ratio <- function(by_year, reference) {
     if (length(reference) == 1 && is.na(reference)) {

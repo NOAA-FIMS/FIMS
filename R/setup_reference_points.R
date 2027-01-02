@@ -244,7 +244,7 @@ add_reference_points <- function(parameters, spr_targets, biomass_fractions,
     if (length(f_ages) > 0) rows("f_age", age = f_ages),
     rows("newton_steps", value = newton_steps),
     rows("f_basis", choice = f_basis),
-    if (!is.null(dynamic_b0)) rows("dynamic_b0", choice = dynamic_b0)
+    if (length(dynamic_b0) > 0) rows("dynamic_b0", choice = dynamic_b0)
   )
   dplyr::bind_rows(parameters, new_rows)
 }

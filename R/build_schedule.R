@@ -1084,15 +1084,15 @@ recruitment_events <- function(year, fractions, recruits_enter, lag) {
 #' (run_history() in R/core_schedule_step_year.R). The schedule has no
 #' surveys, catch, or states.
 #'
-#' The history of dynamic B0 (reference_points_by_year()) keeps the survival
+#' The history of dynamic B0 (dynamic_b0_history()) keeps the survival
 #' deviations, and its recruits come from the stock-recruit curve, as in the
 #' schedule.
 #'
 #' @param schedule The output of build_schedule().
-#' @param dynamic TRUE for the events of dynamic B0.
+#' @param dynamic_b0 TRUE for the events of dynamic B0.
 #' @return A list with 1 sorted list of events per model year.
 #' @noRd
-unfished_schedule <- function(schedule, dynamic = FALSE) {
+unfished_schedule <- function(schedule, dynamic_b0 = FALSE) {
   lapply(schedule, function(events) {
     kept <- Filter(function(event) {
       event[["run"]] %in% c(
@@ -1105,15 +1105,15 @@ unfished_schedule <- function(schedule, dynamic = FALSE) {
         event[["name"]] <- "mortality (no fishing)"
         event[["fishing"]] <- numeric(0)
       } else if (event[["run"]] == "ageing") {
-        event[["survival_deviations"]] <- dynamic &&
+        event[["survival_deviations"]] <- dynamic_b0 &&
           event[["survival_deviations"]]
       } else if (event[["run"]] == "recruitment") {
-        event[["name"]] <- if (dynamic) {
+        event[["name"]] <- if (dynamic_b0) {
           "recruitment (no fishing)"
         } else {
           "recruitment (R0)"
         }
-        event[["from_curve"]] <- dynamic && event[["from_curve"]]
+        event[["from_curve"]] <- dynamic_b0 && event[["from_curve"]]
       }
       event
     })
@@ -1309,8 +1309,8 @@ year_ranges <- function(years) {
 #' @return A list with the `categories`, `axes`, `years`, schedule `inputs`
 #'   (with the recruitment fraction by category, recruitment_fractions()),
 #'   data `components`, `reach` by fleet, the categories recruits enter, the
-#'   `transitions`, the `events` of each year and those of the unfished
-#'   schedule (unfished_schedule()), the fishing `windows`
+#'   `transitions`, the `events` of each year, those of the unfished
+#'   schedule and of dynamic B0 (unfished_schedule()), the fishing `windows`
 #'   (catch_windows()), and the `parameters` without Partition and
 #'   schedule-input rows.
 #' @noRd
@@ -1375,7 +1375,9 @@ schedule_build <- function(parameters, data) {
     )],
     components = components, reach = reach, recruits_enter = recruits_enter,
     transitions = transitions, events = events,
-    unfished_events = unfished_schedule(events), windows = windows,
+    unfished_events = unfished_schedule(events),
+    dynamic_b0_events = unfished_schedule(events, dynamic_b0 = TRUE),
+    windows = windows,
     parameters = parameters
   )
 }
@@ -1410,8 +1412,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param data A FIMSFrame.
 #' @return The `schedule` element of the model data: the categories, the
-#'   events of each year in the schedule and the unfished schedule, the
-#'   schedule inputs, each fleet's reach, the
+#'   events of each year in the schedule, the unfished schedule, and the
+#'   schedule of dynamic B0, the schedule inputs, each fleet's reach, the
 #'   categories recruits enter, the survey reads, the time each event reads
 #'   biology at (event_times()), the transitions with the
 #'   positions of their values (transition_positions()), the parameter sets
@@ -1493,6 +1495,7 @@ schedule_model_inputs <- function(build, parameter_table, data) {
     years = build[["years"]],
     events = build[["events"]],
     unfished_events = build[["unfished_events"]],
+    dynamic_b0_events = build[["dynamic_b0_events"]],
     spawning_fraction = build[["inputs"]][["spawning_fraction"]],
     recruitment_lag = build[["inputs"]][["recruitment_lag"]],
     recruitment_fraction = build[["inputs"]][["recruitment_fraction"]],
