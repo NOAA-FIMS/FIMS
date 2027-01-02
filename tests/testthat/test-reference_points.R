@@ -409,7 +409,7 @@ test_that("reference points scale capture F and catch by the share of the catch 
     dplyr::bind_rows(default_parameters, retention)
   ))
   all_kept <- start_reference_points(with_reference_points(default_parameters))
-  per_recruit <- function(result, quantity) {
+  per_recruit_of <- function(result, quantity) {
     value_of(result, "spr_0.4", quantity, "fleet1") /
       value_of(result, "spr_0.4", "recruitment")
   }
@@ -427,14 +427,17 @@ test_that("reference points scale capture F and catch by the share of the catch 
   )
   #' @description Test that total yield per recruit at F40%, with 0.8 of the catch dying, is that with no retention over 0.8.
   expect_equal(
-    object = per_recruit(kept, "yield_total"),
-    expected = per_recruit(all_kept, "yield_total") / 0.8,
+    object = per_recruit_of(kept, "yield_total"),
+    expected = per_recruit_of(all_kept, "yield_total") / 0.8,
     tolerance = 1e-10
   )
   #' @description Test that retained yield at F40% is 0.6 of total yield, and dead discards 0.5 of the other 0.4.
   expect_equal(
-    object = c(per_recruit(kept, "yield_retained"), per_recruit(kept, "yield_discarded_dead")),
-    expected = c(0.6, 0.2) * per_recruit(kept, "yield_total"),
+    object = c(
+      per_recruit_of(kept, "yield_retained"),
+      per_recruit_of(kept, "yield_discarded_dead")
+    ),
+    expected = c(0.6, 0.2) * per_recruit_of(kept, "yield_total"),
     tolerance = 1e-10
   )
 })
@@ -472,7 +475,7 @@ test_that("reference points take retention over the fishing years", {
   )
 })
 
-test_that("reference points of a partition", {
+test_that("reference points of 2 areas", {
   # The 1-area model split evenly into 2 areas is the 1-area model.
   one_area <- start_reference_points(with_reference_points(default_parameters))
   split <- start_reference_points(
@@ -483,14 +486,19 @@ test_that("reference points of a partition", {
       axis = "area", fecundity = list(north = 1, south = 1)
     ))
   )
-  for (quantity in c("F_apical", "F_sum", "spawning_output", "yield_total")) {
-    #' @description Test that F, spawning output, and yield at F40% of the 1-area model split evenly into 2 areas are those of the 1-area model.
-    expect_equal(
-      object = value_of(split, "spr_0.4", quantity),
-      expected = value_of(one_area, "spr_0.4", quantity),
-      tolerance = 1e-10
-    )
+  pooled <- function(result) {
+    labels <- result[["labels"]]
+    tibble::as_tibble(labels[
+      is.na(labels[["category"]]),
+      c("reference_point", "quantity", "fleet", "value")
+    ])
   }
+  #' @description Test that every reference point of the 1-area model split evenly into 2 areas, pooled over the areas, is that of the 1-area model.
+  expect_equal(
+    object = pooled(split),
+    expected = pooled(one_area),
+    tolerance = 1e-10
+  )
   # 2 areas, with recruits that settle at 2 times, a transition within the
   # year, and a fishing window from 0.4 to 0.7 of each year.
   two_areas <- default_parameters |>
