@@ -80,9 +80,8 @@ year_f <- function(mortality_F, biology, fished, bins_with_fish, model_data) {
 #' fit's initial numbers do when their form reads them
 #' (initial_numbers_reads_cohort_devs()). The fit's offset on log R0 of the
 #' initial numbers stands in for fishing before the first year, so it is
-#' left out. The first year's recruits are the youngest age of those
-#' numbers, as in the fit, or R0 in a length-structured model, where the
-#' fit's are R0 times the offset (schedule_biology()). Each later year's
+#' left out. In an age-structured model, the first year's recruits are the
+#' youngest age of those numbers, as in the fit. Each later year's
 #' recruits are the stock-recruit curve at the history's own spawning output
 #' times exp(d), with d the model's recruitment deviation of the year: log
 #' recruitment of the fished history minus the log of the curve at the
@@ -124,15 +123,10 @@ dynamic_b0_history <- function(biology, fished, model_data) {
     log(fished[["expected_recruitment"]][years]) -
     fished[["log_expected_recruitment"]][years - 1]
   # With no recruits given, run_history() takes the first year's from the
-  # youngest age of the start numbers, as in the fit. A length bin holds
-  # fish of many ages, so a length-structured model is given R0.
-  recruits <- NULL
-  if (!is.null(biology[["recruit_size"]])) {
-    recruits <- unfished_recruits(biology)
-  }
+  # start numbers, as in the fit. A length-structured model takes its
+  # recruits at the year boundary, so its first year's are only recorded.
   run_history(
-    dynamic, schedule, schedule[["dynamic_b0_events"]], start_numbers,
-    recruits
+    dynamic, schedule, schedule[["dynamic_b0_events"]], start_numbers
   )[["records"]]
 }
 
