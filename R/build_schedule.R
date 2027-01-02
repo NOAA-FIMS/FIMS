@@ -1412,8 +1412,8 @@ schedule_model_data <- function(build, parameters, parameter_table, data) {
 #' @param parameter_table The parameter table from initialize_parameters().
 #' @param data A FIMSFrame.
 #' @return The `schedule` element of the model data: the categories, the
-#'   events of each year in the schedule, the unfished schedule, and the
-#'   schedule of dynamic B0, the schedule inputs, each fleet's reach, the
+#'   events of each year of the schedule, of the unfished schedule, and of
+#'   dynamic B0, then the schedule inputs, each fleet's reach, the
 #'   categories recruits enter, the survey reads, the time each event reads
 #'   biology at (event_times()), the transitions with the
 #'   positions of their values (transition_positions()), the parameter sets

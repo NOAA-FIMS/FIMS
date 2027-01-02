@@ -108,9 +108,10 @@ the model from each F that a root finder first finds at the estimates.
 The steps give F its standard error. 1 step is enough from an exact
 root, and more steps guard against a root that is not exact.}
 
-\item{f_basis}{The F of each year's F over F at each reference point:
-\code{"apical"}, the highest removal F at any age, \code{"mean"}, the mean removal
-F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the fleets' \code{Fmort}.}
+\item{f_basis}{The F of the F ratios, each year's F over F at each
+reference point: \code{"apical"}, the highest removal F at any age, \code{"mean"},
+the mean removal F at the ages in \code{f_ages}, or \code{"sum"}, the sum of the
+fleets' \code{Fmort}.}
 
 \item{dynamic_b0}{The recruits of dynamic B0, spawning output (or
 spawning biomass, as \code{biomass} chooses) by year with no fishing:
@@ -181,16 +182,17 @@ A Ricker equilibrium where the curve falls steeply can cycle rather than
 settle. FIMS warns when the slope of the curve times spawning output per
 recruit is below -1 there.
 
-Each year's spawning output (or spawning biomass) and F are reported over
-those of each reference point, such as each year's F over F40\%. Dynamic
-B0, spawning output by year with no fishing, is reported with each year's
-spawning output over it.
+Each year's spawning output (or spawning biomass) is reported over that of
+each reference point, and each year's F over that of each point with an
+F, such as F40\%. Dynamic B0, spawning output by year with no fishing, is
+reported with each year's spawning output over it.
 
-Dynamic B0 from the curve starts from the unfished numbers times the
-recruitment deviation of each cohort in the first year, as the fit's
-initial numbers do. It leaves out the fit's \code{log_init_rzero_offset}, which
-stands in for fishing before the first year. With states of numbers at
-age, dynamic B0 leaves out their process errors.
+In an age-structured model with Equilibrium initial numbers, dynamic B0
+from the curve starts from the unfished numbers times the recruitment
+deviation of each cohort in the first year, as the fit does, but without
+the fit's \code{log_init_rzero_offset}, which stands in for fishing before the
+first year. Otherwise it starts from the unfished numbers. With states of
+numbers at age, dynamic B0 leaves out their process errors.
 
 FIMS makes no reference point choice for you, so each argument is
 required. \code{NULL} is a choice for \code{spr_targets}, \code{biomass_fractions},

@@ -241,8 +241,8 @@ unfished_recruits <- function(biology) {
 #' from the unfished numbers, with R0 recruits.
 #'
 #' @inheritParams new_state
-#' @param events The events of each year: the schedule's `events` or
-#'   `unfished_events`.
+#' @param events The events of each year: the schedule's `events`,
+#'   `unfished_events`, or `dynamic_b0_events`.
 #' @return The state of the population after the last step, with its
 #'   records.
 #' @noRd

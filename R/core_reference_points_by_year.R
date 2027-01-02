@@ -6,7 +6,8 @@
 # Each of its rows has the model year it is of, and the equilibrium rows
 # have none. The ratios find each reference point by its rows, not by its
 # name, so a new kind of reference point gets its ratios with no code here.
-# Only the unfished point, whose F is 0, has no F ratio.
+# The unfished point, whose F is 0, and the biomass fractions, which have
+# no F, get no F ratio.
 # The ratios follow build_stock_status() of the dev-rp-investigation branch
 # of FIMS by Matthew Supernaw and Jon Brodziak, which gives spawning biomass
 # and F of each year over those at MSY, with only the biomass ratio in the
