@@ -614,7 +614,7 @@ draw <- function() {
     body = paste(
       "Spawning biomass, unfished spawning biomass, and their ratio, by",
       "category and pooled. get_reference_points(): F, SPR, biomass, and",
-      "yield at SPR targets and MSY, after the fit."
+      "yield at SPR targets and MSY, and ratios by year."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
   )
@@ -1450,10 +1450,10 @@ draw_structure <- function() {
       body = "get_estimates(): values and standard errors"
     ),
     list(
-      title = "Reference points", file = "R/core_reference_points.R",
+      title = "Reference points", file = "R/core_reference_points*.R",
       body = paste(
-        "get_reference_points(): F, SPR, biomass, and yield at each SPR",
-        "target and MSY"
+        "get_reference_points(): F, SPR, biomass, and yield at each point,",
+        "ratios by year"
       )
     ),
     list(
