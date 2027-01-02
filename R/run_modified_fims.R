@@ -128,7 +128,9 @@ run_modified_pars_fims <- function(
 #' @param parameters input parameters used in base FIMS model. Rows with a
 #'   `timing` after the new end year, such as `Fmort`, `log_devs`, and
 #'   `M`, are removed. It stops if the reference points of
-#'   [add_reference_points()] use a year after the new end year.
+#'   [add_reference_points()] use a year after the new end year. The rows of
+#'   [add_projection()] are removed with a message, so each peel is fitted
+#'   without the projection.
 #' @return FIMS model fitted with years of data removed
 #' @export
 #' @keywords diagnostics
@@ -191,6 +193,16 @@ run_modified_data_fims <- function(years_to_remove = 0, data, parameters) {
         .by = dplyr::any_of(c("fleet", "type", "disposition", "unit"))
       )
     check_reference_years_in_peel(parameters, last_year, years_to_remove)
+    # A peel ends at its last year with data, so it has no years to project.
+    if (any(parameters[["module_name"]] %in% "Projection")) {
+      cli::cli_inform(c(
+        "i" = "The peel with {years_to_remove} year{?s} removed ends at its
+        last year with data, so it is fit without the projection."
+      ))
+      parameters <- dplyr::filter(
+        parameters, !.data[["module_name"]] %in% "Projection"
+      )
+    }
     # Parameters with a timing, e.g., Fmort, log_devs, and M, keep
     # only their values for the years of the peel
     parameters_mod <- parameters |>

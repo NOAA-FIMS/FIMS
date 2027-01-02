@@ -35,10 +35,13 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
     derive_parameters(input[["model_data"]]) |>
     natural_parameters(input[["model_data"]])
   model_data <- input[["model_data"]]
-  # The reference points are solved after a fit that succeeds, so a report
-  # without them, such as that of a failed fit, is not solved here.
-  if (!utils::hasName(report, "reference_points")) {
-    model_data[["reference_points"]] <- NULL
+  # The reference points and the projection are solved after a fit that
+  # succeeds, so a report without them, such as that of a failed fit, is not
+  # solved here.
+  for (name in c("reference_points", "projection")) {
+    if (!utils::hasName(report, name)) {
+      model_data[[name]] <- NULL
+    }
   }
   model <- model_predictions(parameter_list, model_data)
   fleets <- names(input[["model_data"]][["fleets"]])
@@ -48,9 +51,11 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
       input, report, sdreport, names(population_quantities(model))
     ),
     reference_point_rows(input, report, sdreport, model),
+    projection_rows(input, report, sdreport, model),
     weight_at_age_rows(input),
     maturity_at_age_rows(input)
   ) |>
+    with_projected_years(input, model) |>
     fill_data_columns(input, report, values, model) |>
     fill_process_columns(input, values, model) |>
     fill_quantity_prior_columns(input, values, model) |>
@@ -438,13 +443,14 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
   has_se <- length(sdreport) > 0
   # Not derived quantities, or the growth and age-to-length diagnostics,
   # which are in the report but not in the table.
-  # Reference points have their own rows (reference_point_rows()).
+  # Reference points and the projection have their own rows
+  # (reference_point_rows() and projection_rows()).
   skip <- c(
     "jnll", "nll_components", "observation_lpdf", "log_expected_recruitment",
     "age_to_length_conversion", "age_to_length_conversion_derived",
     "age_to_length_conversion_derived_used", "growth_mean_WAA",
     "growth_mean_LAA", "growth_sd_LAA", "reference_points",
-    "reference_point_residuals"
+    "reference_point_residuals", "projection", "projection_residuals"
   )
   rows <- list()
   # A length-structured model names its quantities by length bin.
@@ -555,6 +561,89 @@ reference_point_rows <- function(input, report, sdreport, model) {
   )
   # The axis levels of each category, NA where pooled.
   dplyr::bind_cols(rows, categories[labels[["category"]], , drop = FALSE])
+}
+
+#' 1 row per projection value, with its standard error
+#'
+#' Rows have module_name "Projection", the rule, such as "catch", in
+#' `module_type`, and the quantity, "Fmort" or "catch", in `label`, by year,
+#' fleet, and category. The labels come from the plain run of the model at
+#' the estimates, whose values are those of the report.
+#'
+#' @param model Output of model_predictions() at the estimates.
+#' @return A tibble, with no rows for a model without a projection.
+#' @noRd
+projection_rows <- function(input, report, sdreport, model) {
+  if (!utils::hasName(report, "projection")) {
+    return(NULL)
+  }
+  labels <- model[["projection"]][["labels"]]
+  categories <- input[["model_data"]][["schedule"]][["categories"]]
+  uncertainty <- NA_real_
+  if (length(sdreport) > 0) {
+    uncertainty <- sdreport[["sd"]][names(sdreport[["value"]]) == "projection"]
+    # A year whose catch no F reaches is a constant NA on the tape, whose
+    # standard error of 0 would read as known exactly.
+    uncertainty[is.na(report[["projection"]])] <- NA_real_
+  }
+  rows <- tibble::tibble(
+    module_name = "Projection", module_type = labels[["rule"]],
+    label = labels[["quantity"]], fleet = labels[["fleet"]],
+    year = labels[["year"]], estimated = report[["projection"]],
+    uncertainty = uncertainty, estimation_type = "derived_quantity"
+  )
+  # The axis levels of each category, NA where pooled.
+  dplyr::bind_cols(rows, categories[labels[["category"]], , drop = FALSE])
+}
+
+#' The rows of the projection years
+#'
+#' The Fmort rows of the projection years are not read, as the projection's
+#' rules give F there, so they are left out, and the Projection rows give
+#' the F found. From a year whose catch no F reaches, the derived quantities
+#' are NA, as the projection stops in that year. So are the reference points
+#' that average F or recruitment over such a year, as they would read the F
+#' of 0 the model takes there.
+#'
+#' @param estimates The rows of the get_estimates() table.
+#' @param input The output of initialize_fims().
+#' @param model Output of model_predictions() at the estimates.
+#' @return `estimates`.
+#' @noRd
+with_projected_years <- function(estimates, input, model) {
+  projection <- model[["projection"]]
+  if (is.null(projection)) {
+    return(estimates)
+  }
+  years <- unique(projection[["labels"]][["year"]])
+  is_unread <- estimates[["module_name"]] %in% "Fleet" &
+    estimates[["label"]] %in% "Fmort" &
+    estimates[["year"]] %in% years
+  estimates <- estimates[!is_unread, ]
+  not_reached <- projection[["labels"]][["year"]][
+    projection[["labels"]][["status"]] == "not reached"
+  ]
+  if (length(not_reached) > 0) {
+    is_masked <- estimates[["estimation_type"]] %in% "derived_quantity" &
+      (estimates[["year"]] >= min(not_reached)) %in% TRUE
+    if (utils::hasName(input[["model_data"]], "reference_points")) {
+      settings <- input[["model_data"]][["reference_points"]]
+      # The reference point years are positions in the model years.
+      settings_of_projection <- input[["model_data"]][["projection"]]
+      first <- settings_of_projection[["years"]][
+        match(min(not_reached), settings_of_projection[["model_years"]])
+      ]
+      reads_not_reached <- any(
+        c(settings[["fishing_years"]], settings[["recruitment_years"]]) >= first
+      )
+      is_masked <- is_masked | (
+        estimates[["module_name"]] %in% "ReferencePoints" & reads_not_reached
+      )
+    }
+    estimates[["estimated"]][is_masked] <- NA_real_
+    estimates[["uncertainty"]][is_masked] <- NA_real_
+  }
+  estimates
 }
 
 #' The groups of the report's population and fleet quantities

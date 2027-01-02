@@ -218,17 +218,31 @@ new_state <- function(biology, schedule, numbers, recruits = NULL) {
 #'
 #' The history runs the schedule's events from the initial numbers, and the
 #' unfished history runs the unfished schedule's events (unfished_schedule())
-#' from the unfished numbers, with R0 recruits.
+#' from the unfished numbers, with R0 recruits. With a projection, each
+#' projection year's F comes from its rules at the start of the year
+#' (project_year() in R/core_projection.R), and the year after the last
+#' takes the F of the last year, as it takes its other rates.
 #'
 #' @inheritParams new_state
 #' @param events The events of each year: the schedule's `events` or
 #'   `unfished_events`.
+#' @param projection NULL, or the output of projection_inputs().
 #' @return The state of the population after the last step, with its
-#'   records.
+#'   records, and with a projection, `projection`, the output of
+#'   project_year() for each projection year, named by its position.
 #' @noRd
-run_history <- function(biology, schedule, events, numbers, recruits = NULL) {
+run_history <- function(biology, schedule, events, numbers, recruits = NULL,
+                        projection = NULL) {
   "[<-" <- RTMB::ADoverload("[<-")
   n_years <- biology[["n_years"]]
+  if (!is.null(projection) && projection[["recruitment"]] != "process") {
+    # Read by event_recruitment() for the recruits of each projection year.
+    biology[["recruitment"]][["projected"]] <- list(
+      first_year = min(projection[["years"]]),
+      years = projection[["recruitment_years"]],
+      statistic = projection[["recruitment"]]
+    )
+  }
   state <- new_state(biology, schedule, numbers, recruits)
   state[["records"]][["expected_recruitment"]][1] <-
     if (is.null(biology[["recruit_size"]])) {
@@ -247,10 +261,20 @@ run_history <- function(biology, schedule, events, numbers, recruits = NULL) {
       state
     })
   }
+  projected <- list()
   for (year in seq_len(n_years)) {
-    populations <- step_year(
-      set_year(populations, year), events[[year]], list(biology)
-    )
+    populations <- set_year(populations, year)
+    if (year %in% projection[["years"]]) {
+      stopped <- any(!vapply(projected, `[[`, logical(1), "reached"))
+      result <- project_year(
+        populations, events[[year]], biology, year, projection, stopped
+      )
+      projected[[as.character(year)]] <- result
+      biology[["by_year"]] <- with_projected_rates(
+        biology[["by_year"]], result, n_years
+      )
+    }
+    populations <- step_year(populations, events[[year]], list(biology))
   }
   # The start of the year after the last: its numbers, spawning at the last
   # year's fraction with the last year's rates and fishing windows, and the
@@ -259,7 +283,13 @@ run_history <- function(biology, schedule, events, numbers, recruits = NULL) {
     event[["run"]] %in% c("mortality", "pulse", "spawning_output") ||
       (event[["run"]] == "recruitment" && !event[["boundary"]])
   }, events[[n_years]])
-  step_year(set_year(populations, n_years + 1), last_year, list(biology))[[1]]
+  state <- step_year(
+    set_year(populations, n_years + 1), last_year, list(biology)
+  )[[1]]
+  if (!is.null(projection)) {
+    state[["projection"]] <- projected
+  }
+  state
 }
 
 # Biology by category -----------------------------------------------------------
@@ -980,11 +1010,20 @@ schedule_model <- function(module_parameters, model_data) {
   "c" <- RTMB::ADoverload("c")
   schedule <- model_data[["schedule"]]
   biology <- schedule_biology(module_parameters, model_data)
+  # Only fit_fims()'s 2nd tape, at the estimates, and plain runs have the
+  # projection (R/core_projection.R).
+  projection <- if (utils::hasName(model_data, "projection")) {
+    projection_inputs(biology, model_data)
+  }
+  history <- run_history(
+    biology, schedule, schedule[["events"]], biology[["numbers"]],
+    projection = projection
+  )
+  if (!is.null(projection)) {
+    biology <- with_projected_fishing(biology, history[["projection"]])
+  }
   fished <- apply_index_catchability(
-    module_parameters, model_data, biology,
-    run_history(
-      biology, schedule, schedule[["events"]], biology[["numbers"]]
-    )[["records"]]
+    module_parameters, model_data, biology, history[["records"]]
   )
   # In every year, each category's unfished recruits are R0 times its share
   # (per_recruit()), which in an age-structured model are its unfished
@@ -1086,6 +1125,11 @@ schedule_model <- function(module_parameters, model_data) {
   if (utils::hasName(model_data, "reference_points")) {
     model[["reference_points"]] <- reference_points(
       biology, fished, model_data
+    )
+  }
+  if (!is.null(projection)) {
+    model[["projection"]] <- projection_results(
+      history[["projection"]], fished, biology, projection
     )
   }
   # The names a length-structured model reports, which its densities read.

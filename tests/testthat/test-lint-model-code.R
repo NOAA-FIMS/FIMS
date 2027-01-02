@@ -35,7 +35,7 @@ model_files <- c(
   "module_growth.R", "density_functions.R", "core_age_to_length_keys.R",
   "core_math.R", "module_registry.R", "build_parameters.R", "output_report.R",
   "utils.R", "core_schedule_step_year.R", "core_schedule_events.R",
-  "core_per_recruit.R", "core_reference_points.R",
+  "core_per_recruit.R", "core_reference_points.R", "core_projection.R",
   "module_sets.R", "setup_transitions.R", "module_natural_mortality.R",
   "module_initial_numbers.R", "module_catchability.R", "module_retention.R",
   "data_types.R", "setup_partition.R",
@@ -163,7 +163,8 @@ test_that("each use of a watched function in the model code is known", {
   # counts and on the times of data rows, sort() on timing labels, flow
   # keys, row numbers and the years in a message, median() on the ages for a
   # starting value, and which.max() on the lengths of the names of catch
-  # quantities. pmin() in reference_inputs() acts on year positions. The
+  # quantities. pmin() in reference_inputs() acts on year positions, and in
+  # solve_catch_multipliers() on the root found in plain numbers. The
   # sort() in year_statistic() is RTMB::sort(), which keeps derivatives on
   # the tape.
   known_calls <- tibble::tribble(
@@ -171,6 +172,7 @@ test_that("each use of a watched function in the model code is known", {
     "data_type_catch.R", "check_catch_link", "which.max",
     "core_reference_points.R", "reference_inputs", "pmin",
     "core_reference_points.R", "year_statistic", "sort",
+    "core_projection.R", "solve_catch_multipliers", "pmin",
     "density_functions.R", "multinomial_draw", "round",
     "data_types.R", "fraction_of_year", "round",
     "module_growth.R", "delta_method_length_sd", "pmax",

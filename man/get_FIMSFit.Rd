@@ -22,6 +22,8 @@
 \alias{get_estimates,FIMSFit-method}
 \alias{get_reference_points}
 \alias{get_reference_points,FIMSFit-method}
+\alias{get_projection}
+\alias{get_projection,FIMSFit-method}
 \alias{get_number_of_parameters}
 \alias{get_number_of_parameters,FIMSFit-method}
 \alias{get_run_time}
@@ -71,6 +73,10 @@ get_estimates(x)
 get_reference_points(x)
 
 \S4method{get_reference_points}{FIMSFit}(x)
+
+get_projection(x)
+
+\S4method{get_projection}{FIMSFit}(x)
 
 get_number_of_parameters(x)
 
@@ -171,6 +177,28 @@ with no standard error.
 
 It stops for a model without reference points, and for a fit that failed
 before they were solved.
+
+\code{\link[=get_projection]{get_projection()}} returns a tibble with 1 row per projection year, fleet,
+and quantity, from \code{\link[=add_projection]{add_projection()}}, with these columns:
+\itemize{
+\item \code{year} and \code{fleet}, with a \code{fleet} of \code{NA} for a total catch, and 1
+column per partition axis, such as \code{sex}, each \code{NA} where summed.
+\item \code{quantity}: \code{"Fmort"}, the fleet's F, or \code{"catch"}, its catch.
+\item \code{rule}: the fleet's \code{type} in the \code{fishing} table, or \code{"none"} for a
+fleet with no row, whose F is 0.
+\item \code{target}: the \code{value} of the rule, on the row it sets.
+\item \code{unit} and \code{disposition} of the catch: those of a catch rule, or else
+the unit of the fleet's catch data, for all of the catch.
+\item \code{estimated} and \code{uncertainty}, the value and its standard error.
+\item \code{residual}: the log of the catch minus the log of its target, on the row
+of each catch target.
+\item \code{status}: \code{"set"} for a year with no catch target, \code{"solved"} for a
+year whose catch targets are reached, or \code{"not reached"} from a year
+whose catch no F reaches, where the values are \code{NA}.
+}
+
+It stops for a model without a projection, and for a fit that failed
+before the projection ran.
 
 \code{\link[=get_number_of_parameters]{get_number_of_parameters()}} returns a vector of integers specifying the
 number of fixed-effect parameters and the number of random-effect parameters

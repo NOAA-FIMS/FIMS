@@ -62,12 +62,27 @@ initialize_fims <- function(parameters, data) {
     data <- FIMSFrame(data)
   }
   tibble <- parameters
-  # ReferencePoints rows hold the choices of add_reference_points(), which
-  # no module reads. They are read after the build (read_reference_points()).
-  is_reference_row <- parameters[["module_name"]] %in% "ReferencePoints"
-  reference_rows <- parameters[is_reference_row, ]
-  parameters <- parameters[!is_reference_row, ]
-  parameters[["choice"]] <- NULL
+  # ReferencePoints and Projection rows hold the choices of
+  # add_reference_points() and add_projection(), which no module reads. They
+  # are read after the build (read_reference_points() and read_projection()).
+  reference_rows <- parameters[
+    parameters[["module_name"]] %in% "ReferencePoints",
+  ]
+  projection_rows <- parameters[parameters[["module_name"]] %in% "Projection", ]
+  parameters <- parameters[
+    !parameters[["module_name"]] %in% c("ReferencePoints", "Projection"),
+  ]
+  for (column in c("choice", "unit", "disposition")) {
+    parameters[[column]] <- NULL
+  }
+  # The rules of a projection give F in its years, so Fmort there is not
+  # estimated.
+  if (nrow(projection_rows) > 0) {
+    parameters <- hold_projected_fmort(parameters, data)
+  }
+  # The rows as given, so the warning below names them as the user wrote
+  # them.
+  given_parameters <- parameters
   model_type <- get_model_type(data)
   bin_column <- model_bins[[model_type]][["column"]]
   # An old label holds a value on the working scale, so it stops before any
@@ -124,8 +139,7 @@ initialize_fims <- function(parameters, data) {
   if (length(axes) == 0) {
     check_parameter_ages(parameters, model_bin_labels(data), bin_column)
   }
-  # The rows as given, so the warning names them as the user wrote them.
-  check_values_after_data(tibble[!is_reference_row, ], data)
+  check_values_after_data(given_parameters, data)
   # The tibble keeps the estimation types as given, where the parameter table
   # reads NA as constant. A row edited from derived still holds NA, so this
   # runs before the finite-value check of initialize_parameters().
@@ -137,6 +151,12 @@ initialize_fims <- function(parameters, data) {
   reference_points <- read_reference_points(
     reference_rows, data, model_data[["schedule"]]
   )
+  projection <- read_projection(
+    projection_rows, data, model_data[["schedule"]]
+  )
+  if (!is.null(projection)) {
+    check_projection_reads(parameter_table, projection)
+  }
   model_data[["split_parameters"]] <- model_parameters[["splits"]]
   # The forms read natural values (natural_parameters()). A prior on a
   # natural value adds its Jacobian only for MCMC (fit_fims()).
@@ -303,12 +323,15 @@ initialize_fims <- function(parameters, data) {
       parameter_table[["value"]][is_filled]
     model_parameters[["parameters"]] <- start
   }
-  # The reference points join the model data last, so no step of the build,
-  # such as fill_process_means() on NA start values, reads them. Only a model
-  # with reference points has them, so the inputs of other models do not
-  # change.
+  # The reference points and the projection join the model data last, so no
+  # step of the build, such as fill_process_means() on NA start values, reads
+  # them. Only a model with them has them, so the inputs of other models do
+  # not change.
   if (!is.null(reference_points)) {
     model_data[["reference_points"]] <- reference_points
+  }
+  if (!is.null(projection)) {
+    model_data[["projection"]] <- projection
   }
   list(
     parameters = model_parameters[["parameters"]],

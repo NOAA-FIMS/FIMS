@@ -96,7 +96,7 @@ navbar:
           href: articles/fims-growth-vonb-schnute.html
         - text: FIMS User Setup Guide
           href: articles/fims-user-setup-guide.html
-        - text: Simple projections using FIMS
+        - text: Projections in FIMS
           href: articles/fims-demo-projections.html
         - text: Timing of fishing, surveys and biology
           href: articles/fims-timing.html
