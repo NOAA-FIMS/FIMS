@@ -363,7 +363,7 @@ draw <- function() {
     body = paste(
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
-      "category. add_recruitment_split(), add_transition(), add_process() and",
+      "category. add_recruitment_split(), add_transition(), add_process(), and",
       "add_priors() add rows with axis columns. add_reference_points() and",
       "add_projection() add choices."
     ),
