@@ -19,7 +19,9 @@ by FIMS (catch, indices, composition data, biological data, etc.).}
 
 \item{parameters}{A FIMS parameters object created by
 \code{\link[=setup_default_parameters]{setup_default_parameters()}}, containing the model configuration
-and initial parameter values for the base model.}
+and initial parameter values for the base model. It stops before any
+peel is fitted if the reference points of \code{\link[=add_reference_points]{add_reference_points()}} use
+a year that a peel removes.}
 
 \item{n_cores}{An integer specifying the number of CPU cores to use for
 parallel processing. If \code{NULL} (default), uses \code{parallel::detectCores() - 1}.

@@ -34,13 +34,20 @@ estimates_table <- function(input, obj, report, gradient, sdreport) {
   ) |>
     derive_parameters(input[["model_data"]]) |>
     natural_parameters(input[["model_data"]])
-  model <- model_predictions(parameter_list, input[["model_data"]])
+  model_data <- input[["model_data"]]
+  # The reference points are solved after a fit that succeeds, so a report
+  # without them, such as that of a failed fit, is not solved here.
+  if (!utils::hasName(report, "reference_points")) {
+    model_data[["reference_points"]] <- NULL
+  }
+  model <- model_predictions(parameter_list, model_data)
   fleets <- names(input[["model_data"]][["fleets"]])
   dplyr::bind_rows(
     parameter_rows(input, obj, gradient, sdreport, values),
     derived_quantity_rows(
       input, report, sdreport, names(population_quantities(model))
     ),
+    reference_point_rows(input, report, sdreport, model),
     weight_at_age_rows(input),
     maturity_at_age_rows(input)
   ) |>
@@ -431,11 +438,13 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
   has_se <- length(sdreport) > 0
   # Not derived quantities, or the growth and age-to-length diagnostics,
   # which are in the report but not in the table.
+  # Reference points have their own rows (reference_point_rows()).
   skip <- c(
     "jnll", "nll_components", "observation_lpdf", "log_expected_recruitment",
     "age_to_length_conversion", "age_to_length_conversion_derived",
     "age_to_length_conversion_derived_used", "growth_mean_WAA",
-    "growth_mean_LAA", "growth_sd_LAA"
+    "growth_mean_LAA", "growth_sd_LAA", "reference_points",
+    "reference_point_residuals"
   )
   rows <- list()
   # A length-structured model names its quantities by length bin.
@@ -508,6 +517,44 @@ derived_quantity_rows <- function(input, report, sdreport, population_names) {
     }
   }
   dplyr::bind_rows(rows)
+}
+
+#' 1 row per reference point value, with its standard error
+#'
+#' Rows have module_name "ReferencePoints", the reference point, such as
+#' "spr_0.4", in `module_type`, as a form is named there, and the quantity,
+#' such as "F_apical", in `label`. `type` is NA, as on the other derived
+#' quantities.
+#' The labels come from the plain run of the model at the estimates, whose
+#' values are those of the report.
+#'
+#' @param model Output of model_predictions() at the estimates.
+#' @return A tibble, with no rows for a model without reference points.
+#' @noRd
+reference_point_rows <- function(input, report, sdreport, model) {
+  if (!utils::hasName(report, "reference_points")) {
+    return(NULL)
+  }
+  labels <- model[["reference_points"]][["labels"]]
+  categories <- input[["model_data"]][["schedule"]][["categories"]]
+  uncertainty <- NA_real_
+  if (length(sdreport) > 0) {
+    uncertainty <- sdreport[["sd"]][
+      names(sdreport[["value"]]) == "reference_points"
+    ]
+    # A target that no F reaches is a constant NA on the tape, whose standard
+    # error of 0 would read as known exactly.
+    uncertainty[is.na(report[["reference_points"]])] <- NA_real_
+  }
+  rows <- tibble::tibble(
+    module_name = "ReferencePoints",
+    module_type = labels[["reference_point"]], label = labels[["quantity"]],
+    fleet = labels[["fleet"]],
+    estimated = report[["reference_points"]], uncertainty = uncertainty,
+    estimation_type = "derived_quantity"
+  )
+  # The axis levels of each category, NA where pooled.
+  dplyr::bind_cols(rows, categories[labels[["category"]], , drop = FALSE])
 }
 
 #' The groups of the report's population and fleet quantities

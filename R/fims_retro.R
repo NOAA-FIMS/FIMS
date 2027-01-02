@@ -40,7 +40,9 @@
 #'   by FIMS (catch, indices, composition data, biological data, etc.).
 #' @param parameters A FIMS parameters object created by
 #'   [setup_default_parameters()], containing the model configuration
-#'   and initial parameter values for the base model.
+#'   and initial parameter values for the base model. It stops before any
+#'   peel is fitted if the reference points of [add_reference_points()] use
+#'   a year that a peel removes.
 #' @param n_cores An integer specifying the number of CPU cores to use for
 #'   parallel processing. If `NULL` (default), uses `parallel::detectCores() - 1`.
 #'   Set to 1 for sequential processing. Must be a positive integer.
@@ -123,6 +125,14 @@ run_fims_retrospective <- function(
   if (any(years_to_remove < 0)) {
     cli::cli_abort("years_to_remove must contain non-negative values")
   }
+
+  # A peel that would drop a year of the reference points stops before any
+  # peel is fitted.
+  check_reference_years_in_peel(
+    parameters,
+    max(years_with_data(FIMS::get_data(data))) - max(years_to_remove),
+    max(years_to_remove)
+  )
 
   # Set number of cores to use
   if (is.null(n_cores)) {

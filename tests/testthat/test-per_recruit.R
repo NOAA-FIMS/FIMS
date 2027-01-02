@@ -15,6 +15,7 @@ ages <- 1:5
 mortality_by_age <- c(0.4, 0.3, 0.2, 0.2, 0.25)
 maturity <- c(0.1, 0.3, 0.6, 0.9, 1)
 fecundity <- c(0.1, 0.5, 1, 1.5, 2)
+weight <- c(0.2, 0.6, 1.1, 1.4, 1.6)
 
 #' 1 event within the first year
 #'
@@ -42,6 +43,7 @@ first_year_biology <- function(mortality_M, proportion_female = 0.5,
       mortality_M = mortality_M,
       proportion_mature_at_age = by_category(maturity),
       fecundity_at_age = by_category(fecundity),
+      spawning_weight_at_age = by_category(weight),
       removal_mortality_at_age = list()
     )),
     fleets = list(),
@@ -161,6 +163,90 @@ test_that("per_recruit() works with correct inputs", {
     object = result[["spawning_output"]],
     expected = sum(survival * 0.5 * maturity *
       (fecundity * exp(-mortality_by_age * 0.4)))
+  )
+  #' @description Test that per_recruit() gives the closed form of spawning biomass per recruit, with spawning weight at age in place of fecundity.
+  expect_equal(
+    object = result[["spawning_biomass"]],
+    expected = sum(survival * 0.5 * maturity *
+      (weight * exp(-mortality_by_age * 0.4))),
+    tolerance = 1e-14
+  )
+  #' @description Test that per_recruit() gives no catch with no fishing fleets.
+  expect_identical(object = result[["catch"]], expected = list())
+
+  # 1 fleet fishes the whole year. Its removal F is below its capture F, as
+  # some of its discards survive.
+  capture_F <- c(0.05, 0.2, 0.4, 0.5, 0.5)
+  removal_F <- 0.8 * capture_F
+  fished_biology <- first_year_biology(mortality_M)
+  fished_biology[["fleets"]] <- list(fleet1 = list(reach = 1))
+  fished_biology[["by_year"]][[1]][["fishing_mortality_at_age"]] <- list(
+    fleet1 = matrix(capture_F, 1)
+  )
+  fished_biology[["by_year"]][[1]][["removal_mortality_at_age"]] <- list(
+    fleet1 = matrix(removal_F, 1)
+  )
+  whole_year <- FIMS:::per_recruit(
+    list(
+      event("mortality", 0, fishing = c(fleet1 = 1)),
+      event("spawning_output", 0.4)
+    ),
+    fished_biology,
+    shares = 1, entry = 0
+  )
+  mortality_Z <- mortality_by_age + removal_F
+  fished_numbers <- c(1, exp(-cumsum(mortality_Z[-5])))
+  fished_numbers[5] <- fished_numbers[5] / (1 - exp(-mortality_Z[5]))
+  #' @description Test that per_recruit() gives the Baranov catch per recruit, capture F over Z times numbers times 1 - exp(-Z), for 1 fleet fishing the whole year.
+  expect_equal(
+    object = whole_year[["catch"]][["fleet1"]],
+    expected = matrix(
+      capture_F / mortality_Z * fished_numbers * (1 - exp(-mortality_Z)), 1
+    ),
+    tolerance = 1e-14
+  )
+  #' @description Test that per_recruit() gives the numbers per recruit of survival at Z, M plus the removal F, for 1 fleet fishing the whole year.
+  expect_equal(
+    object = whole_year[["numbers"]],
+    expected = matrix(fished_numbers, 1),
+    tolerance = 1e-14
+  )
+
+  # The same fleet takes its catch in a pulse at 0.6 of the year, after
+  # spawning at 0.4.
+  pulse <- FIMS:::per_recruit(
+    list(
+      event("mortality", 0, fishing = numeric(0)),
+      event("spawning_output", 0.4),
+      event("pulse", 0.6, fishing = c(fleet1 = 0))
+    ),
+    fished_biology,
+    shares = 1, entry = 0
+  )
+  pulse_numbers <- c(1, exp(-cumsum(mortality_by_age[-5] + removal_F[-5])))
+  pulse_numbers[5] <- pulse_numbers[5] /
+    (1 - exp(-mortality_by_age[5] - removal_F[5]))
+  at_pulse <- pulse_numbers * exp(-0.6 * mortality_by_age)
+  #' @description Test that per_recruit() gives the catch per recruit of a pulse, capture F times numbers at the pulse times (1 - exp(-R)) / R, with R the removal F.
+  expect_equal(
+    object = pulse[["catch"]][["fleet1"]],
+    expected = matrix(
+      capture_F * at_pulse * (1 - exp(-removal_F)) / removal_F, 1
+    ),
+    tolerance = 1e-14
+  )
+  #' @description Test that per_recruit() gives numbers per recruit that decline by exp(-R) in a pulse, with R the removal F.
+  expect_equal(
+    object = pulse[["numbers"]],
+    expected = matrix(pulse_numbers, 1),
+    tolerance = 1e-14
+  )
+  #' @description Test that a pulse after spawning leaves spawning output per recruit at each age that of the fished numbers at the start of the year.
+  expect_equal(
+    object = pulse[["spawning_output"]],
+    expected = sum(pulse_numbers * 0.5 * maturity * fecundity *
+      exp(-mortality_by_age * 0.4)),
+    tolerance = 1e-14
   )
 
   two_sex <- FIMS:::per_recruit(
@@ -346,6 +432,55 @@ test_that("1 year of the model from the per-recruit equilibrium returns it", {
     change_from_first_year(history[["records"]][["numbers_at_age"]]),
     1e-10
   )
+  # The largest relative difference of the history's catch in each year from
+  # the per-recruit catch times R0. Recruits that enter after a pulse are
+  # not caught in their first year, so both are 0 there.
+  catch_ratio <- function(history, fished) {
+    rzero <- biology[["recruitment"]][["rzero"]]
+    catch <- history[["records"]][["catch_numbers_at_age"]][["fleet1"]]
+    n_years <- get_n_years(two_area_data)
+    max(vapply(seq_along(catch), function(category) {
+      expected <- matrix(
+        rzero * fished[["catch"]][["fleet1"]][category, ],
+        n_years, ncol(catch[[category]]),
+        byrow = TRUE
+      )
+      max(abs(catch[[category]][seq_len(n_years), ] - expected) /
+        pmax(expected, 1e-300))
+    }, numeric(1)))
+  }
+  #' @description Test that catch per recruit times R0 is the catch of every year of the history at the fished equilibrium, with a fishing window from 0.4 to 0.7 of the year.
+  expect_lt(catch_ratio(history, fished), 1e-10)
+
+  # fleet1 takes its catch in a pulse at 0.4 of the year.
+  pulse_data <- data_with_axis(
+    axis = "area", fecundity = list(north = 1, south = 1)
+  ) |>
+    dplyr::mutate(
+      is_pulse = fleet %in% "fleet1" & type %in% "catch",
+      timing = dplyr::if_else(is_pulse, timing + 0.4, timing),
+      timing_end = dplyr::if_else(is_pulse, timing, NA_real_)
+    ) |>
+    dplyr::select(-is_pulse) |>
+    FIMSFrame()
+  start <- start_biology(initialize_fims(fished_parameters, pulse_data))
+  schedule <- start[["schedule"]]
+  biology <- start[["biology"]]
+  fished <- FIMS:::per_recruit(
+    schedule[["events"]][[1]], biology, c(0.6, 0.4),
+    schedule[["recruitment_fraction"]][, 1]
+  )
+  history <- FIMS:::run_history(
+    biology, schedule, schedule[["events"]],
+    biology[["recruitment"]][["rzero"]] * fished[["numbers"]]
+  )
+  #' @description Test that the fished per-recruit equilibrium with a pulse is the same in every year of the history, with settlement at 2 times, a transition, and spawning at 0.5.
+  expect_lt(
+    change_from_first_year(history[["records"]][["numbers_at_age"]]),
+    1e-10
+  )
+  #' @description Test that catch per recruit times R0 is the catch of every year of the history at the fished equilibrium, with a pulse at 0.4 of the year.
+  expect_lt(catch_ratio(history, fished), 1e-10)
 
   # 2 transitions on 1 category: females change to males at 0.25 of the
   # year, and males change back at the year boundary. Recruits enter at 0.4.

@@ -100,6 +100,8 @@ navbar:
           href: articles/fims-demo-projections.html
         - text: Timing of fishing, surveys and biology
           href: articles/fims-timing.html
+        - text: Reference points in FIMS
+          href: articles/fims-reference-points.html
         - text: Running a diagnostics on a FIMS model
           href: articles/fims-diagnostics.html
         - text: -------

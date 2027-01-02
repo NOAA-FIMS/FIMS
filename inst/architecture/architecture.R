@@ -364,7 +364,8 @@ draw <- function() {
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
       "category. add_recruitment_split(), add_transition(), add_process() and",
-      "add_priors() add rows with axis columns."
+      "add_priors() add rows with axis columns. add_reference_points() adds",
+      "choices that no module reads."
     ),
     col = user
   )
@@ -385,8 +386,9 @@ draw <- function() {
   # with the checks before, between and after them.
   band(65.9, 86.3, "2  Build, once, before taping (plain R)", build,
     file = paste(
-      "R/build_initialize_fims.R, R/setup_transitions.R, R/build_schedule.R,",
-      "R/build_parameters.R, R/module_sets.R, R/density_terms.R"
+      "R/build_initialize_fims.R, R/setup_transitions.R,",
+      "R/setup_reference_points.R, R/build_schedule.R, R/build_parameters.R,",
+      "R/module_sets.R, R/density_terms.R"
     )
   )
   box(3, 97, 78.1, 82.6, "Checks",
@@ -610,16 +612,16 @@ draw <- function() {
   )
   box(50.8, 73.2, 2.9, 12.6, "Derived",
     body = paste(
-      "Spawning biomass, unfished spawning biomass and their ratio, by",
-      "category and pooled. Spawning output and unfished spawning output per",
-      "recruit (phi_0) are not reported."
+      "Spawning biomass, unfished spawning biomass, and their ratio, by",
+      "category and pooled. get_reference_points(): F, SPR, biomass, and",
+      "yield at each target, on a 2nd tape after the fit."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
   )
   box(74.7, 97, 2.9, 12.6, "After the fit",
     body = paste(
       "get_estimates(), simulate_fims(), run_fims_self_test(),",
-      "get_session_info() and update_parameters().",
+      "get_session_info(), and update_parameters().",
       "One\u00adstep\u00adahead (OSA) residuals: osa_residuals(), not exported."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
@@ -807,7 +809,10 @@ adding_rows <- list(
       "6 or 7 files, or 1 more for a type in a list. A new disposition",
       "(#2140, #2141): about 15 R files."
     )),
-    module_type = c(fact = "At least 6 files.")
+    module_type = c(fact = paste(
+      "At least 6 files. A rate the reference points read joins",
+      "reference_inputs() in R/core_reference_points.R."
+    ))
   ),
   list(
     layer = "Recent example", band = "tests",
@@ -1310,7 +1315,8 @@ draw_structure <- function() {
   band(62.4, 81.1, "Parameters", user,
     file = paste(
       "R/setup_default_parameters.R, R/setup_partition.R,",
-      "R/setup_transitions.R, R/setup_processes.R"
+      "R/setup_transitions.R, R/setup_processes.R,",
+      "R/setup_reference_points.R"
     )
   )
   box_row(3, 97, 70.4, 77.3, list(
@@ -1433,14 +1439,19 @@ draw_structure <- function() {
   arrow_path(c(10, 10), c(14.6, 13.4))
   band(2.4, 13.2, "fit_fims(), then output and diagnostics", report,
     file = paste(
-      "R/fimsfit.R: RTMB::MakeADFun(), nlminb(), any Newton steps,",
-      "RTMB::sdreport(), check_tape_matches_report()"
+      "R/fimsfit.R: RTMB::MakeADFun(), nlminb(), any Newton steps, a 2nd",
+      "tape with any reference points, RTMB::sdreport(),",
+      "check_tape_matches_report()"
     )
   )
   box_row(3, 97, 3, 9.6, list(
     list(
       title = "Estimates", file = "R/fimsfit.R, R/output_estimates.R",
       body = "get_estimates(): values and standard errors"
+    ),
+    list(
+      title = "Reference points", file = "R/core_reference_points.R",
+      body = "get_reference_points(): F, SPR, biomass, and yield at each target"
     ),
     list(
       title = "Simulation", file = "R/output_simulate_fims.R",

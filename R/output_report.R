@@ -219,7 +219,19 @@ report_model <- function(model_data, model, likelihood) {
     log_expected_recruitment =
       model[["population"]][["log_expected_recruitment"]]
   ))
+  # Reference points are 1 vector, in the order of their labels
+  # (reference_points() in R/core_reference_points.R).
+  reference_values <- NULL
+  if (utils::hasName(model, "reference_points")) {
+    reference_values <- list(
+      reference_points = model[["reference_points"]][["values"]]
+    )
+    report_list(c(reference_values, list(
+      reference_point_residuals = model[["reference_points"]][["residuals"]]
+    )))
+  }
   if (model_data[["adreport"]]) {
+    report_list(reference_values, reporter = "ADREPORT")
     # Standard errors for the population and fleet quantities. The growth
     # quantities and the age-to-length keys are reported without them.
     report_list(population_values, reporter = "ADREPORT")

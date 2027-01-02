@@ -862,15 +862,25 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   }
   reach <- model_data[["schedule"]][["reach"]][[fleet]]
   selectivity <- selectivity_by_set[selectivity_sets[["set"]]]
+  # Fmort by year and the multiplier of each category it fishes, which
+  # reference points also read (R/core_reference_points.R).
+  fmort <- lapply(seq_len(n_categories), function(category) {
+    if (category %in% reach) {
+      per_year(annual_f[["by_category"]][[category]][["Fmort"]], n_years)
+    }
+  })
+  fmort_multiplier <- lapply(seq_len(n_categories), function(category) {
+    if (category %in% reach && !is.null(multiplier)) {
+      multiplier[["by_category"]][[category]][["Fmort_multiplier"]]
+    }
+  })
   fishing_mortality_at_age <- lapply(seq_len(n_categories), function(category) {
     if (!category %in% reach) {
       return(NULL)
     }
-    fmort <- annual_f[["by_category"]][[category]][["Fmort"]]
-    at_age <- per_year(fmort, n_years) * selectivity[[category]]
+    at_age <- fmort[[category]] * selectivity[[category]]
     if (!is.null(multiplier)) {
-      at_age <- at_age *
-        multiplier[["by_category"]][[category]][["Fmort_multiplier"]]
+      at_age <- at_age * fmort_multiplier[[category]]
     }
     at_age
   })
@@ -895,6 +905,8 @@ fleet_biology <- function(fleet, module_parameters, model_data, by_set,
   list(
     reach = reach,
     selectivity = selectivity,
+    fmort = fmort,
+    fmort_multiplier = fmort_multiplier,
     fishing_mortality_at_age = fishing_mortality_at_age,
     retention = retention,
     removal_mortality_at_age = removal_mortality,
@@ -1067,6 +1079,13 @@ schedule_model <- function(module_parameters, model_data) {
   if (length(categories) > 1) {
     model[["population_by_category"]] <- population_by_category(
       biology, by_category, fished, model_data
+    )
+  }
+  # Only fit_fims()'s 2nd tape, at the estimates, and plain runs have
+  # reference points (R/core_reference_points.R).
+  if (utils::hasName(model_data, "reference_points")) {
+    model[["reference_points"]] <- reference_points(
+      biology, fished, model_data
     )
   }
   # The names a length-structured model reports, which its densities read.
