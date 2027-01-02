@@ -85,7 +85,7 @@ parameters <- setup_default_parameters(data_4_model) |>
 | `f_ages` | The ages of mean F, or `NULL` for none |
 | `newton_steps` | The steps that give each F its standard error (see How each F is found below) |
 | `f_basis` | The F of each year's F ratio: `"apical"`, `"mean"`, or `"sum"` (see Each year against the reference points below) |
-| `dynamic_b0` | The recruitment of dynamic B0, `"curve"` or `"rzero"`, or `NULL` for none |
+| `dynamic_b0` | The recruits of dynamic B0, `"curve"` or `"rzero"`, or `NULL` for none (see Dynamic B0 below) |
 
 Proportions that sum to 1 (the fleets' shares of F, the rows of a growth matrix, and the flows of a transition) always take the mean, because a median or geometric mean would not keep their sum at 1.
 
