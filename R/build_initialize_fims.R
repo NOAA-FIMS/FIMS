@@ -304,8 +304,9 @@ initialize_fims <- function(parameters, data) {
     model_parameters[["parameters"]] <- start
   }
   # The reference points join the model data last, so no step of the build,
-  # such as fill_process_means() on NA start values, reads them. Only a model with reference points has them, so the inputs of other
-  # models do not change.
+  # such as fill_process_means() on NA start values, reads them. Only a model
+  # with reference points has them, so the inputs of other models do not
+  # change.
   if (!is.null(reference_points)) {
     model_data[["reference_points"]] <- reference_points
   }

@@ -104,7 +104,7 @@ The quantities are:
 * `F_multiplier`, the multiple of the reference F at age, which `fishing_pattern` and `fishing_statistic` build from `fishing_years`. A multiplier of 0.5 means every fleet fishes at half its reference F.
 * `F_apical`, the highest F at any age, with the fleets' F summed.
 * `F_mean`, the mean F at the ages in `f_ages`.
-* `F_sum`, the sum of the fleets' `Fmort` at the target, before any `Fmort_multiplier`. With more than 1 category, it is the mean of each category's sum, weighted by its numbers.
+* `F_sum`, the sum of the fleets' `Fmort` at the target, before any `Fmort_multiplier`. With more than 1 area or sex, it is the mean of the sums in each, weighted by their numbers.
 * `spr`, `recruitment`, `spawning_output`, and `spawning_biomass`.
 * `yield_retained`, `yield_discarded_dead`, and `yield_total`, yield in weight.
 
@@ -134,7 +134,7 @@ Yield here is yield per recruit times mean recruitment. It peaks and then falls 
 
 With more than 1 fleet, 1 multiplier scales the F of every fleet. So each SPR target has 1 F, and the fleets keep their shares of it.
 
-`fishing_pattern = "by_fleet"` builds each fleet's F at age from 3 parts, each averaged over `fishing_years`: the total F of all fleets, the fleet's share of it, and the fleet's selectivity. With `f_shares = NULL`, each share is the fleet's share of F in those years. Fixed shares ask another question, such as F40% if fleet1 took 70% of F, with `f_shares = c(fleet1 = 0.7, fleet2 = 0.3)`.
+`fishing_pattern = "by_fleet"` builds each fleet's F at age from 3 parts, each averaged over `fishing_years`: the total F of the fleets that fish the same fish, the fleet's share of it, and the fleet's selectivity. With `f_shares = NULL`, each share is the fleet's share of F in those years. Fixed shares ask another question, such as F40% if fleet1 took 70% of F, with `f_shares = c(fleet1 = 0.7, fleet2 = 0.3)`.
 
 `fishing_pattern = "total"` averages each fleet's F at age as a whole, with `f_shares = NULL`. The 2 differ when a fleet's share or selectivity changes over the years.
 
@@ -158,7 +158,7 @@ reference_points |>
 
 ## A target that no F reaches
 
-When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches until the highest F at any age, in any category, reaches 20.
+When fish spawn before they are caught, such as young fish of low selectivity or old fish under dome-shaped selectivity, SPR cannot fall below a floor, however high F is. FIMS searches until the highest F at any age, in any area or sex, reaches 20.
 
 For a target that no F reaches, FIMS warns after the fit, and the target's rows are `NA` with the status `"not reached"`. The fit and the other reference points are kept.
 

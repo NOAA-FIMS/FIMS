@@ -8,8 +8,8 @@
 #'
 #' The equilibrium repeats 1 year: the first model year for unfished
 #' numbers and phi_0, or the year that reference_inputs() builds for
-#' reference points. 1 recruit enters the
-#' population, and each category gets its share at its recruitment time. Each
+#' reference points. 1 recruit enters the population, and each category gets
+#' its share at its recruitment time. Each
 #' age steps through the year's events: survival between events, the
 #' transitions within the year at their times, spawning, and recruits into the
 #' youngest age at their times. At the year boundary each age moves up 1, then
@@ -57,8 +57,9 @@
 #'   The rates of its first year are read.
 #' @param shares The share of recruits of each category, 0 where recruits do
 #'   not enter.
-#' @param entry The fraction of the first year at which recruits enter each
-#'   category. 0 is the year boundary.
+#' @param entry The fraction of the year at which recruits enter each
+#'   category, in the first year for unfished numbers or in `event_year` for
+#'   reference points. 0 is the year boundary.
 #' @return A list with:
 #' * `numbers`, numbers per recruit at the start of the year, [category,
 #'   age], whose youngest age holds the recruits at entry.

@@ -810,7 +810,7 @@ adding_rows <- list(
       "(#2140, #2141): about 15 R files."
     )),
     module_type = c(fact = paste(
-      "At least 6 files. A rate that per_recruit() reads also joins",
+      "At least 6 files. A rate the reference points read joins",
       "reference_inputs() in R/core_reference_points.R."
     ))
   ),
