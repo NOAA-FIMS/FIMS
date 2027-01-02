@@ -614,7 +614,7 @@ draw <- function() {
     body = paste(
       "Spawning biomass, unfished spawning biomass, and their ratio, by",
       "category and pooled. get_reference_points(): F, SPR, biomass, and",
-      "yield at each target, on a 2nd tape after the fit."
+      "yield at SPR targets and MSY, after the fit."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
   )
@@ -798,8 +798,8 @@ adding_rows <- list(
   list(
     layer = "Cost to add", band = "tests",
     form = c(fact = paste(
-      "1 entry. At least 2 files, with its test. Growth and transition",
-      "forms have no fims_form() table and need more."
+      "1 entry, with its equilibrium for a stock-recruit form. At least 2",
+      "files, with its test. Growth and transition forms need more."
     )),
     density = c(fact = paste(
       "1 entry. At least 4 files, with its tests, or 7 for a data",
@@ -1451,7 +1451,10 @@ draw_structure <- function() {
     ),
     list(
       title = "Reference points", file = "R/core_reference_points.R",
-      body = "get_reference_points(): F, SPR, biomass, and yield at each target"
+      body = paste(
+        "get_reference_points(): F, SPR, biomass, and yield at each SPR",
+        "target and MSY"
+      )
     ),
     list(
       title = "Simulation", file = "R/output_simulate_fims.R",

@@ -8,6 +8,7 @@ add_reference_points(
   parameters,
   spr_targets,
   biomass_fractions,
+  msy,
   biology_years,
   biology_statistic,
   fishing_years,
@@ -20,6 +21,7 @@ add_reference_points(
   biomass,
   recruitment,
   recruitment_years,
+  curve_phi0,
   f_ages,
   newton_steps
 )
@@ -33,6 +35,9 @@ such as \code{c(0.35, 0.40)}, or \code{NULL} for none.}
 \item{biomass_fractions}{Fractions of unfished biomass to report, such as
 \code{c(0.20, 0.40)}, each above 0, or \code{NULL} for none. Each gives the biomass
 only, with no F.}
+
+\item{msy}{\code{TRUE} to find MSY for each kind of yield in \code{yield}, or
+\code{FALSE}.}
 
 \item{biology_years}{The model years whose biology is averaged: M,
 maturity, fecundity, weight at age (of the population and of the catch),
@@ -62,9 +67,11 @@ that fish it, and are scaled to sum to 1 there. \code{NULL} with \code{"total"}.
 
 \item{event_year}{The model year whose event times are used.}
 
-\item{yield}{The catch that counts as yield: \code{"retained"}, \code{"total"} (all
-catch, retained and discarded), or \code{"both"}. Dead discards are reported
-beside them.}
+\item{yield}{The catch that counts as yield, 1 or more of \code{"retained"},
+\code{"dead"} (the retained catch and the discards that die), and \code{"total"}
+(all catch, retained and discarded). Each is summed over
+\code{yield_fleets}, and MSY is found for each. Every fleet's retained
+catch, dead discards, dead catch, and total catch are reported.}
 
 \item{yield_fleets}{The fleets whose yield is summed. Every fishing fleet
 still fishes, and its yield is reported.}
@@ -76,13 +83,20 @@ reported.}
 
 \item{recruitment}{The recruitment that turns values per recruit into
 biomass and yield: the \code{"mean"} or \code{"median"} of the model's
-recruitment over \code{recruitment_years}.}
+recruitment over \code{recruitment_years}, or \code{"curve"}, the recruitment at
+equilibrium from the model's stock-recruit curve at each F.}
 
 \item{recruitment_years}{The model years whose recruitment is averaged:
 the recruits that enter in those years, with their recruitment
 deviations, as \code{expected_recruitment} in \code{\link[=get_estimates]{get_estimates()}} gives them.
 With a youngest age of 1, the recruits of year 10 were spawned in
-year 9.}
+year 9. \code{NULL} with \code{"curve"}.}
+
+\item{curve_phi0}{With \code{"curve"}, the unfished spawning output per
+recruit inside the curve: \code{"fitted"}, that of the first model year, as
+in the fit, or \code{"reference"}, that of the reference biology. The curve
+gives R0 where spawning output per recruit equals it. \code{NULL} with
+\code{"mean"} or \code{"median"}.}
 
 \item{f_ages}{The ages of mean F, or \code{NULL} for no mean F. An
 age-structured model only.}
@@ -124,32 +138,54 @@ median or geometric mean would not keep their sum at 1.
 
 SPR, the spawning potential ratio, is spawning output per recruit at an F
 divided by its value with no fishing. Both use the same reference biology,
-so SPR is 1 with no fishing. Biomass at each target is its value per
-recruit times the mean or median of the model's recruitment over
-\code{recruitment_years}.
+so SPR is 1 with no fishing. Biomass and yield at each target are their
+values per recruit times recruitment. That is the mean or median of the
+model's recruitment over \code{recruitment_years}, the same at every F, or the
+recruitment at equilibrium from the model's stock-recruit curve at each F.
+
+MSY is the highest yield at equilibrium, and Fmsy the F that gives it.
+With recruitment from the curve, yield falls at high F as recruitment
+falls. With mean or median recruitment, Fmsy is Fmax, the F at the peak
+of yield per recruit.
 
 When fish spawn before they are caught, such as young fish of low
 selectivity or old fish under dome-shaped selectivity, SPR cannot fall
 below a floor. For a target that no F reaches, FIMS warns after the fit,
-and the target's reference points are \code{NA}, with no standard error.
+and the target's reference points are \code{NA}, with no standard error and
+the status \code{"not reached"} in \code{\link[=get_reference_points]{get_reference_points()}}. MSY gets the same
+warning and status when yield still rises where the largest removal F at
+age reaches 20, or is 0 at every F, as for retained yield when no fleet
+keeps a fish.
+
+With recruitment from the curve and \code{curve_phi0 = "reference"},
+recruitment at equilibrium is 0 or less below an SPR of (1 - h) / (4 h)
+for Beverton-Holt and (5 h)^-1.25 for Ricker, with h the steepness, so no
+stock persists there. A target below it warns, and its reference points
+are \code{NA}. With \code{"fitted"}, no stock may persist even with no fishing, and
+then every reference point is \code{NA}.
+
+A Ricker equilibrium where the curve falls steeply can cycle rather than
+settle. FIMS warns when the slope of the curve times spawning output per
+recruit is below -1 there.
 
 FIMS makes no reference point choice for you, so each argument is
 required. \code{NULL} is a choice for \code{spr_targets}, \code{biomass_fractions},
-\code{f_shares}, and \code{f_ages}. Call this last, after \code{\link[=add_partition]{add_partition()}} and the
-other steps that add rows.
+\code{f_shares}, \code{recruitment_years}, \code{curve_phi0}, and \code{f_ages}. Call this
+last, after \code{\link[=add_partition]{add_partition()}} and the other steps that add rows.
 }
 \examples{
 \dontrun{
 data_4_model <- FIMSFrame(data_big)
 parameters <- setup_default_parameters(data_4_model) |>
   add_reference_points(
-    spr_targets = c(0.35, 0.40), biomass_fractions = 0.40,
+    spr_targets = c(0.35, 0.40), biomass_fractions = 0.40, msy = TRUE,
     biology_years = 26:30, biology_statistic = "mean",
     fishing_years = 26:30, fishing_statistic = "mean",
     fishing_pattern = "by_fleet", f_shares = NULL, event_year = 30,
     yield = "retained", yield_fleets = "fleet1",
-    biomass = "spawning_output", recruitment = "mean",
-    recruitment_years = 1:30, f_ages = NULL, newton_steps = 3
+    biomass = "spawning_output", recruitment = "curve",
+    recruitment_years = NULL, curve_phi0 = "fitted", f_ages = NULL,
+    newton_steps = 3
   )
 fit <- initialize_fims(parameters, data_4_model) |> fit_fims()
 get_reference_points(fit)

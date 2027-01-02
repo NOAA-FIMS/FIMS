@@ -83,9 +83,17 @@ rule_columns <- c("label", names(rule_values), "lower", "upper")
 #'   with 1 row for each label of the default rows. Each parameter of
 #'   `evaluate` needs a row, so the form states how the model reads each of
 #'   its parameters.
-#' @return A list with `evaluate`, `parameters`, `inputs` and `rules`.
+#' @param equilibrium For a stock-recruit form only, or `NULL`: its
+#'   recruitment at equilibrium, when each recruit gives
+#'   `spawning_per_recruit`, the R that solves R = f(R spawning_per_recruit)
+#'   for the form's curve f. Its arguments are those of `evaluate` with
+#'   `spawning_per_recruit` in place of `spawning_biomass`. Reference points
+#'   with recruitment from the curve read it (R/core_reference_points.R).
+#' @return A list with `evaluate`, `parameters`, `inputs`, and `rules`,
+#'   and `equilibrium` when it is given.
 #' @noRd
-fims_form <- function(evaluate, parameters, inputs = "x", rules) {
+fims_form <- function(evaluate, parameters, inputs = "x", rules,
+                      equilibrium = NULL) {
   # A short name for the function, such as logistic_selectivity, so an error
   # when the package is built says which form it is about.
   function_name <- rlang::as_label(rlang::enexpr(evaluate))
@@ -118,10 +126,23 @@ fims_form <- function(evaluate, parameters, inputs = "x", rules) {
     ))
   }
   check_form_rules(rules, arguments, inputs, function_name)
-  list(
+  form <- list(
     evaluate = evaluate, parameters = parameters, inputs = inputs,
     rules = rules
   )
+  if (!is.null(equilibrium)) {
+    wanted <- c("spawning_per_recruit", arguments[-1])
+    if (!identical(names(formals(equilibrium)), wanted)) {
+      cli::cli_abort(c(
+        "x" = "The equilibrium of the form {.code {function_name}} has the
+        arguments {.val {names(formals(equilibrium))}}.",
+        "i" = "Give it the arguments {.val {wanted}}: those of the form, with
+        {.arg spawning_per_recruit} first."
+      ))
+    }
+    form[["equilibrium"]] <- equilibrium
+  }
+  form
 }
 
 #' Check the rules of a form

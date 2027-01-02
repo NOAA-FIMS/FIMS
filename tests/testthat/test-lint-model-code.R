@@ -163,13 +163,15 @@ test_that("each use of a watched function in the model code is known", {
   # counts and on the times of data rows, sort() on timing labels, flow
   # keys, row numbers and the years in a message, median() on the ages for a
   # starting value, and which.max() on the lengths of the names of catch
-  # quantities. pmin() in reference_inputs() acts on year positions. The
-  # sort() in year_statistic() is RTMB::sort(), which keeps derivatives on
-  # the tape.
+  # quantities. pmin() in reference_inputs() acts on year positions, and
+  # which.max() in search_msy() on yields in plain numbers, before the Newton
+  # steps that the tape records. The sort() in year_statistic() is
+  # RTMB::sort(), which keeps derivatives on the tape.
   known_calls <- tibble::tribble(
     ~file, ~function_name, ~call,
     "data_type_catch.R", "check_catch_link", "which.max",
     "core_reference_points.R", "reference_inputs", "pmin",
+    "core_reference_points.R", "search_msy", "which.max",
     "core_reference_points.R", "year_statistic", "sort",
     "density_functions.R", "multinomial_draw", "round",
     "data_types.R", "fraction_of_year", "round",
