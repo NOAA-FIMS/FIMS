@@ -364,8 +364,8 @@ draw <- function() {
       "setup_default_parameters() writes 1 row per value, with its estimation",
       "type. add_partition() adds 1 column per axis and 1 Partition row per",
       "category. add_recruitment_split(), add_transition(), add_process() and",
-      "add_priors() add rows with axis columns. add_reference_points() adds",
-      "choices that no module reads."
+      "add_priors() add rows with axis columns. add_reference_points() and",
+      "add_projection() add choices."
     ),
     col = user
   )
@@ -386,9 +386,8 @@ draw <- function() {
   # with the checks before, between and after them.
   band(65.9, 86.3, "2  Build, once, before taping (plain R)", build,
     file = paste(
-      "R/build_initialize_fims.R, R/setup_transitions.R,",
-      "R/setup_reference_points.R, R/build_schedule.R, R/build_parameters.R,",
-      "R/module_sets.R, R/density_terms.R"
+      "R/build_*.R, R/setup_transitions.R, R/setup_reference_points.R,",
+      "R/setup_projection.R, R/module_sets.R, R/density_terms.R"
     )
   )
   box(3, 97, 78.1, 82.6, "Checks",
@@ -613,8 +612,8 @@ draw <- function() {
   box(50.8, 73.2, 2.9, 12.6, "Derived",
     body = paste(
       "Spawning biomass, unfished spawning biomass, and their ratio, by",
-      "category and pooled. get_reference_points(): F, SPR, biomass, and",
-      "yield at each target, on a 2nd tape after the fit."
+      "category and pooled. On a 2nd tape after the fit:",
+      "get_reference_points() and get_projection()."
     ),
     col = report, fill = report[["fill"]], body_size = 6.8
   )
@@ -811,7 +810,7 @@ adding_rows <- list(
     )),
     module_type = c(fact = paste(
       "At least 6 files. A rate the reference points read joins",
-      "reference_inputs() in R/core_reference_points.R."
+      "reference_inputs(), and a rate in F at age joins year_fishing()."
     ))
   ),
   list(
@@ -1316,7 +1315,7 @@ draw_structure <- function() {
     file = paste(
       "R/setup_default_parameters.R, R/setup_partition.R,",
       "R/setup_transitions.R, R/setup_processes.R,",
-      "R/setup_reference_points.R"
+      "R/setup_reference_points.R, R/setup_projection.R"
     )
   )
   box_row(3, 97, 70.4, 77.3, list(
@@ -1382,7 +1381,8 @@ draw_structure <- function() {
   band(25.5, 60.2, "Each model year, in schedule order", run,
     file = paste(
       "step_year() in R/core_schedule_step_year.R, each event in",
-      "R/core_schedule_events.R"
+      "R/core_schedule_events.R, and the F of each projection year in",
+      "R/core_projection.R"
     )
   )
   grid.text(
@@ -1440,14 +1440,14 @@ draw_structure <- function() {
   band(2.4, 13.2, "fit_fims(), then output and diagnostics", report,
     file = paste(
       "R/fimsfit.R: RTMB::MakeADFun(), nlminb(), any Newton steps, a 2nd",
-      "tape with any reference points, RTMB::sdreport(),",
+      "tape with any reference points or projection, RTMB::sdreport(),",
       "check_tape_matches_report()"
     )
   )
   box_row(3, 97, 3, 9.6, list(
     list(
       title = "Estimates", file = "R/fimsfit.R, R/output_estimates.R",
-      body = "get_estimates(): values and standard errors"
+      body = "get_estimates() and get_projection()"
     ),
     list(
       title = "Reference points", file = "R/core_reference_points.R",
